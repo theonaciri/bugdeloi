@@ -23,10 +23,10 @@ champ d'application RouteR415_6:
   # Article R415-6 | LEGIARTI000006842245@2001-06-01 — Al. 1 : aux intersections signalées par « stop », marquer un temps d’arrêt à la limite de la chaussée abordée (entrées signalisation_stop, marque_arret_temps). Al. 1 suite : céder le passage aux véhicules des autres routes et ne s’y engager qu’après s’être assuré qu’on peut le faire sans danger (entrées cede_passage_autres_routes, s_est_assure_sans_danger). Sanctions : quatrième classe (classe 4), suspension trois ans au plus (plafond 3), réduction de quatre points (4 points) pour toute infraction de l’article. Aucune autre constante.
   définition infraction_arret_stop égal à signalisation_stop et (non marque_arret_temps)
   définition infraction_priorite_stop égal à signalisation_stop et ((non cede_passage_autres_routes) ou (non s_est_assure_sans_danger))
-  définition classe_contravention égal à 4
+  définition classe_contravention égal à si infraction_arret_stop ou infraction_priorite_stop alors 4 sinon 0
   # Source : article R415-6 (LEGIARTI000006842245), voir le détail par alinéa ci-dessus.
-  définition suspension_max_ans_si_infraction égal à 3
-  définition points_retires_si_infraction égal à 4
+  définition suspension_max_ans_si_infraction égal à si infraction_arret_stop ou infraction_priorite_stop alors 3 sinon 0
+  définition points_retires_si_infraction égal à si infraction_arret_stop ou infraction_priorite_stop alors 4 sinon 0
 ```
 
 ```catala
@@ -59,4 +59,67 @@ champ d'application TestRouteR415_6:
   définition cas_3.cede_passage_autres_routes égal à faux
   définition cas_3.s_est_assure_sans_danger égal à faux
   assertion cas_3.infraction_priorite_stop = vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR415_6:
+  sans_infraction champ d'application RouteR415_6
+  arret_du champ d'application RouteR415_6
+  priorite_cede champ d'application RouteR415_6
+  priorite_securite champ d'application RouteR415_6
+  tout_respecte champ d'application RouteR415_6
+
+champ d'application TestBornesRouteR415_6:
+  # Aucune intersection stop : ni infraction, ni peine.
+  définition sans_infraction.date_d_application égal à |2001-06-01|
+  définition sans_infraction.signalisation_stop égal à faux
+  définition sans_infraction.marque_arret_temps égal à faux
+  définition sans_infraction.cede_passage_autres_routes égal à faux
+  définition sans_infraction.s_est_assure_sans_danger égal à faux
+  assertion non sans_infraction.infraction_arret_stop
+  assertion non sans_infraction.infraction_priorite_stop
+  assertion sans_infraction.classe_contravention = 0
+  assertion sans_infraction.suspension_max_ans_si_infraction = 0
+  assertion sans_infraction.points_retires_si_infraction = 0
+  # Défaut de temps d'arrêt seul : quatrième classe, suspension trois ans au plus, quatre points.
+  définition arret_du.date_d_application égal à |2001-06-01|
+  définition arret_du.signalisation_stop égal à vrai
+  définition arret_du.marque_arret_temps égal à faux
+  définition arret_du.cede_passage_autres_routes égal à vrai
+  définition arret_du.s_est_assure_sans_danger égal à vrai
+  assertion arret_du.infraction_arret_stop
+  assertion non arret_du.infraction_priorite_stop
+  assertion arret_du.classe_contravention = 4
+  assertion arret_du.suspension_max_ans_si_infraction = 3
+  assertion arret_du.points_retires_si_infraction = 4
+  # Passage non cédé, la sécurité étant assurée : la priorité est en infraction.
+  définition priorite_cede.date_d_application égal à |2001-06-01|
+  définition priorite_cede.signalisation_stop égal à vrai
+  définition priorite_cede.marque_arret_temps égal à vrai
+  définition priorite_cede.cede_passage_autres_routes égal à faux
+  définition priorite_cede.s_est_assure_sans_danger égal à vrai
+  assertion non priorite_cede.infraction_arret_stop
+  assertion priorite_cede.infraction_priorite_stop
+  assertion priorite_cede.classe_contravention = 4
+  # Engagement sans s'être assuré du danger, le passage étant cédé.
+  définition priorite_securite.date_d_application égal à |2001-06-01|
+  définition priorite_securite.signalisation_stop égal à vrai
+  définition priorite_securite.marque_arret_temps égal à vrai
+  définition priorite_securite.cede_passage_autres_routes égal à vrai
+  définition priorite_securite.s_est_assure_sans_danger égal à faux
+  assertion non priorite_securite.infraction_arret_stop
+  assertion priorite_securite.infraction_priorite_stop
+  assertion priorite_securite.classe_contravention = 4
+  # Temps d'arrêt marqué, passage cédé et danger contrôlé : aucune contravention.
+  définition tout_respecte.date_d_application égal à |2001-06-01|
+  définition tout_respecte.signalisation_stop égal à vrai
+  définition tout_respecte.marque_arret_temps égal à vrai
+  définition tout_respecte.cede_passage_autres_routes égal à vrai
+  définition tout_respecte.s_est_assure_sans_danger égal à vrai
+  assertion non tout_respecte.infraction_arret_stop
+  assertion non tout_respecte.infraction_priorite_stop
+  assertion tout_respecte.classe_contravention = 0
+  assertion tout_respecte.suspension_max_ans_si_infraction = 0
+  assertion tout_respecte.points_retires_si_infraction = 0
 ```

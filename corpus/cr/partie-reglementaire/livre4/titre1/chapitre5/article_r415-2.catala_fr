@@ -24,9 +24,9 @@ champ d'application RouteR415_2:
   # Article R415-2 | LEGIARTI000045025530@2022-01-16 — Al. 1 (1re phrase et « En particulier ») : ne pas s’engager dans une intersection si le véhicule risque d’y être immobilisé et d’empêcher le passage des autres (appréciation_risque_immobilisation_bloquant) ; ne pas s’engager en cas de signalement par un véhicule d’accompagnement d’un franchissement imminent par un transport exceptionnel (entrée signalement_transport_exceptionnel_imminent). Sanction de ces cas : quatrième classe (classe 4). Al. 2 : entre les deux lignes d’arrêt de R. 415-15, ne pas s’engager si le véhicule risque d’y être immobilisé, pour tout véhicule autre qu’engin de déplacement personnel motorisé, cyclomobile léger ou cycle (entrée vehicule_edpm_cyclomobile_cycle) ; sanction : deuxième classe (classe 2). Al. 3 : autorisation par l’autorité de police aux cyclomoteurs, soumise aux conditions de l’al. 2, donc sanctionnée par l’al. 4 (sortie classe 2 couvre le cas). TODO juridique : l’al. 2 et l’al. 3 ne précisent pas si l’autorisation écarte l’interdiction ; lecture retenue : l’autorisation ne fait que lever le cas des cyclomoteurs de l’exclusion, ils restent soumis à la condition d’immobilisation.
   définition infraction_intersection égal à engage_intersection et (appréciation_risque_immobilisation_bloquant ou signalement_transport_exceptionnel_imminent)
   définition infraction_espace_lignes_arret égal à engage_espace_entre_lignes_arret et risque_immobilisation_espace et (non vehicule_edpm_cyclomobile_cycle)
-  définition classe_contravention_intersection égal à 4
+  définition classe_contravention_intersection égal à si infraction_intersection alors 4 sinon 0
   # Source : article R415-2 (LEGIARTI000045025530), voir le détail par alinéa ci-dessus.
-  définition classe_contravention_espace égal à 2
+  définition classe_contravention_espace égal à si infraction_espace_lignes_arret alors 2 sinon 0
 ```
 
 ```catala
@@ -84,4 +84,81 @@ champ d'application TestRouteR415_2:
   définition cas_5.risque_immobilisation_espace égal à vrai
   définition cas_5.vehicule_edpm_cyclomobile_cycle égal à vrai
   assertion cas_5.infraction_espace_lignes_arret = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR415_2:
+  sans_infraction champ d'application RouteR415_2
+  intersection_due champ d'application RouteR415_2
+  espace_du champ d'application RouteR415_2
+  espace_risque_non_caractérise champ d'application RouteR415_2
+  espace_vehicule_exclu champ d'application RouteR415_2
+  signalement_seul champ d'application RouteR415_2
+
+champ d'application TestBornesRouteR415_2:
+  # Peines des alinéas 1 et 2 : la sanction suppose la contravention ; aucune condition réunie, aucune amende.
+  définition sans_infraction.date_d_application égal à |2022-01-16|
+  définition sans_infraction.engage_intersection égal à faux
+  définition sans_infraction.appréciation_risque_immobilisation_bloquant égal à faux
+  définition sans_infraction.signalement_transport_exceptionnel_imminent égal à faux
+  définition sans_infraction.engage_espace_entre_lignes_arret égal à faux
+  définition sans_infraction.risque_immobilisation_espace égal à faux
+  définition sans_infraction.vehicule_edpm_cyclomobile_cycle égal à faux
+  assertion non sans_infraction.infraction_intersection
+  assertion non sans_infraction.infraction_espace_lignes_arret
+  assertion sans_infraction.classe_contravention_intersection = 0
+  assertion sans_infraction.classe_contravention_espace = 0
+  # Al. 1 : risque d'immobilisation bloquant dans l'intersection, quatrième classe.
+  définition intersection_due.date_d_application égal à |2022-01-16|
+  définition intersection_due.engage_intersection égal à vrai
+  définition intersection_due.appréciation_risque_immobilisation_bloquant égal à vrai
+  définition intersection_due.signalement_transport_exceptionnel_imminent égal à faux
+  définition intersection_due.engage_espace_entre_lignes_arret égal à faux
+  définition intersection_due.risque_immobilisation_espace égal à faux
+  définition intersection_due.vehicule_edpm_cyclomobile_cycle égal à faux
+  assertion intersection_due.infraction_intersection
+  assertion intersection_due.classe_contravention_intersection = 4
+  assertion intersection_due.classe_contravention_espace = 0
+  # Al. 2 : immobilisation entre les lignes d'arrêt, deuxième classe.
+  définition espace_du.date_d_application égal à |2022-01-16|
+  définition espace_du.engage_intersection égal à faux
+  définition espace_du.appréciation_risque_immobilisation_bloquant égal à faux
+  définition espace_du.signalement_transport_exceptionnel_imminent égal à faux
+  définition espace_du.engage_espace_entre_lignes_arret égal à vrai
+  définition espace_du.risque_immobilisation_espace égal à vrai
+  définition espace_du.vehicule_edpm_cyclomobile_cycle égal à faux
+  assertion espace_du.infraction_espace_lignes_arret
+  assertion espace_du.classe_contravention_espace = 2
+  assertion espace_du.classe_contravention_intersection = 0
+  # Al. 2 : l'engagement seul ne suffit pas, le risque d'immobilisation manque.
+  définition espace_risque_non_caractérise.date_d_application égal à |2022-01-16|
+  définition espace_risque_non_caractérise.engage_intersection égal à faux
+  définition espace_risque_non_caractérise.appréciation_risque_immobilisation_bloquant égal à faux
+  définition espace_risque_non_caractérise.signalement_transport_exceptionnel_imminent égal à faux
+  définition espace_risque_non_caractérise.engage_espace_entre_lignes_arret égal à vrai
+  définition espace_risque_non_caractérise.risque_immobilisation_espace égal à faux
+  définition espace_risque_non_caractérise.vehicule_edpm_cyclomobile_cycle égal à faux
+  assertion non espace_risque_non_caractérise.infraction_espace_lignes_arret
+  assertion espace_risque_non_caractérise.classe_contravention_espace = 0
+  # Al. 2 : l'engin de déplacement personnel motorisé, le cyclomobile léger et le cycle sont exclus.
+  définition espace_vehicule_exclu.date_d_application égal à |2022-01-16|
+  définition espace_vehicule_exclu.engage_intersection égal à faux
+  définition espace_vehicule_exclu.appréciation_risque_immobilisation_bloquant égal à faux
+  définition espace_vehicule_exclu.signalement_transport_exceptionnel_imminent égal à faux
+  définition espace_vehicule_exclu.engage_espace_entre_lignes_arret égal à vrai
+  définition espace_vehicule_exclu.risque_immobilisation_espace égal à vrai
+  définition espace_vehicule_exclu.vehicule_edpm_cyclomobile_cycle égal à vrai
+  assertion non espace_vehicule_exclu.infraction_espace_lignes_arret
+  assertion espace_vehicule_exclu.classe_contravention_espace = 0
+  # Al. 1 : le signalement d'un transport exceptionnel suffit, sans risque d'immobilisation.
+  définition signalement_seul.date_d_application égal à |2022-01-16|
+  définition signalement_seul.engage_intersection égal à vrai
+  définition signalement_seul.appréciation_risque_immobilisation_bloquant égal à faux
+  définition signalement_seul.signalement_transport_exceptionnel_imminent égal à vrai
+  définition signalement_seul.engage_espace_entre_lignes_arret égal à faux
+  définition signalement_seul.risque_immobilisation_espace égal à faux
+  définition signalement_seul.vehicule_edpm_cyclomobile_cycle égal à faux
+  assertion signalement_seul.infraction_intersection
+  assertion signalement_seul.classe_contravention_intersection = 4
 ```
