@@ -34,7 +34,7 @@ Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa s
 ## Réfléchir au lot
 
 Avant de déposer, écris `.bdl/retour.md`, cinq lignes au plus (4 000 octets). `submit` et `submit-batch` le publient dans la
-PR. Si tu as dû ouvrir la PR à la main, publie-le en commentaire et supprime le fichier, sinon il partirait avec le lot
+PR puis le conservent dans un dossier distinct `.bdl/retour.depose.XXXXXXXX/` pour chaque dépôt. Si tu as dû ouvrir la PR à la main, publie-le en commentaire et supprime le fichier, sinon il partirait avec le lot
 suivant. Des faits, pas d'avis général ; « rien à signaler » convient.
 
 1. **Temps perdu** : l'étape, le nombre d'essais, le message exact.

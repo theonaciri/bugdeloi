@@ -1265,17 +1265,23 @@ try_sheet() {
   engine=$(container_engine)
   rm -f -- "$sheet_dir/fiche.md"
   read -r -a id_flags <<< "$(container_identity "$engine")"
-  timeout 300 "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
+  # Le délai agit dans le conteneur, même si le client Docker ou Podman se déconnecte.
+  "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
     --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
     -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
     --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
     -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-    -w /work "$image" clerk test --color=never essai.catala_fr > "$sheet_dir/sortie" 2>&1 || status=$?
+    -w /work "$image" timeout -k 5s 300s clerk test --color=never essai.catala_fr > "$sheet_dir/sortie" 2>&1 || status=$?
   cat -- "$sheet_dir/sortie"
   # Sans test découvert, clerk réussit : ce serait un faux vert.
   if grep -q 'NO TESTS WERE RUN' "$sheet_dir/sortie"; then status=1; fi
   check_cleanup
   trap - EXIT
+  case $status in
+    124) die "Délai de 300 secondes dépassé pour $trial." ;;
+    137) die "Conteneur tué pendant $trial (délai ou limite de ressources)." ;;
+    125|126|127) die "Impossible de lancer le conteneur, timeout ou clerk. Contrôlez l’image avec tools/bdl.sh setup." ;;
+  esac
   (( status == 0 )) || die "L’essai échoue. Corrigez $trial, ou la fiche si un cas n’y a pas de réponse."
   printf '[OK] Essai réussi : %s\n' "$trial"
 }
@@ -1379,7 +1385,9 @@ feedback_section() {
 # Après l'ouverture de la PR : la réflexion d'un lot ne repart pas avec le suivant.
 feedback_done() {
   if feedback_ready; then
-    mv -f -- "$feedback_file" "${feedback_file%.md}.depose.md"
+    local archive
+    archive=$(mktemp -d .bdl/retour.depose.XXXXXXXX)
+    mv -- "$feedback_file" "$archive/retour.md"
   elif [[ -s $feedback_file ]]; then
     printf 'Réflexion non publiée : %s dépasse %s octets, est vide ou passe par un lien symbolique. Raccourcissez-la et publiez-la en commentaire de la PR.\n' "$feedback_file" "$feedback_max" >&2
   else

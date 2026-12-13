@@ -57,7 +57,9 @@ précédente reste telle quelle.
 
 `tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
 même commande : elle l'exécute dans Catala, avec Podman ou Docker. Chaque résultat doit être contrôlé par un cas. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
-cas n'a pas de réponse, complète la fiche, pas l'essai. Le relecteur fera le même essai.
+cas n'a pas de réponse, complète la fiche, pas l'essai. Compare chaque sortie à une valeur attendue établie séparément.
+`try` ignore les égalités réflexives simples comme `cas1.total = cas1.total`. Son contrôle syntaxique ne détecte
+pas toutes les assertions toujours vraies. Le relecteur fera son propre essai.
 
 `check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.
 

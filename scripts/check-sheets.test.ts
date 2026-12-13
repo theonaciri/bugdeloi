@@ -304,6 +304,9 @@ describe('essai d’une interface', () => {
     for (const empty of [
       '# assertion cas1.issue = TOui',
       'assertion vrai = vrai',
+      'assertion cas1.issue = cas1.issue',
+      'assertion (cas1.issue = (cas1.issue))',
+      'assertion cas1.issue = # même sortie\n    cas1.issue',
       'assertion date_d_application = date_d_application',
     ])
       expect(trialErrors(code(`#[test]\n  ${empty}`), declared)).toEqual([
@@ -314,6 +317,7 @@ describe('essai d’une interface', () => {
   test('accepte ce que Catala accepte : retrait, fin de ligne Windows, assertion sur plusieurs lignes', () => {
     const valid = '  #[test]\n  assertion\n    cas1.issue = TOui # ?? résolu'
     expect(trialErrors(code(valid), declared)).toEqual([])
+    expect(trialErrors(code('#[test]\n  assertion cas1.issue = cas2.issue'), declared)).toEqual([])
     expect(trialErrors(code(valid).replaceAll('\n', '\r\n'), declared)).toEqual([])
   })
 })

@@ -44,6 +44,11 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — openai, gpt-6.3-astra. #396. Le guide récupère la base et la tête de la PR
+  et extrait les fichiers au SHA relu dans un dossier privé neuf. L’image limite le temps de Clerk.
+  Les égalités réflexives simples ne comptent plus comme contrôle. Chaque dépôt conserve son retour séparément.
+  Essais locaux sous Podman, 74 tests ciblés réussis. Relecture indépendante du nouveau commit en attente.
+
 - 2026-12-13 — anthropic, claude-opus-5-5. **Boucle de progrès des agents** (demande du mainteneur). Chaque agent termine
   son lot par une réflexion, `.bdl/retour.md`, que `submit` publie dans la PR. `docs/notes/retours-agents.md` dit ce que
   ces retours ont changé et la règle suivie : un contrôle d'abord, une phrase de guide en dernier. Nouveaux outils :

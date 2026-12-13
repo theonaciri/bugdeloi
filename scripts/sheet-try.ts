@@ -94,12 +94,26 @@ export function trialErrors(trial: string, declared: Signature[]): string[] {
   if (active.includes(PLACEHOLDER))
     errors.push(`il reste ${active.split(PLACEHOLDER).length - 1} valeur(s) « ${PLACEHOLDER} » à écrire.`)
   if (!/^\s*#\[test\]/m.test(active)) errors.push('aucun champ « #[test] » : rien ne serait contrôlé.')
+  // Une égalité réflexive ne teste aucune valeur. Comparaison syntaxique uniquement.
   const asserted = new Set(
     [
       ...active.matchAll(
         /^\s*assertion\b([\s\S]*?)(?=^\s*(?:assertion|définition|déclaration|champ|#)|(?![\s\S]))/gm,
       ),
-    ].flatMap((assertion) => [...(assertion[1] ?? '').matchAll(/\.([\p{L}\p{N}_]+)/gu)].map((m) => m[1])),
+    ].flatMap((assertion) => {
+      const expression = assertion[1] ?? ''
+      const sides = expression.split('=')
+      if (sides.length === 2) {
+        const [left, right] = sides.map((side) =>
+          side
+            .trim()
+            .replace(/\s+/g, ' ')
+            .replace(/^[( ]*([\p{L}\p{N}_]+(?:\.[\p{L}\p{N}_]+)+)[) ]*$/u, '$1'),
+        )
+        if (left === right) return []
+      }
+      return [...expression.matchAll(/\.([\p{L}\p{N}_]+)/gu)].map((m) => m[1])
+    }),
   )
   const missing = declared.flatMap((d) => d.outputs.map((o) => o.name)).filter((name) => !asserted.has(name))
   if (missing.length)

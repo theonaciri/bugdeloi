@@ -856,6 +856,7 @@ describe('tools/bdl.sh', () => {
           }),
         )
       }
+      await writeFile(join(repo, '.bdl', 'retour.depose.md'), 'ancien lot')
       await writeFile(join(repo, '.bdl', 'retour.md'), '1. Temps perdu : rien à signaler.\n')
       const result = run(['submit-batch', ...ids])
       expect(result.stderr).not.toContain('invalide')
@@ -863,7 +864,12 @@ describe('tools/bdl.sh', () => {
       expect(result.stdout).toContain(`Tâche déposée : ${ids[1]}`)
       // Réflexion publiée avec ce lot, et avec lui seul.
       expect(await requests()).toContain('## Retour d’expérience\n\n1. Temps perdu : rien à signaler.')
-      expect(await readdir(join(repo, '.bdl'))).toContain('retour.depose.md')
+      expect(await readFile(join(repo, '.bdl', 'retour.depose.md'), 'utf8')).toBe('ancien lot')
+      const archive = (await readdir(join(repo, '.bdl'))).find((name) => /^retour\.depose\.\w{8}$/.test(name))
+      expect(archive).toBeDefined()
+      expect(await readFile(join(repo, '.bdl', archive ?? '', 'retour.md'), 'utf8')).toContain(
+        'rien à signaler',
+      )
       expect(await readdir(join(repo, '.bdl'))).not.toContain('retour.md')
       const message = git('log', '-1', '--format=%B')
       expect(message).toContain(`BugDeLoi-Task: ${ids[0]}\nBugDeLoi-Task: ${ids[1]}\n`)
@@ -1827,7 +1833,9 @@ fi
     )
     await writeFile(
       join(repo, 'bin', 'podman'),
-      `#!/bin/bash\nfor arg; do [[ $arg != *:/work:ro ]] || cat "\${arg%:/work:ro}/essai.catala_fr" >> "$BDL_TEST_REQUESTS"; done\n`,
+      `#!/bin/bash\n[[ "$*" == *" timeout -k 5s 300s clerk test "* ]] || exit 125
+for arg; do [[ $arg != *:/work:ro ]] || cat "\${arg%:/work:ro}/essai.catala_fr" >> "$BDL_TEST_REQUESTS"; done
+exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
       { mode: 0o755 },
     )
     const name = 'LEGIARTI000000000042'
@@ -1844,6 +1852,16 @@ fi
     const second = run(['try', `corpus/analyses/${name}.md`])
     expect(second.code).toBe(0)
     expect(second.stdout).toContain('[OK] Essai réussi')
+    for (const [status, message] of [
+      ['124', 'Délai'],
+      ['137', 'Conteneur tué'],
+      ['127', 'timeout ou clerk'],
+    ] as const) {
+      const failed = run(['try', `analyses/${name}.md`], { BDL_TEST_TRIAL_STATUS: status })
+      expect(failed.code).not.toBe(0)
+      expect(failed.stderr).toContain(message)
+      expect(failed.stdout).not.toContain('Essai réussi')
+    }
     expect(await requests()).toContain("déclaration champ d'application T:\n  entrée a contenu entier")
 
     git('add', 'corpus')
