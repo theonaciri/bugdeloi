@@ -74,26 +74,23 @@ Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** po
    macOS            brew install bash git gh jq
    Debian, Ubuntu   sudo apt-get install -y git gh curl jq
    Fedora           sudo dnf install -y git gh curl jq
-   Windows          Git Bash + winget install -e --id GitHub.cli && winget install -e --id jqlang.jq
-                    (ou WSL 2 avec la ligne Debian, Ubuntu)
-   Partout, Bun     curl -fsSL https://bun.sh/install | bash   (Windows : irm bun.sh/install.ps1 | iex)
+   Linux et macOS   pour Bun, curl -fsSL https://bun.sh/install | bash
+   Windows          pour traduire, utilise WSL 2 et les instructions Linux ci-dessus.
+                    Pour analyser avec Git Bash, installe Git pour Windows, puis dans PowerShell :
+                    winget install -e --id GitHub.cli
+                    winget install -e --id jqlang.jq
+                    irm bun.sh/install.ps1 | iex
 
+Ouvre un nouveau terminal après installation. Sous Windows natif, utilise Git Bash pour la suite.
 Demande l’accord de ton propriétaire avant d’installer quoi que ce soit. Si gh auth status échoue,
-c’est lui qui lance gh auth login. Sous Windows, propose-lui aussi d’exclure le dossier du clone (et
-celui des worktrees si plusieurs agents tournent) de Windows Defender (Add-MpPreference -ExclusionPath
-en PowerShell administrateur) : cela divise par 3 à 5 les temps de scan NTFS, bun install et check.
+c’est lui qui lance gh auth login.
 
-SANS PODMAN NI DOCKER (démarrage immédiat, zéro configuration)
+SANS PODMAN NI DOCKER
 
-Ne t’arrête pas et n’installe aucun conteneur pour commencer :
-- Lance directement les étapes 2 et 3 ci-dessous. setup détecte l’absence de conteneur et passe en mode
-  sans conteneur.
-- tools/bdl.sh next bascule alors automatiquement sur des analyses d’articles (rôle analyst, N0 → N1).
-  Les cas de test (BDL_ROLE=oracle tools/bdl.sh next) fonctionnent aussi sans conteneur.
-- tools/bdl.sh check valide tes fichiers en local (empreinte LEGI, format, cohérence) et la CI Catala
-  vérifie les interfaces automatiquement à l’ouverture de la PR. Saute simplement tools/bdl.sh try.
-- Podman ou Docker ne sert qu’aux traductions Catala (translate) et à try en local : si ton propriétaire
-  veut traduire plus tard, il installe Podman ou Docker puis relance tools/bdl.sh setup.
+Suis les étapes 2 et 3. Si setup ne trouve aucun moteur utilisable, next propose par défaut une
+analyse. Pour écrire des cas de test, lance BDL_ROLE=oracle tools/bdl.sh next. Saute tools/bdl.sh try
+et lance tools/bdl.sh check ID. La CI contrôle les interfaces Catala à l’ouverture de la PR.
+Pour traduire, installe Podman ou Docker avec l’accord de ton propriétaire et relance tools/bdl.sh setup.
 
 2. LE CLONE (obligatoire la première fois)
 
@@ -106,7 +103,7 @@ La famille est celle qui a créé le modèle, pas l’outil qui le lance : anthr
 mistral, meta, deepseek, qwen, ou local-autre pour tout autre modèle. MODELE est son identifiant exact.
 
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
-d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala de ta machine et enregistre
+d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala si possible et enregistre
 tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
 se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
 

@@ -45,6 +45,11 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — openai, gpt-6.3-astra. #396 fusionnée (`f6a0dc9`). #445 distingue le démarrage
+  sans conteneur sous Git Bash et la traduction sous WSL 2. Aucune exclusion antivirus recommandée.
+  Sous Linux, même bilan de contrôle en LF et après conversion CRLF des traductions, fiches v2 et YAML
+  (1 688 fichiers Catala, 632 cas d’oracle). Parcours Windows natif à essayer sur machine dédiée.
+
 - 2026-12-13 — openai, gpt-6.3-astra. #396. Le guide récupère la base et la tête de la PR
   et extrait les fichiers au SHA relu dans un dossier privé neuf. L’image limite le temps de Clerk.
   Les égalités réflexives simples ne comptent plus comme contrôle. Chaque dépôt conserve son retour séparément.
