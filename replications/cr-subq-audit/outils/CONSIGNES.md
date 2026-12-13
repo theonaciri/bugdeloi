@@ -40,7 +40,10 @@ Les deux dernières sont des indices. Les deux peuvent avoir tort.
    contre le texte.
 4. Relance la commande une fois pour tout le lot. Chaque écart restant a une explication, chaque mutation non détectée
    aussi, et au moins 80 % des mutations sont détectées. Une troisième passe doit rester l'exception.
-5. Lance `bun scripts/check-corpus-pr.ts`. C'est tout : la CI se charge de `bun run verify` et de tous les oracles.
+5. Un article aux écarts très nombreux (des dizaines de groupes) n'est pas une correction de lot : mets-le de côté avec
+   les deux ou trois défauts que tu as établis.
+6. Lance `bun scripts/check-corpus-pr.ts`. Une constante y est refusée si sa citation n'est pas dans les trois lignes
+   juste au-dessus : écris-la courte, au plus près. C'est tout : la CI se charge de `bun run verify` et de tous les oracles.
 
 À vérifier dans chaque article : personnes visées, toutes les conditions et tous les renvois ; jour d'un acte distinct du
 jour où on l'évalue ; « sans objet », « respecté », « pas encore fait » et « inconnu » distincts ; aucune sanction sans
@@ -64,7 +67,7 @@ ne contredit aucun test.
    BugDeLoi-Model: MODELE
    ```
 
-2. Une PR vers `main`, avec le modèle du dépôt : articles corrigés, mis de côté et refusés, une ligne chacun avec la
+2. Une PR vers `main` (le « hint: … gh event listen » qu'affiche `gh` n'est pas une erreur), avec le modèle du dépôt : articles corrigés, mis de côté et refusés, une ligne chacun avec la
    raison ; résultats de la dernière passe ; écarts et mutations restants expliqués.
 3. Une revue par un modèle d'une **autre famille**, dans une session séparée, sur le dernier commit. Donne au relecteur le
    diff, les dossiers de `lots/N/` et ce cadre :

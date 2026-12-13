@@ -78,6 +78,18 @@ writeFileSync(`${sortie}/rapport.json`, JSON.stringify(resultats, null, 1))
 const verifs = new Map(
   readFileSync(`${bundle}/subq/verifications.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).map((v) => [v.article, v]),
 )
+// Un article aux sorties nombreuses donne parfois des milliers de groupes : seuls les plus gros sont détaillés, et un
+// décompte par sortie montre d'où viennent les autres.
+// biome-ignore lint/suspicious/noExplicitAny: rapport produit par lot_article.py
+type Groupes = Record<string, any>
+const MAX_GROUPES = 8
+const principaux = (g: Groupes) => Object.entries(g).sort(([a, x], [b, y]) => a.split(' + ').length - b.split(' + ').length || y.cas - x.cas).slice(0, MAX_GROUPES)
+const resumeGroupes = (g: Groupes) => {
+  if (Object.keys(g).length <= MAX_GROUPES) return ''
+  const parSortie = new Map<string, number>()
+  for (const [sorties, { cas }] of Object.entries(g)) for (const sortie of sorties.split(' + ')) parSortie.set(sortie, (parSortie.get(sortie) ?? 0) + cas)
+  return `\n\nLes ${MAX_GROUPES} groupes les plus simples sont détaillés ci-dessous, sur ${Object.keys(g).length} ; tous sont dans rapport.json. Écarts par sortie :\n\n${[...parSortie].sort((a, b) => b[1] - a[1]).map(([sortie, cas]) => `- \`${sortie}\` : ${cas}`).join('\n')}`
+}
 const bloc = (langage: string, texte: string) => `\`\`\`\`${langage}\n${texte.trim()}\n\`\`\`\``
 for (const [i, r] of resultats.entries()) {
   const a = articles[i]!
@@ -95,7 +107,7 @@ for (const [i, r] of resultats.entries()) {
     `## 2. Fiche d’analyse (${fiche ?? 'absente'})\n\n${bloc('markdown', texteFiche.slice(Math.max(0, texteFiche.indexOf('## Interface'))))}`,
     r.erreur ? `## 3. Contrôles\n\nErreur :\n\n${bloc('text', r.erreur)}` : `## 3. Contrôles\n\n- Tests Catala : ${r.tests ? 'verts' : 'rouges'}
 - Différentiel : ${r.differentiel.ecarts} écart(s) sur ${r.differentiel.cas} cas, en ${Object.keys(r.differentiel.groupes).length} groupe(s)
-- Mutations : ${r.mutations.detectees} détectée(s) sur ${r.mutations.total}${Object.entries(r.differentiel.groupes).map(([sorties, g]) => `\n\n### Écart sur ${sorties}\n\n${bloc('json', JSON.stringify(g, null, 1))}`).join('')}${r.mutations.survivantes.length ? `\n\n### Mutations non détectées\n\n${r.mutations.survivantes.map((s: string) => `- \`${s}\``).join('\n')}` : ''}${r.cas_proposes?.bloc ? `\n\n### Cas d’essai proposés\n\nLa référence et le code actuel concordent sur ces cas : ils peuvent partager une erreur. Contrôle chaque valeur contre le texte, renomme les cas et cite l’alinéa avant de les reprendre.\n\n${bloc('markdown', r.cas_proposes.bloc)}${r.cas_proposes.survivantes_apres.length ? `\n\nEncore non détectées avec ces cas :\n\n${r.cas_proposes.survivantes_apres.map((s: string) => `- \`${s}\``).join('\n')}` : ''}` : ''}`,
+- Mutations : ${r.mutations.detectees} détectée(s) sur ${r.mutations.total}${resumeGroupes(r.differentiel.groupes)}${principaux(r.differentiel.groupes).map(([sorties, g]) => `\n\n### Écart sur ${sorties}\n\n${bloc('json', JSON.stringify(g, null, 1))}`).join('')}${r.mutations.survivantes.length ? `\n\n### Mutations non détectées\n\n${r.mutations.survivantes.map((s: string) => `- \`${s}\``).join('\n')}` : ''}${r.cas_proposes?.bloc ? `\n\n### Cas d’essai proposés\n\nLa référence et le code actuel concordent sur ces cas : ils peuvent partager une erreur. Contrôle chaque valeur contre le texte, renomme les cas et cite l’alinéa avant de les reprendre.\n\n${bloc('markdown', r.cas_proposes.bloc)}${r.cas_proposes.survivantes_apres.length ? `\n\nEncore non détectées avec ces cas :\n\n${r.cas_proposes.survivantes_apres.map((s: string) => `- \`${s}\``).join('\n')}` : ''}` : ''}`,
     `## 4. Référence indépendante (${a.ref})\n\nÉcrite par une autre famille de modèles. Elle peut avoir tort.\n\n${bloc('python', a.fonction)}`,
     `## 5. Proposition SubQ\n\n${v ? `Indice à vérifier, jamais une autorité.\n\n- Constat : ${v.evidence}\n- Correctif : ${v.proposed_fix}\n- Doutes : ${v.remaining_uncertainties}` : 'Aucune.'}`,
   ]
