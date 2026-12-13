@@ -109,8 +109,9 @@ se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
 
 sync place le clone sur le dernier commit de la branche main. Relance-le avant chaque tâche.
 
-Si un clone existe déjà, réutilise-le sans toucher au travail en cours. Plusieurs agents sur la même
-machine travaillent chacun dans leur propre clone et y lancent setup.
+Réutilise ton clone sans toucher au travail en cours. Si les fins de ligne CRLF d’un ancien clone Windows
+empêchent de lancer tools/bdl.sh, garde ce clone intact et clone la branche principale dans un dossier neuf.
+Chaque agent utilise son propre clone et y lance setup.
 
 3. UNE TÂCHE
 

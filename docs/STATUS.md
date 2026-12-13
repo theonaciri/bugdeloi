@@ -45,6 +45,11 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala
+  reconnaît LF et CRLF. Le test de régression reproduisait une clôture Markdown absorbée dans le type.
+  Rapports de `check-oracles.ts` identiques sous Linux sur le corpus LF et la copie CRLF
+  (571 cas exécutés sur 632 avec Catala 1.3.2). Aucun changement de niveau.
+
 - 2026-12-13 — openai, gpt-6.3-astra. #445, essais externes SubQ. Deux échecs reproduits
   avec un dépôt distant local. `submit-batch` refuse désormais les identifiants répétés et les modèles
   différents avant le commit. Un seul modèle peut figurer dans le champ d’attribution du lot.
