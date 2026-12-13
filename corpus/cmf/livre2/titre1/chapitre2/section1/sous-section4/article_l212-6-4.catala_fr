@@ -1,0 +1,55 @@
+#### Article L212-6-4|LEGIARTI000006647405
+
+En cas de mise en oeuvre du 2° de l'article L. 212-6-3, l'évaluation des titres est faite selon les méthodes objectives pratiquées en cas de cession d'actifs et tient compte, selon une pondération appropriée à chaque cas, de la valeur des actifs, des bénéfices réalisés, de la valeur boursière, de l'existence de filiales et des perspectives d'activité. L'indemnisation est égale, par titre, au résultat de l'évaluation précitée ou, s'il est plus élevé, au prix proposé lors de l'offre ou de la demande de retrait. Le montant de l'indemnisation revenant aux détenteurs non identifiés est consigné.
+
+Interface `IndemnisationDesCertificats@v1`. Version applicable à compter du 2004-06-26, sans date de fin connue.
+
+```catala
+déclaration énumération IndemnisationDesCertificatsValeur:
+  -- HorsChamp
+  -- SansObjet
+  -- PrixInconnu
+  -- Déterminée contenu argent
+
+déclaration champ d'application IndemnisationDesCertificats:
+  entrée date_d_application contenu date
+  entrée mise_en_oeuvre_du_2_de_l_article_L_212_6_3 contenu booléen
+  entrée appréciation_évaluation_des_titres_par_titre contenu argent
+  entrée prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait contenu optionnel de argent
+  entrée détenteur_identifié contenu booléen
+  entrée nombre_de_titres contenu entier
+  résultat indemnisation_par_titre contenu IndemnisationDesCertificatsValeur
+  résultat montant_consigné contenu IndemnisationDesCertificatsValeur
+```
+
+```catala
+champ d'application IndemnisationDesCertificats:
+  # LEGIARTI000006647405
+  assertion date_d_application >= |2004-06-26|
+
+  # LEGIARTI000006647405
+  définition indemnisation_par_titre égal à
+    si non mise_en_oeuvre_du_2_de_l_article_L_212_6_3 alors HorsChamp
+    sinon si prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait est vide alors PrixInconnu
+    sinon Déterminée (
+      si prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait > appréciation_évaluation_des_titres_par_titre
+      alors prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait
+      sinon appréciation_évaluation_des_titres_par_titre)
+
+  # LEGIARTI000006647405
+  définition montant_consigné égal à
+    si non mise_en_oeuvre_du_2_de_l_article_L_212_6_3 alors HorsChamp
+    sinon si détenteur_identifié alors SansObjet
+    sinon si prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait est vide alors PrixInconnu
+    sinon Déterminée (indemnisation_par_titre_montant * nombre_de_titres)
+
+#[test]
+champ d'application TestPrixInconnuDetenteurNonIdentifie:
+  définition IndemnisationDesCertificats.date_d_application égal à |2004-06-26|
+  définition mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition appréciation_évaluation_des_titres_par_titre égal à 10,00 €
+  définition détenteur_identifié égal à faux
+  définition nombre_de_titres égal à 3
+  assertion indemnisation_par_titre = PrixInconnu
+  assertion montant_consigné = PrixInconnu
+```

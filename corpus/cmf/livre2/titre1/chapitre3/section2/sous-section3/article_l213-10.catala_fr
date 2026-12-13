@@ -1,0 +1,117 @@
+#### Article L213-10|LEGIARTI000006647880
+
+Préalablement à l'émission d'obligations, l'association doit : 1. Etre immatriculée au registre du commerce et des sociétés dans des conditions et selon des modalités fixées par décret ; 2. Prévoir dans ses statuts les conditions dans lesquelles seront désignées les personnes chargées de la diriger, de la représenter et de l'engager vis-à-vis des tiers, ainsi que la constitution d'un organe collégial chargé de contrôler les actes de ces personnes. Si les statuts prévoient la nomination d'un conseil d'administration, l'association n'est pas tenue de constituer l'organe collégial mentionné ci-dessus. L'organe collégial ou le conseil d'administration sont composés de trois personnes au moins élues parmi les membres.
+
+Interface `ObligationsAssociationL213_10@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ObligationsAssociationL213_10Rôle:
+  -- OrganeCollégial
+  -- ConseilAdministration
+
+déclaration énumération ObligationsAssociationL213_10OrganeDeContrôle:
+  -- OrganeCollégial
+  -- ConseilAdministration
+  -- NonConforme
+
+déclaration structure ObligationsAssociationL213_10Organe:
+  donnée rôle contenu ObligationsAssociationL213_10Rôle
+  donnée effectif contenu entier
+  donnée toutes_les_personnes_sont_élues_parmi_les_membres contenu booléen
+
+déclaration champ d'application ObligationsAssociationL213_10:
+  entrée date_d_application contenu date
+  entrée immatriculée_au_registre_du_commerce_et_des_sociétés contenu booléen
+  entrée statuts_prévoient_désignation_pour_diriger contenu booléen
+  entrée statuts_prévoient_désignation_pour_représenter contenu booléen
+  entrée statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers contenu booléen
+  entrée statuts_prévoient_organe_collégial_de_contrôle contenu booléen
+  entrée statuts_prévoient_conseil_d_administration contenu booléen
+  entrée organes_de_contrôle_existants contenu liste de ObligationsAssociationL213_10Organe
+  entrée appréciation_tous_les_organes_existants_sont_soumis_au_seuil contenu booléen
+  entrée appréciation_absence_de_tout_organe_fait_échouer_la_composition contenu booléen
+  résultat organe_collégial_requis contenu booléen
+  résultat conseil_d_administration_constitué contenu booléen
+  résultat organe_de_contrôle_exigé contenu ObligationsAssociationL213_10OrganeDeContrôle
+  résultat statuts_conformes contenu booléen
+  résultat composition_minimale_respectée contenu booléen
+  résultat préalables_à_l_émission_réunis contenu booléen
+```
+
+```catala
+# Article L213-10
+soit seuil_effectif_minimal contenu entier égal à 3
+
+champ d'application ObligationsAssociationL213_10 :
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L213-10 : un organe de rôle ConseilAdministration implique la prévision statutaire correspondante
+  assertion
+    pour tout o dans organes_de_contrôle_existants,
+      o.rôle = ConseilAdministration ⇒ statuts_prévoient_conseil_d_administration
+
+  # Article L213-10 : au plus un organe par rôle (approximation, à vérifier à la compilation)
+  assertion
+    pour tout o1 dans organes_de_contrôle_existants,
+      pour tout o2 dans organes_de_contrôle_existants,
+        o1.rôle = o2.rôle ⇒ o1.effectif = o2.effectif
+
+  définition conseil_d_administration_constitué égal à
+    il existe o dans organes_de_contrôle_existants tel que o.rôle = ConseilAdministration
+
+  définition organe_collégial_requis égal à
+    non statuts_prévoient_conseil_d_administration
+
+  définition organe_de_contrôle_exigé égal à
+    si statuts_prévoient_conseil_d_administration alors ConseilAdministration
+    sinon si statuts_prévoient_organe_collégial_de_contrôle alors OrganeCollégial
+    sinon NonConforme
+
+  définition statuts_conformes égal à
+    statuts_prévoient_désignation_pour_diriger
+    ∧ statuts_prévoient_désignation_pour_représenter
+    ∧ statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers
+    ∧ (si organe_collégial_requis alors statuts_prévoient_organe_collégial_de_contrôle sinon vrai)
+
+  définition composition_minimale_respectée égal à
+    si (il existe o dans organes_de_contrôle_existants tel que o.rôle = OrganeCollégial)
+       ∧ conseil_d_administration_constitué
+    alors appréciation_tous_les_organes_existants_sont_soumis_au_seuil
+    sinon si non (il existe o dans organes_de_contrôle_existants tel que vrai)
+    alors non appréciation_absence_de_tout_organe_fait_échouer_la_composition
+    sinon pour tout o dans organes_de_contrôle_existants,
+      (o.effectif >= seuil_effectif_minimal
+       ∧ o.toutes_les_personnes_sont_élues_parmi_les_membres)
+
+  définition préalables_à_l_émission_réunis égal à
+    immatriculée_au_registre_du_commerce_et_des_sociétés
+    ∧ statuts_conformes
+    ∧ composition_minimale_respectée
+
+#[test]
+champ d'application TestConseilConforme :
+  soit r égal à ObligationsAssociationL213_10 avec {
+    date_d_application: |2026-12-13|,
+    immatriculée_au_registre_du_commerce_et_des_sociétés: vrai,
+    statuts_prévoient_désignation_pour_diriger: vrai,
+    statuts_prévoient_désignation_pour_représenter: vrai,
+    statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers: vrai,
+    statuts_prévoient_organe_collégial_de_contrôle: faux,
+    statuts_prévoient_conseil_d_administration: vrai,
+    organes_de_contrôle_existants: [
+      { rôle: ConseilAdministration, effectif: 3,
+        toutes_les_personnes_sont_élues_parmi_les_membres: vrai }
+    ],
+    appréciation_tous_les_organes_existants_sont_soumis_au_seuil: vrai,
+    appréciation_absence_de_tout_organe_fait_échouer_la_composition: vrai
+  }
+  assertion r.conseil_d_administration_constitué
+  assertion r.organe_collégial_requis = faux
+  assertion r.préalables_à_l_émission_réunis
+```
+
+Points à vérifier avant livraison au guichet :
+
+- La fiche N1 est tronquée (« s'il es… ») et les deux candidats AMBIGUITE ne sont pas fournis. J'ai donc retenu l'interprétation suivante : la première appréciation ne sert que lorsque les deux organes coexistent, la seconde ne sert que lorsque la liste est vide, et sinon le seuil (effectif ≥ 3 et élection parmi les membres) est calculé à partir des données.
+- L'assertion « au plus un organe par rôle » est une approximation : elle ne détecte pas deux organes identiques du même rôle. Une vérification exacte demande un compteur.
+- Je n'ai pas pu compiler : la syntaxe (en particulier `soit`, les appels de champ d'application dans le test, `il existe` et les `assertion` de liste) est à valider avec le compilateur Catala 1.3.2.

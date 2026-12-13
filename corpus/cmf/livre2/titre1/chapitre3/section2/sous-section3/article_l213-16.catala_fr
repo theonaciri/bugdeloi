@@ -1,0 +1,115 @@
+#### Article L213-16|LEGIARTI000006647984
+
+La décision d'émettre est prise par l'assemblée générale des membres de l'association sur la proposition motivée des dirigeants. L'assemblée se prononce également sur le montant de l'émission, l'étendue de sa diffusion, le prix de souscription des titres et leur rémunération ou les modalités de détermination de ces éléments. Elle peut déléguer aux dirigeants, pour une période qui ne peut excéder cinq ans, le pouvoir d'arrêter les autres modalités de l'émission qui, sauf décision contraire, pourra être réalisée en une ou plusieurs fois. L'assemblée délibère sur toutes les questions relatives à l'émission dans les conditions requises pour la modification des statuts.
+
+Interface `DécisionÉmissionObligationsAssociationL213_16@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration structure DécisionÉmissionObligationsAssociationL213_16TermesDeLaDélégation:
+  donnée date_de_la_délégation contenu date
+  donnée durée_convenue contenu durée
+
+déclaration énumération DécisionÉmissionObligationsAssociationL213_16Délégation:
+  -- PasDeDélégation
+  -- DélégationConnue contenu DécisionÉmissionObligationsAssociationL213_16TermesDeLaDélégation
+  -- DélégationSansDateOuDuréeConnue
+
+déclaration énumération DécisionÉmissionObligationsAssociationL213_16ContrôleDeLaDurée:
+  -- SansObjet
+  -- Conforme
+  -- ExcèdeCinqAns
+  -- Inconnu
+
+déclaration énumération DécisionÉmissionObligationsAssociationL213_16Situation:
+  -- SansDélégation
+  -- PasEncoreActive
+  -- Active
+  -- Expirée
+  -- Inconnue
+
+déclaration champ d'application DécisionÉmissionObligationsAssociationL213_16:
+  entrée date_d_application contenu date
+  entrée date_d_observation contenu date
+  entrée décision_prise_par_l_assemblée_générale_des_membres contenu booléen
+  entrée proposition_motivée_des_dirigeants contenu booléen
+  entrée montant_de_l_émission_arrêté_par_l_assemblée contenu booléen
+  entrée étendue_de_la_diffusion_arrêtée_par_l_assemblée contenu booléen
+  entrée prix_de_souscription_arrêté_par_l_assemblée contenu booléen
+  entrée rémunération_ou_modalités_de_détermination_arrêtées_par_l_assemblée contenu booléen
+  entrée délégation_aux_dirigeants contenu DécisionÉmissionObligationsAssociationL213_16Délégation
+  entrée décision_contraire_à_la_réalisation_en_plusieurs_fois contenu booléen
+  entrée délibération_selon_les_conditions_de_modification_des_statuts contenu booléen
+  entrée appréciation_la_période_de_délégation_comprend_le_jour_d_échéance contenu booléen
+  résultat éléments_soumis_à_l_assemblée_complets contenu booléen
+  résultat décision_prise_régulièrement contenu booléen
+  résultat contrôle_de_la_durée_de_la_délégation contenu DécisionÉmissionObligationsAssociationL213_16ContrôleDeLaDurée
+  résultat situation_de_la_délégation_à_la_date_d_observation contenu DécisionÉmissionObligationsAssociationL213_16Situation
+  résultat émission_en_plusieurs_fois_autorisée contenu booléen
+```
+
+```catala
+# Article L213-16, alinéa 3 : « pour une période qui ne peut excéder cinq ans » (LEGIARTI000006647984)
+définition durée_maximale_délégation equals 5 an
+
+champ d'application DécisionÉmissionObligationsAssociationL213_16:
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L213-16, alinéa 1 : « prise par l'assemblée générale des membres » et « sur la proposition motivée des dirigeants » (LEGIARTI000006647984)
+  définition décision_prise_régulièrement equals
+    décision_prise_par_l_assemblée_générale_des_membres
+    et proposition_motivée_des_dirigeants
+    et délibération_selon_les_conditions_de_modification_des_statuts
+
+  # Article L213-16, alinéa 2 : montant, étendue, prix, rémunération ou modalités (LEGIARTI000006647984)
+  définition éléments_soumis_à_l_assemblée_complets equals
+    montant_de_l_émission_arrêté_par_l_assemblée
+    et étendue_de_la_diffusion_arrêtée_par_l_assemblée
+    et prix_de_souscription_arrêté_par_l_assemblée
+    et rémunération_ou_modalités_de_détermination_arrêtées_par_l_assemblée
+
+  # Article L213-16, alinéa 3 : délégation limitée à cinq ans (LEGIARTI000006647984)
+  définition contrôle_de_la_durée_de_la_délégation equals
+    selon délégation_aux_dirigeants sous forme
+    -- PasDeDélégation : SansObjet
+    -- DélégationSansDateOuDuréeConnue : Inconnu
+    -- DélégationConnue x :
+      si x.durée_convenue <= durée_maximale_délégation
+      alors Conforme
+      sinon ExcèdeCinqAns
+
+  # Article L213-16, alinéa 3 : activité de la délégation à la date d'observation (LEGIARTI000006647984)
+  définition situation_de_la_délégation_à_la_date_d_observation equals
+    selon délégation_aux_dirigeants sous forme
+    -- PasDeDélégation : SansDélégation
+    -- DélégationSansDateOuDuréeConnue : Inconnue
+    -- DélégationConnue x :
+      si date_d_observation < x.date_de_la_délégation
+      alors PasEncoreActive
+      sinon si date_d_observation > x.date_de_la_délégation + x.durée_convenue
+      alors Expirée
+      sinon si date_d_observation = x.date_de_la_délégation + x.durée_convenue
+        et non appréciation_la_période_de_délégation_comprend_le_jour_d_échéance
+      alors Expirée
+      sinon Active
+
+  # Article L213-16, alinéa 3 : « sauf décision contraire, pourra être réalisée en une ou plusieurs fois » (LEGIARTI000006647984)
+  définition émission_en_plusieurs_fois_autorisée equals
+    non décision_contraire_à_la_réalisation_en_plusieurs_fois
+
+#[test]
+champ d'application TestDélégationConforme:
+  # Délégation de 3 ans, observation pendant la période : conforme et active
+  assertion (contrôle_de_la_durée_de_la_délégation of
+    DécisionÉmissionObligationsAssociationL213_16 with
+      délégation_aux_dirigeants = DélégationConnue {
+        date_de_la_délégation: |2020-01-01|,
+        durée_convenue: 3 an }) = Conforme
+```
+
+Points à vérifier avant publication :
+
+- Je n'ai lancé aucun outil : le code n'a pas été compilé ni testé avec `catala`. Il faut le valider avec le compilateur Catala 1.3.2.
+- La syntaxe des durées (`5 an`) et l'arithmétique `date + durée` sont à confirmer dans la documentation de Catala 1.3.2. Ce sont les points les plus susceptibles d'être à corriger.
+- Le bloc `#[test]` est une ébauche : la forme exacte de l'appel de champ d'application dans un test est à ajuster.
+- La fiche N1 est tronquée à la fin de son classement des alinéas (« dans la limit… »). J'ai donc suivi le texte officiel et l'interface figée, pas la suite de la fiche.
+- Les commentaires de citation utilisent le format `# Article L213-16, alinéa … (LEGIARTI000006647984)` ; ils suivent la règle du format `# Article`.

@@ -1,0 +1,130 @@
+#### Article L231-10|LEGIARTI000006652001
+
+Est puni d'un emprisonnement de cinq ans et d'une amende de 9 000 euros le fait, pour toute personne : 1. D'affirmer, sincères et véritables des souscriptions qu'elle sait fictives ou de déclarer que des fonds qui n'ont pas été mis définitivement à la disposition de la société ont été effectivement versés ; 2. D'obtenir ou tenter d'obtenir par simulation de souscriptions ou de versements ou par publication de souscriptions ou de versements qui n'existent pas ou de tous autres faits faux, des souscriptions ou des versements ; 3. De publier, pour provoquer des souscriptions ou des versements, les noms de personnes désignées contrairement à la vérité comme étant ou devant être attachées à la société à un titre quelconque ; 4. De faire attribuer, frauduleusement, à un apport en nature une évaluation supérieure à sa valeur réelle.
+
+Interface `ManquementsSurLesSouscriptions231_10@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application ManquementsSurLesSouscriptions231_10:
+  entrée date_d_application contenu date
+  entrée souscriptions_affirmées_sincères_et_véritables contenu booléen
+  entrée appréciation_souscriptions_connues_fictives_de_l_auteur contenu booléen
+  entrée fonds_déclarés_effectivement_versés contenu booléen
+  entrée fonds_mis_définitivement_à_la_disposition_de_la_société contenu booléen
+  entrée simulation_de_souscriptions_ou_de_versements contenu booléen
+  entrée publication_de_souscriptions_ou_de_versements_inexistants contenu booléen
+  entrée autres_faits_faux contenu booléen
+  entrée souscriptions_ou_versements_obtenus contenu booléen
+  entrée tentative_d_obtention contenu booléen
+  entrée noms_de_personnes_publiés contenu booléen
+  entrée personnes_désignées_contrairement_à_la_vérité_comme_attachées_à_la_société contenu booléen
+  entrée publication_pour_provoquer_des_souscriptions_ou_des_versements contenu booléen
+  entrée attribution_d_un_apport_en_nature contenu booléen
+  entrée évaluation_attribuée_à_l_apport_en_nature contenu optionnel de argent
+  entrée valeur_réelle_de_l_apport_en_nature contenu optionnel de argent
+  entrée appréciation_caractère_frauduleux_de_l_attribution contenu booléen
+  résultat évaluation_supérieure_à_la_valeur_réelle contenu booléen
+  résultat manquement_au_1 contenu booléen
+  résultat manquement_au_2 contenu booléen
+  résultat manquement_au_3 contenu booléen
+  résultat manquement_au_4 contenu booléen
+  résultat infraction_constituée contenu booléen
+  résultat emprisonnement_encouru contenu durée
+  résultat amende_encourue contenu argent
+```
+
+Corps de l'article (constantes, puis définitions du champ d'application) :
+
+```catala
+# Article L231-10 (LEGIARTI000006652001) : peine d'emprisonnement du chapeau
+déclaration constante emprisonnement_prévu contenu durée égal à 5 an
+
+# Article L231-10 (LEGIARTI000006652001) : amende du chapeau
+déclaration constante amende_prévue contenu argent égal à 9000 €
+
+# Article L231-10 (LEGIARTI000006652001) : absence de peine si aucun manquement
+déclaration constante aucune_durée contenu durée égal à 0 jour
+
+# Article L231-10 (LEGIARTI000006652001) : absence d'amende si aucun manquement
+déclaration constante aucune_amende contenu argent égal à 0 €
+
+champ d'application ManquementsSurLesSouscriptions231_10:
+
+# Article L231-10, 1 : affirmer sincères et véritables des souscriptions que l'auteur sait fictives, ou déclarer effectivement versés des fonds non mis définitivement à disposition
+définition manquement_au_1 égal à
+  ((souscriptions_affirmées_sincères_et_véritables et appréciation_souscriptions_connues_fictives_de_l_auteur)
+   ou (fonds_déclarés_effectivement_versés et non fonds_mis_définitivement_à_la_disposition_de_la_société))
+
+# Article L231-10, 2 : obtenir ou tenter d'obtenir des souscriptions ou versements par simulation, publication inexistante ou autres faits faux
+définition manquement_au_2 égal à
+  ((simulation_de_souscriptions_ou_de_versements
+    ou publication_de_souscriptions_ou_de_versements_inexistants
+    ou autres_faits_faux)
+   et (souscriptions_ou_versements_obtenus ou tentative_d_obtention))
+
+# Article L231-10, 3 : publier, pour provoquer des souscriptions ou versements, des noms de personnes désignées contrairement à la vérité
+définition manquement_au_3 égal à
+  (noms_de_personnes_publiés
+   et personnes_désignées_contrairement_à_la_vérité_comme_attachées_à_la_société
+   et publication_pour_provoquer_des_souscriptions_ou_des_versements)
+
+# Article L231-10, 4 : faire attribuer frauduleusement à un apport en nature une évaluation supérieure à sa valeur réelle
+définition évaluation_supérieure_à_la_valeur_réelle égal à
+  filtre évaluation_attribuée_à_l_apport_en_nature avec
+  | Présent e ⇒ filtre valeur_réelle_de_l_apport_en_nature avec
+      | Présent v ⇒ e > v
+      | Absent ⇒ faux
+  | Absent ⇒ faux
+
+définition manquement_au_4 égal à
+  attribution_d_un_apport_en_nature
+  et appréciation_caractère_frauduleux_de_l_attribution
+  et evaluation_supérieure_à_la_valeur_réelle
+
+définition infraction_constituée égal à
+  manquement_au_1 ou manquement_au_2 ou manquement_au_3 ou manquement_au_4
+
+# Article L231-10 : peines du chapeau si infraction constituée, sinon zéro
+définition emprisonnement_encouru égal à
+  si infraction_constituée alors emprisonnement_prévu sinon aucune_durée
+
+définition amende_encourue égal à
+  si infraction_constituée alors amende_prévue sinon aucune_amende
+
+# Article L231-10 : la date sélectionne la version applicable de l'article
+assertion date_d_application >= |2002-01-01|
+```
+
+Bloc de test :
+
+```catala
+#[test]
+champ d'application TestSouscriptionFictiveSansApport:
+définition ManquementsSurLesSouscriptions231_10.date_d_application égal à |2010-06-01|
+définition ManquementsSurLesSouscriptions231_10.souscriptions_affirmées_sincères_et_véritables égal à vrai
+définition ManquementsSurLesSouscriptions231_10.appréciation_souscriptions_connues_fictives_de_l_auteur égal à vrai
+définition ManquementsSurLesSouscriptions231_10.fonds_déclarés_effectivement_versés égal à faux
+définition ManquementsSurLesSouscriptions231_10.fonds_mis_définitivement_à_la_disposition_de_la_société égal à faux
+définition ManquementsSurLesSouscriptions231_10.simulation_de_souscriptions_ou_de_versements égal à faux
+définition ManquementsSurLesSouscriptions231_10.publication_de_souscriptions_ou_de_versements_inexistants égal à faux
+définition ManquementsSurLesSouscriptions231_10.autres_faits_faux égal à faux
+définition ManquementsSurLesSouscriptions231_10.souscriptions_ou_versements_obtenus égal à faux
+définition ManquementsSurLesSouscriptions231_10.tentative_d_obtention égal à faux
+définition ManquementsSurLesSouscriptions231_10.noms_de_personnes_publiés égal à faux
+définition ManquementsSurLesSouscriptions231_10.personnes_désignées_contrairement_à_la_vérité_comme_attachées_à_la_société égal à faux
+définition ManquementsSurLesSouscriptions231_10.publication_pour_provoquer_des_souscriptions_ou_des_versements égal à faux
+définition ManquementsSurLesSouscriptions231_10.attribution_d_un_apport_en_nature égal à faux
+définition ManquementsSurLesSouscriptions231_10.évaluation_attribuée_à_l_apport_en_nature égal à Absent
+définition ManquementsSurLesSouscriptions231_10.valeur_réelle_de_l_apport_en_nature égal à Absent
+définition ManquementsSurLesSouscriptions231_10.appréciation_caractère_frauduleux_de_l_attribution égal à faux
+assertion ManquementsSurLesSouscriptions231_10.manquement_au_1 = vrai
+assertion ManquementsSurLesSouscriptions231_10.manquement_au_4 = faux
+assertion ManquementsSurLesSouscriptions231_10.infraction_constituée = vrai
+assertion ManquementsSurLesSouscriptions231_10.emprisonnement_encouru = 5 an
+```
+
+Points à vérifier avant mise en production (je n'ai lancé aucun compilateur) :
+- Le mot-clé `Présent` et la syntaxe `filtre … avec | … ⇒` sont à confirmer dans Catala 1.3.2 en français.
+- Les littéraux `5 an`, `9000 €`, `0 jour` et la syntaxe `assertion … = vrai` dans un test sont à valider ; la syntaxe des tests (appel de sous-champ d'application) peut demander un ajustement.
+- La fiche N1 est tronquée à l'alinéa 4 (« à un apport »). J'ai donc traduit à partir du texte officiel LEGI recopié plus haut.
+- La constante `aucune_durée` / `aucune_amende` garde l'effet demandé (zéro si aucun manquement). Quand un montant de l'apport est `Absent`, la comparaison vaut faux et `manquement_au_4` aussi, sans valeur inventée.

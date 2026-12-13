@@ -1,0 +1,86 @@
+#### Article L213-22|LEGIARTI000006648252
+
+Les porteurs de titres d'emprunts amortis, émis ou gérés par l'Etat ne peuvent se voir réclamer le montant des coupons échus qui ont été détachés avant la présentation au remboursement. Seuls les intérêts correspondant aux coupons manquants venus à échéance après la date de présentation sont déduits du capital remboursé.
+
+Interface `RemboursementEmpruntÉtat@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération RemboursementEmpruntÉtatCouponSituation:
+  -- DétachéAvantLaPrésentation
+  -- Manquant
+  -- Attaché
+
+déclaration structure RemboursementEmpruntÉtatCoupon:
+  donnée identifiant contenu entier
+  donnée date_d_échéance contenu date
+  donnée montant contenu argent
+  donnée situation contenu RemboursementEmpruntÉtatCouponSituation
+
+déclaration champ d'application RemboursementEmpruntÉtat:
+  entrée date_d_application contenu date
+  entrée titre_d_emprunt_amorti_émis_ou_géré_par_l_État contenu booléen
+  entrée date_de_présentation_au_remboursement contenu date
+  entrée capital_à_rembourser contenu argent
+  entrée coupons contenu liste de RemboursementEmpruntÉtatCoupon
+  entrée appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants contenu booléen
+  résultat montant_des_coupons_détachés_échus_non_réclamables contenu optionnel de argent
+  résultat intérêts_déduits_du_capital_remboursé contenu optionnel de argent
+  résultat capital_remboursé contenu optionnel de argent
+  résultat coupons_manquants_non_déduits contenu optionnel de liste de entier
+  résultat coupons_détachés_à_échéance_postérieure contenu optionnel de liste de entier
+  résultat montant_des_coupons_détachés_à_échéance_postérieure contenu optionnel de argent
+
+# Article L213-22 (LEGIARTI000006648252) : version applicable à compter du 2001-01-01
+champ d'application RemboursementEmpruntÉtat:
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L213-22 : coupons détachés échus avant la présentation, non réclamables (échéance incluse)
+  définition montant_des_coupons_détachés_échus_non_réclamables sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+    conséquence égal à
+      somme des montant pour c dans coupons tel que
+        c.situation = DétachéAvantLaPrésentation et c.date_d_échéance <= date_de_présentation_au_remboursement
+
+  # Article L213-22 : seuls les intérêts des coupons manquants échéant après la présentation sont déduits
+  # (hypothèse : coupons détachés postérieurs comptés comme manquants si l'appréciation est vraie, à confirmer)
+  définition intérêts_déduits_du_capital_remboursé sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+    conséquence égal à
+      somme des montant pour c dans coupons tel que
+        (c.situation = Manquant
+          ou (appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants
+              et c.situation = DétachéAvantLaPrésentation))
+        et c.date_d_échéance > date_de_présentation_au_remboursement
+
+  # Article L213-22 : capital remboursé = capital à rembourser − intérêts déduits, sans arrondi
+  définition capital_remboursé sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+    conséquence égal à
+      capital_à_rembourser − intérêts_déduits_du_capital_remboursé
+
+  # Article L213-22 : coupons manquants échus au plus tard le jour de la présentation, non déduits
+  définition coupons_manquants_non_déduits sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+    conséquence égal à
+      liste des c.identifiant pour c dans coupons tel que
+        c.situation = Manquant et c.date_d_échéance <= date_de_présentation_au_remboursement
+
+  # Article L213-22 : coupons détachés à échéance postérieure (population indépendante de l'appréciation)
+  définition coupons_détachés_à_échéance_postérieure sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+    conséquence égal à
+      liste des c.identifiant pour c dans coupons tel que
+        c.situation = DétachéAvantLaPrésentation et c.date_d_échéance > date_de_présentation_au_remboursement
+
+  définition montant_des_coupons_détachés_à_échéance_postérieure sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+    conséquence égal à
+      somme des c.montant pour c dans coupons tel que
+        c.situation = DétachéAvantLaPrésentation et c.date_d_échéance > date_de_présentation_au_remboursement
+
+#[test]
+champ d'application TestRemboursementEmpruntÉtat:
+  # Article L213-22 : cas de test (capital 1000,00 €, présentation le 2010-06-15)
+  # C1 détaché échu 50,00 € ; C2 manquant postérieur 20,00 € (déduit) ;
+  # C3 manquant le jour même 10,00 € (non déduit) ; C4 attaché 15,00 € ; C5 détaché postérieur 30,00 €
+  assertion RemboursementEmpruntÉtat.capital_remboursé = Présent de 980.00 €
+  assertion RemboursementEmpruntÉtat.intérêts_déduits_du_capital_remboursé = Présent de 20.00 €
+```
+
+Points à vérifier avant mise en production :
+- Je n'ai pas pu compiler ce code : lancez `catala` 1.3.2 pour valider la syntaxe (notamment les opérateurs de liste, les littéraux monétaires et la forme des tests, qui peuvent différer de ce que j'ai écrit).
+- La fiche s'arrête au milieu de la phrase du point 5 (« sur laquel »). J'ai déduit la règle des coupons détachés postérieurs de l'énoncé ; la règle de déduction selon l'appréciation d'entrée est une hypothèse à confirmer.

@@ -1,0 +1,86 @@
+#### Article L231-14|LEGIARTI000006652009
+
+Est puni d'un emprisonnement de deux ans et d'une amende de 9 000 euros le fait, pour toute personne : 1. D'empêcher un associé de participer à une assemblée ; 2. De participer au vote dans une assemblée, en se présentant faussement comme associé, directement ou par personne interposée ; 3. De se faire accorder, garantir ou promettre des avantages pour voter dans un certain sens ou pour ne pas participer au vote, ou d'accorder, garantir ou promettre ces avantages.
+
+Interface `ManquementsAuxAssemblées231_14@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application ManquementsAuxAssemblées231_14:
+  entrée date_d_application contenu date
+  entrée empêchement_de_participation_d_un_associé_à_une_assemblée contenu booléen
+  entrée participation_au_vote_dans_une_assemblée contenu booléen
+  entrée présentation_faussement_comme_associé contenu booléen
+  entrée vote_directement contenu booléen
+  entrée vote_par_personne_interposée contenu booléen
+  entrée avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens contenu booléen
+  entrée avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote contenu booléen
+  entrée avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens contenu booléen
+  entrée avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote contenu booléen
+  résultat manquement_au_1 contenu booléen
+  résultat manquement_au_2 contenu booléen
+  résultat manquement_au_3 contenu booléen
+  résultat infraction_constituée contenu booléen
+  résultat emprisonnement_encouru contenu durée
+  résultat amende_encourue contenu argent
+```
+
+```catala
+# LEGIARTI000006652009 : peine d'emprisonnement de deux ans
+déclaration peine_emprisonnement_prévue contenu durée
+définition peine_emprisonnement_prévue égal à 2 an
+
+# LEGIARTI000006652009 : amende de 9 000 euros
+déclaration peine_amende_prévue contenu argent
+définition peine_amende_prévue égal à 9000 €
+
+champ d'application ManquementsAuxAssemblées231_14 :
+  assertion date_d_application >= |2002-01-01|
+
+  # LEGIARTI000006652009 : alinéa 1, empêcher un associé de participer à une assemblée
+  définition manquement_au_1 égal à empêchement_de_participation_d_un_associé_à_une_assemblée
+
+  # LEGIARTI000006652009 : alinéa 2, vote direct ou par personne interposée, en se présentant faussement comme associé
+  définition manquement_au_2 égal à
+    participation_au_vote_dans_une_assemblée
+    et présentation_faussement_comme_associé
+    et (vote_directement ou vote_par_personne_interposée)
+
+  # LEGIARTI000006652009 : alinéa 3, recevoir ou accorder, garantir ou promettre des avantages pour voter dans un certain sens ou pour ne pas participer au vote
+  définition manquement_au_3 égal à
+    avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens
+    ou avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote
+    ou avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens
+    ou avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote
+
+  # LEGIARTI000006652009 : chapeau, l'infraction est constituée si au moins un manquement est réuni
+  définition infraction_constituée égal à
+    manquement_au_1 ou manquement_au_2 ou manquement_au_3
+
+  définition emprisonnement_encouru égal à
+    si infraction_constituée alors peine_emprisonnement_prévue sinon 0 jour
+
+  définition amende_encourue égal à
+    si infraction_constituée alors peine_amende_prévue sinon 0 €
+```
+
+```catala
+#[test]
+champ d'application TestManquementsAuxAssemblées231_14 :
+  définition résultat_vote_direct égal à
+    appel ManquementsAuxAssemblées231_14 avec {
+      date_d_application: |2002-01-01|,
+      empêchement_de_participation_d_un_associé_à_une_assemblée: faux,
+      participation_au_vote_dans_une_assemblée: vrai,
+      présentation_faussement_comme_associé: vrai,
+      vote_directement: vrai,
+      vote_par_personne_interposée: faux,
+      avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens: faux,
+      avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote: faux,
+      avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens: faux,
+      avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote: faux
+    }
+
+  assertion résultat_vote_direct.manquement_au_2
+  assertion résultat_vote_direct.infraction_constituée
+  assertion résultat_vote_direct.amende_encourue = 9000 €
+```

@@ -1,0 +1,79 @@
+#### Article L212-6-3|LEGIARTI000006647392
+
+Afin d'assurer l'égalité des porteurs de certificats d'investissement ou de certificats de droit de vote et la transparence du marché, le règlement général de l'Autorité des marchés financiers détermine : 1° Les conditions applicables aux procédures d'offre publique et de demande de retrait portant sur des certificats d'investissement ou des certificats de droit de vote admis aux négociations sur un marché réglementé ou qui ont cessé d'être négociés sur un marché réglementé, lorsque le ou les actionnaires majoritaires de la société émettrice de ces certificats détiennent seul ou de concert au sens des dispositions de l'article L. 233-10 du code de commerce une fraction déterminée du capital et des droits de vote ; 2° Les conditions dans lesquelles, à l'issue d'une procédure d'offre publique ou de demande de retrait, les certificats d'investissement ou les certificats de droit de vote non présentés par leurs porteurs, dès lors qu'ils ne représentent pas plus de 5 % du capital ou des droits de vote, sont transférés aux actionnaires majoritaires à leur demande, et les détenteurs indemnisés.
+
+Interface `TransfertDesCertificatsNonPrésentés@v1`. Version applicable à compter du 2004-06-26, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDuSeuil:
+  # TODO juridique : le texte ne dit pas si le seuil de 5 % s'apprécie séparément sur le capital
+  # et sur les droits de vote (disjonction), ou sur les deux fractions à la fois (conjonction).
+  -- ChaqueFractionSéparément
+  -- LesDeuxFractionsCumulativement
+  -- ÀQualifier
+
+déclaration énumération SortSeuil:
+  -- Respecté
+  -- Dépassé
+  -- ÀQualifier
+
+déclaration énumération SortTransfert:
+  -- HorsChamp
+  -- Transféré
+  -- SeuilDépassé
+  -- ConditionsNonRemplies
+  -- ÀQualifier
+
+déclaration champ d'application TransfertDesCertificatsNonPrésentés:
+  entrée date_d_application contenu date
+  entrée pourcentage_du_capital_non_présenté contenu décimal
+  entrée pourcentage_des_droits_de_vote_non_présentés contenu décimal
+  entrée appréciation_lecture_du_seuil contenu LectureDuSeuil
+  entrée procédure_d_offre_publique_ou_de_retrait_achevée contenu booléen
+  entrée actionnaires_majoritaires_demandent_le_transfert contenu booléen
+  entrée autres_conditions_du_règlement_général_de_l_amf_remplies contenu booléen
+  résultat seuil_de_5_pour_cent contenu SortSeuil
+  résultat transfert contenu SortTransfert
+```
+
+```catala
+champ d'application TransfertDesCertificatsNonPrésentés:
+  assertion date_d_application >= |2004-06-26|
+
+  # Article L212-6-3, 2° : « ne représentent pas plus de 5 % » (5 % inclus)
+  définition seuil_de_5_pour_cent égal à
+    si appréciation_lecture_du_seuil = LectureDuSeuil.ÀQualifier alors SortSeuil.ÀQualifier
+    sinon si appréciation_lecture_du_seuil = LectureDuSeuil.ChaqueFractionSéparément alors
+      si pourcentage_du_capital_non_présenté <=. 5.00 ou pourcentage_des_droits_de_vote_non_présentés <=. 5.00
+      alors SortSeuil.Respecté
+      sinon SortSeuil.Dépassé
+    sinon
+      si pourcentage_du_capital_non_présenté <=. 5.00 et pourcentage_des_droits_de_vote_non_présentés <=. 5.00
+      alors SortSeuil.Respecté
+      sinon SortSeuil.Dépassé
+
+  # Article L212-6-3, 2° : transfert aux actionnaires majoritaires à leur demande
+  définition transfert égal à
+    si non procédure_d_offre_publique_ou_de_retrait_achevée alors SortTransfert.HorsChamp
+    sinon si seuil_de_5_pour_cent = SortSeuil.ÀQualifier alors SortTransfert.ÀQualifier
+    sinon si seuil_de_5_pour_cent = SortSeuil.Dépassé alors SortTransfert.SeuilDépassé
+    sinon si non actionnaires_majoritaires_demandent_le_transfert
+      ou non autres_conditions_du_règlement_général_de_l_amf_remplies
+    alors SortTransfert.ConditionsNonRemplies
+    sinon SortTransfert.Transféré
+```
+
+```catala
+#[test]
+champ d'application TestTransfertCertificatsNonPresentes:
+  définition résultat_test égal à TransfertDesCertificatsNonPrésentés {
+    -- date_d_application: |2010-01-01|
+    -- pourcentage_du_capital_non_présenté: 4.00
+    -- pourcentage_des_droits_de_vote_non_présentés: 5.00
+    -- appréciation_lecture_du_seuil: LectureDuSeuil.ChaqueFractionSéparément
+    -- procédure_d_offre_publique_ou_de_retrait_achevée: vrai
+    -- actionnaires_majoritaires_demandent_le_transfert: vrai
+    -- autres_conditions_du_règlement_général_de_l_amf_remplies: vrai
+  }
+  assertion résultat_test.transfert = SortTransfert.Transféré
+```

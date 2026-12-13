@@ -1,0 +1,72 @@
+#### Article L231-3|LEGIARTI000006651983
+
+Est puni d'un emprisonnement de deux ans et d'une amende de 750 000 euros le fait de diriger en droit ou en fait un organisme qui procède à des placements collectifs en valeurs mobilières sans avoir été agréé ou qui poursuit son activité malgré un retrait d'agrément.
+
+Interface `DirectionSansAgrement231_3@v1`. Version applicable à compter du 2007-06-01, sans date de fin connue.
+
+```catala
+déclaration énumération SituationDeLAgrément231_3:
+  -- JamaisDélivré
+  -- DélivréEtEnVigueur
+  -- Retiré
+
+déclaration champ d'application DirectionSansAgrement231_3:
+  entrée date_d_application contenu date
+  entrée direction_en_droit contenu booléen
+  entrée direction_en_fait contenu booléen
+  entrée activité_de_placements_collectifs_en_valeurs_mobilières contenu booléen
+  entrée situation_de_l_agrément contenu SituationDeLAgrément231_3
+  entrée activité_poursuivie_depuis_le_retrait contenu booléen
+  résultat direction_exercée contenu booléen
+  résultat poursuite_malgré_retrait contenu booléen
+  résultat infraction_constituée contenu booléen
+  résultat emprisonnement_encouru contenu durée
+  résultat amende_encourue contenu argent
+```
+
+```catala
+champ d'application DirectionSansAgrement231_3:
+
+  assertion date_d_application >= |2007-06-01|
+
+  assertion
+    si situation_de_l_agrément ≠ SituationDeLAgrément231_3.Retiré
+    alors non activité_poursuivie_depuis_le_retrait
+    sinon vrai
+
+  définition direction_exercée égal à direction_en_droit ou direction_en_fait
+
+  définition poursuite_malgré_retrait égal à
+    situation_de_l_agrément = SituationDeLAgrément231_3.Retiré
+    et activité_poursuivie_depuis_le_retrait
+
+  définition infraction_constituée égal à
+    direction_exercée
+    et activité_de_placements_collectifs_en_valeurs_mobilières
+    et (situation_de_l_agrément = SituationDeLAgrément231_3.JamaisDélivré
+         ou poursuite_malgré_retrait)
+
+  # LEGIARTI000006651983
+  définition emprisonnement_encouru égal à
+    si infraction_constituée alors 2 an sinon 0 jour
+
+  # LEGIARTI000006651983
+  définition amende_encourue égal à
+    si infraction_constituée alors 750000 € sinon 0 €
+```
+
+```catala
+#[test]
+champ d'application TestDirectionRetiréePoursuivie:
+  assertion
+    (DirectionSansAgrement231_3 {
+      -- date_d_application: |2026-01-01|
+      -- direction_en_droit: vrai
+      -- direction_en_fait: faux
+      -- activité_de_placements_collectifs_en_valeurs_mobilières: vrai
+      -- situation_de_l_agrément: SituationDeLAgrément231_3.Retiré
+      -- activité_poursuivie_depuis_le_retrait: vrai
+    }).infraction_constituée = vrai
+```
+
+Note : je n'ai pas pu compiler ce fichier avec Catala 1.3.2 (aucun outil lancé). La syntaxe des littéraux de durée (`2 an`, `0 jour`) et de montant (`750000 €`), ainsi que la forme des appels de champ d'application dans le test, sont à vérifier à la compilation.
