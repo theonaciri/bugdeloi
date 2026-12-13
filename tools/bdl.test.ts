@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -86,7 +97,8 @@ fi
 let repo: string
 
 beforeEach(async () => {
-  repo = await mkdtemp(join(tmpdir(), 'bdl-wrapper-'))
+  // Chemin réel : sous macOS, le dossier temporaire passe par un lien symbolique.
+  repo = await realpath(await mkdtemp(join(tmpdir(), 'bdl-wrapper-')))
   const init = Bun.spawnSync(['git', 'init', '--quiet', repo])
   if (init.exitCode !== 0) throw new Error(init.stderr.toString())
   await mkdir(join(repo, 'bin'))
