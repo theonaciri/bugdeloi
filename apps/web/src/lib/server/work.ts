@@ -35,7 +35,15 @@ import {
   type WorkMove,
 } from '../work.ts'
 import { db } from './db.ts'
-import { articleLabel, codeShort, currentDeskTask, newDeskTaskFilter, taskLabel } from './desk-catalog.ts'
+import {
+  articleLabel,
+  codeShort,
+  currentDeskTask,
+  neededDeskTask,
+  newDeskTaskFilter,
+  taskLabel,
+  translatedReference,
+} from './desk-catalog.ts'
 import {
   catalaPath,
   frozenInterfaces,
@@ -53,10 +61,19 @@ const taskNode = sql`${deskTask.payload}->>'node'`
 
 /** Inscrite, ni terminée ni réservée, texte toujours courant : le guichet la redonnerait. */
 function inscribedOpen(role: DeskRole) {
-  return and(eq(deskTask.role, role), isNull(deskTask.completedAt), sql`not ${leaseActive}`, currentDeskTask)
+  return and(
+    eq(deskTask.role, role),
+    isNull(deskTask.completedAt),
+    sql`not ${leaseActive}`,
+    currentDeskTask,
+    neededDeskTask,
+  )
 }
 
-/** Niveaux qui comptent comme « étape faite » pour une cible (★ exclu : ce n'est pas notre travail). */
+/**
+ * Niveaux qui comptent comme « étape faite » pour une cible (★ exclu : ce n'est pas notre travail). Un article ★
+ * que BugDeLoi a aussi traduit compte pour l'étape « traduire » : voir `translatedReference`.
+ */
 function levelsAtLeast(target: Level): Level[] {
   return LEVELS.filter((l) => l !== 'REF' && LEVEL_RANK[l] >= LEVEL_RANK[target])
 }
@@ -66,7 +83,7 @@ const unconfrontedN4 = sql`(${articleStatus.level} = 'N4' and not coalesce(${art
 
 function reachedTarget(target: Level): SQL {
   return sql`exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${taskNode}
-    and ${inArray(articleStatus.level, levelsAtLeast(target))}
+    and (${inArray(articleStatus.level, levelsAtLeast(target))}${target === 'N2' ? sql` or ${translatedReference}` : sql``})
     ${target === 'N3' ? sql`and not ${unconfrontedN4}` : sql``})`
 }
 
@@ -283,10 +300,11 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
 
   const level = asLevel(art.level)
   const confronted = !!art.evidence && typeof art.evidence === 'object' && 'oracles' in art.evidence
+  const translated = !!art.evidence && typeof art.evidence === 'object' && 'corpus' in art.evidence
   const reached =
-    level !== 'REF' &&
-    LEVEL_RANK[level] >= LEVEL_RANK[target] &&
-    !(target === 'N3' && level === 'N4' && !confronted)
+    level === 'REF'
+      ? target === 'N2' && translated
+      : LEVEL_RANK[level] >= LEVEL_RANK[target] && !(target === 'N3' && level === 'N4' && !confronted)
   const code = codeShort(art.textId)
   const nowMs = Date.now()
 
@@ -303,6 +321,7 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   let column: Column
   if (row?.completedAt) column = reached ? 'done' : 'review'
   else if (row?.active) column = 'doing'
+  else if (row && role === 'translate' && reached) column = 'done'
   else if (row) {
     column = 'todo'
     if (!row.current)
@@ -569,6 +588,14 @@ async function deskLane(role: DeskRole, levels: LevelCounts): Promise<BoardLane>
   ])
   const todo = avail.returned + avail.fresh
   let doneCount = levelsAtLeast(target).reduce((n, l) => n + levels[l], 0)
+  if (target === 'N2') {
+    const [row] = await db()
+      .select({ n: count() })
+      .from(articleStatus)
+      .innerJoin(legalArticle, eq(legalArticle.id, articleStatus.articleId))
+      .where(and(articleInForce(), translatedReference))
+    doneCount += row?.n ?? 0
+  }
   if (target === 'N3') {
     const [row] = await db()
       .select({ n: count() })

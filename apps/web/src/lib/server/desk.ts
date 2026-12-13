@@ -4,6 +4,7 @@ import { type Db, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
 import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import {
   currentDeskTask,
+  neededDeskTask,
   newDeskTask,
   newDeskTaskFilter,
   notaText,
@@ -76,6 +77,7 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
       and(
         eq(deskTask.role, role),
         currentDeskTask,
+        neededDeskTask,
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         // Une tâche rendue avec un motif revient en tête pour les autres, pas pour la personne qui vient de
