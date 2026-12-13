@@ -229,11 +229,11 @@ Une exception peut avoir sa propre exception. L'ordre est alors `étiquette`, `e
 ```catala
   # Article X, deuxième alinéa, 1° : dérogation, elle-même écartée plus bas.
   étiquette dérogation exception règle_générale
-  définition taux sous condition logement_neuf conséquence égal à 5 %
+  définition taux sous condition dans_le_champ et logement_neuf conséquence égal à 5 %
 
   # Article X, deuxième alinéa, 2° : exception à la dérogation.
   exception dérogation
-  définition taux sous condition logement_neuf et zone_exclue conséquence égal à 10 %
+  définition taux sous condition dans_le_champ et logement_neuf et zone_exclue conséquence égal à 10 %
 ```
 
 L'ordre inverse (`exception` puis `étiquette`) échoue avec « expected a rule or a definition after the exception

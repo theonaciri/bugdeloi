@@ -92,8 +92,8 @@ function frozenAnalysis(path: string): {
   const text = citedText(fiche)
   if (text === null) return null
   const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  const block = /```catala\n([\s\S]*?)```/.exec(section)?.[1]
-  const prose = section.replace(/```catala\n[\s\S]*?```/g, ' ')
+  const block = /```catala[ \t]*\n([\s\S]*?)```/.exec(section)?.[1]
+  const prose = section.replace(/```catala[ \t]*\n[\s\S]*?```/g, ' ')
   const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(prose)
   return {
     text,

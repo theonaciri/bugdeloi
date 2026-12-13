@@ -27,7 +27,10 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
 3. Exécute au moins un cas que l'auteur n'a pas écrit :
    - une analyse : `tools/bdl.sh try SHA:analyses/LEGIARTI….md` écrit un modèle d'essai dans `.bdl/essais`, puis le
      lance une fois rempli. Un essai porte le commit dans son nom : recopie ton ancien essai pour un nouveau commit ;
-   - une traduction : copie le fichier hors du dépôt, ajoute un champ `#[test]` et une assertion, puis `clerk test`.
+   - une traduction : copie le fichier hors du dépôt, ajoute un champ `#[test]` et une assertion, puis exécute
+     `clerk test` dans l'image du dépôt (c'est ce que fait `tools/bdl.sh`, qui accepte une traduction sans
+     `clerk` local) : \`podman run --rm --pull=never --network=none -v "\$PWD:/work:ro" --tmpfs /build:rw
+     ghcr.io/theonaciri/bugdeloi-catala:1.3.2 clerk test --color=never <fichier>\`.
 
 ## Ce qui bloque
 
@@ -44,4 +47,6 @@ Relis toute la PR au premier passage : une remarque de fond découverte au secon
 - « approuvé » ou « changements demandés ». Dis ce que tu n'as pas pu contrôler.
 - Ta réflexion de fin de lot (`tools/bdl.sh guide pr`).
 
-Au second passage, contrôle le diff depuis le commit déjà relu, puis rejoue les cas qui bloquaient.
+Au second passage, contrôle le diff depuis le commit déjà relu, rejoue les cas qui bloquaient et, quand
+le correctif te convient, clôt chacun de tes fils corrigés : la garde exige tous les fils résolus avant
+la fusion.

@@ -62,3 +62,4 @@ cas n'a pas de réponse, complète la fiche, pas l'essai. Le relecteur fera le m
 `check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.
 
 La tâche est prête quand les essais et `tools/bdl.sh check ID` passent et que tu as relu `tools/bdl.sh guide pr`.
+Une fiche entièrement hors périmètre ne déclare aucune interface : `try` le dit et aucun essai n'est alors attendu.
