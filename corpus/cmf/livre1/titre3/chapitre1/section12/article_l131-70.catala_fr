@@ -1,0 +1,75 @@
+#### Article L131-70|LEGIARTI000006645386
+
+Tout banquier qui délivre à son créancier des formules de chèques en blanc, payables à sa caisse, doit, sous peine d'une amende de 7,5 euros par infraction, mentionner sur chaque formule le nom de la personne à laquelle cette formule est délivrée. Tout banquier qui, ayant provision et en l'absence de toute opposition, refuse de payer un chèque régulièrement assigné sur ses caisses est tenu responsable du dommage résultant, pour le tireur, tant de l'inexécution de son ordre que de l'atteinte portée à son crédit.
+
+Interface `AmendeEtResponsabilitéBanquier@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération AmendeEtResponsabilitéBanquierRéparation:
+  -- AucuneRéparation
+  -- DommagesÀÉvaluer
+
+déclaration champ d'application AmendeEtResponsabilitéBanquier:
+  entrée date_d_application contenu date
+  entrée formules_délivrées_en_blanc_et_payables_à_sa_caisse contenu booléen
+  entrée formules_délivrées_à_son_créancier contenu booléen
+  entrée nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa contenu entier
+  entrée nombre_de_formules_sans_mention_du_nom_du_destinataire contenu entier
+  entrée banquier_avait_provision contenu booléen
+  entrée opposition_formée contenu booléen
+  entrée chèque_régulièrement_assigné_sur_ses_caisses contenu booléen
+  entrée banquier_a_refusé_le_paiement contenu booléen
+  résultat amende_encourue contenu argent
+  résultat responsabilité_du_banquier_engagée contenu booléen
+  résultat réparation_due_au_tireur contenu AmendeEtResponsabilitéBanquierRéparation
+```
+
+```catala
+champ d'application AmendeEtResponsabilitéBanquier:
+  assertion date_d_application >= |2005-12-31|
+
+  # Cohérence des entrées : non-négativité du total, puis borne du décompte
+  assertion nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa >= 0
+  assertion nombre_de_formules_sans_mention_du_nom_du_destinataire >= 0
+    et nombre_de_formules_sans_mention_du_nom_du_destinataire <= nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa
+
+  # Article L131-70
+  définition amende_encourue égal à
+    si formules_délivrées_en_blanc_et_payables_à_sa_caisse
+       et formules_délivrées_à_son_créancier
+    alors 7.5 € * nombre_de_formules_sans_mention_du_nom_du_destinataire
+    sinon 0 €
+
+  # Article L131-70
+  définition responsabilité_du_banquier_engagée égal à
+    banquier_avait_provision
+    et non opposition_formée
+    et chèque_régulièrement_assigné_sur_ses_caisses
+    et banquier_a_refusé_le_paiement
+
+  # Article L131-70
+  définition réparation_due_au_tireur égal à
+    si responsabilité_du_banquier_engagée
+    alors DommagesÀÉvaluer
+    sinon AucuneRéparation
+```
+
+```catala
+#[test]
+champ d'application TestAmendeEtResponsabilitéBanquier:
+  appel t champ d'application AmendeEtResponsabilitéBanquier
+  définition t.date_d_application égal à |2006-01-01|
+  définition t.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition t.formules_délivrées_à_son_créancier égal à vrai
+  définition t.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition t.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition t.banquier_avait_provision égal à vrai
+  définition t.opposition_formée égal à faux
+  définition t.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition t.banquier_a_refusé_le_paiement égal à vrai
+  assertion t.amende_encourue = 22.5 €
+  assertion t.responsabilité_du_banquier_engagée
+  assertion t.réparation_due_au_tireur = DommagesÀÉvaluer
+```
+
+Remarque : je n'ai pas pu compiler ce fichier avec Catala 1.3.2 (aucun outil lancé, comme demandé). La syntaxe du bloc `#[test]` (appel de sous-champ d'application) et le littéral `7.5 €` sont à vérifier avant intégration.

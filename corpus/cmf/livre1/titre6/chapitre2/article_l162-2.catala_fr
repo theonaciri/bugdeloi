@@ -1,0 +1,86 @@
+#### Article L162-2|LEGIARTI000006646021
+
+Toute personne qui a reçu des signes monétaires contrefaisants ou falsifiés a l'obligation de les remettre ou de les faire remettre à la Banque de France ou à la Monnaie de Paris, selon qu'il s'agit de billets de banque ou de monnaies métalliques. La Banque de France et la Monnaie de Paris sont habilitées à retenir et éventuellement à détruire les signes monétaires qu'elles reconnaissent comme contrefaisants ou falsifiés.
+
+Interface `RemiseSignesContrefaits162_2@v1`. Version applicable à compter du 2007-10-30, sans date de fin connue.
+
+```catala
+déclaration énumération RemiseSignesContrefaits162_2TypeDeSigne:
+  -- BilletsDeBanque
+  -- MonnaiesMétalliques
+  -- AutreSigneMonétaire
+
+déclaration énumération RemiseSignesContrefaits162_2Caractère:
+  -- Contrefaisant
+  -- Falsifié
+  -- Authentique
+
+déclaration énumération RemiseSignesContrefaits162_2Destination:
+  -- BanqueDeFrance
+  -- MonnaieDeParis
+  -- ÀQualifier
+  -- Aucune
+
+déclaration structure RemiseSignesContrefaits162_2SigneReçu:
+  donnée type_de_signe contenu RemiseSignesContrefaits162_2TypeDeSigne
+  donnée caractère contenu RemiseSignesContrefaits162_2Caractère
+
+déclaration structure RemiseSignesContrefaits162_2RemiseParSigne:
+  donnée type_de_signe contenu RemiseSignesContrefaits162_2TypeDeSigne
+  donnée caractère contenu RemiseSignesContrefaits162_2Caractère
+  donnée obligation contenu booléen
+  donnée destination contenu RemiseSignesContrefaits162_2Destination
+
+déclaration champ d'application RemiseSignesContrefaits162_2:
+  entrée date_d_application contenu date
+  entrée signes_reçus contenu liste de RemiseSignesContrefaits162_2SigneReçu
+  résultat obligation_de_remise contenu booléen
+  résultat remises_par_signe contenu liste de RemiseSignesContrefaits162_2RemiseParSigne
+
+# Article L162-2 (LEGIARTI000006646021), version applicable à compter du 2007-10-30
+déclaration date_d_entrée_en_vigueur contenu date égal à |2007-10-30|
+
+champ d'application RemiseSignesContrefaits162_2:
+
+  assertion date_d_application >= date_d_entrée_en_vigueur
+
+  # Article L162-2, premier alinéa : obligation de remise des signes contrefaisants ou falsifiés
+  définition obligation_de_remise égal à
+    il existe signe ∈ signes_reçus tel que
+      signe.caractère = Contrefaisant ou signe.caractère = Falsifié
+
+  # Article L162-2, premier alinéa : une entrée par signe reçu ;
+  # billets -> Banque de France, monnaies métalliques -> Monnaie de Paris,
+  # autre signe -> ÀQualifier, signe authentique -> Aucune
+  définition remises_par_signe égal à
+    liste de
+      RemiseSignesContrefaits162_2RemiseParSigne
+        type_de_signe = signe.type_de_signe
+        caractère = signe.caractère
+        obligation = signe.caractère = Contrefaisant ou signe.caractère = Falsifié
+        destination =
+          si signe.caractère = Authentique alors Aucune
+          sinon si signe.type_de_signe = BilletsDeBanque alors BanqueDeFrance
+          sinon si signe.type_de_signe = MonnaiesMétalliques alors MonnaieDeParis
+          sinon ÀQualifier
+    pour signe ∈ signes_reçus
+
+  # Article L162-2, second alinéa : habilitation de la Banque de France et de la Monnaie de Paris,
+  # hors périmètre (faculté discrétionnaire, non modélisée)
+
+#[test]
+champ d'application TestRemiseSignesContrefaits162_2Billet:
+  définition RemiseSignesContrefaits162_2.date_d_application égal à |2008-01-01|
+  définition RemiseSignesContrefaits162_2.signes_reçus égal à
+    liste de
+      RemiseSignesContrefaits162_2SigneReçu
+        type_de_signe = BilletsDeBanque
+        caractère = Contrefaisant
+
+  assertion RemiseSignesContrefaits162_2.obligation_de_remise = vrai
+  assertion
+    (premier élément de RemiseSignesContrefaits162_2.remises_par_signe).destination
+      = BanqueDeFrance
+```
+
+Fichier non compilé : aucun outil n'a été lancé, donc la syntaxe Catala 1.3.2 (listes, `il existe`, constante de date, bloc de test) reste à vérifier avec `catala`.

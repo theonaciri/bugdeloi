@@ -1,0 +1,67 @@
+#### Article L131-74|LEGIARTI000006645478
+
+Tout versement effectué par le tireur sur le compte duquel a été émis le chèque impayé est affecté en priorité à la constitution d'une provision pour paiement intégral de celui-ci.
+
+Interface `AffectationVersementChèqueImpayé@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration champ d'application AffectationVersementChèqueImpayé:
+  entrée date_d_application contenu date
+  entrée montant_du_versement contenu argent
+  entrée somme_du_chèque_impayé contenu argent
+  entrée provision_déjà_disponible_pour_ce_chèque contenu argent
+  résultat montant_affecté_à_la_provision contenu argent
+  résultat provision_après_affectation contenu argent
+  résultat reliquat_du_versement contenu argent
+  résultat chèque_intégralement_provisionné contenu booléen
+```
+
+```catala
+# LEGIARTI000006645478
+champ d'application AffectationVersementChèqueImpayé:
+  assertion date_d_application >= |2005-12-31|
+
+  définition montant_affecté_à_la_provision égal à
+    soit besoin égal à
+      si somme_du_chèque_impayé -$ provision_déjà_disponible_pour_ce_chèque <$ 0 € alors 0 €
+      sinon somme_du_chèque_impayé -$ provision_déjà_disponible_pour_ce_chèque
+    dans
+    si montant_du_versement <=$ besoin alors montant_du_versement sinon besoin
+
+  définition provision_après_affectation égal à
+    provision_déjà_disponible_pour_ce_chèque +$ montant_affecté_à_la_provision
+
+  définition reliquat_du_versement égal à
+    montant_du_versement -$ montant_affecté_à_la_provision
+
+  définition chèque_intégralement_provisionné égal à
+    provision_après_affectation >=$ somme_du_chèque_impayé
+```
+
+```catala
+#[test]
+champ d'application TestChèquePartiellementCouvert:
+  résultat sortie contenu AffectationVersementChèqueImpayé
+  définition sortie.date_d_application égal à |2026-01-01|
+  définition sortie.montant_du_versement égal à 300 €
+  définition sortie.somme_du_chèque_impayé égal à 500 €
+  définition sortie.provision_déjà_disponible_pour_ce_chèque égal à 400 €
+  assertion sortie.montant_affecté_à_la_provision =$ 100 €
+  assertion sortie.provision_après_affectation =$ 500 €
+  assertion sortie.reliquat_du_versement =$ 200 €
+  assertion sortie.chèque_intégralement_provisionné = vrai
+```
+
+```catala
+#[test]
+champ d'application TestProvisionSupérieureAuChèque:
+  résultat sortie contenu AffectationVersementChèqueImpayé
+  définition sortie.date_d_application égal à |2026-01-01|
+  définition sortie.montant_du_versement égal à 300 €
+  définition sortie.somme_du_chèque_impayé égal à 500 €
+  définition sortie.provision_déjà_disponible_pour_ce_chèque égal à 600 €
+  assertion sortie.montant_affecté_à_la_provision =$ 0 €
+  assertion sortie.provision_après_affectation =$ 600 €
+  assertion sortie.reliquat_du_versement =$ 300 €
+  assertion sortie.chèque_intégralement_provisionné = vrai
+```

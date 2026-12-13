@@ -1,0 +1,108 @@
+#### Article L131-80|LEGIARTI000006645590
+
+Lorsque l'incident de paiement est le fait de l'un quelconque des titulaires d'un compte collectif, avec ou sans solidarité, les dispositions des articles L. 131-72 et L. 131-73 sont de plein droit applicables à celui des titulaires qui aura été désigné à cet effet d'un commun accord, tant en ce qui concerne ce compte qu'en ce qui concerne les autres comptes dont il pourrait être individuellement titulaire. Elles sont aussi applicables aux autres titulaires en ce qui concerne ce compte. Si, lors du rejet d'un chèque pour défaut de provision suffisante, le tiré constate qu'aucun titulaire du compte n'est désigné dans les conditions définies à l'alinéa précédent, les dispositions des articles L. 131-72 et L. 131-73 sont de plein droit applicables à tous les titulaires du compte en ce qui concerne ce compte et les autres comptes dont ils pourraient être individuellement titulaires.
+
+Interface `ApplicabilitéMesuresCompteCollectif@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ApplicabilitéMesuresCompteCollectifDésignation:
+  -- TitulaireConcernéDésigné
+  -- AutreTitulaireDésigné
+  -- AucunTitulaireDésigné
+  -- DésignationInconnue
+
+déclaration énumération ApplicabilitéMesuresCompteCollectifSortie:
+  -- TitulaireÉtrangerAuCompteCollectif
+  -- MesuresApplicables
+  -- MesuresNonApplicables
+  -- ApplicabilitéÀQualifier
+
+déclaration champ d'application ApplicabilitéMesuresCompteCollectif:
+  entrée date_d_application contenu date
+  entrée titulaire_concerné_est_titulaire_du_compte_collectif contenu booléen
+  entrée incident_de_paiement_fait_d_un_titulaire_du_compte_collectif contenu booléen
+  entrée compte_concerné_est_le_compte_collectif contenu booléen
+  entrée compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné contenu booléen
+  entrée rejet_de_chèque_pour_défaut_de_provision_suffisante contenu booléen
+  entrée désignation_au_moment_du_rejet contenu ApplicabilitéMesuresCompteCollectifDésignation
+  résultat mesures_L131_72_et_L131_73_applicables contenu ApplicabilitéMesuresCompteCollectifSortie
+```
+
+```catala
+champ d'application ApplicabilitéMesuresCompteCollectif:
+  # LEGIARTI000006645590
+  assertion date_d_application >= |2005-12-31|
+
+  définition mesures_L131_72_et_L131_73_applicables égal à
+    soit compte_examiné_applicable égal à
+      compte_concerné_est_le_compte_collectif
+      ou compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné
+    dans
+    soit incident_ou_rejet égal à
+      incident_de_paiement_fait_d_un_titulaire_du_compte_collectif
+      ou rejet_de_chèque_pour_défaut_de_provision_suffisante
+    dans
+    si non titulaire_concerné_est_titulaire_du_compte_collectif
+    alors ApplicabilitéMesuresCompteCollectifSortie.TitulaireÉtrangerAuCompteCollectif
+    sinon selon désignation_au_moment_du_rejet sous forme
+      -- ApplicabilitéMesuresCompteCollectifDésignation.DésignationInconnue :
+        si incident_ou_rejet
+        alors ApplicabilitéMesuresCompteCollectifSortie.ApplicabilitéÀQualifier
+        sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+      -- ApplicabilitéMesuresCompteCollectifDésignation.AucunTitulaireDésigné :
+        si rejet_de_chèque_pour_défaut_de_provision_suffisante
+        alors (
+          si compte_examiné_applicable
+          alors ApplicabilitéMesuresCompteCollectifSortie.MesuresApplicables
+          sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+        )
+        sinon (
+          si incident_de_paiement_fait_d_un_titulaire_du_compte_collectif
+          alors (
+            si compte_concerné_est_le_compte_collectif
+            alors ApplicabilitéMesuresCompteCollectifSortie.MesuresApplicables
+            sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+          )
+          sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+        )
+      -- ApplicabilitéMesuresCompteCollectifDésignation.TitulaireConcernéDésigné :
+        si incident_de_paiement_fait_d_un_titulaire_du_compte_collectif
+        alors (
+          si compte_examiné_applicable
+          alors ApplicabilitéMesuresCompteCollectifSortie.MesuresApplicables
+          sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+        )
+        sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+      -- ApplicabilitéMesuresCompteCollectifDésignation.AutreTitulaireDésigné :
+        si incident_de_paiement_fait_d_un_titulaire_du_compte_collectif
+        alors (
+          si compte_concerné_est_le_compte_collectif
+          alors ApplicabilitéMesuresCompteCollectifSortie.MesuresApplicables
+          sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+        )
+        sinon ApplicabilitéMesuresCompteCollectifSortie.MesuresNonApplicables
+```
+
+```catala
+#[test]
+champ d'application TestTitulaireÉtranger:
+  définition ApplicabilitéMesuresCompteCollectif.date_d_application égal à |2006-01-01|
+  définition ApplicabilitéMesuresCompteCollectif.titulaire_concerné_est_titulaire_du_compte_collectif égal à faux
+  définition ApplicabilitéMesuresCompteCollectif.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à faux
+  définition ApplicabilitéMesuresCompteCollectif.compte_concerné_est_le_compte_collectif égal à vrai
+  définition ApplicabilitéMesuresCompteCollectif.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à faux
+  définition ApplicabilitéMesuresCompteCollectif.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition ApplicabilitéMesuresCompteCollectif.désignation_au_moment_du_rejet égal à ApplicabilitéMesuresCompteCollectifDésignation.DésignationInconnue
+  assertion ApplicabilitéMesuresCompteCollectif.mesures_L131_72_et_L131_73_applicables = ApplicabilitéMesuresCompteCollectifSortie.TitulaireÉtrangerAuCompteCollectif
+
+#[test]
+champ d'application TestTitulaireDésignéCompteCollectif:
+  définition ApplicabilitéMesuresCompteCollectif.date_d_application égal à |2006-01-01|
+  définition ApplicabilitéMesuresCompteCollectif.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition ApplicabilitéMesuresCompteCollectif.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à vrai
+  définition ApplicabilitéMesuresCompteCollectif.compte_concerné_est_le_compte_collectif égal à vrai
+  définition ApplicabilitéMesuresCompteCollectif.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à faux
+  définition ApplicabilitéMesuresCompteCollectif.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition ApplicabilitéMesuresCompteCollectif.désignation_au_moment_du_rejet égal à ApplicabilitéMesuresCompteCollectifDésignation.TitulaireConcernéDésigné
+  assertion ApplicabilitéMesuresCompteCollectif.mesures_L131_72_et_L131_73_applicables = ApplicabilitéMesuresCompteCollectifSortie.MesuresApplicables
+```

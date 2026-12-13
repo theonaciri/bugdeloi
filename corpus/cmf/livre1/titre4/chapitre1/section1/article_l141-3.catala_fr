@@ -1,0 +1,62 @@
+#### Article L141-3|LEGIARTI000006645647
+
+Il est interdit à la Banque de France d'autoriser des découverts ou d'accorder tout autre type de crédit au Trésor public ou à tout autre organisme ou entreprise publics. L'acquisition directe par la Banque de France de titres de leur dette est également interdite. Des conventions établies entre l'Etat et la Banque de France précisent, le cas échéant, les conditions de remboursement des avances consenties au Trésor public par la Banque de France, avant le 1er janvier 1994. Les dispositions du premier alinéa ne s'appliquent pas aux établissements de crédit publics qui, dans le cadre de la mise à disposition de liquidités par la Banque de France, bénéficient du même traitement que les établissements de crédit privés.
+
+Interface `OperationsBdfTresorPublic@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération NatureOperation:
+  -- DecouvertOuCredit
+  -- AcquisitionDirecteTitresDette
+  -- AutreOperation
+
+déclaration champ d'application OperationsBdfTresorPublic:
+  entrée date_d_application contenu date
+  entrée nature_operation contenu NatureOperation
+  entrée beneficiaire_organisme_public contenu booléen
+  entrée beneficiaire_etablissement_credit_public contenu booléen
+  entrée beneficie_meme_traitement_que_etablissements_prives contenu booléen
+  résultat operation_interdite contenu booléen
+  résultat exception_etablissements_credit_public contenu booléen
+
+champ d'application OperationsBdfTresorPublic:
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L141-3, alinéa 4
+  définition exception_etablissements_credit_public égal à
+    nature_operation = NatureOperation.DecouvertOuCredit
+    et beneficiaire_etablissement_credit_public
+    et beneficie_meme_traitement_que_etablissements_prives
+
+  # Article L141-3, alinéa 1 (découverts et crédits) et alinéa 2 (acquisition directe de titres de dette)
+  définition operation_interdite égal à
+    beneficiaire_organisme_public
+    et (
+      (nature_operation = NatureOperation.DecouvertOuCredit
+        et non exception_etablissements_credit_public)
+      ou nature_operation = NatureOperation.AcquisitionDirecteTitresDette
+    )
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDecouvertTresorPublic:
+  résultat interdit contenu booléen
+
+champ d'application TestDecouvertTresorPublic:
+  définition interdit égal à
+    OperationsBdfTresorPublic {
+      -- date_d_application: |2002-01-01|
+      -- nature_operation: NatureOperation.DecouvertOuCredit
+      -- beneficiaire_organisme_public: vrai
+      -- beneficiaire_etablissement_credit_public: faux
+      -- beneficie_meme_traitement_que_etablissements_prives: faux
+    }.operation_interdite
+
+  assertion interdit
+```
+
+Points à vérifier avant livraison (je n'ai pas pu compiler, aucun outil n'a été lancé) :
+- La syntaxe française exacte de `définition`, des appels de sous-champ d'application (`{ -- ... }.sortie`) et de `assertion` doit être confirmée avec `catala` 1.3.2.
+- Le test ne couvre qu'un cas positif ; des cas d'exception et d'alinéa 2 devraient être ajoutés.
+- L'alinéa 3 (conventions avant le 1er janvier 1994) est hors périmètre, conformément à la fiche : aucune constante ni règle de calcul n'est donc définie pour lui.

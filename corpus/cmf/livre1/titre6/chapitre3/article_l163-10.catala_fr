@@ -1,0 +1,84 @@
+#### Article L163-10|LEGIARTI000006646253
+
+Est puni d'une amende de 12 000 euros le fait, pour le tiré : 1. D'indiquer une provision inférieure à la provision existante et disponible ; 2. De rejeter un chèque pour insuffisance ou indisponibilité de la provision sans indiquer, lorsque tel est le cas, que le chèque a été émis au mépris d'une injonction adressée en application de l'article L. 131-73 ou en violation d'une interdiction prononcée en application de l'article L. 163-6 ; 3. De ne pas déclarer, dans les conditions prévues par décret en Conseil d'Etat, les incidents de paiement ainsi que les infractions prévues par le troisième alinéa de l'article L. 163-2 et les premier et deuxième alinéas de l'article L. 163-7 ; 4. De contrevenir aux dispositions des articles L. 131-72, L. 131-73 et au troisième alinéa de l'article L. 163-6.
+
+Interface `InfractionTireL163_10@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application InfractionTireL163_10:
+  entrée date_d_application contenu date
+  entrée auteur_est_tire contenu booléen
+  entrée provision_indiquee_inferieure_a_la_provision_existante_et_disponible contenu booléen
+  entrée cheque_rejete_pour_insuffisance_ou_indisponibilite contenu booléen
+  entrée indication_injonction_ou_interdiction_omise contenu booléen
+  entrée cheque_emis_malgre_injonction_ou_interdiction contenu booléen
+  entrée incidents_ou_infractions_non_declares contenu booléen
+  entrée manquement_l131_72_l131_73_ou_l163_6_alinea_3 contenu booléen
+  résultat infraction_1 contenu booléen
+  résultat infraction_2 contenu booléen
+  résultat infraction_3 contenu booléen
+  résultat infraction_4 contenu booléen
+  résultat amende_unitaire_par_fait_etabli contenu argent
+  résultat cumul_des_amendes_a_qualifier contenu booléen
+```
+
+```catala
+champ d'application InfractionTireL163_10:
+  assertion date_d_application >= |2002-01-01|
+
+  # Article L163-10 : fait 1
+  définition infraction_1 égal à
+    si auteur_est_tire
+    alors provision_indiquee_inferieure_a_la_provision_existante_et_disponible
+    sinon faux
+
+  # Article L163-10 : fait 2 (rejet sans indication due, avec ses deux circonstances)
+  définition infraction_2 égal à
+    si auteur_est_tire
+    alors cheque_rejete_pour_insuffisance_ou_indisponibilite
+      et cheque_emis_malgre_injonction_ou_interdiction
+      et indication_injonction_ou_interdiction_omise
+    sinon faux
+
+  # Article L163-10 : fait 3
+  définition infraction_3 égal à
+    si auteur_est_tire
+    alors incidents_ou_infractions_non_declares
+    sinon faux
+
+  # Article L163-10 : fait 4
+  définition infraction_4 égal à
+    si auteur_est_tire
+    alors manquement_l131_72_l131_73_ou_l163_6_alinea_3
+    sinon faux
+
+  # Article L163-10 : montant unitaire de l'amende par fait (12 000 euros)
+  # TODO juridique : le texte ne tranche pas le cumul entre plusieurs faits ; aucun total n'est calculé.
+  définition amende_unitaire_par_fait_etabli égal à
+    si infraction_1 ou infraction_2 ou infraction_3 ou infraction_4
+    alors 12000 €
+    sinon 0 €
+
+  # Signalement : vrai si au moins deux faits sont établis ; le cumul reste à qualifier.
+  définition cumul_des_amendes_a_qualifier égal à
+    (infraction_1 et (infraction_2 ou infraction_3 ou infraction_4))
+    ou (infraction_2 et (infraction_3 ou infraction_4))
+    ou (infraction_3 et infraction_4)
+```
+
+```catala
+#[test]
+champ d'application TestInfractionTireFait1Etabli:
+  appel tire champ d'application InfractionTireL163_10
+  définition tire.date_d_application égal à |2002-01-01|
+  définition tire.auteur_est_tire égal à vrai
+  définition tire.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à vrai
+  définition tire.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition tire.indication_injonction_ou_interdiction_omise égal à faux
+  définition tire.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition tire.incidents_ou_infractions_non_declares égal à faux
+  définition tire.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion tire.infraction_1
+  assertion tire.amende_unitaire_par_fait_etabli = 12000 €
+  assertion non tire.cumul_des_amendes_a_qualifier
+```

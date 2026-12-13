@@ -1,0 +1,117 @@
+#### Article L131-82|LEGIARTI000006645620
+
+Le tiré doit payer, nonobstant l'absence, l'insuffisance ou l'indisponibilité de provision, tout chèque établi sur une formule délivrée par lui d'un montant égal ou inférieur à 15 euros, le titulaire du compte et le tiré étant en ce cas réputés légalement avoir conclu lors de la délivrance de la formule une convention portant ouverture de crédit irrévocable. L'obligation du tiré résultant des dispositions du présent article n'est pas soumise à la prescription de l'article L. 131-59 ; elle prend fin un mois après la date d'émission du chèque. Elle ne s'impose pas au tiré si celui-ci ne doit ou ne peut payer un chèque pour tout motif autre que l'absence ou l'insuffisance de provision. Les dispositions du présent article sont d'ordre public.
+
+Interface `ObligationDePaiementChèquePetitMontant@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+# Déclaration de l'interface
+
+# LEGIARTI000006645620
+
+```catala
+déclaration énumération ObligationDePaiementChèquePetitMontantMotif:
+  -- AucunAutreMotif
+  -- AutreMotifÉtabli
+  -- AutreMotifInconnu
+
+déclaration énumération ObligationDePaiementChèquePetitMontantDateDÉmission:
+  -- DateDÉmissionConnue contenu date
+  -- DateDÉmissionInconnue
+
+déclaration énumération ObligationDePaiementChèquePetitMontantRègleAjoutMois:
+  -- AjoutMoisNonQualifié
+  -- QuantièmeÉcrêtéSurFinDeMois
+  -- DernierJourDuMoisSuivant
+  -- TrentièmeJour
+
+déclaration énumération ObligationDePaiementChèquePetitMontantObligation:
+  -- HorsChampFormuleOuMontant
+  -- ObligationActive
+  -- ObligationÉteinte
+  -- ExonéréeParAutreMotif
+  -- ÀQualifierMotif
+  -- ÀQualifierDateDÉmission
+  -- ÀQualifierDateDeFin
+  -- ÀQualifierBorneDeFin
+
+déclaration champ d'application ObligationDePaiementChèquePetitMontant:
+  entrée date_d_application contenu date
+  entrée formule_délivrée_par_le_tiré contenu booléen
+  entrée montant_du_chèque contenu argent
+  entrée date_d_émission_du_chèque contenu ObligationDePaiementChèquePetitMontantDateDÉmission
+  entrée date_d_observation contenu date
+  entrée motif_autre_que_l_absence_ou_l_insuffisance_de_provision contenu ObligationDePaiementChèquePetitMontantMotif
+  entrée appréciation_règle_d_ajout_d_un_mois contenu ObligationDePaiementChèquePetitMontantRègleAjoutMois
+  résultat convention_de_crédit_irrévocable_réputée contenu booléen
+  résultat obligation_de_payer contenu ObligationDePaiementChèquePetitMontantObligation
+```
+
+# Seuil de 15 € (art. L131-82, al. 1)
+
+# LEGIARTI000006645620
+
+```catala
+déclaration seuil_petit_montant contenu argent
+définition seuil_petit_montant égal à 15,00 €
+```
+
+# Règle d'ajout d'un mois (art. L131-82, al. 2)
+
+Le texte ne définit pas l'ajout d'un mois. Les lectures non qualifiées (quantième écrêté, dernier jour du mois suivant, trentième jour) donnent un intervalle `[plus tôt ; plus tard]`. Une règle qualifiée le réduit à une date unique.
+
+# LEGIARTI000006645620
+
+# Champ d'application : assertion et règles
+
+```catala
+champ d'application ObligationDePaiementChèquePetitMontant:
+
+assertion date_d_application >= |2005-12-31|
+
+# LEGIARTI000006645620
+
+définition convention_de_crédit_irrévocable_réputée égal à
+  formule_délivrée_par_le_tiré et (montant_du_chèque <= seuil_petit_montant)
+
+# LEGIARTI000006645620
+
+définition obligation_de_payer égal à
+  si non convention_de_crédit_irrévocable_réputée alors
+    HorsChampFormuleOuMontant
+  sinon si motif_autre_que_l_absence_ou_l_insuffisance_de_provision = AutreMotifÉtabli alors
+    ExonéréeParAutreMotif
+  sinon selon date_d_émission_du_chèque sous forme
+    -- DateDÉmissionInconnue :
+      ÀQualifierDateDÉmission
+    -- DateDÉmissionConnue d :
+      selon appréciation_règle_d_ajout_d_un_mois sous forme
+        -- AjoutMoisNonQualifié :
+          si date_d_observation > plus_tardive_non_qualifiée(d) alors ObligationÉteinte
+          sinon si date_d_observation < plus_tôt_non_qualifiée(d) alors
+            si motif_autre_que_l_absence_ou_l_insuffisance_de_provision = AutreMotifInconnu
+            alors ÀQualifierMotif
+            sinon ObligationActive
+          sinon si date_d_observation = plus_tôt_non_qualifiée(d)
+            et date_d_observation = plus_tardive_non_qualifiée(d) alors ÀQualifierBorneDeFin
+          sinon ÀQualifierDateDeFin
+        -- QuantièmeÉcrêtéSurFinDeMois :
+          date_fin_quantième_écrêté(d)
+        -- DernierJourDuMoisSuivant :
+          date_fin_dernier_jour(d)
+        -- TrentièmeJour :
+          date_fin_trentième_jour(d)
+```
+
+Les fonctions `plus_tôt_non_qualifiée`, `plus_tardive_non_qualifiée` et `date_fin_*` ne sont pas encore écrites. Elles doivent calculer l'ajout d'un mois à partir de `d` : minimum et maximum des trois lectures pour la première paire, une date unique pour chaque lecture qualifiée. Pour les branches qualifiées, la comparaison à la date d'observation doit suivre le même ordre que pour la règle non qualifiée (éteinte, active ou à qualifier, borne de fin).
+
+# Test
+
+```catala
+#[test]
+champ d'application TestChèqueSansFormuleDuTiré:
+résultat obligation_de_payer égal à HorsChampFormuleOuMontant
+```
+
+```catala
+assertion obligation_de_payer = HorsChampFormuleOuMontant
+```

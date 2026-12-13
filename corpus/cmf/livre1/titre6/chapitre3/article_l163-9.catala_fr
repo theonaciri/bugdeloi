@@ -1,0 +1,75 @@
+#### Article L163-9|LEGIARTI000006646242
+
+A l'occasion des poursuites pénales exercées contre le tireur, le porteur qui s'est constitué partie civile est recevable à demander devant les juges de la juridiction pénale une somme égale au montant du chèque, sans préjudice, le cas échéant, de tous dommages-intérêts. Il peut, néanmoins, s'il le préfère, agir en paiement de sa créance devant la juridiction civile ou commerciale. En l'absence de constitution de partie civile et si la preuve du paiement du chèque ne résulte pas des éléments de la procédure, les juges de la juridiction pénale peuvent, même d'office, condamner le tireur à payer au bénéficiaire, outre les frais d'exécution de la décision, une somme égale au montant du chèque, majorée, le cas échéant, des intérêts à partir du jour de la présentation conformément à l'article L. 131-52 et des frais résultant du non-paiement, lorsque le chèque n'a pas été endossé si ce n'est aux fins de recouvrement et qu'il figure en original au dossier de la procédure. Lorsqu'il est fait application des dispositions du présent alinéa, le bénéficiaire peut se faire délivrer une expédition de la décision en forme exécutoire dans les mêmes conditions qu'une partie civile régulièrement constituée.
+
+Interface `RecouvrementChequePorteur@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application RecouvrementChequePorteur:
+  entrée date_d_application contenu date
+  entrée poursuites_penales_contre_tireur contenu booléen
+  entrée porteur_partie_civile contenu booléen
+  entrée montant_du_cheque contenu argent
+  entrée appréciation_dommages_interets contenu argent
+  entrée preuve_paiement_au_dossier contenu booléen
+  entrée cheque_endosse_hors_recouvrement contenu booléen
+  entrée cheque_original_au_dossier contenu booléen
+  entrée interets_depuis_presentation contenu
+
+champ d'application RecouvrementChequePorteur:
+
+  assertion date_d_application >= |2001-01-01|
+
+  # LEGIARTI000006646242
+  définition montant_nul égal à 0,00 €
+
+  définition demande_partie_civile_recevable égal à
+    poursuites_penales_contre_tireur et porteur_partie_civile
+
+  définition somme_demandee_partie_civile égal à
+    si demande_partie_civile_recevable
+    alors montant_du_cheque
+    sinon montant_nul
+
+  définition dommages_interets_alloues égal à
+    si demande_partie_civile_recevable
+    alors appréciation_dommages_interets
+    sinon montant_nul
+
+  définition condamnation_office_possible égal à
+    poursuites_penales_contre_tireur
+    et non porteur_partie_civile
+    et non preuve_paiement_au_dossier
+    et non cheque_endosse_hors_recouvrement
+    et cheque_original_au_dossier
+
+  définition somme_condamnable_office égal à
+    si condamnation_office_possible
+    alors montant_du_cheque + € interets_depuis_presentation + € frais_non_paiement + € frais_execution_decision
+    sinon montant_nul
+
+  définition expedition_executoire_possible égal à
+    condamnation_office_possible
+
+  définition expedition_executoire_partie_civile égal à
+    demande_partie_civile_recevable
+    et appréciation_expedition_executoire_partie_civile
+
+#[test]
+champ d'application TestDemandePartieCivileRecevable:
+  définition RecouvrementChequePorteur.poursuites_penales_contre_tireur égal à vrai
+  définition RecouvrementChequePorteur.porteur_partie_civile égal à vrai
+  définition RecouvrementChequePorteur.montant_du_cheque égal à 100,00 €
+  définition RecouvrementChequePorteur.appréciation_dommages_interets égal à 50,00 €
+  assertion RecouvrementChequePorteur.demande_partie_civile_recevable égal à vrai
+  assertion RecouvrementChequePorteur.somme_demandee_partie_civile égal à 100,00 €
+  assertion RecouvrementChequePorteur.dommages_interets_alloues égal à 50,00 €
+```
+
+Points à vérifier avant de valider (aucun outil lancé, rien n'a été compilé) :
+
+- La déclaration N1 est recopiée telle quelle, mais elle est incomplète : `interets_depuis_presentation` n'a pas de type, les entrées `frais_non_paiement`, `frais_execution_decision` et `appréciation_expedition_executoire_partie_civile` sont absentes, et aucune sortie n'est déclarée. Le code ci-dessus référence ces noms sans qu'ils soient déclarés ; la fiche N1 doit être corrigée ou complétée avant compilation.
+- La syntaxe (`#` pour les commentaires de citation, `sous condition`/`conséquence` ou `si … alors … sinon`, littéraux monétaires `0,00 €`, opérateurs `+ €`, structure des tests) est écrite à partir de Catala en français de mémoire et doit être contrôlée avec le compilateur 1.3.2.
+- `montant_nul` est une constante de travail qui n'existe pas dans le texte de la loi ; la citation `LEGIARTI000006646242` est la référence de l'article, pas une source du montant zéro.
+- Les intérêts de `interets_depuis_presentation` sont une entrée (renvoi à L. 131-52 non ingéré), donc non calculés ici.
+- `appréciation_expedition_executoire_partie_civile` est une qualification reçue : la lecture extensive n'est modélisée que dans `expedition_executoire_partie_civile`, et `expedition_executoire_possible` reste strictement textuel.
