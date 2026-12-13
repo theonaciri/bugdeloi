@@ -840,7 +840,7 @@ describe('tools/bdl.sh', () => {
           join(repo, 'corpus', path),
           `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
             i === 0
-              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n  # Article 2 du CGI : taux 10 %.\n'
               : ''
           }\`\`\`\n`,
         )
@@ -879,6 +879,7 @@ describe('tools/bdl.sh', () => {
       expect(log).toContain('Choix d’interprétation à relire')
       expect(log).toContain('- `cgi/article_1.catala_fr:4` : lecture choisie, suite de la note.')
       expect(log).not.toContain('citation')
+      expect(log).not.toContain('taux 10')
       expect(log.match(/reason=submitted/g)?.length).toBe(2)
       expect(await readdir(leases)).toEqual([])
     } finally {
@@ -1621,7 +1622,7 @@ describe('tools/bdl.sh', () => {
           join(repo, 'corpus', path),
           `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
             i === 0
-              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n  # Article 2 du CGI : taux 10 %.\n'
               : ''
           }\`\`\`\n`,
         )

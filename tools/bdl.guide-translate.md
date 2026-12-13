@@ -51,7 +51,8 @@ champ d'application <Nom>:
 - **Types décrits en mots** dans une ancienne fiche : déclare-les avec le type le plus précis que le texte justifie.
 - **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus. Un `# TODO
   juridique` se place avant la citation, jamais entre elle et la définition, et décrit exactement la définition
-  qui suit (jamais la citation).
+  qui suit (jamais la citation). La citation commence par `# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`,
+  `# Source` ou `# interface` : le script l'écarte de la note du TODO recopiée dans la PR.
 - **Délais** : un délai n'est « respecté » que si l'acte a eu lieu. Un rapport établi mais jamais envoyé ne l'est pas.
 - **Placement** : un bloc de code suit l'alinéa qu'il applique quand l'article en a plusieurs.
 - **Dates** : `date_fin` au 2999-01-01 signifie « sans fin connue ». N'écris alors aucune assertion de fin.

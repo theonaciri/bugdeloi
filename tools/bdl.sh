@@ -1255,7 +1255,7 @@ try_sheet() {
   engine=$(container_engine)
   rm -f -- "$sheet_dir/fiche.md"
   chmod -R a+rX "$sheet_dir"
-  "$engine" run --rm --pull=never --network=none --read-only \
+  timeout 300 "$engine" run --rm --pull=never --network=none --read-only \
     --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
     -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
     --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
@@ -1282,7 +1282,7 @@ todo_notes() {
         flush(); start = NR; note = $0
         sub(/^[[:space:]]*# TODO juridique[[:space:]]*:[[:space:]]*/, "", note); next
       }
-      note != "" && /^[[:space:]]*# / && !/^[[:space:]]*# (CGI|CSS|CCH|LEGIARTI|Source|Cas d|TODO)/ {
+      note != "" && /^[[:space:]]*# / && !/^[[:space:]]*# (CGI|CSS|CCH|LEGIARTI|Source|Cas d|TODO|[Aa]rticle|interface)/ {
         line = $0; sub(/^[[:space:]]*#[[:space:]]*/, "", line); note = note " " line; next
       }
       { flush() }
