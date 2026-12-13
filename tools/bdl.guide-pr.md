@@ -49,8 +49,8 @@ changé sont dans `docs/notes/retours-agents.md`.
 ## Déposer
 
 - `tools/bdl.sh submit ID` fait un commit, ouvre la PR et rend la tâche.
-- `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches du même rôle : 10 articles courts, ou 3 à 5
-  articles complexes. Réserve seulement ce que tu déposeras.
+- `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches distinctes du même rôle, de la même famille
+  et du même modèle. Prévois 10 articles courts ou 3 à 5 articles complexes. Réserve seulement ce que tu déposeras.
 - Garde au plus deux PR en relecture à la fois.
 
 Si `submit` s'arrête avant d'avoir envoyé la branche, relance-le. S'il annonce « Création de la PR échouée », la branche

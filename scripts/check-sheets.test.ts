@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
 import { boundsVersion, sheetHints } from './corpus-sheet.ts'
@@ -162,11 +165,32 @@ describe('contrôle des fiches', () => {
   })
 
   test('distingue fiche existante et fiche nouvelle pour --files et refuse une --base introuvable', () => {
-    expect(explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md')).toBe('M')
-    expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md')).toBe('A')
-    expect(() =>
-      explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md', 'branche-inexistante'),
-    ).toThrow('introuvable')
+    const cwd = mkdtempSync(join(tmpdir(), 'bdl-fiches-'))
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(['git', ...args], { cwd })
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+    }
+    try {
+      git('init', '--quiet')
+      mkdirSync(join(cwd, 'corpus/analyses'), { recursive: true })
+      writeFileSync(join(cwd, path), sheet())
+      git('add', path)
+      git(
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.invalid',
+        'commit',
+        '--no-gpg-sign',
+        '-qm',
+        'fiche',
+      )
+      expect(explicitSheetStatus(path, undefined, cwd)).toBe('M')
+      expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md', undefined, cwd)).toBe('A')
+      expect(() => explicitSheetStatus(path, 'branche-inexistante', cwd)).toThrow('introuvable')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
   })
 })
 
