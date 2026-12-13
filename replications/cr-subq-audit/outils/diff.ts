@@ -3,9 +3,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 const [wt, ...noms] = process.argv.slice(2)
 const { buildPythonHarness } = await import(`${wt}/scripts/lib/catala-python.ts`)
-// Image verrouillée pour l'architecture de l'hôte (arm64 ou amd64).
-const { imageRef, loadImageLock } = await import(`${wt}/packages/runner/src/image-lock.ts`)
-const image = imageRef(await loadImageLock(`${wt}/infra/catala`))
+// Image verrouillée de l'hôte (arm64 ou amd64), contrôlée par le runner et lancée par son identifiant.
+const { resolveSandboxImage } = await import(`${wt}/packages/runner/src/index.ts`)
+const image = await resolveSandboxImage()
 const sol = `${import.meta.dir}/cr-subq-audit/sol`
 const work = JSON.parse(readFileSync(`${sol}/work.json`, 'utf8'))
 for (const nom of noms) {
@@ -23,7 +23,7 @@ with contextlib.redirect_stdout(sys.stderr):
     d=commun.differentiel(mod, rt, m.${cle}, ${JSON.stringify(a.file)})
 print(json.dumps({k:d[k] for k in('totalCases','divergences','samples')}, ensure_ascii=False))
 `
-  const p = Bun.spawnSync(['podman','run','-i','--rm','--network=none','-e','PYTHONDONTWRITEBYTECODE=1','-v',`${wt}/corpus:/corpus:ro`,'-v',`${sol}:/sol:ro`,'-v',`${wt}/replications/n4:/n4lib:ro`,'-w','/tmp',image,'python3','-'],{stdin:Buffer.from(script),stdout:'pipe',stderr:'pipe'})
+  const p = Bun.spawnSync(['podman','run','-i','--rm','--pull=never','--network=none','-e','PYTHONDONTWRITEBYTECODE=1','-v',`${wt}/corpus:/corpus:ro`,'-v',`${sol}:/sol:ro`,'-v',`${wt}/replications/n4:/n4lib:ro`,'-w','/tmp',image,'python3','-'],{stdin:Buffer.from(script),stdout:'pipe',stderr:'pipe'})
   if (p.exitCode) { console.log(nom,'ERREUR',p.stderr.toString().slice(-600)); continue }
   const d = JSON.parse(p.stdout.toString())
   console.log(nom, a.file.split('/').pop(), d.totalCases, 'cas', d.divergences, 'écarts', d.divergences ? JSON.stringify(d.samples[0]) : '')
