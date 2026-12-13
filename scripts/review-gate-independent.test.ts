@@ -520,6 +520,18 @@ describe('porte', () => {
     expect(evaluate(state({ comments: [older, corpus] }), ctx).state).toBe('success')
     const again = comment(verdict(), { createdAt: '2026-12-11T11:00:00Z' })
     expect(evaluate(state({ comments: [older, withdrawal, again] }), ctx).state).toBe('success')
+    // Même seconde (GitHub date à la seconde) : le retrait l'emporte sur l'approbation, dans les deux ordres.
+    const at = '2026-12-11T12:00:00Z'
+    const approval = comment(verdict(), { createdAt: at })
+    const sameTime = { ...withdrawal, createdAt: at }
+    for (const comments of [
+      [approval, sameTime],
+      [sameTime, approval],
+    ]) {
+      const tied = evaluate(state({ comments }), ctx)
+      expect(tied.state).toBe('pending')
+      expect(tied.reason).toContain('retiré')
+    }
   })
 
   test('commentaire supprimé après le dernier verdict : nouveau verdict exigé', () => {
@@ -879,6 +891,9 @@ describe('mesures du pilote', () => {
     expect(entries).toHaveLength(2)
     const bad = { ...entry({ pr: 53 }), reviewed_at: '11/12/2026' }
     expect(parseJournal(JSON.stringify(bad)).errors.join('\n')).toContain('reviewed_at')
+    // Date de forme valide mais impossible : `Date.parse` la normaliserait au 3 mars.
+    const impossible = { ...entry({ pr: 54 }), reviewed_at: '2026-02-31T10:00:00Z' }
+    expect(parseJournal(JSON.stringify(impossible)).errors.join('\n')).toContain('reviewed_at')
   })
 
   test('journal validé : comparaison CodeRabbit explicite, lignes invalides et doublons écartés', () => {

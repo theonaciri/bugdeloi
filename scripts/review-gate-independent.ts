@@ -562,7 +562,14 @@ export function latestVerdict(
       const of = (extractJson(c.body, marker) as { consigne?: unknown } | null)?.consigne
       return of === undefined || of === consigne
     })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    .sort((a, b) => {
+      const byDate = b.createdAt.localeCompare(a.createdAt)
+      if (byDate !== 0) return byDate
+      // GitHub date à la seconde : à date égale, le retrait l'emporte, pour que la porte échoue fermée quel que
+      // soit l'ordre de connexion des commentaires.
+      const withdrawal = (c: VerdictComment) => (c.body.trimStart().startsWith(WITHDRAWAL_MARKER) ? 1 : 0)
+      return withdrawal(b) - withdrawal(a)
+    })[0]
   if (!latest) return { verdict: null, reason: `${base}.` }
   const stop = (why: string) => ({ verdict: null, reason: `${base} (dernier écarté : ${why}).` })
   if (latest.body.trimStart().startsWith(WITHDRAWAL_MARKER)) return stop('verdict retiré')
@@ -752,6 +759,13 @@ export interface PilotEntry {
 const isNatural = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
 
 /** Erreurs d'une ligne du journal (liste vide : ligne valide). */
+/** Date calendaire réelle : `Date.parse` normalise les jours impossibles (2026-02-31 → 3 mars). */
+function isCalendarDate(value: string): boolean {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
 export function journalErrors(value: unknown): string[] {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return ['objet attendu']
   const e = value as Record<string, unknown>
@@ -787,7 +801,8 @@ export function journalErrors(value: unknown): string[] {
   if (
     typeof e.reviewed_at !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(e.reviewed_at) ||
-    Number.isNaN(Date.parse(e.reviewed_at))
+    Number.isNaN(Date.parse(e.reviewed_at)) ||
+    !isCalendarDate(e.reviewed_at)
   )
     errors.push('reviewed_at : date UTC AAAA-MM-JJTHH:MM:SSZ attendue')
   if (typeof e.coderabbit_compared !== 'boolean') errors.push('coderabbit_compared : booléen attendu')

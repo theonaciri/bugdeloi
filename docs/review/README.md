@@ -155,9 +155,13 @@ reste la porte de cette PR. Le passage d'une consigne en mode actif se fait par 
   déjà mesuré rouvre sa période et ses anciennes lignes. Pour repartir de zéro, ajouter une ligne datée à la
   consigne (voir [pilote](pilote.md#journal)). Sans effet sur les statuts, la porte étant informative.
 - **Permission `actions: read`.** Le job lit `checkSuite.workflowRun` pour vérifier que chaque contrôle exigé vient
-  du bon workflow de GitHub Actions, et pas d'un job homonyme ajouté par une PR. GitHub refuse ce champ sans
-  `actions: read`. La permission est en lecture seule ; la retirer obligerait à abandonner ce contrôle de
-  provenance.
+  du bon workflow de GitHub Actions. GitHub refuse ce champ sans `actions: read`. La permission est en lecture
+  seule ; la retirer obligerait à abandonner ce contrôle de provenance.
+- **Le contrôle de provenance compare des noms.** Il compare le nom du job, le nom du workflow et le producteur du
+  contrôle. Un workflow ajouté par une PR peut reprendre ces noms : son succès peut alors compter si le contrôle
+  attendu est absent ou ignoré. Le statut reste informatif pendant le pilote, et toute modification de workflow
+  exige une revue administrateur (AGENTS.md §10). Le contrôle écarte un homonyme ordinaire, pas un homonyme qui
+  copie délibérément tous les noms.
 - **Coût en appels.** Chaque passage coûte deux listes des PR ouvertes, puis, par PR jugée, une requête GraphQL
   et deux comparaisons (fichiers, diff), plus un appel par revue « garde-fous approuvés ». Le statut n'est écrit
   que s'il change. Le jeton Actions est partagé avec la garde CodeRabbit (1 000 appels par heure).

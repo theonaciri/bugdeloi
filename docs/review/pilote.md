@@ -161,9 +161,10 @@ PR dédiée, qui :
    « Non applicable » ne compte comme `success` que si **toutes** ces PR sont hors du champ de la porte : sur un
    commit partagé par une PR tirée qui attend CodeRabbit et une PR non tirée, `coderabbit-gate` reste `pending`
    pour les deux, et la porte indépendante reste `pending` dès qu'une PR active du commit attend son verdict. Une
-   PR bloquée à tort par ce partage reçoit un commit qui lui est propre (rebasage ou commit vide) ;
-   aujourd'hui, aucune des deux portes ne le fait : la porte indépendante laisse en attente une PR sans verdict,
-   quel que soit son mode ;
+   PR bloquée à tort par ce partage reçoit un commit qui lui est propre (rebasage ou commit vide) ; deux PR vers
+   des bases différentes peuvent partager la même branche source, et un tel déplacement bouge alors les deux têtes
+   ensemble : créer une branche distincte et rouvrir la PR dessus ; aujourd'hui, aucune des deux portes ne le fait :
+   la porte indépendante laisse en attente une PR sans verdict, quel que soit son mode ;
 4. met à jour AGENTS.md (§1.3, §4.2, §7 bis.12, §10) et `docs/notes/review-gate.md`, qui nomment CodeRabbit ;
 5. garde la revue administrateur pour les fichiers privilégiés, sans exception.
 
