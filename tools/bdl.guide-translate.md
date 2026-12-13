@@ -44,7 +44,8 @@ champ d'application <Nom>:
 
 - **Texte officiel** : identique au caractère près. Le contrôle compare son empreinte à celle de LEGI.
 - **Interface figée** : recopie la déclaration de la fiche à l'identique, sans le suffixe `@vN` dans le nom du
-  champ d'application. N'ajoute que tes variables `interne`. Si elle ne permet pas d'exprimer l'article, rends la
+  champ d'application. N'ajoute que tes variables `interne`, déclarées dans le même bloc `déclaration champ
+  d'application`, après les entrées. Si elle ne permet pas d'exprimer l'article, rends la
   tâche avec `interface_too_weak`. Si ton bail ne correspond plus à la fiche de la branche principale, rends-la
   avec `other`.
 - **Types décrits en mots** dans une ancienne fiche : déclare-les avec le type le plus précis que le texte justifie.
