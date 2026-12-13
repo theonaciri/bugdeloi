@@ -164,6 +164,8 @@ identifiant (`taux_39_1_3` et non `taux_39_1_3°`).
 **Parenthèses** : entoure de parenthèses un `selon` placé comme valeur d'un champ de structure, et un
 premier argument calculé : `Date.depuis_année_mois_jour de ((Date.accès_année de d) + 1), 12, 31` ;
 `Argent.min de (montant * taux), plafond`.
+Entoure aussi un `selon` placé dans une branche d'un autre `selon`. Sans elles, les branches suivantes se rattachent au
+`selon` intérieur : « The constructor Absent has been matched twice », ou « previous cases were matching Optional ».
 
 **Durées** : Catala 1.3.2 ne compare pas des jours à des mois ou des années ; `d >= 3 an` échoue à
 l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates

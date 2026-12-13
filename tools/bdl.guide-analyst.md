@@ -21,6 +21,8 @@ son interface en Catala, et applique la méthode de `corpus/README.md`.
 - Une sortie date ou montant est `optionnel` si elle peut dépendre d'une donnée inconnue.
 - Aucune entrée ne suppose déjà connu le résultat que l'article sert à établir.
 - Aucun champ ne regroupe plusieurs règles calculables.
+- Chaque délai du texte a sa date limite dans chaque branche, clause ou exception comprise.
+- Chaque couple d'états possible a son résultat, et aucune variante n'est impossible d'après le texte.
 - Deux énumérations ne partagent aucun nom de variante : Catala refuse `AQualifier` sans préfixe s'il existe deux fois.
 - Chaque montant calculé a sa formule exacte. Dis ce que valent les sorties pour une liste vide, et quelle donnée
   manquante l'emporte quand plusieurs manquent.
