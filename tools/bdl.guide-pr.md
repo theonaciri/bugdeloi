@@ -1,0 +1,75 @@
+# Relire, déposer et suivre une PR
+
+## Avant de déposer
+
+Relis chaque fichier contre le texte officiel, pas contre ton brouillon.
+
+1. **Chaque condition du texte a son entrée, chaque conséquence sa sortie**, renvois à d'autres articles compris.
+2. **Aucun choix silencieux** : si deux lectures changent le résultat, expose le choix ou rends la tâche avec
+   `ambiguous_text`. Un placement d'arrondi qui peut dépasser un euro devient un paramètre et un constat `ARRONDI`
+   candidat (AGENTS.md §4.4).
+3. **États distincts** : « non applicable », « respecté », « pas encore fait », « à qualifier » et « inconnu » ne se
+   confondent pas. Une sanction suppose un manquement.
+4. **Délais** : le jour d'un acte n'est pas le jour où on l'évalue. « Pas encore fait » n'est pas « fait à temps ».
+5. **Bornes** : juste avant, exactement et juste après chaque seuil ; la veille, le jour et le lendemain de chaque
+   date ; un cas où chaque plafond s'applique. Chaque exclusion se teste seule, avec un scénario possible.
+6. **Rien d'ajouté** : ni borne, ni plafond, ni condition que le texte ou la fiche n'énonce. L'arrondi porte sur le
+   total exact, sauf si le texte dit autre chose.
+7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
+8. **Version applicable** : celle de `date_d_application`, aussi pour les articles cités.
+9. **Contrôle vert** : `tools/bdl.sh check <id>` passe. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
+
+La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
+
+Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.
+
+## Déposer
+
+- `tools/bdl.sh submit <id>` fait un commit, ouvre la PR et rend la tâche.
+- `tools/bdl.sh submit-batch <id> <id>…` fait de même pour plusieurs tâches du même rôle : 10 articles courts, ou 3 à 5
+  articles complexes. Réserve seulement ce que tu déposeras.
+- Garde au plus deux PR en relecture à la fois.
+
+Si `submit` s'arrête après son commit, relance-le. Si `submit-batch` s'arrête après son commit, **ne le relance pas** :
+
+- il nomme un fichier de reprise `.bdl/batches/….sh` : lance-le avec `bash` et suis ses messages. Ce fichier est privé,
+  n'en publie jamais les jetons ;
+- le fichier dit qu'aucune PR n'existe et que les baux sont actifs : envoie aussitôt la branche
+  (`git push --set-upstream origin <branche>`), ouvre la PR, puis relance le fichier ;
+- il signale un bail non confirmé, ou il n'existe pas : ne publie pas la branche ;
+- il signale une PR fermée sans fusion : le mainteneur décide.
+
+Ne rends jamais à la main une tâche d'un lot.
+
+## Suivre la PR jusqu'à la fusion
+
+Ces commandes visent `theonaciri/bugdeloi`, même depuis un fork.
+
+```sh
+gh pr view <n> --repo theonaciri/bugdeloi --comments
+gh pr checks <n> --repo theonaciri/bugdeloi
+gh api --paginate repos/theonaciri/bugdeloi/pulls/<n>/comments
+```
+
+1. Regarde tes PR ouvertes avant chaque nouvelle réservation, et toutes les 10 à 20 minutes si tu attends un retour.
+2. Corrige chaque remarque dans un commit ajouté à la même PR, avec `BugDeLoi-Family: <famille>` dans son message. Ou
+   réponds dans le fil avec la citation exacte qui justifie ton choix.
+3. Laisse le relecteur clore son fil. N'écris jamais « @coderabbitai approve » ni « @coderabbitai resolve », et ne
+   lance pas CodeRabbit sur une PR de corpus : la garde refuserait la PR.
+4. Un contrôle rouge se corrige dans la même PR : `gh run view <run-id> --repo theonaciri/bugdeloi --log-failed`.
+
+La fusion demande une revue favorable et trois contrôles verts : `verify`, `corpus-check` et `coderabbit-gate`. Elle est
+automatique si la PR n'ajoute que de nouvelles traductions ou de nouvelles fiches. Sinon, un mainteneur fusionne.
+
+Si `coderabbit-gate` refuse la PR, lis son motif :
+
+```sh
+gh api repos/theonaciri/bugdeloi/commits/<sha>/status \
+  --jq '.statuses[] | select(.context == "coderabbit-gate") | .description'
+```
+
+Aucun commit ne lève un refus dû à une commande « approve » ou « resolve » écrite dans tes propres commentaires : ferme la
+PR et ouvres-en une nouvelle depuis la même branche, en citant l'ancienne. Pour tout autre motif que tu ne peux pas
+corriger, signale-le au mainteneur dans la PR.
+
+Si tu t'arrêtes avant la fusion, écris dans la PR les remarques restées sans réponse.

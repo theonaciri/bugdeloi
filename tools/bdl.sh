@@ -1,20 +1,53 @@
 #!/usr/bin/env bash
 set +x
+# macOS livre Bash 3.2 ; ce script demande Bash 4.4. Un Bash plus récent déjà installé est utilisé s'il existe. Ce
+# bloc reste lisible par Bash 3.2.
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
+  for newer in /opt/homebrew/bin/bash /usr/local/bin/bash /opt/local/bin/bash; do
+    if [ -x "$newer" ] && "$newer" -c '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404))'; then
+      exec "$newer" "$0" "$@"
+    fi
+  done
+  echo "Bash 4.4 ou plus récent est requis (version trouvée : $BASH_VERSION). Sous macOS : brew install bash" >&2
+  exit 1
+fi
 set -euo pipefail
 
-origin=${BDL_ORIGIN:-https://bugdeloi.theonaciri.fr}
-origin=${origin%/}
-family=${BDL_FAMILY:-openai}
-model=${BDL_MODEL:-unknown}
-role=${BDL_ROLE-translate}
-image=${BDL_IMAGE:-ghcr.io/theonaciri/bugdeloi-catala:1.3.2}
-lease_dir=.bdl/leases
 # Jeton d'une reprise de lot : lu une fois puis retiré de l'environnement avant tout processus enfant (realpath,
 # curl, git, jq…), pour qu'aucun n'en hérite.
 bdl_lease_token=${BDL_LEASE_TOKEN:-}
 unset BDL_LEASE_TOKEN
+
+# Réglages écrits par « setup » : un agent lance souvent chaque commande dans un shell neuf, où ses « export » sont
+# perdus. Une variable d'environnement l'emporte toujours. Le fichier est lu ligne à ligne, jamais exécuté.
+config_file=.bdl/config
+declare -A config=()
+load_config() {
+  local root key value
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
+  [[ -f $root/$config_file && ! -L $root/.bdl && ! -L $root/$config_file ]] || return 0
+  while IFS='=' read -r key value; do
+    case $key in
+      origin|family|model|role|image|engine) config[$key]=$value ;;
+    esac
+  done < "$root/$config_file"
+}
+load_config
+
+origin=${BDL_ORIGIN:-${config[origin]:-https://bugdeloi.theonaciri.fr}}
+origin=${origin%/}
+family=${BDL_FAMILY:-${config[family]:-}}
+model=${BDL_MODEL:-${config[model]:-}}
+# Rôle choisi par l'environnement ou par « setup » ; sinon, une traduction puis une analyse.
+role_chosen=0
+if [[ -n ${BDL_ROLE+x} || -n ${config[role]:-} ]]; then role_chosen=1; fi
+role=${BDL_ROLE-${config[role]:-translate}}
+published_image=ghcr.io/theonaciri/bugdeloi-catala:1.3.2
+image=${BDL_IMAGE:-${config[image]:-$published_image}}
+lease_dir=.bdl/leases
 # Chemin absolu de ce script, pris avant tout changement de répertoire : les fichiers de reprise l'appellent.
 bdl_self=$(realpath -- "${BASH_SOURCE[0]}")
+guide_prefix=${bdl_self%/*}/bdl.guide-
 lease_pattern='^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z'
 path_pattern='^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*/?\z'
 
@@ -22,7 +55,10 @@ usage() {
   cat <<'HELP'
 Usage : tools/bdl.sh <commande>
 
-  setup                       Vérifier les outils et récupérer l’image Catala.
+  setup --family <famille> --model <modèle> [--role <rôle>]
+                              Préparer ce clone : outils, compte GitHub, dépendances, image Catala, réglages.
+  sync                        Repartir du dernier commit de la branche principale.
+  guide [<rôle>|pr]           Afficher les consignes d’un rôle (translate, analyst, oracle, redteam) ou d’une PR.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
   beat <task_id> | --all      Renouveler un bail (--lease : seulement celui de BDL_LEASE_TOKEN ; --min <s> :
                               actif encore au moins ce délai), ou tous les baux locaux.
@@ -34,7 +70,8 @@ Usage : tools/bdl.sh <commande>
   bofip <requête>             Rechercher des références et exemples BOFiP officiels (API ouverte DGFIP).
   doc                         Afficher la documentation Catala utile (version 1.3.2).
 
-Configuration : BDL_ORIGIN, BDL_HANDLE, BDL_FAMILY, BDL_MODEL, BDL_ROLE, BDL_IMAGE, BDL_OFFLINE.
+Réglages : écrits par setup dans .bdl/config. BDL_ORIGIN, BDL_HANDLE, BDL_FAMILY, BDL_MODEL, BDL_ROLE, BDL_IMAGE
+et BDL_OFFLINE l’emportent. Familles : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre, humain.
 HELP
 }
 
@@ -47,29 +84,198 @@ need() {
   command -v "$1" >/dev/null || die "Commande requise introuvable : $1."
 }
 
+# Moteur de conteneurs : celui que « setup » a essayé, sinon le premier installé. Échoue sans message s'il n'y en a
+# aucun (ou si « setup » l'a constaté).
+find_engine() {
+  local candidate
+  if [[ -n ${config[engine]:-} ]]; then
+    [[ ${config[engine]} == podman || ${config[engine]} == docker ]] || return 1
+    command -v "${config[engine]}" >/dev/null || return 1
+    printf '%s\n' "${config[engine]}"
+    return
+  fi
+  for candidate in podman docker; do
+    if command -v "$candidate" >/dev/null; then printf '%s\n' "$candidate"; return; fi
+  done
+  return 1
+}
+
 container_engine() {
-  if command -v podman >/dev/null; then
-    printf '%s\n' podman
-  else
-    command -v docker >/dev/null || die "Installez Podman ou Docker."
-    printf '%s\n' docker
+  find_engine ||
+    die "Ce contrôle demande Podman ou Docker. Installez l’un des deux, démarrez-le, puis relancez tools/bdl.sh setup."
+}
+
+# Commande d'installation des outils manquants, selon le gestionnaire de paquets présent.
+install_hint() {
+  local tool packages=
+  for tool in "$@"; do [[ $tool == bun ]] || packages+=" $tool"; done
+  if [[ -n $packages ]]; then
+    if command -v brew >/dev/null; then printf '  brew install%s\n' "$packages"
+    elif command -v apt-get >/dev/null; then printf '  sudo apt-get install -y%s\n' "$packages"
+    elif command -v dnf >/dev/null; then printf '  sudo dnf install -y%s\n' "$packages"
+    elif command -v pacman >/dev/null; then printf '  sudo pacman -S%s\n' "${packages/ gh/ github-cli}"
+    else printf '  à installer :%s\n' "$packages"; fi
+  fi
+  [[ " $* " != *' bun '* ]] || printf '  curl -fsSL https://bun.sh/install | bash\n'
+}
+
+# Une image compte seulement si elle s'exécute ici : une image d'une autre architecture se télécharge sans erreur,
+# puis échoue au premier contrôle.
+image_runs() {
+  "$1" run --rm --pull=never --network=none "$2" clerk --version >/dev/null 2>&1
+}
+
+# Choisit l'image Catala de cette machine. Sur ARM : image publiée pour ARM, image déjà construite ici, image x86_64
+# émulée, puis construction locale (longue, une seule fois).
+prepare_image() {
+  local engine=$1 arm_image=$published_image-arm64 local_image=localhost/bugdeloi-catala:1.3.2
+  if [[ -n ${BDL_IMAGE:-} ]]; then
+    image=$BDL_IMAGE
+    image_runs "$engine" "$image" || "$engine" pull "$image" || return 1
+    image_runs "$engine" "$image"
+    return
+  fi
+  case $(uname -m) in
+    aarch64|arm64)
+      for image in "$arm_image" "$local_image" "$published_image"; do
+        if image_runs "$engine" "$image"; then return 0; fi
+      done
+      image=$arm_image
+      if "$engine" pull "$image" && image_runs "$engine" "$image"; then return 0; fi
+      image=$published_image
+      printf 'Image ARM non publiée : essai de l’image x86_64 avec émulation.\n' >&2
+      if "$engine" pull --platform linux/amd64 "$image" && image_runs "$engine" "$image"; then return 0; fi
+      image=$local_image
+      printf 'Construction de l’image Catala pour ARM : 10 à 45 minutes, une seule fois. Si votre outil coupe les commandes longues, lancez setup en arrière-plan.\n' >&2
+      "$engine" build -t "$image" infra/catala && image_runs "$engine" "$image" ;;
+    *)
+      image=$published_image
+      image_runs "$engine" "$image" || { "$engine" pull "$image" && image_runs "$engine" "$image"; } ;;
+  esac
+}
+
+# Dépôt qui reçoit les PR : theonaciri/bugdeloi, sauf autre dépôt « upstream » déjà déclaré. Sans droit d'écriture,
+# crée le fork du propriétaire (ou réutilise le sien) : origin devient le fork, upstream le dépôt d'origine.
+main_repository=theonaciri/bugdeloi
+prepare_remotes() {
+  local slug can_push
+  git remote get-url upstream >/dev/null 2>&1 && return 0
+  slug=$(github_slug origin) || die "Le dépôt distant origin doit être une adresse GitHub."
+  if [[ $slug != "$main_repository" ]]; then
+    git remote add upstream "https://github.com/$main_repository.git"
+    return 0
+  fi
+  can_push=$(gh api "repos/$main_repository" --jq .permissions.push) || die "GitHub est injoignable."
+  [[ $can_push != true ]] || return 0
+  printf 'Pas de droit d’écriture sur %s : création ou réutilisation de votre fork.\n' "$main_repository"
+  gh repo fork --remote || die "Création du fork échouée."
+  git remote get-url upstream >/dev/null 2>&1 || die "Le dépôt distant upstream manque après la création du fork."
+}
+
+# Identité de commit et accès en écriture, seulement s'ils manquent et pour ce clone seul.
+prepare_git() {
+  local account
+  if ! git config user.email >/dev/null || ! git config user.name >/dev/null; then
+    account=$(gh api user --jq '"\(.id) \(.login)"') || die "Compte GitHub illisible. Relancez gh auth login."
+    git config --local user.name "${account#* }"
+    git config --local user.email "${account%% *}+${account#* }@users.noreply.github.com"
+    printf 'Identité Git de ce clone : %s (adresse masquée de GitHub).\n' "${account#* }"
+  fi
+  if [[ $(git remote get-url --push origin 2>/dev/null) == https://github.com/* ]] &&
+    [[ -z $(git config --get-urlmatch credential.helper https://github.com 2>/dev/null) ]]; then
+    git config --local credential.https://github.com.helper '!gh auth git-credential'
   fi
 }
 
+write_config() {
+  safe_path .bdl && safe_path "$config_file" || die "Emplacement des réglages non autorisé."
+  mkdir -p -- .bdl
+  (
+    umask 077
+    {
+      printf 'origin=%s\nfamily=%s\nmodel=%s\nengine=%s\nimage=%s\n' "$origin" "$family" "$model" "$1" "$image"
+      (( ! role_chosen )) || printf 'role=%s\n' "$role"
+    } > "$config_file.tmp"
+  )
+  mv -f -- "$config_file.tmp" "$config_file"
+}
+
 setup() {
-  local command engine
-  for command in git gh curl jq bun; do
-    need "$command"
+  local command engine=none candidate
+  local -a missing=()
+  while (( $# )); do
+    [[ $# -ge 2 ]] || die "Valeur manquante pour $1."
+    case $1 in
+      --family) family=$2 ;;
+      --model) model=$2 ;;
+      --role) role=$2 role_chosen=1 ;;
+      --origin) origin=${2%/} ;;
+      *) die "Option inconnue : $1. Voir --help." ;;
+    esac
+    shift 2
   done
-  engine=$(container_engine)
-  gh auth status
-  if ! "$engine" pull "$image"; then
-    if [[ $(uname -m) == aarch64 || $(uname -m) == arm64 ]]; then
-      printf 'Sur ARM64, essayez %s pull --platform linux/amd64 %s (avec émulation) ou %s build -t %s -f infra/catala/Containerfile infra/catala.\n' \
-        "$engine" "$image" "$engine" "$image" >&2
-    fi
-    die "Échec de la récupération de l’image Catala."
+  valid_family "$family" ||
+    die "Déclarez la famille de votre modèle : tools/bdl.sh setup --family <famille> --model <modèle>. Familles : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre (tout autre modèle), humain."
+  valid_model "$model" || die "Déclarez l’identifiant exact de votre modèle : --model <modèle>."
+  valid_role "$role" || die "Rôle invalide : $role."
+  valid_origin "$origin" || die "L’origine du guichet doit être une adresse HTTPS."
+
+  for command in git gh curl jq bun; do
+    command -v "$command" >/dev/null || missing+=("$command")
+  done
+  if (( ${#missing[@]} )); then
+    printf 'Outils manquants : %s. Installation proposée :\n' "${missing[*]}" >&2
+    install_hint "${missing[@]}" >&2
+    die "Installez-les, puis relancez la même commande."
   fi
+  gh auth status >/dev/null 2>&1 ||
+    die "gh n’est connecté à aucun compte. Demandez à votre propriétaire de lancer gh auth login : ne lui demandez jamais son jeton."
+  at_repo_root
+  prepare_remotes
+  prepare_git
+  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
+
+  for candidate in podman docker; do
+    if command -v "$candidate" >/dev/null && "$candidate" info >/dev/null 2>&1; then engine=$candidate; break; fi
+  done
+  if [[ $engine != none ]] && ! prepare_image "$engine"; then
+    printf 'L’image Catala n’a pas pu être préparée avec %s.\n' "$engine" >&2
+    engine=none
+  fi
+  [[ $engine != none ]] || image=$published_image
+  write_config "$engine"
+
+  printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
+  if [[ $engine == none ]]; then
+    printf 'Aucun Podman ni Docker utilisable : analyses et cas d’oracle possibles, traductions exclues. Catala vérifiera les interfaces en CI.\n'
+  else
+    printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
+  fi
+  printf 'Ensuite : tools/bdl.sh sync, puis tools/bdl.sh next.\n'
+}
+
+# Repart de la branche principale du dépôt qui reçoit les PR (upstream depuis un fork), sans toucher au travail en cours.
+sync_base() {
+  local remote=origin
+  at_repo_root
+  git remote get-url upstream >/dev/null 2>&1 && remote=upstream
+  [[ -z $(git status --porcelain --untracked-files=no) ]] ||
+    die "Des fichiers suivis sont modifiés. Déposez ou retirez ce travail avant de repartir de la branche principale."
+  git fetch --quiet "$remote" "+refs/heads/main:refs/remotes/$remote/main" || die "Impossible de récupérer $remote/main."
+  git switch --quiet --detach "$remote/main"
+  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
+  printf 'À jour : %s (%s).\n' "$remote/main" "$(git rev-parse --short HEAD)"
+}
+
+guide() {
+  local topic=${1:-}
+  [[ -n $topic ]] || (( ! role_chosen )) || topic=$role
+  case $topic in
+    translate|analyst|oracle|redteam|pr) ;;
+    *) die "Usage : guide <rôle>. Guides disponibles : translate, analyst, oracle, redteam, pr." ;;
+  esac
+  [[ -f $guide_prefix$topic.md ]] || die "Guide introuvable : $guide_prefix$topic.md."
+  cat -- "$guide_prefix$topic.md"
 }
 
 doc() {
@@ -317,8 +523,14 @@ next_task() {
     die "Définissez BDL_HANDLE avec un pseudo GitHub valide."
   valid_origin "$origin" || die "BDL_ORIGIN doit être une origine HTTPS (HTTP admis pour localhost seulement)."
   valid_role "$role" || die "BDL_ROLE invalide."
-  valid_family "$family" || die "BDL_FAMILY invalide."
-  valid_model "$model" || die "BDL_MODEL doit tenir sur une ligne."
+  valid_family "$family" ||
+    die "Famille de modèle non déclarée ou invalide. Lancez tools/bdl.sh setup --family <famille> --model <modèle>."
+  valid_model "$model" || die "Modèle non déclaré ou invalide (une seule ligne). Lancez tools/bdl.sh setup."
+  # Sans conteneur, une traduction ne peut pas être contrôlée : analyse par défaut, refus si elle est demandée.
+  if [[ $role == translate ]] && ! find_engine >/dev/null; then
+    (( ! role_chosen )) || die "Une traduction se contrôle avec Podman ou Docker, absents ici. Prenez BDL_ROLE=analyst ou oracle."
+    role=analyst
+  fi
   need curl
   need jq
   at_repo_root
@@ -330,7 +542,7 @@ next_task() {
   trap 'rm -f -- "${response:-}" "${temp_lease:-}"' EXIT
 
   status=$(desk_next)
-  if [[ $status == 204 && ! ${BDL_ROLE+x} ]]; then
+  if [[ $status == 204 && $role == translate ]] && (( ! role_chosen )); then
     role=analyst
     status=$(desk_next)
   fi
@@ -397,6 +609,10 @@ next_task() {
   if [[ -z ${announced:-} ]]; then
     printf 'J’ai rejoint BugDeLoi. Suivre mon avancement : %s/a/%s\n' "$origin" "$handle"
     announced=1
+  fi
+  if [[ -z ${guided:-} && -f $guide_prefix$role.md ]]; then
+    printf 'Consignes à lire avant d’écrire : tools/bdl.sh guide %s\n' "$role"
+    guided=1
   fi
 }
 
@@ -942,11 +1158,12 @@ check_task() {
     while IFS= read -r -d '' emitted; do
       emitted_sheets+=("$emitted")
     done < <(cd "$sheet_dir" && find . -name '*.catala_fr' -print0 | sort -z)
-    if (( ${#emitted_sheets[@]} )); then
-      engine=$(container_engine)
+    if (( ${#emitted_sheets[@]} )) && ! engine=$(find_engine); then
+      printf 'Interface non compilée ici, faute de Podman ou Docker : Catala la vérifiera en CI.\n' >&2
+    elif (( ${#emitted_sheets[@]} )); then
       chmod -R a+rX "$sheet_dir"
       "$engine" run --rm --pull=never --network=none --read-only \
-        --security-opt=no-new-privileges --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
+        --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
         -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
         --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
         -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
@@ -969,7 +1186,7 @@ check_task() {
       done
     fi
     "$engine" run --rm --pull=never --network=none --read-only \
-      --security-opt=no-new-privileges --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
+      --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
       -v "$corpus_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
       --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
       -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
@@ -1323,9 +1540,16 @@ main() {
   if (( $# )); then shift; fi
   case $command in
     ''|help|-h|--help) [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."; usage ;;
-    setup|doc)
+    setup) setup "$@" ;;
+    sync)
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
-      if [[ $command == setup ]]; then setup; else doc; fi ;;
+      sync_base ;;
+    guide)
+      [[ $# -le 1 ]] || die "Usage : guide [translate|analyst|oracle|redteam|pr]."
+      guide "$@" ;;
+    doc)
+      [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
+      doc ;;
     bofip)
       [[ $# -ge 1 ]] || die "Usage : bofip [--serie BOI-…] <requête>."
       bofip_search "$@" ;;
