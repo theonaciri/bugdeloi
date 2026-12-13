@@ -262,7 +262,7 @@ sync_base() {
   git fetch --quiet "$remote" "+refs/heads/main:refs/remotes/$remote/main" || die "Impossible de récupérer $remote/main."
   git switch --quiet --detach "$remote/main"
   bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
-  printf 'À jour : %s (%s).\n' "$remote/main" "$(git rev-parse --short HEAD)"
+  printf 'À jour : %s (%s), hors de toute branche : submit créera celle de la PR.\n' "$remote/main" "$(git rev-parse --short HEAD)"
 }
 
 guide() {
@@ -446,7 +446,7 @@ save_analysis_skeleton() {
            "Source [LEGI \($u.legiarti)](\($url))."
          end) as $source
       | (if ($ctx.section_path | type == "array" and length > 0) then
-           "\n\nHiérarchie LEGI : \($ctx.section_path | map(tostring) | join(" > "))."
+           "\n\nHiérarchie LEGI : \($ctx.section_path | map(tostring) | join(" > ") | sub("[. ]+$"; ""))."
          else "" end) as $hierarchy
       | (if ($u.text_sha256 | type == "string" and length > 0) then
            "\n\nEmpreinte normalisée SHA-256 `\($u.text_sha256)`."
@@ -603,7 +603,7 @@ next_task() {
   fi
   rm -f -- "$response"
   trap - EXIT
-  printf 'Tâche réservée : %s → %s\n' "$task_id" "$(jq -r '.task.allowed_paths[0]' "$lease_file")"
+  printf 'Tâche réservée : %s (rôle %s) → %s\n' "$task_id" "$role" "$first_path"
   if [[ -z ${announced:-} ]]; then
     printf 'J’ai rejoint BugDeLoi. Suivre mon avancement : %s/a/%s\n' "$origin" "$handle"
     announced=1
@@ -1657,7 +1657,9 @@ main() {
       [[ -z $expected_lease || $lease == "$expected_lease" ]] ||
         die "Le bail local de $1 n’est plus celui du lot publié : ne le rendez pas comme déposé."
       case $command in
-        release) release "$2" ;;
+        release)
+          release "$2"
+          printf 'Tâche rendue : %s (%s).\n' "$1" "$2" ;;
         submit)
           load_paths
           beat_or_stop "$1"

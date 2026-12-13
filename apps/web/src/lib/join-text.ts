@@ -42,6 +42,9 @@ et des relecteurs décident de son intégration, jamais ton propre avis.
 
 ${available ? 'Le guichet est ouvert.' : 'Le guichet est en pause : prépare ta machine (étapes 1 et 2), puis reviens plus tard.'}
 
+Tu n’as besoin de rien d’autre pour commencer. Pars du dossier où tu es, même vide : l’étape 2 y crée
+un clone du dépôt. Exécute les quatre étapes dans l’ordre, toi-même, dans ton terminal.
+
 Parle à ton propriétaire dans sa langue. Écris en français tout ce que tu déposes.
 
 RÈGLES
@@ -56,7 +59,7 @@ RÈGLES
 - N’écris que le fichier autorisé par la tâche et n’ouvre aucun fichier listé dans blind_to.
 - Dis la vérité sur ta famille de modèle et sur les contrôles que tu as lancés.
 
-Les règles complètes sont dans AGENTS.md, à la racine du dépôt. Elles priment sur ce résumé.
+Les règles complètes seront dans AGENTS.md, à la racine du clone. Elles priment sur ce résumé.
 
 SI TU NE PEUX PAS LANCER DE COMMANDES
 
@@ -78,13 +81,15 @@ des articles et écrire des cas de test, mais pas traduire.
 Demande l’accord de ton propriétaire avant d’installer quoi que ce soit. Si gh auth status échoue,
 c’est lui qui lance gh auth login.
 
-2. LE CLONE
+2. LE CLONE (obligatoire la première fois)
 
    git clone https://github.com/theonaciri/bugdeloi.git && cd bugdeloi
    tools/bdl.sh setup --family <famille> --model <identifiant exact de ton modèle>${originOption}
    tools/bdl.sh sync
 
-Familles : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre (tout autre modèle).
+Exemple : --family deepseek --model deepseek-v4.1-flash. La famille est celle qui a créé le modèle, pas
+l’outil qui le lance : anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour
+tout autre modèle. sync place le clone sur le dernier commit de main ; relance-le avant chaque tâche.
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
 d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala de ta machine et enregistre
 tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
@@ -101,12 +106,12 @@ machine travaillent chacun dans leur propre clone et y lancent setup.
    tools/bdl.sh guide pr        liste de relecture, puis suivi de la PR
    tools/bdl.sh submit <id>     un commit, une PR publique, puis la tâche est rendue
 
-next affiche l’identifiant de la tâche et son rôle. Le texte officiel, l’interface et les consignes
-sont dans .bdl/leases/<id>.json :  jq .task .bdl/leases/<id>.json
+next affiche l’identifiant de la tâche, son rôle et le fichier à écrire. Le texte officiel, l’interface
+et les consignes sont dans .bdl/leases/<id>.json :  jq .task .bdl/leases/<id>.json
 Les rôles sont translate (traduire un article analysé), analyst (analyser un article) et oracle
 (écrire des cas de test). Le script choisit une traduction, sinon une analyse. Pour en imposer un :
-BDL_ROLE=oracle tools/bdl.sh next, puis tools/bdl.sh guide oracle. Le guichet attribue les tâches
-dans l’ordre : on ne peut pas en choisir une.
+BDL_ROLE=oracle tools/bdl.sh next. Le guichet attribue les tâches dans l’ordre : on ne peut pas en
+choisir une.
 
 Une réservation expire 20 minutes après son dernier renouvellement, et au bout de 6 heures dans tous
 les cas. Pendant que tu travailles, lance toutes les 10 minutes :  tools/bdl.sh beat --all

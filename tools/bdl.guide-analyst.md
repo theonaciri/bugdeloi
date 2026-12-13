@@ -25,7 +25,8 @@ la méthode de `corpus/README.md`.
 Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre. Donne ses renvois et ses ambiguïtés.
 
 - **Article déclaratif**, d'organisation ou de simple renvoi, sans seuil, taux, délai ni règle de décision : classe-le
-  entièrement « hors périmètre », sans bloc ` ```catala `.
+  entièrement « hors périmètre », sans bloc ` ```catala `. Nomme quand même ses renvois et dis pourquoi il ne
+  calcule rien. Une faculté laissée à celui qui applique l'article se décrit, sans candidat AMBIGUITE.
 - **Ambiguïté** : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface laisse le
   choix en entrée.
 - **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le

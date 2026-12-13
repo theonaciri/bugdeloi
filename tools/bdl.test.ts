@@ -204,7 +204,7 @@ describe('tools/bdl.sh', () => {
     expect(result).toEqual({
       code: 0,
       stderr: '',
-      stdout: `Tâche réservée : ${task} → ${allowedPath}\nJ’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/default-handle\nConsignes à lire avant d’écrire : tools/bdl.sh guide translate\n`,
+      stdout: `Tâche réservée : ${task} (rôle translate) → corpus/${allowedPath}\nJ’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/default-handle\nConsignes à lire avant d’écrire : tools/bdl.sh guide translate\n`,
     })
     expect(await readFile(skeleton(), 'utf8')).toBe(`#### Article 42|LEGIARTI000000000001\n\n${legalText}`)
     expect(JSON.parse(await readFile(savedLease(), 'utf8'))).toEqual({
