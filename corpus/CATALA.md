@@ -130,6 +130,18 @@ définition fin égal à
 assertion x.issue = Expire contenu |2027-01-15|
 ```
 
+**Calcul réutilisé** : une variable intermédiaire se déclare `interne nom contenu type` dans la déclaration du champ.
+Dans un essai, la déclaration vient de la fiche et ne se modifie pas : écris une fonction à part.
+
+```catala
+déclaration échéance_de contenu date
+  dépend de début contenu date
+  égal à Date.ajout_arrondi_inférieur de début, 6 mois
+
+# Dans une définition : échéance_de de date_de_remise
+# Nombre de jours entre deux dates : entier de ((fin - début) / 1 jour)
+```
+
 **Calcul de proche en proche** : quand chaque élément dépend du précédent (incidents successifs, dernière option
 connue, solde), `combine` parcourt la liste dans l'ordre et porte un état, au besoin une structure :
 

@@ -61,6 +61,7 @@ export function template(declared: Signature[]): string {
         `champ d'application ${scope}:`,
         "  # Suis le classement et les formules de la fiche. Si un cas n'y a pas de réponse, complète la fiche, pas",
         "  # l'essai. `selon … sous forme` oblige à traiter chaque variante. Syntaxe : corpus/CATALA.md.",
+        '  # La déclaration vient de la fiche : pour un calcul réutilisé, écris une fonction (« Calcul réutilisé »).',
         ...outputs.map((o) => `  définition ${o.name} égal à ${PLACEHOLDER} ${described(o.type)}`),
         '```',
         '',
