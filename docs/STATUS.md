@@ -44,6 +44,17 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic, claude-opus-5-5. Six traductions du Code de la route corrigées avec leurs tests, après les
+  conflits signalés par la campagne SubQ. R211-5-3 : sanction avant la fin des dix jours francs. Les cinq autres
+  interfaces passent en v2 : R222-1 (limite d'un an ignorée), L121-6 (sanction sans manquement, renvoi à L. 130-9, jour
+  de chaque démarche distinct du jour d'évaluation), R222-2 (résidence en France ignorée), R223-8 (état de chaque délai,
+  rejet de la demande) et L325-12 (initiative du maître des lieux). Dans R222-1, L121-6, R222-2 et R223-8, des entrées
+  d'appréciation portent les lectures ouvertes : le résultat reste à qualifier quand elles divergent. Différentiel de
+  10 000 entrées par article, 0 écart : avec la référence Sol pour R211-5-3, avec une référence adaptée (L325-12) ou
+  réécrite par l'auteur du correctif (les quatre autres), donc moins indépendante. R211-5-3, L121-6 et R222-2 ont un cas
+  d'oracle NATINF, rejoué ; ceux de L121-6 et R222-2 reprennent les entrées de la v2, leur valeur attendue ne change pas.
+  Aucun dossier N4, aucun niveau promu.
+
 - 2026-12-12 — anthropic, claude-opus-5-5. Le projet fonctionne sur x86_64 comme sur arm64. Un verrou par
   architecture pour l’image Catala et le moteur DGFiP (`image.lock.json` arm64, inchangé ;
   `image.lock.amd64.json`, image GHCR déjà utilisée par la CI). Le runner, l’éditeur, les scripts N4 et le

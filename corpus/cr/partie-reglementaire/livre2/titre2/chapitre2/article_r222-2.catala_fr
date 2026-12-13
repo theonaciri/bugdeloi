@@ -2,7 +2,7 @@
 
 Toute personne ayant sa résidence normale en France, titulaire d'un permis de conduire national délivré par un Etat membre de l'Union européenne ou d'un autre Etat partie à l'accord sur l'Espace économique européen, en cours de validité dans cet Etat, peut, sans qu'elle soit tenue de subir les examens prévus au premier alinéa de l'article D. 221-3, l'échanger contre le permis de conduire français selon les modalités définies par arrêté du ministre chargé de la sécurité routière, après avis du ministre de la justice et du ministre chargé des affaires étrangères. L'échange d'un tel permis de conduire contre le permis français est obligatoire lorsque son titulaire a commis, sur le territoire français, une infraction au présent code ayant entraîné une mesure de restriction, de suspension, de retrait du droit de conduire ou de retrait de points. Cet échange doit être effectué selon les modalités définies par l'arrêté prévu à l'alinéa précédent, aux fins d'appliquer les mesures précitées. Le fait de ne pas effectuer l'échange de son permis de conduire dans le cas prévu à l'alinéa précédent est puni de l'amende prévue pour les contraventions de la quatrième classe.
 
-Interface `RouteR222_2@v1`.
+Interface `RouteR222_2@v2`.
 
 ```catala
 déclaration champ d'application RouteR222_2:
@@ -11,17 +11,26 @@ déclaration champ d'application RouteR222_2:
   entrée permis_ue_eee_valide_dans_etat contenu booléen
   entrée infraction_france_mesure contenu booléen
   entrée echange_effectue contenu booléen
+  entrée appréciation_obligation_sans_residence contenu optionnel de booléen
   résultat echange_sans_examen_possible contenu booléen
-  résultat echange_obligatoire contenu booléen
-  résultat contravention_4e_classe_non_echange contenu booléen
+  résultat echange_obligatoire contenu optionnel de booléen
+  résultat contravention_4e_classe_non_echange contenu optionnel de booléen
 
 champ d'application RouteR222_2:
   # Début de version LEGI 2017-11-05 · LEGIARTI000035977228
   assertion date_d_application >= |2017-11-05|
-  # Article R222-2 | LEGIARTI000035977228@2017-11-05 — Échange sans examen pour une personne ayant sa résidence normale en France et titulaire d'un permis UE ou EEE en cours de validité dans l'État de délivrance ; procédure par arrêté (non ingéré). Échange obligatoire lorsque le titulaire a commis en France une infraction ayant entraîné restriction, suspension, retrait du droit de conduire ou retrait de points. Le défaut d'échange dans ce cas est puni de l'amende de la 4e classe (montant défini hors de l'article, aucune constante reprise). Les faits résidence, validité, infraction et échange effectué sont distincts.
+  # Article R222-2, al. 1 : échange sans examen pour une personne ayant sa résidence normale en France, titulaire d'un permis UE ou EEE en cours de validité dans l'État de délivrance.
   définition echange_sans_examen_possible égal à residence_normale_france et permis_ue_eee_valide_dans_etat
-  définition echange_obligatoire égal à permis_ue_eee_valide_dans_etat et infraction_france_mesure et (non echange_effectue)
-  définition contravention_4e_classe_non_echange égal à permis_ue_eee_valide_dans_etat et infraction_france_mesure et (non echange_effectue)
+  # Article R222-2, al. 2 : l'obligation naît de l'infraction ; l'échange effectué ne la fait pas disparaître, il l'exécute.
+  # TODO juridique : « un tel permis » renvoie à l'alinéa 1, sans dire s'il s'agit du permis d'une personne qui réside en France ou de tout permis UE ou EEE valide. L'entrée `appréciation_obligation_sans_residence` porte ce choix ; sans elle, l'obligation d'un non-résident vaut `Absent`, à qualifier. `Absent` n'a pas d'autre sens ici.
+  définition echange_obligatoire égal à
+    si non (permis_ue_eee_valide_dans_etat et infraction_france_mesure) alors Présent contenu faux
+    sinon si residence_normale_france alors Présent contenu vrai
+    sinon appréciation_obligation_sans_residence
+  # Article R222-2, al. 4 : fait de ne pas effectuer l'échange dans ce cas.
+  définition contravention_4e_classe_non_echange égal à
+    si echange_effectue alors Présent contenu faux
+    sinon echange_obligatoire
 ```
 
 ```catala
@@ -32,30 +41,40 @@ déclaration champ d'application TestRouteR222_2:
   permis_non_valide champ d'application RouteR222_2
   infraction_avec_mesure_non_echange champ d'application RouteR222_2
   infraction_avec_mesure_echange champ d'application RouteR222_2
+  infraction_sans_residence champ d'application RouteR222_2
+  infraction_sans_residence_obligee champ d'application RouteR222_2
+  infraction_sans_residence_a_qualifier champ d'application RouteR222_2
+  infraction_sans_residence_echange_effectue champ d'application RouteR222_2
+  infraction_permis_non_valide champ d'application RouteR222_2
 
 champ d'application TestRouteR222_2:
-  # Résidence en France, permis UE/EEE valide dans son État, sans infraction.
+  # Résidence en France, permis UE ou EEE valide dans son État, sans infraction.
   définition echange_possible.date_d_application égal à |2017-11-05|
   définition echange_possible.residence_normale_france égal à vrai
   définition echange_possible.permis_ue_eee_valide_dans_etat égal à vrai
   définition echange_possible.infraction_france_mesure égal à faux
   définition echange_possible.echange_effectue égal à faux
+  définition echange_possible.appréciation_obligation_sans_residence égal à Absent
   assertion echange_possible.echange_sans_examen_possible
-  assertion non echange_possible.echange_obligatoire
-  assertion non echange_possible.contravention_4e_classe_non_echange
+  assertion echange_possible.echange_obligatoire = Présent contenu faux
+  assertion echange_possible.contravention_4e_classe_non_echange = Présent contenu faux
   # Résidence normale hors de France (seule condition changée).
   définition sans_residence.date_d_application égal à |2017-11-05|
   définition sans_residence.residence_normale_france égal à faux
   définition sans_residence.permis_ue_eee_valide_dans_etat égal à vrai
   définition sans_residence.infraction_france_mesure égal à faux
   définition sans_residence.echange_effectue égal à faux
+  définition sans_residence.appréciation_obligation_sans_residence égal à Absent
   assertion non sans_residence.echange_sans_examen_possible
-  # Permis UE/EEE non valide dans son État (seule condition changée).
+  assertion sans_residence.echange_obligatoire = Présent contenu faux
+  assertion sans_residence.contravention_4e_classe_non_echange = Présent contenu faux
+  # Permis UE ou EEE non valide dans son État (seule condition changée).
   définition permis_non_valide.date_d_application égal à |2017-11-05|
   définition permis_non_valide.residence_normale_france égal à vrai
   définition permis_non_valide.permis_ue_eee_valide_dans_etat égal à faux
   définition permis_non_valide.infraction_france_mesure égal à faux
   définition permis_non_valide.echange_effectue égal à faux
+  définition permis_non_valide.appréciation_obligation_sans_residence égal à Absent
   assertion non permis_non_valide.echange_sans_examen_possible
   # Infraction en France ayant entraîné une mesure, échange non effectué.
   définition infraction_avec_mesure_non_echange.date_d_application égal à |2017-11-05|
@@ -63,14 +82,61 @@ champ d'application TestRouteR222_2:
   définition infraction_avec_mesure_non_echange.permis_ue_eee_valide_dans_etat égal à vrai
   définition infraction_avec_mesure_non_echange.infraction_france_mesure égal à vrai
   définition infraction_avec_mesure_non_echange.echange_effectue égal à faux
-  assertion infraction_avec_mesure_non_echange.echange_obligatoire
-  assertion infraction_avec_mesure_non_echange.contravention_4e_classe_non_echange
-  # Infraction en France ayant entraîné une mesure, échange effectué.
+  définition infraction_avec_mesure_non_echange.appréciation_obligation_sans_residence égal à Absent
+  assertion infraction_avec_mesure_non_echange.echange_obligatoire = Présent contenu vrai
+  assertion infraction_avec_mesure_non_echange.contravention_4e_classe_non_echange = Présent contenu vrai
+  # Infraction en France ayant entraîné une mesure, échange effectué : obligation exécutée, pas de contravention.
   définition infraction_avec_mesure_echange.date_d_application égal à |2017-11-05|
   définition infraction_avec_mesure_echange.residence_normale_france égal à vrai
   définition infraction_avec_mesure_echange.permis_ue_eee_valide_dans_etat égal à vrai
   définition infraction_avec_mesure_echange.infraction_france_mesure égal à vrai
   définition infraction_avec_mesure_echange.echange_effectue égal à vrai
-  assertion non infraction_avec_mesure_echange.echange_obligatoire
-  assertion non infraction_avec_mesure_echange.contravention_4e_classe_non_echange
+  définition infraction_avec_mesure_echange.appréciation_obligation_sans_residence égal à Absent
+  assertion infraction_avec_mesure_echange.echange_obligatoire = Présent contenu vrai
+  assertion infraction_avec_mesure_echange.contravention_4e_classe_non_echange = Présent contenu faux
+  # Infraction avec mesure, titulaire sans résidence normale en France, obligation réservée aux résidents (première lecture).
+  définition infraction_sans_residence.date_d_application égal à |2017-11-05|
+  définition infraction_sans_residence.residence_normale_france égal à faux
+  définition infraction_sans_residence.permis_ue_eee_valide_dans_etat égal à vrai
+  définition infraction_sans_residence.infraction_france_mesure égal à vrai
+  définition infraction_sans_residence.echange_effectue égal à faux
+  définition infraction_sans_residence.appréciation_obligation_sans_residence égal à Présent contenu faux
+  assertion infraction_sans_residence.echange_obligatoire = Présent contenu faux
+  assertion infraction_sans_residence.contravention_4e_classe_non_echange = Présent contenu faux
+  # Mêmes faits, obligation étendue à tout permis UE ou EEE (seule lecture changée).
+  définition infraction_sans_residence_obligee.date_d_application égal à |2017-11-05|
+  définition infraction_sans_residence_obligee.residence_normale_france égal à faux
+  définition infraction_sans_residence_obligee.permis_ue_eee_valide_dans_etat égal à vrai
+  définition infraction_sans_residence_obligee.infraction_france_mesure égal à vrai
+  définition infraction_sans_residence_obligee.echange_effectue égal à faux
+  définition infraction_sans_residence_obligee.appréciation_obligation_sans_residence égal à Présent contenu vrai
+  assertion infraction_sans_residence_obligee.echange_obligatoire = Présent contenu vrai
+  assertion infraction_sans_residence_obligee.contravention_4e_classe_non_echange = Présent contenu vrai
+  # Mêmes faits, aucune lecture retenue.
+  définition infraction_sans_residence_a_qualifier.date_d_application égal à |2017-11-05|
+  définition infraction_sans_residence_a_qualifier.residence_normale_france égal à faux
+  définition infraction_sans_residence_a_qualifier.permis_ue_eee_valide_dans_etat égal à vrai
+  définition infraction_sans_residence_a_qualifier.infraction_france_mesure égal à vrai
+  définition infraction_sans_residence_a_qualifier.echange_effectue égal à faux
+  définition infraction_sans_residence_a_qualifier.appréciation_obligation_sans_residence égal à Absent
+  assertion infraction_sans_residence_a_qualifier.echange_obligatoire = Absent
+  assertion infraction_sans_residence_a_qualifier.contravention_4e_classe_non_echange = Absent
+  # Mêmes faits, échange effectué : aucune contravention dans les deux lectures.
+  définition infraction_sans_residence_echange_effectue.date_d_application égal à |2017-11-05|
+  définition infraction_sans_residence_echange_effectue.residence_normale_france égal à faux
+  définition infraction_sans_residence_echange_effectue.permis_ue_eee_valide_dans_etat égal à vrai
+  définition infraction_sans_residence_echange_effectue.infraction_france_mesure égal à vrai
+  définition infraction_sans_residence_echange_effectue.echange_effectue égal à vrai
+  définition infraction_sans_residence_echange_effectue.appréciation_obligation_sans_residence égal à Absent
+  assertion infraction_sans_residence_echange_effectue.echange_obligatoire = Absent
+  assertion infraction_sans_residence_echange_effectue.contravention_4e_classe_non_echange = Présent contenu faux
+  # Infraction avec mesure, permis qui n'est plus valide dans son État (seule validité changée).
+  définition infraction_permis_non_valide.date_d_application égal à |2017-11-05|
+  définition infraction_permis_non_valide.residence_normale_france égal à vrai
+  définition infraction_permis_non_valide.permis_ue_eee_valide_dans_etat égal à faux
+  définition infraction_permis_non_valide.infraction_france_mesure égal à vrai
+  définition infraction_permis_non_valide.echange_effectue égal à faux
+  définition infraction_permis_non_valide.appréciation_obligation_sans_residence égal à Absent
+  assertion infraction_permis_non_valide.echange_obligatoire = Présent contenu faux
+  assertion infraction_permis_non_valide.contravention_4e_classe_non_echange = Présent contenu faux
 ```

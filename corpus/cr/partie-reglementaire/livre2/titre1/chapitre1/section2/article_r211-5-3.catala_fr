@@ -19,7 +19,8 @@ champ d'application RouteR211_5_3:
   assertion date_d_application >= |2009-12-21|
   # Article R211-5-3 | LEGIARTI000021500569@2009-12-21 — Interdiction temporaire de delivrance du permis prononcee par le prefet ou l'autorite judiciaire : la validite du formulaire de demande ou du recepisse est suspendue jusqu'a la fin de l'interdiction (entree interdiction_temporaire_en_cours). Apres notification, restitution du formulaire ou du recepisse a la prefecture dans un delai de dix jours francs : le jour de notification et le dernier jour ne comptent pas. Entree jours_francs_avant_restitution : nombre de jours francs ecoules entre la notification et la restitution (ou le constat). Sanction : amende de 5e classe (sortie booleenne), a defaut de restitution dans ce delai.
   définition formulaire_suspendu égal à interdiction_temporaire_en_cours
-  définition passible_amende_5e_classe égal à notifie et (non (formulaire_restitue) ou (jours_francs_avant_restitution > 10))
+  # Article R211-5-3 : dix jours francs à compter de la notification. Le décompte s'arrête à la restitution ou, à défaut, au constat : tant que le délai court, rien n'est encore dû, formulaire rendu ou non.
+  définition passible_amende_5e_classe égal à notifie et (jours_francs_avant_restitution > 10)
 ```
 
 ```catala
@@ -30,6 +31,8 @@ déclaration champ d'application TestRouteR211_5_3:
   cas_dixieme_jour champ d'application RouteR211_5_3
   cas_onzieme_jour champ d'application RouteR211_5_3
   cas_non_restitue champ d'application RouteR211_5_3
+  cas_non_restitue_jour_zero champ d'application RouteR211_5_3
+  cas_non_restitue_dixieme_jour champ d'application RouteR211_5_3
   cas_non_notifie champ d'application RouteR211_5_3
 
 champ d'application TestRouteR211_5_3:
@@ -62,18 +65,32 @@ champ d'application TestRouteR211_5_3:
   définition cas_onzieme_jour.formulaire_restitue égal à vrai
   définition cas_onzieme_jour.jours_francs_avant_restitution égal à 11
   assertion cas_onzieme_jour.passible_amende_5e_classe
-  # Formulaire non restitué, seul changement.
+  # Formulaire toujours pas restitué au onzième jour franc : délai expiré.
   définition cas_non_restitue.date_d_application égal à |2009-12-21|
   définition cas_non_restitue.interdiction_temporaire_en_cours égal à vrai
   définition cas_non_restitue.notifie égal à vrai
   définition cas_non_restitue.formulaire_restitue égal à faux
-  définition cas_non_restitue.jours_francs_avant_restitution égal à 0
+  définition cas_non_restitue.jours_francs_avant_restitution égal à 11
   assertion cas_non_restitue.passible_amende_5e_classe
   # Cas d'essai synthétique : interdiction non notifiée à l'élève, formulaire non restitué.
   définition cas_non_notifie.date_d_application égal à |2009-12-21|
   définition cas_non_notifie.interdiction_temporaire_en_cours égal à vrai
   définition cas_non_notifie.notifie égal à faux
   définition cas_non_notifie.formulaire_restitue égal à faux
-  définition cas_non_notifie.jours_francs_avant_restitution égal à 0
+  définition cas_non_notifie.jours_francs_avant_restitution égal à 11
   assertion non cas_non_notifie.passible_amende_5e_classe
+  # Formulaire pas encore restitué le jour de la notification : le délai court.
+  définition cas_non_restitue_jour_zero.date_d_application égal à |2009-12-21|
+  définition cas_non_restitue_jour_zero.interdiction_temporaire_en_cours égal à vrai
+  définition cas_non_restitue_jour_zero.notifie égal à vrai
+  définition cas_non_restitue_jour_zero.formulaire_restitue égal à faux
+  définition cas_non_restitue_jour_zero.jours_francs_avant_restitution égal à 0
+  assertion non cas_non_restitue_jour_zero.passible_amende_5e_classe
+  # Borne : formulaire pas encore restitué au dixième jour franc, dernier jour du délai.
+  définition cas_non_restitue_dixieme_jour.date_d_application égal à |2009-12-21|
+  définition cas_non_restitue_dixieme_jour.interdiction_temporaire_en_cours égal à vrai
+  définition cas_non_restitue_dixieme_jour.notifie égal à vrai
+  définition cas_non_restitue_dixieme_jour.formulaire_restitue égal à faux
+  définition cas_non_restitue_dixieme_jour.jours_francs_avant_restitution égal à 10
+  assertion non cas_non_restitue_dixieme_jour.passible_amende_5e_classe
 ```
