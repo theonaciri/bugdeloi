@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   buildSkeletonHeader,
+  effectiveConcurrency,
   extractSections,
   groupByFamilyModel,
   inferFamily,
@@ -58,6 +59,13 @@ describe('scripts/factory.ts', () => {
     expect(grouped.size).toBe(2)
     expect(grouped.get('meta\0opencode/muse-ember-1.1-free')?.map((x) => x.id)).toEqual([1, 3])
     expect(grouped.get('local-autre\0opencode/subq-savant-1.4-free')?.map((x) => x.id)).toEqual([2])
+  })
+
+  test('plafonne la concurrence quand la RAM libre est faible', () => {
+    const GiB = 1024 ** 3
+    expect(effectiveConcurrency(6, 1.5 * GiB)).toBe(1)
+    expect(effectiveConcurrency(6, 4.5 * GiB)).toBe(2)
+    expect(effectiveConcurrency(6, 12 * GiB)).toBe(6)
   })
 
   test('génère un en-tête LEGI LF propre conforme au format des fiches', () => {

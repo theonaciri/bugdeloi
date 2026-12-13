@@ -20,7 +20,7 @@
  *    (`verify=success` + `corpus-check=success`), consigne `BugDeLoi-Local-Review: <famille>` et peut fusionner.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sheetErrors } from './check-sheets.ts'
 
@@ -139,6 +139,13 @@ export function extractSections(raw: string): string {
     .trim()
   const idx = clean.search(/^##\s+Interface\s+proposée/im)
   return idx >= 0 ? clean.slice(idx).trim() : clean
+}
+
+export function effectiveConcurrency(requested: number, freeBytes = freemem()): number {
+  const freeGb = freeBytes / (1024 * 1024 * 1024)
+  if (freeGb < 3) return 1
+  if (freeGb < 6) return Math.min(requested, 2)
+  return Math.max(1, requested)
 }
 
 export function groupByFamilyModel<T extends { writer: ModelSpec }>(items: T[]): Map<string, T[]> {
@@ -581,7 +588,13 @@ async function runSingleBatch(
     console.log('[factory] Lot entièrement déjà couvert, passage au lot suivant.')
     return true
   }
-  console.log(`[factory] ${claims.length} tâche(s) neuve(s) à traiter (concurrence=${opts.concurrency}).`)
+  const effConc = effectiveConcurrency(opts.concurrency)
+  if (effConc < opts.concurrency) {
+    console.log(
+      `[factory] RAM libre limitée (${(freemem() / 1024 ** 3).toFixed(1)} Go) : concurrence plafonnée à ${effConc} (demandé ${opts.concurrency}).`,
+    )
+  }
+  console.log(`[factory] ${claims.length} tâche(s) neuve(s) à traiter (concurrence=${effConc}).`)
 
   const activeLeases = new Set(claims.map((c) => c.lease))
   const beatTimer = setInterval(
@@ -641,7 +654,7 @@ async function runSingleBatch(
   }
 
   try {
-    await Promise.all(Array.from({ length: Math.min(opts.concurrency, claims.length) }, () => worker()))
+    await Promise.all(Array.from({ length: Math.min(effConc, claims.length) }, () => worker()))
   } finally {
     clearInterval(beatTimer)
   }
