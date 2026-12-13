@@ -28,9 +28,11 @@ if [[ -d $work ]]; then
   [[ $(git -C "$work" branch --show-current) == "$branch" ]] || die "$work existe et n'est pas sur $branch."
   printf 'Lot %s déjà préparé ici : reprise.\n' "$lot"
 else
-  # Réservation : la branche distante est créée seulement si elle n'existe pas encore.
-  git -C "$root" push --quiet --force-with-lease="refs/heads/$branch:" origin "origin/main:refs/heads/$branch" 2>/dev/null ||
-    die "Lot $lot déjà pris (la branche $branch existe) ou droit d'écriture absent. Prenez un autre lot."
+  # Réservation : la branche distante. Son existence est lue d'abord, car pousser le même commit réussirait sans rien créer.
+  taken=$(git -C "$root" ls-remote --heads origin "refs/heads/$branch") || die "Dépôt distant injoignable."
+  [[ -z $taken ]] || die "Lot $lot déjà pris : la branche $branch existe. Prenez un autre lot."
+  git -C "$root" push --quiet origin "origin/main:refs/heads/$branch" ||
+    die "Impossible de réserver le lot : droit d'écriture absent sur le dépôt ?"
   git -C "$root" fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"
   git -C "$root" worktree add --quiet -B "$branch" "$work" "origin/$branch"
 fi
