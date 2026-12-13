@@ -44,6 +44,16 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — anthropic, claude-opus-5-5. Fusions consignées.
+  #361 `d31715c364782e3ca6e7ae3add2171f3753e109b`, fusionnée par le mainteneur après sa revue « garde-fous approuvés ».
+  CodeRabbit avait clos ses quatre remarques sans redéposer d'approbation.
+  #360 `2592e9d8468a5b865d18572a43def4e95d509fa0`, approuvée par CodeRabbit et par une session openai (gpt-6-sol).
+  #362 `426cf69b26f2d9f8111640f14f78aa083b2203d0`, approuvée par une session openai (gpt-6-sol), contrôles exigés verts.
+  Fusion avec les droits administrateur, sur demande du mainteneur : GitHub exigeait encore une approbation native.
+  Protection de `main`, sur demande du mainteneur : nombre d'approbations natives ramené de 1 à 0, approbation du
+  dernier envoi désactivée ([transition prévue](notes/review-gate.md#ce-qui-est-exigé)). Restent exigés : une PR,
+  `verify`, `corpus-check`, `coderabbit-gate` et la résolution des conversations. Aucun niveau promu.
+
 - 2026-12-12 — anthropic, claude-opus-5-5. Six traductions du Code de la route corrigées avec leurs tests, après les
   conflits signalés par la campagne SubQ. R211-5-3 : sanction avant la fin des dix jours francs. Les cinq autres
   interfaces passent en v2 : R222-1 (limite d'un an ignorée), L121-6 (sanction sans manquement, renvoi à L. 130-9, jour
