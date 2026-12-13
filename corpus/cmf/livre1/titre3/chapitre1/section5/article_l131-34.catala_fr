@@ -1,0 +1,69 @@
+#### Article L131-34|LEGIARTI000006644906
+
+La présentation à une chambre de compensation équivaut à la présentation au paiement.
+
+Interface `PrésentationChambreDeCompensationL131_34@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération PrésentationChambreDeCompensationL131_34VoieRetenue:
+  -- PrésentationAuPaiementSeule
+  -- PrésentationParChambreDeCompensationSeule
+  -- PrésentationParLesDeuxVoies
+  -- AucunePrésentationRetenue
+
+déclaration champ d'application PrésentationChambreDeCompensationL131_34:
+  entrée date_d_application contenu date
+  entrée présenté_au_paiement contenu booléen
+  entrée présenté_à_une_chambre_de_compensation contenu booléen
+  résultat voie_de_présentation_retenue contenu PrésentationChambreDeCompensationL131_34VoieRetenue
+  résultat présentation_au_paiement_réputée_effectuée contenu booléen
+```
+
+Corps du champ d'application (logique, dans le même fichier) :
+
+```catala
+# LEGIARTI000006644906
+champ d'application PrésentationChambreDeCompensationL131_34:
+  assertion date_d_application >= |2005-12-31|
+
+  définition voie_de_présentation_retenue égal à
+    si présenté_au_paiement et présenté_à_une_chambre_de_compensation alors
+      PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationParLesDeuxVoies
+    sinon si présenté_au_paiement alors
+      PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationAuPaiementSeule
+    sinon si présenté_à_une_chambre_de_compensation alors
+      PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationParChambreDeCompensationSeule
+    sinon
+      PrésentationChambreDeCompensationL131_34VoieRetenue.AucunePrésentationRetenue
+
+  # LEGIARTI000006644906
+  définition présentation_au_paiement_réputée_effectuée égal à
+    présenté_au_paiement ou présenté_à_une_chambre_de_compensation
+```
+
+Tests (table de vérité, une ligne par cas) :
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementSeul:
+  définition PrésentationChambreDeCompensationL131_34 entrée date_d_application égal à |2005-12-31|
+  définition PrésentationChambreDeCompensationL131_34 entrée présenté_au_paiement égal à vrai
+  définition PrésentationChambreDeCompensationL131_34 entrée présenté_à_une_chambre_de_compensation égal à faux
+  assertion PrésentationChambreDeCompensationL131_34.présentation_au_paiement_réputée_effectuée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeuxVoies:
+  définition PrésentationChambreDeCompensationL131_34 entrée date_d_application égal à |2005-12-31|
+  définition PrésentationChambreDeCompensationL131_34 entrée présenté_au_paiement égal à vrai
+  définition PrésentationChambreDeCompensationL131_34 entrée présenté_à_une_chambre_de_compensation égal à vrai
+  assertion PrésentationChambreDeCompensationL131_34.voie_de_présentation_retenue = PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationParLesDeuxVoies
+```
+
+Points à signaler avant relecture :
+
+- **Non compilé.** Je n'ai lancé aucun outil, donc la syntaxe (notamment les tests et l'`assertion` de test) n'est pas vérifiée avec Catala 1.3.2. Il faut la passer au compilateur.
+- **Conflit sur la déclaration.** La consigne demande de recopier la déclaration de la fiche à l'identique et d'ajouter l'`assertion` dans le champ d'application. Ces deux exigences ne tiennent pas ensemble dans un même bloc, donc j'ai placé l'`assertion` dans le corps du champ d'application, sans modifier la déclaration. Si l'interface doit porter l'assertion, il faudra décider où la mettre.
+- **Constante.** La seule constante du corps est un commentaire de citation `# LEGIARTI000006644906`, sans valeur propre. Si une constante de date est nécessaire, il faudra la définir avec son propre commentaire.
+- **Relecture.** La fiche indique que la relecture indépendante est en attente. Cette traduction ne doit pas être considérée comme validée avant cette relecture.

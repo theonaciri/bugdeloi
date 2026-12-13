@@ -1,0 +1,95 @@
+#### Article L131-44|LEGIARTI000006645050
+
+Le tireur ou le porteur d'un chèque peut le barrer avec les effets indiqués dans l'article suivant. Le barrement s'effectue au moyen de deux barres parallèles apposées au recto. Il peut être général ou spécial. Le barrement est général s'il ne porte entre les deux barres aucune désignation ou la mention " banquier " ou un terme équivalent ; il est spécial si le nom d'un banquier est inscrit entre les deux barres. Le barrement général peut être transformé en barrement spécial, mais le barrement spécial ne peut être transformé en barrement général. Le biffage du barrement ou du nom du banquier désigné est réputé non avenu.
+
+Interface `ChèqueBarréL131_44@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+# Non compilé : catala n'a pas été exécuté, les outils étant interdits pour cette tâche.
+
+# Article L131-44 (Code monétaire et financier), LEGIARTI000006645050
+déclaration énumération BarrementL131_44:
+  -- AucunBarrement
+  -- BarrementGénéral
+  -- BarrementSpécial
+  -- BarrementÀQualifier
+
+déclaration énumération DésignationEntreLesBarresL131_44:
+  -- SansDésignation
+  -- MentionBanquierOuTermeÉquivalent
+  -- NomDUnBanquier
+  -- AutreDésignation
+
+déclaration énumération TransformationL131_44:
+  -- AucuneTransformation
+  -- VersLeBarrementGénéral
+  -- VersLeBarrementSpécial
+
+déclaration énumération IssueTransformationL131_44:
+  -- TransformationEffectuée
+  -- TransformationRefusée
+  -- TransformationSansObjet
+  -- TransformationÀQualifier
+
+déclaration champ d'application ChèqueBarréL131_44:
+  entrée date_d_application contenu date
+  entrée deux_barres_parallèles_au_recto contenu booléen
+  entrée désignation_entre_les_barres contenu DésignationEntreLesBarresL131_44
+  entrée transformation_demandée contenu TransformationL131_44
+  entrée biffage_du_barrement_ou_du_nom_du_banquier contenu booléen
+  résultat barrement_après_application contenu BarrementL131_44
+  résultat issue_de_la_transformation contenu IssueTransformationL131_44
+
+# Article L131-44 (Code monétaire et financier), LEGIARTI000006645050
+champ d'application ChèqueBarréL131_44:
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-44, alinéa 1 : barrement absent sans deux barres au recto
+  définition barrement_après_application égal à
+    si non deux_barres_parallèles_au_recto alors BarrementL131_44.AucunBarrement
+    sinon si transformation_demandée =? TransformationL131_44.AucuneTransformation
+      alors (si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.NomDUnBanquier
+        alors BarrementL131_44.BarrementSpécial
+        sinon si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.AutreDésignation
+        alors BarrementL131_44.BarrementÀQualifier
+        sinon BarrementL131_44.BarrementGénéral)
+    sinon si transformation_demandée =? TransformationL131_44.VersLeBarrementGénéral
+      alors (si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.NomDUnBanquier
+        alors BarrementL131_44.BarrementSpécial
+        sinon si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.AutreDésignation
+        alors BarrementL131_44.BarrementÀQualifier
+        sinon BarrementL131_44.BarrementGénéral)
+    sinon (si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.NomDUnBanquier
+        alors BarrementL131_44.BarrementSpécial
+        sinon si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.AutreDésignation
+        alors BarrementL131_44.BarrementÀQualifier
+        sinon BarrementL131_44.BarrementGénéral)
+
+  # Article L131-44, alinéa 4 : transformation jugée sur le barrement de départ
+  définition issue_de_la_transformation égal à
+    si transformation_demandée =? TransformationL131_44.AucuneTransformation
+      alors IssueTransformationL131_44.TransformationSansObjet
+    sinon si transformation_demandée =? TransformationL131_44.VersLeBarrementGénéral
+      alors (si non deux_barres_parallèles_au_recto
+        alors IssueTransformationL131_44.TransformationÀQualifier
+        sinon si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.NomDUnBanquier
+        then IssueTransformationL131_44.TransformationRefusée
+        sinon IssueTransformationL131_44.TransformationÀQualifier)
+    sinon (si non deux_barres_parallèles_au_recto
+        alors IssueTransformationL131_44.TransformationÀQualifier
+        sinon si désignation_entre_les_barres =? DésignationEntreLesBarresL131_44.NomDUnBanquier
+        alors IssueTransformationL131_44.TransformationÀQualifier
+        sinon IssueTransformationL131_44.TransformationEffectuée)
+
+# Article L131-44, alinéa 4 : cas de test du barrement général transformé en spécial
+#[test]
+champ d'application TestBarrementGénéralVersSpécial:
+  définition résultat égal à ChèqueBarréL131_44 {
+    -- date_d_application: |2005-12-31|
+    -- deux_barres_parallèles_au_recto: vrai
+    -- désignation_entre_les_barres: DésignationEntreLesBarresL131_44.SansDésignation
+    -- transformation_demandée: TransformationL131_44.VersLeBarrementSpécial
+    -- biffage_du_barrement_ou_du_nom_du_banquier: faux
+  }
+  assertion résultat.barrement_après_application =? BarrementL131_44.BarrementGénéral
+```

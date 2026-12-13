@@ -1,0 +1,67 @@
+#### Article L131-48|LEGIARTI000006645105
+
+Le protêt doit être fait avant l'expiration du délai de présentation. Si la présentation a lieu le dernier jour du délai, le protêt peut être établi le premier jour ouvrable suivant.
+
+Interface `ProtêtL131_48@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération IssueDélaiProtêtL131_48:
+  -- ProtêtDansLeDélai
+  -- ProtêtHorsDélai
+  -- DélaiÀQualifier
+
+déclaration champ d'application ProtêtL131_48:
+  entrée date_d_application contenu date
+  entrée date_de_présentation contenu optionnel de date
+  entrée date_de_fin_du_délai_de_présentation contenu date
+  entrée premier_jour_ouvrable_suivant contenu optionnel de date
+  entrée date_du_protêt contenu date
+  résultat date_limite_du_protêt contenu optionnel de date
+  résultat issue_du_délai_du_protêt contenu IssueDélaiProtêtL131_48
+```
+
+```catala
+# Article L131-48
+champ d'application ProtêtL131_48:
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-48, seconde phrase : prolongation au premier jour ouvrable suivant
+  # uniquement si la présentation a lieu le dernier jour du délai
+  définition date_limite_du_protêt égal à
+    filtrer date_de_présentation avec
+    | Absent → Présent(date_de_fin_du_délai_de_présentation)
+    | Présent(d) →
+      si d = date_de_fin_du_délai_de_présentation
+      alors premier_jour_ouvrable_suivant
+      sinon Présent(date_de_fin_du_délai_de_présentation)
+
+  # Article L131-48, première phrase : le protêt doit être fait au plus tard le dernier jour du délai
+  définition issue_du_délai_du_protêt égal à
+    si date_de_présentation est Absent
+       et date_du_protêt > date_de_fin_du_délai_de_présentation
+       et premier_jour_ouvrable_suivant est Présent
+       et date_du_protêt <= premier_jour_ouvrable_suivant
+    alors DélaiÀQualifier
+    sinon
+      filtrer date_limite_du_protêt avec
+      | Absent → ProtêtHorsDélai
+      | Présent(l) →
+        si date_du_protêt <= l
+        alors ProtêtDansLeDélai
+        sinon ProtêtHorsDélai
+```
+
+```catala
+#[test]
+champ d'application TestProtêtLeDernierJourProlongé:
+  définition date_limite_du_protêt_test égal à
+    ProtêtL131_48 {
+      -- date_d_application: |2006-01-01|
+      -- date_de_présentation: Présent(|2006-03-10|)
+      -- date_de_fin_du_délai_de_présentation: |2006-03-10|
+      -- premier_jour_ouvrable_suivant: Présent(|2006-03-13|)
+      -- date_du_protêt: |2006-03-13|
+    }.date_limite_du_protêt
+
+  assertion date_limite_du_protêt_test = Présent(|2006-03-13|)
+```

@@ -1,0 +1,77 @@
+#### Article L131-41|LEGIARTI000006645006
+
+En cas de refus de paiement, sur la demande formée en vertu de l'article L. 131-40, le propriétaire du chèque perdu conserve tous ses droits par un acte de protestation. Cet acte doit être fait au plus tard le premier jour ouvrable qui suit l'expiration du délai de présentation. Les avis prescrits par l'article L. 131-49 doivent être donnés au tireur et aux endosseurs dans les délais fixés par cet article.
+
+Interface `ProtestationChèquePerduL131_41@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+# LEGIARTI000006645006
+définition date_d_entree_en_vigueur égal à |2005-12-31|
+
+déclaration énumération ProtestationChèquePerduL131_41SortDesDroits:
+  -- DroitsConservésParProtestation
+  -- DroitsEncoreConservablesProtestationNonEncoreFaite
+  -- DroitsNonConservésFauteDeProtestationRecevable
+  -- HorsChampDuPrésentArticle
+
+déclaration champ d'application ProtestationChèquePerduL131_41:
+  entrée date_d_application contenu date
+  entrée refus_de_paiement contenu booléen
+  entrée demande_formée_en_vertu_de_L131_40 contenu booléen
+  entrée premier_jour_ouvrable_suivant_l_expiration contenu date
+  entrée date_de_l_acte_de_protestation contenu optionnel de date
+  entrée date_d_évaluation contenu date
+  entrée avis_donnés_au_tireur_dans_les_délais_de_L131_49 contenu booléen
+  entrée avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 contenu booléen
+  résultat date_limite_de_protestation contenu date
+  résultat protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant contenu booléen
+  résultat sort_des_droits contenu ProtestationChèquePerduL131_41SortDesDroits
+  résultat tous_les_avis_donnés_dans_les_délais contenu booléen
+```
+
+```catala
+champ d'application ProtestationChèquePerduL131_41:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006645006
+  définition date_limite_de_protestation égal à premier_jour_ouvrable_suivant_l_expiration
+
+  # LEGIARTI000006645006
+  définition protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant égal à
+    filtrer date_de_l_acte_de_protestation avec pattern
+    -- Présent(d) : d <= date_limite_de_protestation
+    -- Absent : faux
+
+  # LEGIARTI000006645006
+  définition tous_les_avis_donnés_dans_les_délais égal à
+    avis_donnés_au_tireur_dans_les_délais_de_L131_49
+    et avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49
+
+  # LEGIARTI000006645006
+  définition sort_des_droits égal à
+    si non refus_de_paiement ou non demande_formée_en_vertu_de_L131_40
+    alors HorsChampDuPrésentArticle
+    sinon si date_de_l_acte_de_protestation est vide
+      alors (si date_d_évaluation > date_limite_de_protestation
+             alors DroitsNonConservésFauteDeProtestationRecevable
+             sinon DroitsEncoreConservablesProtestationNonEncoreFaite)
+    sinon si protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant
+      alors DroitsConservésParProtestation
+    sinon DroitsNonConservésFauteDeProtestationRecevable
+
+#[test]
+champ d'application TestProtestationDansLesDelais:
+  définition resultat égal à ProtestationChèquePerduL131_41 {
+    -- date_d_application: |2005-12-31|
+    -- refus_de_paiement: vrai
+    -- demande_formée_en_vertu_de_L131_40: vrai
+    -- premier_jour_ouvrable_suivant_l_expiration: |2026-12-14|
+    -- date_de_l_acte_de_protestation: Présent |2026-12-14|
+    -- date_d_évaluation: |2026-12-15|
+    -- avis_donnés_au_tireur_dans_les_délais_de_L131_49: vrai
+    -- avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49: vrai
+  }
+  assertion resultat.sort_des_droits = DroitsConservésParProtestation
+```
+
+Note : ce fichier n'a pas été compilé (aucun outil lancé, comme demandé). La syntaxe des constructeurs `Présent`/`Absent`, de `est vide` et du filtrage devra être vérifiée avec `catala` 1.3.2 avant livraison.

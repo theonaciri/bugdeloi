@@ -1,0 +1,79 @@
+#### Article L131-53|LEGIARTI000006645152
+
+Celui qui a remboursé le chèque peut réclamer à ses garants : 1. La somme intégrale qu'il a payée ; 2. Les intérêts de ladite somme, à partir du jour où il l'a déboursée, calculés au taux légal applicable en France ; 3. Les frais qu'il a faits.
+
+```catala
+déclaration énumération MontantDuRecoursL131_53:
+  -- MontantDéterminé contenu argent
+  -- MontantÀQualifier
+  -- MontantInconnu
+
+déclaration champ d'application RecoursDuRembourseurL131_53:
+  entrée date_d_application contenu date
+  entrée somme_intégrale_payée contenu argent
+  entrée date_du_déboursement contenu optionnel de date
+  entrée date_d_observation contenu date
+  entrée taux_légal_annuel contenu optionnel de décimal
+  entrée nombre_de_jours_de_l_année_retenu contenu optionnel de entier
+  entrée frais_engagés contenu argent
+  résultat nombre_de_jours_d_intérêts contenu optionnel de entier
+  résultat intérêts_courus contenu MontantDuRecoursL131_53
+  résultat total_réclamable contenu MontantDuRecoursL131_53
+```
+
+```catala
+# LEGIARTI000006645152
+champ d'application RecoursDuRembourseurL131_53:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006645152, 2° : nombre de jours calendaires, jour du déboursement inclus, jour d'observation exclu ; zéro si l'observation est antérieure au déboursement
+  définition nombre_de_jours_d_intérêts égal à
+    selon date_du_déboursement sous forme
+    -- aucun :
+      aucun
+    -- contenu d :
+      si date_d_observation <= d alors contenu 0 sinon contenu (jours_entre d date_d_observation)
+
+  # LEGIARTI000006645152, 2° : intérêts au taux légal ; base de décompte fournie par l'appelant
+  # TODO juridique : l'arrondi au centime n'est pas fixé par le texte ; l'écart possible reste sous 1 €.
+  définition intérêts_courus égal à
+    si date_du_déboursement est aucun ou taux_légal_annuel est aucun alors
+      MontantInconnu
+    sinon si nombre_de_jours_de_l_année_retenu est aucun alors
+      MontantÀQualifier
+    sinon
+      selon nombre_de_jours_d_intérêts sous forme
+      -- aucun :
+        MontantInconnu
+      -- contenu j :
+        MontantDéterminé (somme_intégrale_payée *$ (taux_légal_annuel *. (j / nombre_de_jours_de_l_année_retenu)))
+
+  # LEGIARTI000006645152, 1° à 3° : somme intégrale, intérêts et frais, total des trois chefs
+  définition total_réclamable égal à
+    selon intérêts_courus sous forme
+    -- MontantInconnu :
+      MontantInconnu
+    -- MontantÀQualifier :
+      MontantÀQualifier
+    -- MontantDéterminé i :
+      MontantDéterminé (somme_intégrale_payée +$ i +$ frais_engagés)
+
+  # Test : déboursement le 2026-01-01, observation le 2026-01-31, taux 3 %, base 365, somme 1000 € et frais 50 €
+  #[test]
+  champ d'application Test_RecoursDuRembourseurL131_53_Complet:
+    définition date_d_application égal à |2026-01-01|
+    définition somme_intégrale_payée égal à 1000 €
+    définition date_du_déboursement égal à contenu |2026-01-01|
+    définition date_d_observation égal à |2026-01-31|
+    définition taux_légal_annuel égal à contenu 0.03
+    définition nombre_de_jours_de_l_année_retenu égal à contenu 365
+    définition frais_engagés égal à 50 €
+    assertion nombre_de_jours_d_intérêts = contenu 30
+    assertion intérêts_courus = MontantDéterminé (2,47 €)
+    assertion total_réclamable = MontantDéterminé (1052,47 €)
+```
+
+Notes pour la relecture (non compilé, je n'ai lancé aucun outil) :
+- Aucune constante n'est déclarée ; la seule citation est le commentaire `# LEGIARTI000006645152` placé avant le champ d'application.
+- `jours_entre` (calcul du nombre de jours entre deux dates) doit être remplacé par la fonction de dates de la bibliothèque Catala 1.3.2, et les opérateurs (`*$`, `*.`, `/`, `+$`, comparaisons de dates) doivent être vérifiés avec `catala typecheck` / `catala test`.
+- Le montant attendu du test (2,47 € d'intérêts sur 30 jours à 3 %, base 365) est arrondi ; il faut vérifier la valeur exacte produite par le compilateur.

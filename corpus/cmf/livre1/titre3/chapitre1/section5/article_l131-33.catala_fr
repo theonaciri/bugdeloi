@@ -1,0 +1,97 @@
+#### Article L131-33|LEGIARTI000006644896
+
+Lorsqu'un chèque payable en France est émis dans un pays où est en usage un calendrier autre que le calendrier grégorien, le jour de l'émission est ramené au jour correspondant du calendrier grégorien.
+
+Interface `JourÉmissionChèqueL131_33@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération JourÉmissionChèqueL131_33CalendrierEnUsage:
+  -- CalendrierGrégorien
+  -- CalendrierJulien
+  -- CalendrierHégirien
+  -- CalendrierHébraïque
+  -- CalendrierPersan
+  -- CalendrierCopte
+  -- CalendrierÉthiopien
+  -- CalendrierChinois
+  -- CalendrierJaponais
+  -- AutreCalendrier contenu entier
+
+déclaration structure JourÉmissionChèqueL131_33JourDansSonCalendrier:
+  donnée calendrier contenu JourÉmissionChèqueL131_33CalendrierEnUsage
+  donnée année contenu entier
+  donnée mois_dans_l_année contenu entier
+  donnée jour_dans_le_mois contenu entier
+
+déclaration énumération JourÉmissionChèqueL131_33ÉtatDeLaConversion:
+  -- JourInscritRetenu
+  -- JourGrégorienCorrespondantRetenu
+  -- CorrespondanceGrégorienneNonReçue
+
+déclaration champ d'application JourÉmissionChèqueL131_33:
+  entrée date_d_application contenu date
+  entrée payable_en_france contenu booléen
+  entrée jour_inscrit_sur_le_chèque contenu JourÉmissionChèqueL131_33JourDansSonCalendrier
+  entrée jour_correspondant_dans_le_calendrier_grégorien contenu optionnel de date
+  résultat conversion_requise contenu booléen
+  résultat état_de_la_conversion contenu JourÉmissionChèqueL131_33ÉtatDeLaConversion
+  résultat jour_d_émission_retenu contenu optionnel de JourÉmissionChèqueL131_33JourDansSonCalendrier
+```
+
+```catala
+champ d'application JourÉmissionChèqueL131_33:
+  # LEGIARTI000006644896
+  assertion date_d_application >= |2005-12-31|
+
+  définition est_grégorien égal à
+    selon jour_inscrit_sur_le_chèque.calendrier sous forme
+      -- CalendrierGrégorien : vrai
+      -- CalendrierJulien : faux
+      -- CalendrierHégirien : faux
+      -- CalendrierHébraïque : faux
+      -- CalendrierPersan : faux
+      -- CalendrierCopte : faux
+      -- CalendrierÉthiopien : faux
+      -- CalendrierChinois : faux
+      -- CalendrierJaponais : faux
+      -- AutreCalendrier _ : faux
+
+  définition conversion_requise égal à
+    payable_en_france et (non est_grégorien)
+
+  définition état_de_la_conversion égal à
+    si non conversion_requise alors JourInscritRetenu
+    sinon selon jour_correspondant_dans_le_calendrier_grégorien sous forme
+      -- Absent : CorrespondanceGrégorienneNonReçue
+      -- Présent d : JourGrégorienCorrespondantRetenu
+
+  définition jour_d_émission_retenu égal à
+    selon état_de_la_conversion sous forme
+      -- JourInscritRetenu :
+        Présent jour_inscrit_sur_le_chèque
+      -- JourGrégorienCorrespondantRetenu :
+        selon jour_correspondant_dans_le_calendrier_grégorien sous forme
+          -- Absent : Absent
+          -- Présent d : Présent JourÉmissionChèqueL131_33JourDansSonCalendrier {
+               -- calendrier : CalendrierGrégorien
+               -- année : date_année d
+               -- mois_dans_l_année : date_mois d
+               -- jour_dans_le_mois : date_jour d
+             }
+      -- CorrespondanceGrégorienneNonReçue : Absent
+
+#[test]
+champ d'application TestConversionHégirienneGrégorienneReçue:
+  définition résultat égal à JourÉmissionChèqueL131_33 {
+    -- date_d_application : |2026-01-01|
+    -- payable_en_france : vrai
+    -- jour_inscrit_sur_le_chèque : JourÉmissionChèqueL131_33JourDansSonCalendrier {
+         -- calendrier : CalendrierHégirien
+         -- année : 1447
+         -- mois_dans_l_année : 1
+         -- jour_dans_le_mois : 1
+       }
+    -- jour_correspondant_dans_le_calendrier_grégorien : Présent |2026-06-26|
+  }
+  assertion résultat.état_de_la_conversion = JourGrégorienCorrespondantRetenu
+```

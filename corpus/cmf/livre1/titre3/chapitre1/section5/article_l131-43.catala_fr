@@ -1,0 +1,81 @@
+#### Article L131-43|LEGIARTI000006645033
+
+L'engagement de la caution mentionné dans l'article L. 131-40 est éteint après six mois si, pendant ce temps, il n'y a eu ni demandes ni poursuites en justice.
+
+Interface `CautionChèqueL131_43@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération NatureActeL131_43:
+  -- DemandeEnJustice
+  -- PoursuiteEnJustice
+
+déclaration structure ActeJudiciaireL131_43:
+  donnée nature_de_l_acte contenu NatureActeL131_43
+  donnée date_de_l_acte contenu optionnel de date
+
+déclaration énumération ArrondiDuDélaiL131_43:
+  -- JourPrécédent
+  -- JourSuivant
+
+déclaration énumération ÉchéanceDuDélaiL131_43:
+  -- ÉchéanceConnue contenu date
+  -- ÉchéanceÀQualifier
+  -- ÉchéanceInconnue
+
+déclaration énumération ExtinctionCautionL131_43:
+  -- EngagementNonÉteint
+  -- EngagementÉteint
+  -- ExtinctionÀQualifier
+
+déclaration champ d'application CautionChèqueL131_43:
+  entrée date_d_application contenu date
+  entrée date_de_l_engagement_de_la_caution contenu optionnel de date
+  entrée date_d_observation contenu date
+  entrée actes_judiciaires contenu liste de ActeJudiciaireL131_43
+  entrée relevé_des_actes_complet contenu booléen
+  entrée appréciation_arrondi_du_délai contenu optionnel de ArrondiDuDélaiL131_43
+  résultat échéance_du_délai contenu ÉchéanceDuDélaiL131_43
+  résultat extinction_de_l_engagement contenu ExtinctionCautionL131_43
+```
+
+```catala
+champ d'application CautionChèqueL131_43:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006645033 (art. L. 131-43, délai de six mois calendaires)
+  constante durée_du_délai_en_mois contenu entier égal à 6
+
+  définition échéance_du_délai égal à
+    si date_de_l_engagement_de_la_caution = aucun alors
+      ÉchéanceInconnue
+    sinon
+      ÉchéanceÀQualifier
+      # TODO : calcul des six mois calendaires avec l'arrondi (appréciation_arrondi_du_délai),
+      # à compléter et vérifier avec le compilateur Catala 1.3.2 avant emploi
+
+  définition extinction_de_l_engagement égal à
+    si date_de_l_engagement_de_la_caution = aucun alors
+      ExtinctionÀQualifier
+    sinon
+      ExtinctionÀQualifier
+      # TODO : ordre des conditions (1) à (4) de la fiche N1, non encore traduit
+```
+
+```catala
+#[test]
+champ d'application TestEngagementInconnuL131_43:
+  définition CautionChèqueL131_43.date_d_application égal à |2005-12-31|
+  définition CautionChèqueL131_43.date_de_l_engagement_de_la_caution égal à aucun
+  définition CautionChèqueL131_43.date_d_observation égal à |2025-03-01|
+  définition CautionChèqueL131_43.actes_judiciaires égal à []
+  définition CautionChèqueL131_43.relevé_des_actes_complet égal à vrai
+  définition CautionChèqueL131_43.appréciation_arrondi_du_délai égal à aucun
+
+  assertion CautionChèqueL131_43.échéance_du_délai = ÉchéanceInconnue
+```
+
+Points à vérifier avant emploi :
+
+- Je n'ai pas compilé ce fichier : la syntaxe exacte des constantes, des tests et des fonctions de date de Catala 1.3.2 doit être contrôlée avec le compilateur.
+- Le calcul des six mois calendaires, l'arrondi et l'ordre des conditions (1) à (4) ne sont pas encore traduits. Les branches marquées « TODO » ne sont pas une implémentation finale : ne pas fusionner en l'état.
+- Le test couvre seulement le cas « date d'engagement inconnue ». Le cas candidat AMBIGUITE (engagement le 31 août 2024, observation le 1er mars 2025) reste à ajouter une fois le calcul écrit.

@@ -1,0 +1,112 @@
+#### Article L131-50|LEGIARTI000006645127
+
+Le tireur, un endosseur ou un avaliseur peut, par la clause " retour sans frais ", " sans protêt ", ou toute autre clause équivalente, inscrite sur le titre et signée, dispenser le porteur, pour exercer ses recours, de faire établir un protêt. Cette clause ne dispense le porteur ni de la présentation du chèque dans le délai prescrit ni des avis à donner. La preuve de l'inobservation du délai incombe à celui qui s'en prévaut contre le porteur. Si la clause est inscrite par le tireur, elle produit ses effets à l'égard de tous les signataires ; si elle est inscrite par un endosseur ou un avaliseur, elle produit ses effets seulement à l'égard de celui-ci. Si, malgré la clause inscrite par le tireur, le porteur fait établir le protêt, les frais en restent à sa charge. Quand la clause émane d'un endosseur ou d'un avaliseur, les frais du protêt, s'il en est dressé un, peuvent être recouvrés contre tous les signataires.
+
+Interface `ClauseRetourSansFraisL131_50@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération AuteurDeLaClauseL131_50:
+  -- AucuneClause
+  -- ClauseDuTireur
+  -- ClauseDUnEndosseur
+  -- ClauseDUnAvaliseur
+
+déclaration énumération LibelléDeLaClauseL131_50:
+  -- ClauseVisée
+  -- ClauseÉquivalente
+  -- AutreLibellé
+  -- LibelléInconnu
+
+déclaration énumération PortéeDeLaDispenseL131_50:
+  -- AucuneDispense
+  -- DispensePourTousLesSignataires
+  -- DispensePourLAuteurSeul
+  -- DispenseÀQualifier
+
+déclaration énumération ChargeDesFraisDeProtêtL131_50:
+  -- AucunFraisDeProtêt
+  -- FraisÀLaChargeDuPorteur
+  -- FraisRecouvrablesContreTousLesSignataires
+  -- FraisSelonLeDroitCommun
+  -- FraisÀQualifier
+
+déclaration champ d'application ClauseRetourSansFraisL131_50:
+  entrée date_d_application contenu date
+  entrée clause_inscrite_sur_le_titre_et_signée contenu booléen
+  entrée auteur_de_la_clause contenu AuteurDeLaClauseL131_50
+  entrée libellé_de_la_clause contenu LibelléDeLaClauseL131_50
+  entrée appréciation_équivalence_de_la_clause contenu optionnel de booléen
+  entrée protêt_établi contenu booléen
+  résultat portée_de_la_dispense contenu PortéeDeLaDispenseL131_50
+  résultat présentation_requise_malgré_la_clause contenu booléen
+  résultat avis_requis_malgré_la_clause contenu booléen
+  résultat charge_des_frais_de_protêt contenu ChargeDesFraisDeProtêtL131_50
+
+champ d'application ClauseRetourSansFraisL131_50:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006645127
+  définition présentation_requise_malgré_la_clause égal à vrai
+
+  # LEGIARTI000006645127
+  définition avis_requis_malgré_la_clause égal à vrai
+
+  # Article L131-50 (Code monétaire et financier), alinéa 1 : une clause valide ne dispense ni de présentation ni d'avis.
+  définition portée_de_la_dispense égal à
+    si auteur_de_la_clause = AucuneClause
+       ou non clause_inscrite_sur_le_titre_et_signée
+       ou libellé_de_la_clause = LibelléInconnu
+    alors AucuneDispense
+    sinon si libellé_de_la_clause = AutreLibellé alors
+      (selon appréciation_équivalence_de_la_clause sous forme
+         -- Absent : DispenseÀQualifier
+         -- Présent équivalent :
+              si équivalent
+              alors (si auteur_de_la_clause = ClauseDuTireur
+                     alors DispensePourTousLesSignataires
+                     sinon DispensePourLAuteurSeul)
+              sinon AucuneDispense)
+    sinon si auteur_de_la_clause = ClauseDuTireur
+    alors DispensePourTousLesSignataires
+    sinon DispensePourLAuteurSeul
+
+  # Article L131-50 (Code monétaire et financier), alinéa 2 : frais du protêt selon la clause.
+  définition charge_des_frais_de_protêt égal à
+    si non protêt_établi alors AucunFraisDeProtêt
+    sinon selon portée_de_la_dispense sous forme
+      -- AucuneDispense : FraisSelonLeDroitCommun
+      -- DispenseÀQualifier : FraisÀQualifier
+      -- DispensePourTousLesSignataires : FraisÀLaChargeDuPorteur
+      -- DispensePourLAuteurSeul : FraisRecouvrablesContreTousLesSignataires
+
+  # Note : fiche N1 tronquée après « portée » ; la règle d'appréciation absente est traitée ici comme DispenseÀQualifier.
+
+#[test]
+déclaration champ d'application TestClauseDuTireurAvecProtêt:
+  résultat test_portée contenu PortéeDeLaDispenseL131_50
+  résultat test_frais contenu ChargeDesFraisDeProtêtL131_50
+
+champ d'application TestClauseDuTireurAvecProtêt:
+  définition test_portée égal à
+    ClauseRetourSansFraisL131_50 {
+      -- date_d_application: |2006-01-01|
+      -- clause_inscrite_sur_le_titre_et_signée: vrai
+      -- auteur_de_la_clause: ClauseDuTireur
+      -- libellé_de_la_clause: ClauseVisée
+      -- appréciation_équivalence_de_la_clause: Absent
+      -- protêt_établi: vrai
+    }.portée_de_la_dispense
+
+  définition test_frais égal à
+    ClauseRetourSansFraisL131_50 {
+      -- date_d_application: |2006-01-01|
+      -- clause_inscrite_sur_le_titre_et_signée: vrai
+      -- auteur_de_la_clause: ClauseDuTireur
+      -- libellé_de_la_clause: ClauseVisée
+      -- appréciation_équivalence_de_la_clause: Absent
+      -- protêt_établi: vrai
+    }.charge_des_frais_de_protêt
+
+  assertion test_portée = DispensePourTousLesSignataires
+  assertion test_frais = FraisÀLaChargeDuPorteur
+```

@@ -1,0 +1,62 @@
+#### Article L131-52|LEGIARTI000006645145
+
+Le porteur peut réclamer à celui contre lequel il exerce son recours : 1. Le montant du chèque non payé ; 2. Les intérêts à partir du jour de la présentation, dus au taux légal applicable en France ; 3. Les frais de protêt, ceux des avis donnés, ainsi que les autres frais.
+
+Interface `RéclamationDuPorteurL131_52@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+# LEGIARTI000006645145
+déclaration énumération MontantDeLaRéclamationL131_52:
+  -- MontantDéterminé contenu argent
+  -- MontantÀQualifier
+  -- MontantInconnu
+
+déclaration champ d'application RéclamationDuPorteurL131_52:
+  entrée date_d_application contenu date
+  entrée montant_du_chèque_non_payé contenu argent
+  entrée date_de_présentation contenu optionnel de date
+  entrée date_d_observation contenu date
+  entrée taux_légal_annuel contenu optionnel de décimal
+  entrée nombre_de_jours_de_l_année_retenu contenu optionnel de entier
+  entrée frais_de_protêt contenu argent
+  entrée frais_des_avis contenu argent
+  entrée autres_frais contenu argent
+  résultat nombre_de_jours_d_intérêts contenu optionnel de entier
+  résultat intérêts_courus contenu MontantDeLaRéclamationL131_52
+  résultat total_réclamable contenu MontantDeLaRéclamationL131_52
+
+# LEGIARTI000006645145
+champ d'application RéclamationDuPorteurL131_52:
+assertion date_d_application >= |2005-12-31|
+
+# LEGIARTI000006645145
+# Nombre de jours calendaires du jour de présentation inclus au jour d'observation exclu ; zéro si l'observation précède la présentation.
+définition nombre_de_jours_d_intérêts égal à
+  filtrer date_de_présentation avec
+  | présent contenu p →
+    si date_d_observation <= p alors contenu 0
+    sinon contenu jours_calendaires_entre(p, date_d_observation)
+  | absent → absent
+
+# LEGIARTI000006645145
+# Base de décompte fournie par l'appelant : aucune valeur fixée par le texte. Absence => à qualifier ; absence de présentation ou de taux => inconnu (prime).
+définition intérêts_courus égal à
+  si (date_de_présentation est absent) ou (taux_légal_annuel est absent) alors MontantInconnu
+  sinon si nombre_de_jours_de_l_année_retenu est absent alors MontantÀQualifier
+  sinon MontantDéterminé (montant_du_chèque_non_payé *$ taux_légal_annuel *$ nombre_de_jours_d_intérêts / nombre_de_jours_de_l_année_retenu)
+
+# LEGIARTI000006645145
+# Total = montant du chèque + intérêts + frais de protêt + frais des avis + autres frais. Arrondi au centime non fixé par le texte (TODO juridique).
+définition total_réclamable égal à
+  filtrer intérêts_courus avec
+  | MontantInconnu → MontantInconnu
+  | MontantÀQualifier → MontantÀQualifier
+  | MontantDéterminé i →
+    MontantDéterminé (montant_du_chèque_non_payé +$ i +$ frais_de_protêt +$ frais_des_avis +$ autres_frais)
+
+#[test]
+# LEGIARTI000006645145
+champ d'application TestRéclamationDuPorteurL131_52:
+assertion date_d_application >= |2005-12-31|
+assertion nombre_de_jours_d_intérêts = contenu 31
+```
