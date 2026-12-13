@@ -32,9 +32,10 @@ Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre.
 - **Liste de mentions ou condition à respecter** (document d'information, publicité, remise avant une date) : ce
   n'est pas un article déclaratif. Donne une entrée par mention, avec « sans objet », « présente » et « manquante »
   si elle est conditionnelle. Modèle : `corpus/analyses/LEGIARTI000006841959.md`.
-- **Mot « calculable »** : le contrôle le cherche dans cette section. Dans une fiche hors périmètre, écris seulement
-  « non calculable » ou « ne calcule rien ».
-- **Ambiguïté** : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface laisse le
+- **Mots que le contrôle cherche dans cette section** : une fiche hors périmètre y écrit « hors périmètre », et
+  jamais « calculable » seul (« non calculable » convient). Sinon il réclame un bloc ` ```catala `.
+- **Ambiguïté**, si le texte laisse vraiment deux lectures ouvertes (« ces seuils ne sont pas cumulatifs » n'en laisse
+  qu'une) : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface laisse le
   choix en entrée.
 - **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le
   doute. N'écris pas « à faire confirmer » : personne ne reçoit cette demande.
