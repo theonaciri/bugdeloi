@@ -41,7 +41,8 @@ Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre.
   concordent, et vaut « à qualifier » sur tout l'intervalle où elles divergent, pas seulement à la borne.
 - **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le
   doute. N'écris pas « à faire confirmer » : personne ne reçoit cette demande.
-- **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement.
+- **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement. Sans note,
+  n'en parle pas : le contrôle cherche les mots « note LEGI » et réclame alors la section qui la reproduit.
 - **BOFiP** : tiens la doctrine à part de la loi.
 
 Une fiche « calculable » ou « mixte » ouvre la traduction de l'article. Pour changer une interface figée, écris une
