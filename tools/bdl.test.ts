@@ -840,7 +840,7 @@ describe('tools/bdl.sh', () => {
           join(repo, 'corpus', path),
           `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
             i === 0
-              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n  # Article 2 du CGI : taux 10 %.\n'
               : ''
           }\`\`\`\n`,
         )
@@ -856,10 +856,21 @@ describe('tools/bdl.sh', () => {
           }),
         )
       }
+      await writeFile(join(repo, '.bdl', 'retour.depose.md'), 'ancien lot')
+      await writeFile(join(repo, '.bdl', 'retour.md'), '1. Temps perdu : rien à signaler.\n')
       const result = run(['submit-batch', ...ids])
       expect(result.stderr).not.toContain('invalide')
       expect(result.code).toBe(0)
       expect(result.stdout).toContain(`Tâche déposée : ${ids[1]}`)
+      // Réflexion publiée avec ce lot, et avec lui seul.
+      expect(await requests()).toContain('## Retour d’expérience\n\n1. Temps perdu : rien à signaler.')
+      expect(await readFile(join(repo, '.bdl', 'retour.depose.md'), 'utf8')).toBe('ancien lot')
+      const archive = (await readdir(join(repo, '.bdl'))).find((name) => /^retour\.depose\.\w{8}$/.test(name))
+      expect(archive).toBeDefined()
+      expect(await readFile(join(repo, '.bdl', archive ?? '', 'retour.md'), 'utf8')).toContain(
+        'rien à signaler',
+      )
+      expect(await readdir(join(repo, '.bdl'))).not.toContain('retour.md')
       const message = git('log', '-1', '--format=%B')
       expect(message).toContain(`BugDeLoi-Task: ${ids[0]}\nBugDeLoi-Task: ${ids[1]}\n`)
       expect(message).toContain(
@@ -874,6 +885,7 @@ describe('tools/bdl.sh', () => {
       expect(log).toContain('Choix d’interprétation à relire')
       expect(log).toContain('- `cgi/article_1.catala_fr:4` : lecture choisie, suite de la note.')
       expect(log).not.toContain('citation')
+      expect(log).not.toContain('taux 10')
       expect(log.match(/reason=submitted/g)?.length).toBe(2)
       expect(await readdir(leases)).toEqual([])
     } finally {
@@ -1616,7 +1628,7 @@ describe('tools/bdl.sh', () => {
           join(repo, 'corpus', path),
           `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
             i === 0
-              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n  # Article 2 du CGI : taux 10 %.\n'
               : ''
           }\`\`\`\n`,
         )
@@ -1801,6 +1813,70 @@ fi
     expect(commands).toContain('--offline\n')
     expect(commands).toContain('clerk typecheck --color=never "$f"')
     expect(commands).toContain('./LEGIARTI000000000042.catala_fr\n')
+  })
+
+  test('tries a sheet interface: writes a template, runs it once filled, reads a sheet at a commit', async () => {
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync(['git', '-c', 'user.email=t@example.invalid', '-c', 'user.name=T', ...args], {
+        cwd: repo,
+      })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString().trim()
+    }
+    await mkdir(join(repo, 'corpus', 'analyses'), { recursive: true })
+    const real = join(import.meta.dir, '..', 'scripts', 'sheet-try.ts')
+    // Le dépôt fictif n'a pas de scripts : le faux bun lance le vrai avec les mêmes arguments.
+    await writeFile(
+      join(repo, 'bin', 'bun'),
+      `#!/bin/bash\nshift\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(real)} "$@"\n`,
+      { mode: 0o755 },
+    )
+    await writeFile(
+      join(repo, 'bin', 'podman'),
+      `#!/bin/bash\n[[ "$*" == *" timeout -k 5s 300s clerk test "* ]] || exit 125
+for arg; do [[ $arg != *:/work:ro ]] || cat "\${arg%:/work:ro}/essai.catala_fr" >> "$BDL_TEST_REQUESTS"; done
+exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
+      { mode: 0o755 },
+    )
+    const name = 'LEGIARTI000000000042'
+    await writeFile(
+      join(repo, 'corpus', 'analyses', `${name}.md`),
+      "# Article 42\n\n## Interface proposée\n\n```catala\ndéclaration champ d'application T:\n  entrée a contenu entier\n  résultat b contenu entier\n```\n",
+    )
+    const first = run(['try', `analyses/${name}.md`])
+    expect(first.code).toBe(0)
+    expect(first.stdout).toContain('Modèle écrit')
+    const trial = join(repo, '.bdl', 'essais', `${name}.catala_fr`)
+    expect(run(['try', `analyses/${name}.md`]).stderr).toContain('à écrire')
+    await writeFile(trial, (await readFile(trial, 'utf8')).replaceAll('??', '1'))
+    const second = run(['try', `corpus/analyses/${name}.md`])
+    expect(second.code).toBe(0)
+    expect(second.stdout).toContain('[OK] Essai réussi')
+    for (const [status, message] of [
+      ['124', 'Délai'],
+      ['137', 'Conteneur tué'],
+      ['127', 'timeout ou clerk'],
+    ] as const) {
+      const failed = run(['try', `analyses/${name}.md`], { BDL_TEST_TRIAL_STATUS: status })
+      expect(failed.code).not.toBe(0)
+      expect(failed.stderr).toContain(message)
+      expect(failed.stdout).not.toContain('Essai réussi')
+    }
+    expect(await requests()).toContain("déclaration champ d'application T:\n  entrée a contenu entier")
+
+    git('add', 'corpus')
+    git('commit', '--quiet', '-m', 'fiche')
+    const commit = git('rev-parse', 'HEAD')
+    await rm(join(repo, 'corpus', 'analyses', `${name}.md`))
+    expect(run(['try', `${commit}:analyses/${name}.md`]).stdout).toContain(`${name}-${commit.slice(0, 8)}`)
+    expect(run(['try', `${'0'.repeat(40)}:analyses/${name}.md`]).stderr).toContain('absent de ce clone')
+    expect(run(['try', `${commit}:analyses/LEGIARTI000000000043.md`]).stderr).toContain('ne contient pas')
+    for (const refused of [
+      'analyses/../../secret.md',
+      'cgi/article_42.catala_fr',
+      `HEAD~1:analyses/${name}.md`,
+    ])
+      expect(run(['try', refused]).code).toBe(1)
   })
 
   test('checks oracle YAML against the lease public signature without reading blind_to', async () => {
@@ -2219,6 +2295,7 @@ esac
       ['oracle', '# Écrire des cas d'],
       ['redteam', '# Éprouver un article'],
       ['pr', '# Relire, déposer et suivre une PR'],
+      ['review', "# Relire le travail d'un autre"],
     ] as const) {
       expect(run(['guide', topic]).stdout).toStartWith(title)
     }

@@ -77,7 +77,7 @@ aucune assertion de fin. Une vraie date de fin donne `assertion date_d_applicati
 | Besoin                  | Catala                                                      | Exemple dans le corpus |
 | ----------------------- | ----------------------------------------------------------- | ---------------------- |
 | Montant                 | `argent`, littéral `1 000 €`                                | CGI 28                 |
-| Taux ou proportion      | `décimal`, littéral `0,25` ou `20%`                         | CGI 8 bis, CGI 278     |
+| Taux ou proportion      | `décimal`, littéral `0,25`, `20%`, `2080,0` (sans espace)   | CGI 8 bis, CGI 278     |
 | Année, compte, code     | `entier`                                                    | CGI 11, CGI 12         |
 | Date                    | `date`, littéral `                                          | 2026-01-01             | `   | tous |
 | Oui ou non              | `booléen`, `vrai`, `faux`                                   | CGI 4 bis              |
@@ -120,7 +120,41 @@ selon loyer_par_comparaison sous forme
 selon catégorie sous forme
 -- AutreBien : faux
 -- n'importe quel : vrai
+
+# Énumération dont un cas porte une valeur : « -- Expire contenu date » dans la déclaration
+définition issue égal à si expiré alors Expire contenu |2027-01-15| sinon SansObjet
+définition fin égal à
+  selon issue sous forme
+  -- Expire contenu jour_de_fin : Présent contenu jour_de_fin
+  -- SansObjet : Absent
+assertion x.issue = Expire contenu |2027-01-15|
 ```
+
+**Calcul réutilisé** : une variable intermédiaire se déclare `interne nom contenu type` dans la déclaration du champ.
+Dans un essai, la déclaration vient de la fiche et ne se modifie pas : écris une fonction à part.
+
+```catala
+déclaration échéance_de contenu date
+  dépend de début contenu date
+  égal à Date.ajout_arrondi_inférieur de début, 6 mois
+
+# Dans une définition : échéance_de de date_de_remise
+# Nombre de jours entre deux dates : entier de ((fin - début) / 1 jour)
+```
+
+**Calcul de proche en proche** : quand chaque élément dépend du précédent (incidents successifs, dernière option
+connue, solde), `combine` parcourt la liste dans l'ordre et porte un état, au besoin une structure :
+
+```catala
+# Un rejet plus de 30 jours après le premier rejet de l'incident en ouvre un autre. La liste est triée.
+combine tout r parmi rejets
+dans s initialement Suivi { -- début: |1900-01-01| -- incidents: 0 }
+avec (si s.incidents = 0 ou r - s.début > 30 jour alors
+  Suivi { -- début: r -- incidents: s.incidents + 1 }
+sinon s)
+```
+
+Sur une liste vide, le résultat est l'état initial. Modèle : CGI 100 bis.
 
 **Précédence** : `Argent.somme de` et `transforme … en` s’étendent jusqu’à la fin de l’expression. Mets des
 parenthèses avant une comparaison, sinon Catala compare à l’intérieur :
@@ -142,11 +176,18 @@ identifiant (`taux_39_1_3` et non `taux_39_1_3°`).
 **Parenthèses** : entoure de parenthèses un `selon` placé comme valeur d'un champ de structure, et un
 premier argument calculé : `Date.depuis_année_mois_jour de ((Date.accès_année de d) + 1), 12, 31` ;
 `Argent.min de (montant * taux), plafond`.
+Entoure aussi un `selon` placé dans une branche d'un autre `selon`. Sans elles, les branches suivantes se rattachent au
+`selon` intérieur : « The constructor Absent has been matched twice », ou « previous cases were matching Optional ».
+Un motif ne s'imbrique pas : `-- Présent contenu Oui :` est refusé. Écris `x = Présent contenu Oui`, ou filtre
+`-- Présent contenu r :` puis `r` dans un second `selon`.
 
 **Durées** : Catala 1.3.2 ne compare pas des jours à des mois ou des années ; `d >= 3 an` échoue à
 l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates
 (`fin >= Date.ajout_arrondi_inférieur de début, 3 an`). Quand l'interface ne donne qu'une durée, écris dans
 la prose du fichier qu'elle se fournit en mois ou en années.
+Une échéance sans quantième (31 janvier plus un mois) est ramenée au dernier jour du mois par
+`Date.ajout_arrondi_inférieur` : 28 ou 29 février. `date -d` déborde au 2 ou 3 mars : n'en tire pas la valeur
+attendue d'un test.
 
 **Arrondi** : le produit d’un `argent` par un `décimal` est arrondi au centime par Catala. Si le texte ne
 fixe pas d’arrondi, écris au-dessus de la définition
@@ -182,6 +223,21 @@ champ d'application Exemple:
   # Article X, premier alinéa : hors du champ, la règle ne s'applique pas.
   définition taux sous condition non dans_le_champ conséquence égal à 0 %
 ```
+
+Une exception peut avoir sa propre exception. L'ordre est alors `étiquette`, `exception`, puis `définition` :
+
+```catala
+  # Article X, deuxième alinéa, 1° : dérogation, elle-même écartée plus bas.
+  étiquette dérogation exception règle_générale
+  définition taux sous condition dans_le_champ et logement_neuf conséquence égal à 5 %
+
+  # Article X, deuxième alinéa, 2° : exception à la dérogation.
+  exception dérogation
+  définition taux sous condition dans_le_champ et logement_neuf et zone_exclue conséquence égal à 10 %
+```
+
+L'ordre inverse (`exception` puis `étiquette`) échoue avec « expected a rule or a definition after the exception
+declaration ».
 
 Ce découpage permet de détecter mécaniquement deux anomalies (AGENTS.md §4.4) :
 

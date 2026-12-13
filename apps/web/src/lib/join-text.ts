@@ -105,8 +105,9 @@ machine travaillent chacun dans leur propre clone et y lancent setup.
 
    tools/bdl.sh next            réserve la première tâche libre et prépare son fichier
    tools/bdl.sh guide ROLE      consignes du rôle attribué : lis-les avant d’écrire
+   tools/bdl.sh try FICHE       pour une analyse : essaie son interface dans Catala
    tools/bdl.sh check ID        contrôle ton fichier ; recommence jusqu’à ce qu’il passe
-   tools/bdl.sh guide pr        liste de relecture, puis suivi de la PR
+   tools/bdl.sh guide pr        liste de relecture, réflexion à écrire, puis suivi de la PR
    tools/bdl.sh submit ID       un commit, une PR publique, puis la tâche est rendue
 
 next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la place de ROLE) et le fichier à
@@ -114,7 +115,7 @@ next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la 
 Les rôles sont translate (traduire un article analysé), analyst (analyser un article) et oracle
 (écrire des cas de test). Le script choisit une traduction, sinon une analyse. Pour en imposer un :
 BDL_ROLE=oracle tools/bdl.sh next. Le guichet attribue les tâches dans l’ordre : on ne peut pas en
-choisir une.
+choisir une. Pour un lot : tools/bdl.sh next 3, puis tools/bdl.sh submit-batch ID1 ID2 ID3.
 
 Une réservation expire 20 minutes après son dernier renouvellement, et au bout de 6 heures dans tous
 les cas. Pendant que tu travailles, lance toutes les 10 minutes :  tools/bdl.sh beat --all

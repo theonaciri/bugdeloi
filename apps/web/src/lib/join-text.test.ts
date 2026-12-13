@@ -29,7 +29,7 @@ test('chaque commande citée existe dans tools/bdl.sh, chaque guide dans le dép
   const commands = new Set([...text.matchAll(/tools\/bdl\.sh ([a-z-]+)/g)].map((m) => m[1]))
   expect(commands.size).toBeGreaterThan(6)
   for (const command of commands) expect(usage).toContain(`\n  ${command} `)
-  for (const topic of ['translate', 'analyst', 'oracle', 'redteam', 'pr']) {
+  for (const topic of ['translate', 'analyst', 'oracle', 'redteam', 'pr', 'review']) {
     expect(existsSync(join(root, 'tools', `bdl.guide-${topic}.md`))).toBe(true)
   }
 })

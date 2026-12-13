@@ -30,7 +30,7 @@ import {
 } from '../packages/core/src/oracles.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { runN4Checks } from './check-n4.ts'
-import { boundsVersion, citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
+import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
 /** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
 function latestAnalysisPath(legiarti: string): string | null {
@@ -92,8 +92,8 @@ function frozenAnalysis(path: string): {
   const text = citedText(fiche)
   if (text === null) return null
   const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  const block = /```catala\n([\s\S]*?)```/.exec(section)?.[1]
-  const prose = section.replace(/```catala\n[\s\S]*?```/g, ' ')
+  const block = interfaceBlock(fiche)
+  const prose = section.replace(/```catala[ \t]*\n[\s\S]*?```/g, ' ')
   const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(prose)
   return {
     text,
@@ -386,8 +386,7 @@ for (const file of v2Analyses) {
     )
     process.exit(1)
   }
-  const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  const block = /```catala\n([\s\S]*?)```/.exec(section)?.[1]
+  const block = interfaceBlock(fiche)
   if (!block) {
     console.error(`[N1 ECHEC] ${file} : une fiche v2+ doit déclarer son interface dans un bloc \`\`\`catala.`)
     process.exit(1)

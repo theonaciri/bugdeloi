@@ -44,11 +44,16 @@ champ d'application <Nom>:
 
 - **Texte officiel** : identique au caractère près. Le contrôle compare son empreinte à celle de LEGI.
 - **Interface figée** : recopie la déclaration de la fiche à l'identique, sans le suffixe `@vN` dans le nom du
-  champ d'application. N'ajoute que tes variables `interne`. Si elle ne permet pas d'exprimer l'article, rends la
+  champ d'application. N'ajoute que tes variables `interne`, déclarées dans le même bloc `déclaration champ
+  d'application`, après les entrées. Si elle ne permet pas d'exprimer l'article, rends la
   tâche avec `interface_too_weak`. Si ton bail ne correspond plus à la fiche de la branche principale, rends-la
   avec `other`.
 - **Types décrits en mots** dans une ancienne fiche : déclare-les avec le type le plus précis que le texte justifie.
-- **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus.
+- **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus. Un `# TODO
+  juridique` se place avant la citation, jamais entre elle et la définition, et décrit exactement la définition
+  qui suit (jamais la citation). La citation commence par `# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`,
+  `# Source` ou `# interface` : le script l'écarte de la note du TODO recopiée dans la PR.
+- **Délais** : un délai n'est « respecté » que si l'acte a eu lieu. Un rapport établi mais jamais envoyé ne l'est pas.
 - **Placement** : un bloc de code suit l'alinéa qu'il applique quand l'article en a plusieurs.
 - **Dates** : `date_fin` au 2999-01-01 signifie « sans fin connue ». N'écris alors aucune assertion de fin.
 - **Note LEGI** : si `context_pack.nota` limite le calcul (entrée en vigueur, abrogation différée, champ
@@ -65,5 +70,8 @@ champ d'application <Nom>:
 - **Lecture ouverte** : si deux lectures changent le résultat et que l'interface n'a pas d'entrée pour ce choix,
   rends la tâche avec `ambiguous_text`. Pour un choix secondaire (arrondi d'un euro au plus, portée d'une réserve),
   écris-le avec `# TODO juridique : …` juste au-dessus. Le script recopie ces lignes dans la PR.
+
+Dans un lot, écris tous les fichiers avant le premier contrôle : `check` lit tout le corpus et refuse un squelette encore
+vide, avec « Aucun bloc Catala formalisé ».
 
 La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.
