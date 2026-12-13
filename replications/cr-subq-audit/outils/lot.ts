@@ -1,7 +1,9 @@
 // Contrôle un lot entier en une commande, dans un seul conteneur, et écrit un dossier par article.
 //   bun lot.ts <worktree absolu> <numéro de lot | ARTICLE…>
 // Sorties : lots/<numéro>/<ARTICLE>.md (à lire) et lots/<numéro>/rapport.json. Rien n'est écrit dans le corpus.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 const [wt, ...choix] = process.argv.slice(2)
 if (!wt?.startsWith('/') || !choix.length) throw new Error('Usage : bun lot.ts <worktree absolu> <numéro de lot | ARTICLE…>')
 // Le bundle est à côté du script (.compare/subq) ou au-dessus (branche de transfert).
@@ -44,6 +46,7 @@ const articles = noms.map((nom) => {
   return {
     cle,
     num: a.num as string,
+    champ: a.scope as string,
     id: a.id as string,
     file: a.file as string,
     ref: reference[0],
@@ -60,18 +63,51 @@ def un(a):
     return json.loads(p.stdout) if p.returncode == 0 else {'article': a['num'], 'erreur': p.stderr[-1500:]}
 with f.ThreadPoolExecutor(4) as x:
     print(json.dumps(list(x.map(un, json.load(sys.stdin))), ensure_ascii=False))`
+// Cas d'oracle des articles du lot (corpus/oracles) : la CI les rejoue, et un échec y coûte une revue entière.
+async function oracles(): Promise<Map<string, string>> {
+  const etat = new Map<string, string>()
+  const genere = mkdtempSync(join(tmpdir(), 'oracles-'))
+  const copie = mkdtempSync(join(tmpdir(), 'oracles-copie-'))
+  try {
+    chmodSync(genere, 0o755)
+    const e = Bun.spawnSync(['bun', 'scripts/check-oracles.ts', '--emit-dir', genere], { cwd: wt, stdout: 'pipe', stderr: 'pipe' })
+    if (e.exitCode) return new Map(articles.map((a) => [a.num, `schéma invalide : ${e.stderr.toString().trim().slice(0, 400)}`]))
+    const fichiers = e.stdout.toString().trim().split('\n')
+    const c = Bun.spawnSync(['tools/stage-corpus.sh', genere, copie], { cwd: wt, stdout: 'pipe', stderr: 'pipe' })
+    if (c.exitCode) throw new Error(c.stderr.toString())
+    chmodSync(copie, 0o755)
+    for (const a of articles) {
+      const miens = fichiers.filter((n) => new RegExp(`(^|/)oracles_generated_\\d+_${a.champ.toLowerCase()}\\.catala_fr$`).test(n))
+      if (!miens.length) continue
+      const t = Bun.spawnSync(
+        ['podman', 'run', '--rm', '--pull=never', '--network=none', '--security-opt=label=disable', '--read-only', '--tmpfs', '/tmp:rw,mode=1777',
+          '--tmpfs', '/build:rw,exec,mode=1777', '-e', 'CLERK_BUILD_DIR=/build', '-e', 'CLERK_TARGET_DIR=/build/targets', '-v', `${copie}:/work:ro`,
+          '-w', '/work', IMAGE, 'clerk', 'test', '-I', '.', '--color=never', ...miens],
+        { stdout: 'pipe', stderr: 'pipe' },
+      )
+      const texte = `${t.stdout}${t.stderr}`
+      etat.set(a.num, t.exitCode === 0 ? 'verts' : `ROUGES : ${texte.split('\n').filter((l) => /Assertion failed|[Ee]rror/.test(l)).join(' ; ').trim().slice(0, 400)}`)
+    }
+    return etat
+  } finally {
+    for (const d of [genere, copie]) rmSync(d, { recursive: true, force: true })
+  }
+}
+const IMAGE = await image()
+
 const entree = articles.map(({ source: _s, fonction: _f, ...a }) => a)
 const depart = performance.now()
 const p = Bun.spawnSync(
   ['podman', 'run', '-i', '--rm', '--pull=never', '--network=none', '--security-opt=label=disable', '-e', 'PYTHONDONTWRITEBYTECODE=1',
     '-v', `${wt}/corpus:/corpus:ro`, '-v', `${sol}:/sol:ro`, '-v', `${wt}/replications/n4:/n4lib:ro`,
-    '-v', `${ici}/lot_article.py:/lot_article.py:ro`, '-w', '/tmp', await image(), 'python3', '-c', chef],
+    '-v', `${ici}/lot_article.py:/lot_article.py:ro`, '-w', '/tmp', IMAGE, 'python3', '-c', chef],
   { stdin: Buffer.from(JSON.stringify(entree)), stdout: 'pipe', stderr: 'pipe' },
 )
 if (p.exitCode) { console.error(p.stderr.toString().slice(-2000)); process.exit(1) }
 // biome-ignore lint/suspicious/noExplicitAny: rapport produit par lot_article.py
 const resultats: any[] = JSON.parse(p.stdout.toString())
 
+const etatOracles = await oracles()
 const sortie = `${ici}/lots/${numero ?? 'libre'}`
 mkdirSync(sortie, { recursive: true })
 writeFileSync(`${sortie}/rapport.json`, JSON.stringify(resultats, null, 1))
@@ -106,13 +142,14 @@ for (const [i, r] of resultats.entries()) {
     `## 1. Texte officiel et règles actuelles\n\n${bloc('markdown', avantTests)}`,
     `## 2. Fiche d’analyse (${fiche ?? 'absente'})\n\n${bloc('markdown', texteFiche.slice(Math.max(0, texteFiche.indexOf('## Interface'))))}`,
     r.erreur ? `## 3. Contrôles\n\nErreur :\n\n${bloc('text', r.erreur)}` : `## 3. Contrôles\n\n- Tests Catala : ${r.tests ? 'verts' : 'rouges'}
+- Cas d’oracle : ${etatOracles.get(a.num) ?? 'aucun'}${etatOracles.get(a.num)?.startsWith('ROUGES') ? `\n\n  Lis corpus/oracles/cr/${a.num.toLowerCase()}.yaml. Si la source citée confirme la valeur attendue, la correction est fausse ou l’article est à mettre de côté. Si le scénario contredit sa propre source, signale-le dans la PR sans toucher au fichier.\n` : ''}
 - Différentiel : ${r.differentiel.ecarts} écart(s) sur ${r.differentiel.cas} cas, en ${Object.keys(r.differentiel.groupes).length} groupe(s)
 - Mutations : ${r.mutations.detectees} détectée(s) sur ${r.mutations.total}${resumeGroupes(r.differentiel.groupes)}${principaux(r.differentiel.groupes).map(([sorties, g]) => `\n\n### Écart sur ${sorties}\n\n${bloc('json', JSON.stringify(g, null, 1))}`).join('')}${r.mutations.survivantes.length ? `\n\n### Mutations non détectées\n\n${r.mutations.survivantes.map((s: string) => `- \`${s}\``).join('\n')}` : ''}${r.cas_proposes?.bloc ? `\n\n### Cas d’essai proposés\n\nLa référence et le code actuel concordent sur ces cas : ils peuvent partager une erreur. Contrôle chaque valeur contre le texte, renomme les cas et cite l’alinéa avant de les reprendre.\n\n${bloc('markdown', r.cas_proposes.bloc)}${r.cas_proposes.survivantes_apres.length ? `\n\nEncore non détectées avec ces cas :\n\n${r.cas_proposes.survivantes_apres.map((s: string) => `- \`${s}\``).join('\n')}` : ''}` : ''}`,
     `## 4. Référence indépendante (${a.ref})\n\nÉcrite par une autre famille de modèles. Elle peut avoir tort.\n\n${bloc('python', a.fonction)}`,
     `## 5. Proposition SubQ\n\n${v ? `Indice à vérifier, jamais une autorité.\n\n- Constat : ${v.evidence}\n- Correctif : ${v.proposed_fix}\n- Doutes : ${v.remaining_uncertainties}` : 'Aucune.'}`,
   ]
   writeFileSync(`${sortie}/${a.num}.md`, `${sections.join('\n\n')}\n`)
-  console.log(a.num.padEnd(10), r.erreur ? `ERREUR : ${r.erreur.trim().split('\n').at(-1)}` : `${r.tests ? 'tests verts' : 'TESTS ROUGES'} · ${r.differentiel.ecarts} écart(s), ${Object.keys(r.differentiel.groupes).length} groupe(s) · mutations ${r.mutations.detectees}/${r.mutations.total}${r.cas_proposes ? ` (${r.mutations.total - r.cas_proposes.survivantes_apres.length}/${r.mutations.total} avec ${r.cas_proposes.nombre} cas proposés)` : ''}${n4 ? ' · dossier N4' : ''}`)
+  console.log(a.num.padEnd(10), r.erreur ? `ERREUR : ${r.erreur.trim().split('\n').at(-1)}` : `${r.tests ? 'tests verts' : 'TESTS ROUGES'} · ${r.differentiel.ecarts} écart(s), ${Object.keys(r.differentiel.groupes).length} groupe(s) · mutations ${r.mutations.detectees}/${r.mutations.total}${r.cas_proposes ? ` (${r.mutations.total - r.cas_proposes.survivantes_apres.length}/${r.mutations.total} avec ${r.cas_proposes.nombre} cas proposés)` : ''}${etatOracles.has(a.num) ? ` · oracles ${etatOracles.get(a.num)!.startsWith('verts') ? 'verts' : 'ROUGES'}` : ''}${n4 ? ' · dossier N4' : ''}`)
 }
 console.log(`\n${Math.round((performance.now() - depart) / 1000)} s. Dossiers : ${sortie}`)
-if (resultats.some((r) => r.erreur || !r.tests)) process.exitCode = 1
+if (resultats.some((r) => r.erreur || !r.tests) || [...etatOracles.values()].some((e) => e !== 'verts')) process.exitCode = 1

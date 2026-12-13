@@ -29,7 +29,7 @@ Les deux dernières sont des indices. Les deux peuvent avoir tort.
 
 1. Lance la commande « Contrôle du lot » affichée à l'installation. Elle prend quelques minutes et écrit un dossier par
    article dans `lots/N/` : texte, fiche, règles, écarts groupés par cause, mutations non détectées, cas d'essai
-   proposés, référence et proposition SubQ. Ne coupe pas sa sortie.
+   proposés, référence et proposition SubQ. Ne coupe pas sa sortie. Il rejoue aussi les cas d'oracle du lot.
 2. Lis chaque dossier et range l'article dans une seule case :
    - **Corriger** : le texte impose la correction, l'interface permet de l'écrire et aucun test existant ne la contredit.
    - **Mettre de côté** : il faudrait changer l'interface, un test existant ou un dossier N4, ou deux lectures du texte
@@ -44,6 +44,14 @@ Les deux dernières sont des indices. Les deux peuvent avoir tort.
    les deux ou trois défauts que tu as établis.
 6. Lance `bun scripts/check-corpus-pr.ts`. Une constante y est refusée si sa citation n'est pas dans les trois lignes
    juste au-dessus : écris-la courte, au plus près. C'est tout : la CI se charge de `bun run verify` et de tous les oracles.
+
+**Oracle rouge** après ta correction : lis `corpus/oracles/cr/<article>.yaml`. Si sa source confirme la valeur attendue pour
+ce scénario, ta correction est fausse. Si le scénario contredit sa propre source (elle vise un refus, il déclare l'acte
+accompli), dis-le dans la PR sans toucher au fichier : un mainteneur tranche.
+
+**Faits possibles** : un test décrit une situation qui peut exister. Si seul un cas contradictoire distingue la proposition de
+la règle actuelle (« certificat absent » et « certificat remis »), il n'y a rien à corriger : mets l'article de côté. La
+valeur 0 pour « aucune contravention » est la convention du corpus.
 
 À vérifier dans chaque article : personnes visées, toutes les conditions et tous les renvois ; jour d'un acte distinct du
 jour où on l'évalue ; « sans objet », « respecté », « pas encore fait » et « inconnu » distincts ; aucune sanction sans

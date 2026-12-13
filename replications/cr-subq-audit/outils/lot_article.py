@@ -5,6 +5,12 @@ out = {'article': art['num'], 'fichier': art['file']}
 def charger(nom, chemin):
     src = open(chemin, encoding='utf-8').read().replace('/tmp/', W + '/'); m = type(sys)(nom); m.__file__ = chemin
     sys.modules[nom] = m; exec(compile(src, chemin, 'exec'), m.__dict__); return m
+def lisible(m):
+    # Le nom de la définition, puis le passage changé : une règle longue n'est jamais coupée avant la mutation.
+    avant, apres = m[2].strip(), m[3].strip()
+    if len(apres) <= 260: return apres
+    i = next((k for k, (x, y) in enumerate(zip(avant, apres)) if x != y), 0)
+    return f"{apres[:70]} … {apres[max(70, i - 80):i + 110]} …"
 def clerk(src, sous):
     # Même dossier d'un mutant à l'autre : la bibliothèque standard n'est compilée qu'une fois.
     d = f'{W}/{sous}'; os.makedirs(d, exist_ok=True)
@@ -38,7 +44,7 @@ with contextlib.redirect_stdout(sys.stderr):
         out['differentiel'] = {'cas': n, 'ecarts': sum(q['cas'] for q in groupes.values()), 'groupes': groupes}
         ms = c.mutants(art['file'])
         def survivants(base, liste): return [m for m in liste if clerk(base.replace(m[2], m[3], 1), 'm').returncode == 0]
-        sv = survivants(src, ms); out['mutations'] = {'total': len(ms), 'detectees': len(ms) - len(sv), 'survivantes': [f'{m[1]} : {m[3].strip()[-220:]}' for m in sv]}
+        sv = survivants(src, ms); out['mutations'] = {'total': len(ms), 'detectees': len(ms) - len(sv), 'survivantes': [f'{m[1]} : {lisible(m)}' for m in sv]}
         if sv:
             # Paires de cas qui ne diffèrent que d'une entrée, où la référence et le code concordent ; gardées si elles servent.
             e, so, cas = c.temoins(g['mod'], g['rt'], f, art['file'], maximum=40); garde = []; reste = sv
@@ -48,5 +54,5 @@ with contextlib.redirect_stdout(sys.stderr):
                 if not bloc: continue
                 r2 = survivants(src + bloc, reste)
                 if len(r2) < len(reste): garde += cas[k:k+2]; reste = r2
-            out['cas_proposes'] = {'nombre': len(garde), 'survivantes_apres': [m[1] + ' : ' + m[3].strip()[-220:] for m in reste], 'bloc': c.bloc_de_test(src, e, so, garde, art['ref']) if garde else ''}
+            out['cas_proposes'] = {'nombre': len(garde), 'survivantes_apres': [m[1] + ' : ' + lisible(m) for m in reste], 'bloc': c.bloc_de_test(src, e, so, garde, art['ref']) if garde else ''}
 print(json.dumps(out, ensure_ascii=False))
