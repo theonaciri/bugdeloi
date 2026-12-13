@@ -402,7 +402,7 @@ valid_model() {
 at_repo_root() {
   local root
   need git
-  root=$(git rev-parse --show-toplevel) || die "Lancez cette commande depuis un dépôt Git."
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || die "Lancez cette commande depuis un dépôt Git."
   cd -- "$root"
 }
 
@@ -1500,6 +1500,7 @@ submit_batch() {
   from_base "$base" || die "Partez de $base pour soumettre un seul commit."
   for id in "${ids[@]}"; do
     valid_task_id "$id" || die "Identifiant de tâche invalide : $id."
+    [[ -z ${published_lease[$id]+x} ]] || die "Tâche répétée dans le lot : $id."
     load_lease "$id"
     item_role=$(jq -er '.task.role | strings' "$lease_file") && valid_role "$item_role" || die "Rôle du bail invalide : $id."
     [[ -z $batch_role || $batch_role == "$item_role" ]] || die "Un lot ne mélange pas les rôles ($batch_role, $item_role)."
@@ -1507,6 +1508,7 @@ submit_batch() {
     family=$(jq -er '.family | strings' "$lease_file") && valid_family "$family" || die "Famille du bail invalide : $id."
     model=$(jq -er '.model | strings' "$lease_file") && valid_model "$model" || die "Modèle du bail invalide : $id."
     [[ -z $family_seen || $family_seen == "$family" ]] || die "Un lot vient d’une seule famille de modèles."
+    [[ -z $model_seen || $model_seen == "$model" ]] || die "Un lot doit déclarer un seul modèle. Déposez séparément les tâches de chaque modèle."
     family_seen=$family
     model_seen=$model
     # Une tâche aveugle n'entre dans un lot que s'il ne contient que des oracles : check_task les valide alors

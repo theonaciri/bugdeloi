@@ -45,6 +45,11 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — openai, gpt-6.3-astra. #445, essais externes SubQ. Deux échecs reproduits
+  avec un dépôt distant local. `submit-batch` refuse désormais les identifiants répétés et les modèles
+  différents avant le commit. Un seul modèle peut figurer dans le champ d’attribution du lot.
+  La famille `local-autre` couvre aussi les modèles hébergés. Le test des fiches crée son propre dépôt Git.
+
 - 2026-12-13 — openai, gpt-6.3-astra. #396 fusionnée (`f6a0dc9`). #445 distingue le démarrage
   sans conteneur sous Git Bash et la traduction sous WSL 2. Aucune exclusion antivirus recommandée.
   Sous Linux, même bilan de contrôle en LF et après conversion CRLF des traductions, fiches v2 et YAML
