@@ -20,7 +20,7 @@ champ d'application RouteR416_1:
   assertion date_d_application >= |2001-06-01|
   # Article R416-1 | LEGIARTI000006842256@2001-06-01 — Al. 1 : hors agglomération, l’avertisseur sonore n’est autorisé que pour donner les avertissements nécessaires aux autres usagers (appréciation_avertissement_necessaire). Al. 2 : en agglomération, seulement en cas de danger immédiat (appréciation_danger_immediat). Al. 3 : les signaux ne doivent pas se prolonger au-delà du nécessaire (entrée signal_prolonge_au_dela_necessaire). Infraction = avertisseur utilisé et (agglomération sans danger immédiat, ou hors agglomération sans avertissement nécessaire, ou signal prolongé). Sanction : deuxième classe (classe 2). Aucune constante chiffrée.
   définition infraction_avertisseur égal à avertisseur_utilise et ((en_agglomeration et (non appréciation_danger_immediat)) ou ((non en_agglomeration) et (non appréciation_avertissement_necessaire)) ou signal_prolonge_au_dela_necessaire)
-  définition classe_contravention égal à 2
+  définition classe_contravention égal à si infraction_avertisseur alors 2 sinon 0
 ```
 
 ```catala
@@ -73,4 +73,71 @@ champ d'application TestRouteR416_1:
   définition cas_5.appréciation_avertissement_necessaire égal à vrai
   définition cas_5.signal_prolonge_au_dela_necessaire égal à faux
   assertion cas_5.infraction_avertisseur = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR416_1:
+  agglo_danger champ d'application RouteR416_1
+  agglo_sans_danger champ d'application RouteR416_1
+  hors_agglo_sans_avertissement champ d'application RouteR416_1
+  hors_agglo_avertissement champ d'application RouteR416_1
+  signal_prolonge champ d'application RouteR416_1
+  sans_avertisseur champ d'application RouteR416_1
+
+champ d'application TestBornesRouteR416_1:
+  # Al. 2 : en agglomération, danger immédiat, usage autorisé.
+  définition agglo_danger.date_d_application égal à |2001-06-01|
+  définition agglo_danger.en_agglomeration égal à vrai
+  définition agglo_danger.avertisseur_utilise égal à vrai
+  définition agglo_danger.appréciation_danger_immediat égal à vrai
+  définition agglo_danger.appréciation_avertissement_necessaire égal à faux
+  définition agglo_danger.signal_prolonge_au_dela_necessaire égal à faux
+  assertion non agglo_danger.infraction_avertisseur
+  assertion agglo_danger.classe_contravention = 0
+  # Al. 2 : en agglomération, sans danger immédiat, deuxième classe.
+  définition agglo_sans_danger.date_d_application égal à |2001-06-01|
+  définition agglo_sans_danger.en_agglomeration égal à vrai
+  définition agglo_sans_danger.avertisseur_utilise égal à vrai
+  définition agglo_sans_danger.appréciation_danger_immediat égal à faux
+  définition agglo_sans_danger.appréciation_avertissement_necessaire égal à faux
+  définition agglo_sans_danger.signal_prolonge_au_dela_necessaire égal à faux
+  assertion agglo_sans_danger.infraction_avertisseur
+  assertion agglo_sans_danger.classe_contravention = 2
+  # Al. 1 : hors agglomération, avertissement non nécessaire, deuxième classe.
+  définition hors_agglo_sans_avertissement.date_d_application égal à |2001-06-01|
+  définition hors_agglo_sans_avertissement.en_agglomeration égal à faux
+  définition hors_agglo_sans_avertissement.avertisseur_utilise égal à vrai
+  définition hors_agglo_sans_avertissement.appréciation_danger_immediat égal à faux
+  définition hors_agglo_sans_avertissement.appréciation_avertissement_necessaire égal à faux
+  définition hors_agglo_sans_avertissement.signal_prolonge_au_dela_necessaire égal à faux
+  assertion hors_agglo_sans_avertissement.infraction_avertisseur
+  assertion hors_agglo_sans_avertissement.classe_contravention = 2
+  # Al. 1 : hors agglomération, avertissement nécessaire, usage autorisé.
+  définition hors_agglo_avertissement.date_d_application égal à |2001-06-01|
+  définition hors_agglo_avertissement.en_agglomeration égal à faux
+  définition hors_agglo_avertissement.avertisseur_utilise égal à vrai
+  définition hors_agglo_avertissement.appréciation_danger_immediat égal à faux
+  définition hors_agglo_avertissement.appréciation_avertissement_necessaire égal à vrai
+  définition hors_agglo_avertissement.signal_prolonge_au_dela_necessaire égal à faux
+  assertion non hors_agglo_avertissement.infraction_avertisseur
+  assertion hors_agglo_avertissement.classe_contravention = 0
+  # Al. 3 : signal prolongé au-delà du nécessaire, même avec un motif autorisé.
+  définition signal_prolonge.date_d_application égal à |2001-06-01|
+  définition signal_prolonge.en_agglomeration égal à faux
+  définition signal_prolonge.avertisseur_utilise égal à vrai
+  définition signal_prolonge.appréciation_danger_immediat égal à faux
+  définition signal_prolonge.appréciation_avertissement_necessaire égal à vrai
+  définition signal_prolonge.signal_prolonge_au_dela_necessaire égal à vrai
+  assertion signal_prolonge.infraction_avertisseur
+  assertion signal_prolonge.classe_contravention = 2
+  # Aucun avertisseur utilisé : aucun signal, aucune contravention.
+  définition sans_avertisseur.date_d_application égal à |2001-06-01|
+  définition sans_avertisseur.en_agglomeration égal à faux
+  définition sans_avertisseur.avertisseur_utilise égal à faux
+  définition sans_avertisseur.appréciation_danger_immediat égal à faux
+  définition sans_avertisseur.appréciation_avertissement_necessaire égal à faux
+  définition sans_avertisseur.signal_prolonge_au_dela_necessaire égal à faux
+  assertion non sans_avertisseur.infraction_avertisseur
+  assertion sans_avertisseur.classe_contravention = 0
 ```

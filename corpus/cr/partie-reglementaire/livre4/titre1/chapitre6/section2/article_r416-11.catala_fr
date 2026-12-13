@@ -23,10 +23,10 @@ champ d'application RouteR416_11:
   assertion date_d_application >= |2001-06-01|
   # Article R416-11 | LEGIARTI000006842269@2001-06-01 — Al. unique : conducteur d’un véhicule à moteur qui circule la nuit, ou le jour quand la visibilité est insuffisante (appréciation_visibilite_insuffisante_jour), sans éclairage ni signalisation (deux faits distincts : eclairage_allume et signalisation_presente, tous deux absents), en un lieu dépourvu d’éclairage public (entrée lieu_sans_eclairage_public). Sanctions : quatrième classe (classe 4), suspension trois ans au plus (plafond 3), réduction de quatre points (4 points). Constantes citées. TODO juridique : « la nuit » et « visibilité insuffisante » ne sont pas définis par ce texte, entrées factuelles.
   définition infraction_circulation_sombre égal à vehicule_a_moteur et (de_nuit ou appréciation_visibilite_insuffisante_jour) et lieu_sans_eclairage_public et (non eclairage_allume) et (non signalisation_presente)
-  définition classe_contravention égal à 4
-  définition suspension_max_ans_si_infraction égal à 3
+  définition classe_contravention égal à si infraction_circulation_sombre alors 4 sinon 0
+  définition suspension_max_ans_si_infraction égal à si infraction_circulation_sombre alors 3 sinon 0
   # Source : article R416-11 (LEGIARTI000006842269), voir le détail par alinéa ci-dessus.
-  définition points_retires_si_infraction égal à 4
+  définition points_retires_si_infraction égal à si infraction_circulation_sombre alors 4 sinon 0
 ```
 
 ```catala
@@ -77,4 +77,104 @@ champ d'application TestRouteR416_11:
   définition cas_4.signalisation_presente égal à faux
   définition cas_4.lieu_sans_eclairage_public égal à faux
   assertion cas_4.infraction_circulation_sombre = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR416_11:
+  sans_infraction champ d'application RouteR416_11
+  infraction_du champ d'application RouteR416_11
+  jour_visibilite_insuffisante champ d'application RouteR416_11
+  sans_nuit_ni_visibilite champ d'application RouteR416_11
+  eclairage_present champ d'application RouteR416_11
+  signalisation_presente champ d'application RouteR416_11
+  lieu_eclaire champ d'application RouteR416_11
+  vehicule_non_moteur champ d'application RouteR416_11
+
+champ d'application TestBornesRouteR416_11:
+  # Al. unique : conducteur non visé, aucune infraction, aucune peine.
+  définition sans_infraction.date_d_application égal à |2001-06-01|
+  définition sans_infraction.vehicule_a_moteur égal à faux
+  définition sans_infraction.de_nuit égal à vrai
+  définition sans_infraction.appréciation_visibilite_insuffisante_jour égal à faux
+  définition sans_infraction.eclairage_allume égal à faux
+  définition sans_infraction.signalisation_presente égal à faux
+  définition sans_infraction.lieu_sans_eclairage_public égal à vrai
+  assertion non sans_infraction.infraction_circulation_sombre
+  assertion sans_infraction.classe_contravention = 0
+  assertion sans_infraction.suspension_max_ans_si_infraction = 0
+  assertion sans_infraction.points_retires_si_infraction = 0
+  # Al. unique : la nuit, sans éclairage ni signalisation, lieu non éclairé : quatrième classe, trois ans, quatre points.
+  définition infraction_du.date_d_application égal à |2001-06-01|
+  définition infraction_du.vehicule_a_moteur égal à vrai
+  définition infraction_du.de_nuit égal à vrai
+  définition infraction_du.appréciation_visibilite_insuffisante_jour égal à faux
+  définition infraction_du.eclairage_allume égal à faux
+  définition infraction_du.signalisation_presente égal à faux
+  définition infraction_du.lieu_sans_eclairage_public égal à vrai
+  assertion infraction_du.infraction_circulation_sombre
+  assertion infraction_du.classe_contravention = 4
+  assertion infraction_du.suspension_max_ans_si_infraction = 3
+  assertion infraction_du.points_retires_si_infraction = 4
+  # Al. unique : le jour, visibilité insuffisante, suffit sans la nuit.
+  définition jour_visibilite_insuffisante.date_d_application égal à |2001-06-01|
+  définition jour_visibilite_insuffisante.vehicule_a_moteur égal à vrai
+  définition jour_visibilite_insuffisante.de_nuit égal à faux
+  définition jour_visibilite_insuffisante.appréciation_visibilite_insuffisante_jour égal à vrai
+  définition jour_visibilite_insuffisante.eclairage_allume égal à faux
+  définition jour_visibilite_insuffisante.signalisation_presente égal à faux
+  définition jour_visibilite_insuffisante.lieu_sans_eclairage_public égal à vrai
+  assertion jour_visibilite_insuffisante.infraction_circulation_sombre
+  # Al. unique : ni la nuit ni visibilité insuffisante, aucune infraction.
+  définition sans_nuit_ni_visibilite.date_d_application égal à |2001-06-01|
+  définition sans_nuit_ni_visibilite.vehicule_a_moteur égal à vrai
+  définition sans_nuit_ni_visibilite.de_nuit égal à faux
+  définition sans_nuit_ni_visibilite.appréciation_visibilite_insuffisante_jour égal à faux
+  définition sans_nuit_ni_visibilite.eclairage_allume égal à faux
+  définition sans_nuit_ni_visibilite.signalisation_presente égal à faux
+  définition sans_nuit_ni_visibilite.lieu_sans_eclairage_public égal à vrai
+  assertion non sans_nuit_ni_visibilite.infraction_circulation_sombre
+  assertion sans_nuit_ni_visibilite.classe_contravention = 0
+  # Al. unique : un éclairage allumé suffit à écarter l'infraction (« sans éclairage ni signalisation »).
+  définition eclairage_present.date_d_application égal à |2001-06-01|
+  définition eclairage_present.vehicule_a_moteur égal à vrai
+  définition eclairage_present.de_nuit égal à vrai
+  définition eclairage_present.appréciation_visibilite_insuffisante_jour égal à faux
+  définition eclairage_present.eclairage_allume égal à vrai
+  définition eclairage_present.signalisation_presente égal à faux
+  définition eclairage_present.lieu_sans_eclairage_public égal à vrai
+  assertion non eclairage_present.infraction_circulation_sombre
+  assertion eclairage_present.classe_contravention = 0
+  # Al. unique : une signalisation présente suffit à écarter l'infraction.
+  définition signalisation_presente.date_d_application égal à |2001-06-01|
+  définition signalisation_presente.vehicule_a_moteur égal à vrai
+  définition signalisation_presente.de_nuit égal à vrai
+  définition signalisation_presente.appréciation_visibilite_insuffisante_jour égal à faux
+  définition signalisation_presente.eclairage_allume égal à faux
+  définition signalisation_presente.signalisation_presente égal à vrai
+  définition signalisation_presente.lieu_sans_eclairage_public égal à vrai
+  assertion non signalisation_presente.infraction_circulation_sombre
+  assertion signalisation_presente.classe_contravention = 0
+  # Al. unique : lieu éclairé, aucune infraction.
+  définition lieu_eclaire.date_d_application égal à |2001-06-01|
+  définition lieu_eclaire.vehicule_a_moteur égal à vrai
+  définition lieu_eclaire.de_nuit égal à vrai
+  définition lieu_eclaire.appréciation_visibilite_insuffisante_jour égal à faux
+  définition lieu_eclaire.eclairage_allume égal à faux
+  définition lieu_eclaire.signalisation_presente égal à faux
+  définition lieu_eclaire.lieu_sans_eclairage_public égal à faux
+  assertion non lieu_eclaire.infraction_circulation_sombre
+  assertion lieu_eclaire.classe_contravention = 0
+  # Al. unique : seul un véhicule à moteur est visé.
+  définition vehicule_non_moteur.date_d_application égal à |2001-06-01|
+  définition vehicule_non_moteur.vehicule_a_moteur égal à faux
+  définition vehicule_non_moteur.de_nuit égal à vrai
+  définition vehicule_non_moteur.appréciation_visibilite_insuffisante_jour égal à faux
+  définition vehicule_non_moteur.eclairage_allume égal à faux
+  définition vehicule_non_moteur.signalisation_presente égal à faux
+  définition vehicule_non_moteur.lieu_sans_eclairage_public égal à vrai
+  assertion non vehicule_non_moteur.infraction_circulation_sombre
+  assertion vehicule_non_moteur.classe_contravention = 0
+  assertion vehicule_non_moteur.suspension_max_ans_si_infraction = 0
+  assertion vehicule_non_moteur.points_retires_si_infraction = 0
 ```

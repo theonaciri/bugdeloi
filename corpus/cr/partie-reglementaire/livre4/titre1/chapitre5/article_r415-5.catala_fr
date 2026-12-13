@@ -21,10 +21,10 @@ champ d'application RouteR415_5:
   assertion date_d_application >= |2001-06-01|
   # Article R415-5 | LEGIARTI000006842244@2001-06-01 — Al. 1 : à une intersection abordée par deux conducteurs par des routes différentes, le conducteur venant par la gauche cède le passage à l’autre, sauf dispositions différentes du livre (entrée priorite_derogatoire_livre). Entrées : aborde_intersection_routes_differentes (les deux conducteurs), vient_par_la_gauche, cede_passage. Infraction = intersection de routes différentes, venant par la gauche, passage non cédé, aucune priorité dérogatoire. Sanctions : quatrième classe (classe 4), suspension trois ans au plus (plafond 3), réduction de quatre points (4 points). Aucune constante chiffrée.
   définition infraction_priorite_droite égal à aborde_intersection_routes_differentes et vient_par_la_gauche et (non cede_passage) et (non priorite_derogatoire_livre)
-  définition classe_contravention égal à 4
-  définition suspension_max_ans_si_infraction égal à 3
+  définition classe_contravention égal à si infraction_priorite_droite alors 4 sinon 0
+  définition suspension_max_ans_si_infraction égal à si infraction_priorite_droite alors 3 sinon 0
   # Source : article R415-5 (LEGIARTI000006842244), voir le détail par alinéa ci-dessus.
-  définition points_retires_si_infraction égal à 4
+  définition points_retires_si_infraction égal à si infraction_priorite_droite alors 4 sinon 0
 ```
 
 ```catala
@@ -64,4 +64,76 @@ champ d'application TestRouteR415_5:
   définition cas_4.cede_passage égal à faux
   définition cas_4.priorite_derogatoire_livre égal à faux
   assertion cas_4.infraction_priorite_droite = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR415_5:
+  sans_infraction champ d'application RouteR415_5
+  infraction_due champ d'application RouteR415_5
+  sans_abordage champ d'application RouteR415_5
+  sans_priorite_gauche champ d'application RouteR415_5
+  passage_cede champ d'application RouteR415_5
+  priorite_derogatoire champ d'application RouteR415_5
+
+champ d'application TestBornesRouteR415_5:
+  # Al. 1 : aucune condition réunie, aucune peine.
+  définition sans_infraction.date_d_application égal à |2001-06-01|
+  définition sans_infraction.aborde_intersection_routes_differentes égal à faux
+  définition sans_infraction.vient_par_la_gauche égal à faux
+  définition sans_infraction.cede_passage égal à faux
+  définition sans_infraction.priorite_derogatoire_livre égal à faux
+  assertion non sans_infraction.infraction_priorite_droite
+  assertion sans_infraction.classe_contravention = 0
+  assertion sans_infraction.suspension_max_ans_si_infraction = 0
+  assertion sans_infraction.points_retires_si_infraction = 0
+  # Al. 1 : priorité non respectée, quatrième classe, suspension trois ans au plus, quatre points.
+  définition infraction_due.date_d_application égal à |2001-06-01|
+  définition infraction_due.aborde_intersection_routes_differentes égal à vrai
+  définition infraction_due.vient_par_la_gauche égal à vrai
+  définition infraction_due.cede_passage égal à faux
+  définition infraction_due.priorite_derogatoire_livre égal à faux
+  assertion infraction_due.infraction_priorite_droite
+  assertion infraction_due.classe_contravention = 4
+  assertion infraction_due.suspension_max_ans_si_infraction = 3
+  assertion infraction_due.points_retires_si_infraction = 4
+  # Al. 1 : une seule condition retirée à la fois, aucune infraction.
+  définition sans_abordage.date_d_application égal à |2001-06-01|
+  définition sans_abordage.aborde_intersection_routes_differentes égal à faux
+  définition sans_abordage.vient_par_la_gauche égal à vrai
+  définition sans_abordage.cede_passage égal à faux
+  définition sans_abordage.priorite_derogatoire_livre égal à faux
+  assertion non sans_abordage.infraction_priorite_droite
+  assertion sans_abordage.classe_contravention = 0
+  assertion sans_abordage.suspension_max_ans_si_infraction = 0
+  assertion sans_abordage.points_retires_si_infraction = 0
+  définition sans_priorite_gauche.date_d_application égal à |2001-06-01|
+  définition sans_priorite_gauche.aborde_intersection_routes_differentes égal à vrai
+  définition sans_priorite_gauche.vient_par_la_gauche égal à faux
+  définition sans_priorite_gauche.cede_passage égal à faux
+  définition sans_priorite_gauche.priorite_derogatoire_livre égal à faux
+  assertion non sans_priorite_gauche.infraction_priorite_droite
+  assertion sans_priorite_gauche.classe_contravention = 0
+  assertion sans_priorite_gauche.suspension_max_ans_si_infraction = 0
+  assertion sans_priorite_gauche.points_retires_si_infraction = 0
+  # Al. 1 : le passage a été cédé.
+  définition passage_cede.date_d_application égal à |2001-06-01|
+  définition passage_cede.aborde_intersection_routes_differentes égal à vrai
+  définition passage_cede.vient_par_la_gauche égal à vrai
+  définition passage_cede.cede_passage égal à vrai
+  définition passage_cede.priorite_derogatoire_livre égal à faux
+  assertion non passage_cede.infraction_priorite_droite
+  assertion passage_cede.classe_contravention = 0
+  assertion passage_cede.suspension_max_ans_si_infraction = 0
+  assertion passage_cede.points_retires_si_infraction = 0
+  # Al. 1 : une disposition différente du livre écarte la règle.
+  définition priorite_derogatoire.date_d_application égal à |2001-06-01|
+  définition priorite_derogatoire.aborde_intersection_routes_differentes égal à vrai
+  définition priorite_derogatoire.vient_par_la_gauche égal à vrai
+  définition priorite_derogatoire.cede_passage égal à faux
+  définition priorite_derogatoire.priorite_derogatoire_livre égal à vrai
+  assertion non priorite_derogatoire.infraction_priorite_droite
+  assertion priorite_derogatoire.classe_contravention = 0
+  assertion priorite_derogatoire.suspension_max_ans_si_infraction = 0
+  assertion priorite_derogatoire.points_retires_si_infraction = 0
 ```

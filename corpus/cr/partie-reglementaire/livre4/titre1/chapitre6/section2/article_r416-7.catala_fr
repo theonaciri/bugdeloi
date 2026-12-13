@@ -22,10 +22,10 @@ déclaration champ d'application RouteR416_7:
 champ d'application RouteR416_7:
   # Début de version LEGI 2001-06-01 · LEGIARTI000006842263
   assertion date_d_application >= |2001-06-01|
-  # Article R416-7 | LEGIARTI000006842263@2001-06-01 — I : par brouillard, neige ou forte pluie (brouillard_ou_neige_ou_forte_pluie), les feux avant de brouillard remplacent ou complètent les feux de croisement ; ils peuvent compléter les feux de route hors agglomération sur routes étroites et sinueuses (route_etroite_sinueuse_hors_agglo), sauf quand les feux de croisement doivent remplacer les feux de route pour ne pas éblouir (croisement_doit_remplacer_route). TODO juridique : lecture retenue : la combinaison feux avant de brouillard et feux de route est permise seulement hors agglomération sur route étroite et sinueuse, et jamais dans le cas d’éblouissement. II : feux arrière de brouillard seulement par brouillard ou chute de neige (brouillard_ou_neige). III : quatrième classe (classe 4). Aucune constante chiffrée.
+  # Article R416-7 | LEGIARTI000006842263@2001-06-01 — I : par brouillard, neige ou forte pluie (brouillard_ou_neige_ou_forte_pluie), les feux avant de brouillard remplacent ou complètent les feux de croisement ; ils peuvent compléter les feux de route hors agglomération sur routes étroites et sinueuses (route_etroite_sinueuse_hors_agglo), sauf quand les feux de croisement doivent remplacer les feux de route pour ne pas éblouir (croisement_doit_remplacer_route). TODO juridique : lecture retenue : la combinaison feux avant de brouillard et feux de route est permise seulement hors agglomération sur route étroite et sinueuse, et jamais dans le cas d’éblouissement. TODO juridique : l’absence de brouillard, de neige ou de forte pluie ne suffit pas, à elle seule, à constituer une infraction pour les feux avant de brouillard (lecture littérale de la 2e phrase) ; leur emploi avec les feux de route reste soumis à la règle précédente. La référence indépendante sanctionne l’emploi hors météo visée ; lecture non tranchée. II : feux arrière de brouillard seulement par brouillard ou chute de neige (brouillard_ou_neige). III : quatrième classe (classe 4). Aucune constante chiffrée.
   définition infraction_feux_arriere_brouillard égal à feux_arriere_brouillard_allumes et (non brouillard_ou_neige)
   définition infraction_feux_avant_brouillard_route égal à feux_avant_brouillard_allumes et feux_route_allumes et ((en_agglomeration ou (non route_etroite_sinueuse_hors_agglo)) ou croisement_doit_remplacer_route)
-  définition classe_contravention égal à 4
+  définition classe_contravention égal à si infraction_feux_arriere_brouillard ou infraction_feux_avant_brouillard_route alors 4 sinon 0
 ```
 
 ```catala
@@ -81,4 +81,116 @@ champ d'application TestRouteR416_7:
   définition cas_4.route_etroite_sinueuse_hors_agglo égal à faux
   définition cas_4.croisement_doit_remplacer_route égal à faux
   assertion cas_4.infraction_feux_avant_brouillard_route = vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR416_7:
+  sans_infraction champ d'application RouteR416_7
+  arriere_du champ d'application RouteR416_7
+  arriere_permis champ d'application RouteR416_7
+  avant_du_agglo champ d'application RouteR416_7
+  avant_permis champ d'application RouteR416_7
+  avant_route_non_etroite champ d'application RouteR416_7
+  avant_sans_route champ d'application RouteR416_7
+  avant_croisement champ d'application RouteR416_7
+
+champ d'application TestBornesRouteR416_7:
+  # Aucun feu de brouillard allumé : aucune infraction, quatrième classe non due.
+  définition sans_infraction.date_d_application égal à |2001-06-01|
+  définition sans_infraction.brouillard_ou_neige_ou_forte_pluie égal à faux
+  définition sans_infraction.brouillard_ou_neige égal à faux
+  définition sans_infraction.feux_avant_brouillard_allumes égal à faux
+  définition sans_infraction.feux_arriere_brouillard_allumes égal à faux
+  définition sans_infraction.feux_route_allumes égal à faux
+  définition sans_infraction.en_agglomeration égal à faux
+  définition sans_infraction.route_etroite_sinueuse_hors_agglo égal à faux
+  définition sans_infraction.croisement_doit_remplacer_route égal à faux
+  assertion non sans_infraction.infraction_feux_arriere_brouillard
+  assertion non sans_infraction.infraction_feux_avant_brouillard_route
+  assertion sans_infraction.classe_contravention = 0
+  # II : feu arrière de brouillard hors brouillard ou neige, quatrième classe.
+  définition arriere_du.date_d_application égal à |2001-06-01|
+  définition arriere_du.brouillard_ou_neige_ou_forte_pluie égal à faux
+  définition arriere_du.brouillard_ou_neige égal à faux
+  définition arriere_du.feux_avant_brouillard_allumes égal à faux
+  définition arriere_du.feux_arriere_brouillard_allumes égal à vrai
+  définition arriere_du.feux_route_allumes égal à faux
+  définition arriere_du.en_agglomeration égal à faux
+  définition arriere_du.route_etroite_sinueuse_hors_agglo égal à faux
+  définition arriere_du.croisement_doit_remplacer_route égal à faux
+  assertion arriere_du.infraction_feux_arriere_brouillard
+  assertion arriere_du.classe_contravention = 4
+  # II : feu arrière de brouillard par brouillard ou neige, autorisé.
+  définition arriere_permis.date_d_application égal à |2001-06-01|
+  définition arriere_permis.brouillard_ou_neige_ou_forte_pluie égal à vrai
+  définition arriere_permis.brouillard_ou_neige égal à vrai
+  définition arriere_permis.feux_avant_brouillard_allumes égal à faux
+  définition arriere_permis.feux_arriere_brouillard_allumes égal à vrai
+  définition arriere_permis.feux_route_allumes égal à faux
+  définition arriere_permis.en_agglomeration égal à faux
+  définition arriere_permis.route_etroite_sinueuse_hors_agglo égal à faux
+  définition arriere_permis.croisement_doit_remplacer_route égal à faux
+  assertion non arriere_permis.infraction_feux_arriere_brouillard
+  assertion arriere_permis.classe_contravention = 0
+  # I, 2e phrase : compléter les feux de route en agglomération est interdit.
+  définition avant_du_agglo.date_d_application égal à |2001-06-01|
+  définition avant_du_agglo.brouillard_ou_neige_ou_forte_pluie égal à vrai
+  définition avant_du_agglo.brouillard_ou_neige égal à faux
+  définition avant_du_agglo.feux_avant_brouillard_allumes égal à vrai
+  définition avant_du_agglo.feux_arriere_brouillard_allumes égal à faux
+  définition avant_du_agglo.feux_route_allumes égal à vrai
+  définition avant_du_agglo.en_agglomeration égal à vrai
+  définition avant_du_agglo.route_etroite_sinueuse_hors_agglo égal à faux
+  définition avant_du_agglo.croisement_doit_remplacer_route égal à faux
+  assertion avant_du_agglo.infraction_feux_avant_brouillard_route
+  assertion avant_du_agglo.classe_contravention = 4
+  # I, 2e phrase : hors agglomération, route étroite et sinueuse, complément permis.
+  définition avant_permis.date_d_application égal à |2001-06-01|
+  définition avant_permis.brouillard_ou_neige_ou_forte_pluie égal à vrai
+  définition avant_permis.brouillard_ou_neige égal à faux
+  définition avant_permis.feux_avant_brouillard_allumes égal à vrai
+  définition avant_permis.feux_arriere_brouillard_allumes égal à faux
+  définition avant_permis.feux_route_allumes égal à vrai
+  définition avant_permis.en_agglomeration égal à faux
+  définition avant_permis.route_etroite_sinueuse_hors_agglo égal à vrai
+  définition avant_permis.croisement_doit_remplacer_route égal à faux
+  assertion non avant_permis.infraction_feux_avant_brouillard_route
+  assertion avant_permis.classe_contravention = 0
+  # I, 2e phrase : hors agglomération mais route non étroite, complément interdit.
+  définition avant_route_non_etroite.date_d_application égal à |2001-06-01|
+  définition avant_route_non_etroite.brouillard_ou_neige_ou_forte_pluie égal à vrai
+  définition avant_route_non_etroite.brouillard_ou_neige égal à faux
+  définition avant_route_non_etroite.feux_avant_brouillard_allumes égal à vrai
+  définition avant_route_non_etroite.feux_arriere_brouillard_allumes égal à faux
+  définition avant_route_non_etroite.feux_route_allumes égal à vrai
+  définition avant_route_non_etroite.en_agglomeration égal à faux
+  définition avant_route_non_etroite.route_etroite_sinueuse_hors_agglo égal à faux
+  définition avant_route_non_etroite.croisement_doit_remplacer_route égal à faux
+  assertion avant_route_non_etroite.infraction_feux_avant_brouillard_route
+  assertion avant_route_non_etroite.classe_contravention = 4
+  # I, 2e phrase : sans feux de route allumés, le complément ne s'applique pas.
+  définition avant_sans_route.date_d_application égal à |2001-06-01|
+  définition avant_sans_route.brouillard_ou_neige_ou_forte_pluie égal à vrai
+  définition avant_sans_route.brouillard_ou_neige égal à faux
+  définition avant_sans_route.feux_avant_brouillard_allumes égal à vrai
+  définition avant_sans_route.feux_arriere_brouillard_allumes égal à faux
+  définition avant_sans_route.feux_route_allumes égal à faux
+  définition avant_sans_route.en_agglomeration égal à vrai
+  définition avant_sans_route.route_etroite_sinueuse_hors_agglo égal à faux
+  définition avant_sans_route.croisement_doit_remplacer_route égal à faux
+  assertion non avant_sans_route.infraction_feux_avant_brouillard_route
+  assertion avant_sans_route.classe_contravention = 0
+  # I, 2e phrase : les feux de croisement doivent remplacer les feux de route pour ne pas éblouir.
+  définition avant_croisement.date_d_application égal à |2001-06-01|
+  définition avant_croisement.brouillard_ou_neige_ou_forte_pluie égal à vrai
+  définition avant_croisement.brouillard_ou_neige égal à faux
+  définition avant_croisement.feux_avant_brouillard_allumes égal à vrai
+  définition avant_croisement.feux_arriere_brouillard_allumes égal à faux
+  définition avant_croisement.feux_route_allumes égal à vrai
+  définition avant_croisement.en_agglomeration égal à faux
+  définition avant_croisement.route_etroite_sinueuse_hors_agglo égal à vrai
+  définition avant_croisement.croisement_doit_remplacer_route égal à vrai
+  assertion avant_croisement.infraction_feux_avant_brouillard_route
+  assertion avant_croisement.classe_contravention = 4
 ```

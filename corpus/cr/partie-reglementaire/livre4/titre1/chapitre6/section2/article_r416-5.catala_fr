@@ -19,10 +19,10 @@ déclaration champ d'application RouteR416_5:
 champ d'application RouteR416_5:
   # Début de version LEGI 2001-06-01 · LEGIARTI000006842261
   assertion date_d_application >= |2001-06-01|
-  # Article R416-5 | LEGIARTI000006842261@2001-06-01 — Feux de route, al. 1 : sauf dispositions différentes du code (entrée feux_croisement_imposes_code, qui vise notamment R. 416-6), les véhicules à moteur circulent avec leurs feux de route allumés (entrées vehicule_a_moteur, en_circulation, feux_route_allumes). Al. 2 : à l’arrêt ou en stationnement, usage des feux de route interdit (entrée arret_ou_stationnement). Infraction 1 = en circulation, feux de route éteints, pas de feux de croisement imposés. Infraction 2 = arrêt ou stationnement avec feux de route allumés. Sanction : quatrième classe (classe 4). TODO juridique : la règle de l’al. 1 combinée à R. 416-6 : lecture retenue, le croisement imposé lève l’obligation de route.
+  # Article R416-5 | LEGIARTI000006842261@2001-06-01 — Feux de route, al. 1 : sauf dispositions différentes du code (entrée feux_croisement_imposes_code, qui vise notamment R. 416-6), les véhicules à moteur circulent avec leurs feux de route allumés (entrées vehicule_a_moteur, en_circulation, feux_route_allumes). Al. 2 : à l’arrêt ou en stationnement, usage des feux de route interdit (entrée arret_ou_stationnement). Infraction 1 = en circulation, feux de route éteints, pas de feux de croisement imposés. Infraction 2 = arrêt ou stationnement avec feux de route allumés. Sanction : quatrième classe (classe 4). TODO juridique : la règle de l’al. 1 combinée à R. 416-6 : lecture retenue, le croisement imposé lève l’obligation de route. Al. 2 ne répétant pas « véhicules à moteur », la restriction n’est pas ajoutée.
   définition infraction_feux_route_absents égal à vehicule_a_moteur et en_circulation et (non feux_route_allumes) et (non feux_croisement_imposes_code)
   définition infraction_feux_route_a_l_arret égal à arret_ou_stationnement et feux_route_allumes
-  définition classe_contravention égal à 4
+  définition classe_contravention égal à si infraction_feux_route_absents ou infraction_feux_route_a_l_arret alors 4 sinon 0
 ```
 
 ```catala
@@ -75,4 +75,62 @@ champ d'application TestRouteR416_5:
   définition cas_5.arret_ou_stationnement égal à vrai
   définition cas_5.feux_croisement_imposes_code égal à faux
   assertion cas_5.infraction_feux_route_a_l_arret = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR416_5:
+  sans_infraction champ d'application RouteR416_5
+  absence_due champ d'application RouteR416_5
+  arret_du champ d'application RouteR416_5
+  absence_non_circulation champ d'application RouteR416_5
+  croisement_impose champ d'application RouteR416_5
+
+champ d'application TestBornesRouteR416_5:
+  # Aucune infraction : feux de route allumés en circulation, quatrième classe non due.
+  définition sans_infraction.date_d_application égal à |2001-06-01|
+  définition sans_infraction.vehicule_a_moteur égal à vrai
+  définition sans_infraction.en_circulation égal à vrai
+  définition sans_infraction.feux_route_allumes égal à vrai
+  définition sans_infraction.arret_ou_stationnement égal à faux
+  définition sans_infraction.feux_croisement_imposes_code égal à faux
+  assertion non sans_infraction.infraction_feux_route_absents
+  assertion non sans_infraction.infraction_feux_route_a_l_arret
+  assertion sans_infraction.classe_contravention = 0
+  # Al. 1 : feux de route éteints en circulation, quatrième classe.
+  définition absence_due.date_d_application égal à |2001-06-01|
+  définition absence_due.vehicule_a_moteur égal à vrai
+  définition absence_due.en_circulation égal à vrai
+  définition absence_due.feux_route_allumes égal à faux
+  définition absence_due.arret_ou_stationnement égal à faux
+  définition absence_due.feux_croisement_imposes_code égal à faux
+  assertion absence_due.infraction_feux_route_absents
+  assertion absence_due.classe_contravention = 4
+  # Al. 2 : arrêt avec feux de route allumés, quatrième classe.
+  définition arret_du.date_d_application égal à |2001-06-01|
+  définition arret_du.vehicule_a_moteur égal à vrai
+  définition arret_du.en_circulation égal à faux
+  définition arret_du.feux_route_allumes égal à vrai
+  définition arret_du.arret_ou_stationnement égal à vrai
+  définition arret_du.feux_croisement_imposes_code égal à faux
+  assertion arret_du.infraction_feux_route_a_l_arret
+  assertion arret_du.classe_contravention = 4
+  # Al. 1 : hors circulation, l'absence de feux de route n'est pas un manquement.
+  définition absence_non_circulation.date_d_application égal à |2001-06-01|
+  définition absence_non_circulation.vehicule_a_moteur égal à vrai
+  définition absence_non_circulation.en_circulation égal à faux
+  définition absence_non_circulation.feux_route_allumes égal à faux
+  définition absence_non_circulation.arret_ou_stationnement égal à faux
+  définition absence_non_circulation.feux_croisement_imposes_code égal à faux
+  assertion non absence_non_circulation.infraction_feux_route_absents
+  assertion absence_non_circulation.classe_contravention = 0
+  # Al. 1 : feux de croisement imposés par le code, l'obligation de feux de route est levée.
+  définition croisement_impose.date_d_application égal à |2001-06-01|
+  définition croisement_impose.vehicule_a_moteur égal à vrai
+  définition croisement_impose.en_circulation égal à vrai
+  définition croisement_impose.feux_route_allumes égal à faux
+  définition croisement_impose.arret_ou_stationnement égal à faux
+  définition croisement_impose.feux_croisement_imposes_code égal à vrai
+  assertion non croisement_impose.infraction_feux_route_absents
+  assertion croisement_impose.classe_contravention = 0
 ```

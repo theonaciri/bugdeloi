@@ -21,7 +21,7 @@ champ d'application RouteR416_9:
   assertion date_d_application >= |2001-06-01|
   # Article R416-9 | LEGIARTI000006842266@2001-06-01 — I : véhicules à moteur et ensembles circulent avec feux rouges arrière (1°), feux d’éclairage de la plaque arrière (2°), feux d’encombrement (3°) et, pour les remorques, feux de position (4°). Entrées : vehicule_moteur_ou_ensemble, feux_rouges_arriere_allumes, feu_plaque_arriere_allume, feux_encombrement_allumes, remorque_presente, feux_position_remorques_allumes. Infraction = véhicule ou ensemble visé et un de ces feux éteint (feux de position remorque seulement si remorque présente). Sanction : quatrième classe (classe 4). TODO juridique : le texte ne pose aucune condition d’heure ; lecture littérale retenue. Aucune constante chiffrée.
   définition infraction_feux_circulation égal à vehicule_moteur_ou_ensemble et ((non feux_rouges_arriere_allumes) ou (non feu_plaque_arriere_allume) ou (non feux_encombrement_allumes) ou (remorque_presente et (non feux_position_remorques_allumes)))
-  définition classe_contravention égal à 4
+  définition classe_contravention égal à si infraction_feux_circulation alors 4 sinon 0
 ```
 
 ```catala
@@ -69,4 +69,88 @@ champ d'application TestRouteR416_9:
   définition cas_4.remorque_presente égal à vrai
   définition cas_4.feux_position_remorques_allumes égal à vrai
   assertion cas_4.infraction_feux_circulation = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBornesRouteR416_9:
+  sans_infraction champ d'application RouteR416_9
+  rouges_eteints champ d'application RouteR416_9
+  plaque_eteinte champ d'application RouteR416_9
+  encombrement_eteint champ d'application RouteR416_9
+  remorque_sans_position champ d'application RouteR416_9
+  remorque_absente_position_eteinte champ d'application RouteR416_9
+  pas_vehicule champ d'application RouteR416_9
+
+champ d'application TestBornesRouteR416_9:
+  # I et II : tous les feux requis allumés, aucune infraction, quatrième classe non due.
+  définition sans_infraction.date_d_application égal à |2001-06-01|
+  définition sans_infraction.vehicule_moteur_ou_ensemble égal à vrai
+  définition sans_infraction.feux_rouges_arriere_allumes égal à vrai
+  définition sans_infraction.feu_plaque_arriere_allume égal à vrai
+  définition sans_infraction.feux_encombrement_allumes égal à vrai
+  définition sans_infraction.remorque_presente égal à faux
+  définition sans_infraction.feux_position_remorques_allumes égal à faux
+  assertion non sans_infraction.infraction_feux_circulation
+  assertion sans_infraction.classe_contravention = 0
+  # 1° : feux rouges arrière éteints, les autres allumés.
+  définition rouges_eteints.date_d_application égal à |2001-06-01|
+  définition rouges_eteints.vehicule_moteur_ou_ensemble égal à vrai
+  définition rouges_eteints.feux_rouges_arriere_allumes égal à faux
+  définition rouges_eteints.feu_plaque_arriere_allume égal à vrai
+  définition rouges_eteints.feux_encombrement_allumes égal à vrai
+  définition rouges_eteints.remorque_presente égal à faux
+  définition rouges_eteints.feux_position_remorques_allumes égal à faux
+  assertion rouges_eteints.infraction_feux_circulation
+  assertion rouges_eteints.classe_contravention = 4
+  # 2° : feu de plaque arrière éteint, les autres allumés.
+  définition plaque_eteinte.date_d_application égal à |2001-06-01|
+  définition plaque_eteinte.vehicule_moteur_ou_ensemble égal à vrai
+  définition plaque_eteinte.feux_rouges_arriere_allumes égal à vrai
+  définition plaque_eteinte.feu_plaque_arriere_allume égal à faux
+  définition plaque_eteinte.feux_encombrement_allumes égal à vrai
+  définition plaque_eteinte.remorque_presente égal à faux
+  définition plaque_eteinte.feux_position_remorques_allumes égal à faux
+  assertion plaque_eteinte.infraction_feux_circulation
+  assertion plaque_eteinte.classe_contravention = 4
+  # 3° : feux d'encombrement éteints, les autres allumés.
+  définition encombrement_eteint.date_d_application égal à |2001-06-01|
+  définition encombrement_eteint.vehicule_moteur_ou_ensemble égal à vrai
+  définition encombrement_eteint.feux_rouges_arriere_allumes égal à vrai
+  définition encombrement_eteint.feu_plaque_arriere_allume égal à vrai
+  définition encombrement_eteint.feux_encombrement_allumes égal à faux
+  définition encombrement_eteint.remorque_presente égal à faux
+  définition encombrement_eteint.feux_position_remorques_allumes égal à faux
+  assertion encombrement_eteint.infraction_feux_circulation
+  assertion encombrement_eteint.classe_contravention = 4
+  # 4° : remorque présente et feux de position éteints.
+  définition remorque_sans_position.date_d_application égal à |2001-06-01|
+  définition remorque_sans_position.vehicule_moteur_ou_ensemble égal à vrai
+  définition remorque_sans_position.feux_rouges_arriere_allumes égal à vrai
+  définition remorque_sans_position.feu_plaque_arriere_allume égal à vrai
+  définition remorque_sans_position.feux_encombrement_allumes égal à vrai
+  définition remorque_sans_position.remorque_presente égal à vrai
+  définition remorque_sans_position.feux_position_remorques_allumes égal à faux
+  assertion remorque_sans_position.infraction_feux_circulation
+  assertion remorque_sans_position.classe_contravention = 4
+  # 4° : sans remorque, les feux de position ne sont pas exigés.
+  définition remorque_absente_position_eteinte.date_d_application égal à |2001-06-01|
+  définition remorque_absente_position_eteinte.vehicule_moteur_ou_ensemble égal à vrai
+  définition remorque_absente_position_eteinte.feux_rouges_arriere_allumes égal à vrai
+  définition remorque_absente_position_eteinte.feu_plaque_arriere_allume égal à vrai
+  définition remorque_absente_position_eteinte.feux_encombrement_allumes égal à vrai
+  définition remorque_absente_position_eteinte.remorque_presente égal à faux
+  définition remorque_absente_position_eteinte.feux_position_remorques_allumes égal à faux
+  assertion non remorque_absente_position_eteinte.infraction_feux_circulation
+  assertion remorque_absente_position_eteinte.classe_contravention = 0
+  # I : hors véhicule à moteur ou ensemble visé, les obligations ne s'appliquent pas.
+  définition pas_vehicule.date_d_application égal à |2001-06-01|
+  définition pas_vehicule.vehicule_moteur_ou_ensemble égal à faux
+  définition pas_vehicule.feux_rouges_arriere_allumes égal à faux
+  définition pas_vehicule.feu_plaque_arriere_allume égal à faux
+  définition pas_vehicule.feux_encombrement_allumes égal à faux
+  définition pas_vehicule.remorque_presente égal à faux
+  définition pas_vehicule.feux_position_remorques_allumes égal à faux
+  assertion non pas_vehicule.infraction_feux_circulation
+  assertion pas_vehicule.classe_contravention = 0
 ```
