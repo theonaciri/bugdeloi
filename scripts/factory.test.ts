@@ -4,6 +4,7 @@ import {
   assistantText,
   buildSkeletonHeader,
   buildTranslateHeader,
+  chooseTransport,
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
@@ -12,6 +13,7 @@ import {
   isQuotaError,
   parseModelSpec,
   parseServerInfo,
+  parseT3ThreadJson,
   validateOracleYaml,
   validateTranslateContent,
 } from './factory.ts'
@@ -64,6 +66,25 @@ describe('scripts/factory.ts', () => {
     expect(parseServerInfo('{"urls":["http://127.0.0.1:28894/"]}')).toBe('http://127.0.0.1:28894')
     expect(parseServerInfo('{"urls":[]}')).toBeNull()
     expect(parseServerInfo('pas du json')).toBeNull()
+  })
+
+  test('choisit le transport natif et lit la sortie JSON de t3 thread', () => {
+    expect(chooseTransport('auto', 'C:/t3/t3.cmd')).toBe('t3')
+    expect(chooseTransport('auto', null)).toBe('http')
+    expect(chooseTransport('http', 'C:/t3/t3.cmd')).toBe('http')
+    expect(chooseTransport('t3', null)).toBe('t3')
+    const raw = [
+      'some noise',
+      '{"threadId":"mcp:abc","runId":"run:abc","status":"completed","reply":"OK","error":null}',
+    ].join('\n')
+    expect(parseT3ThreadJson(raw)).toEqual({
+      threadId: 'mcp:abc',
+      runId: 'run:abc',
+      status: 'completed',
+      reply: 'OK',
+      error: null,
+    })
+    expect(parseT3ThreadJson('pas de json')).toBeNull()
   })
 
   test('extrait le texte et l’erreur des messages assistant d’une session', () => {

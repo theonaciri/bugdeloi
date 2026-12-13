@@ -1,11 +1,17 @@
 #!/usr/bin/env bun
 /**
- * Usine batch native BugDeLoi : pilote le serveur OpenCode local par son API HTTP
- * (sessions, prompts, attente) au lieu de lancer un process CLI par article.
+ * Usine batch native BugDeLoi : pilote les interfaces natives disponibles sur la
+ * machine, sans agent interactif par article.
+ *
+ * Deux transports natifs :
+ * - `t3` (par défaut si le CLI T3 est présent) : `t3 thread start <projet> - --wait --json`,
+ *   un thread T3 visible dans l'interface par article ;
+ * - `http` : l'API HTTP du serveur OpenCode (`POST /api/session`, prompt, wait, messages),
+ *   la plus légère quand le serveur est joignable (`OPENCODE_SERVER`).
  *
  * Exemples :
  *   bun scripts/factory.ts --count 30 --concurrency 6 --submit --loop
- *   bun scripts/factory.ts --writers opencode-go/muse-ember-1.1-free,opencode/subq-savant-1.4-free --submit
+ *   bun scripts/factory.ts --transport http --writers opencode-go/muse-ember-1.1-free --submit
  *   bun scripts/factory.ts --review-open-prs --reviewer opencode-go/muse-ember-1.1-free --auto-merge
  *
  * Fonctionnement :
@@ -85,6 +91,8 @@ export interface NativeRun {
   quota: boolean
 }
 
+export type Transport = 't3' | 'http'
+
 const QUOTA_RE =
   /free usage limit reached|rate limit|usage limit|hit your weekly limit|quota exceeded|too many requests|model is unavailable|upstream request failed|http\s*429|status\s*429|insufficient balance|payment required/i
 
@@ -155,6 +163,120 @@ function opencodeBin(): string {
     if (existsSync(winDefault)) return winDefault
   }
   return 'opencode'
+}
+
+/** Binaire du CLI T3 natif (`t3`), s'il est disponible sur cette machine. */
+export function resolveT3Bin(): string | null {
+  const fromPath = Bun.which('t3')
+  if (fromPath) return fromPath
+  const fromEnv = process.env.T3CODE_CLI_PATH
+  if (fromEnv && existsSync(fromEnv)) return fromEnv
+  if (process.platform === 'win32') {
+    const winDefault = join(process.env.USERPROFILE ?? '', '.t3', 'bin', 't3.cmd')
+    if (existsSync(winDefault)) return winDefault
+  }
+  return null
+}
+
+export function chooseTransport(requested: 'auto' | Transport, t3Bin: string | null): Transport {
+  if (requested !== 'auto') return requested
+  return t3Bin ? 't3' : 'http'
+}
+
+/** Ligne JSON finale d'une sortie `t3 thread start --wait --json`. */
+export function parseT3ThreadJson(raw: string): {
+  threadId?: string
+  runId?: string
+  status?: string
+  reply?: string
+  error?: unknown
+} | null {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]
+    if (!line?.startsWith('{')) continue
+    try {
+      const parsed = JSON.parse(line) as Record<string, unknown>
+      if ('status' in parsed || 'reply' in parsed || 'error' in parsed) {
+        return {
+          threadId: typeof parsed.threadId === 'string' ? parsed.threadId : undefined,
+          runId: typeof parsed.runId === 'string' ? parsed.runId : undefined,
+          status: typeof parsed.status === 'string' ? parsed.status : undefined,
+          reply: typeof parsed.reply === 'string' ? parsed.reply : undefined,
+          error: parsed.error,
+        }
+      }
+    } catch {
+      // ligne non JSON : continuer
+    }
+  }
+  return null
+}
+
+/**
+ * Envoie un prompt à un thread T3 natif (visible dans l'interface) et attend
+ * sa réponse. `t3 thread start <projet> - --wait --json` lit le prompt sur stdin.
+ */
+export async function runT3Model(
+  t3Bin: string,
+  spec: ModelSpec,
+  prompt: string,
+  timeoutMs = 180_000,
+): Promise<NativeRun> {
+  const t3Provider =
+    spec.providerID === 'opencode' || spec.providerID === 'opencode-go' ? 'opencode' : spec.providerID
+  const t3Model = t3Provider === 'opencode' ? `${spec.providerID}/${spec.model}` : spec.model
+  const args = [
+    t3Bin,
+    'thread',
+    'start',
+    '.',
+    '-',
+    '--wait',
+    '--json',
+    '--provider',
+    t3Provider,
+    '--model',
+    t3Model,
+    '--title',
+    `factory · ${spec.model}`,
+  ]
+  let proc: Bun.Subprocess<'pipe', 'pipe', 'pipe'>
+  try {
+    proc = Bun.spawn(args, { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
+  } catch (err) {
+    return { ok: false, out: String(err), quota: false }
+  }
+  proc.stdin.write(prompt)
+  proc.stdin.end()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    try {
+      proc.kill()
+    } catch {
+      // déjà arrêté
+    }
+  }, timeoutMs)
+  const [stdoutRaw, stderrRaw, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  clearTimeout(timer)
+  if (timedOut) return { ok: false, out: `Timeout (${Math.round(timeoutMs / 1000)}s)`, quota: false }
+  const parsed = parseT3ThreadJson(stdoutRaw)
+  const errText = parsed?.error ? JSON.stringify(parsed.error).slice(0, 400) : ''
+  const combined = `${parsed?.reply ?? ''}\n${errText}\n${stderrRaw}`.trim()
+  if (exitCode !== 0 || (parsed?.status && parsed.status !== 'completed')) {
+    return { ok: false, out: combined || `t3 thread exit=${exitCode}`, quota: isQuotaError(combined) }
+  }
+  const reply = parsed?.reply?.trim() ?? ''
+  if (!reply) return { ok: false, out: combined || 'réponse vide', quota: isQuotaError(combined) }
+  return { ok: true, out: reply, quota: false }
 }
 
 /** URL du serveur OpenCode : `OPENCODE_SERVER` sinon découverte par le CLI. */
@@ -292,6 +414,29 @@ export async function runNativeModel(
     return { ok: false, out: String(err), quota: false }
   } finally {
     await call(server, 'PATCH', `/api/session/${sessionID}`, { archived: true }).catch(() => {})
+  }
+}
+
+/** Contexte d'exécution partagé par les travailleurs et le relecteur. */
+export interface Runner {
+  transport: Transport
+  t3Bin: string | null
+  server: string | null
+}
+
+/** Exécute un prompt par le transport natif disponible (T3 en priorité). */
+export async function runModel(
+  runner: Runner,
+  spec: ModelSpec,
+  prompt: string,
+  timeoutMs = 180_000,
+): Promise<NativeRun> {
+  if (runner.transport === 't3' && runner.t3Bin) return runT3Model(runner.t3Bin, spec, prompt, timeoutMs)
+  if (runner.server) return runNativeModel(runner.server, spec, prompt, timeoutMs)
+  return {
+    ok: false,
+    out: 'Aucun transport natif disponible (ni CLI t3, ni serveur OpenCode).',
+    quota: false,
   }
 }
 
@@ -633,7 +778,7 @@ function listOpenPrFiles(ghBin: string | null, repo: string): Set<string> {
 }
 
 async function reviewOpenCorpusPrs(
-  server: string,
+  runner: Runner,
   ghBin: string | null,
   repo: string,
   reviewer: ModelSpec,
@@ -742,7 +887,7 @@ async function reviewOpenCorpusPrs(
       samples.join('\n\n'),
     ].join('\n')
 
-    const res = await runNativeModel(server, reviewer, prompt, 180_000)
+    const res = await runModel(runner, reviewer, prompt, 180_000)
     if (!res.ok) {
       console.error(`[review] PR #${pr.number} échec relecteur ${reviewer.raw} : ${res.out.slice(0, 200)}`)
       if (res.quota) break
@@ -790,6 +935,7 @@ function parseArgs(argv: string[]) {
     loop: 1,
     reviewOpenPrs: false,
     autoMerge: false,
+    transport: 'auto' as 'auto' | Transport,
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -813,7 +959,12 @@ function parseArgs(argv: string[]) {
     else if (a === '--dry-run') opts.dryRun = true
     else if (a === '--review-open-prs') opts.reviewOpenPrs = true
     else if (a === '--auto-merge') opts.autoMerge = true
-    else if (a === '--loop') {
+    else if (a === '--transport') {
+      const t = String(argv[++i]) as 'auto' | Transport
+      if (!['auto', 't3', 'http'].includes(t))
+        throw new Error(`Transport invalide : ${t} (attendu auto|t3|http)`)
+      opts.transport = t
+    } else if (a === '--loop') {
       const next = argv[i + 1]
       if (next && /^\d+$/.test(next)) {
         opts.loop = Math.max(1, Number(next))
@@ -823,8 +974,8 @@ function parseArgs(argv: string[]) {
       }
     } else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: bun scripts/factory.ts [--role analyst|translate|oracle] [--count 30] [--concurrency 6] [--writers p/m,p/m] [--submit] [--loop [N]] [--dry-run]\n' +
-          '       bun scripts/factory.ts --review-open-prs --reviewer p/m [--auto-merge]',
+        'Usage: bun scripts/factory.ts [--role analyst|translate|oracle] [--count 30] [--concurrency 6] [--writers p/m,p/m] [--transport auto|t3|http] [--submit] [--loop [N]] [--dry-run]\n' +
+          '       bun scripts/factory.ts --review-open-prs --reviewer p/m [--auto-merge] [--transport auto|t3|http]',
       )
       process.exit(0)
     }
@@ -833,7 +984,7 @@ function parseArgs(argv: string[]) {
 }
 
 async function runSingleBatch(
-  server: string,
+  runner: Runner,
   opts: ReturnType<typeof parseArgs>,
   ghBin: string | null,
   writerIdxRef: { current: number },
@@ -937,7 +1088,7 @@ async function runSingleBatch(
             : opts.role === 'translate'
               ? buildTranslatePrompt(claim.task, header, n1Sheet, lastErr)
               : buildOraclePrompt(claim.task, bofipExcerpts, opts.handle, writer, lastErr)
-        const res = await runNativeModel(server, writer, prompt)
+        const res = await runModel(runner, writer, prompt)
         if (res.quota) {
           console.error(`[factory] Plafond/indispo sur ${writer.raw} — bascule sur le rédacteur suivant.`)
           writerIdxRef.current++
@@ -1141,13 +1292,19 @@ async function main() {
     }
   }
 
-  const server = discoverServer()
+  const t3Bin = resolveT3Bin()
+  const transport = chooseTransport(opts.transport, t3Bin)
+  const runner: Runner = {
+    transport,
+    t3Bin,
+    server: transport === 'http' ? discoverServer() : null,
+  }
 
   if (opts.reviewOpenPrs) {
     if (!opts.reviewer) {
       throw new Error('--review-open-prs exige --reviewer <fournisseur/modèle>.')
     }
-    await reviewOpenCorpusPrs(server, ghBin, opts.repo, opts.reviewer, opts.autoMerge)
+    await reviewOpenCorpusPrs(runner, ghBin, opts.repo, opts.reviewer, opts.autoMerge)
     return
   }
 
@@ -1156,7 +1313,9 @@ async function main() {
       JSON.stringify(
         {
           mode: 'dry-run',
-          server,
+          transport,
+          t3Bin,
+          server: runner.server,
           role: opts.role,
           origin: opts.origin,
           repo: opts.repo,
@@ -1177,7 +1336,7 @@ async function main() {
   const writerIdxRef = { current: 0 }
   for (let round = 1; round <= opts.loop; round++) {
     console.log(`[factory] === Cycle ${round} ===`)
-    const keepGoing = await runSingleBatch(server, opts, ghBin, writerIdxRef)
+    const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef)
     if (!keepGoing) break
   }
 }
