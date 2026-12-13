@@ -1,0 +1,194 @@
+#### Article D331-2|LEGIARTI000006736510
+
+La durée de l'arrêt de travail prescrit en application de l'article D. 331-1 ne saurait excéder quinze jours calendaires. La prescription d'un arrêt de travail par une sage-femme n'est pas susceptible de renouvellement ou de prolongation au-delà de ce délai.
+
+Interface `ArrêtTravailSageFemme@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit les durées d’une prescription de sage-femme : jours demandés, jours déjà
+prescrits pour le même arrêt (renouvellements et prolongations) et jours des autres arrêts de la
+même grossesse, ainsi que la lecture qualifiée du cumul quand elle existe. La sortie dit si
+l’arrêt tient dans les quinze jours calendaires, les dépasse, ou si le cumul avec les autres
+arrêts demande une qualification.
+
+```catala
+déclaration énumération ArrêtTravailSageFemmeStatut:
+  -- HorsChamp
+  -- DansLaLimite
+  -- AuDelàDeLaLimite
+  # TODO juridique : le texte ne dit pas si la limite vaut par arrêt ou pour l'ensemble des arrêts de la grossesse (voir Candidat AMBIGUITE).
+  -- CumulÀQualifier
+
+déclaration champ d'application ArrêtTravailSageFemme:
+  entrée date_d_application contenu date
+  entrée prescrit_en_application_de_d331_1 contenu booléen
+  entrée jours_demandés contenu entier
+  entrée jours_déjà_prescrits_pour_cet_arrêt contenu entier
+  entrée jours_d_arrêts_distincts_antérieurs contenu entier
+  entrée lecture_cumulant_les_arrêts_de_la_grossesse contenu optionnel de booléen
+  résultat statut contenu ArrêtTravailSageFemmeStatut
+  interne durée_maximale_par_arrêt contenu entier
+  interne jours_de_cet_arrêt contenu entier
+  interne jours_totaux_avec_arrêts_distincts contenu entier
+
+champ d'application ArrêtTravailSageFemme:
+  # LEGIARTI000006736510, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # TODO juridique : la note LEGI (décret 91-306 du 25 mars 1991) étend l'article aux assurés
+  # relevant de la caisse de prévoyance sociale de Saint-Pierre-et-Miquelon ; l'interface ne porte
+  # pas de lieu, cette extension ne change donc pas le calcul de la durée.
+
+  # Cohérence des entrées : CSS, article D. 331-2, une prescription d'arrêt dure au moins un (1) jour.
+  assertion jours_demandés >= 1
+  # Cohérence des entrées : CSS, article D. 331-2, les jours déjà prescrits et les arrêts antérieurs
+  # sont positifs ou nuls (0 jour).
+  assertion jours_déjà_prescrits_pour_cet_arrêt >= 0
+  assertion jours_d_arrêts_distincts_antérieurs >= 0
+
+  # CSS, article D. 331-2, premier alinéa : « quinze jours calendaires ».
+  définition durée_maximale_par_arrêt égal à 15
+
+  # CSS, article D. 331-2, second alinéa : renouvellements et prolongations portent sur le même arrêt.
+  définition jours_de_cet_arrêt égal à jours_demandés + jours_déjà_prescrits_pour_cet_arrêt
+
+  # CSS, article D. 331-2 : total avec les autres arrêts de la grossesse (candidat AMBIGUITE de la fiche).
+  définition jours_totaux_avec_arrêts_distincts égal à
+    jours_de_cet_arrêt + jours_d_arrêts_distincts_antérieurs
+
+  # CSS, article D. 331-2 : hors d'une prescription en application de l'article D. 331-1,
+  # l'article ne s'applique pas.
+  définition statut
+    sous condition non prescrit_en_application_de_d331_1
+    conséquence égal à HorsChamp
+
+  # CSS, article D. 331-2, premier et second alinéas : la durée de cet arrêt, renouvellements et
+  # prolongations compris, ne peut excéder quinze jours calendaires.
+  définition statut
+    sous condition prescrit_en_application_de_d331_1
+      et jours_de_cet_arrêt > durée_maximale_par_arrêt
+    conséquence égal à AuDelàDeLaLimite
+
+  # CSS, article D. 331-2 : cet arrêt tient dans la limite, mais le total avec les autres arrêts
+  # de la grossesse la dépasse et la lecture n'est pas qualifiée (candidat AMBIGUITE).
+  définition statut
+    sous condition prescrit_en_application_de_d331_1
+      et jours_de_cet_arrêt <= durée_maximale_par_arrêt
+      et jours_totaux_avec_arrêts_distincts > durée_maximale_par_arrêt
+      et lecture_cumulant_les_arrêts_de_la_grossesse = Absent
+    conséquence égal à CumulÀQualifier
+
+  # CSS, article D. 331-2 : lecture où la limite vaut pour l'ensemble des arrêts de la grossesse.
+  définition statut
+    sous condition prescrit_en_application_de_d331_1
+      et jours_de_cet_arrêt <= durée_maximale_par_arrêt
+      et jours_totaux_avec_arrêts_distincts > durée_maximale_par_arrêt
+      et lecture_cumulant_les_arrêts_de_la_grossesse = Présent contenu vrai
+    conséquence égal à AuDelàDeLaLimite
+
+  # CSS, article D. 331-2 : lecture où la limite vaut par arrêt.
+  définition statut
+    sous condition prescrit_en_application_de_d331_1
+      et jours_de_cet_arrêt <= durée_maximale_par_arrêt
+      et jours_totaux_avec_arrêts_distincts > durée_maximale_par_arrêt
+      et lecture_cumulant_les_arrêts_de_la_grossesse = Présent contenu faux
+    conséquence égal à DansLaLimite
+
+  # CSS, article D. 331-2 : cet arrêt et le total avec les autres arrêts tiennent dans la limite.
+  définition statut
+    sous condition prescrit_en_application_de_d331_1
+      et jours_de_cet_arrêt <= durée_maximale_par_arrêt
+      et jours_totaux_avec_arrêts_distincts <= durée_maximale_par_arrêt
+    conséquence égal à DansLaLimite
+
+#[test]
+déclaration champ d'application TestArrêtTravailSageFemmeHorsChamp:
+  cas champ d'application ArrêtTravailSageFemme
+
+champ d'application TestArrêtTravailSageFemmeHorsChamp:
+  # LEGIARTI000006736510, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : pas une prescription en application de l'article D. 331-1.
+  définition cas.prescrit_en_application_de_d331_1 égal à faux
+  définition cas.jours_demandés égal à 5
+  définition cas.jours_déjà_prescrits_pour_cet_arrêt égal à 0
+  définition cas.jours_d_arrêts_distincts_antérieurs égal à 0
+  définition cas.lecture_cumulant_les_arrêts_de_la_grossesse égal à Absent
+  assertion cas.statut = HorsChamp
+
+#[test]
+déclaration champ d'application TestArrêtTravailSageFemmeDansLaLimite:
+  cas champ d'application ArrêtTravailSageFemme
+
+champ d'application TestArrêtTravailSageFemmeDansLaLimite:
+  # LEGIARTI000006736510, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : borne haute, 10 + 2 = 12 jours pour cet arrêt et 3 jours d'un autre
+  # arrêt, soit 15 jours au total.
+  définition cas.prescrit_en_application_de_d331_1 égal à vrai
+  définition cas.jours_demandés égal à 10
+  définition cas.jours_déjà_prescrits_pour_cet_arrêt égal à 2
+  définition cas.jours_d_arrêts_distincts_antérieurs égal à 3
+  définition cas.lecture_cumulant_les_arrêts_de_la_grossesse égal à Absent
+  assertion cas.statut = DansLaLimite
+
+#[test]
+déclaration champ d'application TestArrêtTravailSageFemmeAuDelàDeLaLimite:
+  cas champ d'application ArrêtTravailSageFemme
+
+champ d'application TestArrêtTravailSageFemmeAuDelàDeLaLimite:
+  # LEGIARTI000006736510, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : 10 + 6 = 16 jours pour cet arrêt, au-delà de 15.
+  définition cas.prescrit_en_application_de_d331_1 égal à vrai
+  définition cas.jours_demandés égal à 10
+  définition cas.jours_déjà_prescrits_pour_cet_arrêt égal à 6
+  définition cas.jours_d_arrêts_distincts_antérieurs égal à 0
+  définition cas.lecture_cumulant_les_arrêts_de_la_grossesse égal à Absent
+  assertion cas.statut = AuDelàDeLaLimite
+
+#[test]
+déclaration champ d'application TestArrêtTravailSageFemmeCumulÀQualifier:
+  cas champ d'application ArrêtTravailSageFemme
+
+champ d'application TestArrêtTravailSageFemmeCumulÀQualifier:
+  # LEGIARTI000006736510, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : 10 + 2 = 12 jours pour cet arrêt, et 5 jours d'un autre arrêt,
+  # soit 17 jours au total, sans lecture qualifiée.
+  définition cas.prescrit_en_application_de_d331_1 égal à vrai
+  définition cas.jours_demandés égal à 10
+  définition cas.jours_déjà_prescrits_pour_cet_arrêt égal à 2
+  définition cas.jours_d_arrêts_distincts_antérieurs égal à 5
+  définition cas.lecture_cumulant_les_arrêts_de_la_grossesse égal à Absent
+  assertion cas.statut = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestArrêtTravailSageFemmeCumulLectureVraie:
+  cas champ d'application ArrêtTravailSageFemme
+
+champ d'application TestArrêtTravailSageFemmeCumulLectureVraie:
+  # LEGIARTI000006736510, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : même cumul de 17 jours, la limite est lue pour la grossesse.
+  définition cas.prescrit_en_application_de_d331_1 égal à vrai
+  définition cas.jours_demandés égal à 10
+  définition cas.jours_déjà_prescrits_pour_cet_arrêt égal à 2
+  définition cas.jours_d_arrêts_distincts_antérieurs égal à 5
+  définition cas.lecture_cumulant_les_arrêts_de_la_grossesse égal à Présent contenu vrai
+  assertion cas.statut = AuDelàDeLaLimite
+
+#[test]
+déclaration champ d'application TestArrêtTravailSageFemmeCumulLectureFausse:
+  cas champ d'application ArrêtTravailSageFemme
+
+champ d'application TestArrêtTravailSageFemmeCumulLectureFausse:
+  # LEGIARTI000006736510, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : même cumul de 17 jours, la limite est lue par arrêt.
+  définition cas.prescrit_en_application_de_d331_1 égal à vrai
+  définition cas.jours_demandés égal à 10
+  définition cas.jours_déjà_prescrits_pour_cet_arrêt égal à 2
+  définition cas.jours_d_arrêts_distincts_antérieurs égal à 5
+  définition cas.lecture_cumulant_les_arrêts_de_la_grossesse égal à Présent contenu faux
+  assertion cas.statut = DansLaLimite
+```
