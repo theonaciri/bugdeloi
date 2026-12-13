@@ -1,0 +1,518 @@
+#### Article D351-14|LEGIARTI000006736550
+
+Il est mis fin au versement : 1° En cas de non-paiement ou de paiement partiel du versement non échelonné ; 2° En cas d'échelonnement, à défaut de réception de l'autorisation de prélèvement visée à l'article D. 351-11 ou lorsque le premier paiement n'est pas parvenu pour son montant intégral à la caisse à la date fixée par la décision d'admission au bénéfice du versement ou lorsque le paiement de deux échéances mensuelles, successives ou non, n'a pas été intégralement effectué ; 3° Lorsque l'assuré demande la liquidation de sa pension ; 4° En cas de décès de l'assuré. Sauf dans le cas prévu au 4° du présent article, l'intéressé est informé par la caisse de l'interruption du versement. Lors de l'interruption du versement, est pris en compte un nombre de trimestres égal au quotient entier du montant des sommes versées par la valeur du trimestre atteinte à la date de l'interruption après application des dispositions de l'article D. 351-12. La fraction du montant versé excédant le produit du nombre de trimestres pris en compte par cette valeur du trimestre est remboursée à l'assuré dans le délai d'un mois suivant celui au cours duquel il a été informé de l'interruption du versement ou, en cas de décès, versé à l'actif successoral. Il ne peut être présenté de nouvelle demande avant l'expiration d'un délai de douze mois suivant la date de la notification de l'interruption du versement. Le versement ne peut être pris en compte avant la date à laquelle le paiement en a été intégralement effectué ou à laquelle il y a été mis fin.
+
+Interface `InterruptionVersementTrimestres@v1`. Version applicable à compter du 18 juillet 2006, sans date de fin connue.
+
+L'appelant décrit l'état d'un versement à la date de l'interruption examinée : échelonnement, paiements, autorisation, échéances, sommes versées et valeur du trimestre, liquidation ou décès, dates d'information, de notification et de paiement intégral. Les sorties disent si le versement est interrompu, quel nombre de trimestres est pris en compte et quel excédent est remboursé, à qui et au plus tard quand, et à partir de quand une nouvelle demande est possible.
+
+```catala
+déclaration énumération InterruptionVersementTrimestresDestinataire:
+  -- Assuré
+  -- ActifSuccessoral
+
+déclaration champ d'application InterruptionVersementTrimestres:
+  entrée date_d_application contenu date
+  entrée échelonné contenu booléen
+  entrée paiement_unique_intégral contenu booléen
+  # TODO juridique : une date fixée ou limite égale à la date de l'interruption, avec paiement non intégral, est à qualifier : `interrompu` vaut `Absent` (voir Candidat AMBIGUITE).
+  entrée date_limite_du_premier_versement contenu optionnel de date
+  entrée autorisation_de_prélèvement_reçue contenu booléen
+  entrée date_fixée_pour_le_premier_paiement contenu date
+  entrée premier_paiement_intégral_à_la_date_fixée contenu booléen
+  entrée échéances_non_intégralement_payées contenu entier
+  entrée liquidation_demandée contenu booléen
+  entrée décès contenu booléen
+  entrée sommes_versées contenu argent
+  entrée valeur_du_trimestre contenu argent
+  entrée date_de_l_interruption contenu date
+  entrée date_de_l_information contenu optionnel de date
+  entrée date_de_la_notification contenu optionnel de date
+  entrée date_du_paiement_intégral contenu optionnel de date
+  résultat interrompu contenu optionnel de booléen
+  résultat information_due contenu optionnel de booléen
+  résultat trimestres_pris_en_compte contenu optionnel de entier
+  résultat excédent contenu optionnel de argent
+  résultat destinataire_de_l_excédent contenu optionnel de InterruptionVersementTrimestresDestinataire
+  résultat date_limite_de_remboursement contenu optionnel de date
+  # TODO juridique : pour une notification un 29 février, le terme de douze mois n'a pas de quantième.
+  résultat terme_avant_nouvelle_demande contenu optionnel de date
+  résultat terme_à_qualifier contenu optionnel de booléen
+  résultat prise_en_compte_au_plus_tôt contenu optionnel de date
+  interne date_limite_connue contenu booléen
+  interne date_limite_échue contenu booléen
+  interne date_limite_atteinte contenu booléen
+  interne cause_de_l_interruption contenu booléen
+  interne interruption_à_qualifier contenu booléen
+  interne quotient_trimestres contenu entier
+  interne notification_sans_quantième contenu booléen
+
+champ d'application InterruptionVersementTrimestres:
+  # LEGIARTI000006736550, début de validité de la version.
+  assertion date_d_application >= |2006-07-18|
+
+  # Cohérence des entrées : CSS, articles D. 351-11 et D. 351-14 : sans paiement intégral d'un versement non échelonné, la date limite du premier versement est requise.
+  définition date_limite_connue égal à
+    selon date_limite_du_premier_versement sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+  assertion non (non échelonné et non paiement_unique_intégral) ou date_limite_connue
+
+  # CSS, article D. 351-14, 1° et 2° : une date limite ou fixée est échue quand elle précède la date de l'interruption.
+  définition date_limite_échue égal à
+    selon date_limite_du_premier_versement sous forme
+    -- Présent contenu d : d < date_de_l_interruption
+    -- Absent : faux
+
+  # CSS, article D. 351-14, 1° et 2° : à la date même de l'interruption, l'échéance est atteinte sans être échue (voir Candidat AMBIGUITE).
+  définition date_limite_atteinte égal à
+    selon date_limite_du_premier_versement sous forme
+    -- Présent contenu d : d = date_de_l_interruption
+    -- Absent : faux
+
+  # CSS, article D. 351-14 : il est mis fin au versement dans les cas des 1° à 4°.
+  définition cause_de_l_interruption égal à
+    # CSS, article D. 351-14, 1° : non-paiement ou paiement partiel du versement non échelonné, la date limite étant échue.
+    (non échelonné et non paiement_unique_intégral et date_limite_échue)
+    # CSS, article D. 351-14, 2° : à défaut de réception de l'autorisation de prélèvement.
+    ou (échelonné et non autorisation_de_prélèvement_reçue)
+    # CSS, article D. 351-14, 2° : premier paiement non intégral à la date fixée, cette date étant échue.
+    ou (échelonné et date_fixée_pour_le_premier_paiement < date_de_l_interruption et non premier_paiement_intégral_à_la_date_fixée)
+    # CSS, article D. 351-14, 2° : deux échéances mensuelles, successives ou non, non intégralement payées.
+    ou (échelonné et échéances_non_intégralement_payées >= 2)
+    # CSS, article D. 351-14, 3° : demande de liquidation de la pension.
+    ou liquidation_demandée
+    # CSS, article D. 351-14, 4° : décès de l'assuré.
+    ou décès
+
+  # TODO juridique : une date fixée ou limite égale à la date de l'interruption, avec paiement non intégral et sans autre cause, laisse l'interruption à qualifier (voir Candidat AMBIGUITE).
+  # CSS, article D. 351-14, 1° et 2° : l'échéance du jour n'est ni échue ni en attente.
+  définition interruption_à_qualifier égal à
+    non cause_de_l_interruption
+    et ((non échelonné et non paiement_unique_intégral et date_limite_atteinte)
+      # CSS, article D. 351-14, 2° : premier paiement non intégral à la date fixée, cette date étant celle de l'interruption.
+      ou (échelonné et date_fixée_pour_le_premier_paiement = date_de_l_interruption et non premier_paiement_intégral_à_la_date_fixée))
+
+  # CSS, article D. 351-14 : interrompu vaut absent quand l'interruption est à qualifier.
+  définition interrompu égal à
+    si cause_de_l_interruption alors Présent contenu vrai
+    sinon si interruption_à_qualifier alors Absent
+    sinon Présent contenu faux
+
+  # CSS, article D. 351-14 : l'intéressé est informé de l'interruption, sauf en cas de décès.
+  définition information_due égal à
+    si cause_de_l_interruption alors Présent contenu (non décès)
+    sinon si interruption_à_qualifier alors Absent
+    sinon Présent contenu faux
+
+  # CSS, article D. 351-14 : quotient entier des sommes versées par la valeur du trimestre.
+  définition quotient_trimestres égal à
+    entier de (Décimal.troncature de (sommes_versées / valeur_du_trimestre))
+
+  # CSS, article D. 351-14 : nombre de trimestres pris en compte lors de l'interruption.
+  définition trimestres_pris_en_compte égal à
+    si cause_de_l_interruption alors Présent contenu quotient_trimestres
+    sinon Absent
+
+  # CSS, article D. 351-14 : la fraction versée excédant trimestres × valeur du trimestre.
+  définition excédent égal à
+    si cause_de_l_interruption alors
+      Présent contenu (sommes_versées - (décimal de quotient_trimestres) * valeur_du_trimestre)
+    sinon Absent
+
+  # CSS, article D. 351-14 : l'excédent est remboursé à l'assuré, ou versé à l'actif successoral en cas de décès.
+  définition destinataire_de_l_excédent égal à
+    si cause_de_l_interruption alors
+      Présent contenu (si décès alors ActifSuccessoral sinon Assuré)
+    sinon Absent
+
+  # CSS, article D. 351-14 : remboursement dans le mois suivant celui de l'information ; en cas de décès, le versement à l'actif successoral n'a pas ce délai.
+  définition date_limite_de_remboursement égal à
+    si cause_de_l_interruption et non décès alors
+      selon date_de_l_information sous forme
+      -- Présent contenu d :
+        # CSS, article D. 351-14 : dernier jour du mois suivant celui de l'information.
+        Présent contenu (Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de d, 1 mois))
+      -- Absent : Absent
+    sinon Absent
+
+  # CSS, article D. 351-14 : une notification un 29 février n'a pas de quantième l'année suivante.
+  définition notification_sans_quantième égal à
+    selon date_de_la_notification sous forme
+    -- Présent contenu d : (Date.accès_mois de d) = 2 et (Date.accès_jour de d) = 29
+    -- Absent : faux
+
+  # CSS, article D. 351-14 : nouvelle demande possible après douze mois suivant la notification.
+  définition terme_avant_nouvelle_demande égal à
+    si cause_de_l_interruption et non décès alors
+      selon date_de_la_notification sous forme
+      -- Présent contenu d :
+        si notification_sans_quantième alors Absent
+        # CSS, article D. 351-14 : douze mois après la notification.
+        sinon Présent contenu (Date.ajout_arrondi_inférieur de d, 12 mois)
+      -- Absent : Absent
+    sinon Absent
+
+  # CSS, article D. 351-14 : le terme de douze mois n'a pas de quantième après une notification un 29 février ; la réponse est alors à qualifier.
+  définition terme_à_qualifier égal à
+    si cause_de_l_interruption alors Présent contenu (non décès et notification_sans_quantième)
+    sinon si interruption_à_qualifier alors Absent
+    sinon Présent contenu faux
+
+  # CSS, article D. 351-14, dernière phrase : pas avant le paiement intégral ou la fin du versement.
+  définition prise_en_compte_au_plus_tôt égal à
+    si cause_de_l_interruption alors Présent contenu date_de_l_interruption
+    sinon si interruption_à_qualifier alors Absent
+    sinon selon date_du_paiement_intégral sous forme
+         -- Présent contenu d : Présent contenu d
+         -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInterruptionNonÉchelonnéÉchue:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionNonÉchelonnéÉchue:
+  # LEGIARTI000006736550, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  # Cas d'essai synthétique : versement non échelonné, paiement partiel, date limite dépassée ; 10 500 € versés pour un trimestre de 1 000 €.
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Présent contenu |2025-05-31|
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 10 500 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Présent contenu |2025-06-15|
+  définition bénéficiaire.date_de_la_notification égal à Présent contenu |2025-06-20|
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu vrai
+  assertion bénéficiaire.information_due = Présent contenu vrai
+  assertion bénéficiaire.trimestres_pris_en_compte = Présent contenu 10
+  assertion bénéficiaire.excédent = Présent contenu 500 €
+  assertion bénéficiaire.destinataire_de_l_excédent = Présent contenu Assuré
+  assertion bénéficiaire.date_limite_de_remboursement = Présent contenu |2025-07-31|
+  assertion bénéficiaire.terme_avant_nouvelle_demande = Présent contenu |2026-06-20|
+  assertion bénéficiaire.terme_à_qualifier = Présent contenu faux
+  assertion bénéficiaire.prise_en_compte_au_plus_tôt = Présent contenu |2025-06-10|
+
+#[test]
+déclaration champ d'application TestInterruptionNonÉchelonnéPayé:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionNonÉchelonnéPayé:
+  # Cas d'essai synthétique : versement non échelonné intégralement payé ; aucune interruption, prise en compte au paiement intégral.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à vrai
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 500 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Présent contenu |2025-06-01|
+  assertion bénéficiaire.interrompu = Présent contenu faux
+  assertion bénéficiaire.information_due = Présent contenu faux
+  assertion bénéficiaire.trimestres_pris_en_compte = Absent
+  assertion bénéficiaire.terme_avant_nouvelle_demande = Absent
+  assertion bénéficiaire.terme_à_qualifier = Présent contenu faux
+  assertion bénéficiaire.prise_en_compte_au_plus_tôt = Présent contenu |2025-06-01|
+
+#[test]
+déclaration champ d'application TestInterruptionNonÉchelonnéÀQualifier:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionNonÉchelonnéÀQualifier:
+  # Cas d'essai synthétique : date limite égale à la date de l'interruption, paiement partiel : l'interruption est à qualifier.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Présent contenu |2025-06-10|
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 10 500 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Présent contenu |2025-06-15|
+  définition bénéficiaire.date_de_la_notification égal à Présent contenu |2025-06-20|
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Absent
+  assertion bénéficiaire.information_due = Absent
+  assertion bénéficiaire.trimestres_pris_en_compte = Absent
+  assertion bénéficiaire.excédent = Absent
+  assertion bénéficiaire.destinataire_de_l_excédent = Absent
+  assertion bénéficiaire.date_limite_de_remboursement = Absent
+  assertion bénéficiaire.terme_avant_nouvelle_demande = Absent
+  assertion bénéficiaire.terme_à_qualifier = Absent
+  assertion bénéficiaire.prise_en_compte_au_plus_tôt = Absent
+
+#[test]
+déclaration champ d'application TestInterruptionNonÉchelonnéEnAttente:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionNonÉchelonnéEnAttente:
+  # Cas d'essai synthétique : date limite postérieure à l'interruption, paiement partiel : le paiement est en attente.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Présent contenu |2025-07-31|
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 500 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu faux
+  assertion bénéficiaire.prise_en_compte_au_plus_tôt = Absent
+
+#[test]
+déclaration champ d'application TestInterruptionÉchelonnéSansAutorisation:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionÉchelonnéSansAutorisation:
+  # Cas d'essai synthétique : versement échelonné sans autorisation de prélèvement reçue.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à vrai
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à faux
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-07-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 2 000 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu vrai
+  assertion bénéficiaire.trimestres_pris_en_compte = Présent contenu 2
+
+#[test]
+déclaration champ d'application TestInterruptionÉchelonnéPremierPaiementÉchu:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionÉchelonnéPremierPaiementÉchu:
+  # Cas d'essai synthétique : date fixée dépassée, premier paiement non intégral.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à vrai
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-15|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à faux
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 000 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestInterruptionÉchelonnéPremierPaiementÀQualifier:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionÉchelonnéPremierPaiementÀQualifier:
+  # Cas d'essai synthétique : date fixée égale à la date de l'interruption, premier paiement non intégral : à qualifier.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à vrai
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-06-10|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à faux
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 000 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Absent
+
+#[test]
+déclaration champ d'application TestInterruptionÉchelonnéDeuxÉchéances:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionÉchelonnéDeuxÉchéances:
+  # Cas d'essai synthétique : deux échéances mensuelles non intégralement payées, date fixée encore future.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à vrai
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-07-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à faux
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 2
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 000 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestInterruptionÉchelonnéEnAttente:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionÉchelonnéEnAttente:
+  # Cas d'essai synthétique : date fixée future et une seule échéance impayée : premier paiement en attente, pas d'interruption.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à vrai
+  définition bénéficiaire.paiement_unique_intégral égal à faux
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-07-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à faux
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 1
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 000 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestInterruptionLiquidation:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionLiquidation:
+  # Cas d'essai synthétique : demande de liquidation de la pension, sans autre cause.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à vrai
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à vrai
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 200 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu vrai
+  assertion bénéficiaire.information_due = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestInterruptionDécès:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionDécès:
+  # Cas d'essai synthétique : décès de l'assuré ; l'excédent revient à l'actif successoral et aucune information n'est due.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à vrai
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à faux
+  définition bénéficiaire.décès égal à vrai
+  définition bénéficiaire.sommes_versées égal à 1 500 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Présent contenu |2025-06-15|
+  définition bénéficiaire.date_de_la_notification égal à Présent contenu |2025-06-20|
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.interrompu = Présent contenu vrai
+  assertion bénéficiaire.information_due = Présent contenu faux
+  assertion bénéficiaire.trimestres_pris_en_compte = Présent contenu 1
+  assertion bénéficiaire.excédent = Présent contenu 500 €
+  assertion bénéficiaire.destinataire_de_l_excédent = Présent contenu ActifSuccessoral
+  assertion bénéficiaire.date_limite_de_remboursement = Absent
+  assertion bénéficiaire.terme_avant_nouvelle_demande = Absent
+  assertion bénéficiaire.terme_à_qualifier = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestInterruptionNotificationSansQuantième:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionNotificationSansQuantième:
+  # Cas d'essai synthétique : notification un 29 février ; le terme de douze mois n'a pas de quantième et reste à qualifier.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à vrai
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à vrai
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 000 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Absent
+  définition bénéficiaire.date_de_la_notification égal à Présent contenu |2024-02-29|
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.terme_avant_nouvelle_demande = Absent
+  assertion bénéficiaire.terme_à_qualifier = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestInterruptionRemboursementJanvier:
+  bénéficiaire champ d'application InterruptionVersementTrimestres
+
+champ d'application TestInterruptionRemboursementJanvier:
+  # Cas d'essai synthétique : information en décembre ; le mois suivant est janvier de l'année suivante.
+  définition bénéficiaire.date_d_application égal à |2006-07-18|
+  définition bénéficiaire.échelonné égal à faux
+  définition bénéficiaire.paiement_unique_intégral égal à vrai
+  définition bénéficiaire.date_limite_du_premier_versement égal à Absent
+  définition bénéficiaire.autorisation_de_prélèvement_reçue égal à vrai
+  définition bénéficiaire.date_fixée_pour_le_premier_paiement égal à |2025-01-01|
+  définition bénéficiaire.premier_paiement_intégral_à_la_date_fixée égal à vrai
+  définition bénéficiaire.échéances_non_intégralement_payées égal à 0
+  définition bénéficiaire.liquidation_demandée égal à vrai
+  définition bénéficiaire.décès égal à faux
+  définition bénéficiaire.sommes_versées égal à 1 225 €
+  définition bénéficiaire.valeur_du_trimestre égal à 1 000 €
+  définition bénéficiaire.date_de_l_interruption égal à |2025-06-10|
+  définition bénéficiaire.date_de_l_information égal à Présent contenu |2025-12-10|
+  définition bénéficiaire.date_de_la_notification égal à Absent
+  définition bénéficiaire.date_du_paiement_intégral égal à Absent
+  assertion bénéficiaire.date_limite_de_remboursement = Présent contenu |2026-01-31|
+  assertion bénéficiaire.trimestres_pris_en_compte = Présent contenu 1
+  assertion bénéficiaire.excédent = Présent contenu 225 €
+```

@@ -1,0 +1,306 @@
+#### Article D357-5|LEGIARTI000006736563
+
+Les dispositions du deuxième alinéa de l'article L. 357-2 sont applicables dans les conditions ci-après indiquées aux assurés qui sont anciens combattants titulaires de la carte du combattant ou qui ont été détenus comme prisonniers de guerre. Pour ces assurés, la réduction d'un dixième par année ou fraction d'année restant à courir jusqu'au soixante-cinquième anniversaire n'est pas appliquée à la pension de vieillesse définie au premier alinéa de l'article L. 357-2 lorsque cette pension est liquidée à partir de : 1°) soixante-quatre ans pour ceux dont la durée de captivité et des services militaires en temps de guerre a été de six à dix-sept mois ; 2°) soixante-trois ans pour ceux dont la durée de captivité et des services militaires en temps de guerre a été de dix-huit à vingt-neuf mois ; 3°) soixante-deux ans pour ceux dont la durée de captivité et des services militaires en temps de guerre a été de trente à quarante et un mois ; 4°) soixante et un ans pour ceux dont la durée de captivité et des services militaires en temps de guerre a été de quarante-deux à cinquante-trois mois ; 5°) soixante ans pour ceux dont la durée de captivité et des services militaires en temps de guerre a été d'au moins cinquante-quatre mois et pour les anciens prisonniers de guerre évadés justifiant d'une captivité d'au moins six mois ou rapatriés pour maladie. Pour bénéficier de ces dispositions les intéressés devront justifier de la durée de leur captivité et de leurs services militaires en temps de guerre dans les forces françaises ou alliées ou dans l'armée allemande s'ils y ont été incorporés de force, au moyen de la production de leur livret militaire ou d'une attestation délivrée par l'autorité militaire compétente ou par le ministère, ou l'office national des anciens combattants.
+
+Interface `RéductionAncienCombattantRégimeLocal@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant décrit un assuré qui demande la liquidation de sa pension de vieillesse : ses titres, la justification et la durée de sa captivité et de ses services, son âge. La sortie `seuil` donne le seuil d'âge du barème, ou le motif pour lequel aucun seuil n'est retenu ; `réduction_écartée` dit si cet article écarte la réduction d'un dixième, sans préjuger d'une autre dispense.
+
+```catala
+déclaration énumération RéductionAncienCombattantRégimeLocalSeuil:
+  -- HorsChamp
+  -- JustificationManquante
+  -- DuréeInsuffisante
+  -- ÂgeSeuil contenu entier
+  # TODO juridique : le texte ne dit pas si les six mois de captivité exigés des évadés valent aussi pour les rapatriés pour maladie (voir Candidat AMBIGUITE).
+  -- SeuilÀQualifier
+
+déclaration champ d'application RéductionAncienCombattantRégimeLocal:
+  entrée date_d_application contenu date
+  entrée titulaire_de_la_carte_du_combattant contenu booléen
+  entrée a_été_prisonnier_de_guerre contenu booléen
+  entrée durée_justifiée contenu booléen
+  entrée durée_de_captivité_et_de_services_en_mois contenu entier
+  entrée durée_de_captivité_en_mois contenu entier
+  entrée évadé contenu booléen
+  entrée rapatrié_pour_maladie contenu booléen
+  entrée âge_à_la_liquidation contenu entier
+  résultat seuil contenu RéductionAncienCombattantRégimeLocalSeuil
+  résultat réduction_écartée contenu optionnel de booléen
+  interne seuil_du_barème contenu entier
+
+champ d'application RéductionAncienCombattantRégimeLocal:
+  # LEGIARTI000006736563, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D. 357-5, première phrase : l'article vise les titulaires de la carte du combattant ou les anciens prisonniers de guerre.
+  définition seuil égal à
+    # CSS, article D. 357-5, première phrase : hors de ces deux catégories, l'article ne s'applique pas.
+    si non (titulaire_de_la_carte_du_combattant ou a_été_prisonnier_de_guerre) alors HorsChamp
+    # CSS, article D. 357-5, dernière phrase : sans justification de la durée par les pièces citées, aucun seuil n'est retenu.
+    sinon si non durée_justifiée alors JustificationManquante
+    # CSS, article D. 357-5, 5° : prisonnier évadé ou rapatrié pour maladie justifiant six mois de captivité, seuil de soixante ans.
+    sinon si a_été_prisonnier_de_guerre et (évadé ou rapatrié_pour_maladie) et (durée_de_captivité_en_mois >= 6) alors ÂgeSeuil contenu 60
+    # CSS, article D. 357-5, 5° : durée totale d'au moins cinquante-quatre mois, seuil de soixante ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 54 alors ÂgeSeuil contenu 60
+    # CSS, article D. 357-5, 5° : rapatrié pour maladie avec moins de six mois de captivité, seuil à qualifier (voir Candidat AMBIGUITE).
+    sinon si a_été_prisonnier_de_guerre et rapatrié_pour_maladie et (durée_de_captivité_en_mois < 6) alors SeuilÀQualifier
+    # CSS, article D. 357-5, 4° : quarante-deux à cinquante-trois mois, seuil de soixante et un ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 42 alors ÂgeSeuil contenu 61
+    # CSS, article D. 357-5, 3° : trente à quarante et un mois, seuil de soixante-deux ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 30 alors ÂgeSeuil contenu 62
+    # CSS, article D. 357-5, 2° : dix-huit à vingt-neuf mois, seuil de soixante-trois ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 18 alors ÂgeSeuil contenu 63
+    # CSS, article D. 357-5, 1° : six à dix-sept mois, seuil de soixante-quatre ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 6 alors ÂgeSeuil contenu 64
+    # CSS, article D. 357-5, 1° à 4° : sous six mois au total, aucun seuil du barème n'est atteint.
+    sinon DuréeInsuffisante
+
+  # CSS, article D. 357-5, 1° à 4° : seuil du barème selon la durée totale, pour l'autre lecture du 5°.
+  définition seuil_du_barème égal à
+    # CSS, article D. 357-5, 4° : quarante-deux mois et plus, soixante et un ans.
+    si durée_de_captivité_et_de_services_en_mois >= 42 alors 61
+    # CSS, article D. 357-5, 3° : trente mois et plus, soixante-deux ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 30 alors 62
+    # CSS, article D. 357-5, 2° : dix-huit mois et plus, soixante-trois ans.
+    sinon si durée_de_captivité_et_de_services_en_mois >= 18 alors 63
+    # CSS, article D. 357-5, 1° : six mois et plus, soixante-quatre ans.
+    sinon 64
+
+  # CSS, article D. 357-5 : la réduction n'est pas appliquée à partir du seuil d'âge ; « Présent contenu faux » signifie que cet article ne l'écarte pas.
+  définition réduction_écartée égal à
+    selon seuil sous forme
+    -- HorsChamp : Présent contenu faux
+    -- JustificationManquante : Présent contenu faux
+    -- DuréeInsuffisante : Présent contenu faux
+    -- ÂgeSeuil contenu s : Présent contenu (âge_à_la_liquidation >= s)
+    -- SeuilÀQualifier :
+      # CSS, article D. 357-5, 5° : sous soixante ans, aucune des deux lectures n'écarte la réduction.
+      si âge_à_la_liquidation < 60 alors Présent contenu faux
+      # CSS, article D. 357-5, 1° à 4° : dès le seuil du barème, la réduction est écartée.
+      sinon si durée_de_captivité_et_de_services_en_mois >= 6 et âge_à_la_liquidation >= seuil_du_barème alors Présent contenu vrai
+      # CSS, article D. 357-5, 5° : entre soixante ans et le seuil du barème, la réponse dépend du point à qualifier.
+      sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéductionAncienCombattantHorsChampEtJustification:
+  hors_champ champ d'application RéductionAncienCombattantRégimeLocal
+  sans_justification champ d'application RéductionAncienCombattantRégimeLocal
+
+champ d'application TestRéductionAncienCombattantHorsChampEtJustification:
+  # Cas d'essai synthétique : ni carte du combattant ni captivité ; âge élevé sans effet.
+  définition hors_champ.date_d_application égal à |1985-12-21|
+  définition hors_champ.titulaire_de_la_carte_du_combattant égal à faux
+  définition hors_champ.a_été_prisonnier_de_guerre égal à faux
+  définition hors_champ.durée_justifiée égal à vrai
+  définition hors_champ.durée_de_captivité_et_de_services_en_mois égal à 0
+  définition hors_champ.durée_de_captivité_en_mois égal à 0
+  définition hors_champ.évadé égal à faux
+  définition hors_champ.rapatrié_pour_maladie égal à faux
+  définition hors_champ.âge_à_la_liquidation égal à 65
+  assertion hors_champ.seuil = HorsChamp
+  assertion hors_champ.réduction_écartée = Présent contenu faux
+  # Cas d'essai synthétique : titulaire de la carte, mais durée non justifiée.
+  définition sans_justification.date_d_application égal à |1985-12-21|
+  définition sans_justification.titulaire_de_la_carte_du_combattant égal à vrai
+  définition sans_justification.a_été_prisonnier_de_guerre égal à faux
+  définition sans_justification.durée_justifiée égal à faux
+  définition sans_justification.durée_de_captivité_et_de_services_en_mois égal à 30
+  définition sans_justification.durée_de_captivité_en_mois égal à 0
+  définition sans_justification.évadé égal à faux
+  définition sans_justification.rapatrié_pour_maladie égal à faux
+  définition sans_justification.âge_à_la_liquidation égal à 65
+  assertion sans_justification.seuil = JustificationManquante
+  assertion sans_justification.réduction_écartée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestRéductionAncienCombattantBarème:
+  cinq_mois champ d'application RéductionAncienCombattantRégimeLocal
+  six_mois champ d'application RéductionAncienCombattantRégimeLocal
+  dix_sept_mois champ d'application RéductionAncienCombattantRégimeLocal
+  dix_huit_mois champ d'application RéductionAncienCombattantRégimeLocal
+  cinquante_trois_mois champ d'application RéductionAncienCombattantRégimeLocal
+  cinquante_quatre_mois champ d'application RéductionAncienCombattantRégimeLocal
+
+champ d'application TestRéductionAncienCombattantBarème:
+  # Cas d'essai synthétique : titulaire de la carte, durée justifiée, pas de captivité ; seul le total compte.
+  définition cinq_mois.date_d_application égal à |1985-12-21|
+  définition cinq_mois.titulaire_de_la_carte_du_combattant égal à vrai
+  définition cinq_mois.a_été_prisonnier_de_guerre égal à faux
+  définition cinq_mois.durée_justifiée égal à vrai
+  définition cinq_mois.durée_de_captivité_et_de_services_en_mois égal à 5
+  définition cinq_mois.durée_de_captivité_en_mois égal à 0
+  définition cinq_mois.évadé égal à faux
+  définition cinq_mois.rapatrié_pour_maladie égal à faux
+  définition cinq_mois.âge_à_la_liquidation égal à 65
+  assertion cinq_mois.seuil = DuréeInsuffisante
+  assertion cinq_mois.réduction_écartée = Présent contenu faux
+  # Cas d'essai synthétique : borne basse du 1°, six mois, seuil de soixante-quatre ans.
+  définition six_mois.date_d_application égal à |1985-12-21|
+  définition six_mois.titulaire_de_la_carte_du_combattant égal à vrai
+  définition six_mois.a_été_prisonnier_de_guerre égal à faux
+  définition six_mois.durée_justifiée égal à vrai
+  définition six_mois.durée_de_captivité_et_de_services_en_mois égal à 6
+  définition six_mois.durée_de_captivité_en_mois égal à 0
+  définition six_mois.évadé égal à faux
+  définition six_mois.rapatrié_pour_maladie égal à faux
+  définition six_mois.âge_à_la_liquidation égal à 64
+  assertion six_mois.seuil = ÂgeSeuil contenu 64
+  assertion six_mois.réduction_écartée = Présent contenu vrai
+  # Cas d'essai synthétique : borne haute du 1°, dix-sept mois, seuil de soixante-quatre ans.
+  définition dix_sept_mois.date_d_application égal à |1985-12-21|
+  définition dix_sept_mois.titulaire_de_la_carte_du_combattant égal à vrai
+  définition dix_sept_mois.a_été_prisonnier_de_guerre égal à faux
+  définition dix_sept_mois.durée_justifiée égal à vrai
+  définition dix_sept_mois.durée_de_captivité_et_de_services_en_mois égal à 17
+  définition dix_sept_mois.durée_de_captivité_en_mois égal à 0
+  définition dix_sept_mois.évadé égal à faux
+  définition dix_sept_mois.rapatrié_pour_maladie égal à faux
+  définition dix_sept_mois.âge_à_la_liquidation égal à 63
+  assertion dix_sept_mois.seuil = ÂgeSeuil contenu 64
+  assertion dix_sept_mois.réduction_écartée = Présent contenu faux
+  # Cas d'essai synthétique : borne basse du 2°, dix-huit mois, seuil de soixante-trois ans.
+  définition dix_huit_mois.date_d_application égal à |1985-12-21|
+  définition dix_huit_mois.titulaire_de_la_carte_du_combattant égal à vrai
+  définition dix_huit_mois.a_été_prisonnier_de_guerre égal à faux
+  définition dix_huit_mois.durée_justifiée égal à vrai
+  définition dix_huit_mois.durée_de_captivité_et_de_services_en_mois égal à 18
+  définition dix_huit_mois.durée_de_captivité_en_mois égal à 0
+  définition dix_huit_mois.évadé égal à faux
+  définition dix_huit_mois.rapatrié_pour_maladie égal à faux
+  définition dix_huit_mois.âge_à_la_liquidation égal à 63
+  assertion dix_huit_mois.seuil = ÂgeSeuil contenu 63
+  assertion dix_huit_mois.réduction_écartée = Présent contenu vrai
+  # Cas d'essai synthétique : borne haute du 4°, cinquante-trois mois, seuil de soixante et un ans.
+  définition cinquante_trois_mois.date_d_application égal à |1985-12-21|
+  définition cinquante_trois_mois.titulaire_de_la_carte_du_combattant égal à vrai
+  définition cinquante_trois_mois.a_été_prisonnier_de_guerre égal à faux
+  définition cinquante_trois_mois.durée_justifiée égal à vrai
+  définition cinquante_trois_mois.durée_de_captivité_et_de_services_en_mois égal à 53
+  définition cinquante_trois_mois.durée_de_captivité_en_mois égal à 0
+  définition cinquante_trois_mois.évadé égal à faux
+  définition cinquante_trois_mois.rapatrié_pour_maladie égal à faux
+  définition cinquante_trois_mois.âge_à_la_liquidation égal à 61
+  assertion cinquante_trois_mois.seuil = ÂgeSeuil contenu 61
+  assertion cinquante_trois_mois.réduction_écartée = Présent contenu vrai
+  # Cas d'essai synthétique : borne basse du 5°, cinquante-quatre mois, seuil de soixante ans.
+  définition cinquante_quatre_mois.date_d_application égal à |1985-12-21|
+  définition cinquante_quatre_mois.titulaire_de_la_carte_du_combattant égal à vrai
+  définition cinquante_quatre_mois.a_été_prisonnier_de_guerre égal à faux
+  définition cinquante_quatre_mois.durée_justifiée égal à vrai
+  définition cinquante_quatre_mois.durée_de_captivité_et_de_services_en_mois égal à 54
+  définition cinquante_quatre_mois.durée_de_captivité_en_mois égal à 0
+  définition cinquante_quatre_mois.évadé égal à faux
+  définition cinquante_quatre_mois.rapatrié_pour_maladie égal à faux
+  définition cinquante_quatre_mois.âge_à_la_liquidation égal à 60
+  assertion cinquante_quatre_mois.seuil = ÂgeSeuil contenu 60
+  assertion cinquante_quatre_mois.réduction_écartée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestRéductionAncienCombattantÉvadé:
+  captivité_suffisante champ d'application RéductionAncienCombattantRégimeLocal
+  captivité_courte champ d'application RéductionAncienCombattantRégimeLocal
+
+champ d'application TestRéductionAncienCombattantÉvadé:
+  # Cas d'essai synthétique : évadé avec six mois de captivité ; le 5° fixe soixante ans quelle que soit la durée totale.
+  définition captivité_suffisante.date_d_application égal à |1985-12-21|
+  définition captivité_suffisante.titulaire_de_la_carte_du_combattant égal à faux
+  définition captivité_suffisante.a_été_prisonnier_de_guerre égal à vrai
+  définition captivité_suffisante.durée_justifiée égal à vrai
+  définition captivité_suffisante.durée_de_captivité_et_de_services_en_mois égal à 10
+  définition captivité_suffisante.durée_de_captivité_en_mois égal à 6
+  définition captivité_suffisante.évadé égal à vrai
+  définition captivité_suffisante.rapatrié_pour_maladie égal à faux
+  définition captivité_suffisante.âge_à_la_liquidation égal à 60
+  assertion captivité_suffisante.seuil = ÂgeSeuil contenu 60
+  assertion captivité_suffisante.réduction_écartée = Présent contenu vrai
+  # Cas d'essai synthétique : évadé avec cinq mois de captivité ; le 5° ne joue pas, le barème du 1° s'applique.
+  définition captivité_courte.date_d_application égal à |1985-12-21|
+  définition captivité_courte.titulaire_de_la_carte_du_combattant égal à faux
+  définition captivité_courte.a_été_prisonnier_de_guerre égal à vrai
+  définition captivité_courte.durée_justifiée égal à vrai
+  définition captivité_courte.durée_de_captivité_et_de_services_en_mois égal à 10
+  définition captivité_courte.durée_de_captivité_en_mois égal à 5
+  définition captivité_courte.évadé égal à vrai
+  définition captivité_courte.rapatrié_pour_maladie égal à faux
+  définition captivité_courte.âge_à_la_liquidation égal à 60
+  assertion captivité_courte.seuil = ÂgeSeuil contenu 64
+  assertion captivité_courte.réduction_écartée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestRéductionAncienCombattantRapatriéÀQualifier:
+  âge_au_seuil_du_barème champ d'application RéductionAncienCombattantRégimeLocal
+  âge_entre_les_deux champ d'application RéductionAncienCombattantRégimeLocal
+  âge_sous_soixante champ d'application RéductionAncienCombattantRégimeLocal
+
+champ d'application TestRéductionAncienCombattantRapatriéÀQualifier:
+  # Cas d'essai synthétique : rapatrié pour maladie après cinq mois de captivité, trente mois au total ; le barème du 3° fixe soixante-deux ans.
+  définition âge_au_seuil_du_barème.date_d_application égal à |1985-12-21|
+  définition âge_au_seuil_du_barème.titulaire_de_la_carte_du_combattant égal à faux
+  définition âge_au_seuil_du_barème.a_été_prisonnier_de_guerre égal à vrai
+  définition âge_au_seuil_du_barème.durée_justifiée égal à vrai
+  définition âge_au_seuil_du_barème.durée_de_captivité_et_de_services_en_mois égal à 30
+  définition âge_au_seuil_du_barème.durée_de_captivité_en_mois égal à 5
+  définition âge_au_seuil_du_barème.évadé égal à faux
+  définition âge_au_seuil_du_barème.rapatrié_pour_maladie égal à vrai
+  définition âge_au_seuil_du_barème.âge_à_la_liquidation égal à 62
+  assertion âge_au_seuil_du_barème.seuil = SeuilÀQualifier
+  assertion âge_au_seuil_du_barème.réduction_écartée = Présent contenu vrai
+  # Cas d'essai synthétique : même situation à soixante et un ans : entre soixante ans et le barème, la réponse est absente.
+  définition âge_entre_les_deux.date_d_application égal à |1985-12-21|
+  définition âge_entre_les_deux.titulaire_de_la_carte_du_combattant égal à faux
+  définition âge_entre_les_deux.a_été_prisonnier_de_guerre égal à vrai
+  définition âge_entre_les_deux.durée_justifiée égal à vrai
+  définition âge_entre_les_deux.durée_de_captivité_et_de_services_en_mois égal à 30
+  définition âge_entre_les_deux.durée_de_captivité_en_mois égal à 5
+  définition âge_entre_les_deux.évadé égal à faux
+  définition âge_entre_les_deux.rapatrié_pour_maladie égal à vrai
+  définition âge_entre_les_deux.âge_à_la_liquidation égal à 61
+  assertion âge_entre_les_deux.seuil = SeuilÀQualifier
+  assertion âge_entre_les_deux.réduction_écartée = Absent
+  # Cas d'essai synthétique : même situation à cinquante-neuf ans : aucune lecture n'écarte la réduction.
+  définition âge_sous_soixante.date_d_application égal à |1985-12-21|
+  définition âge_sous_soixante.titulaire_de_la_carte_du_combattant égal à faux
+  définition âge_sous_soixante.a_été_prisonnier_de_guerre égal à vrai
+  définition âge_sous_soixante.durée_justifiée égal à vrai
+  définition âge_sous_soixante.durée_de_captivité_et_de_services_en_mois égal à 30
+  définition âge_sous_soixante.durée_de_captivité_en_mois égal à 5
+  définition âge_sous_soixante.évadé égal à faux
+  définition âge_sous_soixante.rapatrié_pour_maladie égal à vrai
+  définition âge_sous_soixante.âge_à_la_liquidation égal à 59
+  assertion âge_sous_soixante.seuil = SeuilÀQualifier
+  assertion âge_sous_soixante.réduction_écartée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestRéductionAncienCombattantRapatriéDuréeCourte:
+  à_soixante champ d'application RéductionAncienCombattantRégimeLocal
+  sous_soixante champ d'application RéductionAncienCombattantRégimeLocal
+
+champ d'application TestRéductionAncienCombattantRapatriéDuréeCourte:
+  # Cas d'essai synthétique : rapatrié après trois mois de captivité, trois mois au total, soixante ans ; aucun seuil du barème n'existe, la réponse est absente.
+  définition à_soixante.date_d_application égal à |1985-12-21|
+  définition à_soixante.titulaire_de_la_carte_du_combattant égal à faux
+  définition à_soixante.a_été_prisonnier_de_guerre égal à vrai
+  définition à_soixante.durée_justifiée égal à vrai
+  définition à_soixante.durée_de_captivité_et_de_services_en_mois égal à 3
+  définition à_soixante.durée_de_captivité_en_mois égal à 3
+  définition à_soixante.évadé égal à faux
+  définition à_soixante.rapatrié_pour_maladie égal à vrai
+  définition à_soixante.âge_à_la_liquidation égal à 60
+  assertion à_soixante.seuil = SeuilÀQualifier
+  assertion à_soixante.réduction_écartée = Absent
+  # Cas d'essai synthétique : même situation à cinquante-neuf ans.
+  définition sous_soixante.date_d_application égal à |1985-12-21|
+  définition sous_soixante.titulaire_de_la_carte_du_combattant égal à faux
+  définition sous_soixante.a_été_prisonnier_de_guerre égal à vrai
+  définition sous_soixante.durée_justifiée égal à vrai
+  définition sous_soixante.durée_de_captivité_et_de_services_en_mois égal à 3
+  définition sous_soixante.durée_de_captivité_en_mois égal à 3
+  définition sous_soixante.évadé égal à faux
+  définition sous_soixante.rapatrié_pour_maladie égal à vrai
+  définition sous_soixante.âge_à_la_liquidation égal à 59
+  assertion sous_soixante.seuil = SeuilÀQualifier
+  assertion sous_soixante.réduction_écartée = Présent contenu faux
+```

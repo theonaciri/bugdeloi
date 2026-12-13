@@ -1,0 +1,79 @@
+#### Article D353-2|LEGIARTI000006736554
+
+Lorsque la pension de réversion est réduite en application du quatrième alinéa de l'article L. 353-1, la majoration prévue à l'article L. 353-5 l'est dans les mêmes proportions.
+
+Interface `RéductionMajorationRéversion@v1`. Version applicable à compter du 25 août 2004, sans date de fin connue.
+
+L'appelant fournit la pension de réversion avant et après la réduction du quatrième alinéa de l'article L. 353-1, et la majoration de l'article L. 353-5 avant réduction. La sortie est la majoration réduite dans les mêmes proportions que la pension.
+
+```catala
+déclaration champ d'application RéductionMajorationRéversion:
+  entrée date_d_application contenu date
+  entrée pension_avant_réduction contenu argent
+  entrée pension_après_réduction contenu argent
+  entrée majoration_avant_réduction contenu argent
+  résultat majoration_après_réduction contenu argent
+
+champ d'application RéductionMajorationRéversion:
+  # LEGIARTI000006736554, début de validité de la version.
+  assertion date_d_application >= |2004-08-25|
+
+  # Cohérence des entrées : CSS, article D. 353-2 et interface : la pension après réduction est comprise entre zéro et la pension avant réduction.
+  assertion 0 € <= pension_après_réduction et pension_après_réduction <= pension_avant_réduction
+
+  # TODO juridique : le texte ne fixe aucun arrondi ; Catala arrondit au centime le plus proche le produit d'un montant par un décimal.
+  # CSS, article D. 353-2, phrase unique : la majoration « l'est dans les mêmes proportions », soit majoration × pension après réduction / pension avant réduction.
+  définition majoration_après_réduction égal à
+    majoration_avant_réduction * (pension_après_réduction / pension_avant_réduction)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéductionMajorationRéversionRéduite:
+  bénéficiaire champ d'application RéductionMajorationRéversion
+
+champ d'application TestRéductionMajorationRéversionRéduite:
+  # LEGIARTI000006736554, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2004-08-25|
+  # Cas d'essai synthétique : pension réduite de 1 000 € à 800 € ; majoration de 100 € réduite dans la même proportion : 100 € × 800 / 1 000 = 80 €.
+  définition bénéficiaire.pension_avant_réduction égal à 1 000 €
+  définition bénéficiaire.pension_après_réduction égal à 800 €
+  définition bénéficiaire.majoration_avant_réduction égal à 100 €
+  assertion bénéficiaire.majoration_après_réduction = 80 €
+
+#[test]
+déclaration champ d'application TestRéductionMajorationRéversionSansRéduction:
+  bénéficiaire champ d'application RéductionMajorationRéversion
+
+champ d'application TestRéductionMajorationRéversionSansRéduction:
+  # Cas d'essai synthétique : pension inchangée ; la majoration reste inchangée.
+  définition bénéficiaire.date_d_application égal à |2004-08-25|
+  définition bénéficiaire.pension_avant_réduction égal à 1 200 €
+  définition bénéficiaire.pension_après_réduction égal à 1 200 €
+  définition bénéficiaire.majoration_avant_réduction égal à 50 €
+  assertion bénéficiaire.majoration_après_réduction = 50 €
+
+#[test]
+déclaration champ d'application TestRéductionMajorationRéversionArrondi:
+  bénéficiaire champ d'application RéductionMajorationRéversion
+
+champ d'application TestRéductionMajorationRéversionArrondi:
+  # Cas d'essai synthétique : 100,01 € × 900 / 1 000 = 90,009 €, arrondi au centime le plus proche : 90,01 €.
+  définition bénéficiaire.date_d_application égal à |2004-08-25|
+  définition bénéficiaire.pension_avant_réduction égal à 1 000 €
+  définition bénéficiaire.pension_après_réduction égal à 900 €
+  définition bénéficiaire.majoration_avant_réduction égal à 100,01 €
+  assertion bénéficiaire.majoration_après_réduction = 90,01 €
+
+#[test]
+déclaration champ d'application TestRéductionMajorationRéversionNulle:
+  bénéficiaire champ d'application RéductionMajorationRéversion
+
+champ d'application TestRéductionMajorationRéversionNulle:
+  # Cas d'essai synthétique : pension entièrement réduite ; la majoration l'est aussi.
+  définition bénéficiaire.date_d_application égal à |2004-08-25|
+  définition bénéficiaire.pension_avant_réduction égal à 1 000 €
+  définition bénéficiaire.pension_après_réduction égal à 0 €
+  définition bénéficiaire.majoration_avant_réduction égal à 100 €
+  assertion bénéficiaire.majoration_après_réduction = 0 €
+```
