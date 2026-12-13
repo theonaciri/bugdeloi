@@ -459,7 +459,9 @@ async function reviewOpenCorpusPrs(
       continue
     }
     const cleanOut = extractSections(res.out)
-    const approved = /^\s*APPROVE\b/im.test(cleanOut) && !/^\s*REQUEST_CHANGES\b/im.test(cleanOut)
+    const approved =
+      (/\bAPPROVE\b/i.test(cleanOut) && !/\bREQUEST_CHANGES\b/i.test(cleanOut)) ||
+      (/^\s*APPROVE\b/im.test(cleanOut) && !/^\s*REQUEST_CHANGES\b/im.test(cleanOut))
     if (approved) {
       const post = Bun.spawnSync([
         ghBin,
