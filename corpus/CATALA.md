@@ -178,6 +178,8 @@ premier argument calculé : `Date.depuis_année_mois_jour de ((Date.accès_anné
 `Argent.min de (montant * taux), plafond`.
 Entoure aussi un `selon` placé dans une branche d'un autre `selon`. Sans elles, les branches suivantes se rattachent au
 `selon` intérieur : « The constructor Absent has been matched twice », ou « previous cases were matching Optional ».
+Un motif ne s'imbrique pas : `-- Présent contenu Oui :` est refusé. Écris `x = Présent contenu Oui`, ou filtre
+`-- Présent contenu r :` puis `r` dans un second `selon`.
 
 **Durées** : Catala 1.3.2 ne compare pas des jours à des mois ou des années ; `d >= 3 an` échoue à
 l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates
