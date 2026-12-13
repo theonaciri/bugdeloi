@@ -164,6 +164,19 @@ describe('scripts/factory.ts', () => {
       '```',
     ].join('\n')
     expect(validateTranslateContent(valid)).toEqual([])
+    const invalidSyntax = [
+      '```catala',
+      "champ d'application Test:",
+      '  variante Foo',
+      '  entrée a contenu optionnel date',
+      '  entrée b contenu liste entier',
+      '```',
+    ].join('\n')
+    const syntaxErrs = validateTranslateContent(invalidSyntax)
+    expect(syntaxErrs.some((e) => e.includes('variante'))).toBe(true)
+    expect(syntaxErrs.some((e) => e.includes('optionnel de date'))).toBe(true)
+    expect(syntaxErrs.some((e) => e.includes('liste de entier'))).toBe(true)
+    expect(validateTranslateContent('```catala\nchamp').some((e) => e.includes('non fermé'))).toBe(true)
   })
 
   test('extrait et valide un oracle YAML avec source non-LLM obligatoire', () => {

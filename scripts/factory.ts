@@ -506,6 +506,21 @@ export function validateTranslateContent(content: string): string[] {
   if (!/#\[test\][\s\S]*?\bassertion\b/m.test(content)) {
     errs.push('Aucun test `#[test]` contenant une `assertion` exécutable.')
   }
+  const fences = content.match(/^```/gm)?.length ?? 0
+  if (fences % 2 !== 0) errs.push('Bloc de code non fermé : nombre impair de ``` .')
+  for (const rawLine of content.split('\n')) {
+    const line = rawLine.replace(/#.*/, '')
+    if (/^\s*variante\s+\S/.test(line))
+      errs.push('« variante » n’existe pas en Catala : écris « -- Nom » pour une variante d’énumération.')
+    if (/^\s*sous-classement\s+\S+\s*$/.test(line))
+      errs.push('« sous-classement » doit être suivi de « : » et d’un motif.')
+    if (/^\s*déclaration\s+énumération\s+\S+\s*\{/.test(line))
+      errs.push('Un nom d’énumération est suivi de « : », jamais de « { ».')
+    const opt = /\bcontenu\s+optionnel\s+(?!de\b)(\S+)/.exec(line)
+    if (opt?.[1]) errs.push(`« optionnel ${opt[1]} » doit s’écrire « optionnel de ${opt[1]} ».`)
+    const lst = /\bcontenu\s+liste\s+(?!de\b)(\S+)/.exec(line)
+    if (lst?.[1]) errs.push(`« liste ${lst[1]} » doit s’écrire « liste de ${lst[1]} ».`)
+  }
   return errs
 }
 
