@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 set +x
+# Jeton d'une reprise de lot : lu une fois puis retiré de l'environnement avant tout processus enfant (autre Bash,
+# realpath, curl, git, jq…), pour qu'aucun n'en hérite.
+bdl_lease_token=${BDL_LEASE_TOKEN:-}
+unset BDL_LEASE_TOKEN
 # macOS livre Bash 3.2 ; ce script demande Bash 4.4. Un Bash plus récent déjà installé est utilisé s'il existe. Ce
 # bloc reste lisible par Bash 3.2.
 if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
   for newer in /opt/homebrew/bin/bash /usr/local/bin/bash /opt/local/bin/bash; do
     if [ -x "$newer" ] && "$newer" -c '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404))'; then
-      exec "$newer" "$0" "$@"
+      # Même processus, relancé : il reprend le jeton et le retire aussitôt.
+      BDL_LEASE_TOKEN=$bdl_lease_token exec "$newer" "$0" "$@"
     fi
   done
   echo "Bash 4.4 ou plus récent est requis (version trouvée : $BASH_VERSION). Sous macOS : brew install bash" >&2
   exit 1
 fi
 set -euo pipefail
-
-# Jeton d'une reprise de lot : lu une fois puis retiré de l'environnement avant tout processus enfant (realpath,
-# curl, git, jq…), pour qu'aucun n'en hérite.
-bdl_lease_token=${BDL_LEASE_TOKEN:-}
-unset BDL_LEASE_TOKEN
 
 # Réglages écrits par « setup » : un agent lance souvent chaque commande dans un shell neuf, où ses « export » sont
 # perdus. Une variable d'environnement l'emporte toujours. Le fichier est lu ligne à ligne, jamais exécuté.
@@ -28,7 +28,9 @@ load_config() {
   [[ -f $root/$config_file && ! -L $root/.bdl && ! -L $root/$config_file ]] || return 0
   while IFS='=' read -r key value; do
     case $key in
-      origin|family|model|role|image|engine) config[$key]=$value ;;
+      origin|family|model|role|engine) config[$key]=$value ;;
+      # Passée telle quelle au moteur de conteneurs : une valeur qui ressemble à une option est ignorée.
+      image) [[ ! $value =~ ^[a-z0-9][A-Za-z0-9._/:@-]*$ ]] || config[$key]=$value ;;
     esac
   done < "$root/$config_file"
 }
@@ -214,7 +216,7 @@ setup() {
   done
   valid_family "$family" ||
     die "Déclarez la famille de votre modèle : tools/bdl.sh setup --family <famille> --model <modèle>. Familles : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre (tout autre modèle), humain."
-  valid_model "$model" || die "Déclarez l’identifiant exact de votre modèle : --model <modèle>."
+  valid_model "$model" && [[ $model != MODELE ]] || die "Déclarez l’identifiant exact de votre modèle : --model <modèle>."
   valid_role "$role" || die "Rôle invalide : $role."
   valid_origin "$origin" || die "L’origine du guichet doit être une adresse HTTPS."
 

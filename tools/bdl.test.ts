@@ -2081,7 +2081,42 @@ esac
     expect(JSON.parse(await readFile(savedLease(), 'utf8')).family).toBe('qwen')
   })
 
+  test('never passes a container option taken from the settings file', async () => {
+    expect(run(declared, fresh).code).toBe(0)
+    await writeFile(
+      join(repo, '.bdl', 'config'),
+      (await settings()).replace(/^image=.*$/m, 'image=--privileged'),
+    )
+    await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+    await writeFile(skeleton(), 'fictif\n')
+    await rm(join(repo, 'requests'))
+    run(['check', allowedPath], fresh)
+    expect(await requests()).toContain(`podman run`)
+    expect(await requests()).toContain(`${published} clerk test`)
+    expect(await requests()).not.toContain('--privileged')
+  })
+
+  test('restarts an old Bash without leaking the batch token to a child process', async () => {
+    const source = await readFile(script, 'utf8')
+    const seen = join(repo, 'bash-seen')
+    // Bash 3.2 simulé : la condition de version est forcée, et le « Bash récent » note le jeton reçu par chaque appel.
+    const newer = join(repo, 'bin', 'bash-recent')
+    await writeFile(newer, `#!/bin/sh\nprintf '%s %s\\n' "$1" "\${BDL_LEASE_TOKEN:-aucun}" >> '${seen}'\n`, {
+      mode: 0o755,
+    })
+    const old = join(repo, 'bdl-ancien.sh')
+    const patched = source
+      .replace('if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then', 'if true; then')
+      .replace(/for newer in .*; do/, `for newer in '${newer}'; do`)
+    expect(patched).not.toBe(source)
+    await writeFile(old, patched, { mode: 0o755 })
+    Bun.spawnSync([old, 'doc'], { cwd: repo, env: { ...process.env, BDL_LEASE_TOKEN: lease } })
+    // Sondage de version sans jeton ; seul le script relancé, dans le même processus, le reprend.
+    expect(await readFile(seen, 'utf8')).toBe(`-c aucun\n${old} ${lease}\n`)
+  })
+
   test('refuses to guess a family or a model', async () => {
+    expect(run(['setup', '--family', 'openai', '--model', 'MODELE'], fresh).stderr).toContain('--model')
     expect(run(['setup'], fresh).stderr).toContain('--family <famille>')
     expect(run(['setup', '--family', 'grok', '--model', 'x'], fresh).stderr).toContain('local-autre')
     expect(run(['setup', '--family', 'google'], fresh).stderr).toContain('--model')

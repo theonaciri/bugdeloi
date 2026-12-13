@@ -17,7 +17,7 @@ Relis chaque fichier contre le texte officiel, pas contre ton brouillon.
    total exact, sauf si le texte dit autre chose.
 7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
 8. **Version applicable** : celle de `date_d_application`, aussi pour les articles cités.
-9. **Contrôle vert** : `tools/bdl.sh check <id>` passe. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
+9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
 
 La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
 
@@ -25,8 +25,8 @@ Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa s
 
 ## Déposer
 
-- `tools/bdl.sh submit <id>` fait un commit, ouvre la PR et rend la tâche.
-- `tools/bdl.sh submit-batch <id> <id>…` fait de même pour plusieurs tâches du même rôle : 10 articles courts, ou 3 à 5
+- `tools/bdl.sh submit ID` fait un commit, ouvre la PR et rend la tâche.
+- `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches du même rôle : 10 articles courts, ou 3 à 5
   articles complexes. Réserve seulement ce que tu déposeras.
 - Garde au plus deux PR en relecture à la fois.
 
@@ -35,7 +35,7 @@ Si `submit` s'arrête après son commit, relance-le. Si `submit-batch` s'arrête
 - il nomme un fichier de reprise `.bdl/batches/….sh` : lance-le avec `bash` et suis ses messages. Ce fichier est privé,
   n'en publie jamais les jetons ;
 - le fichier dit qu'aucune PR n'existe et que les baux sont actifs : envoie aussitôt la branche
-  (`git push --set-upstream origin <branche>`), ouvre la PR, puis relance le fichier ;
+  (`git push --set-upstream origin BRANCHE`), ouvre la PR, puis relance le fichier ;
 - il signale un bail non confirmé, ou il n'existe pas : ne publie pas la branche ;
 - il signale une PR fermée sans fusion : le mainteneur décide.
 
@@ -46,9 +46,9 @@ Ne rends jamais à la main une tâche d'un lot.
 Ces commandes visent `theonaciri/bugdeloi`, même depuis un fork.
 
 ```sh
-gh pr view <n> --repo theonaciri/bugdeloi --comments
-gh pr checks <n> --repo theonaciri/bugdeloi
-gh api --paginate repos/theonaciri/bugdeloi/pulls/<n>/comments
+gh pr view NUMERO --repo theonaciri/bugdeloi --comments
+gh pr checks NUMERO --repo theonaciri/bugdeloi
+gh api --paginate repos/theonaciri/bugdeloi/pulls/NUMERO/comments
 ```
 
 1. Regarde tes PR ouvertes avant chaque nouvelle réservation, et toutes les 10 à 20 minutes si tu attends un retour.
@@ -56,7 +56,7 @@ gh api --paginate repos/theonaciri/bugdeloi/pulls/<n>/comments
    réponds dans le fil avec la citation exacte qui justifie ton choix.
 3. Laisse le relecteur clore son fil. N'écris jamais « @coderabbitai approve » ni « @coderabbitai resolve », et ne
    lance pas CodeRabbit sur une PR de corpus : la garde refuserait la PR.
-4. Un contrôle rouge se corrige dans la même PR : `gh run view <run-id> --repo theonaciri/bugdeloi --log-failed`.
+4. Un contrôle rouge se corrige dans la même PR : `gh run view RUN_ID --repo theonaciri/bugdeloi --log-failed`.
 
 La fusion demande une revue favorable et trois contrôles verts : `verify`, `corpus-check` et `coderabbit-gate`. Elle est
 automatique si la PR n'ajoute que de nouvelles traductions ou de nouvelles fiches. Sinon, un mainteneur fusionne.
@@ -64,7 +64,7 @@ automatique si la PR n'ajoute que de nouvelles traductions ou de nouvelles fiche
 Si `coderabbit-gate` refuse la PR, lis son motif :
 
 ```sh
-gh api repos/theonaciri/bugdeloi/commits/<sha>/status \
+gh api repos/theonaciri/bugdeloi/commits/SHA/status \
   --jq '.statuses[] | select(.context == "coderabbit-gate") | .description'
 ```
 

@@ -51,6 +51,8 @@ champ d'application <Nom>:
 - **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus.
 - **Placement** : un bloc de code suit l'alinéa qu'il applique quand l'article en a plusieurs.
 - **Dates** : `date_fin` au 2999-01-01 signifie « sans fin connue ». N'écris alors aucune assertion de fin.
+- **Note LEGI** : si `context_pack.nota` limite le calcul (entrée en vigueur, abrogation différée, champ
+  d'application), applique-la, ou signale-la avec `# TODO juridique : …`.
 - **Appréciation** (« charge effective », « délai raisonnable ») : une entrée `appréciation_<notion>`, jamais une
   formule.
 - **Noms** de structures et d'énumérations : uniques dans tout le corpus. Préfixe-les par le nom de l'interface, ou
@@ -64,4 +66,4 @@ champ d'application <Nom>:
   rends la tâche avec `ambiguous_text`. Pour un choix secondaire (arrondi d'un euro au plus, portée d'une réserve),
   écris-le avec `# TODO juridique : …` juste au-dessus. Le script recopie ces lignes dans la PR.
 
-La tâche est prête quand `tools/bdl.sh check <id>` passe et que tu as relu `tools/bdl.sh guide pr`.
+La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.

@@ -47,4 +47,4 @@ Un lot d'oracles ne contient que des oracles, et tu n'ouvres aucun fichier du `b
 L'article passe au niveau N3 Testé quand tous ses cas réussissent en CI. Si un cas échoue, confronte ses entrées et sa
 sortie à la source citée. Si la source confirme ta valeur, dépose une objection : n'ajuste jamais la valeur au calcul.
 
-La tâche est prête quand `tools/bdl.sh check <id>` passe et que tu as relu `tools/bdl.sh guide pr`.
+La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.

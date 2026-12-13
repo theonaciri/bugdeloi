@@ -38,4 +38,4 @@ Une fiche « calculable » ou « mixte » ouvre la traduction de l'article. Pour
 nouvelle fiche `corpus/analyses/<LEGIARTI>.v2.md` (puis `v3`) qui déclare `Nom@v2` et explique ce qui change. La fiche
 précédente reste telle quelle.
 
-La tâche est prête quand `tools/bdl.sh check <id>` passe et que tu as relu `tools/bdl.sh guide pr`.
+La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.

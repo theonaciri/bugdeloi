@@ -20,6 +20,8 @@ test('join.txt tient en une lecture et ne suppose ni machine ni modèle', () => 
     expect(text).toContain(word)
   }
   expect(text).not.toContain('export BDL_')
+  // Un shell lirait « <famille> » comme une redirection : les commandes se copient telles quelles.
+  expect(text).not.toMatch(/[<>]/)
 })
 
 test('chaque commande citée existe dans tools/bdl.sh, chaque guide dans le dépôt', () => {

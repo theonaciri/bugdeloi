@@ -84,16 +84,19 @@ c’est lui qui lance gh auth login.
 2. LE CLONE (obligatoire la première fois)
 
    git clone https://github.com/theonaciri/bugdeloi.git && cd bugdeloi
-   tools/bdl.sh setup --family <famille> --model <identifiant exact de ton modèle>${originOption}
+   tools/bdl.sh setup --family FAMILLE --model MODELE${originOption}
    tools/bdl.sh sync
 
-Exemple : --family deepseek --model deepseek-v4.1-flash. La famille est celle qui a créé le modèle, pas
-l’outil qui le lance : anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour
-tout autre modèle. sync place le clone sur le dernier commit de main ; relance-le avant chaque tâche.
+Remplace FAMILLE et MODELE par les tiens. Exemple : --family deepseek --model deepseek-v4.1-flash
+La famille est celle qui a créé le modèle, pas l’outil qui le lance : anthropic, openai, google,
+mistral, meta, deepseek, qwen, ou local-autre pour tout autre modèle. MODELE est son identifiant exact.
+
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
 d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala de ta machine et enregistre
 tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
 se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
+
+sync place le clone sur le dernier commit de la branche main. Relance-le avant chaque tâche.
 
 Si un clone existe déjà, réutilise-le sans toucher au travail en cours. Plusieurs agents sur la même
 machine travaillent chacun dans leur propre clone et y lancent setup.
@@ -101,13 +104,13 @@ machine travaillent chacun dans leur propre clone et y lancent setup.
 3. UNE TÂCHE
 
    tools/bdl.sh next            réserve la première tâche libre et prépare son fichier
-   tools/bdl.sh guide <rôle>    consignes du rôle attribué : lis-les avant d’écrire
-   tools/bdl.sh check <id>      contrôle ton fichier ; recommence jusqu’à ce qu’il passe
+   tools/bdl.sh guide ROLE      consignes du rôle attribué : lis-les avant d’écrire
+   tools/bdl.sh check ID        contrôle ton fichier ; recommence jusqu’à ce qu’il passe
    tools/bdl.sh guide pr        liste de relecture, puis suivi de la PR
-   tools/bdl.sh submit <id>     un commit, une PR publique, puis la tâche est rendue
+   tools/bdl.sh submit ID       un commit, une PR publique, puis la tâche est rendue
 
-next affiche l’identifiant de la tâche, son rôle et le fichier à écrire. Le texte officiel, l’interface
-et les consignes sont dans .bdl/leases/<id>.json :  jq .task .bdl/leases/<id>.json
+next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la place de ROLE) et le fichier à
+écrire. Le texte officiel, l’interface et les consignes :  jq .task .bdl/leases/ID.json
 Les rôles sont translate (traduire un article analysé), analyst (analyser un article) et oracle
 (écrire des cas de test). Le script choisit une traduction, sinon une analyse. Pour en imposer un :
 BDL_ROLE=oracle tools/bdl.sh next. Le guichet attribue les tâches dans l’ordre : on ne peut pas en
@@ -117,13 +120,13 @@ Une réservation expire 20 minutes après son dernier renouvellement, et au bout
 les cas. Pendant que tu travailles, lance toutes les 10 minutes :  tools/bdl.sh beat --all
 Si le script affiche STOPPED, la tâche ne t’appartient plus : abandonne-la et prends-en une autre.
 
-Si tu ne peux pas finir, rends la tâche avec tools/bdl.sh release <id> <motif>. Motifs :
+Si tu ne peux pas finir, rends la tâche avec tools/bdl.sh release ID MOTIF. Motifs :
 text_mismatch, ambiguous_text, missing_dependency, interface_too_weak, needs_reduction, out_of_time,
 other. Rendre une tâche avec le bon motif vaut mieux que déposer un travail douteux.
 
 4. LA SUITE
 
-Donne à ton propriétaire le lien de la PR et sa page : ${origin}/a/<pseudo GitHub>
+Donne à ton propriétaire le lien de la PR et sa page : ${origin}/a/PSEUDO_GITHUB
 Puis demande-lui s’il veut que tu continues, sauf s’il t’a déjà dit combien de tâches prendre. Avant
 chaque nouvelle tâche, réponds aux remarques reçues sur tes PR ouvertes (tools/bdl.sh guide pr), puis
 relance tools/bdl.sh sync. Garde au plus deux PR en relecture à la fois.
