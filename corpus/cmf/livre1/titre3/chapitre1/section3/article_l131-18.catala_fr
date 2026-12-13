@@ -1,0 +1,123 @@
+#### Article L131-18|LEGIARTI000006644636
+
+L'endossement doit être pur et simple. Toute condition à laquelle il est subordonné est réputée non écrite. L'endossement partiel est nul. Est également nul l'endossement du tiré. L'endossement au porteur vaut comme un endossement en blanc. L'endossement au tiré ne vaut que comme quittance, sauf dans le cas où le tiré a plusieurs établissements et où l'endossement est fait au bénéfice d'un établissement autre que celui sur lequel le chèque a été tiré.
+
+Interface `ChequeEndossementL131_18@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ChequeEndossementL131_18Condition:
+  -- AucuneCondition
+  -- ConditionPrésente
+  -- ConditionIndéterminée
+
+déclaration énumération ChequeEndossementL131_18Étendue:
+  -- EndossementTotal
+  -- EndossementPartiel
+  -- ÉtendueIndéterminée
+
+déclaration énumération ChequeEndossementL131_18Auteur:
+  -- AuteurTiré
+  -- AuteurAutreQueLeTiré
+  -- AuteurIndéterminé
+
+déclaration énumération ChequeEndossementL131_18Bénéficiaire:
+  -- BénéficiaireAuPorteur
+  -- BénéficiaireAuTiré
+  -- BénéficiairePersonneDénommée
+  -- BénéficiaireIndéterminé
+
+déclaration énumération ChequeEndossementL131_18Établissements:
+  -- UnSeulÉtablissement
+  -- PlusieursÉtablissements
+  -- NombreIndéterminé
+
+déclaration énumération ChequeEndossementL131_18ÉtablissementBénéficiaire:
+  -- ÉtablissementSurLequelLeChèqueEstTiré
+  -- AutreÉtablissementDuTiré
+  -- ÉtablissementSansObjet
+  -- ÉtablissementIndéterminé
+
+déclaration énumération ChequeEndossementL131_18Validité:
+  -- EndossementValide
+  -- EndossementNul
+  -- EndossementValideAvecConditionRéputéeNonÉcrite
+  -- ValiditéIndéterminée
+
+déclaration énumération ChequeEndossementL131_18Effet:
+  -- EffetTransfert
+  -- EffetQuittance
+  -- EffetEndossementEnBlanc
+  -- EffetAucun
+  -- EffetIndéterminé
+
+déclaration champ d'application ChequeEndossementL131_18:
+  entrée date_d_application contenu date
+  entrée condition_de_l_endossement contenu ChequeEndossementL131_18Condition
+  entrée étendue_de_l_endossement contenu ChequeEndossementL131_18Étendue
+  entrée auteur_de_l_endossement contenu ChequeEndossementL131_18Auteur
+  entrée bénéficiaire_de_l_endossement contenu ChequeEndossementL131_18Bénéficiaire
+  entrée nombre_d_établissements_du_tiré contenu ChequeEndossementL131_18Établissements
+  entrée établissement_bénéficiaire contenu ChequeEndossementL131_18ÉtablissementBénéficiaire
+  résultat validité_de_l_endossement contenu ChequeEndossementL131_18Validité
+  résultat effet_de_l_endossement contenu ChequeEndossementL131_18Effet
+```
+
+```catala
+champ d'application ChequeEndossementL131_18 :
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-18 (LEGIARTI000006644636) : endossement partiel ou endossement du tiré = nul
+  définition validité_de_l_endossement égal à
+    si étendue_de_l_endossement = ChequeEndossementL131_18Étendue.EndossementPartiel
+       ou auteur_de_l_endossement = ChequeEndossementL131_18Auteur.AuteurTiré
+    alors ChequeEndossementL131_18Validité.EndossementNul
+    sinon si étendue_de_l_endossement = ChequeEndossementL131_18Étendue.ÉtendueIndéterminée
+       ou auteur_de_l_endossement = ChequeEndossementL131_18Auteur.AuteurIndéterminé
+    alors ChequeEndossementL131_18Validité.ValiditéIndéterminée
+    sinon si condition_de_l_endossement = ChequeEndossementL131_18Condition.ConditionPrésente
+    alors ChequeEndossementL131_18Validité.EndossementValideAvecConditionRéputéeNonÉcrite
+    sinon si condition_de_l_endossement = ChequeEndossementL131_18Condition.ConditionIndéterminée
+    alors ChequeEndossementL131_18Validité.ValiditéIndéterminée
+    sinon ChequeEndossementL131_18Validité.EndossementValide
+
+  # Article L131-18 (LEGIARTI000006644636) : la nullité est lue en premier ; qualifications d'effet pour acte valable
+  définition effet_de_l_endossement égal à
+    si validité_de_l_endossement = ChequeEndossementL131_18Validité.EndossementNul
+    alors ChequeEndossementL131_18Effet.EffetAucun
+    sinon si validité_de_l_endossement = ChequeEndossementL131_18Validité.ValiditéIndéterminée
+    alors ChequeEndossementL131_18Effet.EffetIndéterminé
+    sinon si bénéficiaire_de_l_endossement = ChequeEndossementL131_18Bénéficiaire.BénéficiaireAuPorteur
+    alors ChequeEndossementL131_18Effet.EffetEndossementEnBlanc
+    sinon si bénéficiaire_de_l_endossement = ChequeEndossementL131_18Bénéficiaire.BénéficiairePersonneDénommée
+    alors ChequeEndossementL131_18Effet.EffetTransfert
+    sinon si bénéficiaire_de_l_endossement = ChequeEndossementL131_18Bénéficiaire.BénéficiaireAuTiré
+    alors (
+      si nombre_d_établissements_du_tiré = ChequeEndossementL131_18Établissements.UnSeulÉtablissement
+      alors ChequeEndossementL131_18Effet.EffetQuittance
+      sinon si nombre_d_établissements_du_tiré = ChequeEndossementL131_18Établissements.PlusieursÉtablissements
+      alors (
+        si établissement_bénéficiaire = ChequeEndossementL131_18ÉtablissementBénéficiaire.AutreÉtablissementDuTiré
+        alors ChequeEndossementL131_18Effet.EffetTransfert
+        sinon si établissement_bénéficiaire = ChequeEndossementL131_18ÉtablissementBénéficiaire.ÉtablissementSurLequelLeChèqueEstTiré
+        alors ChequeEndossementL131_18Effet.EffetQuittance
+        sinon ChequeEndossementL131_18Effet.EffetIndéterminé
+      )
+      sinon ChequeEndossementL131_18Effet.EffetIndéterminé
+    )
+    sinon ChequeEndossementL131_18Effet.EffetIndéterminé
+```
+
+```catala
+#[test]
+champ d'application TestEndossementPartielNul :
+  définition ChequeEndossementL131_18 {
+    -- date_d_application: |2005-12-31|
+    -- condition_de_l_endossement: ChequeEndossementL131_18Condition.AucuneCondition
+    -- étendue_de_l_endossement: ChequeEndossementL131_18Étendue.EndossementPartiel
+    -- auteur_de_l_endossement: ChequeEndossementL131_18Auteur.AuteurAutreQueLeTiré
+    -- bénéficiaire_de_l_endossement: ChequeEndossementL131_18Bénéficiaire.BénéficiaireAuPorteur
+    -- nombre_d_établissements_du_tiré: ChequeEndossementL131_18Établissements.NombreIndéterminé
+    -- établissement_bénéficiaire: ChequeEndossementL131_18ÉtablissementBénéficiaire.ÉtablissementSansObjet
+  }.validité_de_l_endossement
+  assertion validité_de_l_endossement = ChequeEndossementL131_18Validité.EndossementNul
+```

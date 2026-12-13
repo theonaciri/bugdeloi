@@ -1,0 +1,92 @@
+#### Article L131-14|LEGIARTI000006644564
+
+Tout chèque pour lequel la provision correspondante existe à la disposition du tireur doit être certifié par le tiré si le tireur ou le porteur le demande, sauf la faculté pour le tiré de remplacer ce chèque par un chèque émis dans les conditions prévues au troisième alinéa de l'article L. 131-7. La provision du chèque certifié reste, sous la responsabilité du tiré, bloquée au profit du porteur jusqu'au terme du délai de présentation fixé par l'article L. 131-32.
+
+Interface `ChequeCertificationL131_14@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ChequeCertificationL131_14Provision:
+  -- ProvisionDisponible
+  -- ProvisionAbsente
+  -- ProvisionIndéterminée
+
+déclaration énumération ChequeCertificationL131_14Demande:
+  -- DemandeDuTireur
+  -- DemandeDuPorteur
+  -- DemandeDuTireurEtDuPorteur
+  -- AucuneDemande
+  -- DemandeIndéterminée
+
+déclaration énumération ChequeCertificationL131_14Remplacement:
+  -- RemplacementEffectué
+  -- AucunRemplacement
+  -- RemplacementIndéterminé
+
+déclaration énumération ChequeCertificationL131_14Certification:
+  -- CertificationObligatoire
+  -- CertificationÉcartée
+  -- CertificationHorsChamp
+  -- CertificationIndéterminée
+
+déclaration énumération ChequeCertificationL131_14CertificationConstatée:
+  -- ChequeCertifié
+  -- ChequeNonCertifié
+  -- CertificationConstatéeIndéterminée
+
+déclaration énumération ChequeCertificationL131_14Blocage:
+  -- ProvisionBloquée
+  -- ProvisionLibérée
+  -- BlocageSansObjet
+  -- BlocageÀQualifier
+  -- BlocageIndéterminé
+
+déclaration champ d'application ChequeCertificationL131_14:
+  entrée date_d_application contenu date
+  entrée provision contenu ChequeCertificationL131_14Provision
+  entrée demande_de_certification contenu ChequeCertificationL131_14Demande
+  entrée remplacement_du_chèque contenu ChequeCertificationL131_14Remplacement
+  entrée appréciation_conditions_l131_7_al_3_remplies contenu booléen
+  entrée date_d_observation contenu date
+  entrée date_de_fin_du_délai_de_présentation contenu date
+  entrée appréciation_terme_du_délai_inclus contenu optionnel de booléen
+  entrée certification_constatée contenu ChequeCertificationL131_14CertificationConstatée
+  résultat obligation_de_certifier contenu ChequeCertificationL131_14Certification
+  résultat blocage_de_la_provision contenu ChequeCertificationL131_14Blocage
+
+champ d'application ChequeCertificationL131_14:
+
+  # LEGIARTI000006644564
+  assertion date_d_application >= |2005-12-31|
+
+  définition obligation_de_certifier égal à
+    si provision = ProvisionAbsente ou demande_de_certification = AucuneDemande alors CertificationHorsChamp
+    sinon si provision = ProvisionIndéterminée ou demande_de_certification = DemandeIndéterminée ou remplacement_du_chèque = RemplacementIndéterminé alors CertificationIndéterminée
+    sinon si remplacement_du_chèque = RemplacementEffectué et appréciation_conditions_l131_7_al_3_remplies alors CertificationÉcartée
+    sinon CertificationObligatoire
+
+  définition blocage_de_la_provision égal à
+    si certification_constatée = ChequeNonCertifié alors BlocageSansObjet
+    sinon si certification_constatée = CertificationConstatéeIndéterminée alors BlocageIndéterminé
+    sinon si date_d_observation < date_de_fin_du_délai_de_présentation alors ProvisionBloquée
+    sinon si date_d_observation > date_de_fin_du_délai_de_présentation alors ProvisionLibérée
+    sinon selon appréciation_terme_du_délai_inclus sous forme
+      -- Présent contenu inclus : si inclus alors ProvisionBloquée sinon ProvisionLibérée
+      -- Absent : BlocageÀQualifier
+
+#[test]
+# LEGIARTI000006644564
+champ d'application TestCertificationEtBlocage:
+  soit r égal à ChequeCertificationL131_14 {
+    -- date_d_application: |2005-12-31|
+    -- provision: ProvisionDisponible
+    -- demande_de_certification: DemandeDuTireur
+    -- remplacement_du_chèque: AucunRemplacement
+    -- appréciation_conditions_l131_7_al_3_remplies: faux
+    -- date_d_observation: |2026-12-13|
+    -- date_de_fin_du_délai_de_présentation: |2026-12-20|
+    -- appréciation_terme_du_délai_inclus: Absent
+    -- certification_constatée: ChequeCertifié
+  }
+  assertion r.obligation_de_certifier = CertificationObligatoire
+  assertion r.blocage_de_la_provision = ProvisionBloquée
+```

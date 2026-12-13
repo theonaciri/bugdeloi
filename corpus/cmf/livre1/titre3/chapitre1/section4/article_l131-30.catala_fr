@@ -1,0 +1,79 @@
+#### Article L131-30|LEGIARTI000006644856
+
+Le donneur d'aval est tenu de la même manière que celui dont il s'est porté garant. Son engagement est valable, alors même que l'obligation qu'il a garantie serait nulle pour toute cause autre qu'un vice de forme. Quand il paie le chèque, le donneur d'aval acquiert les droits résultant du chèque contre le garanti et contre ceux qui sont tenus envers ce dernier en vertu du chèque.
+
+Interface `EffetsDeLAvalL131_30@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL131_30CauseDeNullité:
+  -- CmfL131_30AucuneNullité
+  -- CmfL131_30ViceDeForme
+  -- CmfL131_30AutreCause
+
+déclaration énumération CmfL131_30MontantDû:
+  -- CmfL131_30MontantDuGaranti contenu argent
+  -- CmfL131_30MontantInconnu
+  -- CmfL131_30SansEngagementValable
+
+déclaration énumération CmfL131_30DroitsAcquis:
+  -- CmfL131_30ContreLeGarantiEtLesTenusEnversLui contenu liste de entier
+  -- CmfL131_30DroitsNonÉtablis
+  -- CmfL131_30AucunPaiement
+
+déclaration champ d'application EffetsDeLAvalL131_30:
+  entrée date_d_application contenu date
+  entrée cause_de_la_nullité_de_l_obligation_garantie contenu CmfL131_30CauseDeNullité
+  entrée identifiant_du_garanti contenu entier
+  entrée montant_dû_par_le_garanti contenu optionnel de argent
+  entrée tenus_envers_le_garanti contenu liste de entier
+  entrée donneur_d_aval_a_payé_le_chèque contenu booléen
+  résultat engagement_du_donneur_d_aval_valable contenu booléen
+  résultat montant_dû_par_le_donneur_d_aval contenu CmfL131_30MontantDû
+  résultat droits_acquis_par_le_paiement contenu CmfL131_30DroitsAcquis
+
+champ d'application EffetsDeLAvalL131_30:
+  # LEGIARTI000006644856
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006644856
+  définition engagement_du_donneur_d_aval_valable égal à
+    selon cause_de_la_nullité_de_l_obligation_garantie sous forme
+      -- CmfL131_30ViceDeForme : faux
+      -- CmfL131_30AucuneNullité : vrai
+      -- CmfL131_30AutreCause : vrai
+
+  # LEGIARTI000006644856
+  définition montant_dû_par_le_donneur_d_aval égal à
+    si non engagement_du_donneur_d_aval_valable alors
+      CmfL131_30SansEngagementValable
+    sinon selon montant_dû_par_le_garanti sous forme
+      -- Absent : CmfL131_30MontantInconnu
+      -- Présent m : CmfL131_30MontantDuGaranti m
+
+  # LEGIARTI000006644856
+  définition droits_acquis_par_le_paiement égal à
+    si non donneur_d_aval_a_payé_le_chèque alors
+      CmfL131_30AucunPaiement
+    sinon si non engagement_du_donneur_d_aval_valable alors
+      CmfL131_30DroitsNonÉtablis
+    sinon
+      CmfL131_30ContreLeGarantiEtLesTenusEnversLui
+        (identifiant_du_garanti :: tenus_envers_le_garanti)
+
+#[test]
+champ d'application TestDonneurAvalVicedeForme:
+  définition date_d_application égal à |2006-01-01|
+  définition cause_de_la_nullité_de_l_obligation_garantie égal à CmfL131_30ViceDeForme
+  définition identifiant_du_garanti égal à 1
+  définition montant_dû_par_le_garanti égal à Absent
+  définition tenus_envers_le_garanti égal à []
+  définition donneur_d_aval_a_payé_le_chèque égal à vrai
+  assertion non engagement_du_donneur_d_aval_valable
+```
+
+Points à vérifier avant intégration :
+
+- **Fiche tronquée** : la fiche N1 s'arrête à « S'il a payé alo… ». J'ai suivi les règles visibles (paiement non effectué, engagement nul pour vice de forme, liste acquise `identifiant_du_garanti :: tenus_envers_le_garanti`). La suite de la fiche doit être contrôlée.
+- **Question juridique ouverte** : la fiche signale un « TODO juridique ». La lecture a contrario retenue (vice de forme = seule nullité non couverte) n'est pas tranchée par le texte, qui ne dit pas si le vice de forme rend l'engagement nul ou seulement inopposable.
+- **Constante** : la date `|2005-12-31|` est écrite en littéral dans l'assertion, avec son commentaire de citation. Je n'ai pas déclaré de variable interne, pour ne pas modifier l'interface figée.
+- **Non compilé** : je n'ai lancé aucun outil. La syntaxe (`selon … sous forme`, `Absent`/`Présent`, format du bloc `#[test]`) doit être validée avec le compilateur Catala 1.3.2 avant livraison.

@@ -1,0 +1,77 @@
+#### Article L131-22|LEGIARTI000006644686
+
+Le détenteur d'un chèque endossable est considéré comme porteur légitime s'il justifie de son droit par une suite ininterrompue d'endossements, même si le dernier endossement est en blanc. Les endossements biffés sont, à cet égard, réputés non écrits. Quand un endossement en blanc est suivi d'un autre endossement, le signataire de celui-ci est réputé avoir acquis le chèque par l'endossement en blanc.
+
+Interface `PorteurLégitimeChèqueL131_22@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration structure CmfL131_22Endossement:
+  donnée signataire contenu entier
+  donnée bénéficiaire contenu optionnel de entier
+  donnée est_biffé contenu booléen
+
+déclaration énumération CmfL131_22Qualification:
+  -- CmfL131_22PorteurLégitime
+  -- CmfL131_22ChaîneInterrompue
+  -- CmfL131_22DétenteurNonBénéficiaire
+  -- CmfL131_22TitreNonEndossable
+
+déclaration champ d'application PorteurLégitimeChèqueL131_22:
+  entrée date_d_application contenu date
+  entrée chèque_endossable contenu booléen
+  entrée titulaire_initial_du_droit contenu entier
+  entrée détenteur_actuel contenu entier
+  entrée endossements contenu liste de CmfL131_22Endossement
+  résultat rangs_des_endossements_réputés_non_écrits contenu liste de entier
+  résultat rangs_des_acquisitions_par_endossement_en_blanc contenu liste de entier
+  résultat qualification_du_porteur contenu CmfL131_22Qualification
+
+champ d'application PorteurLégitimeChèqueL131_22:
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-22 (LEGIARTI000006644686) : version applicable à compter du 2005-12-31.
+  définition date_de_début_de_version égal à |2005-12-31|
+
+  # Article L131-22, alinéa 2 : les endossements biffés sont réputés non écrits.
+  définition rangs_des_endossements_réputés_non_écrits
+    égal à rangs (1-based) des endossements dont est_biffé est vrai
+
+  # Article L131-22, alinéa 3 : le signataire de l'endossement suivant un endossement en blanc effectif est réputé avoir acquis par ce blanc.
+  définition rangs_des_acquisitions_par_endossement_en_blanc
+    égal à rangs (1-based) i des endossements effectifs tels que
+      l'endossement effectif précédent existe et n'a pas de bénéficiaire
+
+  # Article L131-22, alinéa 1 : qualification du porteur (titre non endossable, chaîne interrompue, détenteur non bénéficiaire, porteur légitime).
+  définition qualification_du_porteur
+    égal à si non chèque_endossable
+      alors CmfL131_22TitreNonEndossable
+    sinon si chaîne non ininterrompue depuis titulaire_initial_du_droit
+      alors CmfL131_22ChaîneInterrompue
+    sinon si dernier endossement effectif est en blanc
+      alors CmfL131_22PorteurLégitime
+    sinon si détenteur_actuel = bénéficiaire du dernier endossement effectif
+      alors CmfL131_22PorteurLégitime
+    sinon CmfL131_22DétenteurNonBénéficiaire
+
+#[test]
+champ d'application TestPorteurLégitimeChèqueL131_22:
+  # Article L131-22 : chaîne 1 -> 2 -> 3, détenteur 3, endossement 2 biffé ignoré.
+  définition résultat égal à PorteurLégitimeChèqueL131_22 {
+    -- date_d_application : |2006-01-01|
+    -- chèque_endossable : vrai
+    -- titulaire_initial_du_droit : 1
+    -- détenteur_actuel : 3
+    -- endossements : [
+         CmfL131_22Endossement { -- signataire : 1 -- bénéficiaire : 2 -- est_biffé : faux };
+         CmfL131_22Endossement { -- signataire : 2 -- bénéficiaire : 9 -- est_biffé : vrai };
+         CmfL131_22Endossement { -- signataire : 2 -- bénéficiaire : 3 -- est_biffé : faux }
+       ]
+  }
+  assertion résultat.qualification_du_porteur = CmfL131_22PorteurLégitime
+```
+
+Points à vérifier avant compilation avec Catala 1.3.2 :
+
+- Ce fichier n'a pas été compilé (aucun outil autorisé). La syntaxe des opérations sur listes (filtres, rangs, appel de champ d'application dans le test) est une écriture indicative à remplacer par les constructions exactes de `catala_fr`.
+- La fiche N1 est tronquée (« Elle rétablit aussi la continuité » sans fin de phrase). Le texte officiel ne dit pas cela explicitement ; la continuité rétablie découle de l'alinéa 3 et reste à valider.
+- Choix d'interprétation à confirmer : « précède » est lu comme l'endossement effectif immédiatement précédent (biffés écartés), et un endossement en blanc effectif en dernier rend le porteur légitime sans contrôle d'identité.

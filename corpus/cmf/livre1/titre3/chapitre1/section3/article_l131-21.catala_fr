@@ -1,0 +1,116 @@
+#### Article L131-21|LEGIARTI000006644674
+
+L'endosseur est, sauf clause contraire, garant du paiement. Il peut interdire un nouvel endossement ; dans ce cas, il n'est pas tenu à la garantie envers les personnes auxquelles le chèque est ultérieurement endossé.
+
+Interface `ChequeGarantieDeLEndosseurL131_21@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Clause:
+  -- ClauseContrairePrésente
+  -- AucuneClauseContraire
+  -- ClauseContraireIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Interdiction:
+  -- InterdictionFormulée
+  -- AucuneInterdiction
+  -- InterdictionIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Origine:
+  -- DétentionParEndossement
+  -- DétentionSansEndossement
+  -- OrigineIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21OrdreDesActes:
+  -- EndossementAvantLInterdiction
+  -- EndossementAprèsLInterdiction
+  -- OrdreIndéterminé
+  -- OrdreSansObjet
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Garantie:
+  -- GarantieDue
+  -- GarantieÉcartéeParClause
+  -- GarantieIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur:
+  -- GarantieEnversPorteurDue
+  -- GarantieEnversPorteurÉcartée
+  -- GarantieEnversPorteurSansObjet
+  -- GarantieEnversPorteurIndéterminée
+
+déclaration champ d'application ChequeGarantieDeLEndosseurL131_21:
+  entrée date_d_application contenu date
+  entrée clause_contraire_de_non_garantie contenu ChequeGarantieDeLEndosseurL131_21Clause
+  entrée interdiction_de_nouvel_endossement contenu ChequeGarantieDeLEndosseurL131_21Interdiction
+  entrée date_de_l_interdiction contenu optionnel de date
+  entrée origine_de_la_détention contenu ChequeGarantieDeLEndosseurL131_21Origine
+  entrée date_de_l_endossement_au_porteur contenu optionnel de date
+  entrée ordre_des_actes contenu ChequeGarantieDeLEndosseurL131_21OrdreDesActes
+  résultat garantie_du_paiement_par_l_endosseur contenu ChequeGarantieDeLEndosseurL131_21Garantie
+  résultat garantie_envers_le_porteur_actuel contenu ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur
+```
+
+```catala
+# LEGIARTI000006644674
+champ d'application ChequeGarantieDeLEndosseurL131_21:
+  assertion date_d_application >= |2005-12-31|
+
+  définition garantie_du_paiement_par_l_endosseur égal à
+    si clause_contraire_de_non_garantie = ChequeGarantieDeLEndosseurL131_21Clause.ClauseContrairePrésente
+    alors ChequeGarantieDeLEndosseurL131_21Garantie.GarantieÉcartéeParClause
+    sinon si clause_contraire_de_non_garantie = ChequeGarantieDeLEndosseurL131_21Clause.ClauseContraireIndéterminée
+    alors ChequeGarantieDeLEndosseurL131_21Garantie.GarantieIndéterminée
+    sinon ChequeGarantieDeLEndosseurL131_21Garantie.GarantieDue
+
+  définition garantie_envers_le_porteur_actuel égal à
+    si clause_contraire_de_non_garantie = ChequeGarantieDeLEndosseurL131_21Clause.ClauseContrairePrésente
+    alors ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurSansObjet
+    sinon si clause_contraire_de_non_garantie = ChequeGarantieDeLEndosseurL131_21Clause.ClauseContraireIndéterminée
+    alors ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurIndéterminée
+    sinon si interdiction_de_nouvel_endossement = ChequeGarantieDeLEndosseurL131_21Interdiction.AucuneInterdiction
+    alors ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurDue
+    sinon si interdiction_de_nouvel_endossement = ChequeGarantieDeLEndosseurL131_21Interdiction.InterdictionIndéterminée
+    alors ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurIndéterminée
+    sinon si origine_de_la_détention = ChequeGarantieDeLEndosseurL131_21Origine.DétentionSansEndossement
+    alors ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurDue
+    sinon si origine_de_la_détention = ChequeGarantieDeLEndosseurL131_21Origine.OrigineIndéterminée
+    alors ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurIndéterminée
+    sinon selon date_de_l_interdiction sachant di :
+      cas Absent :
+        ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurIndéterminée
+      cas Présent :
+        selon date_de_l_endossement_au_porteur sachant de_endos :
+          cas Absent :
+            selon ordre_des_actes :
+              cas ChequeGarantieDeLEndosseurL131_21OrdreDesActes.EndossementAvantLInterdiction :
+                ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurDue
+              cas ChequeGarantieDeLEndosseurL131_21OrdreDesActes.EndossementAprèsLInterdiction :
+                ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurÉcartée
+              cas _ :
+                ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurIndéterminée
+          cas Présent :
+            si de_endos > di alors
+              ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurÉcartée
+            sinon si de_endos < di alors
+              ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurDue
+            sinon selon ordre_des_actes :
+              cas ChequeGarantieDeLEndosseurL131_21OrdreDesActes.EndossementAvantLInterdiction :
+                ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurDue
+              cas ChequeGarantieDeLEndosseurL131_21OrdreDesActes.EndossementAprèsLInterdiction :
+                ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurÉcartée
+              cas _ :
+                ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurIndéterminée
+
+#[test]
+champ d'application TestEndossementPostérieurALInterdiction:
+  assertion
+    ChequeGarantieDeLEndosseurL131_21 avec
+      date_d_application := |2026-03-10|,
+      clause_contraire_de_non_garantie := ChequeGarantieDeLEndosseurL131_21Clause.AucuneClauseContraire,
+      interdiction_de_nouvel_endossement := ChequeGarantieDeLEndosseurL131_21Interdiction.InterdictionFormulée,
+      date_de_l_interdiction := Présent |2026-02-10|,
+      origine_de_la_détention := ChequeGarantieDeLEndosseurL131_21Origine.DétentionParEndossement,
+      date_de_l_endossement_au_porteur := Présent |2026-03-10|,
+      ordre_des_actes := ChequeGarantieDeLEndosseurL131_21OrdreDesActes.OrdreSansObjet
+    .garantie_envers_le_porteur_actuel
+    = ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur.GarantieEnversPorteurÉcartée
+```

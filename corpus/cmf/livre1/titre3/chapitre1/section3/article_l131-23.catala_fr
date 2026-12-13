@@ -1,0 +1,65 @@
+#### Article L131-23|LEGIARTI000006644697
+
+Un endossement figurant sur un chèque au porteur rend l'endosseur responsable aux termes des dispositions qui régissent le recours ; il ne convertit d'ailleurs pas le titre en un chèque à ordre.
+
+```
+Interface `EndossementChèqueAuPorteurL131_23@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+```
+
+```catala
+déclaration structure CmfL131_23Endossement:
+  donnée signataire contenu entier
+  donnée est_biffé contenu booléen
+
+déclaration énumération CmfL131_23Nature:
+  -- CmfL131_23ResteAuPorteur
+  -- CmfL131_23TitreNonConcerné
+
+déclaration champ d'application EndossementChèqueAuPorteurL131_23:
+  entrée date_d_application contenu date
+  entrée titre_au_porteur contenu booléen
+  entrée endossements contenu liste de CmfL131_23Endossement
+  entrée appréciation_un_endossement_biffé_expose_au_recours contenu booléen
+  résultat rangs_des_endossements_rendant_leur_signataire_responsable contenu liste de entier
+  résultat rangs_des_endossements_biffés contenu liste de entier
+  résultat nature_du_titre_après_endossement contenu CmfL131_23Nature
+
+champ d'application EndossementChèqueAuPorteurL131_23:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006644697 (Article L131-23, CMF)
+  définition nature_du_titre_après_endossement égal à
+    si titre_au_porteur alors CmfL131_23ResteAuPorteur
+    sinon CmfL131_23TitreNonConcerné
+
+  # LEGIARTI000006644697 (Article L131-23, CMF) : rang = position dans la liste, à partir de 1
+  définition rangs_des_endossements_biffés égal à
+    rangs_où_est_biffé(endossements, vrai)
+
+  # LEGIARTI000006644697 (Article L131-23, CMF) : non biffés toujours exposés ; biffés selon l'appréciation reçue
+  définition rangs_des_endossements_rendant_leur_signataire_responsable égal à
+    si titre_au_porteur alors
+      rangs_où_est_biffé(endossements, faux)
+      ++ si appréciation_un_endossement_biffé_expose_au_recours
+         alors rangs_où_est_biffé(endossements, vrai)
+         sinon liste vide
+    sinon liste vide
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEndossementChèqueAuPorteurL131_23:
+  assertion
+    EndossementChèqueAuPorteurL131_23
+      (date_d_application := |2006-01-01|,
+       titre_au_porteur := vrai,
+       endossements := liste [ CmfL131_23Endossement (signataire := 1, est_biffé := faux),
+                               CmfL131_23Endossement (signataire := 2, est_biffé := vrai),
+                               CmfL131_23Endossement (signataire := 1, est_biffé := faux) ],
+       appréciation_un_endossement_biffé_expose_au_recours := faux).rangs_des_endossements_rendant_leur_signataire_responsable = liste [ 1, 3 ]
+```
+
+Deux points à vérifier avant de publier :
+
+- **Fiche tronquée** : la fiche N1 s'arrête à « Avec aucun endossement, les deux listes de rangs sont », donc le cas de liste vide n'est pas tranché dans la source. J'ai supposé « listes vides », ce qui découle de la règle, mais il faut le confirmer.
+- **Non compilé** : je n'ai lancé aucun outil. La syntaxe Catala 1.3.2 (notamment `rangs_où_est_biffé`, qui n'existe pas dans la stdlib et reste à écrire, ainsi que `liste vide`, `++` et l'appel de scope dans le test) doit être vérifiée avec le compilateur `catala` avant intégration.

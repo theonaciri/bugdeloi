@@ -1,0 +1,96 @@
+#### Article L131-15|LEGIARTI000006644572
+
+Toute personne qui remet un chèque en paiement doit justifier de son identité au moyen d'un document officiel portant sa photographie.
+
+Interface `ChequeRemiseEnPaiementL131_15@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ChequeRemiseEnPaiementL131_15Remise:
+  -- ChèqueRemisEnPaiement
+  -- AucuneRemise
+  -- RemiseIndéterminée
+
+déclaration énumération ChequeRemiseEnPaiementL131_15Mention:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionSansObjet
+  -- MentionIndéterminée
+
+déclaration énumération ChequeRemiseEnPaiementL131_15Obligation:
+  -- ObligationDeJustifier
+  -- AucuneObligation
+  -- ObligationIndéterminée
+
+déclaration énumération ChequeRemiseEnPaiementL131_15Justification:
+  -- IdentitéJustifiée
+  -- IdentitéNonJustifiée
+  -- JustificationHorsChamp
+  -- JustificationIndéterminée
+
+déclaration champ d'application ChequeRemiseEnPaiementL131_15:
+  entrée date_d_application contenu date
+  entrée remise_du_chèque contenu ChequeRemiseEnPaiementL131_15Remise
+  entrée document_officiel contenu ChequeRemiseEnPaiementL131_15Mention
+  entrée photographie_du_porteur contenu ChequeRemiseEnPaiementL131_15Mention
+  résultat obligation_de_justifier contenu ChequeRemiseEnPaiementL131_15Obligation
+  résultat justification_de_l_identité contenu ChequeRemiseEnPaiementL131_15Justification
+```
+
+```catala
+champ d'application ChequeRemiseEnPaiementL131_15:
+  # LEGIARTI000006644572
+  assertion date_d_application >=@ |2005-12-31|
+
+  définition obligation_de_justifier égal à
+    selon remise_du_chèque sous forme
+    -- ChèqueRemisEnPaiement :
+      ObligationDeJustifier
+    -- AucuneRemise :
+      AucuneObligation
+    -- RemiseIndéterminée :
+      ObligationIndéterminée
+
+  # Choix de traduction : une mention manquante rend l'identité non justifiée
+  # même si l'autre mention est indéterminée ; une mention « sans objet »
+  # alors qu'un chèque est remis est traitée comme indéterminée.
+  définition justification_de_l_identité égal à
+    selon remise_du_chèque sous forme
+    -- AucuneRemise :
+      JustificationHorsChamp
+    -- RemiseIndéterminée :
+      JustificationIndéterminée
+    -- ChèqueRemisEnPaiement :
+      si document_officiel = MentionPrésente et photographie_du_porteur = MentionPrésente
+      alors IdentitéJustifiée
+      sinon si document_officiel = MentionManquante ou photographie_du_porteur = MentionManquante
+      alors IdentitéNonJustifiée
+      sinon JustificationIndéterminée
+```
+
+```catala
+#[test]
+champ d'application TestRemiseIdentitéJustifiée:
+  définition date_d_application égal à |2005-12-31|
+  définition remise_du_chèque égal à ChèqueRemisEnPaiement
+  définition document_officiel égal à MentionPrésente
+  définition photographie_du_porteur égal à MentionPrésente
+  assertion obligation_de_justifier = ObligationDeJustifier
+  assertion justification_de_l_identité = IdentitéJustifiée
+
+#[test]
+champ d'application TestRemiseMentionManquante:
+  définition date_d_application égal à |2005-12-31|
+  définition remise_du_chèque égal à ChèqueRemisEnPaiement
+  définition document_officiel égal à MentionPrésente
+  définition photographie_du_porteur égal à MentionManquante
+  assertion justification_de_l_identité = IdentitéNonJustifiée
+
+#[test]
+champ d'application TestAucuneRemise:
+  définition date_d_application égal à |2005-12-31|
+  définition remise_du_chèque égal à AucuneRemise
+  définition document_officiel égal à MentionSansObjet
+  définition photographie_du_porteur égal à MentionSansObjet
+  assertion obligation_de_justifier = AucuneObligation
+  assertion justification_de_l_identité = JustificationHorsChamp
+```

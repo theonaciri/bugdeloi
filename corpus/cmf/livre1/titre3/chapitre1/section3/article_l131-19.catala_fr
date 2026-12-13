@@ -1,0 +1,100 @@
+#### Article L131-19|LEGIARTI000006644644
+
+L'endossement doit être inscrit sur le chèque ou sur une feuille qui y est attachée, dite allonge. Il doit être signé par l'endosseur. La signature de celui-ci est apposée, soit à la main, soit par tout procédé non manuscrit. L'endossement peut ne pas désigner le bénéficiaire ou consister simplement dans la signature de l'endosseur nommé endossement en blanc. Dans ce dernier cas, l'endossement, pour être valable, doit être inscrit au dos du chèque ou sur l'allonge.
+
+Interface `ChequeEndossementMentionsL131_19@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ChequeEndossementMentionsL131_19Emplacement:
+  -- EmplacementDosDuChèque
+  -- EmplacementRectoDuChèque
+  -- EmplacementAllonge
+  -- EmplacementAilleurs
+  -- EmplacementIndéterminé
+
+déclaration énumération ChequeEndossementMentionsL131_19Signature:
+  -- SignaturePrésente
+  -- SignatureManquante
+  -- SignatureIndéterminée
+
+déclaration énumération ChequeEndossementMentionsL131_19Procédé:
+  -- ProcédéManuscrit
+  -- ProcédéNonManuscrit
+  -- ProcédéIndéterminé
+
+déclaration énumération ChequeEndossementMentionsL131_19Désignation:
+  -- BénéficiaireDésigné
+  -- BénéficiaireNonDésigné
+  -- DésignationIndéterminée
+
+déclaration énumération ChequeEndossementMentionsL131_19Qualification:
+  -- EndossementNominatif
+  -- EndossementEnBlanc
+  -- QualificationIndéterminée
+
+déclaration énumération ChequeEndossementMentionsL131_19Validité:
+  -- MentionsValides
+  -- MentionsNulles
+  -- MentionsIndéterminées
+
+déclaration champ d'application ChequeEndossementMentionsL131_19:
+  entrée date_d_application contenu date
+  entrée emplacement_de_l_endossement contenu ChequeEndossementMentionsL131_19Emplacement
+  entrée signature_de_l_endosseur contenu ChequeEndossementMentionsL131_19Signature
+  entrée procédé_de_signature contenu ChequeEndossementMentionsL131_19Procédé
+  entrée désignation_du_bénéficiaire contenu ChequeEndossementMentionsL131_19Désignation
+  entrée appréciation_endossement_réduit_à_la_signature contenu booléen
+  résultat qualification_de_l_endossement contenu ChequeEndossementMentionsL131_19Qualification
+  résultat validité_des_mentions contenu ChequeEndossementMentionsL131_19Validité
+```
+
+```catala
+# LEGIARTI000006644644
+définition date_version_analysee égal à |2005-12-31|
+
+champ d'application ChequeEndossementMentionsL131_19:
+  assertion date_d_application >= |2005-12-31|
+
+  définition qualification_de_l_endossement égal à
+    si désignation_du_bénéficiaire = BénéficiaireNonDésigné
+       ou appréciation_endossement_réduit_à_la_signature
+    alors EndossementEnBlanc
+    sinon si désignation_du_bénéficiaire = BénéficiaireDésigné
+    alors EndossementNominatif
+    sinon QualificationIndéterminée
+
+  définition validité_des_mentions égal à
+    si emplacement_de_l_endossement = EmplacementAilleurs
+       ou signature_de_l_endosseur = SignatureManquante
+       ou (qualification_de_l_endossement = EndossementEnBlanc
+           et emplacement_de_l_endossement = EmplacementRectoDuChèque)
+    alors MentionsNulles
+    sinon si signature_de_l_endosseur = SignaturePrésente
+       et (emplacement_de_l_endossement = EmplacementDosDuChèque
+           ou emplacement_de_l_endossement = EmplacementAllonge
+           ou (emplacement_de_l_endossement = EmplacementRectoDuChèque
+               et qualification_de_l_endossement = EndossementNominatif))
+    alors MentionsValides
+    sinon MentionsIndéterminées
+```
+
+```catala
+#[test]
+champ d'application TestRectoEnBlancNul:
+  soit r égal à ChequeEndossementMentionsL131_19 {
+    -- date_d_application : |2005-12-31|
+    -- emplacement_de_l_endossement : EmplacementRectoDuChèque
+    -- signature_de_l_endosseur : SignaturePrésente
+    -- procédé_de_signature : ProcédéManuscrit
+    -- désignation_du_bénéficiaire : BénéficiaireNonDésigné
+    -- appréciation_endossement_réduit_à_la_signature : faux
+  }
+  assertion r.validité_des_mentions = MentionsNulles
+```
+
+Points à vérifier avant mise en production :
+
+- **Non compilé.** Je n'ai lancé aucun outil, donc la syntaxe (notamment les appels de champ d'application dans le bloc `#[test]`, `soit … égal à` et les mots-clés `sinon si`) n'est pas validée. Il faut passer `catala Fr` sur le fichier pour confirmer.
+- **Cas `EmplacementIndéterminé`.** Le texte ne le classe ni en nullité ni en validité. Avec la règle de la fiche, il tombe en `MentionsIndéterminées` sauf si la signature manque (`MentionsNulles`).
+- **Cas `BénéficiaireNonDésigné` avec `appréciation` à faux.** La qualification reste `EndossementEnBlanc`, conformément à la définition du porteur donnée dans la fiche.
+- **Constante `date_version_analysee`.** Je l'ai ajoutée avec le commentaire de citation, mais l'assertion utilise le littéral `|2005-12-31|` comme demandé. Elle n'est pas référencée ailleurs.

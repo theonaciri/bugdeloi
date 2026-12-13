@@ -1,0 +1,99 @@
+#### Article L131-28|LEGIARTI000006644804
+
+Le paiement d'un chèque peut être garanti pour tout ou partie de son montant par un aval. Cette garantie est fournie par un tiers, sauf le tiré, ou même par un signataire du chèque.
+
+Interface `AvalL131_28@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL131_28MontantGaranti:
+  -- CmfL131_28GarantieToutLeChèque
+  -- CmfL131_28GarantiePartieDemandée contenu argent
+  -- CmfL131_28MontantGarantiInconnu
+
+déclaration énumération CmfL131_28Étendue:
+  -- CmfL131_28GarantiePourTout contenu argent
+  -- CmfL131_28GarantiePourPartie contenu argent
+  -- CmfL131_28MontantHorsBornes
+  -- CmfL131_28ÉtendueInconnue
+
+déclaration champ d'application AvalL131_28:
+  entrée date_d_application contenu date
+  entrée donneur_est_un_tiers contenu booléen
+  entrée donneur_est_le_tiré contenu booléen
+  entrée donneur_est_un_signataire_du_chèque contenu booléen
+  entrée montant_du_chèque contenu argent
+  entrée montant_garanti_demandé contenu CmfL131_28MontantGaranti
+  résultat qualité_ouvrant_droit_à_l_aval contenu booléen
+  résultat étendue_de_la_garantie contenu CmfL131_28Étendue
+  interne montant_retenu contenu argent
+  assertion date_d_application >= |2005-12-31|
+```
+
+```catala
+# LEGIARTI000006644804
+# Article L131-28 : version applicable à compter du 2005-12-31
+champ d'application AvalL131_28:
+
+# LEGIARTI000006644804
+# Article L131-28, première phrase : le montant retenu est celui que l'aval entend garantir
+définition montant_retenu égal à
+  selon montant_garanti_demandé sous forme
+    -- CmfL131_28GarantieToutLeChèque :
+      montant_du_chèque
+    -- CmfL131_28GarantiePartieDemandée montant :
+      montant
+    -- CmfL131_28MontantGarantiInconnu :
+      0 €
+
+# LEGIARTI000006644804
+# Article L131-28, première phrase : étendue de la garantie « pour tout ou partie »
+définition étendue_de_la_garantie égal à
+  si montant_garanti_demandé est CmfL131_28MontantGarantiInconnu alors
+    CmfL131_28ÉtendueInconnue
+  sinon si montant_retenu > 0 € et montant_retenu <= montant_du_chèque alors
+    si montant_retenu = montant_du_chèque alors
+      CmfL131_28GarantiePourTout montant_retenu
+    sinon
+      CmfL131_28GarantiePourPartie montant_retenu
+  sinon
+    CmfL131_28MontantHorsBornes
+
+# CGI
+# Article L131-28, deuxième phrase : qualité du donneur, le tiré est exclu même s'il a signé
+définition qualité_ouvrant_droit_à_l_aval égal à
+  non donneur_est_le_tiré et (donneur_est_un_tiers ou donneur_est_un_signataire_du_chèque)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAvalTiersNonTiré:
+résultat resultat_qualite contenu booléen
+
+champ d'application TestAvalTiersNonTiré:
+définition resultat_qualite égal à
+  AvalL131_28 {
+    -- date_d_application: |2010-01-01|
+    -- donneur_est_un_tiers: vrai
+    -- donneur_est_le_tiré: faux
+    -- donneur_est_un_signataire_du_chèque: faux
+    -- montant_du_chèque: 100 €
+    -- montant_garanti_demandé: CmfL131_28GarantieToutLeChèque
+  }.qualité_ouvrant_droit_à_l_aval
+
+#[test]
+déclaration champ d'application TestTiréSignataireExclu:
+résultat resultat_qualite contenu booléen
+
+champ d'application TestTiréSignataireExclu:
+définition resultat_qualite égal à
+  AvalL131_28 {
+    -- date_d_application: |2010-01-01|
+    -- donneur_est_un_tiers: faux
+    -- donneur_est_le_tiré: vrai
+    -- donneur_est_un_signataire_du_chèque: vrai
+    -- montant_du_chèque: 100 €
+    -- montant_garanti_demandé: CmfL131_28GarantieToutLeChèque
+  }.qualité_ouvrant_droit_à_l_aval
+
+assertion resultat_qualite = faux
+```

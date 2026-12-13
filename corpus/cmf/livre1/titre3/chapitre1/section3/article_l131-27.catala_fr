@@ -1,0 +1,137 @@
+#### Article L131-27|LEGIARTI000006644773
+
+L'endossement fait après le protêt ou après l'expiration du délai de présentation ne produit que les effets d'une cession ordinaire. Sauf preuve contraire, l'endossement sans date est présumé avoir été fait avant le protêt ou avant l'expiration du délai de présentation. Il est défendu d'antidater les ordres à peine de faux.
+
+Interface `EndossementAprèsÉchéanceL131_27@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL131_27Effet:
+  -- CmfL131_27EffetsDeLEndossement
+  -- CmfL131_27EffetsDeCessionOrdinaire
+  -- CmfL131_27ComparaisonImpossible
+
+déclaration énumération CmfL131_27Événement:
+  -- CmfL131_27ÉvénementNonSurvenu
+  -- CmfL131_27ÉvénementSurvenu contenu date
+  -- CmfL131_27ÉvénementDateInconnue
+
+déclaration champ d'application EndossementAprèsÉchéanceL131_27:
+  entrée date_d_application contenu date
+  entrée date_de_l_endossement contenu optionnel de date
+  entrée protêt contenu CmfL131_27Événement
+  entrée expiration_du_délai_de_présentation contenu CmfL131_27Événement
+  entrée preuve_contraire_établie contenu booléen
+  résultat date_retenue_pour_l_endossement contenu optionnel de date
+  résultat présomption_appliquée contenu booléen
+  résultat effet_de_l_endossement contenu CmfL131_27Effet
+```
+
+```catala
+champ d'application EndossementAprèsÉchéanceL131_27:
+  # LEGIARTI000006644773
+  assertion date_d_application >= |2005-12-31|
+
+  définition date_retenue_pour_l_endossement égal à date_de_l_endossement
+
+  définition présomption_appliquée égal à
+    soit aucun_événement égal à
+      (selon protêt sous forme
+        -- CmfL131_27ÉvénementNonSurvenu : vrai
+        -- CmfL131_27ÉvénementSurvenu _ : faux
+        -- CmfL131_27ÉvénementDateInconnue : faux)
+      et (selon expiration_du_délai_de_présentation sous forme
+        -- CmfL131_27ÉvénementNonSurvenu : vrai
+        -- CmfL131_27ÉvénementSurvenu _ : faux
+        -- CmfL131_27ÉvénementDateInconnue : faux)
+    dans
+    selon date_de_l_endossement sous forme
+    -- Absent :
+      si aucun_événement alors faux
+      sinon non preuve_contraire_établie
+    -- Présent _ : faux
+
+  définition effet_de_l_endossement égal à
+    selon date_de_l_endossement sous forme
+    -- Absent :
+      soit aucun_événement égal à
+        (selon protêt sous forme
+          -- CmfL131_27ÉvénementNonSurvenu : vrai
+          -- CmfL131_27ÉvénementSurvenu _ : faux
+          -- CmfL131_27ÉvénementDateInconnue : faux)
+        et (selon expiration_du_délai_de_présentation sous forme
+          -- CmfL131_27ÉvénementNonSurvenu : vrai
+          -- CmfL131_27ÉvénementSurvenu _ : faux
+          -- CmfL131_27ÉvénementDateInconnue : faux)
+      dans
+      si aucun_événement alors CmfL131_27EffetsDeLEndossement
+      sinon si preuve_contraire_établie alors CmfL131_27EffetsDeCessionOrdinaire
+      sinon CmfL131_27EffetsDeLEndossement
+    -- Présent d :
+      soit protêt_antérieur égal à
+        selon protêt sous forme
+        -- CmfL131_27ÉvénementNonSurvenu : faux
+        -- CmfL131_27ÉvénementSurvenu x : x < d
+        -- CmfL131_27ÉvénementDateInconnue : faux
+      dans
+      soit expiration_antérieure égal à
+        selon expiration_du_délai_de_présentation sous forme
+        -- CmfL131_27ÉvénementNonSurvenu : faux
+        -- CmfL131_27ÉvénementSurvenu x : x < d
+        -- CmfL131_27ÉvénementDateInconnue : faux
+      dans
+      soit protêt_ok égal à
+        selon protêt sous forme
+        -- CmfL131_27ÉvénementNonSurvenu : vrai
+        -- CmfL131_27ÉvénementSurvenu x : non (x < d)
+        -- CmfL131_27ÉvénementDateInconnue : faux
+      dans
+      soit expiration_ok égal à
+        selon expiration_du_délai_de_présentation sous forme
+        -- CmfL131_27ÉvénementNonSurvenu : vrai
+        -- CmfL131_27ÉvénementSurvenu x : non (x < d)
+        -- CmfL131_27ÉvénementDateInconnue : faux
+      dans
+      si protêt_antérieur ou expiration_antérieure alors CmfL131_27EffetsDeCessionOrdinaire
+      sinon si protêt_ok et expiration_ok alors CmfL131_27EffetsDeLEndossement
+      sinon CmfL131_27ComparaisonImpossible
+
+#[test]
+champ d'application TestEndossementDatéAprèsProtêt:
+  sous-champ e champ d'application EndossementAprèsÉchéanceL131_27
+  définition e.date_d_application égal à |2006-03-01|
+  définition e.date_de_l_endossement égal à Présent |2006-02-01|
+  définition e.protêt égal à CmfL131_27ÉvénementSurvenu |2006-01-10|
+  définition e.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition e.preuve_contraire_établie égal à faux
+  assertion e.effet_de_l_endossement = CmfL131_27EffetsDeCessionOrdinaire
+  assertion e.date_retenue_pour_l_endossement = Présent |2006-02-01|
+
+#[test]
+champ d'application TestEndossementSansDateSansÉchéance:
+  sous-champ e champ d'application EndossementAprèsÉchéanceL131_27
+  définition e.date_d_application égal à |2006-03-01|
+  définition e.date_de_l_endossement égal à Absent
+  définition e.protêt égal à CmfL131_27ÉvénementNonSurvenu
+  définition e.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition e.preuve_contraire_établie égal à faux
+  assertion e.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+  assertion e.présomption_appliquée = faux
+
+#[test]
+champ d'application TestEndossementSansDatePreuveContraire:
+  sous-champ e champ d'application EndossementAprèsÉchéanceL131_27
+  définition e.date_d_application égal à |2006-03-01|
+  définition e.date_de_l_endossement égal à Absent
+  définition e.protêt égal à CmfL131_27ÉvénementSurvenu |2006-01-10|
+  définition e.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition e.preuve_contraire_établie égal à vrai
+  assertion e.effet_de_l_endossement = CmfL131_27EffetsDeCessionOrdinaire
+  assertion e.présomption_appliquée = faux
+```
+
+---
+
+Notes avant d'intégrer :
+- La fiche N1 est tronquée : la phrase sur la preuve contraire s'arrête à « La preuve contraire n'a pas d'objet pour ». J'ai suivi la logique décrite plus haut dans la fiche. Il faut la compléter avant validation juridique.
+- Je n'ai pas pu compiler avec `catala` 1.3.2 (aucun outil autorisé). La syntaxe des `sous-champ` dans les tests, des motifs `Présent`/`Absent` et des `soit … dans` est à vérifier.
+- Le cas d'un protêt le même jour que l'endossement suit la lecture stricte de la fiche (« après » = strictement postérieur). Ce point reste un TODO juridique signalé dans la fiche.

@@ -1,0 +1,57 @@
+#### Article L131-31|LEGIARTI000006644876
+
+Le chèque est payable à vue. Toute mention contraire est réputée non écrite. Le chèque présenté au paiement avant le jour indiqué comme date d'émission est payable le jour de la présentation.
+
+Interface `ÉchéanceDuChèqueL131_31@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration champ d'application ÉchéanceDuChèqueL131_31:
+  entrée date_d_application contenu date
+  entrée date_de_présentation contenu optionnel de date
+  entrée date_d_émission_indiquée contenu date
+  entrée mention_d_une_échéance_contraire contenu booléen
+  résultat mention_contraire_écartée contenu booléen
+  résultat présentation_avant_l_émission_indiquée contenu optionnel de booléen
+  résultat date_d_exigibilité contenu optionnel de date
+```
+
+```catala
+# Article L131-31 (LEGIARTI000006644876) : date d'entrée en vigueur de la version appliquée
+définition date_d_entrée_en_vigueur égal à |2005-12-31|
+
+champ d'application ÉchéanceDuChèqueL131_31:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006644876 : « Toute mention contraire est réputée non écrite. »
+  définition mention_contraire_écartée égal à mention_d_une_échéance_contraire
+
+  # Article L131-31 : « Le chèque est payable à vue. » L'exigibilité naît à la présentation.
+  définition date_d_exigibilité égal à
+    selon date_de_présentation sous forme
+    | Présent p : Présent p
+    | Absent : Absent
+
+  # Article L131-31 : « présenté au paiement avant le jour indiqué comme date d'émission » (comparaison stricte)
+  définition présentation_avant_l_émission_indiquée égal à
+    selon date_de_présentation sous forme
+    | Présent p : Présent (p < date_d_émission_indiquée)
+    | Absent : Absent
+```
+
+```catala
+#[test]
+champ d'application TestPrésentationAvantÉmission:
+  # Présenté le 2026-01-10, date d'émission indiquée le 2026-01-15 : payable le jour de la présentation
+  assertion ÉchéanceDuChèqueL131_31.date_d_exigibilité
+    == Présent |2026-01-10|
+  assertion ÉchéanceDuChèqueL131_31.présentation_avant_l_émission_indiquée
+    == Présent vrai
+
+#[test]
+champ d'application TestSansPrésentation:
+  # Pas encore présenté : pas d'exigibilité ni de comparaison
+  assertion ÉchéanceDuChèqueL131_31.date_d_exigibilité == Absent
+  assertion ÉchéanceDuChèqueL131_31.présentation_avant_l_émission_indiquée == Absent
+```
+
+Point d'attention : je n'ai pas pu compiler ce fichier (aucun outil autorisé). La syntaxe des tests (`#[test]`, `champ d'application` d'appel, `selon … sous forme`, `Présent`/`Absent`) est à valider avec `catala` 1.3.2 avant intégration dans BugDeLoi.

@@ -1,0 +1,52 @@
+#### Article L131-25|LEGIARTI000006644721
+
+Les personnes actionnées en vertu du chèque ne peuvent pas opposer au porteur les exceptions fondées sur leurs rapports personnels avec le tireur ou avec les porteurs antérieurs, à moins que le porteur, en acquérant le chèque, n'ait agi sciemment au détriment du débiteur.
+
+Interface `ExceptionsPersonnellesL131_25@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL131_25Sort:
+  -- CmfL131_25ExceptionInopposable
+  -- CmfL131_25ExceptionOpposable
+  -- CmfL131_25DébiteurNonConcerné
+  -- CmfL131_25ExceptionSansLienAvecTireurOuPorteurAntérieur
+
+déclaration champ d'application ExceptionsPersonnellesL131_25:
+  entrée date_d_application contenu date
+  entrée débiteur_actionné_en_vertu_du_chèque contenu booléen
+  entrée exception_fondée_sur_rapport_personnel_avec_le_tireur contenu booléen
+  entrée exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur contenu booléen
+  entrée appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur contenu booléen
+  résultat sort_de_l_exception contenu CmfL131_25Sort
+  assertion date_d_application >= |2005-12-31|
+  # LEGIARTI000006644721
+  contexte date_debut_version_L131_25 contenu date
+  définition date_debut_version_L131_25 égal à |2005-12-31|
+  définition sort_de_l_exception égal à
+    si non débiteur_actionné_en_vertu_du_chèque alors CmfL131_25DébiteurNonConcerné
+    sinon si non (exception_fondée_sur_rapport_personnel_avec_le_tireur
+                  ou exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur)
+      alors CmfL131_25ExceptionSansLienAvecTireurOuPorteurAntérieur
+    sinon si appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur
+      alors CmfL131_25ExceptionOpposable
+    sinon CmfL131_25ExceptionInopposable
+```
+
+```catala
+#[test]
+déclaration champ d'application TestExceptionInopposableL131_25:
+  résultat resultat contenu CmfL131_25Sort
+définition resultat égal à
+  ExceptionsPersonnellesL131_25 {
+    -- date_d_application: |2026-01-01|
+    -- débiteur_actionné_en_vertu_du_chèque: vrai
+    -- exception_fondée_sur_rapport_personnel_avec_le_tireur: vrai
+    -- exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur: faux
+    -- appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur: faux
+  }.sort_de_l_exception
+assertion resultat = CmfL131_25ExceptionInopposable
+```
+
+Points à vérifier avant compilation (je n'ai lancé aucun outil) :
+- Le bloc `assertion` et le `contexte` placés dans le champ d'application reprennent la syntaxe Catala 1.x française, mais ils n'ont pas été compilés.
+- Le test n'utilise qu'un cas (exception fondée sur le tireur, porteur non sciemment au détriment). Le cas « opposable » (appréciation vraie) et le cas « débiteur non concerné » mériteraient chacun leur propre `#[test]`.

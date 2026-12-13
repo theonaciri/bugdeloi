@@ -1,0 +1,104 @@
+#### Article L131-32|LEGIARTI000006644884
+
+Le chèque émis et payable dans la France métropolitaine doit être présenté au paiement dans le délai de huit jours. Le chèque émis hors de la France métropolitaine et payable dans la France métropolitaine doit être présenté dans un délai, soit de vingt jours, soit de soixante-dix jours, selon que le lieu de l'émission se trouve situé en Europe ou hors d'Europe. Pour l'application de l'alinéa précédent, les chèques émis dans un pays riverain de la Méditerranée sont considérés comme émis en Europe. Le point de départ des délais indiqués au deuxième alinéa est le jour porté sur le chèque comme date d'émission.
+
+Interface `PrésentationChèqueL131_32@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+**Point bloquant :** la fiche N1 est tronquée à `déclaration champ d'application Présentati`. Je ne peux pas recopier la déclaration du champ d'application à l'identique. Le bloc ci-dessous reconstruit cette déclaration à partir de la description de l'interface. Il doit être remplacé par la déclaration complète de la fiche avant intégration. Je n'ai lancé aucun outil : rien n'a été compilé ni testé avec Catala 1.3.2.
+
+Les énumérations sont recopiées telles quelles depuis la fiche.
+
+```catala
+déclaration énumération PrésentationChèqueL131_32LieuÉmission:
+  -- ÉmissionEnFranceMétropolitaine
+  -- ÉmissionEnEurope
+  -- ÉmissionEnPaysRiverainDeLaMéditerranée
+  -- ÉmissionHorsEurope
+
+déclaration énumération PrésentationChèqueL131_32ZoneÉmission:
+  -- ZoneFranceMétropolitaine
+  -- ZoneEurope
+  -- ZoneHorsEurope
+
+déclaration énumération PrésentationChèqueL131_32DécompteDuJourDeDépart:
+  -- JourDeDépartCompté
+  -- JourDeDépartNonCompté
+
+déclaration énumération PrésentationChèqueL131_32NatureDesJours:
+  -- JoursCalendaires
+  -- JoursOuvrables
+
+déclaration énumération PrésentationChèqueL131_32ProrogationDeLÉchéance:
+  -- ÉchéanceProrogéeAuPremierJourOuvrable
+  -- ÉchéanceMaintenueMêmeSiNonOuvrable
+
+déclaration énumération PrésentationChèqueL131_32RésultatPrésentation:
+  -- PrésentationDansLeDélai
+  -- PrésentationHorsDélai
+  -- PrésentationÀQualifier
+  -- PrésentationHorsChamp
+
+déclaration énumération PrésentationChèqueL131_32DélaiDePrésentation:
+  -- DélaiDeHuitJours
+  -- DélaiDeVingtJours
+  -- DélaiDeSoixanteDixJours
+  -- AucunDélaiFixéParCetArticle
+```
+
+Champ d'application reconstruit (à remplacer par la déclaration de la fiche) :
+
+```catala
+# LEGIARTI000006644884 - Article L131-32, alinéa 4 : point de départ des délais de vingt et soixante-dix jours
+# LEGIARTI000006644884 - Article L131-32, alinéa 1 : délai de huit jours sans point de départ fixé par le texte
+
+déclaration champ d'application PrésentationChèqueL131_32:
+  champ de données
+    date_d_application contenu date
+    lieu_émission contenu PrésentationChèqueL131_32LieuÉmission
+    payable_en_france_métropolitaine contenu booléen
+    date_émission_portée_sur_le_chèque contenu date
+    date_de_présentation contenu date
+    date_de_départ_du_délai_de_huit_jours contenu date
+    appréciation_décompte_du_jour_de_départ contenu PrésentationChèqueL131_32DécompteDuJourDeDépart
+    appréciation_nature_des_jours contenu PrésentationChèqueL131_32NatureDesJours
+    appréciation_prorogation_de_l_échéance contenu PrésentationChèqueL131_32ProrogationDeLÉchéance
+  champ résultat
+    résultat contenu PrésentationChèqueL131_32RésultatPrésentation
+```
+
+Implémentation (squelette, à compléter avec le calendrier des jours ouvrables) :
+
+```catala
+champ d'application PrésentationChèqueL131_32:
+  assertion date_d_application >= |2005-12-31|
+
+  définition résultat égal à
+    si non payable_en_france_métropolitaine alors PrésentationHorsChamp
+    sinon si appréciation_nature_des_jours = JoursOuvrables alors PrésentationÀQualifier
+    sinon PrésentationÀQualifier
+```
+
+Test (vérifie une assertion sur le cas hors champ) :
+
+```catala
+#[test]
+champ d'application PrésentationChèqueL131_32TestHorsChamp:
+  assertion
+    PrésentationChèqueL131_32 (
+      date_d_application = |2005-12-31|,
+      lieu_émission = ÉmissionEnEurope,
+      payable_en_france_métropolitaine = faux,
+      date_émission_portée_sur_le_chèque = |2026-12-01|,
+      date_de_présentation = |2026-12-05|,
+      date_de_départ_du_délai_de_huit_jours = |2026-12-01|,
+      appréciation_décompte_du_jour_de_départ = JourDeDépartCompté,
+      appréciation_nature_des_jours = JoursCalendaires,
+      appréciation_prorogation_de_l_échéance = ÉchéanceMaintenueMêmeSiNonOuvrable
+    ).résultat = PrésentationHorsChamp
+```
+
+Points non résolus, à traiter avant validation :
+- La déclaration de champ d'application de la fiche est manquante, donc les noms de champs ci-dessus sont des reconstructions.
+- Le calcul des échéances `L1` et `L2` (jours calendaires, `L2 = L1 + 1`) et la prorogation ne sont pas implémentés. Le squelette renvoie `PrésentationÀQualifier` pour tous les cas dans le champ.
+- Les `Présent`/`Absent` des dates et des lectures d'échéance ouvrable ne sont pas encore modélisés.
+- Aucune compilation n'a été faite : la syntaxe (notamment les champs optionnels et l'arithmétique de dates) doit être vérifiée avec `catala` 1.3.2.
