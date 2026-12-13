@@ -445,7 +445,11 @@ async function reviewOpenCorpusPrs(
         mechErrors += errs.length
         console.error(`[review] PR #${pr.number} ECHEC mécanique sur ${f.filename}: ${errs.join('; ')}`)
       } else if (samples.length < 3) {
-        samples.push(`### ${f.filename}\n${content.slice(0, 1800)}`)
+        const excerpt =
+          content.length > 6000
+            ? `${content.slice(0, 6000)}\n[... extrait limité à 6 000 caractères ...]`
+            : content
+        samples.push(`### ${f.filename}\n${excerpt}`)
       }
     }
     if (mechErrors > 0) continue
