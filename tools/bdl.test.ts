@@ -40,13 +40,16 @@ const mockCurl = `#!/usr/bin/env bash
 set -euo pipefail
 method=GET
 role=
+limit=
 origin=
 while (( $# )); do
   case $1 in
     --request) method=$2; shift ;;
-    --data-urlencode) [[ $2 != role=* ]] || role=\${2#role=}; shift ;;
+    --data-urlencode) [[ $2 != role=* ]] || role=\${2#role=}; [[ $2 != limit=* ]] || limit=\${2#limit=}; shift ;;
+    --data-binary) [[ $2 == @- ]]; read -r payload; shift ;;
+    */desk/beat-batch) url=$1 ;;
     --output) output=$2; shift ;;
-    --header) origin=$2; shift ;;
+    --header) [[ $2 != Origin:* ]] || origin=$2; shift ;;
     --config) read -r url; shift ;;
   esac
   shift
@@ -55,6 +58,12 @@ if [[ $method == POST ]]; then
   # Le jeton d'une reprise n'est jamais transmis aux processus enfants par l'environnement.
   [[ -z \${BDL_LEASE_TOKEN:-} ]] || printf 'env-token\\n' >> "$BDL_TEST_REQUESTS"
   printf '%s\\n' "$origin" "$url" >> "$BDL_TEST_REQUESTS"
+  if [[ $url == */desk/beat-batch ]]; then
+    printf '%s\\n' "$payload" >> "$BDL_TEST_REQUESTS"
+    printf '%s' "\${BDL_TEST_BATCH_STATUS:-200}"
+    jq '{results: [.leases[] | {lease: ., status: (if . == env.BDL_TEST_GONE then 410 else 200 end)}]}' <<< "$payload" > "$output"
+    exit 0
+  fi
   # Délai de réponse facultatif (battement encore en vol quand la commande se termine).
   [[ -z \${BDL_TEST_POST_DELAY:-} ]] || sleep "$BDL_TEST_POST_DELAY"
   # Réponse retenue jusqu'au signal du test (fichier BDL_TEST_POST_GATE), 10 s au plus : sans signal, la requête
@@ -85,7 +94,10 @@ if [[ $method == POST ]]; then
   printf '%s' "$status"
 else
   printf '%s\\n' "$role" >> "$BDL_TEST_REQUESTS"
-  if [[ $role == translate && $BDL_TEST_FALLBACK == yes ]]; then
+  [[ -z \${BDL_TEST_LIMIT:-} || $limit == "$BDL_TEST_LIMIT" ]] || exit 1
+  if [[ -n \${BDL_TEST_THROTTLE:-} && $(wc -l < "$BDL_TEST_REQUESTS") -le $BDL_TEST_THROTTLE ]]; then
+    printf 429
+  elif [[ $role == translate && $BDL_TEST_FALLBACK == yes ]]; then
     printf 204
   else
     printf '%s' "$BDL_TEST_CLAIM" > "$output"
@@ -421,12 +433,40 @@ describe('tools/bdl.sh', () => {
     expect((await readdir(repo)).sort()).toEqual(['.git', 'bin'])
   })
 
-  test('reserves several tasks with next N and announces the owner link once', async () => {
-    const result = run(['next', '2'])
+  test('reserves next 3 in one request and announces the owner link once', async () => {
+    const tasks = [1, 2, 3].map((i) => ({
+      ...claim,
+      lease: crypto.randomUUID(),
+      task: { ...claim.task, id: task + i, allowed_paths: [`cgi/article_${i}.catala_fr`] },
+    }))
+    const result = run(['next', '3'], {
+      BDL_TEST_LIMIT: '3',
+      BDL_TEST_CLAIM: JSON.stringify({ count: 3, tasks }),
+    })
     expect(result.code).toBe(0)
-    expect(result.stdout.match(/Tâche réservée/g)?.length).toBe(2)
+    expect(result.stdout.match(/Tâche réservée/g)?.length).toBe(3)
     expect(result.stdout.match(/J’ai rejoint/g)?.length).toBe(1)
-    expect(await requests()).toBe('translate\ntranslate\n')
+    expect(await requests()).toBe('translate\n')
+    for (const item of tasks) {
+      const saved = JSON.parse(await readFile(join(repo, '.bdl', 'leases', `${item.task.id}.json`), 'utf8'))
+      expect(saved.lease).toBe(item.lease)
+      expect(saved.tasks).toBeUndefined()
+      expect(await readFile(join(repo, 'corpus', item.task.allowed_paths[0] ?? ''), 'utf8')).toContain(
+        legalText,
+      )
+    }
+  })
+
+  test('retries next on 429 and accepts a legacy single claim', async () => {
+    const result = run(['next', '3'], { BDL_TEST_THROTTLE: '2', BDL_THROTTLE_SECONDS: '0' })
+    expect(result.code).toBe(0)
+    expect(await requests()).toBe('translate\n'.repeat(3))
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(lease)
+  })
+
+  test('stops after three throttled attempts', async () => {
+    expect(run(['next'], { BDL_TEST_THROTTLE: '4', BDL_THROTTLE_SECONDS: '0' }).code).toBe(1)
+    expect(await requests()).toBe('translate\n'.repeat(3))
   })
 
   test('stops next N at the first empty queue', async () => {
@@ -801,7 +841,54 @@ describe('tools/bdl.sh', () => {
     const result = run(['beat', '--all'], { BDL_TEST_POST_STATUS: '200' })
     expect(result.code).toBe(0)
     expect(result.stdout.match(/Bail renouvelé/g)?.length).toBe(2)
-    expect((await requests()).match(/desk\/beat/g)?.length).toBe(2)
+    expect(await requests()).toBe(
+      `Origin: ${origin}\n${origin}/desk/beat-batch\n${JSON.stringify({ leases: [lease, '00000000-0000-4000-8000-000000000002'] })}\n`,
+    )
+    const mixed = run(['beat', '--all'], { BDL_TEST_GONE: lease })
+    expect(mixed.code).toBe(1)
+    expect(mixed.stdout).toContain('STOPPED')
+    expect(await readdir(leases)).toEqual(['translate-LEGIARTI000000000002.json'])
+  })
+
+  test('splits heartbeat batches by origin and at 50 leases', async () => {
+    const dir = join(repo, '.bdl', 'leases')
+    await mkdir(dir, { recursive: true })
+    const other = 'https://other.example'
+    const tokens = Array.from({ length: 52 }, () => crypto.randomUUID())
+    for (const [i, token] of tokens.entries()) {
+      const id = `task-${i}`
+      await writeFile(
+        join(dir, `${id}.json`),
+        JSON.stringify({ task: { id }, lease: token, origin: i === 51 ? other : origin }),
+      )
+    }
+    expect(run(['beat', '--all']).code).toBe(0)
+    const lines = (await requests()).trim().split('\n')
+    expect(lines).toHaveLength(9)
+    const main: string[] = []
+    const sizes: number[] = []
+    for (let i = 0; i < lines.length; i += 3) {
+      const batch: string[] = JSON.parse(lines[i + 2] ?? '').leases
+      if (lines[i] === `Origin: ${other}`) {
+        expect(lines[i + 1]).toBe(`${other}/desk/beat-batch`)
+        expect(batch).toEqual([tokens[51]])
+      } else {
+        expect(lines[i]).toBe(`Origin: ${origin}`)
+        expect(lines[i + 1]).toBe(`${origin}/desk/beat-batch`)
+        main.push(...batch)
+        sizes.push(batch.length)
+      }
+    }
+    expect(sizes).toEqual([50, 1])
+    expect(main.sort()).toEqual(tokens.slice(0, 51).sort())
+  }, 120_000)
+
+  test('falls back to individual heartbeats on 404', async () => {
+    expect(run(['next']).code).toBe(0)
+    expect(run(['beat', '--all'], { BDL_TEST_BATCH_STATUS: '404' }).code).toBe(0)
+    const log = await requests()
+    expect(log).toContain('/desk/beat-batch')
+    expect(log).toContain(`/desk/beat?lease=${lease}`)
   })
 
   test('submits a batch in one commit with one trailer per task, then releases each lease', async () => {

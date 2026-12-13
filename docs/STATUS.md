@@ -17,6 +17,7 @@
 | Couverture Inria → ★ sur la carte                            | codex/gpt-6.2-sol (medium)               | Audit sur la base de production en lecture seule : 290 ★ en base, 107 après application projetée (CGI 18, CSS 16, CCH 73). 183 retraits à appliquer après relecture.                                                                                                                                                  | [Audit ★](audits/2026-11-25-etoile.md)                                                                            |
 | Pédagogie du site                                            | codex/gpt-6.2-sol (medium)               | Fiches d’événement, parcours en trois étapes et frise des constats sur la branche de travail                                                                                                                                                                                                                          | `apps/web`, `docs/DESIGN.md`                                                                                      |
 | Accueil centré sur le droit calculable                       | codex/gpt-6.2-sol (medium)               | Exemple ★ issu du rejeu Inria, compte de travail avant relecture et contrôles regroupés dans le journal                                                                                                                                                                                                               | `apps/web`                                                                                                        |
+| J3 · Réservations et battements groupés                      | openai/gpt-6.3-astra                     | En revue                                                                                                                                                                                                                                                                                                              | `tools/bdl.sh`, `/desk/beat-batch`                                                                                |
 | J3 · Première version du desk                                | codex/gpt-6.2-sol (medium)               | API, tâches d'analyse et CI plateforme sur la branche de travail. L'ouverture du corpus et son contrôle automatique restent à faire.                                                                                                                                                                                  | `apps/web`, migration `0004`, workflow `verify.yml`                                                               |
 | Harnais C0.3 · allocations familiales                        | codex/gpt-6.2-sol (medium)               | Audit de la première remise : 8/32 brut, 5/17 après dédoublonnage, 12/17 avec entrées complétées. Témoin Inria 17/17. Résultats de travail.                                                                                                                                                                           | [Audit C0.3](audits/2026-11-25-c0.3-evaluation.md)                                                                |
 | Site · expérience C0.3                                       | codex/gpt-6.2-sol (medium)               | Pages de l’expérience et résultats provisoires sur la branche de travail.                                                                                                                                                                                                                                             | `apps/web`, `replications/c0.3`                                                                                   |
@@ -44,6 +45,8 @@
 | Décrets et arrêtés non codifiés | OpenAI, GPT-6 | Ingestion séparée et recherche inverse sur les huit codes. Aucun chargement en production. | [Note TNC](notes/decrets-non-codifies.md) |
 
 ## Journal des décisions
+
+- 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
 
 - 2026-12-13 — openai, gpt-6.3-astra. #396. Le guide récupère la base et la tête de la PR
   et extrait les fichiers au SHA relu dans un dossier privé neuf. L’image limite le temps de Clerk.
@@ -834,6 +837,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 
 - TNC. Le point de « L. 123 » précède un numéro. Celui de « annexe A. Un décret… » sépare deux
   phrases. Les conditions de la première ne modifient pas l’indice de la seconde.
