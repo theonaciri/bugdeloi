@@ -1,0 +1,385 @@
+#### Article D351-11|LEGIARTI000006736546
+
+Lorsque la demande porte sur plus d'un trimestre, l'assuré peut opter pour un échelonnement du versement en échéances mensuelles d'égal montant, compte non tenu de la majoration prévue à l'article D. 351-12, et sur une période : 1° D'un an ou de trois ans lorsque la demande de versement porte sur au moins deux et au plus huit trimestres ; 2° D'un an, de trois ans ou de cinq ans lorsque la demande de versement porte sur plus de huit trimestres. L'assuré indique dans la demande la période sur laquelle il s'engage à effectuer le versement dans la limite de la période visée au 1° ou au 2° du présent article. Le versement ou, en cas d'échelonnement, le premier versement est effectué au plus tard le dernier jour du deuxième mois suivant l'envoi par la caisse de la décision de son admission au bénéfice du versement. La date de paiement de chaque échéance mensuelle suivante est fixée au dernier jour de chaque mois suivant celui au cours duquel est survenu le premier paiement. Pour bénéficier de l'échelonnement du paiement du versement, l'assuré autorise la caisse à effectuer, à la date de chaque échéance mensuelle et pour la période choisie dans la limite fixée au 1° ou au 2° du présent article, un prélèvement sur le compte bancaire ou d'épargne.
+
+Interface `ÉchelonnementVersementTrimestres@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+Un appel décrit une demande de versement et une échéance. Les sorties donnent les durées que le texte prévoit, le statut de la demande, le montant d'une échéance quand il se déduit exactement, la date limite du premier versement et la date de l'échéance demandée.
+
+```catala
+déclaration énumération ÉchelonnementVersementTrimestresStatut:
+  -- PaiementEnUneFois
+  -- ÉchelonnementNonOuvert
+  -- DuréeNonAdmise
+  # TODO juridique : « dans la limite de la période » peut admettre une durée plus courte que les durées citées sans être l'une d'elles.
+  -- DuréeÀQualifier
+  -- AutorisationManquante
+  -- ÉchelonnementAdmis
+
+déclaration champ d'application ÉchelonnementVersementTrimestres:
+  entrée date_d_application contenu date
+  entrée trimestres_demandés contenu entier
+  entrée durée_choisie_en_mois contenu optionnel de entier
+  entrée autorisation_de_prélèvement contenu booléen
+  entrée montant_du_versement contenu argent
+  entrée date_d_envoi_de_la_décision contenu date
+  entrée date_du_premier_paiement contenu optionnel de date
+  entrée rang_de_l_échéance contenu entier
+  résultat durées_prévues_en_mois contenu liste de entier
+  résultat statut contenu ÉchelonnementVersementTrimestresStatut
+  résultat montant_de_chaque_échéance contenu optionnel de argent
+  résultat date_limite_du_premier_versement contenu date
+  résultat date_de_l_échéance contenu optionnel de date
+  interne plus_longue_durée_prévue contenu entier
+
+champ d'application ÉchelonnementVersementTrimestres:
+  # LEGIARTI000006736546, début de validité de la version.
+  assertion date_d_application >= |2006-09-07|
+  # Source : interface, la demande porte sur au moins un trimestre.
+  assertion trimestres_demandés >= 1
+
+  # CSS, article D. 351-11, premier alinéa : « Lorsque la demande porte sur plus d'un trimestre » ouvre l'échelonnement.
+  # CSS, article D. 351-11, 1° : un an (12 mois) ou trois ans (36 mois) pour au moins deux et au plus huit trimestres.
+  # CSS, article D. 351-11, 2° : un an, trois ans ou cinq ans (60 mois) au-delà de huit trimestres.
+  définition durées_prévues_en_mois égal à
+    # CSS, article D. 351-11, premier alinéa : aucun échelonnement pour un seul trimestre.
+    si trimestres_demandés = 1 alors []
+    # CSS, article D. 351-11, 2° : cinq ans (60 mois) au-delà de huit trimestres.
+    sinon si trimestres_demandés > 8 alors [12; 36; 60]
+    # CSS, article D. 351-11, 1° : un an ou trois ans de deux à huit trimestres.
+    sinon [12; 36]
+
+  # CSS, article D. 351-11, 1° et 2° : trois ans au plus jusqu'à huit trimestres, cinq ans au-delà.
+  définition plus_longue_durée_prévue égal à si trimestres_demandés > 8 alors 60 sinon 36
+
+  # CSS, article D. 351-11, premier alinéa : à défaut de période choisie, le versement est en une fois.
+  définition statut égal à
+    selon durée_choisie_en_mois sous forme
+    # CSS, article D. 351-11, premier alinéa : aucune période indiquée dans la demande.
+    -- Absent : PaiementEnUneFois
+    -- Présent contenu durée :
+      # CSS, article D. 351-11, 1° et 2° : aucune période n'est prévue pour un seul trimestre.
+      si trimestres_demandés = 1 alors ÉchelonnementNonOuvert
+      # CSS, article D. 351-11, alinéa 2 : la période choisie ne peut dépasser celle du 1° ou du 2°.
+      sinon si durée <= 0 ou durée > plus_longue_durée_prévue alors DuréeNonAdmise
+      # CSS, article D. 351-11, 1° et 2° : la durée est positive et sous le maximum, mais hors de la liste citée.
+      sinon si existe durée_prévue parmi durées_prévues_en_mois tel que durée_prévue = durée alors
+        # CSS, article D. 351-11, dernier alinéa : l'échelonnement suppose l'autorisation de prélèvement.
+        (si autorisation_de_prélèvement alors ÉchelonnementAdmis sinon AutorisationManquante)
+      # TODO juridique : « dans la limite de la période » peut admettre une durée plus courte que les durées citées sans être l'une d'elles (candidat AMBIGUITE de la fiche) ; la traduction ne tranche pas.
+      sinon DuréeÀQualifier
+
+  # CSS, article D. 351-11, premier alinéa : échéances mensuelles d'égal montant, compte non tenu de la majoration.
+  # Fiche d'analyse : le quotient n'est retenu que s'il tombe juste au centime ; le texte ne fixe aucun arrondi.
+  définition montant_de_chaque_échéance égal à
+    selon statut sous forme
+    -- ÉchelonnementAdmis :
+      (selon durée_choisie_en_mois sous forme
+      -- Présent contenu durée :
+        (si (montant_du_versement / (décimal de durée)) * (décimal de durée) = montant_du_versement
+        alors Présent contenu (montant_du_versement / (décimal de durée))
+        sinon Absent)
+      -- Absent : Absent)
+    -- n'importe quel : Absent
+
+  # CSS, article D. 351-11, alinéa 3 : chaque échéance mensuelle suivante est fixée au dernier jour du mois suivant celui du premier paiement.
+  définition date_de_l_échéance égal à
+    selon statut sous forme
+    -- ÉchelonnementAdmis :
+      (selon date_du_premier_paiement sous forme
+      -- Présent contenu premier :
+        (selon durée_choisie_en_mois sous forme
+        -- Présent contenu durée :
+          # CSS, article D. 351-11, alinéa 3 : la deuxième échéance suit le premier paiement ; le rang va de 2 au nombre de mois.
+          (si rang_de_l_échéance >= 2 et rang_de_l_échéance <= durée
+          alors Présent contenu
+            (Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de premier, (1 mois * (rang_de_l_échéance - 1))))
+          sinon Absent)
+        -- Absent : Absent)
+      -- Absent : Absent)
+    -- n'importe quel : Absent
+
+  # CSS, article D. 351-11, alinéa 2 : au plus tard le dernier jour du deuxième mois suivant l'envoi de la décision d'admission.
+  définition date_limite_du_premier_versement égal à
+    Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de date_d_envoi_de_la_décision, 2 mois)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementPaiementEnUneFois:
+  cas champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementPaiementEnUneFois:
+  # LEGIARTI000006736546, date de début de la version.
+  # Cas d'essai synthétique : aucune durée choisie, absente du texte ; le versement est en une fois.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.trimestres_demandés égal à 5
+  définition cas.durée_choisie_en_mois égal à Absent
+  définition cas.autorisation_de_prélèvement égal à faux
+  définition cas.montant_du_versement égal à 1 200 €
+  définition cas.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas.date_du_premier_paiement égal à Absent
+  définition cas.rang_de_l_échéance égal à 2
+  assertion cas.durées_prévues_en_mois = [12; 36]
+  assertion cas.statut = PaiementEnUneFois
+  assertion cas.montant_de_chaque_échéance = Absent
+  # Cas d'essai synthétique : 7 septembre 2006 + 2 mois = 7 novembre 2006, dernier jour = 30 novembre 2006.
+  assertion cas.date_limite_du_premier_versement = |2006-11-30|
+  assertion cas.date_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementNonOuvertUnTrimestre:
+  cas champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementNonOuvertUnTrimestre:
+  # Cas d'essai synthétique : un seul trimestre et une durée de 12 mois, absents du texte ; aucune durée n'est prévue.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.trimestres_demandés égal à 1
+  définition cas.durée_choisie_en_mois égal à Présent contenu 12
+  définition cas.autorisation_de_prélèvement égal à vrai
+  définition cas.montant_du_versement égal à 1 200 €
+  définition cas.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition cas.rang_de_l_échéance égal à 2
+  assertion cas.durées_prévues_en_mois = []
+  assertion cas.statut = ÉchelonnementNonOuvert
+  assertion cas.montant_de_chaque_échéance = Absent
+  assertion cas.date_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementDuréeNonAdmise:
+  cas_nulle champ d'application ÉchelonnementVersementTrimestres
+  cas_trop_longue champ d'application ÉchelonnementVersementTrimestres
+  cas_négative champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementDuréeNonAdmise:
+  # Cas d'essai synthétique : durée cas_nulle, absente du texte ; aucune échéance mensuelle possible.
+  définition cas_nulle.date_d_application égal à |2006-09-07|
+  définition cas_nulle.trimestres_demandés égal à 3
+  définition cas_nulle.durée_choisie_en_mois égal à Présent contenu 0
+  définition cas_nulle.autorisation_de_prélèvement égal à vrai
+  définition cas_nulle.montant_du_versement égal à 1 200 €
+  définition cas_nulle.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas_nulle.date_du_premier_paiement égal à Absent
+  définition cas_nulle.rang_de_l_échéance égal à 2
+  assertion cas_nulle.statut = DuréeNonAdmise
+  assertion cas_nulle.montant_de_chaque_échéance = Absent
+  # Cas d'essai synthétique : 48 mois pour trois trimestres, au-delà des 36 mois prévus.
+  définition cas_trop_longue.date_d_application égal à |2006-09-07|
+  définition cas_trop_longue.trimestres_demandés égal à 3
+  définition cas_trop_longue.durée_choisie_en_mois égal à Présent contenu 48
+  définition cas_trop_longue.autorisation_de_prélèvement égal à vrai
+  définition cas_trop_longue.montant_du_versement égal à 1 200 €
+  définition cas_trop_longue.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas_trop_longue.date_du_premier_paiement égal à Absent
+  définition cas_trop_longue.rang_de_l_échéance égal à 2
+  assertion cas_trop_longue.statut = DuréeNonAdmise
+  assertion cas_trop_longue.montant_de_chaque_échéance = Absent
+  # Cas d'essai synthétique : durée négative de 6 mois.
+  définition cas_négative.date_d_application égal à |2006-09-07|
+  définition cas_négative.trimestres_demandés égal à 9
+  définition cas_négative.durée_choisie_en_mois égal à Présent contenu (-6)
+  définition cas_négative.autorisation_de_prélèvement égal à vrai
+  définition cas_négative.montant_du_versement égal à 1 200 €
+  définition cas_négative.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas_négative.date_du_premier_paiement égal à Absent
+  définition cas_négative.rang_de_l_échéance égal à 2
+  assertion cas_négative.durées_prévues_en_mois = [12; 36; 60]
+  assertion cas_négative.statut = DuréeNonAdmise
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementDuréeÀQualifier:
+  cas champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementDuréeÀQualifier:
+  # Cas d'essai synthétique : deux trimestres et 24 mois, absents du texte ; 24 n'est ni 12 ni 36, mais ne dépasse pas 36.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.trimestres_demandés égal à 2
+  définition cas.durée_choisie_en_mois égal à Présent contenu 24
+  définition cas.autorisation_de_prélèvement égal à vrai
+  définition cas.montant_du_versement égal à 1 200 €
+  définition cas.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition cas.rang_de_l_échéance égal à 2
+  assertion cas.durées_prévues_en_mois = [12; 36]
+  assertion cas.statut = DuréeÀQualifier
+  assertion cas.montant_de_chaque_échéance = Absent
+  assertion cas.date_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementAutorisationManquante:
+  cas champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementAutorisationManquante:
+  # Cas d'essai synthétique : durée prévue de 12 mois, mais aucune autorisation de prélèvement.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.trimestres_demandés égal à 3
+  définition cas.durée_choisie_en_mois égal à Présent contenu 12
+  définition cas.autorisation_de_prélèvement égal à faux
+  définition cas.montant_du_versement égal à 1 200 €
+  définition cas.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition cas.rang_de_l_échéance égal à 2
+  assertion cas.statut = AutorisationManquante
+  assertion cas.montant_de_chaque_échéance = Absent
+  assertion cas.date_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementAdmisMontantExact:
+  cas champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementAdmisMontantExact:
+  # Cas d'essai synthétique : trois trimestres, 12 mois, autorisation reçue, versement de 1 200 € ; 1 200 / 12 = 100 €.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.trimestres_demandés égal à 3
+  définition cas.durée_choisie_en_mois égal à Présent contenu 12
+  définition cas.autorisation_de_prélèvement égal à vrai
+  définition cas.montant_du_versement égal à 1 200 €
+  définition cas.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition cas.rang_de_l_échéance égal à 2
+  assertion cas.statut = ÉchelonnementAdmis
+  assertion cas.montant_de_chaque_échéance = Présent contenu 100 €
+  # Cas d'essai synthétique : premier paiement le 31 octobre 2006, deuxième échéance le 30 novembre 2006.
+  assertion cas.date_de_l_échéance = Présent contenu |2006-11-30|
+  assertion cas.date_limite_du_premier_versement = |2006-11-30|
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementAdmisMontantInexact:
+  cas champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementAdmisMontantInexact:
+  # Cas d'essai synthétique : 1 000 € sur 12 mois ; 1 000 / 12 ne tombe pas juste au centime, aucun arrondi n'est fixé.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.trimestres_demandés égal à 3
+  définition cas.durée_choisie_en_mois égal à Présent contenu 12
+  définition cas.autorisation_de_prélèvement égal à vrai
+  définition cas.montant_du_versement égal à 1 000 €
+  définition cas.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition cas.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition cas.rang_de_l_échéance égal à 2
+  assertion cas.statut = ÉchelonnementAdmis
+  assertion cas.montant_de_chaque_échéance = Absent
+  assertion cas.date_de_l_échéance = Présent contenu |2006-11-30|
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementRangs:
+  rang_premier champ d'application ÉchelonnementVersementTrimestres
+  rang_dernier champ d'application ÉchelonnementVersementTrimestres
+  rang_après champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementRangs:
+  # Cas d'essai synthétique : rang 1, avant la deuxième échéance ; la date n'est pas définie.
+  définition rang_premier.date_d_application égal à |2006-09-07|
+  définition rang_premier.trimestres_demandés égal à 3
+  définition rang_premier.durée_choisie_en_mois égal à Présent contenu 12
+  définition rang_premier.autorisation_de_prélèvement égal à vrai
+  définition rang_premier.montant_du_versement égal à 1 200 €
+  définition rang_premier.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition rang_premier.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition rang_premier.rang_de_l_échéance égal à 1
+  assertion rang_premier.date_de_l_échéance = Absent
+  # Cas d'essai synthétique : dernière échéance (rang 12), 11 mois après le 31 octobre 2006, dernier jour = 30 septembre 2007.
+  définition rang_dernier.date_d_application égal à |2006-09-07|
+  définition rang_dernier.trimestres_demandés égal à 3
+  définition rang_dernier.durée_choisie_en_mois égal à Présent contenu 12
+  définition rang_dernier.autorisation_de_prélèvement égal à vrai
+  définition rang_dernier.montant_du_versement égal à 1 200 €
+  définition rang_dernier.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition rang_dernier.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition rang_dernier.rang_de_l_échéance égal à 12
+  assertion rang_dernier.date_de_l_échéance = Présent contenu |2007-09-30|
+  # Cas d'essai synthétique : rang 13, au-delà des 12 mois ; la date n'est pas définie.
+  définition rang_après.date_d_application égal à |2006-09-07|
+  définition rang_après.trimestres_demandés égal à 3
+  définition rang_après.durée_choisie_en_mois égal à Présent contenu 12
+  définition rang_après.autorisation_de_prélèvement égal à vrai
+  définition rang_après.montant_du_versement égal à 1 200 €
+  définition rang_après.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition rang_après.date_du_premier_paiement égal à Présent contenu |2006-10-31|
+  définition rang_après.rang_de_l_échéance égal à 13
+  assertion rang_après.date_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementDateLimiteFinDeMois:
+  février_ordinaire champ d'application ÉchelonnementVersementTrimestres
+  février_bissextile champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementDateLimiteFinDeMois:
+  # Cas d'essai synthétique : décision envoyée le 31 décembre 2006 ; 31 décembre + 2 mois = 28 février 2007.
+  définition février_ordinaire.date_d_application égal à |2006-09-07|
+  définition février_ordinaire.trimestres_demandés égal à 5
+  définition février_ordinaire.durée_choisie_en_mois égal à Absent
+  définition février_ordinaire.autorisation_de_prélèvement égal à faux
+  définition février_ordinaire.montant_du_versement égal à 1 200 €
+  définition février_ordinaire.date_d_envoi_de_la_décision égal à |2006-12-31|
+  définition février_ordinaire.date_du_premier_paiement égal à Absent
+  définition février_ordinaire.rang_de_l_échéance égal à 2
+  assertion février_ordinaire.date_limite_du_premier_versement = |2007-02-28|
+  # Cas d'essai synthétique : décision envoyée le 31 décembre 2007 ; 31 décembre + 2 mois = 29 février 2008.
+  définition février_bissextile.date_d_application égal à |2006-09-07|
+  définition février_bissextile.trimestres_demandés égal à 5
+  définition février_bissextile.durée_choisie_en_mois égal à Absent
+  définition février_bissextile.autorisation_de_prélèvement égal à faux
+  définition février_bissextile.montant_du_versement égal à 1 200 €
+  définition février_bissextile.date_d_envoi_de_la_décision égal à |2007-12-31|
+  définition février_bissextile.date_du_premier_paiement égal à Absent
+  définition février_bissextile.rang_de_l_échéance égal à 2
+  assertion février_bissextile.date_limite_du_premier_versement = |2008-02-29|
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchelonnementBornesTrimestres:
+  deux champ d'application ÉchelonnementVersementTrimestres
+  huit champ d'application ÉchelonnementVersementTrimestres
+  neuf champ d'application ÉchelonnementVersementTrimestres
+
+champ d'application TestÉchelonnementBornesTrimestres:
+  # Cas d'essai synthétique : deux trimestres, borne basse du 1°.
+  définition deux.date_d_application égal à |2006-09-07|
+  définition deux.trimestres_demandés égal à 2
+  définition deux.durée_choisie_en_mois égal à Absent
+  définition deux.autorisation_de_prélèvement égal à faux
+  définition deux.montant_du_versement égal à 1 200 €
+  définition deux.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition deux.date_du_premier_paiement égal à Absent
+  définition deux.rang_de_l_échéance égal à 2
+  assertion deux.durées_prévues_en_mois = [12; 36]
+  # Cas d'essai synthétique : huit trimestres, borne haute du 1°.
+  définition huit.date_d_application égal à |2006-09-07|
+  définition huit.trimestres_demandés égal à 8
+  définition huit.durée_choisie_en_mois égal à Absent
+  définition huit.autorisation_de_prélèvement égal à faux
+  définition huit.montant_du_versement égal à 1 200 €
+  définition huit.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition huit.date_du_premier_paiement égal à Absent
+  définition huit.rang_de_l_échéance égal à 2
+  assertion huit.durées_prévues_en_mois = [12; 36]
+  # Cas d'essai synthétique : neuf trimestres, première valeur du 2°.
+  définition neuf.date_d_application égal à |2006-09-07|
+  définition neuf.trimestres_demandés égal à 9
+  définition neuf.durée_choisie_en_mois égal à Absent
+  définition neuf.autorisation_de_prélèvement égal à faux
+  définition neuf.montant_du_versement égal à 1 200 €
+  définition neuf.date_d_envoi_de_la_décision égal à |2006-09-07|
+  définition neuf.date_du_premier_paiement égal à Absent
+  définition neuf.rang_de_l_échéance égal à 2
+  assertion neuf.durées_prévues_en_mois = [12; 36; 60]
+```

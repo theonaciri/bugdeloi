@@ -1,0 +1,195 @@
+#### Article D351-12|LEGIARTI000006736547
+
+En cas d'échelonnement sur une période de plus de douze mois, le montant de chaque échéance postérieure au dernier jour du onzième mois suivant celui au cours duquel le premier paiement est survenu est majoré par l'application du taux d'évolution prévisionnelle des prix à la consommation, hors tabac, prévu dans le rapport économique, social et financier annexé à la loi de finances pour chacune des années au cours desquelles ces paiements doivent être effectués.
+
+Interface `MajorationÉchéanceVersement@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+Un appel porte sur une échéance d'un échelonnement. La sortie dit si l'échéance est majorée et, quand elle l'est, donne son montant ; le taux de l'année est une entrée et n'est jamais remplacé.
+
+```catala
+déclaration énumération MajorationÉchéanceVersementStatut:
+  -- NonMajorée
+  -- Majorée
+  -- TauxNonConnu
+  # TODO juridique : le texte ne dit pas si les taux des années successives se cumulent (voir Candidat AMBIGUITE).
+  -- CumulÀQualifier
+
+déclaration champ d'application MajorationÉchéanceVersement:
+  entrée date_d_application contenu date
+  entrée durée_d_échelonnement_en_mois contenu entier
+  entrée date_du_premier_paiement contenu date
+  entrée date_de_l_échéance contenu date
+  entrée montant_avant_majoration contenu argent
+  entrée taux_prévisionnel_de_l_année contenu optionnel de décimal
+  résultat statut contenu MajorationÉchéanceVersementStatut
+  résultat montant_de_l_échéance contenu optionnel de argent
+  interne date_d_ouverture_de_la_majoration contenu date
+  interne année_de_l_échéance contenu entier
+  interne année_d_ouverture contenu entier
+  interne échéance_majorable contenu booléen
+
+champ d'application MajorationÉchéanceVersement:
+  # LEGIARTI000006736547, début de validité de la version.
+  assertion date_d_application >= |2004-01-01|
+  # Source : fiche d'analyse, l'échéance ne précède pas le premier paiement.
+  assertion date_de_l_échéance >= date_du_premier_paiement
+
+  # CSS, article D. 351-12, alinéa unique : échéances postérieures au dernier jour du onzième mois suivant celui du premier paiement.
+  définition date_d_ouverture_de_la_majoration égal à
+    Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de date_du_premier_paiement, 11 mois)
+
+  définition année_de_l_échéance égal à Date.accès_année de date_de_l_échéance
+
+  # CSS, article D. 351-12, alinéa unique : première année civile concernée, celle du douzième mois suivant celui du premier paiement.
+  définition année_d_ouverture égal à
+    Date.accès_année de (Date.ajout_arrondi_inférieur de date_du_premier_paiement, 12 mois)
+
+  # CSS, article D. 351-12, alinéa unique : majoration seulement pour un échelonnement de plus de douze mois, après ce seuil.
+  définition échéance_majorable égal à
+    durée_d_échelonnement_en_mois > 12 et date_de_l_échéance > date_d_ouverture_de_la_majoration
+
+  # CSS, article D. 351-12, alinéa unique : hors champ ou avant le seuil, aucune majoration.
+  définition statut égal à
+    si non échéance_majorable alors NonMajorée
+    sinon si année_de_l_échéance = année_d_ouverture alors
+      # Fiche d'analyse : le taux de l'année de l'échéance est une entrée ; absent, il n'est pas remplacé.
+      (selon taux_prévisionnel_de_l_année sous forme
+      -- Absent : TauxNonConnu
+      -- Présent contenu taux : Majorée)
+    # TODO juridique : le texte ne dit pas si les taux des années successives se cumulent (candidat AMBIGUITE de la fiche).
+    sinon CumulÀQualifier
+
+  # CSS, article D. 351-12, alinéa unique : le montant est majoré par le taux de l'année de l'échéance.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le plus proche.
+  définition montant_de_l_échéance égal à
+    selon statut sous forme
+    -- NonMajorée : Présent contenu montant_avant_majoration
+    -- Majorée :
+      (selon taux_prévisionnel_de_l_année sous forme
+      -- Présent contenu taux : Présent contenu (montant_avant_majoration + montant_avant_majoration * taux)
+      -- Absent : Absent)
+    -- TauxNonConnu : Absent
+    -- CumulÀQualifier : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationSansÉchelonnementLong:
+  cas champ d'application MajorationÉchéanceVersement
+
+champ d'application TestMajorationSansÉchelonnementLong:
+  # LEGIARTI000006736547, date de début de la version.
+  # Cas d'essai synthétique : échelonnement de 12 mois pile, absent du texte ; la majoration ne vise que plus de 12 mois.
+  définition cas.date_d_application égal à |2004-01-01|
+  définition cas.durée_d_échelonnement_en_mois égal à 12
+  définition cas.date_du_premier_paiement égal à |2004-01-15|
+  définition cas.date_de_l_échéance égal à |2005-06-30|
+  définition cas.montant_avant_majoration égal à 100 €
+  définition cas.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion cas.statut = NonMajorée
+  assertion cas.montant_de_l_échéance = Présent contenu 100 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationAvantLeSeuil:
+  veille champ d'application MajorationÉchéanceVersement
+  seuil champ d'application MajorationÉchéanceVersement
+  lendemain champ d'application MajorationÉchéanceVersement
+
+champ d'application TestMajorationAvantLeSeuil:
+  # Cas d'essai synthétique : premier paiement le 15 janvier 2004 ; le onzième mois suivant finit le 31 décembre 2004.
+  définition veille.date_d_application égal à |2004-01-01|
+  définition veille.durée_d_échelonnement_en_mois égal à 24
+  définition veille.date_du_premier_paiement égal à |2004-01-15|
+  définition veille.date_de_l_échéance égal à |2004-12-30|
+  définition veille.montant_avant_majoration égal à 100 €
+  définition veille.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion veille.statut = NonMajorée
+  assertion veille.montant_de_l_échéance = Présent contenu 100 €
+  # Cas d'essai synthétique : le dernier jour du onzième mois (31 décembre 2004) n'est pas « postérieur ».
+  définition seuil.date_d_application égal à |2004-01-01|
+  définition seuil.durée_d_échelonnement_en_mois égal à 24
+  définition seuil.date_du_premier_paiement égal à |2004-01-15|
+  définition seuil.date_de_l_échéance égal à |2004-12-31|
+  définition seuil.montant_avant_majoration égal à 100 €
+  définition seuil.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion seuil.statut = NonMajorée
+  # Cas d'essai synthétique : au 1er janvier 2005, premier jour de la première année majorée.
+  définition lendemain.date_d_application égal à |2004-01-01|
+  définition lendemain.durée_d_échelonnement_en_mois égal à 24
+  définition lendemain.date_du_premier_paiement égal à |2004-01-15|
+  définition lendemain.date_de_l_échéance égal à |2005-01-01|
+  définition lendemain.montant_avant_majoration égal à 100 €
+  définition lendemain.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion lendemain.statut = Majorée
+  assertion lendemain.montant_de_l_échéance = Présent contenu 102 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationTauxNonConnu:
+  cas champ d'application MajorationÉchéanceVersement
+
+champ d'application TestMajorationTauxNonConnu:
+  # Cas d'essai synthétique : échéance majorable du 15 janvier 2005, taux de l'année non reçu.
+  définition cas.date_d_application égal à |2004-01-01|
+  définition cas.durée_d_échelonnement_en_mois égal à 24
+  définition cas.date_du_premier_paiement égal à |2004-01-15|
+  définition cas.date_de_l_échéance égal à |2005-01-15|
+  définition cas.montant_avant_majoration égal à 100 €
+  définition cas.taux_prévisionnel_de_l_année égal à Absent
+  assertion cas.statut = TauxNonConnu
+  assertion cas.montant_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationCumulÀQualifier:
+  cas champ d'application MajorationÉchéanceVersement
+
+champ d'application TestMajorationCumulÀQualifier:
+  # Cas d'essai synthétique : échéance du 15 janvier 2006, année civile ultérieure à la première année majorée (2005).
+  définition cas.date_d_application égal à |2004-01-01|
+  définition cas.durée_d_échelonnement_en_mois égal à 24
+  définition cas.date_du_premier_paiement égal à |2004-01-15|
+  définition cas.date_de_l_échéance égal à |2006-01-15|
+  définition cas.montant_avant_majoration égal à 100 €
+  définition cas.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion cas.statut = CumulÀQualifier
+  assertion cas.montant_de_l_échéance = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationMontantAuCentime:
+  cas champ d'application MajorationÉchéanceVersement
+
+champ d'application TestMajorationMontantAuCentime:
+  # Cas d'essai synthétique : 100,01 € majorés de 2 % ; 100,01 × 2 % = 2,0002 €, arrondi à 2,00 €.
+  définition cas.date_d_application égal à |2004-01-01|
+  définition cas.durée_d_échelonnement_en_mois égal à 24
+  définition cas.date_du_premier_paiement égal à |2004-01-15|
+  définition cas.date_de_l_échéance égal à |2005-03-31|
+  définition cas.montant_avant_majoration égal à 100,01 €
+  définition cas.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion cas.statut = Majorée
+  assertion cas.montant_de_l_échéance = Présent contenu 102,01 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationPremierPaiementEnDécembre:
+  cas champ d'application MajorationÉchéanceVersement
+
+champ d'application TestMajorationPremierPaiementEnDécembre:
+  # Cas d'essai synthétique : premier paiement le 15 décembre 2004 ; seuil au 30 novembre 2005, première année majorée 2005.
+  définition cas.date_d_application égal à |2004-01-01|
+  définition cas.durée_d_échelonnement_en_mois égal à 24
+  définition cas.date_du_premier_paiement égal à |2004-12-15|
+  définition cas.date_de_l_échéance égal à |2005-12-01|
+  définition cas.montant_avant_majoration égal à 100 €
+  définition cas.taux_prévisionnel_de_l_année égal à Présent contenu 2%
+  assertion cas.statut = Majorée
+  assertion cas.montant_de_l_échéance = Présent contenu 102 €
+```

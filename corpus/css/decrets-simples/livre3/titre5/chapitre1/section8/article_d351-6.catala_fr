@@ -1,0 +1,89 @@
+#### Article D351-6|LEGIARTI000006736536
+
+La prise en compte du versement effectué en application des dispositions de l'article L. 351-14-1 ne peut avoir pour effet de porter à plus de quatre le nombre de trimestres d'assurance au titre d'une même année civile pris en compte par le régime général de sécurité sociale.
+
+Interface `PlafondTrimestresVersementAnnuel@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+Un appel porte sur une année civile. La sortie donne le plus grand nombre de trimestres du versement que le plafond de quatre trimestres autorise à prendre en compte pour cette année ; elle ne choisit aucun nombre de trimestres retenus.
+
+```catala
+déclaration champ d'application PlafondTrimestresVersementAnnuel:
+  entrée date_d_application contenu date
+  entrée trimestres_pris_en_compte_sans_le_versement contenu entier
+  entrée trimestres_du_versement contenu entier
+  résultat maximum_de_trimestres_du_versement_admissible contenu entier
+
+champ d'application PlafondTrimestresVersementAnnuel:
+  # LEGIARTI000006736536, début de validité de la version.
+  assertion date_d_application >= |2004-01-01|
+  # Source : fiche d'analyse, les deux nombres reçus sont positifs ou nuls.
+  assertion trimestres_pris_en_compte_sans_le_versement >= 0
+  assertion trimestres_du_versement >= 0
+
+  # CSS, article D. 351-6, alinéa unique : la prise en compte du versement ne peut porter à plus de quatre les trimestres d'une même année civile ; le plafond ne retire rien aux trimestres déjà comptés.
+  définition maximum_de_trimestres_du_versement_admissible égal à
+    Entier.min de trimestres_du_versement, (Entier.max de 0, (4 - trimestres_pris_en_compte_sans_le_versement))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPlafondTrimestresVersementSousLePlafond:
+  cas_1 champ d'application PlafondTrimestresVersementAnnuel
+  cas_2 champ d'application PlafondTrimestresVersementAnnuel
+  cas_3 champ d'application PlafondTrimestresVersementAnnuel
+
+champ d'application TestPlafondTrimestresVersementSousLePlafond:
+  # Cas d'essai synthétique : 1 trimestre sans versement et 2 du versement ; la place restante (3) ne borne pas.
+  définition cas_1.date_d_application égal à |2004-01-01|
+  définition cas_1.trimestres_pris_en_compte_sans_le_versement égal à 1
+  définition cas_1.trimestres_du_versement égal à 2
+  assertion cas_1.maximum_de_trimestres_du_versement_admissible = 2
+  # Cas d'essai synthétique : aucun trimestre sans versement et 4 du versement ; le plafond est exactement atteint.
+  définition cas_2.date_d_application égal à |2004-01-01|
+  définition cas_2.trimestres_pris_en_compte_sans_le_versement égal à 0
+  définition cas_2.trimestres_du_versement égal à 4
+  assertion cas_2.maximum_de_trimestres_du_versement_admissible = 4
+  # Cas d'essai synthétique : 2 trimestres sans versement et 3 du versement ; place restante de 2.
+  définition cas_3.date_d_application égal à |2004-01-01|
+  définition cas_3.trimestres_pris_en_compte_sans_le_versement égal à 2
+  définition cas_3.trimestres_du_versement égal à 3
+  assertion cas_3.maximum_de_trimestres_du_versement_admissible = 2
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPlafondTrimestresVersementPlafonné:
+  cas_1 champ d'application PlafondTrimestresVersementAnnuel
+  cas_2 champ d'application PlafondTrimestresVersementAnnuel
+  cas_3 champ d'application PlafondTrimestresVersementAnnuel
+
+champ d'application TestPlafondTrimestresVersementPlafonné:
+  # Cas d'essai synthétique : 3 trimestres sans versement et 2 du versement ; une seule place reste.
+  définition cas_1.date_d_application égal à |2004-01-01|
+  définition cas_1.trimestres_pris_en_compte_sans_le_versement égal à 3
+  définition cas_1.trimestres_du_versement égal à 2
+  assertion cas_1.maximum_de_trimestres_du_versement_admissible = 1
+  # Cas d'essai synthétique : 4 trimestres sans versement ; plus aucune place.
+  définition cas_2.date_d_application égal à |2004-01-01|
+  définition cas_2.trimestres_pris_en_compte_sans_le_versement égal à 4
+  définition cas_2.trimestres_du_versement égal à 2
+  assertion cas_2.maximum_de_trimestres_du_versement_admissible = 0
+  # Cas d'essai synthétique : 5 trimestres sans versement ; le maximum reste 0 et ne devient pas négatif.
+  définition cas_3.date_d_application égal à |2004-01-01|
+  définition cas_3.trimestres_pris_en_compte_sans_le_versement égal à 5
+  définition cas_3.trimestres_du_versement égal à 2
+  assertion cas_3.maximum_de_trimestres_du_versement_admissible = 0
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPlafondTrimestresVersementSansVersement:
+  cas champ d'application PlafondTrimestresVersementAnnuel
+
+champ d'application TestPlafondTrimestresVersementSansVersement:
+  # Cas d'essai synthétique : aucun trimestre ajouté par le versement ; le maximum est 0.
+  définition cas.date_d_application égal à |2004-01-01|
+  définition cas.trimestres_pris_en_compte_sans_le_versement égal à 2
+  définition cas.trimestres_du_versement égal à 0
+  assertion cas.maximum_de_trimestres_du_versement_admissible = 0
+```
