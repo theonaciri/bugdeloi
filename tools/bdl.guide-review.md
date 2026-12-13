@@ -29,11 +29,12 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
 3. Exécute au moins un cas que l'auteur n'a pas écrit :
    - une analyse : `tools/bdl.sh try SHA:analyses/LEGIARTI….md` écrit un modèle d'essai dans `.bdl/essais`, puis le
      lance une fois rempli. Un essai porte le commit dans son nom : recopie ton ancien essai pour un nouveau commit ;
-   - une traduction : depuis la racine du clone, copie le fichier dans `.bdl/essais/` (ignoré par Git, donc
-     visible du montage ci-dessous), ajoute un champ `#[test]` et une assertion, puis exécute
-     `clerk test -I .bdl/essais .bdl/essais/<fichier>` dans l'image préparée par `tools/bdl.sh setup` (c'est ce
-     que fait `tools/bdl.sh`, qui accepte une traduction sans `clerk` local ; sur ARM, `setup` peut avoir
-     construit `localhost/bugdeloi-catala:1.3.2`, et `.bdl/config` porte le moteur et l'image retenus) :
+   - une traduction : depuis la racine du clone, copie le fichier dans `.bdl/essais/` (ignoré par Git), ajoute un
+     scope `#[test]` et une assertion, puis exécute `clerk test <fichier>` (chemin relatif à `.bdl/essais`) dans
+     l'image préparée par `tools/bdl.sh setup`. Seul `.bdl/essais` est monté : le reste du dépôt n'entre pas dans
+     le périmètre de Clerk. C'est ce que fait `tools/bdl.sh`, qui accepte une traduction sans `clerk` local ; sur
+     ARM, `setup` peut avoir construit `localhost/bugdeloi-catala:1.3.2`, et `.bdl/config` porte le moteur et
+     l'image retenus :
 
      ```sh
      engine=$(sed -n 's/^engine=//p' .bdl/config)
@@ -41,10 +42,10 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
      timeout 300 "$engine" run --rm --pull=never --network=none --read-only \
        --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL \
        --cpus=2 --memory=2g --pids-limit=128 \
-       -v "$PWD:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
+       -v "$PWD/.bdl/essais:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
        --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
        -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-       -w /work "$image" clerk test --color=never -I .bdl/essais .bdl/essais/<fichier>
+       -w /work "$image" clerk test --color=never <fichier>
      ```
 
 ## Ce qui bloque

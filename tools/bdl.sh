@@ -110,6 +110,15 @@ container_engine() {
     die "Ce contrôle demande Podman ou Docker. Installez l’un des deux, démarrez-le, puis relancez tools/bdl.sh setup."
 }
 
+# L'image du dépôt tourne en nobody : sans correspondance d'identité, le conteneur ne peut lire les
+# fichiers privés de l'utilisateur que si on les ouvre à tous les comptes de la machine.
+container_identity() {
+  case "$(basename "$1")" in
+  podman) printf '%s\n' '--userns=keep-id:uid=65534,gid=65534' ;;
+  docker) printf '%s\n' "--user=$(id -u):$(id -g)" ;;
+  esac
+}
+
 # Commande d'installation des outils manquants, selon le gestionnaire de paquets présent.
 install_hint() {
   local tool packages=
@@ -1176,8 +1185,8 @@ check_task() {
     if (( ${#emitted_sheets[@]} )) && ! engine=$(find_engine); then
       printf 'Interface non compilée ici, faute de Podman ou Docker : Catala la vérifiera en CI.\n' >&2
     elif (( ${#emitted_sheets[@]} )); then
-      chmod -R a+rX "$sheet_dir"
-      "$engine" run --rm --pull=never --network=none --read-only \
+      read -r -a id_flags <<< "$(container_identity "$engine")"
+      "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
         --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
         -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
         --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
@@ -1254,8 +1263,8 @@ try_sheet() {
   fi
   engine=$(container_engine)
   rm -f -- "$sheet_dir/fiche.md"
-  chmod -R a+rX "$sheet_dir"
-  timeout 300 "$engine" run --rm --pull=never --network=none --read-only \
+  read -r -a id_flags <<< "$(container_identity "$engine")"
+  timeout 300 "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
     --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
     -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
     --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
