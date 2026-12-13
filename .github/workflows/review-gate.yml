@@ -20,21 +20,19 @@ on:
 
 permissions: {}
 
-# La fin d'un contrôle sans effet sur le verdict (verify, GitGuardian…) ne lance aucun passage. Elle reçoit son
-# propre groupe : dans celui de la garde, elle évincerait le passage en attente. Les noms sont ceux de
-# JUDGED_CHECKS dans scripts/review-gate.ts.
+# La fin d'un contrôle sans effet sur le verdict (GitGuardian…) ne lance aucun passage. Elle reçoit son propre
+# groupe : dans celui de la garde, elle évincerait le passage en attente. Le nom est celui de JUDGED_CHECK dans
+# scripts/review-gate.ts. GitHub n'envoie pas cet événement pour les contrôles d'Actions (verify, corpus-check).
 concurrency:
   group: >-
     ${{ github.event_name == 'check_run'
-    && !contains(fromJSON('["CodeRabbit","corpus-check"]'), github.event.check_run.name)
+    && github.event.check_run.name != 'CodeRabbit'
     && format('review-gate-ignored-{0}', github.run_id) || 'review-gate' }}
   cancel-in-progress: false
 
 jobs:
   gate:
-    if: >-
-      github.event_name != 'check_run'
-      || contains(fromJSON('["CodeRabbit","corpus-check"]'), github.event.check_run.name)
+    if: github.event_name != 'check_run' || github.event.check_run.name == 'CodeRabbit'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
