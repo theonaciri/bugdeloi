@@ -29,10 +29,11 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
 3. Exécute au moins un cas que l'auteur n'a pas écrit :
    - une analyse : `tools/bdl.sh try SHA:analyses/LEGIARTI….md` écrit un modèle d'essai dans `.bdl/essais`, puis le
      lance une fois rempli. Un essai porte le commit dans son nom : recopie ton ancien essai pour un nouveau commit ;
-   - une traduction : copie le fichier hors du dépôt, ajoute un champ `#[test]` et une assertion, puis exécute
-     `clerk test` dans l'image préparée par `tools/bdl.sh setup` (c'est ce que fait `tools/bdl.sh`, qui accepte
-     une traduction sans `clerk` local ; sur ARM, `setup` peut avoir construit `localhost/bugdeloi-catala:1.3.2`,
-     et `.bdl/config` porte le moteur et l'image retenus) :
+   - une traduction : copie le fichier dans `.bdl/essais/` (ignoré par Git, donc visible du montage ci-dessous),
+     ajoute un champ `#[test]` et une assertion, puis exécute `clerk test .bdl/essais/<fichier>` dans l'image
+     préparée par `tools/bdl.sh setup` (c'est ce que fait `tools/bdl.sh`, qui accepte une traduction sans `clerk`
+     local ; sur ARM, `setup` peut avoir construit `localhost/bugdeloi-catala:1.3.2`, et `.bdl/config` porte le
+     moteur et l'image retenus) :
 
      ```sh
      engine=$(sed -n 's/^engine=//p' .bdl/config)
