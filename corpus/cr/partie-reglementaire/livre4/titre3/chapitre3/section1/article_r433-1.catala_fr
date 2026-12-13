@@ -28,6 +28,7 @@ déclaration champ d'application RouteR433_1:
   entrée non_respect_passage_niveau contenu booléen
   entrée non_respect_autre contenu booléen
   entrée depassement_dimensions_pct contenu décimal
+  interne regime contenu booléen
   résultat autorisation_prealable contenu booléen
   résultat declaration_prealable_requise contenu booléen
   résultat contravention_cinquieme_absence contenu booléen
@@ -45,13 +46,16 @@ champ d'application RouteR433_1:
   définition autorisation_prealable égal à non vehicule_declaration_ibis et (charge_indivisible ou (materiel_agricole_forestier et (longueur_m > 25,0 ou largeur_m > 4,50)) ou vehicule_forain ou (ensemble_forain et longueur_ensemble_forain_m > 30,0) ou engin_special ou travaux_publics ou depasse_limites_r435)
   définition declaration_prealable_requise égal à vehicule_declaration_ibis
   définition contravention_cinquieme_absence égal à (autorisation_prealable et non autorisation_prefectorale) ou (vehicule_declaration_ibis et non recepisse_presente)
-  définition contravention_quatrieme_poids_essieu égal à (autorisation_prefectorale ou (vehicule_declaration_ibis et recepisse_presente)) et (non_respect_poids ou non_respect_charge_essieu)
-  définition contravention_cinquieme_itineraire_pn égal à (autorisation_prefectorale ou (vehicule_declaration_ibis et recepisse_presente)) et (non_respect_itineraire ou non_respect_passage_niveau)
+  # Source : R433-1 III (LEGIARTI000033841902) : le non-respect des prescriptions de l'autorisation (I) ou des dispositions de l'arrêté (I bis) est puni dans les deux régimes ; le récépissé n'est pas une condition de ce non-respect.
+  définition regime égal à vehicule_declaration_ibis ou (autorisation_prealable et autorisation_prefectorale)
+  définition contravention_quatrieme_poids_essieu égal à regime et (non_respect_poids ou non_respect_charge_essieu)
+  définition contravention_cinquieme_itineraire_pn égal à regime et (non_respect_itineraire ou non_respect_passage_niveau)
   # Source : R433-1 III, 5° et « Toutefois » (LEGIARTI000033841902) : dimensions dépassées de plus de 20 % relèvent de la cinquième classe ; jusqu'à 20 % incluse, la quatrième (5°).
-  définition contravention_quatrieme_autre égal à (autorisation_prefectorale ou (vehicule_declaration_ibis et recepisse_presente)) et (non_respect_autre ou (depassement_dimensions_pct > 0,0 et depassement_dimensions_pct <= 20,0))
+  définition contravention_quatrieme_autre égal à regime et (non_respect_autre ou (depassement_dimensions_pct > 0,0 et depassement_dimensions_pct <= 20,0))
   # Source : article R433-1 (LEGIARTI000033841902), voir le détail par alinéa ci-dessus.
-  définition contravention_cinquieme_dimensions égal à (autorisation_prefectorale ou (vehicule_declaration_ibis et recepisse_presente)) et depassement_dimensions_pct > 20,0
-  définition immobilisation_possible égal à (autorisation_prealable et (non autorisation_presentee ou non prescriptions_autorisation_respectees)) ou (vehicule_declaration_ibis et non recepisse_presente)
+  définition contravention_cinquieme_dimensions égal à regime et depassement_dimensions_pct > 20,0
+  # Source : R433-1 VI (LEGIARTI000033841902) : immobilisation si l'autorisation n'est pas présentée ou non respectée, ou si le récépissé manque ou que l'arrêté n'est pas respecté.
+  définition immobilisation_possible égal à (autorisation_prealable et (non autorisation_presentee ou non prescriptions_autorisation_respectees)) ou (vehicule_declaration_ibis et (non recepisse_presente ou non_respect_poids ou non_respect_charge_essieu ou non_respect_itineraire ou non_respect_passage_niveau ou non_respect_autre ou depassement_dimensions_pct > 0,0))
 ```
 
 ```catala
@@ -359,4 +363,681 @@ champ d'application TestRouteR433_1:
   définition cas_12.non_respect_autre égal à faux
   définition cas_12.depassement_dimensions_pct égal à 20,01
   assertion cas_12.contravention_cinquieme_dimensions = vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR433_1Regime:
+  cas_a champ d'application RouteR433_1
+  cas_b champ d'application RouteR433_1
+  cas_c champ d'application RouteR433_1
+  cas_d champ d'application RouteR433_1
+  cas_e champ d'application RouteR433_1
+  cas_f champ d'application RouteR433_1
+  cas_g champ d'application RouteR433_1
+  cas_h champ d'application RouteR433_1
+  cas_i champ d'application RouteR433_1
+  cas_j champ d'application RouteR433_1
+  cas_k champ d'application RouteR433_1
+  cas_l champ d'application RouteR433_1
+  cas_m champ d'application RouteR433_1
+  cas_n champ d'application RouteR433_1
+  cas_o champ d'application RouteR433_1
+  cas_p champ d'application RouteR433_1
+  cas_q champ d'application RouteR433_1
+  cas_r champ d'application RouteR433_1
+  cas_s champ d'application RouteR433_1
+  cas_t champ d'application RouteR433_1
+  cas_u champ d'application RouteR433_1
+  cas_v champ d'application RouteR433_1
+  cas_w champ d'application RouteR433_1
+
+champ d'application TestRouteR433_1Regime:
+  # Cas d'essai synthétique : alinéa I, 5°, engin spécial seul : autorisation préalable, et sans autorisation la contravention d'absence.
+  définition cas_a.date_d_application égal à |2017-03-01|
+  définition cas_a.charge_indivisible égal à faux
+  définition cas_a.materiel_agricole_forestier égal à faux
+  définition cas_a.longueur_m égal à 0,0
+  définition cas_a.largeur_m égal à 0,0
+  définition cas_a.vehicule_forain égal à faux
+  définition cas_a.ensemble_forain égal à faux
+  définition cas_a.longueur_ensemble_forain_m égal à 0,0
+  définition cas_a.engin_special égal à vrai
+  définition cas_a.travaux_publics égal à faux
+  définition cas_a.depasse_limites_r435 égal à faux
+  définition cas_a.vehicule_declaration_ibis égal à faux
+  définition cas_a.autorisation_prefectorale égal à faux
+  définition cas_a.autorisation_presentee égal à faux
+  définition cas_a.prescriptions_autorisation_respectees égal à faux
+  définition cas_a.recepisse_presente égal à faux
+  définition cas_a.non_respect_poids égal à faux
+  définition cas_a.non_respect_charge_essieu égal à faux
+  définition cas_a.non_respect_itineraire égal à faux
+  définition cas_a.non_respect_passage_niveau égal à faux
+  définition cas_a.non_respect_autre égal à faux
+  définition cas_a.depassement_dimensions_pct égal à 0,0
+  assertion cas_a.autorisation_prealable
+  assertion cas_a.contravention_cinquieme_absence
+  assertion non cas_a.contravention_quatrieme_poids_essieu
+  assertion non cas_a.contravention_cinquieme_itineraire_pn
+  assertion non cas_a.contravention_quatrieme_autre
+  assertion non cas_a.contravention_cinquieme_dimensions
+  assertion cas_a.immobilisation_possible
+  # Cas d'essai synthétique : alinéa I, 6°, matériel de travaux publics seul : autorisation préalable.
+  définition cas_b.date_d_application égal à |2017-03-01|
+  définition cas_b.charge_indivisible égal à faux
+  définition cas_b.materiel_agricole_forestier égal à faux
+  définition cas_b.longueur_m égal à 0,0
+  définition cas_b.largeur_m égal à 0,0
+  définition cas_b.vehicule_forain égal à faux
+  définition cas_b.ensemble_forain égal à faux
+  définition cas_b.longueur_ensemble_forain_m égal à 0,0
+  définition cas_b.engin_special égal à faux
+  définition cas_b.travaux_publics égal à vrai
+  définition cas_b.depasse_limites_r435 égal à faux
+  définition cas_b.vehicule_declaration_ibis égal à faux
+  définition cas_b.autorisation_prefectorale égal à faux
+  définition cas_b.autorisation_presentee égal à faux
+  définition cas_b.prescriptions_autorisation_respectees égal à faux
+  définition cas_b.recepisse_presente égal à faux
+  définition cas_b.non_respect_poids égal à faux
+  définition cas_b.non_respect_charge_essieu égal à faux
+  définition cas_b.non_respect_itineraire égal à faux
+  définition cas_b.non_respect_passage_niveau égal à faux
+  définition cas_b.non_respect_autre égal à faux
+  définition cas_b.depassement_dimensions_pct égal à 0,0
+  assertion cas_b.autorisation_prealable
+  # Cas d'essai synthétique : aucune catégorie du I : pas d'autorisation préalable, pas d'absence, pas de contravention de prescription sans autorisation.
+  définition cas_c.date_d_application égal à |2017-03-01|
+  définition cas_c.charge_indivisible égal à faux
+  définition cas_c.materiel_agricole_forestier égal à faux
+  définition cas_c.longueur_m égal à 0,0
+  définition cas_c.largeur_m égal à 0,0
+  définition cas_c.vehicule_forain égal à faux
+  définition cas_c.ensemble_forain égal à faux
+  définition cas_c.longueur_ensemble_forain_m égal à 0,0
+  définition cas_c.engin_special égal à faux
+  définition cas_c.travaux_publics égal à faux
+  définition cas_c.depasse_limites_r435 égal à faux
+  définition cas_c.vehicule_declaration_ibis égal à faux
+  définition cas_c.autorisation_prefectorale égal à faux
+  définition cas_c.autorisation_presentee égal à faux
+  définition cas_c.prescriptions_autorisation_respectees égal à faux
+  définition cas_c.recepisse_presente égal à faux
+  définition cas_c.non_respect_poids égal à vrai
+  définition cas_c.non_respect_charge_essieu égal à faux
+  définition cas_c.non_respect_itineraire égal à faux
+  définition cas_c.non_respect_passage_niveau égal à faux
+  définition cas_c.non_respect_autre égal à faux
+  définition cas_c.depassement_dimensions_pct égal à 0,0
+  assertion non cas_c.autorisation_prealable
+  assertion non cas_c.contravention_cinquieme_absence
+  assertion non cas_c.contravention_quatrieme_poids_essieu
+  assertion non cas_c.contravention_cinquieme_itineraire_pn
+  assertion non cas_c.contravention_quatrieme_autre
+  assertion non cas_c.contravention_cinquieme_dimensions
+  assertion non cas_c.immobilisation_possible
+  # Cas d'essai synthétique : alinéa III, autorisation préfectorale présentée : le dépassement du poids est de quatrième classe.
+  définition cas_d.date_d_application égal à |2017-03-01|
+  définition cas_d.charge_indivisible égal à vrai
+  définition cas_d.materiel_agricole_forestier égal à faux
+  définition cas_d.longueur_m égal à 0,0
+  définition cas_d.largeur_m égal à 0,0
+  définition cas_d.vehicule_forain égal à faux
+  définition cas_d.ensemble_forain égal à faux
+  définition cas_d.longueur_ensemble_forain_m égal à 0,0
+  définition cas_d.engin_special égal à faux
+  définition cas_d.travaux_publics égal à faux
+  définition cas_d.depasse_limites_r435 égal à faux
+  définition cas_d.vehicule_declaration_ibis égal à faux
+  définition cas_d.autorisation_prefectorale égal à vrai
+  définition cas_d.autorisation_presentee égal à vrai
+  définition cas_d.prescriptions_autorisation_respectees égal à vrai
+  définition cas_d.recepisse_presente égal à faux
+  définition cas_d.non_respect_poids égal à vrai
+  définition cas_d.non_respect_charge_essieu égal à faux
+  définition cas_d.non_respect_itineraire égal à faux
+  définition cas_d.non_respect_passage_niveau égal à faux
+  définition cas_d.non_respect_autre égal à faux
+  définition cas_d.depassement_dimensions_pct égal à 0,0
+  assertion cas_d.autorisation_prealable
+  assertion non cas_d.contravention_cinquieme_absence
+  assertion cas_d.contravention_quatrieme_poids_essieu
+  assertion non cas_d.contravention_cinquieme_itineraire_pn
+  assertion non cas_d.contravention_quatrieme_autre
+  assertion non cas_d.contravention_cinquieme_dimensions
+  assertion non cas_d.immobilisation_possible
+  # Cas d'essai synthétique : I bis avec récépissé absent : absence, contravention de prescription et immobilisation (III, VI).
+  définition cas_e.date_d_application égal à |2017-03-01|
+  définition cas_e.charge_indivisible égal à vrai
+  définition cas_e.materiel_agricole_forestier égal à faux
+  définition cas_e.longueur_m égal à 0,0
+  définition cas_e.largeur_m égal à 0,0
+  définition cas_e.vehicule_forain égal à faux
+  définition cas_e.ensemble_forain égal à faux
+  définition cas_e.longueur_ensemble_forain_m égal à 0,0
+  définition cas_e.engin_special égal à faux
+  définition cas_e.travaux_publics égal à faux
+  définition cas_e.depasse_limites_r435 égal à faux
+  définition cas_e.vehicule_declaration_ibis égal à vrai
+  définition cas_e.autorisation_prefectorale égal à faux
+  définition cas_e.autorisation_presentee égal à faux
+  définition cas_e.prescriptions_autorisation_respectees égal à faux
+  définition cas_e.recepisse_presente égal à faux
+  définition cas_e.non_respect_poids égal à vrai
+  définition cas_e.non_respect_charge_essieu égal à faux
+  définition cas_e.non_respect_itineraire égal à faux
+  définition cas_e.non_respect_passage_niveau égal à faux
+  définition cas_e.non_respect_autre égal à faux
+  définition cas_e.depassement_dimensions_pct égal à 0,0
+  assertion cas_e.contravention_cinquieme_absence
+  assertion cas_e.contravention_quatrieme_poids_essieu
+  assertion cas_e.immobilisation_possible
+  # Cas d'essai synthétique : I bis sans récépissé et hors catégorie du I : absence et immobilisation par le second membre.
+  définition cas_f.date_d_application égal à |2017-03-01|
+  définition cas_f.charge_indivisible égal à faux
+  définition cas_f.materiel_agricole_forestier égal à faux
+  définition cas_f.longueur_m égal à 0,0
+  définition cas_f.largeur_m égal à 0,0
+  définition cas_f.vehicule_forain égal à faux
+  définition cas_f.ensemble_forain égal à faux
+  définition cas_f.longueur_ensemble_forain_m égal à 0,0
+  définition cas_f.engin_special égal à faux
+  définition cas_f.travaux_publics égal à faux
+  définition cas_f.depasse_limites_r435 égal à faux
+  définition cas_f.vehicule_declaration_ibis égal à vrai
+  définition cas_f.autorisation_prefectorale égal à faux
+  définition cas_f.autorisation_presentee égal à faux
+  définition cas_f.prescriptions_autorisation_respectees égal à faux
+  définition cas_f.recepisse_presente égal à faux
+  définition cas_f.non_respect_poids égal à faux
+  définition cas_f.non_respect_charge_essieu égal à faux
+  définition cas_f.non_respect_itineraire égal à faux
+  définition cas_f.non_respect_passage_niveau égal à faux
+  définition cas_f.non_respect_autre égal à faux
+  définition cas_f.depassement_dimensions_pct égal à 0,0
+  assertion non cas_f.autorisation_prealable
+  assertion cas_f.contravention_cinquieme_absence
+  assertion non cas_f.contravention_quatrieme_poids_essieu
+  assertion cas_f.immobilisation_possible
+  # Cas d'essai synthétique : I bis avec récépissé : pas d'absence, pas de contravention ni d'immobilisation sans autre manquement.
+  définition cas_g.date_d_application égal à |2017-03-01|
+  définition cas_g.charge_indivisible égal à faux
+  définition cas_g.materiel_agricole_forestier égal à faux
+  définition cas_g.longueur_m égal à 0,0
+  définition cas_g.largeur_m égal à 0,0
+  définition cas_g.vehicule_forain égal à faux
+  définition cas_g.ensemble_forain égal à faux
+  définition cas_g.longueur_ensemble_forain_m égal à 0,0
+  définition cas_g.engin_special égal à faux
+  définition cas_g.travaux_publics égal à faux
+  définition cas_g.depasse_limites_r435 égal à faux
+  définition cas_g.vehicule_declaration_ibis égal à vrai
+  définition cas_g.autorisation_prefectorale égal à vrai
+  définition cas_g.autorisation_presentee égal à vrai
+  définition cas_g.prescriptions_autorisation_respectees égal à vrai
+  définition cas_g.recepisse_presente égal à vrai
+  définition cas_g.non_respect_poids égal à faux
+  définition cas_g.non_respect_charge_essieu égal à faux
+  définition cas_g.non_respect_itineraire égal à faux
+  définition cas_g.non_respect_passage_niveau égal à faux
+  définition cas_g.non_respect_autre égal à faux
+  définition cas_g.depassement_dimensions_pct égal à 0,0
+  assertion non cas_g.contravention_cinquieme_absence
+  assertion non cas_g.contravention_quatrieme_poids_essieu
+  assertion non cas_g.contravention_cinquieme_itineraire_pn
+  assertion non cas_g.contravention_quatrieme_autre
+  assertion non cas_g.contravention_cinquieme_dimensions
+  assertion non cas_g.immobilisation_possible
+  # Cas d'essai synthétique : hors I et I bis, récépissé présent : ni absence ni prescription ni immobilisation.
+  définition cas_h.date_d_application égal à |2017-03-01|
+  définition cas_h.charge_indivisible égal à faux
+  définition cas_h.materiel_agricole_forestier égal à faux
+  définition cas_h.longueur_m égal à 0,0
+  définition cas_h.largeur_m égal à 0,0
+  définition cas_h.vehicule_forain égal à faux
+  définition cas_h.ensemble_forain égal à faux
+  définition cas_h.longueur_ensemble_forain_m égal à 0,0
+  définition cas_h.engin_special égal à faux
+  définition cas_h.travaux_publics égal à faux
+  définition cas_h.depasse_limites_r435 égal à faux
+  définition cas_h.vehicule_declaration_ibis égal à faux
+  définition cas_h.autorisation_prefectorale égal à faux
+  définition cas_h.autorisation_presentee égal à faux
+  définition cas_h.prescriptions_autorisation_respectees égal à faux
+  définition cas_h.recepisse_presente égal à vrai
+  définition cas_h.non_respect_poids égal à vrai
+  définition cas_h.non_respect_charge_essieu égal à faux
+  définition cas_h.non_respect_itineraire égal à faux
+  définition cas_h.non_respect_passage_niveau égal à faux
+  définition cas_h.non_respect_autre égal à faux
+  définition cas_h.depassement_dimensions_pct égal à 0,0
+  assertion non cas_h.contravention_cinquieme_absence
+  assertion non cas_h.contravention_quatrieme_poids_essieu
+  assertion non cas_h.contravention_quatrieme_autre
+  assertion non cas_h.contravention_cinquieme_dimensions
+  assertion non cas_h.immobilisation_possible
+  # Cas d'essai synthétique : alinéa III, non-respect d'itinéraire avec autorisation : cinquième classe.
+  définition cas_i.date_d_application égal à |2017-03-01|
+  définition cas_i.charge_indivisible égal à vrai
+  définition cas_i.materiel_agricole_forestier égal à faux
+  définition cas_i.longueur_m égal à 0,0
+  définition cas_i.largeur_m égal à 0,0
+  définition cas_i.vehicule_forain égal à faux
+  définition cas_i.ensemble_forain égal à faux
+  définition cas_i.longueur_ensemble_forain_m égal à 0,0
+  définition cas_i.engin_special égal à faux
+  définition cas_i.travaux_publics égal à faux
+  définition cas_i.depasse_limites_r435 égal à faux
+  définition cas_i.vehicule_declaration_ibis égal à faux
+  définition cas_i.autorisation_prefectorale égal à vrai
+  définition cas_i.autorisation_presentee égal à vrai
+  définition cas_i.prescriptions_autorisation_respectees égal à vrai
+  définition cas_i.recepisse_presente égal à faux
+  définition cas_i.non_respect_poids égal à faux
+  définition cas_i.non_respect_charge_essieu égal à faux
+  définition cas_i.non_respect_itineraire égal à vrai
+  définition cas_i.non_respect_passage_niveau égal à faux
+  définition cas_i.non_respect_autre égal à faux
+  définition cas_i.depassement_dimensions_pct égal à 0,0
+  assertion cas_i.contravention_cinquieme_itineraire_pn
+  assertion non cas_i.contravention_quatrieme_poids_essieu
+  # Cas d'essai synthétique : sans autorisation, le non-respect d'itinéraire n'est pas une contravention de prescription.
+  définition cas_j.date_d_application égal à |2017-03-01|
+  définition cas_j.charge_indivisible égal à vrai
+  définition cas_j.materiel_agricole_forestier égal à faux
+  définition cas_j.longueur_m égal à 0,0
+  définition cas_j.largeur_m égal à 0,0
+  définition cas_j.vehicule_forain égal à faux
+  définition cas_j.ensemble_forain égal à faux
+  définition cas_j.longueur_ensemble_forain_m égal à 0,0
+  définition cas_j.engin_special égal à faux
+  définition cas_j.travaux_publics égal à faux
+  définition cas_j.depasse_limites_r435 égal à faux
+  définition cas_j.vehicule_declaration_ibis égal à faux
+  définition cas_j.autorisation_prefectorale égal à faux
+  définition cas_j.autorisation_presentee égal à faux
+  définition cas_j.prescriptions_autorisation_respectees égal à faux
+  définition cas_j.recepisse_presente égal à vrai
+  définition cas_j.non_respect_poids égal à faux
+  définition cas_j.non_respect_charge_essieu égal à faux
+  définition cas_j.non_respect_itineraire égal à vrai
+  définition cas_j.non_respect_passage_niveau égal à faux
+  définition cas_j.non_respect_autre égal à faux
+  définition cas_j.depassement_dimensions_pct égal à 0,0
+  assertion non cas_j.contravention_cinquieme_itineraire_pn
+  # Cas d'essai synthétique : alinéa III, 5°, autre prescription avec autorisation : quatrième classe.
+  définition cas_k.date_d_application égal à |2017-03-01|
+  définition cas_k.charge_indivisible égal à vrai
+  définition cas_k.materiel_agricole_forestier égal à faux
+  définition cas_k.longueur_m égal à 0,0
+  définition cas_k.largeur_m égal à 0,0
+  définition cas_k.vehicule_forain égal à faux
+  définition cas_k.ensemble_forain égal à faux
+  définition cas_k.longueur_ensemble_forain_m égal à 0,0
+  définition cas_k.engin_special égal à faux
+  définition cas_k.travaux_publics égal à faux
+  définition cas_k.depasse_limites_r435 égal à faux
+  définition cas_k.vehicule_declaration_ibis égal à faux
+  définition cas_k.autorisation_prefectorale égal à vrai
+  définition cas_k.autorisation_presentee égal à vrai
+  définition cas_k.prescriptions_autorisation_respectees égal à vrai
+  définition cas_k.recepisse_presente égal à faux
+  définition cas_k.non_respect_poids égal à faux
+  définition cas_k.non_respect_charge_essieu égal à faux
+  définition cas_k.non_respect_itineraire égal à faux
+  définition cas_k.non_respect_passage_niveau égal à faux
+  définition cas_k.non_respect_autre égal à vrai
+  définition cas_k.depassement_dimensions_pct égal à 0,0
+  assertion cas_k.contravention_quatrieme_autre
+  assertion non cas_k.contravention_cinquieme_dimensions
+  # Cas d'essai synthétique : aucun dépassement de dimensions : pas de cinquième classe ni de quatrième pour dimensions.
+  définition cas_l.date_d_application égal à |2017-03-01|
+  définition cas_l.charge_indivisible égal à vrai
+  définition cas_l.materiel_agricole_forestier égal à faux
+  définition cas_l.longueur_m égal à 0,0
+  définition cas_l.largeur_m égal à 0,0
+  définition cas_l.vehicule_forain égal à faux
+  définition cas_l.ensemble_forain égal à faux
+  définition cas_l.longueur_ensemble_forain_m égal à 0,0
+  définition cas_l.engin_special égal à faux
+  définition cas_l.travaux_publics égal à faux
+  définition cas_l.depasse_limites_r435 égal à faux
+  définition cas_l.vehicule_declaration_ibis égal à faux
+  définition cas_l.autorisation_prefectorale égal à vrai
+  définition cas_l.autorisation_presentee égal à vrai
+  définition cas_l.prescriptions_autorisation_respectees égal à vrai
+  définition cas_l.recepisse_presente égal à faux
+  définition cas_l.non_respect_poids égal à faux
+  définition cas_l.non_respect_charge_essieu égal à faux
+  définition cas_l.non_respect_itineraire égal à faux
+  définition cas_l.non_respect_passage_niveau égal à faux
+  définition cas_l.non_respect_autre égal à faux
+  définition cas_l.depassement_dimensions_pct égal à 0,0
+  assertion non cas_l.contravention_quatrieme_autre
+  assertion non cas_l.contravention_cinquieme_dimensions
+  # Cas d'essai synthétique : dimensions dépassées de 10 % : quatrième classe.
+  définition cas_m.date_d_application égal à |2017-03-01|
+  définition cas_m.charge_indivisible égal à vrai
+  définition cas_m.materiel_agricole_forestier égal à faux
+  définition cas_m.longueur_m égal à 0,0
+  définition cas_m.largeur_m égal à 0,0
+  définition cas_m.vehicule_forain égal à faux
+  définition cas_m.ensemble_forain égal à faux
+  définition cas_m.longueur_ensemble_forain_m égal à 0,0
+  définition cas_m.engin_special égal à faux
+  définition cas_m.travaux_publics égal à faux
+  définition cas_m.depasse_limites_r435 égal à faux
+  définition cas_m.vehicule_declaration_ibis égal à faux
+  définition cas_m.autorisation_prefectorale égal à vrai
+  définition cas_m.autorisation_presentee égal à vrai
+  définition cas_m.prescriptions_autorisation_respectees égal à vrai
+  définition cas_m.recepisse_presente égal à faux
+  définition cas_m.non_respect_poids égal à faux
+  définition cas_m.non_respect_charge_essieu égal à faux
+  définition cas_m.non_respect_itineraire égal à faux
+  définition cas_m.non_respect_passage_niveau égal à faux
+  définition cas_m.non_respect_autre égal à faux
+  définition cas_m.depassement_dimensions_pct égal à 10,0
+  assertion cas_m.contravention_quatrieme_autre
+  assertion non cas_m.contravention_cinquieme_dimensions
+  # Cas d'essai synthétique : dimensions dépassées de 25 % : cinquième classe seule.
+  définition cas_n.date_d_application égal à |2017-03-01|
+  définition cas_n.charge_indivisible égal à vrai
+  définition cas_n.materiel_agricole_forestier égal à faux
+  définition cas_n.longueur_m égal à 0,0
+  définition cas_n.largeur_m égal à 0,0
+  définition cas_n.vehicule_forain égal à faux
+  définition cas_n.ensemble_forain égal à faux
+  définition cas_n.longueur_ensemble_forain_m égal à 0,0
+  définition cas_n.engin_special égal à faux
+  définition cas_n.travaux_publics égal à faux
+  définition cas_n.depasse_limites_r435 égal à faux
+  définition cas_n.vehicule_declaration_ibis égal à faux
+  définition cas_n.autorisation_prefectorale égal à vrai
+  définition cas_n.autorisation_presentee égal à vrai
+  définition cas_n.prescriptions_autorisation_respectees égal à vrai
+  définition cas_n.recepisse_presente égal à faux
+  définition cas_n.non_respect_poids égal à faux
+  définition cas_n.non_respect_charge_essieu égal à faux
+  définition cas_n.non_respect_itineraire égal à faux
+  définition cas_n.non_respect_passage_niveau égal à faux
+  définition cas_n.non_respect_autre égal à faux
+  définition cas_n.depassement_dimensions_pct égal à 25,0
+  assertion non cas_n.contravention_quatrieme_autre
+  assertion cas_n.contravention_cinquieme_dimensions
+  # Cas d'essai synthétique : sans autorisation, un dépassement de dimensions n'est pas une contravention de prescription.
+  définition cas_o.date_d_application égal à |2017-03-01|
+  définition cas_o.charge_indivisible égal à vrai
+  définition cas_o.materiel_agricole_forestier égal à faux
+  définition cas_o.longueur_m égal à 0,0
+  définition cas_o.largeur_m égal à 0,0
+  définition cas_o.vehicule_forain égal à faux
+  définition cas_o.ensemble_forain égal à faux
+  définition cas_o.longueur_ensemble_forain_m égal à 0,0
+  définition cas_o.engin_special égal à faux
+  définition cas_o.travaux_publics égal à faux
+  définition cas_o.depasse_limites_r435 égal à faux
+  définition cas_o.vehicule_declaration_ibis égal à faux
+  définition cas_o.autorisation_prefectorale égal à faux
+  définition cas_o.autorisation_presentee égal à faux
+  définition cas_o.prescriptions_autorisation_respectees égal à faux
+  définition cas_o.recepisse_presente égal à vrai
+  définition cas_o.non_respect_poids égal à faux
+  définition cas_o.non_respect_charge_essieu égal à faux
+  définition cas_o.non_respect_itineraire égal à faux
+  définition cas_o.non_respect_passage_niveau égal à faux
+  définition cas_o.non_respect_autre égal à faux
+  définition cas_o.depassement_dimensions_pct égal à 25,0
+  assertion non cas_o.contravention_cinquieme_dimensions
+  # Cas d'essai synthétique : alinéa VI, véhicule non visé : pas d'immobilisation.
+  définition cas_p.date_d_application égal à |2017-03-01|
+  définition cas_p.charge_indivisible égal à faux
+  définition cas_p.materiel_agricole_forestier égal à faux
+  définition cas_p.longueur_m égal à 0,0
+  définition cas_p.largeur_m égal à 0,0
+  définition cas_p.vehicule_forain égal à faux
+  définition cas_p.ensemble_forain égal à faux
+  définition cas_p.longueur_ensemble_forain_m égal à 0,0
+  définition cas_p.engin_special égal à faux
+  définition cas_p.travaux_publics égal à faux
+  définition cas_p.depasse_limites_r435 égal à faux
+  définition cas_p.vehicule_declaration_ibis égal à faux
+  définition cas_p.autorisation_prefectorale égal à faux
+  définition cas_p.autorisation_presentee égal à faux
+  définition cas_p.prescriptions_autorisation_respectees égal à faux
+  définition cas_p.recepisse_presente égal à faux
+  définition cas_p.non_respect_poids égal à faux
+  définition cas_p.non_respect_charge_essieu égal à faux
+  définition cas_p.non_respect_itineraire égal à faux
+  définition cas_p.non_respect_passage_niveau égal à faux
+  définition cas_p.non_respect_autre égal à faux
+  définition cas_p.depassement_dimensions_pct égal à 0,0
+  assertion non cas_p.immobilisation_possible
+  # Cas d'essai synthétique : alinéa VI, autorisation préalable non présentée : immobilisation.
+  définition cas_q.date_d_application égal à |2017-03-01|
+  définition cas_q.charge_indivisible égal à vrai
+  définition cas_q.materiel_agricole_forestier égal à faux
+  définition cas_q.longueur_m égal à 0,0
+  définition cas_q.largeur_m égal à 0,0
+  définition cas_q.vehicule_forain égal à faux
+  définition cas_q.ensemble_forain égal à faux
+  définition cas_q.longueur_ensemble_forain_m égal à 0,0
+  définition cas_q.engin_special égal à faux
+  définition cas_q.travaux_publics égal à faux
+  définition cas_q.depasse_limites_r435 égal à faux
+  définition cas_q.vehicule_declaration_ibis égal à faux
+  définition cas_q.autorisation_prefectorale égal à faux
+  définition cas_q.autorisation_presentee égal à faux
+  définition cas_q.prescriptions_autorisation_respectees égal à vrai
+  définition cas_q.recepisse_presente égal à faux
+  définition cas_q.non_respect_poids égal à faux
+  définition cas_q.non_respect_charge_essieu égal à faux
+  définition cas_q.non_respect_itineraire égal à faux
+  définition cas_q.non_respect_passage_niveau égal à faux
+  définition cas_q.non_respect_autre égal à faux
+  définition cas_q.depassement_dimensions_pct égal à 0,0
+  assertion cas_q.immobilisation_possible
+  # Cas d'essai synthétique : alinéa VI, prescriptions de l'autorisation non respectées : immobilisation.
+  définition cas_r.date_d_application égal à |2017-03-01|
+  définition cas_r.charge_indivisible égal à vrai
+  définition cas_r.materiel_agricole_forestier égal à faux
+  définition cas_r.longueur_m égal à 0,0
+  définition cas_r.largeur_m égal à 0,0
+  définition cas_r.vehicule_forain égal à faux
+  définition cas_r.ensemble_forain égal à faux
+  définition cas_r.longueur_ensemble_forain_m égal à 0,0
+  définition cas_r.engin_special égal à faux
+  définition cas_r.travaux_publics égal à faux
+  définition cas_r.depasse_limites_r435 égal à faux
+  définition cas_r.vehicule_declaration_ibis égal à faux
+  définition cas_r.autorisation_prefectorale égal à vrai
+  définition cas_r.autorisation_presentee égal à vrai
+  définition cas_r.prescriptions_autorisation_respectees égal à faux
+  définition cas_r.recepisse_presente égal à faux
+  définition cas_r.non_respect_poids égal à faux
+  définition cas_r.non_respect_charge_essieu égal à faux
+  définition cas_r.non_respect_itineraire égal à faux
+  définition cas_r.non_respect_passage_niveau égal à faux
+  définition cas_r.non_respect_autre égal à faux
+  définition cas_r.depassement_dimensions_pct égal à 0,0
+  assertion cas_r.immobilisation_possible
+  # Cas d'essai synthétique : alinéa VI, autorisation présentée et respectée : pas d'immobilisation.
+  définition cas_s.date_d_application égal à |2017-03-01|
+  définition cas_s.charge_indivisible égal à vrai
+  définition cas_s.materiel_agricole_forestier égal à faux
+  définition cas_s.longueur_m égal à 0,0
+  définition cas_s.largeur_m égal à 0,0
+  définition cas_s.vehicule_forain égal à faux
+  définition cas_s.ensemble_forain égal à faux
+  définition cas_s.longueur_ensemble_forain_m égal à 0,0
+  définition cas_s.engin_special égal à faux
+  définition cas_s.travaux_publics égal à faux
+  définition cas_s.depasse_limites_r435 égal à faux
+  définition cas_s.vehicule_declaration_ibis égal à faux
+  définition cas_s.autorisation_prefectorale égal à vrai
+  définition cas_s.autorisation_presentee égal à vrai
+  définition cas_s.prescriptions_autorisation_respectees égal à vrai
+  définition cas_s.recepisse_presente égal à faux
+  définition cas_s.non_respect_poids égal à faux
+  définition cas_s.non_respect_charge_essieu égal à faux
+  définition cas_s.non_respect_itineraire égal à faux
+  définition cas_s.non_respect_passage_niveau égal à faux
+  définition cas_s.non_respect_autre égal à faux
+  définition cas_s.depassement_dimensions_pct égal à 0,0
+  assertion non cas_s.immobilisation_possible
+  # Cas d'essai synthétique : alinéa VI, I bis avec récépissé mais charge par essieu non respectée : immobilisation.
+  définition cas_t.date_d_application égal à |2017-03-01|
+  définition cas_t.charge_indivisible égal à faux
+  définition cas_t.materiel_agricole_forestier égal à faux
+  définition cas_t.longueur_m égal à 0,0
+  définition cas_t.largeur_m égal à 0,0
+  définition cas_t.vehicule_forain égal à faux
+  définition cas_t.ensemble_forain égal à faux
+  définition cas_t.longueur_ensemble_forain_m égal à 0,0
+  définition cas_t.engin_special égal à faux
+  définition cas_t.travaux_publics égal à faux
+  définition cas_t.depasse_limites_r435 égal à faux
+  définition cas_t.vehicule_declaration_ibis égal à vrai
+  définition cas_t.autorisation_prefectorale égal à faux
+  définition cas_t.autorisation_presentee égal à faux
+  définition cas_t.prescriptions_autorisation_respectees égal à faux
+  définition cas_t.recepisse_presente égal à vrai
+  définition cas_t.non_respect_poids égal à faux
+  définition cas_t.non_respect_charge_essieu égal à vrai
+  définition cas_t.non_respect_itineraire égal à faux
+  définition cas_t.non_respect_passage_niveau égal à faux
+  définition cas_t.non_respect_autre égal à faux
+  définition cas_t.depassement_dimensions_pct égal à 0,0
+  assertion cas_t.contravention_quatrieme_poids_essieu
+  assertion cas_t.immobilisation_possible
+  # Cas d'essai synthétique : alinéa VI, I bis avec récépissé et aucun manquement : pas d'immobilisation.
+  définition cas_u.date_d_application égal à |2017-03-01|
+  définition cas_u.charge_indivisible égal à faux
+  définition cas_u.materiel_agricole_forestier égal à faux
+  définition cas_u.longueur_m égal à 0,0
+  définition cas_u.largeur_m égal à 0,0
+  définition cas_u.vehicule_forain égal à faux
+  définition cas_u.ensemble_forain égal à faux
+  définition cas_u.longueur_ensemble_forain_m égal à 0,0
+  définition cas_u.engin_special égal à faux
+  définition cas_u.travaux_publics égal à faux
+  définition cas_u.depasse_limites_r435 égal à faux
+  définition cas_u.vehicule_declaration_ibis égal à vrai
+  définition cas_u.autorisation_prefectorale égal à faux
+  définition cas_u.autorisation_presentee égal à faux
+  définition cas_u.prescriptions_autorisation_respectees égal à faux
+  définition cas_u.recepisse_presente égal à vrai
+  définition cas_u.non_respect_poids égal à faux
+  définition cas_u.non_respect_charge_essieu égal à faux
+  définition cas_u.non_respect_itineraire égal à faux
+  définition cas_u.non_respect_passage_niveau égal à faux
+  définition cas_u.non_respect_autre égal à faux
+  définition cas_u.depassement_dimensions_pct égal à 0,0
+  assertion non cas_u.immobilisation_possible
+  # Cas d'essai synthétique : catégorie du I sans autorisation : le dépassement de poids n'est pas une contravention de prescription.
+  définition cas_v.date_d_application égal à |2017-03-01|
+  définition cas_v.charge_indivisible égal à vrai
+  définition cas_v.materiel_agricole_forestier égal à faux
+  définition cas_v.longueur_m égal à 0,0
+  définition cas_v.largeur_m égal à 0,0
+  définition cas_v.vehicule_forain égal à faux
+  définition cas_v.ensemble_forain égal à faux
+  définition cas_v.longueur_ensemble_forain_m égal à 0,0
+  définition cas_v.engin_special égal à faux
+  définition cas_v.travaux_publics égal à faux
+  définition cas_v.depasse_limites_r435 égal à faux
+  définition cas_v.vehicule_declaration_ibis égal à faux
+  définition cas_v.autorisation_prefectorale égal à faux
+  définition cas_v.autorisation_presentee égal à faux
+  définition cas_v.prescriptions_autorisation_respectees égal à faux
+  définition cas_v.recepisse_presente égal à faux
+  définition cas_v.non_respect_poids égal à vrai
+  définition cas_v.non_respect_charge_essieu égal à faux
+  définition cas_v.non_respect_itineraire égal à faux
+  définition cas_v.non_respect_passage_niveau égal à faux
+  définition cas_v.non_respect_autre égal à faux
+  définition cas_v.depassement_dimensions_pct égal à 0,0
+  assertion non cas_v.contravention_quatrieme_poids_essieu
+  # Cas d'essai synthétique : I bis sans autorisation préalable : le régime déclaratif suffit à sanctionner le non-respect du poids.
+  définition cas_w.date_d_application égal à |2017-03-01|
+  définition cas_w.charge_indivisible égal à faux
+  définition cas_w.materiel_agricole_forestier égal à faux
+  définition cas_w.longueur_m égal à 0,0
+  définition cas_w.largeur_m égal à 0,0
+  définition cas_w.vehicule_forain égal à faux
+  définition cas_w.ensemble_forain égal à faux
+  définition cas_w.longueur_ensemble_forain_m égal à 0,0
+  définition cas_w.engin_special égal à faux
+  définition cas_w.travaux_publics égal à faux
+  définition cas_w.depasse_limites_r435 égal à faux
+  définition cas_w.vehicule_declaration_ibis égal à vrai
+  définition cas_w.autorisation_prefectorale égal à faux
+  définition cas_w.autorisation_presentee égal à faux
+  définition cas_w.prescriptions_autorisation_respectees égal à faux
+  définition cas_w.recepisse_presente égal à vrai
+  définition cas_w.non_respect_poids égal à vrai
+  définition cas_w.non_respect_charge_essieu égal à faux
+  définition cas_w.non_respect_itineraire égal à faux
+  définition cas_w.non_respect_passage_niveau égal à faux
+  définition cas_w.non_respect_autre égal à faux
+  définition cas_w.depassement_dimensions_pct égal à 0,0
+  assertion cas_w.contravention_quatrieme_poids_essieu
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR433_1ImmobilisationIbis:
+  cas_x champ d'application RouteR433_1
+  cas_y champ d'application RouteR433_1
+
+champ d'application TestRouteR433_1ImmobilisationIbis:
+  # Cas d'essai synthétique : alinéa VI, I bis avec récépissé mais non-respect de l'itinéraire : immobilisation.
+  définition cas_x.date_d_application égal à |2017-03-01|
+  définition cas_x.charge_indivisible égal à faux
+  définition cas_x.materiel_agricole_forestier égal à faux
+  définition cas_x.longueur_m égal à 0,0
+  définition cas_x.largeur_m égal à 0,0
+  définition cas_x.vehicule_forain égal à faux
+  définition cas_x.ensemble_forain égal à faux
+  définition cas_x.longueur_ensemble_forain_m égal à 0,0
+  définition cas_x.engin_special égal à faux
+  définition cas_x.travaux_publics égal à faux
+  définition cas_x.depasse_limites_r435 égal à faux
+  définition cas_x.vehicule_declaration_ibis égal à vrai
+  définition cas_x.autorisation_prefectorale égal à faux
+  définition cas_x.autorisation_presentee égal à faux
+  définition cas_x.prescriptions_autorisation_respectees égal à faux
+  définition cas_x.recepisse_presente égal à vrai
+  définition cas_x.non_respect_poids égal à faux
+  définition cas_x.non_respect_charge_essieu égal à faux
+  définition cas_x.non_respect_itineraire égal à vrai
+  définition cas_x.non_respect_passage_niveau égal à faux
+  définition cas_x.non_respect_autre égal à faux
+  définition cas_x.depassement_dimensions_pct égal à 0,0
+  assertion cas_x.immobilisation_possible
+  # Cas d'essai synthétique : alinéa VI, I bis avec récépissé mais autre prescription non respectée : immobilisation.
+  définition cas_y.date_d_application égal à |2017-03-01|
+  définition cas_y.charge_indivisible égal à faux
+  définition cas_y.materiel_agricole_forestier égal à faux
+  définition cas_y.longueur_m égal à 0,0
+  définition cas_y.largeur_m égal à 0,0
+  définition cas_y.vehicule_forain égal à faux
+  définition cas_y.ensemble_forain égal à faux
+  définition cas_y.longueur_ensemble_forain_m égal à 0,0
+  définition cas_y.engin_special égal à faux
+  définition cas_y.travaux_publics égal à faux
+  définition cas_y.depasse_limites_r435 égal à faux
+  définition cas_y.vehicule_declaration_ibis égal à vrai
+  définition cas_y.autorisation_prefectorale égal à faux
+  définition cas_y.autorisation_presentee égal à faux
+  définition cas_y.prescriptions_autorisation_respectees égal à faux
+  définition cas_y.recepisse_presente égal à vrai
+  définition cas_y.non_respect_poids égal à faux
+  définition cas_y.non_respect_charge_essieu égal à faux
+  définition cas_y.non_respect_itineraire égal à faux
+  définition cas_y.non_respect_passage_niveau égal à faux
+  définition cas_y.non_respect_autre égal à vrai
+  définition cas_y.depassement_dimensions_pct égal à 0,0
+  assertion cas_y.immobilisation_possible
 ```

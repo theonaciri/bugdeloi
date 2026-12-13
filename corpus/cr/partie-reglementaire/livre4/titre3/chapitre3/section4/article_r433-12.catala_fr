@@ -11,6 +11,7 @@ déclaration champ d'application RouteR433_12:
   entrée train_double contenu booléen
   entrée essieux contenu entier
   entrée poids_total_roulant_t contenu décimal
+  interne limite_t contenu décimal
   résultat limite_definie contenu booléen
   résultat depassement_poids_total contenu booléen
   résultat immobilisation_possible contenu booléen
@@ -19,9 +20,12 @@ champ d'application RouteR433_12:
   # Début de version LEGI 2011-04-07 · LEGIARTI000023821612
   assertion date_d_application >= |2011-04-07|
   # Article R433-12 | LEGIARTI000023821612@2011-04-07 — Poids total roulant autorisé : 48 t pour véhicules articulés ou trains routiers à 5 essieux ; 57 t pour véhicules articulés et trains routiers à 6 essieux et plus ; 57 t pour ensembles avec train double à 7 essieux et plus (constantes du texte, alinéa 1). Le texte ne fixe aucune limite pour un train double de 5 ou 6 essieux : la limite n'est alors pas définie, et aucune infraction n'est calculée (à qualifier). Dépassement : contravention selon VII de R312-4 (renvoi). Immobilisation si le dépassement excède 5 % du poids autorisé (constante 5 %, soit 1,05 fois la limite).
-  définition limite_definie égal à (articule_ou_train_routier et essieux >= 5) ou (train_double et essieux >= 7)
-  définition depassement_poids_total égal à limite_definie et poids_total_roulant_t > (si essieux >= 6 alors 57,0 sinon 48,0)
-  définition immobilisation_possible égal à limite_definie et poids_total_roulant_t > (si essieux >= 6 alors 57,0 sinon 48,0) * 1,05
+  # Alinéa 1 : le train double est une catégorie distincte (57 t à 7 essieux et plus) ; les 48 t et 57 t des deux premières séries visent les véhicules articulés et trains routiers, pas un train double de 5 ou 6 essieux.
+  définition limite_t égal à si train_double alors 57,0 sinon (si essieux >= 6 alors 57,0 sinon 48,0)
+  définition limite_definie égal à (train_double et essieux >= 7) ou (non train_double et articule_ou_train_routier et essieux >= 5)
+  définition depassement_poids_total égal à limite_definie et poids_total_roulant_t > limite_t
+  # Source : R433-12, dernier alinéa : « En cas de dépassement excédant 5 % du poids autorisé, l'immobilisation du véhicule peut être prescrite » (1,05 fois la limite).
+  définition immobilisation_possible égal à limite_definie et poids_total_roulant_t > limite_t * 1,05
 ```
 
 ```catala
@@ -217,4 +221,71 @@ champ d'application TestRouteR433_12:
   définition cas_19.essieux égal à 6
   définition cas_19.poids_total_roulant_t égal à 50,0
   assertion cas_19.limite_definie = faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR433_12Bornes:
+  cas_20 champ d'application RouteR433_12
+  cas_21 champ d'application RouteR433_12
+  cas_22 champ d'application RouteR433_12
+  cas_23 champ d'application RouteR433_12
+  cas_24 champ d'application RouteR433_12
+  cas_25 champ d'application RouteR433_12
+
+champ d'application TestRouteR433_12Bornes:
+  # Cas d'essai synthétique : alinéa 1, train double de 6 essieux : aucune limite fixée, même s'il est aussi articulé.
+  définition cas_20.date_d_application égal à |2011-04-07|
+  définition cas_20.articule_ou_train_routier égal à vrai
+  définition cas_20.train_double égal à vrai
+  définition cas_20.essieux égal à 6
+  définition cas_20.poids_total_roulant_t égal à 50,0
+  assertion non cas_20.limite_definie
+  assertion non cas_20.depassement_poids_total
+  assertion non cas_20.immobilisation_possible
+  # Cas d'essai synthétique : alinéa 1, ni train double ni véhicule articulé : aucune limite, quel que soit le nombre d'essieux.
+  définition cas_21.date_d_application égal à |2011-04-07|
+  définition cas_21.articule_ou_train_routier égal à faux
+  définition cas_21.train_double égal à faux
+  définition cas_21.essieux égal à 7
+  définition cas_21.poids_total_roulant_t égal à 0,0
+  assertion non cas_21.limite_definie
+  assertion non cas_21.depassement_poids_total
+  assertion non cas_21.immobilisation_possible
+  # Cas d'essai synthétique : alinéa 1, véhicule non visé : un poids élevé ne crée ni dépassement ni immobilisation.
+  définition cas_22.date_d_application égal à |2011-04-07|
+  définition cas_22.articule_ou_train_routier égal à faux
+  définition cas_22.train_double égal à faux
+  définition cas_22.essieux égal à 5
+  définition cas_22.poids_total_roulant_t égal à 100,0
+  assertion non cas_22.limite_definie
+  assertion non cas_22.depassement_poids_total
+  assertion non cas_22.immobilisation_possible
+  # Cas d'essai synthétique : alinéa 1, véhicule articulé de 6 essieux : la limite est 57 t, un poids de 50 t n'est pas en dépassement.
+  définition cas_23.date_d_application égal à |2011-04-07|
+  définition cas_23.articule_ou_train_routier égal à vrai
+  définition cas_23.train_double égal à faux
+  définition cas_23.essieux égal à 6
+  définition cas_23.poids_total_roulant_t égal à 50,0
+  assertion cas_23.limite_definie
+  assertion non cas_23.depassement_poids_total
+  assertion non cas_23.immobilisation_possible
+  # Cas d'essai synthétique : alinéa 1, train double de 7 essieux : 57 t, seuil d'immobilisation à 5 %.
+  définition cas_24.date_d_application égal à |2011-04-07|
+  définition cas_24.articule_ou_train_routier égal à vrai
+  définition cas_24.train_double égal à vrai
+  définition cas_24.essieux égal à 7
+  définition cas_24.poids_total_roulant_t égal à 59,86
+  assertion cas_24.limite_definie
+  assertion cas_24.depassement_poids_total
+  assertion cas_24.immobilisation_possible
+  # Cas d'essai synthétique : alinéa 1, train double de 8 essieux : reste à 57 t.
+  définition cas_25.date_d_application égal à |2011-04-07|
+  définition cas_25.articule_ou_train_routier égal à faux
+  définition cas_25.train_double égal à vrai
+  définition cas_25.essieux égal à 8
+  définition cas_25.poids_total_roulant_t égal à 56,99
+  assertion cas_25.limite_definie
+  assertion non cas_25.depassement_poids_total
+  assertion non cas_25.immobilisation_possible
 ```
