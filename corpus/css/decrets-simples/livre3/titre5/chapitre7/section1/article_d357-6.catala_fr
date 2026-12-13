@@ -1,0 +1,85 @@
+#### Article D357-6|LEGIARTI000006736564
+
+Pour les assurés qui sont titulaires de la carte de déporté ou interné résistant ou politique, la réduction prévue au deuxième alinéa de l'article L. 357-2 n'est pas applicable à la pension définie au premier alinéa du même article lorsque cette pension est liquidée à un âge compris entre soixante et soixante-cinq ans.
+Interface `RéductionDéportéRégimeLocal@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant indique si l’assuré est titulaire de la carte de déporté ou interné, résistant ou politique, et son âge en années révolues à la date d’effet de la liquidation. La sortie situe la pension par rapport à la réduction du deuxième alinéa de l’article L. 357-2 : hors du champ de l’article, avant soixante ans, entre soixante et soixante-cinq ans (réduction écartée) ou à soixante-cinq ans révolus.
+
+```catala
+déclaration énumération RéductionDéportéRégimeLocalIssue:
+  -- HorsChamp
+  -- AvantSoixanteAns
+  -- RéductionÉcartée
+  -- SoixanteCinqAnsAtteints
+
+déclaration champ d'application RéductionDéportéRégimeLocal:
+  entrée date_d_application contenu date
+  entrée titulaire_de_la_carte_de_déporté_ou_interné contenu booléen
+  entrée âge_à_la_liquidation contenu entier
+  résultat issue contenu RéductionDéportéRégimeLocalIssue
+
+champ d'application RéductionDéportéRégimeLocal:
+  # LEGIARTI000006736564, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D357-6 : la règle ne vise que les assurés « titulaires de la carte de déporté ou interné résistant ou politique ».
+  définition issue sous condition non titulaire_de_la_carte_de_déporté_ou_interné conséquence égal à HorsChamp
+
+  # CSS, article D357-6 : « un âge compris entre soixante et soixante-cinq ans », avant la borne basse.
+  définition issue
+    sous condition titulaire_de_la_carte_de_déporté_ou_interné et âge_à_la_liquidation < 60
+    conséquence égal à AvantSoixanteAns
+
+  # CSS, article D357-6 : entre soixante et soixante-cinq ans, la réduction du deuxième alinéa de l'article L. 357-2 n'est pas applicable.
+  définition issue
+    sous condition titulaire_de_la_carte_de_déporté_ou_interné et âge_à_la_liquidation >= 60 et âge_à_la_liquidation < 65
+    conséquence égal à RéductionÉcartée
+
+  # CSS, article D357-6 : à soixante-cinq ans révolus ; la fiche ne tranche pas si la borne haute est incluse et n'attribue aucun effet à la réduction au-delà.
+  définition issue
+    sous condition titulaire_de_la_carte_de_déporté_ou_interné et âge_à_la_liquidation >= 65
+    conséquence égal à SoixanteCinqAnsAtteints
+
+#[test]
+déclaration champ d'application TestRéductionDéportéRégimeLocal:
+  sans_carte champ d'application RéductionDéportéRégimeLocal
+  avant_soixante champ d'application RéductionDéportéRégimeLocal
+  a_soixante champ d'application RéductionDéportéRégimeLocal
+  entre_les_deux champ d'application RéductionDéportéRégimeLocal
+  a_soixante_cinq champ d'application RéductionDéportéRégimeLocal
+  apres_soixante_cinq champ d'application RéductionDéportéRégimeLocal
+
+champ d'application TestRéductionDéportéRégimeLocal:
+  # Cas d'essai synthétique : âges choisis pour les tests, absents du texte.
+  définition sans_carte.date_d_application égal à |1985-12-21|
+  définition sans_carte.titulaire_de_la_carte_de_déporté_ou_interné égal à faux
+  définition sans_carte.âge_à_la_liquidation égal à 62
+  assertion sans_carte.issue = HorsChamp
+
+  définition avant_soixante.date_d_application égal à |1985-12-21|
+  définition avant_soixante.titulaire_de_la_carte_de_déporté_ou_interné égal à vrai
+  définition avant_soixante.âge_à_la_liquidation égal à 59
+  assertion avant_soixante.issue = AvantSoixanteAns
+
+  # Borne basse : soixante ans.
+  définition a_soixante.date_d_application égal à |1985-12-21|
+  définition a_soixante.titulaire_de_la_carte_de_déporté_ou_interné égal à vrai
+  définition a_soixante.âge_à_la_liquidation égal à 60
+  assertion a_soixante.issue = RéductionÉcartée
+
+  définition entre_les_deux.date_d_application égal à |1985-12-21|
+  définition entre_les_deux.titulaire_de_la_carte_de_déporté_ou_interné égal à vrai
+  définition entre_les_deux.âge_à_la_liquidation égal à 64
+  assertion entre_les_deux.issue = RéductionÉcartée
+
+  # Borne haute : soixante-cinq ans.
+  définition a_soixante_cinq.date_d_application égal à |1985-12-21|
+  définition a_soixante_cinq.titulaire_de_la_carte_de_déporté_ou_interné égal à vrai
+  définition a_soixante_cinq.âge_à_la_liquidation égal à 65
+  assertion a_soixante_cinq.issue = SoixanteCinqAnsAtteints
+
+  définition apres_soixante_cinq.date_d_application égal à |1985-12-21|
+  définition apres_soixante_cinq.titulaire_de_la_carte_de_déporté_ou_interné égal à vrai
+  définition apres_soixante_cinq.âge_à_la_liquidation égal à 70
+  assertion apres_soixante_cinq.issue = SoixanteCinqAnsAtteints
+```

@@ -1,0 +1,142 @@
+#### Article D357-22|LEGIARTI000006736578
+
+Le conjoint divorcé non remarié d'un assuré décédé sans s'être remarié ou sans laisser de conjoint survivant a droit à la pension de veuve ou de veuf prévue à l'article L. 357-9 lorsqu'il remplit les conditions fixées soit par le code local des assurances sociales, soit par la loi du 20 décembre 1911, pour l'attribution de cette pension. Dans le cas où l'assuré est décédé après s'être remarié, la pension de veuve ou de veuf prévue à l'article L. 357-9 doit être partagée entre son conjoint survivant et son ou ses précédents conjoints divorcés non remariés, au prorata de la durée respective de chaque mariage. Cette durée, déterminée de date à date, est arrondie au nombre de mois inférieur. Lorsque le conjoint survivant et le ou les précédents conjoints divorcés ne réunissent pas tous à la même date les conditions d'attribution de la pension de veuve ou de veuf susmentionnée, les parts de pension qui leur sont respectivement dues sont déterminées lors de la liquidation des droits du premier d'entre eux qui en fait la demande ; ces parts de pension sont ensuite liquidées au fur et à mesure que les intéressés justifient qu'ils réunissent les conditions susrappelées. Si, après plusieurs divorces, l'assuré décède sans laisser de conjoint survivant, la pension de veuve ou de veuf doit être partagée dans les conditions susrappelées entre ses précédents conjoints divorcés non remariés. Au décès du conjoint survivant ou d'un conjoint divorcé, sa part accroîtra la part de l'autre ou, s'il y a lieu, des autres, à compter du premier jour du mois suivant le décès.
+Interface `PartageDeLaPensionDeVeuf@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit les faits de situation du conjoint et de l’assuré, l’appréciation des conditions du code local ou de la loi de 1911, le nombre de divorces et les durées de mariage en mois. La sortie dit si le conjoint divorcé non remarié a droit à la pension au titre de la première phrase, si un partage s’applique, si la part est indéterminée, et la proportion qui lui revient.
+
+```catala
+déclaration champ d'application PartageDeLaPensionDeVeuf:
+  entrée date_d_application contenu date
+  entrée est_conjoint_divorcé_non_remarié contenu booléen
+  entrée assuré_décédé_sans_remariage contenu booléen
+  entrée assuré_a_laissé_un_conjoint_survivant contenu booléen
+  entrée appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 contenu booléen
+  entrée assuré_décédé_après_remariage contenu booléen
+  entrée nombre_de_divorces_de_l_assuré contenu entier
+  entrée durée_du_mariage_en_mois contenu entier
+  entrée durée_totale_des_mariages_en_mois contenu entier
+  résultat a_droit_à_la_pension contenu booléen
+  résultat partage_applicable contenu booléen
+  résultat partage_indéterminé contenu booléen
+  résultat proportion_de_la_pension contenu optionnel de décimal
+
+champ d'application PartageDeLaPensionDeVeuf:
+  # LEGIARTI000006736578, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D357-22, première phrase : conjoint divorcé non remarié d’un assuré décédé sans s’être remarié ou sans laisser de conjoint survivant, qui remplit les conditions.
+  définition a_droit_à_la_pension égal à
+    est_conjoint_divorcé_non_remarié
+    et (assuré_décédé_sans_remariage ou non assuré_a_laissé_un_conjoint_survivant)
+    et appréciation_conditions_du_code_local_ou_de_la_loi_de_1911
+
+  # CSS, article D357-22, deuxième phrase : décès après remariage laissant un conjoint survivant.
+  # CSS, article D357-22, quatrième phrase : « après plusieurs divorces » (au moins deux), sans conjoint survivant.
+  définition partage_applicable égal à
+    (assuré_décédé_après_remariage et assuré_a_laissé_un_conjoint_survivant)
+    ou (non assuré_a_laissé_un_conjoint_survivant et nombre_de_divorces_de_l_assuré >= 2)
+
+  # CSS, article D357-22, deuxième phrase : « au prorata de la durée respective de chaque mariage ».
+  définition proportion_de_la_pension égal à
+    si partage_applicable et est_conjoint_divorcé_non_remarié et durée_totale_des_mariages_en_mois > 0
+    alors Présent contenu ((décimal de durée_du_mariage_en_mois) / (décimal de durée_totale_des_mariages_en_mois))
+    sinon Absent
+
+  # TODO juridique : le texte ne dit pas comment répartir lorsque le prorata est nul (Candidat AMBIGUITE).
+  # CSS, article D357-22, deuxième phrase : durée totale nulle, aucune proportion n’est déterminée.
+  définition partage_indéterminé égal à
+    partage_applicable et est_conjoint_divorcé_non_remarié et durée_totale_des_mariages_en_mois = 0
+
+#[test]
+déclaration champ d'application TestPartageDeLaPensionDeVeuf:
+  premier_alinéa champ d'application PartageDeLaPensionDeVeuf
+  partage_avec_survivant champ d'application PartageDeLaPensionDeVeuf
+  partage_après_divorces champ d'application PartageDeLaPensionDeVeuf
+  partage_indéterminé champ d'application PartageDeLaPensionDeVeuf
+  sans_droit champ d'application PartageDeLaPensionDeVeuf
+  sans_survivant champ d'application PartageDeLaPensionDeVeuf
+
+champ d'application TestPartageDeLaPensionDeVeuf:
+  # Cas d'essai synthétique : faits et durées choisis pour les tests, absents du texte ; première phrase, aucun partage.
+  définition premier_alinéa.date_d_application égal à |1985-12-21|
+  définition premier_alinéa.est_conjoint_divorcé_non_remarié égal à vrai
+  définition premier_alinéa.assuré_décédé_sans_remariage égal à vrai
+  définition premier_alinéa.assuré_a_laissé_un_conjoint_survivant égal à faux
+  définition premier_alinéa.appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 égal à vrai
+  définition premier_alinéa.assuré_décédé_après_remariage égal à faux
+  définition premier_alinéa.nombre_de_divorces_de_l_assuré égal à 1
+  définition premier_alinéa.durée_du_mariage_en_mois égal à 120
+  définition premier_alinéa.durée_totale_des_mariages_en_mois égal à 120
+  assertion premier_alinéa.a_droit_à_la_pension
+  assertion non premier_alinéa.partage_applicable
+  assertion non premier_alinéa.partage_indéterminé
+  assertion premier_alinéa.proportion_de_la_pension = Absent
+
+  # Cas d'essai synthétique : décès après remariage avec conjoint survivant, 120 mois sur 240, proportion 0,5.
+  définition partage_avec_survivant.date_d_application égal à |1985-12-21|
+  définition partage_avec_survivant.est_conjoint_divorcé_non_remarié égal à vrai
+  définition partage_avec_survivant.assuré_décédé_sans_remariage égal à faux
+  définition partage_avec_survivant.assuré_a_laissé_un_conjoint_survivant égal à vrai
+  définition partage_avec_survivant.appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 égal à vrai
+  définition partage_avec_survivant.assuré_décédé_après_remariage égal à vrai
+  définition partage_avec_survivant.nombre_de_divorces_de_l_assuré égal à 1
+  définition partage_avec_survivant.durée_du_mariage_en_mois égal à 120
+  définition partage_avec_survivant.durée_totale_des_mariages_en_mois égal à 240
+  assertion partage_avec_survivant.partage_applicable
+  assertion non partage_avec_survivant.partage_indéterminé
+  assertion partage_avec_survivant.proportion_de_la_pension = Présent contenu 0,5
+
+  # Cas d’essai synthétique : après plusieurs divorces, sans conjoint survivant, 60 mois sur 240, proportion 0,25.
+  définition partage_après_divorces.date_d_application égal à |1985-12-21|
+  définition partage_après_divorces.est_conjoint_divorcé_non_remarié égal à vrai
+  définition partage_après_divorces.assuré_décédé_sans_remariage égal à faux
+  définition partage_après_divorces.assuré_a_laissé_un_conjoint_survivant égal à faux
+  définition partage_après_divorces.appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 égal à vrai
+  définition partage_après_divorces.assuré_décédé_après_remariage égal à faux
+  définition partage_après_divorces.nombre_de_divorces_de_l_assuré égal à 2
+  définition partage_après_divorces.durée_du_mariage_en_mois égal à 60
+  définition partage_après_divorces.durée_totale_des_mariages_en_mois égal à 240
+  assertion partage_après_divorces.partage_applicable
+  assertion partage_après_divorces.proportion_de_la_pension = Présent contenu 0,25
+
+  # Cas d'essai synthétique : durée totale nulle, la part est indéterminée et la proportion absente.
+  définition partage_indéterminé.date_d_application égal à |1985-12-21|
+  définition partage_indéterminé.est_conjoint_divorcé_non_remarié égal à vrai
+  définition partage_indéterminé.assuré_décédé_sans_remariage égal à faux
+  définition partage_indéterminé.assuré_a_laissé_un_conjoint_survivant égal à vrai
+  définition partage_indéterminé.appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 égal à vrai
+  définition partage_indéterminé.assuré_décédé_après_remariage égal à vrai
+  définition partage_indéterminé.nombre_de_divorces_de_l_assuré égal à 1
+  définition partage_indéterminé.durée_du_mariage_en_mois égal à 0
+  définition partage_indéterminé.durée_totale_des_mariages_en_mois égal à 0
+  assertion partage_indéterminé.partage_applicable
+  assertion partage_indéterminé.partage_indéterminé
+  assertion partage_indéterminé.proportion_de_la_pension = Absent
+
+  # Cas d'essai synthétique : les conditions d’attribution ne sont pas remplies, pas de droit.
+  définition sans_droit.date_d_application égal à |1985-12-21|
+  définition sans_droit.est_conjoint_divorcé_non_remarié égal à faux
+  définition sans_droit.assuré_décédé_sans_remariage égal à vrai
+  définition sans_droit.assuré_a_laissé_un_conjoint_survivant égal à faux
+  définition sans_droit.appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 égal à vrai
+  définition sans_droit.assuré_décédé_après_remariage égal à faux
+  définition sans_droit.nombre_de_divorces_de_l_assuré égal à 0
+  définition sans_droit.durée_du_mariage_en_mois égal à 0
+  définition sans_droit.durée_totale_des_mariages_en_mois égal à 0
+  assertion non sans_droit.a_droit_à_la_pension
+  assertion non sans_droit.partage_applicable
+
+  # Cas d’essai synthétique : assuré décédé après remariage mais sans conjoint survivant, un seul divorce ; le divorcé a droit au titre de « sans laisser de conjoint survivant », sans partage selon la lecture retenue.
+  définition sans_survivant.date_d_application égal à |1985-12-21|
+  définition sans_survivant.est_conjoint_divorcé_non_remarié égal à vrai
+  définition sans_survivant.assuré_décédé_sans_remariage égal à faux
+  définition sans_survivant.assuré_a_laissé_un_conjoint_survivant égal à faux
+  définition sans_survivant.appréciation_conditions_du_code_local_ou_de_la_loi_de_1911 égal à vrai
+  définition sans_survivant.assuré_décédé_après_remariage égal à vrai
+  définition sans_survivant.nombre_de_divorces_de_l_assuré égal à 1
+  définition sans_survivant.durée_du_mariage_en_mois égal à 120
+  définition sans_survivant.durée_totale_des_mariages_en_mois égal à 120
+  assertion sans_survivant.a_droit_à_la_pension
+  assertion non sans_survivant.partage_applicable
+```
