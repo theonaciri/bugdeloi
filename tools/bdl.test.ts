@@ -269,6 +269,17 @@ describe('tools/bdl.sh', () => {
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
 
+    // Un verrou orphelin ne bloque pas le contrôle : attente bornée, relevé abandonné, puis reprise.
+    const lock = join(repo, '.bdl', 'metrics', `${task}.lock`)
+    await mkdir(lock, { recursive: true })
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
+    await rm(lock, { recursive: true })
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 3 })
+    // Ni verrou ni fichier temporaire ne restent, et le relevé est toujours un JSON entier.
+    expect(await readdir(join(repo, '.bdl', 'metrics'))).toEqual([`${task}.json`])
+
     // Sans relevé, check reste silencieux et n'en invente pas.
     await rm(join(repo, '.bdl', 'metrics'), { recursive: true })
     const checked = run(['check', task])

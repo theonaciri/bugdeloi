@@ -578,10 +578,26 @@ metrics_start() {
 }
 
 metrics_check() {
-  local file=$metrics_dir/$1.json updated
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0
   safe_path "$file" && [[ -f $file ]] || return 0
-  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || return 0
-  printf '%s\n' "$updated" > "$file" 2>/dev/null || true
+  safe_path "$lock" || return 0
+  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée, puis abandon
+  # silencieux (le relevé n'est jamais bloquant) ; un verrou orphelin expire donc au plus tard à la borne.
+  until mkdir "$lock" 2>/dev/null; do
+    (( tries < 20 )) || return 0
+    tries=$((tries + 1))
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null)
+  tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null)
+  if [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null; then
+    # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
+    mv -f "$tmp" "$file" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+  elif [[ -n $tmp ]]; then
+    rm -f "$tmp" 2>/dev/null
+  fi
+  rmdir "$lock" 2>/dev/null
+  return 0
 }
 
 # metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par

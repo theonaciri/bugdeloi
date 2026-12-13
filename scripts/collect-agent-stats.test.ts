@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { aggregate, parseMetricsMarker, parsePull, type RawPull } from './collect-agent-stats.ts'
+import { aggregate, dedupeTasks, parseMetricsMarker, parsePull, type RawPull } from './collect-agent-stats.ts'
 
 const commit = (message: string, parents = 1) => ({ message, parents })
 const submission =
@@ -53,6 +53,7 @@ describe('relevé des PR', () => {
       role: 'translate',
       family: 'openai',
       model: 'gpt-x',
+      tasks: ['translate-A', 'translate-B'],
       articles: 2,
       // La fusion de main n'est pas une correction.
       fixCommits: 1,
@@ -99,6 +100,27 @@ describe('relevé des PR', () => {
     expect(parseMetricsMarker(marker('{"local_seconds":1e99,"check_attempts":null}'))).toEqual(none)
     expect(parseMetricsMarker(marker('{pas du JSON}'))).toEqual(none)
     expect(parseMetricsMarker('aucun marqueur')).toEqual(none)
+  })
+
+  test('ne compte qu’une fois une tâche livrée par deux PR', () => {
+    const first = parsePull(pull({ number: 7 }))
+    const again = parsePull(pull({ number: 8 }))
+    const mixed = parsePull(
+      pull({
+        number: 9,
+        commits: [
+          commit(
+            'Corriger\n\nBugDeLoi-Task: translate-B\nBugDeLoi-Task: translate-C\nBugDeLoi-Role: translate\n' +
+              'BugDeLoi-Family: openai\nBugDeLoi-Model: gpt-x\n',
+          ),
+        ],
+      }),
+    )
+    const records = [first, again, mixed].filter((r) => r !== null && r !== 'ignored')
+    expect(dedupeTasks(records).map((r) => [r.number, r.articles])).toEqual([
+      [7, 2],
+      [9, 1],
+    ])
   })
 
   test('agrège par modèle puis par rôle', () => {
