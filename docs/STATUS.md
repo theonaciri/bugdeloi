@@ -46,6 +46,8 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur) et #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30). Durcissement mécanique de `scripts/check-sheets.ts` (refus UTF-8 corrompu, `entrée`/`résultat` sans `contenu`, variantes d’énumération dupliquées) et ajout de l’usine batch stateless multi-fournisseurs `scripts/factory.ts` (bascule auto sur plafond de quota, `beat-batch` centralisé, ouverture PR via API REST GitHub). Campagne multi-fournisseurs du jour : 9 PR corpus ouvertes (`#450`–`#456`, `#458`, `#459`, 238 articles pré-relus en croisé) et PR `/modeles` (`#449`).
+
 - 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
 
 - 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala

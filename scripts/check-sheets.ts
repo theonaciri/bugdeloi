@@ -55,13 +55,44 @@ export function sheetErrors(
   } else if (sheetVersion(sheet) === null) {
     fail("l'en-tête doit indiquer « version du AAAA-MM-JJ ».")
   }
+  if (sheet.includes('\uFFFD') || /appr\?\?ciation/i.test(sheet))
+    fail('caractères UTF-8 corrompus détectés (« \uFFFD » ou « appr??ciation »).')
   const block = interfaceBlock(sheet)
   if (isNew && block === null && sheetNeedsInterface(sheet))
     fail(
       'une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala. Si l’article est hors périmètre, la section « Classement » dit « hors périmètre » et n’emploie ni « calculable » seul ni « entrée d’appréciation ».',
     )
-  for (const match of (block ?? '').matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
-    if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
+  if (block) {
+    for (const match of block.matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
+      if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
+    }
+    for (const match of block.matchAll(/^\s*(donnée|entrée|résultat)\s+(\S+)\s+(?!contenu\b)(\S+)/gm)) {
+      fail(`syntaxe Catala invalide : « ${match[1]} ${match[2]} ${match[3]} » doit utiliser « contenu ».`)
+    }
+    const seenVariants = new Map<string, string>()
+    let currentEnum: string | null = null
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.replace(/#.*/, '').trimEnd()
+      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(line)
+      if (enumHead?.[1]) {
+        currentEnum = enumHead[1]
+        continue
+      }
+      if (/^déclaration\s/.test(line)) {
+        currentEnum = null
+        continue
+      }
+      if (currentEnum) {
+        const variant = /^\s*--\s+([^\s:]+)/.exec(line)?.[1]
+        if (variant) {
+          const prev = seenVariants.get(variant)
+          if (prev && prev !== currentEnum) {
+            fail(`variante d'énumération « ${variant} » dupliquée entre « ${prev} » et « ${currentEnum} ».`)
+          }
+          seenVariants.set(variant, currentEnum)
+        }
+      }
+    }
   }
   for (const message of sheetConsistencyErrors(sheet, versionNum)) fail(message)
   return errors

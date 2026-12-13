@@ -345,3 +345,57 @@ describe('essai d’une interface', () => {
     expect(trialErrors(code(valid).replaceAll('\n', '\r\n'), declared)).toEqual([])
   })
 })
+
+describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes)', () => {
+  const validSheet = (catala: string) =>
+    [
+      '# Article 1',
+      '',
+      'Source LEGI, version du 2026-01-01.',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Interface proposée',
+      '',
+      '`Test@v1`',
+      '',
+      '```catala',
+      catala,
+      '```',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa 1 : calculable.',
+    ].join('\n')
+
+  test('refuse une entrée sans mot-clé contenu', () => {
+    const s = validSheet("déclaration champ d'application Test:\n  entrée actif booléen")
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('doit utiliser « contenu »'),
+    ])
+  })
+
+  test('refuse deux énumérations qui partagent une variante', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A:',
+        '  -- ÀQualifier',
+        'déclaration énumération B:',
+        '  -- ÀQualifier',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu A',
+      ].join('\n'),
+    )
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('dupliquée entre « A » et « B »'),
+    ])
+  })
+
+  test('refuse les caractères UTF-8 corrompus', () => {
+    const s = validSheet("déclaration champ d'application Test:\n  entrée appr??ciation_test contenu booléen")
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('UTF-8 corrompus'),
+    ])
+  })
+})
