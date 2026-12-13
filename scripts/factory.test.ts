@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import {
   buildSkeletonHeader,
+  buildTranslateHeader,
   effectiveConcurrency,
+  extractFencedOrRaw,
   extractSections,
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
   parseModelSpec,
+  validateOracleYaml,
+  validateTranslateContent,
 } from './factory.ts'
 
 describe('scripts/factory.ts', () => {
@@ -66,6 +70,53 @@ describe('scripts/factory.ts', () => {
     expect(effectiveConcurrency(6, 1.5 * GiB)).toBe(1)
     expect(effectiveConcurrency(6, 4.5 * GiB)).toBe(2)
     expect(effectiveConcurrency(6, 12 * GiB)).toBe(6)
+  })
+
+  test('construit un en-tête Catala exact et contrôle les blocs translate', () => {
+    const h = buildTranslateHeader({
+      id: 'translate-LEGIARTI000000000001',
+      role: 'translate',
+      allowed_paths: ['cgi/art.catala_fr'],
+      legal_units: [{ legiarti: 'LEGIARTI000000000001', text: 'Texte exact.\r\n' }],
+      context_pack: { article_number: '278' },
+    })
+    expect(h).toBe('#### Article 278|LEGIARTI000000000001\n\nTexte exact.')
+    expect(validateTranslateContent('pas de bloc catala').length).toBeGreaterThan(0)
+    const valid = [
+      h,
+      '```catala',
+      "déclaration champ d'application Test:",
+      '  entrée date_d_application contenu date',
+      "champ d'application Test:",
+      '  assertion date_d_application >= |2026-01-01|',
+      '```',
+      '```catala',
+      '#[test]',
+      "champ d'application TestCas:",
+      '  assertion vrai',
+      '```',
+    ].join('\n')
+    expect(validateTranslateContent(valid)).toEqual([])
+  })
+
+  test('extrait et valide un oracle YAML avec source non-LLM obligatoire', () => {
+    const raw = '```yaml\n- id: test-001\n  interface: Test@v1\n```\n> build · muse-ember-1.1-free'
+    expect(extractFencedOrRaw(raw, 'yaml')).toBe('- id: test-001\n  interface: Test@v1')
+    expect(validateOracleYaml('not: [valid: yaml', 'test.yaml').length).toBeGreaterThan(0)
+    const onlyLlm = [
+      '- id: test-llm-only',
+      '  interface: Test@v1',
+      '  source:',
+      '    kind: llm_blind',
+      '    ref: "test"',
+      '    retrieved: "2026-12-13"',
+      '    legal_units: ["LEGIARTI000000000001@2026-01-01"]',
+      '  author: { handle: "theonaciri", role: oracle, family: meta, model_declared: "opencode/muse-ember-1.1-free" }',
+      '  blind_to: ["corpus/test.catala_fr"]',
+      '  inputs: { x: 1 }',
+      '  expected: { y: 2 }',
+    ].join('\n')
+    expect(validateOracleYaml(onlyLlm, 'test.yaml').some((e) => e.includes('non-LLM'))).toBe(true)
   })
 
   test('génère un en-tête LEGI LF propre conforme au format des fiches', () => {
