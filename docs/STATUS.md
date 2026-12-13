@@ -50,7 +50,9 @@
   les consignes sorties de join.txt (`tools/bdl.guide-*.md`). La famille de modèle n'a plus de valeur par défaut. Sans
   conteneur, une machine reçoit des analyses et des oracles, jamais de traduction. Essais sur machines neuves de
   GitHub : Ubuntu x86_64 et Ubuntu ARM (image construite en 4 minutes), contrôle d'une fiche et d'une traduction
-  réussi ; macOS ARM sans conteneur, contrôle d'une fiche réussi. Non essayés : macOS avec conteneur, WSL, création
+  réussi ; macOS ARM sans conteneur, contrôle d'une fiche réussi. Deux petits modèles d'autres familles (GPT-6 Luna, DeepSeek V4.1
+  Flash) ont préparé la machine et produit, l'un une traduction, l'autre une fiche, contrôlées sans être déposées ; leurs
+  blocages sont corrigés. Non essayés : macOS avec conteneur, WSL, création
   réelle d'un fork. La copie installée de `review-guidance.ts` est à réinstaller : sa cible passe à `bdl.guide-pr.md`.
 
 - 2026-12-13 — anthropic, claude-opus-5-5. Fusions consignées.
