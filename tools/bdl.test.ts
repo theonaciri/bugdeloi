@@ -2016,24 +2016,22 @@ describe('tools/bdl.sh : préparer une machine', () => {
     git('push', '--quiet', 'origin', 'main')
     await mock('uname', '[[ $1 == -m ]] && printf "%s\\n" "${BDL_TEST_ARCH:-x86_64}" || printf "Linux\\n"\n')
     await mock('bun', 'exit 0\n')
-    await mock('docker', 'exit 1\n')
-    await mock(
-      'podman',
-      `printf 'podman %s\\n' "$*" >> "$BDL_TEST_REQUESTS"
+    const engine = `name=\${0##*/}
+printf '%s %s\\n' "$name" "$*" >> "$BDL_TEST_REQUESTS"
 here=$BDL_TEST_REQUESTS.images
 last=
 for arg; do last=$arg; done
 case $1 in
-  info) exit "\${BDL_TEST_ENGINE_DOWN:-0}" ;;
+  info) [[ $name == "\${BDL_TEST_ENGINE:-podman}" ]] ;;
   pull)
     if [[ $2 == --platform ]]; then [[ \${BDL_TEST_EMULATED:-0} == 1 ]] || exit 0; printf '%s\\n' "$last" >> "$here"; exit 0; fi
     grep -qxF -- "$last" <<<"\${BDL_TEST_PULL:-}" || exit 1
     printf '%s\\n' "$last" >> "$here" ;;
-  build) [[ -z \${BDL_TEST_NO_BUILD:-} ]] && printf '%s\\n' "$3" >> "$here" ;;
+  build) [[ -z \${BDL_TEST_NO_BUILD:-} && "$2 $3 $4" == '-f infra/catala/Containerfile -t' ]] && printf '%s\\n' "$5" >> "$here" ;;
   run) grep -qsxF -- "\${@: -3:1}" "$here" ;;
 esac
-`,
-    )
+`
+    for (const name of ['podman', 'docker']) await mock(name, engine)
     await mock(
       'gh',
       `printf 'gh %s\\n' "$*" >> "$BDL_TEST_REQUESTS"
@@ -2068,6 +2066,12 @@ esac
     expect(result.code).toBe(0)
     expect(result.stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
     expect((await stat(join(repo, '.bdl', 'config'))).mode & 0o777).toBe(0o600)
+    // Un lien posé à l'ancien nom temporaire n'est jamais suivi, et rien ne reste à côté des réglages.
+    await writeFile(join(repo, 'precieux'), 'intact\n')
+    await symlink(join(repo, 'precieux'), join(repo, '.bdl', 'config.tmp'))
+    expect(run(declared, fresh).code).toBe(0)
+    expect(await readFile(join(repo, 'precieux'), 'utf8')).toBe('intact\n')
+    expect((await readdir(join(repo, '.bdl'))).sort()).toEqual(['config', 'config.tmp'])
     expect(git('config', '--local', 'user.email')).toBe('42+camille@users.noreply.github.com')
     expect(git('config', '--local', 'credential.https://github.com.helper')).toBe('!gh auth git-credential')
     // Nouveau shell, sans aucune variable BDL_*.
@@ -2143,6 +2147,10 @@ esac
     await rm(join(repo, 'requests'))
     expect(run(declared, arm).code).toBe(0)
     expect(await requests()).not.toMatch(/podman (pull|build)/)
+    // Docker exige le nom du Containerfile : mêmes arguments pour les deux moteurs.
+    await rm(join(repo, 'requests.images'))
+    expect(run(declared, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
+    expect(await settings()).toContain('\nengine=docker\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests.images'))
     expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
     expect(await settings()).toContain(`\nimage=${published}\n`)
@@ -2152,7 +2160,7 @@ esac
   })
 
   test('works without a container for analyses, and never hands out a translation it cannot check', async () => {
-    const bare = { ...fresh, BDL_TEST_ENGINE_DOWN: '1' }
+    const bare = { ...fresh, BDL_TEST_ENGINE: 'aucun' }
     const result = run(declared, bare)
     expect(result.code).toBe(0)
     expect(result.stdout).toContain('traductions exclues')

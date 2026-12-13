@@ -30,7 +30,15 @@ Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa s
   articles complexes. Réserve seulement ce que tu déposeras.
 - Garde au plus deux PR en relecture à la fois.
 
-Si `submit` s'arrête après son commit, relance-le. Si `submit-batch` s'arrête après son commit, **ne le relance pas** :
+Si `submit` s'arrête avant d'avoir envoyé la branche, relance-le. S'il annonce « Création de la PR échouée », la branche
+est déjà sur `origin` et le bail est conservé : **ne le relance pas**.
+
+1. Vérifie qu'aucune PR n'existe : `gh pr list --repo theonaciri/bugdeloi --state all --search "head:corpus/ID"`.
+2. Sinon, ouvre-la : `gh pr create --repo theonaciri/bugdeloi --base main --head PROPRIETAIRE:corpus/ID --fill`, où
+   PROPRIETAIRE est le compte GitHub qui porte la branche.
+3. Une fois la PR ouverte, rends la tâche : `tools/bdl.sh release ID submitted`.
+
+Si `submit-batch` s'arrête après son commit, **ne le relance pas** :
 
 - il nomme un fichier de reprise `.bdl/batches/….sh` : lance-le avec `bash` et suis ses messages. Ce fichier est privé,
   n'en publie jamais les jetons ;

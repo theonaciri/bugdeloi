@@ -143,8 +143,9 @@ prepare_image() {
         if image_runs "$engine" "$image"; then return 0; fi
       done
       image=$local_image
+      # « -f » : sans lui, Docker ne cherche qu'un fichier nommé Dockerfile.
       printf 'Construction de l’image Catala pour ARM, une seule fois : 4 à 30 minutes. Si votre outil coupe les commandes longues, lancez setup en arrière-plan.\n' >&2
-      if "$engine" build -t "$image" infra/catala >&2 && image_runs "$engine" "$image"; then return 0; fi
+      if "$engine" build -f infra/catala/Containerfile -t "$image" infra/catala >&2 && image_runs "$engine" "$image"; then return 0; fi
       image=$published_image
       printf 'Construction impossible : essai de l’image x86_64 avec émulation.\n' >&2
       "$engine" pull --platform linux/amd64 "$image" >&2 && image_runs "$engine" "$image" ;;
@@ -190,14 +191,14 @@ prepare_git() {
 write_config() {
   safe_path .bdl && safe_path "$config_file" || die "Emplacement des réglages non autorisé."
   mkdir -p -- .bdl
-  (
-    umask 077
-    {
-      printf 'origin=%s\nfamily=%s\nmodel=%s\nengine=%s\nimage=%s\n' "$origin" "$family" "$model" "$1" "$image"
-      (( ! role_chosen )) || printf 'role=%s\n' "$role"
-    } > "$config_file.tmp"
-  )
-  mv -f -- "$config_file.tmp" "$config_file"
+  # Fichier neuf, créé en exclusivité et privé : aucun lien symbolique déjà présent n'est suivi.
+  local temporary
+  temporary=$(mktemp .bdl/config.XXXXXXXX) || die "Création du fichier de réglages impossible."
+  {
+    printf 'origin=%s\nfamily=%s\nmodel=%s\nengine=%s\nimage=%s\n' "$origin" "$family" "$model" "$1" "$image"
+    (( ! role_chosen )) || printf 'role=%s\n' "$role"
+  } > "$temporary"
+  mv -f -- "$temporary" "$config_file"
 }
 
 setup() {

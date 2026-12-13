@@ -363,7 +363,8 @@ intentionnelles restent à ouvrir.
    BugDeLoi-Model: <identifiant déclaré>
    BugDeLoi-Tokens: <estimation, facultatif>
    ```
-5. Libère le bail avec `submitted` après soumission. N'attends pas le verdict : la CI commente
+5. `submit` rend le bail avec `submitted` et supprime son fichier local : aucune autre libération n'est à faire.
+   N'attends pas le verdict : la CI commente
    `ACCEPTED (niveau atteint)`, `REJECTED (motif)` ou `FAULT` (panne d'infra, re-contrôle automatique).
 
 ---
