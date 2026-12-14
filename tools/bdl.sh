@@ -645,7 +645,7 @@ desk_next() {
 
 next_tasks() {
   local count=$1
-  [[ $count =~ ^([1-9][0-9]?|100)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 100."
+  [[ $count =~ ^([1-9][0-9]{0,2}|1000)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 1000."
   local handle=${BDL_HANDLE:-} status response
   if [[ -z $handle ]] && command -v gh >/dev/null; then
     handle=$(gh api user --jq .login 2>/dev/null) || handle=
@@ -981,7 +981,7 @@ beat_for() {
 # tard par beat ou release, qui reçoivent eux aussi 410 : aucune suppression concurrente, donc aucun
 # verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
 # Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
-# le quota du guichet (30 requêtes par minute et par IP).
+# le quota du guichet (600 requêtes par minute et par IP depuis #514 ; l’espacement reste prudent).
 # BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même) ; jamais la confirmation des baux
 # avant publication (handoff_leases).
 keepalive_pid=
