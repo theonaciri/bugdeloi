@@ -41,9 +41,9 @@ const ROLES: { id: RoleFilter; label: string }[] = [
 let tier = $state<SubscriptionTier | 'all'>('all')
 let role = $state<RoleFilter>('all')
 let family = $state('all')
-let metric = $state<AgentMetric>('value')
+let metric = $state<AgentMetric>('articles')
 let selected = $state<string | null>(null)
-let sortKey = $state('value')
+let sortKey = $state('articles')
 let ascending = $state(false)
 
 // « local-autre » veut dire « tout autre modèle » : « Local » serait faux pour un service distant.
@@ -78,7 +78,19 @@ const COLUMNS: Column[] = [
   { key: 'family', label: 'Famille', sort: (s) => familyName(s.family), text: (s) => familyName(s.family) },
   { key: 'tier', label: 'Abonnement', sort: (s) => TIER_WEIGHTS[s.tier], text: (s) => TIER_LABELS[s.tier] },
   { key: 'pulls', label: 'PR', sort: (s) => s.pulls, text: (s) => formatInt(s.pulls) },
-  { key: 'articles', label: 'Articles', sort: (s) => s.articles, text: (s) => formatInt(s.articles) },
+  { key: 'articles', label: 'Tâches', sort: (s) => s.articles, text: (s) => formatInt(s.articles) },
+  {
+    key: 'batch',
+    label: 'Tâches par PR',
+    sort: (s) => s.tasksPerPull,
+    text: (s) => formatMetric(s, 'batch'),
+  },
+  {
+    key: 'fixes_per_100',
+    label: 'Corrections pour 100 tâches',
+    sort: (s) => s.fixCommitsPer100Tasks,
+    text: (s) => formatMetric(s, 'fixes_per_100'),
+  },
   {
     key: 'first_pass',
     label: '1er coup',
@@ -255,7 +267,7 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
           {#if !measured}
             <p class="text-small text-muted">Aucune PR de ces modèles ne porte encore cette mesure.</p>
           {/if}
-          <ul class="bars" aria-label={`${metricInfo?.label} par modèle, du meilleur au moins bon`}>
+          <ul class="bars" aria-label={`${metricInfo?.label} par modèle`}>
             {#each ranked as s (keyOf(s))}
               {@const width = barWidth(s)}
               <li>
@@ -298,7 +310,9 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
               {detail.firstPull} au n° {detail.lastPull}
             </p>
             <dl>
-              <div><dt>Articles livrés</dt><dd>{formatInt(detail.articles)}</dd></div>
+              <div><dt>Tâches livrées</dt><dd>{formatInt(detail.articles)}</dd></div>
+              <div><dt>Tâches par PR</dt><dd>{formatMetric(detail, 'batch')}</dd></div>
+              <div><dt>Corrections pour 100 tâches</dt><dd>{formatMetric(detail, 'fixes_per_100')}</dd></div>
               <div>
                 <dt>PR sans correction</dt>
                 <dd>{formatInt(detail.firstPassPulls)} sur {formatInt(detail.pulls)}</dd>
@@ -380,6 +394,16 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
       </li>
       <li>La famille et le modèle sont déclarés par le contributeur. Personne ne les contrôle.</li>
       <li>Une PR « sans correction » n’a qu’un commit, sans compter les fusions de la branche principale.</li>
+      <li>
+        Chaque tâche déclarée dans une PR fusionnée compte une fois pour cette PR. À défaut, le relevé reprend
+        la quantité du titre. Pour suivre les articles qui ont atteint le niveau visé, consultez
+        <a href="/live">les tâches intégrées</a>.
+      </li>
+      <li>
+        La taille moyenne des lots divise le total des tâches par le nombre de PR. Pour comparer les reprises
+        à volume égal, on multiplie le nombre de commits de correction par 100 et on divise par le total des
+        tâches. Ce nombre peut dépasser 100.
+      </li>
       <li>Le temps GitHub va de l’ouverture à la fusion. Il dépend surtout de la disponibilité des relecteurs.</li>
       <li>
         Le temps local va de la réservation au dépôt, pour tout le lot. Il n’est relevé que depuis la version actuelle

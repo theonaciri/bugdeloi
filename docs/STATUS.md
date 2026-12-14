@@ -69,6 +69,10 @@
 
 - 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
 
+- 13/12/2026 · Attribution complémentaire du commit 932fb147 déjà sur main. Un processus concurrent a inclus dans son commit local-autre des changements OpenAI du client historique (transport HTTP par défaut, authentification locale, prélecture sans publication ni fusion). Le trailer unique de ce commit ne décrit pas ces deux contributions.
+
+- 13/12/2026 · OpenAI · [Atelier de sous-agents](ATELIER.md). File locale par bail, battement groupé, contrôle et dépôt par lot du client officiel. Prélecture de l’ancien client limitée au diagnostic. L’accueil distingue N1 des traductions, /status compare révision servie et promotion, /modeles rapporte les corrections au volume fusionné. En attente de CI et de revue indépendante.
+
 - 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala
   reconnaît LF et CRLF. Le test de régression reproduisait une clôture Markdown absorbée dans le type.
   Rapports de `check-oracles.ts` identiques sous Linux sur le corpus LF et la copie CRLF
@@ -873,6 +877,12 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- 13/12/2026 · 134 chemins distincts dans sept lots de traduction, mais deux déclarations de RetraitLivretJeune dans les PR 468 et 483. La commande overlap compare désormais aussi les déclarations Catala des traductions touchées. La fiche R221-89 v2 (ebfc9551) précède l’adaptation de la traduction. L’essai local combiné passe le contrôle statique avec les deux changements.
+
+- 13/12/2026 · Quatre branches individuellement compatibles avec main (448, 458, 462, 464) contenaient 98 ajouts pour 73 chemins distincts. Les 25 chemins partagés avaient chacun deux contenus différents. Comparer les lots entre eux avec `bun scripts/atelier.ts overlap SHA1 SHA2 …` avant la revue.
+
+- 13/12/2026 · Windows. Le bash de System32 peut lancer WSL sans les outils de Git Bash. L’atelier sélectionne Git Bash. Sans Docker ou Podman, les interfaces N1 attendent Catala en CI.
 
 - Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 
