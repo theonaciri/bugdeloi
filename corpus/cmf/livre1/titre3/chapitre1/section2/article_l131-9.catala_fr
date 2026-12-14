@@ -1,0 +1,376 @@
+#### Article L131-9|LEGIARTI000006644467
+
+Le chèque peut être payable au domicile d'un tiers soit dans la localité où le tiré a son domicile, soit dans une autre localité, à condition toutefois que le tiers soit un banquier ou un centre de chèques postaux. Cette domiciliation ne peut, au surplus, être faite contre la volonté du porteur, à moins que le chèque ne soit barré et que la domiciliation n'ait lieu à la Banque de France, sur la même place.
+
+Interface `DomiciliationDuChèqueL131_9@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant décrit la domiciliation chez un tiers, la qualité de ce tiers (appréciée selon l'article L131-1, non recalculée), la volonté du porteur et les circonstances de l'exception (chèque barré, domiciliation à la Banque de France, Banque de France sur la même place que le tiré et que le tiers) ; une donnée inconnue est `Absent`. La sortie dit si la domiciliation est valable, non valable, sans objet ou à qualifier ; un fait établi faux l'emporte sur une donnée inconnue. Le texte ne dit pas « sur la même place » que quoi (candidat AMBIGUITE de la fiche) : l'entrée `appréciation_place_de_référence_pour_la_même_place` porte la lecture et, sans elle, la condition n'est établie que si les deux faits de place concordent.
+
+```catala
+déclaration énumération ValiditéDomiciliationL131_9:
+  -- DomiciliationValable
+  -- DomiciliationNonValable
+  -- SansDomiciliationChezUnTiers
+  -- DomiciliationÀQualifier
+
+déclaration énumération PlaceDeRéférenceL131_9:
+  -- PlaceDuTiré
+  -- PlaceDuTiersDomiciliataire
+
+déclaration champ d'application DomiciliationDuChèqueL131_9:
+  entrée date_d_application contenu date
+  entrée domiciliation_chez_un_tiers contenu booléen
+  entrée tiers_est_banquier_ou_centre_de_chèques_postaux contenu optionnel de booléen
+  entrée domiciliation_contre_la_volonté_du_porteur contenu optionnel de booléen
+  entrée chèque_barré contenu optionnel de booléen
+  entrée domiciliation_à_la_banque_de_france contenu optionnel de booléen
+  entrée banque_de_france_sur_la_même_place_que_le_tiré contenu optionnel de booléen
+  entrée banque_de_france_sur_la_même_place_que_le_tiers contenu optionnel de booléen
+  entrée appréciation_place_de_référence_pour_la_même_place contenu optionnel de PlaceDeRéférenceL131_9
+  résultat validité_de_la_domiciliation contenu ValiditéDomiciliationL131_9
+  interne même_place contenu optionnel de booléen
+  interne tiers_qualifié contenu booléen
+  interne tiers_non_qualifié contenu booléen
+  interne volonté_contraire_établie contenu booléen
+  interne volonté_contraire_exclue contenu booléen
+  interne une_condition_de_l_exception_fausse contenu booléen
+  interne conditions_de_l_exception_réunies contenu booléen
+
+champ d'application DomiciliationDuChèqueL131_9:
+  # LEGIARTI000006644467, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-9, second alinéa : « sur la même place ». Candidat AMBIGUITE de la fiche : la place de
+  # référence (tiré ou tiers domiciliataire) est portée par l'appréciation ; sans elle, la condition
+  # n'est connue que si les deux faits de place sont connus et concordent.
+  définition même_place égal à
+    selon appréciation_place_de_référence_pour_la_même_place sous forme
+    -- Présent contenu place_de_référence :
+      (selon place_de_référence sous forme
+       -- PlaceDuTiré : banque_de_france_sur_la_même_place_que_le_tiré
+       -- PlaceDuTiersDomiciliataire : banque_de_france_sur_la_même_place_que_le_tiers)
+    -- Absent :
+      si banque_de_france_sur_la_même_place_que_le_tiré
+        = banque_de_france_sur_la_même_place_que_le_tiers
+      alors banque_de_france_sur_la_même_place_que_le_tiers
+      sinon Absent
+
+  # Article L131-9, premier alinéa : « à condition toutefois que le tiers soit un banquier ou un centre
+  # de chèques postaux ».
+  définition tiers_qualifié égal à
+    tiers_est_banquier_ou_centre_de_chèques_postaux = Présent contenu vrai
+  définition tiers_non_qualifié égal à
+    tiers_est_banquier_ou_centre_de_chèques_postaux = Présent contenu faux
+
+  # Article L131-9, second alinéa : domiciliation faite « contre la volonté du porteur ».
+  définition volonté_contraire_établie égal à
+    domiciliation_contre_la_volonté_du_porteur = Présent contenu vrai
+  définition volonté_contraire_exclue égal à
+    domiciliation_contre_la_volonté_du_porteur = Présent contenu faux
+
+  # Article L131-9, second alinéa : « à moins que le chèque ne soit barré et que la domiciliation n'ait
+  # lieu à la Banque de France, sur la même place ».
+  définition conditions_de_l_exception_réunies égal à
+    chèque_barré = Présent contenu vrai
+    et domiciliation_à_la_banque_de_france = Présent contenu vrai
+    et même_place = Présent contenu vrai
+  définition une_condition_de_l_exception_fausse égal à
+    chèque_barré = Présent contenu faux
+    ou domiciliation_à_la_banque_de_france = Présent contenu faux
+    ou même_place = Présent contenu faux
+
+  # Article L131-9 : sans domiciliation chez un tiers, l'article ne régit rien.
+  définition validité_de_la_domiciliation sous condition non domiciliation_chez_un_tiers
+  conséquence égal à SansDomiciliationChezUnTiers
+
+  # Article L131-9, premier alinéa : un tiers qui n'est ni banquier ni centre de chèques postaux.
+  définition validité_de_la_domiciliation
+  sous condition domiciliation_chez_un_tiers et tiers_non_qualifié
+  conséquence égal à DomiciliationNonValable
+
+  # Article L131-9, premier alinéa : domiciliation chez un banquier ou un centre de chèques postaux,
+  # qui n'est pas faite contre la volonté du porteur.
+  définition validité_de_la_domiciliation
+  sous condition domiciliation_chez_un_tiers et volonté_contraire_exclue et tiers_qualifié
+  conséquence égal à DomiciliationValable
+
+  # Article L131-9, premier alinéa : qualité du tiers inconnue, domiciliation qui n'est pas faite
+  # contre la volonté du porteur.
+  définition validité_de_la_domiciliation
+  sous condition
+    domiciliation_chez_un_tiers
+    et volonté_contraire_exclue
+    et tiers_est_banquier_ou_centre_de_chèques_postaux = Absent
+  conséquence égal à DomiciliationÀQualifier
+
+  # Article L131-9, second alinéa : la domiciliation « ne peut […] être faite contre la volonté du
+  # porteur » quand une condition de l'exception est établie fausse.
+  définition validité_de_la_domiciliation
+  sous condition
+    domiciliation_chez_un_tiers
+    et non tiers_non_qualifié
+    et volonté_contraire_établie
+    et une_condition_de_l_exception_fausse
+  conséquence égal à DomiciliationNonValable
+
+  # Article L131-9, second alinéa : « à moins que » les trois conditions soient réunies ; la
+  # domiciliation chez un tiers qualifié vaut alors, que le porteur y consente ou non.
+  définition validité_de_la_domiciliation
+  sous condition
+    domiciliation_chez_un_tiers
+    et non volonté_contraire_exclue
+    et tiers_qualifié
+    et conditions_de_l_exception_réunies
+  conséquence égal à DomiciliationValable
+
+  # Article L131-9 : qualité du tiers, volonté du porteur ou condition de l'exception inconnue, sans
+  # fait établi qui écarte la domiciliation ; elle reste à qualifier.
+  définition validité_de_la_domiciliation
+  sous condition
+    domiciliation_chez_un_tiers
+    et non tiers_non_qualifié
+    et non volonté_contraire_exclue
+    et non (volonté_contraire_établie et une_condition_de_l_exception_fausse)
+    et non (tiers_qualifié et conditions_de_l_exception_réunies)
+  conséquence égal à DomiciliationÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDomiciliationDuChèqueL131_9:
+  exception_réunie champ d'application DomiciliationDuChèqueL131_9
+  sans_domiciliation champ d'application DomiciliationDuChèqueL131_9
+  tiers_non_banquier champ d'application DomiciliationDuChèqueL131_9
+  avec_l_accord_du_porteur champ d'application DomiciliationDuChèqueL131_9
+  accord_du_porteur_tiers_inconnu champ d'application DomiciliationDuChèqueL131_9
+  contre_volonté_non_barré champ d'application DomiciliationDuChèqueL131_9
+  contre_volonté_hors_banque_de_france champ d'application DomiciliationDuChèqueL131_9
+  contre_volonté_autre_place champ d'application DomiciliationDuChèqueL131_9
+  contre_volonté_tiers_inconnu champ d'application DomiciliationDuChèqueL131_9
+  contre_volonté_tiers_inconnu_non_barré champ d'application DomiciliationDuChèqueL131_9
+  contre_volonté_barré_inconnu champ d'application DomiciliationDuChèqueL131_9
+  volonté_inconnue_exception_réunie champ d'application DomiciliationDuChèqueL131_9
+  volonté_inconnue_non_barré champ d'application DomiciliationDuChèqueL131_9
+  même_place_à_qualifier champ d'application DomiciliationDuChèqueL131_9
+  même_place_que_le_tiré champ d'application DomiciliationDuChèqueL131_9
+  même_place_que_le_tiers champ d'application DomiciliationDuChèqueL131_9
+  place_du_tiers_inconnue champ d'application DomiciliationDuChèqueL131_9
+  une_place_inconnue_sans_appréciation champ d'application DomiciliationDuChèqueL131_9
+
+champ d'application TestDomiciliationDuChèqueL131_9:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tiers banquier, domiciliation contre la volonté du porteur, chèque barré, Banque de France sur la même place que le tiré et que le tiers.
+  définition exception_réunie.date_d_application égal à |2005-12-31|
+  définition exception_réunie.domiciliation_chez_un_tiers égal à vrai
+  définition exception_réunie.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition exception_réunie.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition exception_réunie.chèque_barré égal à Présent contenu vrai
+  définition exception_réunie.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition exception_réunie.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition exception_réunie.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition exception_réunie.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion exception_réunie.validité_de_la_domiciliation = DomiciliationValable
+
+  # Cas d'essai synthétique : aucune domiciliation chez un tiers.
+  définition sans_domiciliation.date_d_application égal à |2005-12-31|
+  définition sans_domiciliation.domiciliation_chez_un_tiers égal à faux
+  définition sans_domiciliation.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Absent
+  définition sans_domiciliation.domiciliation_contre_la_volonté_du_porteur égal à Absent
+  définition sans_domiciliation.chèque_barré égal à Absent
+  définition sans_domiciliation.domiciliation_à_la_banque_de_france égal à Absent
+  définition sans_domiciliation.banque_de_france_sur_la_même_place_que_le_tiré égal à Absent
+  définition sans_domiciliation.banque_de_france_sur_la_même_place_que_le_tiers égal à Absent
+  définition sans_domiciliation.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion sans_domiciliation.validité_de_la_domiciliation = SansDomiciliationChezUnTiers
+
+  # Cas d'essai synthétique : tiers ni banquier ni centre de chèques postaux, autres faits inconnus.
+  définition tiers_non_banquier.date_d_application égal à |2005-12-31|
+  définition tiers_non_banquier.domiciliation_chez_un_tiers égal à vrai
+  définition tiers_non_banquier.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu faux
+  définition tiers_non_banquier.domiciliation_contre_la_volonté_du_porteur égal à Absent
+  définition tiers_non_banquier.chèque_barré égal à Absent
+  définition tiers_non_banquier.domiciliation_à_la_banque_de_france égal à Absent
+  définition tiers_non_banquier.banque_de_france_sur_la_même_place_que_le_tiré égal à Absent
+  définition tiers_non_banquier.banque_de_france_sur_la_même_place_que_le_tiers égal à Absent
+  définition tiers_non_banquier.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion tiers_non_banquier.validité_de_la_domiciliation = DomiciliationNonValable
+
+  # Cas d'essai synthétique : tiers banquier, domiciliation qui n'est pas contre la volonté du porteur, chèque non barré.
+  définition avec_l_accord_du_porteur.date_d_application égal à |2005-12-31|
+  définition avec_l_accord_du_porteur.domiciliation_chez_un_tiers égal à vrai
+  définition avec_l_accord_du_porteur.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition avec_l_accord_du_porteur.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu faux
+  définition avec_l_accord_du_porteur.chèque_barré égal à Présent contenu faux
+  définition avec_l_accord_du_porteur.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition avec_l_accord_du_porteur.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition avec_l_accord_du_porteur.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition avec_l_accord_du_porteur.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion avec_l_accord_du_porteur.validité_de_la_domiciliation = DomiciliationValable
+
+  # Cas d'essai synthétique : qualité du tiers inconnue, porteur consentant.
+  définition accord_du_porteur_tiers_inconnu.date_d_application égal à |2005-12-31|
+  définition accord_du_porteur_tiers_inconnu.domiciliation_chez_un_tiers égal à vrai
+  définition accord_du_porteur_tiers_inconnu.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Absent
+  définition accord_du_porteur_tiers_inconnu.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu faux
+  définition accord_du_porteur_tiers_inconnu.chèque_barré égal à Présent contenu vrai
+  définition accord_du_porteur_tiers_inconnu.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition accord_du_porteur_tiers_inconnu.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition accord_du_porteur_tiers_inconnu.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition accord_du_porteur_tiers_inconnu.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion accord_du_porteur_tiers_inconnu.validité_de_la_domiciliation = DomiciliationÀQualifier
+
+  # Cas d'essai synthétique : contre la volonté du porteur, chèque non barré.
+  définition contre_volonté_non_barré.date_d_application égal à |2005-12-31|
+  définition contre_volonté_non_barré.domiciliation_chez_un_tiers égal à vrai
+  définition contre_volonté_non_barré.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition contre_volonté_non_barré.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition contre_volonté_non_barré.chèque_barré égal à Présent contenu faux
+  définition contre_volonté_non_barré.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition contre_volonté_non_barré.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition contre_volonté_non_barré.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition contre_volonté_non_barré.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion contre_volonté_non_barré.validité_de_la_domiciliation = DomiciliationNonValable
+
+  # Cas d'essai synthétique : contre la volonté du porteur, domiciliation hors de la Banque de France.
+  définition contre_volonté_hors_banque_de_france.date_d_application égal à |2005-12-31|
+  définition contre_volonté_hors_banque_de_france.domiciliation_chez_un_tiers égal à vrai
+  définition contre_volonté_hors_banque_de_france.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition contre_volonté_hors_banque_de_france.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition contre_volonté_hors_banque_de_france.chèque_barré égal à Présent contenu vrai
+  définition contre_volonté_hors_banque_de_france.domiciliation_à_la_banque_de_france égal à Présent contenu faux
+  définition contre_volonté_hors_banque_de_france.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition contre_volonté_hors_banque_de_france.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition contre_volonté_hors_banque_de_france.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion contre_volonté_hors_banque_de_france.validité_de_la_domiciliation = DomiciliationNonValable
+
+  # Cas d'essai synthétique : contre la volonté du porteur, Banque de France sur une autre place que le tiré et le tiers.
+  définition contre_volonté_autre_place.date_d_application égal à |2005-12-31|
+  définition contre_volonté_autre_place.domiciliation_chez_un_tiers égal à vrai
+  définition contre_volonté_autre_place.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition contre_volonté_autre_place.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition contre_volonté_autre_place.chèque_barré égal à Présent contenu vrai
+  définition contre_volonté_autre_place.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition contre_volonté_autre_place.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu faux
+  définition contre_volonté_autre_place.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu faux
+  définition contre_volonté_autre_place.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion contre_volonté_autre_place.validité_de_la_domiciliation = DomiciliationNonValable
+
+  # Cas d'essai synthétique : contre la volonté du porteur, conditions réunies, qualité du tiers inconnue.
+  définition contre_volonté_tiers_inconnu.date_d_application égal à |2005-12-31|
+  définition contre_volonté_tiers_inconnu.domiciliation_chez_un_tiers égal à vrai
+  définition contre_volonté_tiers_inconnu.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Absent
+  définition contre_volonté_tiers_inconnu.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu.chèque_barré égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion contre_volonté_tiers_inconnu.validité_de_la_domiciliation = DomiciliationÀQualifier
+
+  # Cas d'essai synthétique : contre la volonté du porteur, qualité du tiers inconnue, chèque non barré : le fait établi faux l'emporte.
+  définition contre_volonté_tiers_inconnu_non_barré.date_d_application égal à |2005-12-31|
+  définition contre_volonté_tiers_inconnu_non_barré.domiciliation_chez_un_tiers égal à vrai
+  définition contre_volonté_tiers_inconnu_non_barré.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Absent
+  définition contre_volonté_tiers_inconnu_non_barré.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu_non_barré.chèque_barré égal à Présent contenu faux
+  définition contre_volonté_tiers_inconnu_non_barré.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu_non_barré.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu_non_barré.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition contre_volonté_tiers_inconnu_non_barré.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion contre_volonté_tiers_inconnu_non_barré.validité_de_la_domiciliation = DomiciliationNonValable
+
+  # Cas d'essai synthétique : contre la volonté du porteur, caractère barré inconnu.
+  définition contre_volonté_barré_inconnu.date_d_application égal à |2005-12-31|
+  définition contre_volonté_barré_inconnu.domiciliation_chez_un_tiers égal à vrai
+  définition contre_volonté_barré_inconnu.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition contre_volonté_barré_inconnu.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition contre_volonté_barré_inconnu.chèque_barré égal à Absent
+  définition contre_volonté_barré_inconnu.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition contre_volonté_barré_inconnu.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition contre_volonté_barré_inconnu.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition contre_volonté_barré_inconnu.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion contre_volonté_barré_inconnu.validité_de_la_domiciliation = DomiciliationÀQualifier
+
+  # Cas d'essai synthétique : volonté du porteur inconnue, conditions de l'exception réunies.
+  définition volonté_inconnue_exception_réunie.date_d_application égal à |2005-12-31|
+  définition volonté_inconnue_exception_réunie.domiciliation_chez_un_tiers égal à vrai
+  définition volonté_inconnue_exception_réunie.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition volonté_inconnue_exception_réunie.domiciliation_contre_la_volonté_du_porteur égal à Absent
+  définition volonté_inconnue_exception_réunie.chèque_barré égal à Présent contenu vrai
+  définition volonté_inconnue_exception_réunie.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition volonté_inconnue_exception_réunie.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition volonté_inconnue_exception_réunie.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition volonté_inconnue_exception_réunie.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion volonté_inconnue_exception_réunie.validité_de_la_domiciliation = DomiciliationValable
+
+  # Cas d'essai synthétique : volonté du porteur inconnue, chèque non barré.
+  définition volonté_inconnue_non_barré.date_d_application égal à |2005-12-31|
+  définition volonté_inconnue_non_barré.domiciliation_chez_un_tiers égal à vrai
+  définition volonté_inconnue_non_barré.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition volonté_inconnue_non_barré.domiciliation_contre_la_volonté_du_porteur égal à Absent
+  définition volonté_inconnue_non_barré.chèque_barré égal à Présent contenu faux
+  définition volonté_inconnue_non_barré.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition volonté_inconnue_non_barré.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition volonté_inconnue_non_barré.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu vrai
+  définition volonté_inconnue_non_barré.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion volonté_inconnue_non_barré.validité_de_la_domiciliation = DomiciliationÀQualifier
+
+  # Cas d'essai synthétique : tiré de la fiche : Banque de France sur la place du tiré mais pas du tiers, sans appréciation.
+  définition même_place_à_qualifier.date_d_application égal à |2005-12-31|
+  définition même_place_à_qualifier.domiciliation_chez_un_tiers égal à vrai
+  définition même_place_à_qualifier.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition même_place_à_qualifier.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition même_place_à_qualifier.chèque_barré égal à Présent contenu vrai
+  définition même_place_à_qualifier.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition même_place_à_qualifier.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition même_place_à_qualifier.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu faux
+  définition même_place_à_qualifier.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion même_place_à_qualifier.validité_de_la_domiciliation = DomiciliationÀQualifier
+
+  # Cas d'essai synthétique : même cas, lecture « place du tiré ».
+  définition même_place_que_le_tiré.date_d_application égal à |2005-12-31|
+  définition même_place_que_le_tiré.domiciliation_chez_un_tiers égal à vrai
+  définition même_place_que_le_tiré.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition même_place_que_le_tiré.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition même_place_que_le_tiré.chèque_barré égal à Présent contenu vrai
+  définition même_place_que_le_tiré.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition même_place_que_le_tiré.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition même_place_que_le_tiré.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu faux
+  définition même_place_que_le_tiré.appréciation_place_de_référence_pour_la_même_place égal à Présent contenu PlaceDuTiré
+  assertion même_place_que_le_tiré.validité_de_la_domiciliation = DomiciliationValable
+
+  # Cas d'essai synthétique : même cas, lecture « place du tiers domiciliataire ».
+  définition même_place_que_le_tiers.date_d_application égal à |2005-12-31|
+  définition même_place_que_le_tiers.domiciliation_chez_un_tiers égal à vrai
+  définition même_place_que_le_tiers.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition même_place_que_le_tiers.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition même_place_que_le_tiers.chèque_barré égal à Présent contenu vrai
+  définition même_place_que_le_tiers.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition même_place_que_le_tiers.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition même_place_que_le_tiers.banque_de_france_sur_la_même_place_que_le_tiers égal à Présent contenu faux
+  définition même_place_que_le_tiers.appréciation_place_de_référence_pour_la_même_place égal à Présent contenu PlaceDuTiersDomiciliataire
+  assertion même_place_que_le_tiers.validité_de_la_domiciliation = DomiciliationNonValable
+
+  # Cas d'essai synthétique : lecture « place du tiers domiciliataire », place du tiers inconnue.
+  définition place_du_tiers_inconnue.date_d_application égal à |2005-12-31|
+  définition place_du_tiers_inconnue.domiciliation_chez_un_tiers égal à vrai
+  définition place_du_tiers_inconnue.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition place_du_tiers_inconnue.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition place_du_tiers_inconnue.chèque_barré égal à Présent contenu vrai
+  définition place_du_tiers_inconnue.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition place_du_tiers_inconnue.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition place_du_tiers_inconnue.banque_de_france_sur_la_même_place_que_le_tiers égal à Absent
+  définition place_du_tiers_inconnue.appréciation_place_de_référence_pour_la_même_place égal à Présent contenu PlaceDuTiersDomiciliataire
+  assertion place_du_tiers_inconnue.validité_de_la_domiciliation = DomiciliationÀQualifier
+
+  # Cas d'essai synthétique : sans appréciation, place du tiré établie, place du tiers inconnue.
+  définition une_place_inconnue_sans_appréciation.date_d_application égal à |2005-12-31|
+  définition une_place_inconnue_sans_appréciation.domiciliation_chez_un_tiers égal à vrai
+  définition une_place_inconnue_sans_appréciation.tiers_est_banquier_ou_centre_de_chèques_postaux égal à Présent contenu vrai
+  définition une_place_inconnue_sans_appréciation.domiciliation_contre_la_volonté_du_porteur égal à Présent contenu vrai
+  définition une_place_inconnue_sans_appréciation.chèque_barré égal à Présent contenu vrai
+  définition une_place_inconnue_sans_appréciation.domiciliation_à_la_banque_de_france égal à Présent contenu vrai
+  définition une_place_inconnue_sans_appréciation.banque_de_france_sur_la_même_place_que_le_tiré égal à Présent contenu vrai
+  définition une_place_inconnue_sans_appréciation.banque_de_france_sur_la_même_place_que_le_tiers égal à Absent
+  définition une_place_inconnue_sans_appréciation.appréciation_place_de_référence_pour_la_même_place égal à Absent
+  assertion une_place_inconnue_sans_appréciation.validité_de_la_domiciliation = DomiciliationÀQualifier
+```

@@ -1,0 +1,127 @@
+#### Article L131-7|LEGIARTI000006644429
+
+Le chèque peut être à l'ordre du tireur lui-même. Le chèque peut être tiré pour le compte d'un tiers. Le chèque ne peut être tiré sur le tireur lui-même, sauf dans le cas où il s'agit d'un chèque tiré entre différents établissements d'un même tireur et à condition que ce chèque ne soit pas au porteur.
+
+Interface `ÉmissionDuChèqueL131_7@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant dit si le tiré est le tireur lui-même, et alors si le chèque est tiré entre établissements différents du tireur (ou si on l'ignore), et si le chèque est au porteur. La sortie dit si l'émission est permise, interdite ou à qualifier (établissements inconnus). Les deux facultés des premières phrases n'ont pas de conséquence calculable. Écart avec la fiche : pour des établissements inconnus et un chèque au porteur, la traduction retient `ÉmissionInterdite`, car l'exception exige que le chèque ne soit pas au porteur et ne peut donc pas s'appliquer ; la fiche indique `ÉmissionÀQualifier` sans distinguer ce cas.
+
+```catala
+déclaration énumération PermisDÉmissionL131_7:
+  -- ÉmissionPermise
+  -- ÉmissionInterdite
+  -- ÉmissionÀQualifier
+
+déclaration énumération ÉtablissementsDuTireurL131_7:
+  -- ÉtablissementsDifférents
+  -- MêmeÉtablissement
+  -- ÉtablissementsInconnus
+
+déclaration champ d'application ÉmissionDuChèqueL131_7:
+  entrée date_d_application contenu date
+  entrée tiré_est_le_tireur contenu booléen
+  entrée établissements_du_tireur contenu optionnel de ÉtablissementsDuTireurL131_7
+  entrée chèque_au_porteur contenu booléen
+  résultat permis_d_émission contenu PermisDÉmissionL131_7
+
+champ d'application ÉmissionDuChèqueL131_7:
+  # LEGIARTI000006644429, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+  # Cohérence des entrées (fiche d'analyse de l'article L131-7) : quand le tiré est le tireur, la
+  # relation entre établissements est fournie, inconnue comprise.
+  assertion non (tiré_est_le_tireur et établissements_du_tireur = Absent)
+
+  # Article L131-7, troisième phrase : l'interdiction ne vise que le chèque tiré sur le tireur
+  # lui-même.
+  définition permis_d_émission sous condition non tiré_est_le_tireur
+  conséquence égal à ÉmissionPermise
+
+  # Article L131-7, troisième phrase : « Le chèque ne peut être tiré sur le tireur lui-même ».
+  étiquette interdiction_de_tirer_sur_soi
+  définition permis_d_émission sous condition tiré_est_le_tireur
+  conséquence égal à ÉmissionInterdite
+
+  # Article L131-7, troisième phrase : « sauf […] entre différents établissements d'un même tireur et
+  # à condition que ce chèque ne soit pas au porteur ».
+  exception interdiction_de_tirer_sur_soi
+  définition permis_d_émission
+  sous condition
+    tiré_est_le_tireur
+    et établissements_du_tireur = Présent contenu ÉtablissementsDifférents
+    et non chèque_au_porteur
+  conséquence égal à ÉmissionPermise
+
+  # Article L131-7, troisième phrase : établissements inconnus et chèque qui n'est pas au porteur ;
+  # l'exception ne peut pas être appréciée.
+  # TODO juridique : la fiche donne ÉmissionÀQualifier pour des établissements inconnus sans réserver
+  # le chèque au porteur ; le texte exclut l'exception pour un chèque au porteur, qui reste interdit.
+  exception interdiction_de_tirer_sur_soi
+  définition permis_d_émission
+  sous condition
+    tiré_est_le_tireur
+    et établissements_du_tireur = Présent contenu ÉtablissementsInconnus
+    et non chèque_au_porteur
+  conséquence égal à ÉmissionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉmissionDuChèqueL131_7:
+  tiré_distinct champ d'application ÉmissionDuChèqueL131_7
+  tiré_distinct_au_porteur champ d'application ÉmissionDuChèqueL131_7
+  établissements_différents champ d'application ÉmissionDuChèqueL131_7
+  établissements_différents_au_porteur champ d'application ÉmissionDuChèqueL131_7
+  même_établissement champ d'application ÉmissionDuChèqueL131_7
+  établissements_inconnus champ d'application ÉmissionDuChèqueL131_7
+  établissements_inconnus_au_porteur champ d'application ÉmissionDuChèqueL131_7
+
+champ d'application TestÉmissionDuChèqueL131_7:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le tiré n'est pas le tireur.
+  définition tiré_distinct.date_d_application égal à |2005-12-31|
+  définition tiré_distinct.tiré_est_le_tireur égal à faux
+  définition tiré_distinct.établissements_du_tireur égal à Absent
+  définition tiré_distinct.chèque_au_porteur égal à faux
+  assertion tiré_distinct.permis_d_émission = ÉmissionPermise
+
+  # Cas d'essai synthétique : le tiré n'est pas le tireur, chèque au porteur.
+  définition tiré_distinct_au_porteur.date_d_application égal à |2005-12-31|
+  définition tiré_distinct_au_porteur.tiré_est_le_tireur égal à faux
+  définition tiré_distinct_au_porteur.établissements_du_tireur égal à Absent
+  définition tiré_distinct_au_porteur.chèque_au_porteur égal à vrai
+  assertion tiré_distinct_au_porteur.permis_d_émission = ÉmissionPermise
+
+  # Cas d'essai synthétique : tiré sur le tireur, entre établissements différents, chèque non au porteur.
+  définition établissements_différents.date_d_application égal à |2005-12-31|
+  définition établissements_différents.tiré_est_le_tireur égal à vrai
+  définition établissements_différents.établissements_du_tireur égal à Présent contenu ÉtablissementsDifférents
+  définition établissements_différents.chèque_au_porteur égal à faux
+  assertion établissements_différents.permis_d_émission = ÉmissionPermise
+
+  # Cas d'essai synthétique : même cas, chèque au porteur.
+  définition établissements_différents_au_porteur.date_d_application égal à |2005-12-31|
+  définition établissements_différents_au_porteur.tiré_est_le_tireur égal à vrai
+  définition établissements_différents_au_porteur.établissements_du_tireur égal à Présent contenu ÉtablissementsDifférents
+  définition établissements_différents_au_porteur.chèque_au_porteur égal à vrai
+  assertion établissements_différents_au_porteur.permis_d_émission = ÉmissionInterdite
+
+  # Cas d'essai synthétique : tiré sur le tireur, même établissement.
+  définition même_établissement.date_d_application égal à |2005-12-31|
+  définition même_établissement.tiré_est_le_tireur égal à vrai
+  définition même_établissement.établissements_du_tireur égal à Présent contenu MêmeÉtablissement
+  définition même_établissement.chèque_au_porteur égal à faux
+  assertion même_établissement.permis_d_émission = ÉmissionInterdite
+
+  # Cas d'essai synthétique : tiré sur le tireur, établissements inconnus, chèque non au porteur.
+  définition établissements_inconnus.date_d_application égal à |2005-12-31|
+  définition établissements_inconnus.tiré_est_le_tireur égal à vrai
+  définition établissements_inconnus.établissements_du_tireur égal à Présent contenu ÉtablissementsInconnus
+  définition établissements_inconnus.chèque_au_porteur égal à faux
+  assertion établissements_inconnus.permis_d_émission = ÉmissionÀQualifier
+
+  # Cas d'essai synthétique : tiré sur le tireur, établissements inconnus, chèque au porteur.
+  définition établissements_inconnus_au_porteur.date_d_application égal à |2005-12-31|
+  définition établissements_inconnus_au_porteur.tiré_est_le_tireur égal à vrai
+  définition établissements_inconnus_au_porteur.établissements_du_tireur égal à Présent contenu ÉtablissementsInconnus
+  définition établissements_inconnus_au_porteur.chèque_au_porteur égal à vrai
+  assertion établissements_inconnus_au_porteur.permis_d_émission = ÉmissionInterdite
+```

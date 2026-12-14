@@ -1,0 +1,189 @@
+#### Article L131-12|LEGIARTI000006644528
+
+Quiconque appose sa signature sur un chèque, comme représentant d'une personne pour laquelle il n'avait pas le pouvoir d'agir, est obligé lui-même en vertu du chèque et, s'il a payé, a les mêmes droits qu'aurait eus le prétendu représenté. Il en est de même du représentant qui a dépassé ses pouvoirs.
+
+Interface `ChequeSignatureSansPouvoirL131_12@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant apprécie si la signature a été apposée comme représentant, quel pouvoir le signataire avait pour l'acte au jour de la signature, et s'il a payé le chèque. La sortie dit si le signataire est personnellement obligé (hors champ s'il n'a pas signé comme représentant, indéterminée si son pouvoir est inconnu) et, s'il l'est, s'il a les droits du prétendu représenté (seulement s'il a payé ; indéterminés si le paiement est inconnu).
+
+```catala
+déclaration énumération ChequeSignatureSansPouvoirL131_12Pouvoir:
+  -- PouvoirSuffisant
+  -- PouvoirAbsent
+  -- PouvoirDépassé
+  -- PouvoirIndéterminé
+
+déclaration énumération ChequeSignatureSansPouvoirL131_12Paiement:
+  -- PaiementEffectué
+  -- PaiementNonEffectué
+  -- PaiementIndéterminé
+
+déclaration énumération ChequeSignatureSansPouvoirL131_12Obligation:
+  -- ObligationÉtablie
+  -- ObligationÉcartée
+  -- ObligationHorsChamp
+  -- ObligationIndéterminée
+
+déclaration énumération ChequeSignatureSansPouvoirL131_12Droits:
+  -- DroitsSansObjet
+  -- AucunDroitParticulier
+  -- DroitsDuReprésenté
+  -- DroitsIndéterminés
+
+déclaration champ d'application ChequeSignatureSansPouvoirL131_12:
+  entrée date_d_application contenu date
+  entrée appréciation_signature_comme_représentant contenu booléen
+  entrée appréciation_pouvoir_pour_l_acte contenu ChequeSignatureSansPouvoirL131_12Pouvoir
+  entrée situation_du_paiement contenu ChequeSignatureSansPouvoirL131_12Paiement
+  résultat obligation_personnelle_du_signataire contenu ChequeSignatureSansPouvoirL131_12Obligation
+  résultat droits_du_signataire_ayant_payé contenu ChequeSignatureSansPouvoirL131_12Droits
+
+champ d'application ChequeSignatureSansPouvoirL131_12:
+  # LEGIARTI000006644528, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-12, premier alinéa : la règle ne vise que celui qui signe « comme représentant ».
+  définition obligation_personnelle_du_signataire
+  sous condition non appréciation_signature_comme_représentant
+  conséquence égal à ObligationHorsChamp
+
+  # Article L131-12 : le représentant qui avait le pouvoir d'agir n'est pas obligé lui-même par cet
+  # article.
+  définition obligation_personnelle_du_signataire
+  sous condition
+    appréciation_signature_comme_représentant
+    et appréciation_pouvoir_pour_l_acte = PouvoirSuffisant
+  conséquence égal à ObligationÉcartée
+
+  # Article L131-12, premier alinéa : représentant d'une personne « pour laquelle il n'avait pas le
+  # pouvoir d'agir », « obligé lui-même en vertu du chèque ».
+  définition obligation_personnelle_du_signataire
+  sous condition
+    appréciation_signature_comme_représentant
+    et appréciation_pouvoir_pour_l_acte = PouvoirAbsent
+  conséquence égal à ObligationÉtablie
+
+  # Article L131-12, second alinéa : « Il en est de même du représentant qui a dépassé ses pouvoirs. »
+  définition obligation_personnelle_du_signataire
+  sous condition
+    appréciation_signature_comme_représentant
+    et appréciation_pouvoir_pour_l_acte = PouvoirDépassé
+  conséquence égal à ObligationÉtablie
+
+  # Article L131-12 : pouvoir non renseigné.
+  définition obligation_personnelle_du_signataire
+  sous condition
+    appréciation_signature_comme_représentant
+    et appréciation_pouvoir_pour_l_acte = PouvoirIndéterminé
+  conséquence égal à ObligationIndéterminée
+
+  # Article L131-12, premier alinéa : la règle des droits suppose une obligation établie ; tant que
+  # l'obligation n'est pas connue, les droits ne le sont pas.
+  définition droits_du_signataire_ayant_payé
+  sous condition obligation_personnelle_du_signataire = ObligationIndéterminée
+  conséquence égal à DroitsIndéterminés
+  # Article L131-12 : sans obligation personnelle, la règle des droits n'a pas d'objet.
+  définition droits_du_signataire_ayant_payé
+  sous condition
+    obligation_personnelle_du_signataire = ObligationÉcartée
+    ou obligation_personnelle_du_signataire = ObligationHorsChamp
+  conséquence égal à DroitsSansObjet
+
+  # Article L131-12, premier alinéa : « s'il a payé, a les mêmes droits qu'aurait eus le prétendu
+  # représenté ».
+  définition droits_du_signataire_ayant_payé
+  sous condition
+    obligation_personnelle_du_signataire = ObligationÉtablie
+    et situation_du_paiement = PaiementEffectué
+  conséquence égal à DroitsDuReprésenté
+  # Article L131-12, premier alinéa : s'il n'a pas payé, l'article ne lui donne pas ces droits.
+  définition droits_du_signataire_ayant_payé
+  sous condition
+    obligation_personnelle_du_signataire = ObligationÉtablie
+    et situation_du_paiement = PaiementNonEffectué
+  conséquence égal à AucunDroitParticulier
+  # Article L131-12 : paiement non renseigné.
+  définition droits_du_signataire_ayant_payé
+  sous condition
+    obligation_personnelle_du_signataire = ObligationÉtablie
+    et situation_du_paiement = PaiementIndéterminé
+  conséquence égal à DroitsIndéterminés
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChequeSignatureSansPouvoirL131_12:
+  sans_pouvoir_ayant_payé champ d'application ChequeSignatureSansPouvoirL131_12
+  sans_pouvoir_sans_paiement champ d'application ChequeSignatureSansPouvoirL131_12
+  sans_pouvoir_paiement_inconnu champ d'application ChequeSignatureSansPouvoirL131_12
+  pouvoir_dépassé_ayant_payé champ d'application ChequeSignatureSansPouvoirL131_12
+  pouvoir_dépassé_sans_paiement champ d'application ChequeSignatureSansPouvoirL131_12
+  pouvoir_suffisant champ d'application ChequeSignatureSansPouvoirL131_12
+  pouvoir_inconnu champ d'application ChequeSignatureSansPouvoirL131_12
+  hors_champ champ d'application ChequeSignatureSansPouvoirL131_12
+
+champ d'application TestChequeSignatureSansPouvoirL131_12:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature comme représentant, sans pouvoir, paiement effectué.
+  définition sans_pouvoir_ayant_payé.date_d_application égal à |2005-12-31|
+  définition sans_pouvoir_ayant_payé.appréciation_signature_comme_représentant égal à vrai
+  définition sans_pouvoir_ayant_payé.appréciation_pouvoir_pour_l_acte égal à PouvoirAbsent
+  définition sans_pouvoir_ayant_payé.situation_du_paiement égal à PaiementEffectué
+  assertion sans_pouvoir_ayant_payé.obligation_personnelle_du_signataire = ObligationÉtablie
+  assertion sans_pouvoir_ayant_payé.droits_du_signataire_ayant_payé = DroitsDuReprésenté
+
+  # Cas d'essai synthétique : même cas, paiement non effectué.
+  définition sans_pouvoir_sans_paiement.date_d_application égal à |2005-12-31|
+  définition sans_pouvoir_sans_paiement.appréciation_signature_comme_représentant égal à vrai
+  définition sans_pouvoir_sans_paiement.appréciation_pouvoir_pour_l_acte égal à PouvoirAbsent
+  définition sans_pouvoir_sans_paiement.situation_du_paiement égal à PaiementNonEffectué
+  assertion sans_pouvoir_sans_paiement.obligation_personnelle_du_signataire = ObligationÉtablie
+  assertion sans_pouvoir_sans_paiement.droits_du_signataire_ayant_payé = AucunDroitParticulier
+
+  # Cas d'essai synthétique : même cas, paiement inconnu.
+  définition sans_pouvoir_paiement_inconnu.date_d_application égal à |2005-12-31|
+  définition sans_pouvoir_paiement_inconnu.appréciation_signature_comme_représentant égal à vrai
+  définition sans_pouvoir_paiement_inconnu.appréciation_pouvoir_pour_l_acte égal à PouvoirAbsent
+  définition sans_pouvoir_paiement_inconnu.situation_du_paiement égal à PaiementIndéterminé
+  assertion sans_pouvoir_paiement_inconnu.obligation_personnelle_du_signataire = ObligationÉtablie
+  assertion sans_pouvoir_paiement_inconnu.droits_du_signataire_ayant_payé = DroitsIndéterminés
+
+  # Cas d'essai synthétique : représentant ayant dépassé ses pouvoirs, paiement effectué.
+  définition pouvoir_dépassé_ayant_payé.date_d_application égal à |2005-12-31|
+  définition pouvoir_dépassé_ayant_payé.appréciation_signature_comme_représentant égal à vrai
+  définition pouvoir_dépassé_ayant_payé.appréciation_pouvoir_pour_l_acte égal à PouvoirDépassé
+  définition pouvoir_dépassé_ayant_payé.situation_du_paiement égal à PaiementEffectué
+  assertion pouvoir_dépassé_ayant_payé.obligation_personnelle_du_signataire = ObligationÉtablie
+  assertion pouvoir_dépassé_ayant_payé.droits_du_signataire_ayant_payé = DroitsDuReprésenté
+
+  # Cas d'essai synthétique : même cas, paiement non effectué.
+  définition pouvoir_dépassé_sans_paiement.date_d_application égal à |2005-12-31|
+  définition pouvoir_dépassé_sans_paiement.appréciation_signature_comme_représentant égal à vrai
+  définition pouvoir_dépassé_sans_paiement.appréciation_pouvoir_pour_l_acte égal à PouvoirDépassé
+  définition pouvoir_dépassé_sans_paiement.situation_du_paiement égal à PaiementNonEffectué
+  assertion pouvoir_dépassé_sans_paiement.obligation_personnelle_du_signataire = ObligationÉtablie
+  assertion pouvoir_dépassé_sans_paiement.droits_du_signataire_ayant_payé = AucunDroitParticulier
+
+  # Cas d'essai synthétique : représentant ayant le pouvoir d'agir, paiement effectué.
+  définition pouvoir_suffisant.date_d_application égal à |2005-12-31|
+  définition pouvoir_suffisant.appréciation_signature_comme_représentant égal à vrai
+  définition pouvoir_suffisant.appréciation_pouvoir_pour_l_acte égal à PouvoirSuffisant
+  définition pouvoir_suffisant.situation_du_paiement égal à PaiementEffectué
+  assertion pouvoir_suffisant.obligation_personnelle_du_signataire = ObligationÉcartée
+  assertion pouvoir_suffisant.droits_du_signataire_ayant_payé = DroitsSansObjet
+
+  # Cas d'essai synthétique : représentant dont le pouvoir est inconnu, paiement effectué.
+  définition pouvoir_inconnu.date_d_application égal à |2005-12-31|
+  définition pouvoir_inconnu.appréciation_signature_comme_représentant égal à vrai
+  définition pouvoir_inconnu.appréciation_pouvoir_pour_l_acte égal à PouvoirIndéterminé
+  définition pouvoir_inconnu.situation_du_paiement égal à PaiementEffectué
+  assertion pouvoir_inconnu.obligation_personnelle_du_signataire = ObligationIndéterminée
+  assertion pouvoir_inconnu.droits_du_signataire_ayant_payé = DroitsIndéterminés
+
+  # Cas d'essai synthétique : signature qui n'est pas apposée comme représentant, pouvoir absent, paiement effectué.
+  définition hors_champ.date_d_application égal à |2005-12-31|
+  définition hors_champ.appréciation_signature_comme_représentant égal à faux
+  définition hors_champ.appréciation_pouvoir_pour_l_acte égal à PouvoirAbsent
+  définition hors_champ.situation_du_paiement égal à PaiementEffectué
+  assertion hors_champ.obligation_personnelle_du_signataire = ObligationHorsChamp
+  assertion hors_champ.droits_du_signataire_ayant_payé = DroitsSansObjet
+```

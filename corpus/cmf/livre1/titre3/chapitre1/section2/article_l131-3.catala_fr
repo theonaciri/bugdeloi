@@ -1,0 +1,343 @@
+#### Article L131-3|LEGIARTI000006644389
+
+Le titre dans lequel une des énonciations indiquées à l'article L. 131-2 fait défaut ne vaut pas comme chèque, sauf dans les cas déterminés par les alinéas suivants. A défaut d'indication spéciale, le lieu désigné à côté du nom du tiré est réputé être le lieu de paiement. Si plusieurs lieux sont indiqués à côté du nom du tiré, le chèque est payable au premier lieu indiqué. A défaut de ces indications ou de toute autre indication, le chèque est payable au lieu où le tiré a son établissement principal. Le chèque sans indication du lieu de sa création est considéré comme souscrit dans le lieu désigné à côté du nom du tireur.
+
+Interface `ValiditéEtLieuxDuChèqueL131_3@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit la liste des énonciations de l'article L. 131-2 qui manquent (une dénomination dans une autre langue que celle du titre y figure) et les indications de lieux portées sur le titre, chaque lieu étant un code entier. La sortie dit si le titre vaut comme chèque et donne le lieu de paiement et le lieu de souscription retenus ; si le lieu manquant ne peut pas être suppléé (établissement principal du tiré ou lieu du tireur inconnu), la validité reste à qualifier, et un défaut non suppléé l'emporte sur ce cas. Comme la fiche, la traduction retient une « autre indication » de lieu de paiement après les lieux écrits à côté du nom du tiré et avant l'établissement principal.
+
+```catala
+déclaration énumération ÉnonciationL131_3:
+  -- ÉnonciationDénomination
+  -- ÉnonciationMandatDePayer
+  -- ÉnonciationSommeDéterminée
+  -- ÉnonciationNomDuTiré
+  -- ÉnonciationLieuDePaiement
+  -- ÉnonciationDateDeCréation
+  -- ÉnonciationLieuDeCréation
+  -- ÉnonciationSignatureDuTireur
+
+déclaration énumération ValiditéDuTitreL131_3:
+  -- VautCommeChèque
+  -- NeVautPasCommeChèque
+  -- ValiditéÀQualifier
+
+déclaration champ d'application ValiditéEtLieuxDuChèqueL131_3:
+  entrée date_d_application contenu date
+  entrée énonciations_manquantes contenu liste de ÉnonciationL131_3
+  entrée lieu_de_paiement_indiqué contenu optionnel de entier
+  entrée lieux_indiqués_à_côté_du_tiré contenu liste de entier
+  entrée autre_indication_de_lieu_de_paiement contenu optionnel de entier
+  entrée établissement_principal_du_tiré contenu optionnel de entier
+  entrée lieu_de_création_indiqué contenu optionnel de entier
+  entrée lieu_indiqué_à_côté_du_tireur contenu optionnel de entier
+  résultat validité_du_titre contenu ValiditéDuTitreL131_3
+  résultat lieu_de_paiement contenu optionnel de entier
+  résultat lieu_de_souscription contenu optionnel de entier
+  interne premier_lieu_à_côté_du_tiré contenu optionnel de entier
+  interne défaut_non_suppléé contenu booléen
+  interne lieux_suppléés contenu booléen
+
+champ d'application ValiditéEtLieuxDuChèqueL131_3:
+  # LEGIARTI000006644389, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-3, troisième phrase : « le premier lieu indiqué » à côté du nom du tiré.
+  définition premier_lieu_à_côté_du_tiré égal à
+    Liste.premier_élément de lieux_indiqués_à_côté_du_tiré
+
+  # Article L131-3, deuxième phrase : l'indication spéciale du lieu de paiement prime.
+  définition lieu_de_paiement sous condition lieu_de_paiement_indiqué != Absent
+  conséquence égal à lieu_de_paiement_indiqué
+
+  # Article L131-3, deuxième et troisième phrases : « A défaut d'indication spéciale », le lieu désigné
+  # à côté du nom du tiré, ou le premier s'il y en a plusieurs.
+  définition lieu_de_paiement
+  sous condition
+    lieu_de_paiement_indiqué = Absent
+    et premier_lieu_à_côté_du_tiré != Absent
+  conséquence égal à premier_lieu_à_côté_du_tiré
+
+  # Article L131-3, quatrième phrase : « toute autre indication » écarte l'établissement principal ; la
+  # fiche d'analyse la retient comme lieu de paiement à ce rang.
+  définition lieu_de_paiement
+  sous condition
+    lieu_de_paiement_indiqué = Absent
+    et premier_lieu_à_côté_du_tiré = Absent
+    et autre_indication_de_lieu_de_paiement != Absent
+  conséquence égal à autre_indication_de_lieu_de_paiement
+
+  # Article L131-3, quatrième phrase : « A défaut de ces indications ou de toute autre indication »,
+  # le lieu de l'établissement principal du tiré (qui peut être inconnu).
+  définition lieu_de_paiement
+  sous condition
+    lieu_de_paiement_indiqué = Absent
+    et premier_lieu_à_côté_du_tiré = Absent
+    et autre_indication_de_lieu_de_paiement = Absent
+  conséquence égal à établissement_principal_du_tiré
+
+  # Article L131-3, cinquième phrase : le lieu de création indiqué.
+  définition lieu_de_souscription sous condition lieu_de_création_indiqué != Absent
+  conséquence égal à lieu_de_création_indiqué
+  # Article L131-3, cinquième phrase : « sans indication du lieu de sa création », le lieu désigné à
+  # côté du nom du tireur (qui peut manquer lui aussi).
+  définition lieu_de_souscription sous condition lieu_de_création_indiqué = Absent
+  conséquence égal à lieu_indiqué_à_côté_du_tireur
+
+  # Article L131-3, première phrase : seuls le lieu de paiement et le lieu de création sont suppléés
+  # par les alinéas suivants.
+  définition défaut_non_suppléé égal à
+    existe énonciation parmi énonciations_manquantes tel que
+      énonciation != ÉnonciationLieuDePaiement
+      et énonciation != ÉnonciationLieuDeCréation
+
+  # Article L131-3, deuxième à cinquième phrases : un lieu manquant n'est suppléé que si le lieu
+  # retenu est connu.
+  définition lieux_suppléés égal à
+    (non (énonciations_manquantes contient ÉnonciationLieuDePaiement)
+     ou lieu_de_paiement != Absent)
+    et (non (énonciations_manquantes contient ÉnonciationLieuDeCréation)
+        ou lieu_de_souscription != Absent)
+
+  # Article L131-3, première phrase : aucune énonciation ne fait défaut.
+  définition validité_du_titre sous condition énonciations_manquantes = []
+  conséquence égal à VautCommeChèque
+
+  # Article L131-3, première phrase : le titre dans lequel une énonciation fait défaut « ne vaut pas
+  # comme chèque ».
+  étiquette nullité_du_titre
+  définition validité_du_titre sous condition énonciations_manquantes != []
+  conséquence égal à NeVautPasCommeChèque
+
+  # Article L131-3, première phrase : « sauf dans les cas déterminés par les alinéas suivants » ; le
+  # lieu de paiement et le lieu de création manquants sont suppléés.
+  exception nullité_du_titre
+  définition validité_du_titre
+  sous condition
+    énonciations_manquantes != [] et non défaut_non_suppléé et lieux_suppléés
+  conséquence égal à VautCommeChèque
+
+  # Article L131-3 : le lieu manquant ne peut pas être suppléé faute d'établissement principal ou de
+  # lieu du tireur connu ; la validité reste à qualifier.
+  exception nullité_du_titre
+  définition validité_du_titre
+  sous condition
+    énonciations_manquantes != [] et non défaut_non_suppléé et non lieux_suppléés
+  conséquence égal à ValiditéÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestValiditéEtLieuxDuChèqueL131_3:
+  titre_complet champ d'application ValiditéEtLieuxDuChèqueL131_3
+  manque_dénomination champ d'application ValiditéEtLieuxDuChèqueL131_3
+  manque_mandat champ d'application ValiditéEtLieuxDuChèqueL131_3
+  manque_somme champ d'application ValiditéEtLieuxDuChèqueL131_3
+  manque_nom_du_tiré champ d'application ValiditéEtLieuxDuChèqueL131_3
+  manque_date_de_création champ d'application ValiditéEtLieuxDuChèqueL131_3
+  manque_signature champ d'application ValiditéEtLieuxDuChèqueL131_3
+  lieu_de_paiement_par_le_tiré champ d'application ValiditéEtLieuxDuChèqueL131_3
+  lieu_de_paiement_par_autre_indication champ d'application ValiditéEtLieuxDuChèqueL131_3
+  lieu_de_paiement_établissement_principal champ d'application ValiditéEtLieuxDuChèqueL131_3
+  lieu_de_paiement_à_qualifier champ d'application ValiditéEtLieuxDuChèqueL131_3
+  lieu_de_création_par_le_tireur champ d'application ValiditéEtLieuxDuChèqueL131_3
+  lieu_de_création_à_qualifier champ d'application ValiditéEtLieuxDuChèqueL131_3
+  deux_lieux_suppléés champ d'application ValiditéEtLieuxDuChèqueL131_3
+  défaut_ferme_prioritaire champ d'application ValiditéEtLieuxDuChèqueL131_3
+
+champ d'application TestValiditéEtLieuxDuChèqueL131_3:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les énonciations présentes ; indication spéciale 75 et lieu de création 13 retenus.
+  définition titre_complet.date_d_application égal à |2005-12-31|
+  définition titre_complet.énonciations_manquantes égal à []
+  définition titre_complet.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition titre_complet.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition titre_complet.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition titre_complet.établissement_principal_du_tiré égal à Présent contenu 44
+  définition titre_complet.lieu_de_création_indiqué égal à Présent contenu 13
+  définition titre_complet.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion titre_complet.validité_du_titre = VautCommeChèque
+  assertion titre_complet.lieu_de_paiement = Présent contenu 75
+  assertion titre_complet.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : énonciation ÉnonciationDénomination manquante ; elle n'est pas suppléée.
+  définition manque_dénomination.date_d_application égal à |2005-12-31|
+  définition manque_dénomination.énonciations_manquantes égal à [ÉnonciationDénomination]
+  définition manque_dénomination.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition manque_dénomination.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition manque_dénomination.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition manque_dénomination.établissement_principal_du_tiré égal à Présent contenu 44
+  définition manque_dénomination.lieu_de_création_indiqué égal à Présent contenu 13
+  définition manque_dénomination.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion manque_dénomination.validité_du_titre = NeVautPasCommeChèque
+  assertion manque_dénomination.lieu_de_paiement = Présent contenu 75
+  assertion manque_dénomination.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : énonciation ÉnonciationMandatDePayer manquante ; elle n'est pas suppléée.
+  définition manque_mandat.date_d_application égal à |2005-12-31|
+  définition manque_mandat.énonciations_manquantes égal à [ÉnonciationMandatDePayer]
+  définition manque_mandat.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition manque_mandat.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition manque_mandat.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition manque_mandat.établissement_principal_du_tiré égal à Présent contenu 44
+  définition manque_mandat.lieu_de_création_indiqué égal à Présent contenu 13
+  définition manque_mandat.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion manque_mandat.validité_du_titre = NeVautPasCommeChèque
+  assertion manque_mandat.lieu_de_paiement = Présent contenu 75
+  assertion manque_mandat.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : énonciation ÉnonciationSommeDéterminée manquante ; elle n'est pas suppléée.
+  définition manque_somme.date_d_application égal à |2005-12-31|
+  définition manque_somme.énonciations_manquantes égal à [ÉnonciationSommeDéterminée]
+  définition manque_somme.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition manque_somme.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition manque_somme.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition manque_somme.établissement_principal_du_tiré égal à Présent contenu 44
+  définition manque_somme.lieu_de_création_indiqué égal à Présent contenu 13
+  définition manque_somme.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion manque_somme.validité_du_titre = NeVautPasCommeChèque
+  assertion manque_somme.lieu_de_paiement = Présent contenu 75
+  assertion manque_somme.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : énonciation ÉnonciationNomDuTiré manquante ; elle n'est pas suppléée.
+  définition manque_nom_du_tiré.date_d_application égal à |2005-12-31|
+  définition manque_nom_du_tiré.énonciations_manquantes égal à [ÉnonciationNomDuTiré]
+  définition manque_nom_du_tiré.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition manque_nom_du_tiré.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition manque_nom_du_tiré.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition manque_nom_du_tiré.établissement_principal_du_tiré égal à Présent contenu 44
+  définition manque_nom_du_tiré.lieu_de_création_indiqué égal à Présent contenu 13
+  définition manque_nom_du_tiré.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion manque_nom_du_tiré.validité_du_titre = NeVautPasCommeChèque
+  assertion manque_nom_du_tiré.lieu_de_paiement = Présent contenu 75
+  assertion manque_nom_du_tiré.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : énonciation ÉnonciationDateDeCréation manquante ; elle n'est pas suppléée.
+  définition manque_date_de_création.date_d_application égal à |2005-12-31|
+  définition manque_date_de_création.énonciations_manquantes égal à [ÉnonciationDateDeCréation]
+  définition manque_date_de_création.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition manque_date_de_création.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition manque_date_de_création.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition manque_date_de_création.établissement_principal_du_tiré égal à Présent contenu 44
+  définition manque_date_de_création.lieu_de_création_indiqué égal à Présent contenu 13
+  définition manque_date_de_création.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion manque_date_de_création.validité_du_titre = NeVautPasCommeChèque
+  assertion manque_date_de_création.lieu_de_paiement = Présent contenu 75
+  assertion manque_date_de_création.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : énonciation ÉnonciationSignatureDuTireur manquante ; elle n'est pas suppléée.
+  définition manque_signature.date_d_application égal à |2005-12-31|
+  définition manque_signature.énonciations_manquantes égal à [ÉnonciationSignatureDuTireur]
+  définition manque_signature.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition manque_signature.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition manque_signature.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition manque_signature.établissement_principal_du_tiré égal à Présent contenu 44
+  définition manque_signature.lieu_de_création_indiqué égal à Présent contenu 13
+  définition manque_signature.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion manque_signature.validité_du_titre = NeVautPasCommeChèque
+  assertion manque_signature.lieu_de_paiement = Présent contenu 75
+  assertion manque_signature.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : lieu de paiement manquant, lieux 69 puis 33 à côté du tiré ; le premier, 69.
+  définition lieu_de_paiement_par_le_tiré.date_d_application égal à |2005-12-31|
+  définition lieu_de_paiement_par_le_tiré.énonciations_manquantes égal à [ÉnonciationLieuDePaiement]
+  définition lieu_de_paiement_par_le_tiré.lieu_de_paiement_indiqué égal à Absent
+  définition lieu_de_paiement_par_le_tiré.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition lieu_de_paiement_par_le_tiré.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition lieu_de_paiement_par_le_tiré.établissement_principal_du_tiré égal à Présent contenu 44
+  définition lieu_de_paiement_par_le_tiré.lieu_de_création_indiqué égal à Présent contenu 13
+  définition lieu_de_paiement_par_le_tiré.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion lieu_de_paiement_par_le_tiré.validité_du_titre = VautCommeChèque
+  assertion lieu_de_paiement_par_le_tiré.lieu_de_paiement = Présent contenu 69
+  assertion lieu_de_paiement_par_le_tiré.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : lieu de paiement manquant, aucun lieu à côté du tiré, autre indication 59.
+  définition lieu_de_paiement_par_autre_indication.date_d_application égal à |2005-12-31|
+  définition lieu_de_paiement_par_autre_indication.énonciations_manquantes égal à [ÉnonciationLieuDePaiement]
+  définition lieu_de_paiement_par_autre_indication.lieu_de_paiement_indiqué égal à Absent
+  définition lieu_de_paiement_par_autre_indication.lieux_indiqués_à_côté_du_tiré égal à []
+  définition lieu_de_paiement_par_autre_indication.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition lieu_de_paiement_par_autre_indication.établissement_principal_du_tiré égal à Présent contenu 44
+  définition lieu_de_paiement_par_autre_indication.lieu_de_création_indiqué égal à Présent contenu 13
+  définition lieu_de_paiement_par_autre_indication.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion lieu_de_paiement_par_autre_indication.validité_du_titre = VautCommeChèque
+  assertion lieu_de_paiement_par_autre_indication.lieu_de_paiement = Présent contenu 59
+  assertion lieu_de_paiement_par_autre_indication.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : lieu de paiement manquant, aucune indication, établissement principal 44.
+  définition lieu_de_paiement_établissement_principal.date_d_application égal à |2005-12-31|
+  définition lieu_de_paiement_établissement_principal.énonciations_manquantes égal à [ÉnonciationLieuDePaiement]
+  définition lieu_de_paiement_établissement_principal.lieu_de_paiement_indiqué égal à Absent
+  définition lieu_de_paiement_établissement_principal.lieux_indiqués_à_côté_du_tiré égal à []
+  définition lieu_de_paiement_établissement_principal.autre_indication_de_lieu_de_paiement égal à Absent
+  définition lieu_de_paiement_établissement_principal.établissement_principal_du_tiré égal à Présent contenu 44
+  définition lieu_de_paiement_établissement_principal.lieu_de_création_indiqué égal à Présent contenu 13
+  définition lieu_de_paiement_établissement_principal.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion lieu_de_paiement_établissement_principal.validité_du_titre = VautCommeChèque
+  assertion lieu_de_paiement_établissement_principal.lieu_de_paiement = Présent contenu 44
+  assertion lieu_de_paiement_établissement_principal.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : lieu de paiement manquant, aucune indication, établissement principal inconnu.
+  définition lieu_de_paiement_à_qualifier.date_d_application égal à |2005-12-31|
+  définition lieu_de_paiement_à_qualifier.énonciations_manquantes égal à [ÉnonciationLieuDePaiement]
+  définition lieu_de_paiement_à_qualifier.lieu_de_paiement_indiqué égal à Absent
+  définition lieu_de_paiement_à_qualifier.lieux_indiqués_à_côté_du_tiré égal à []
+  définition lieu_de_paiement_à_qualifier.autre_indication_de_lieu_de_paiement égal à Absent
+  définition lieu_de_paiement_à_qualifier.établissement_principal_du_tiré égal à Absent
+  définition lieu_de_paiement_à_qualifier.lieu_de_création_indiqué égal à Présent contenu 13
+  définition lieu_de_paiement_à_qualifier.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion lieu_de_paiement_à_qualifier.validité_du_titre = ValiditéÀQualifier
+  assertion lieu_de_paiement_à_qualifier.lieu_de_paiement = Absent
+  assertion lieu_de_paiement_à_qualifier.lieu_de_souscription = Présent contenu 13
+
+  # Cas d'essai synthétique : lieu de création manquant, lieu 31 à côté du nom du tireur.
+  définition lieu_de_création_par_le_tireur.date_d_application égal à |2005-12-31|
+  définition lieu_de_création_par_le_tireur.énonciations_manquantes égal à [ÉnonciationLieuDeCréation]
+  définition lieu_de_création_par_le_tireur.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition lieu_de_création_par_le_tireur.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition lieu_de_création_par_le_tireur.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition lieu_de_création_par_le_tireur.établissement_principal_du_tiré égal à Présent contenu 44
+  définition lieu_de_création_par_le_tireur.lieu_de_création_indiqué égal à Absent
+  définition lieu_de_création_par_le_tireur.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion lieu_de_création_par_le_tireur.validité_du_titre = VautCommeChèque
+  assertion lieu_de_création_par_le_tireur.lieu_de_paiement = Présent contenu 75
+  assertion lieu_de_création_par_le_tireur.lieu_de_souscription = Présent contenu 31
+
+  # Cas d'essai synthétique : lieu de création manquant, aucun lieu à côté du nom du tireur.
+  définition lieu_de_création_à_qualifier.date_d_application égal à |2005-12-31|
+  définition lieu_de_création_à_qualifier.énonciations_manquantes égal à [ÉnonciationLieuDeCréation]
+  définition lieu_de_création_à_qualifier.lieu_de_paiement_indiqué égal à Présent contenu 75
+  définition lieu_de_création_à_qualifier.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition lieu_de_création_à_qualifier.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition lieu_de_création_à_qualifier.établissement_principal_du_tiré égal à Présent contenu 44
+  définition lieu_de_création_à_qualifier.lieu_de_création_indiqué égal à Absent
+  définition lieu_de_création_à_qualifier.lieu_indiqué_à_côté_du_tireur égal à Absent
+  assertion lieu_de_création_à_qualifier.validité_du_titre = ValiditéÀQualifier
+  assertion lieu_de_création_à_qualifier.lieu_de_paiement = Présent contenu 75
+  assertion lieu_de_création_à_qualifier.lieu_de_souscription = Absent
+
+  # Cas d'essai synthétique : lieu de paiement et lieu de création manquants, tous deux suppléés (69 et 31).
+  définition deux_lieux_suppléés.date_d_application égal à |2005-12-31|
+  définition deux_lieux_suppléés.énonciations_manquantes égal à [ÉnonciationLieuDePaiement; ÉnonciationLieuDeCréation]
+  définition deux_lieux_suppléés.lieu_de_paiement_indiqué égal à Absent
+  définition deux_lieux_suppléés.lieux_indiqués_à_côté_du_tiré égal à [69; 33]
+  définition deux_lieux_suppléés.autre_indication_de_lieu_de_paiement égal à Présent contenu 59
+  définition deux_lieux_suppléés.établissement_principal_du_tiré égal à Présent contenu 44
+  définition deux_lieux_suppléés.lieu_de_création_indiqué égal à Absent
+  définition deux_lieux_suppléés.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion deux_lieux_suppléés.validité_du_titre = VautCommeChèque
+  assertion deux_lieux_suppléés.lieu_de_paiement = Présent contenu 69
+  assertion deux_lieux_suppléés.lieu_de_souscription = Présent contenu 31
+
+  # Cas d'essai synthétique : signature et lieu de paiement manquants, établissement principal inconnu ; le défaut de signature l'emporte.
+  définition défaut_ferme_prioritaire.date_d_application égal à |2005-12-31|
+  définition défaut_ferme_prioritaire.énonciations_manquantes égal à [ÉnonciationSignatureDuTireur; ÉnonciationLieuDePaiement]
+  définition défaut_ferme_prioritaire.lieu_de_paiement_indiqué égal à Absent
+  définition défaut_ferme_prioritaire.lieux_indiqués_à_côté_du_tiré égal à []
+  définition défaut_ferme_prioritaire.autre_indication_de_lieu_de_paiement égal à Absent
+  définition défaut_ferme_prioritaire.établissement_principal_du_tiré égal à Absent
+  définition défaut_ferme_prioritaire.lieu_de_création_indiqué égal à Présent contenu 13
+  définition défaut_ferme_prioritaire.lieu_indiqué_à_côté_du_tireur égal à Présent contenu 31
+  assertion défaut_ferme_prioritaire.validité_du_titre = NeVautPasCommeChèque
+  assertion défaut_ferme_prioritaire.lieu_de_paiement = Absent
+  assertion défaut_ferme_prioritaire.lieu_de_souscription = Présent contenu 13
+```

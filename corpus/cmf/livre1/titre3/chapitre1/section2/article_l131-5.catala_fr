@@ -1,0 +1,106 @@
+#### Article L131-5|LEGIARTI000006644409
+
+Le chèque ne peut pas être accepté. Une mention d'acceptation portée sur le chèque est réputée non écrite. Toutefois, le tiré a la faculté de viser le chèque ; le visa a pour effet de constater l'existence de la provision à la date à laquelle il est donné.
+
+Interface `AcceptationEtVisaL131_5@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant dit si une mention d'acceptation figure sur le chèque, si le tiré l'a visé et, s'il est connu, la date du visa. La sortie dit qu'une mention d'acceptation est sans effet, si le visa constate la provision et à quelle date ; l'absence de visa n'est pas un manquement, le visa n'étant qu'une faculté.
+
+```catala
+déclaration énumération EffetDeLAcceptationL131_5:
+  -- MentionDAcceptationSansEffet
+  -- AucuneMentionDAcceptation
+
+déclaration énumération ConstatationDeLaProvisionL131_5:
+  -- ProvisionConstatée
+  -- ProvisionConstatéeDateInconnue
+  -- AucuneConstatation
+
+déclaration champ d'application AcceptationEtVisaL131_5:
+  entrée date_d_application contenu date
+  entrée mention_acceptation_présente contenu booléen
+  entrée visa_donné contenu booléen
+  entrée date_du_visa contenu optionnel de date
+  résultat effet_de_l_acceptation contenu EffetDeLAcceptationL131_5
+  résultat constatation_de_la_provision contenu ConstatationDeLaProvisionL131_5
+  résultat date_de_la_constatation contenu optionnel de date
+
+champ d'application AcceptationEtVisaL131_5:
+  # LEGIARTI000006644409, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-5, première et deuxième phrases : le chèque ne peut pas être accepté ; une mention
+  # d'acceptation est « réputée non écrite ».
+  définition effet_de_l_acceptation sous condition mention_acceptation_présente
+  conséquence égal à MentionDAcceptationSansEffet
+  # Article L131-5, deuxième phrase : aucune mention d'acceptation sur le chèque.
+  définition effet_de_l_acceptation sous condition non mention_acceptation_présente
+  conséquence égal à AucuneMentionDAcceptation
+
+  # Article L131-5, troisième phrase : « le visa a pour effet de constater l'existence de la
+  # provision à la date à laquelle il est donné ».
+  définition constatation_de_la_provision
+  sous condition visa_donné et date_du_visa != Absent
+  conséquence égal à ProvisionConstatée
+  # Article L131-5, troisième phrase : visa donné, date inconnue ; la constatation existe, sa date
+  # manque.
+  définition constatation_de_la_provision
+  sous condition visa_donné et date_du_visa = Absent
+  conséquence égal à ProvisionConstatéeDateInconnue
+  # Article L131-5, troisième phrase : le visa est une « faculté » ; sans visa, rien n'est constaté.
+  définition constatation_de_la_provision sous condition non visa_donné
+  conséquence égal à AucuneConstatation
+
+  # Article L131-5, troisième phrase : la provision est constatée à la date du visa.
+  définition date_de_la_constatation sous condition visa_donné
+  conséquence égal à date_du_visa
+  # Article L131-5, troisième phrase : sans visa, aucune date de constatation.
+  définition date_de_la_constatation sous condition non visa_donné
+  conséquence égal à Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAcceptationEtVisaL131_5:
+  visa_daté_et_mention champ d'application AcceptationEtVisaL131_5
+  visa_sans_date champ d'application AcceptationEtVisaL131_5
+  sans_visa_ni_mention champ d'application AcceptationEtVisaL131_5
+  mention_sans_visa champ d'application AcceptationEtVisaL131_5
+
+champ d'application TestAcceptationEtVisaL131_5:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention d'acceptation et visa du 2006-03-15.
+  définition visa_daté_et_mention.date_d_application égal à |2005-12-31|
+  définition visa_daté_et_mention.mention_acceptation_présente égal à vrai
+  définition visa_daté_et_mention.visa_donné égal à vrai
+  définition visa_daté_et_mention.date_du_visa égal à Présent contenu |2006-03-15|
+  assertion visa_daté_et_mention.effet_de_l_acceptation = MentionDAcceptationSansEffet
+  assertion visa_daté_et_mention.constatation_de_la_provision = ProvisionConstatée
+  assertion visa_daté_et_mention.date_de_la_constatation = Présent contenu |2006-03-15|
+
+  # Cas d'essai synthétique : visa donné sans date connue, aucune mention.
+  définition visa_sans_date.date_d_application égal à |2005-12-31|
+  définition visa_sans_date.mention_acceptation_présente égal à faux
+  définition visa_sans_date.visa_donné égal à vrai
+  définition visa_sans_date.date_du_visa égal à Absent
+  assertion visa_sans_date.effet_de_l_acceptation = AucuneMentionDAcceptation
+  assertion visa_sans_date.constatation_de_la_provision = ProvisionConstatéeDateInconnue
+  assertion visa_sans_date.date_de_la_constatation = Absent
+
+  # Cas d'essai synthétique : ni mention ni visa.
+  définition sans_visa_ni_mention.date_d_application égal à |2005-12-31|
+  définition sans_visa_ni_mention.mention_acceptation_présente égal à faux
+  définition sans_visa_ni_mention.visa_donné égal à faux
+  définition sans_visa_ni_mention.date_du_visa égal à Absent
+  assertion sans_visa_ni_mention.effet_de_l_acceptation = AucuneMentionDAcceptation
+  assertion sans_visa_ni_mention.constatation_de_la_provision = AucuneConstatation
+  assertion sans_visa_ni_mention.date_de_la_constatation = Absent
+
+  # Cas d'essai synthétique : mention d'acceptation sans visa ; une date fournie sans visa n'est pas lue.
+  définition mention_sans_visa.date_d_application égal à |2005-12-31|
+  définition mention_sans_visa.mention_acceptation_présente égal à vrai
+  définition mention_sans_visa.visa_donné égal à faux
+  définition mention_sans_visa.date_du_visa égal à Présent contenu |2006-03-15|
+  assertion mention_sans_visa.effet_de_l_acceptation = MentionDAcceptationSansEffet
+  assertion mention_sans_visa.constatation_de_la_provision = AucuneConstatation
+  assertion mention_sans_visa.date_de_la_constatation = Absent
+```

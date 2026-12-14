@@ -1,0 +1,117 @@
+#### Article L112-5|LEGIARTI000006643951
+
+En cas de paiement en billets et pièces, il appartient au débiteur de faire l'appoint.
+
+Interface `AppointPaiementEspèces@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant indique si le paiement est fait en billets et pièces, le reste dû et le montant remis en espèces. La sortie dit si l'appoint est exact, insuffisant (avec le complément que le débiteur doit encore remettre) ou excédentaire (avec le surplus remis) ; un montant non fourni donne `DonnéeInconnue`, et un paiement qui n'est pas fait en espèces donne `HorsChamp`. L'article ne dit ni qu'un paiement inexact est invalide, ni que le créancier doit rendre la monnaie, ni qu'un paiement partiel libère le débiteur : la sortie ne le tranche pas.
+
+```catala
+déclaration énumération AppointPaiementEspècesÉtat:
+  -- HorsChamp
+  -- DonnéeInconnue
+  -- Exact
+  -- Insuffisant contenu argent
+  -- Excédent contenu argent
+
+déclaration champ d'application AppointPaiementEspèces:
+  entrée date_d_application contenu date
+  entrée paiement_en_billets_et_pièces contenu booléen
+  entrée montant_dû contenu optionnel de argent
+  entrée montant_remis_en_billets_et_pièces contenu optionnel de argent
+  résultat état_de_l_appoint contenu AppointPaiementEspècesÉtat
+
+champ d'application AppointPaiementEspèces:
+  # LEGIARTI000006643951, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L112-5 : « En cas de paiement en billets et pièces » ; hors de ce cas, l'article ne
+  # s'applique pas.
+  définition état_de_l_appoint sous condition non paiement_en_billets_et_pièces
+  conséquence égal à HorsChamp
+
+  # Article L112-5 : « il appartient au débiteur de faire l'appoint ». Le montant remis se compare au
+  # reste dû : égal, l'appoint est exact ; inférieur, le débiteur doit le complément ; supérieur, il a
+  # remis un surplus. Un montant non fourni laisse la comparaison inconnue.
+  définition état_de_l_appoint sous condition paiement_en_billets_et_pièces
+  conséquence égal à
+    selon montant_dû sous forme
+    -- Présent contenu dû :
+      (selon montant_remis_en_billets_et_pièces sous forme
+       -- Présent contenu remis :
+         si remis = dû alors Exact
+         sinon si remis < dû alors Insuffisant contenu (dû - remis)
+         sinon Excédent contenu (remis - dû)
+       -- Absent : DonnéeInconnue)
+    -- Absent : DonnéeInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAppointPaiementEspèces:
+  appoint_exact champ d'application AppointPaiementEspèces
+  juste_insuffisant champ d'application AppointPaiementEspèces
+  insuffisant champ d'application AppointPaiementEspèces
+  juste_excédentaire champ d'application AppointPaiementEspèces
+  excédentaire champ d'application AppointPaiementEspèces
+  hors_champ champ d'application AppointPaiementEspèces
+  dû_inconnu champ d'application AppointPaiementEspèces
+  remis_inconnu champ d'application AppointPaiementEspèces
+
+champ d'application TestAppointPaiementEspèces:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 € dus, 25 € remis.
+  définition appoint_exact.date_d_application égal à |2005-05-07|
+  définition appoint_exact.paiement_en_billets_et_pièces égal à vrai
+  définition appoint_exact.montant_dû égal à Présent contenu 25 €
+  définition appoint_exact.montant_remis_en_billets_et_pièces égal à Présent contenu 25 €
+  assertion appoint_exact.état_de_l_appoint = Exact
+
+  # Cas d'essai synthétique : 25 € dus, 24,99 € remis ; complément 0,01 €.
+  définition juste_insuffisant.date_d_application égal à |2005-05-07|
+  définition juste_insuffisant.paiement_en_billets_et_pièces égal à vrai
+  définition juste_insuffisant.montant_dû égal à Présent contenu 25 €
+  définition juste_insuffisant.montant_remis_en_billets_et_pièces égal à Présent contenu 24,99 €
+  assertion juste_insuffisant.état_de_l_appoint = Insuffisant contenu 0,01 €
+
+  # Cas d'essai synthétique : 25 € dus, 20 € remis ; complément 5 €.
+  définition insuffisant.date_d_application égal à |2005-05-07|
+  définition insuffisant.paiement_en_billets_et_pièces égal à vrai
+  définition insuffisant.montant_dû égal à Présent contenu 25 €
+  définition insuffisant.montant_remis_en_billets_et_pièces égal à Présent contenu 20 €
+  assertion insuffisant.état_de_l_appoint = Insuffisant contenu 5 €
+
+  # Cas d'essai synthétique : 25 € dus, 25,01 € remis ; surplus 0,01 €.
+  définition juste_excédentaire.date_d_application égal à |2005-05-07|
+  définition juste_excédentaire.paiement_en_billets_et_pièces égal à vrai
+  définition juste_excédentaire.montant_dû égal à Présent contenu 25 €
+  définition juste_excédentaire.montant_remis_en_billets_et_pièces égal à Présent contenu 25,01 €
+  assertion juste_excédentaire.état_de_l_appoint = Excédent contenu 0,01 €
+
+  # Cas d'essai synthétique : 25 € dus, 40 € remis ; surplus 15 €.
+  définition excédentaire.date_d_application égal à |2005-05-07|
+  définition excédentaire.paiement_en_billets_et_pièces égal à vrai
+  définition excédentaire.montant_dû égal à Présent contenu 25 €
+  définition excédentaire.montant_remis_en_billets_et_pièces égal à Présent contenu 40 €
+  assertion excédentaire.état_de_l_appoint = Excédent contenu 15 €
+
+  # Cas d'essai synthétique : paiement qui n'est pas fait en billets et pièces.
+  définition hors_champ.date_d_application égal à |2005-05-07|
+  définition hors_champ.paiement_en_billets_et_pièces égal à faux
+  définition hors_champ.montant_dû égal à Présent contenu 25 €
+  définition hors_champ.montant_remis_en_billets_et_pièces égal à Présent contenu 25 €
+  assertion hors_champ.état_de_l_appoint = HorsChamp
+
+  # Cas d'essai synthétique : reste dû non fourni.
+  définition dû_inconnu.date_d_application égal à |2005-05-07|
+  définition dû_inconnu.paiement_en_billets_et_pièces égal à vrai
+  définition dû_inconnu.montant_dû égal à Absent
+  définition dû_inconnu.montant_remis_en_billets_et_pièces égal à Présent contenu 25 €
+  assertion dû_inconnu.état_de_l_appoint = DonnéeInconnue
+
+  # Cas d'essai synthétique : montant remis non fourni.
+  définition remis_inconnu.date_d_application égal à |2005-05-07|
+  définition remis_inconnu.paiement_en_billets_et_pièces égal à vrai
+  définition remis_inconnu.montant_dû égal à Présent contenu 25 €
+  définition remis_inconnu.montant_remis_en_billets_et_pièces égal à Absent
+  assertion remis_inconnu.état_de_l_appoint = DonnéeInconnue
+```

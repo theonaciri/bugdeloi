@@ -1,0 +1,325 @@
+#### Article L131-2|LEGIARTI000006644381
+
+Le chèque contient : 1. La dénomination de chèque, insérée dans le texte même du titre et exprimée dans la langue employée pour la rédaction de ce titre ; 2. Le mandat pur et simple de payer une somme déterminée ; 3. Le nom de celui qui doit payer, nommé le tiré ; 4. L'indication du lieu où le paiement doit s'effectuer ; 5. L'indication de la date et du lieu où le chèque est créé ; 6. La signature de celui qui émet le chèque, nommé le tireur.
+
+Interface `FormeDuChèqueL131_2@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant dit, pour chaque énonciation, si elle figure sur le titre (pour la dénomination, si elle est dans la langue du titre ; pour le mandat présent, s'il est pur et simple). La sortie liste les défauts de forme dans l'ordre des six énonciations et dit si toutes les mentions sont présentes ; la sanction du défaut relève de l'article L131-3 et n'est pas calculée ici.
+
+```catala
+déclaration énumération DénominationL131_2:
+  -- DénominationConforme
+  -- DénominationEnAutreLangue
+  -- DénominationAbsente
+
+déclaration énumération DéfautDeFormeL131_2:
+  -- DéfautDénominationAbsente
+  -- DéfautDénominationEnAutreLangue
+  -- DéfautMandatDePayer
+  -- DéfautMandatNonPurEtSimple
+  -- DéfautSommeIndéterminée
+  -- DéfautNomDuTiré
+  -- DéfautLieuDePaiement
+  -- DéfautDateDeCréation
+  -- DéfautLieuDeCréation
+  -- DéfautSignatureDuTireur
+
+déclaration champ d'application FormeDuChèqueL131_2:
+  entrée date_d_application contenu date
+  entrée dénomination contenu DénominationL131_2
+  entrée mandat_de_payer_présent contenu booléen
+  entrée mandat_pur_et_simple contenu optionnel de booléen
+  entrée somme_à_payer_déterminée contenu booléen
+  entrée nom_du_tiré_indiqué contenu booléen
+  entrée lieu_de_paiement_indiqué contenu booléen
+  entrée date_de_création_indiquée contenu booléen
+  entrée lieu_de_création_indiqué contenu booléen
+  entrée signature_du_tireur_présente contenu booléen
+  résultat défauts_de_forme contenu liste de DéfautDeFormeL131_2
+  résultat toutes_les_mentions_présentes contenu booléen
+  interne défauts_de_dénomination contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_mandat contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_somme contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_tiré contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_lieu_de_paiement contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_date_de_création contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_lieu_de_création contenu liste de DéfautDeFormeL131_2
+  interne défauts_de_signature contenu liste de DéfautDeFormeL131_2
+
+champ d'application FormeDuChèqueL131_2:
+  # LEGIARTI000006644381, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+  # Cohérence des entrées (fiche d'analyse de l'article L131-2, 2°) : un mandat présent est pur et
+  # simple ou conditionnel, jamais indéterminé.
+  assertion non (mandat_de_payer_présent et mandat_pur_et_simple = Absent)
+
+  # Article L131-2, 1. : la dénomination de chèque, dans la langue employée pour la rédaction du titre.
+  définition défauts_de_dénomination sous condition dénomination = DénominationConforme
+  conséquence égal à []
+  définition défauts_de_dénomination sous condition dénomination = DénominationEnAutreLangue
+  conséquence égal à [DéfautDénominationEnAutreLangue]
+  définition défauts_de_dénomination sous condition dénomination = DénominationAbsente
+  conséquence égal à [DéfautDénominationAbsente]
+
+  # Article L131-2, 2. : « Le mandat pur et simple de payer ».
+  définition défauts_de_mandat sous condition non mandat_de_payer_présent
+  conséquence égal à [DéfautMandatDePayer]
+  définition défauts_de_mandat
+  sous condition mandat_de_payer_présent et mandat_pur_et_simple = Présent contenu vrai
+  conséquence égal à []
+  définition défauts_de_mandat
+  sous condition mandat_de_payer_présent et mandat_pur_et_simple = Présent contenu faux
+  conséquence égal à [DéfautMandatNonPurEtSimple]
+
+  # Article L131-2, 2. : « une somme déterminée ».
+  définition défauts_de_somme sous condition somme_à_payer_déterminée
+  conséquence égal à []
+  définition défauts_de_somme sous condition non somme_à_payer_déterminée
+  conséquence égal à [DéfautSommeIndéterminée]
+
+  # Article L131-2, 3. : « Le nom de celui qui doit payer, nommé le tiré ».
+  définition défauts_de_tiré sous condition nom_du_tiré_indiqué
+  conséquence égal à []
+  définition défauts_de_tiré sous condition non nom_du_tiré_indiqué
+  conséquence égal à [DéfautNomDuTiré]
+
+  # Article L131-2, 4. : « L'indication du lieu où le paiement doit s'effectuer ».
+  définition défauts_de_lieu_de_paiement sous condition lieu_de_paiement_indiqué
+  conséquence égal à []
+  définition défauts_de_lieu_de_paiement sous condition non lieu_de_paiement_indiqué
+  conséquence égal à [DéfautLieuDePaiement]
+
+  # Article L131-2, 5. : « L'indication de la date […] où le chèque est créé ».
+  définition défauts_de_date_de_création sous condition date_de_création_indiquée
+  conséquence égal à []
+  définition défauts_de_date_de_création sous condition non date_de_création_indiquée
+  conséquence égal à [DéfautDateDeCréation]
+
+  # Article L131-2, 5. : « L'indication […] du lieu où le chèque est créé ».
+  définition défauts_de_lieu_de_création sous condition lieu_de_création_indiqué
+  conséquence égal à []
+  définition défauts_de_lieu_de_création sous condition non lieu_de_création_indiqué
+  conséquence égal à [DéfautLieuDeCréation]
+
+  # Article L131-2, 6. : « La signature de celui qui émet le chèque, nommé le tireur ».
+  définition défauts_de_signature sous condition signature_du_tireur_présente
+  conséquence égal à []
+  définition défauts_de_signature sous condition non signature_du_tireur_présente
+  conséquence égal à [DéfautSignatureDuTireur]
+
+  # Article L131-2 : les défauts, dans l'ordre des six énonciations.
+  définition défauts_de_forme égal à
+    défauts_de_dénomination
+    ++ défauts_de_mandat
+    ++ défauts_de_somme
+    ++ défauts_de_tiré
+    ++ défauts_de_lieu_de_paiement
+    ++ défauts_de_date_de_création
+    ++ défauts_de_lieu_de_création
+    ++ défauts_de_signature
+
+  # Article L131-2 : « Le chèque contient » toutes ces énonciations.
+  définition toutes_les_mentions_présentes égal à défauts_de_forme = []
+```
+
+```catala
+#[test]
+déclaration champ d'application TestFormeDuChèqueL131_2:
+  chèque_complet champ d'application FormeDuChèqueL131_2
+  dénomination_absente champ d'application FormeDuChèqueL131_2
+  dénomination_en_autre_langue champ d'application FormeDuChèqueL131_2
+  mandat_absent champ d'application FormeDuChèqueL131_2
+  mandat_conditionnel champ d'application FormeDuChèqueL131_2
+  somme_indéterminée champ d'application FormeDuChèqueL131_2
+  tiré_non_nommé champ d'application FormeDuChèqueL131_2
+  lieu_de_paiement_absent champ d'application FormeDuChèqueL131_2
+  date_de_création_absente champ d'application FormeDuChèqueL131_2
+  lieu_de_création_absent champ d'application FormeDuChèqueL131_2
+  signature_absente champ d'application FormeDuChèqueL131_2
+  aucune_mention champ d'application FormeDuChèqueL131_2
+  deux_défauts champ d'application FormeDuChèqueL131_2
+
+champ d'application TestFormeDuChèqueL131_2:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les énonciations présentes.
+  définition chèque_complet.date_d_application égal à |2005-12-31|
+  définition chèque_complet.dénomination égal à DénominationConforme
+  définition chèque_complet.mandat_de_payer_présent égal à vrai
+  définition chèque_complet.mandat_pur_et_simple égal à Présent contenu vrai
+  définition chèque_complet.somme_à_payer_déterminée égal à vrai
+  définition chèque_complet.nom_du_tiré_indiqué égal à vrai
+  définition chèque_complet.lieu_de_paiement_indiqué égal à vrai
+  définition chèque_complet.date_de_création_indiquée égal à vrai
+  définition chèque_complet.lieu_de_création_indiqué égal à vrai
+  définition chèque_complet.signature_du_tireur_présente égal à vrai
+  assertion chèque_complet.défauts_de_forme = []
+  assertion chèque_complet.toutes_les_mentions_présentes = vrai
+
+  # Cas d'essai synthétique : dénomination absente ; seul défaut.
+  définition dénomination_absente.date_d_application égal à |2005-12-31|
+  définition dénomination_absente.dénomination égal à DénominationAbsente
+  définition dénomination_absente.mandat_de_payer_présent égal à vrai
+  définition dénomination_absente.mandat_pur_et_simple égal à Présent contenu vrai
+  définition dénomination_absente.somme_à_payer_déterminée égal à vrai
+  définition dénomination_absente.nom_du_tiré_indiqué égal à vrai
+  définition dénomination_absente.lieu_de_paiement_indiqué égal à vrai
+  définition dénomination_absente.date_de_création_indiquée égal à vrai
+  définition dénomination_absente.lieu_de_création_indiqué égal à vrai
+  définition dénomination_absente.signature_du_tireur_présente égal à vrai
+  assertion dénomination_absente.défauts_de_forme = [DéfautDénominationAbsente]
+  assertion dénomination_absente.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : dénomination dans une autre langue que celle du titre ; seul défaut.
+  définition dénomination_en_autre_langue.date_d_application égal à |2005-12-31|
+  définition dénomination_en_autre_langue.dénomination égal à DénominationEnAutreLangue
+  définition dénomination_en_autre_langue.mandat_de_payer_présent égal à vrai
+  définition dénomination_en_autre_langue.mandat_pur_et_simple égal à Présent contenu vrai
+  définition dénomination_en_autre_langue.somme_à_payer_déterminée égal à vrai
+  définition dénomination_en_autre_langue.nom_du_tiré_indiqué égal à vrai
+  définition dénomination_en_autre_langue.lieu_de_paiement_indiqué égal à vrai
+  définition dénomination_en_autre_langue.date_de_création_indiquée égal à vrai
+  définition dénomination_en_autre_langue.lieu_de_création_indiqué égal à vrai
+  définition dénomination_en_autre_langue.signature_du_tireur_présente égal à vrai
+  assertion dénomination_en_autre_langue.défauts_de_forme = [DéfautDénominationEnAutreLangue]
+  assertion dénomination_en_autre_langue.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : aucun mandat de payer ; seul défaut.
+  définition mandat_absent.date_d_application égal à |2005-12-31|
+  définition mandat_absent.dénomination égal à DénominationConforme
+  définition mandat_absent.mandat_de_payer_présent égal à faux
+  définition mandat_absent.mandat_pur_et_simple égal à Absent
+  définition mandat_absent.somme_à_payer_déterminée égal à vrai
+  définition mandat_absent.nom_du_tiré_indiqué égal à vrai
+  définition mandat_absent.lieu_de_paiement_indiqué égal à vrai
+  définition mandat_absent.date_de_création_indiquée égal à vrai
+  définition mandat_absent.lieu_de_création_indiqué égal à vrai
+  définition mandat_absent.signature_du_tireur_présente égal à vrai
+  assertion mandat_absent.défauts_de_forme = [DéfautMandatDePayer]
+  assertion mandat_absent.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : mandat soumis à une condition ; seul défaut.
+  définition mandat_conditionnel.date_d_application égal à |2005-12-31|
+  définition mandat_conditionnel.dénomination égal à DénominationConforme
+  définition mandat_conditionnel.mandat_de_payer_présent égal à vrai
+  définition mandat_conditionnel.mandat_pur_et_simple égal à Présent contenu faux
+  définition mandat_conditionnel.somme_à_payer_déterminée égal à vrai
+  définition mandat_conditionnel.nom_du_tiré_indiqué égal à vrai
+  définition mandat_conditionnel.lieu_de_paiement_indiqué égal à vrai
+  définition mandat_conditionnel.date_de_création_indiquée égal à vrai
+  définition mandat_conditionnel.lieu_de_création_indiqué égal à vrai
+  définition mandat_conditionnel.signature_du_tireur_présente égal à vrai
+  assertion mandat_conditionnel.défauts_de_forme = [DéfautMandatNonPurEtSimple]
+  assertion mandat_conditionnel.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : somme indéterminée ; seul défaut.
+  définition somme_indéterminée.date_d_application égal à |2005-12-31|
+  définition somme_indéterminée.dénomination égal à DénominationConforme
+  définition somme_indéterminée.mandat_de_payer_présent égal à vrai
+  définition somme_indéterminée.mandat_pur_et_simple égal à Présent contenu vrai
+  définition somme_indéterminée.somme_à_payer_déterminée égal à faux
+  définition somme_indéterminée.nom_du_tiré_indiqué égal à vrai
+  définition somme_indéterminée.lieu_de_paiement_indiqué égal à vrai
+  définition somme_indéterminée.date_de_création_indiquée égal à vrai
+  définition somme_indéterminée.lieu_de_création_indiqué égal à vrai
+  définition somme_indéterminée.signature_du_tireur_présente égal à vrai
+  assertion somme_indéterminée.défauts_de_forme = [DéfautSommeIndéterminée]
+  assertion somme_indéterminée.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : nom du tiré absent ; seul défaut.
+  définition tiré_non_nommé.date_d_application égal à |2005-12-31|
+  définition tiré_non_nommé.dénomination égal à DénominationConforme
+  définition tiré_non_nommé.mandat_de_payer_présent égal à vrai
+  définition tiré_non_nommé.mandat_pur_et_simple égal à Présent contenu vrai
+  définition tiré_non_nommé.somme_à_payer_déterminée égal à vrai
+  définition tiré_non_nommé.nom_du_tiré_indiqué égal à faux
+  définition tiré_non_nommé.lieu_de_paiement_indiqué égal à vrai
+  définition tiré_non_nommé.date_de_création_indiquée égal à vrai
+  définition tiré_non_nommé.lieu_de_création_indiqué égal à vrai
+  définition tiré_non_nommé.signature_du_tireur_présente égal à vrai
+  assertion tiré_non_nommé.défauts_de_forme = [DéfautNomDuTiré]
+  assertion tiré_non_nommé.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : lieu de paiement non indiqué ; seul défaut.
+  définition lieu_de_paiement_absent.date_d_application égal à |2005-12-31|
+  définition lieu_de_paiement_absent.dénomination égal à DénominationConforme
+  définition lieu_de_paiement_absent.mandat_de_payer_présent égal à vrai
+  définition lieu_de_paiement_absent.mandat_pur_et_simple égal à Présent contenu vrai
+  définition lieu_de_paiement_absent.somme_à_payer_déterminée égal à vrai
+  définition lieu_de_paiement_absent.nom_du_tiré_indiqué égal à vrai
+  définition lieu_de_paiement_absent.lieu_de_paiement_indiqué égal à faux
+  définition lieu_de_paiement_absent.date_de_création_indiquée égal à vrai
+  définition lieu_de_paiement_absent.lieu_de_création_indiqué égal à vrai
+  définition lieu_de_paiement_absent.signature_du_tireur_présente égal à vrai
+  assertion lieu_de_paiement_absent.défauts_de_forme = [DéfautLieuDePaiement]
+  assertion lieu_de_paiement_absent.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : date de création non indiquée ; seul défaut.
+  définition date_de_création_absente.date_d_application égal à |2005-12-31|
+  définition date_de_création_absente.dénomination égal à DénominationConforme
+  définition date_de_création_absente.mandat_de_payer_présent égal à vrai
+  définition date_de_création_absente.mandat_pur_et_simple égal à Présent contenu vrai
+  définition date_de_création_absente.somme_à_payer_déterminée égal à vrai
+  définition date_de_création_absente.nom_du_tiré_indiqué égal à vrai
+  définition date_de_création_absente.lieu_de_paiement_indiqué égal à vrai
+  définition date_de_création_absente.date_de_création_indiquée égal à faux
+  définition date_de_création_absente.lieu_de_création_indiqué égal à vrai
+  définition date_de_création_absente.signature_du_tireur_présente égal à vrai
+  assertion date_de_création_absente.défauts_de_forme = [DéfautDateDeCréation]
+  assertion date_de_création_absente.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : lieu de création non indiqué ; seul défaut.
+  définition lieu_de_création_absent.date_d_application égal à |2005-12-31|
+  définition lieu_de_création_absent.dénomination égal à DénominationConforme
+  définition lieu_de_création_absent.mandat_de_payer_présent égal à vrai
+  définition lieu_de_création_absent.mandat_pur_et_simple égal à Présent contenu vrai
+  définition lieu_de_création_absent.somme_à_payer_déterminée égal à vrai
+  définition lieu_de_création_absent.nom_du_tiré_indiqué égal à vrai
+  définition lieu_de_création_absent.lieu_de_paiement_indiqué égal à vrai
+  définition lieu_de_création_absent.date_de_création_indiquée égal à vrai
+  définition lieu_de_création_absent.lieu_de_création_indiqué égal à faux
+  définition lieu_de_création_absent.signature_du_tireur_présente égal à vrai
+  assertion lieu_de_création_absent.défauts_de_forme = [DéfautLieuDeCréation]
+  assertion lieu_de_création_absent.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : signature du tireur absente ; seul défaut.
+  définition signature_absente.date_d_application égal à |2005-12-31|
+  définition signature_absente.dénomination égal à DénominationConforme
+  définition signature_absente.mandat_de_payer_présent égal à vrai
+  définition signature_absente.mandat_pur_et_simple égal à Présent contenu vrai
+  définition signature_absente.somme_à_payer_déterminée égal à vrai
+  définition signature_absente.nom_du_tiré_indiqué égal à vrai
+  définition signature_absente.lieu_de_paiement_indiqué égal à vrai
+  définition signature_absente.date_de_création_indiquée égal à vrai
+  définition signature_absente.lieu_de_création_indiqué égal à vrai
+  définition signature_absente.signature_du_tireur_présente égal à faux
+  assertion signature_absente.défauts_de_forme = [DéfautSignatureDuTireur]
+  assertion signature_absente.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : aucune énonciation ; huit défauts dans l'ordre du texte.
+  définition aucune_mention.date_d_application égal à |2005-12-31|
+  définition aucune_mention.dénomination égal à DénominationAbsente
+  définition aucune_mention.mandat_de_payer_présent égal à faux
+  définition aucune_mention.mandat_pur_et_simple égal à Absent
+  définition aucune_mention.somme_à_payer_déterminée égal à faux
+  définition aucune_mention.nom_du_tiré_indiqué égal à faux
+  définition aucune_mention.lieu_de_paiement_indiqué égal à faux
+  définition aucune_mention.date_de_création_indiquée égal à faux
+  définition aucune_mention.lieu_de_création_indiqué égal à faux
+  définition aucune_mention.signature_du_tireur_présente égal à faux
+  assertion aucune_mention.défauts_de_forme = [DéfautDénominationAbsente; DéfautMandatDePayer; DéfautSommeIndéterminée; DéfautNomDuTiré;
+    DéfautLieuDePaiement; DéfautDateDeCréation; DéfautLieuDeCréation; DéfautSignatureDuTireur]
+  assertion aucune_mention.toutes_les_mentions_présentes = faux
+
+  # Cas d'essai synthétique : dénomination en autre langue et mandat conditionnel.
+  définition deux_défauts.date_d_application égal à |2005-12-31|
+  définition deux_défauts.dénomination égal à DénominationEnAutreLangue
+  définition deux_défauts.mandat_de_payer_présent égal à vrai
+  définition deux_défauts.mandat_pur_et_simple égal à Présent contenu faux
+  définition deux_défauts.somme_à_payer_déterminée égal à vrai
+  définition deux_défauts.nom_du_tiré_indiqué égal à vrai
+  définition deux_défauts.lieu_de_paiement_indiqué égal à vrai
+  définition deux_défauts.date_de_création_indiquée égal à vrai
+  définition deux_défauts.lieu_de_création_indiqué égal à vrai
+  définition deux_défauts.signature_du_tireur_présente égal à vrai
+  assertion deux_défauts.défauts_de_forme = [DéfautDénominationEnAutreLangue; DéfautMandatNonPurEtSimple]
+  assertion deux_défauts.toutes_les_mentions_présentes = faux
+```

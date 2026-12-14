@@ -1,0 +1,118 @@
+#### Article L131-11|LEGIARTI000006644495
+
+Si le chèque porte des signatures de personnes incapables de s'obliger par chèques, des signatures fausses ou des signatures de personnes imaginaires, ou des signatures qui, pour toute autre raison, ne sauraient obliger les personnes qui ont signé le chèque, ou au nom desquelles il a été signé, les obligations des autres signataires n'en sont pas moins valables.
+
+Interface `SignaturesDuChèqueL131_11@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit les signatures du chèque, chacune avec un identifiant et sa validité. La sortie répartit les identifiants, dans l'ordre d'entrée, entre signataires obligés (signature valable), signatures sans effet (l'une des quatre causes de l'article) et signatures à qualifier (validité inconnue) ; une signature sans effet n'écarte que son auteur.
+
+```catala
+déclaration énumération ValiditéSignatureL131_11:
+  -- SignatureValable
+  -- SignatureDunePersonneIncapable
+  -- SignatureFausse
+  -- SignatureDunePersonneImaginaire
+  -- SignatureNonObligatoirePourAutreRaison
+  -- SignatureValiditéÀQualifier
+
+déclaration structure SignatureL131_11:
+  donnée identifiant contenu entier
+  donnée validité contenu ValiditéSignatureL131_11
+
+déclaration champ d'application SignaturesDuChèqueL131_11:
+  entrée date_d_application contenu date
+  entrée signatures contenu liste de SignatureL131_11
+  résultat signataires_obligés contenu liste de entier
+  résultat signatures_sans_effet contenu liste de entier
+  résultat signatures_à_qualifier contenu liste de entier
+
+champ d'application SignaturesDuChèqueL131_11:
+  # LEGIARTI000006644495, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-11 : « les obligations des autres signataires n'en sont pas moins valables » ; les
+  # signataires dont la signature est valable restent obligés.
+  définition signataires_obligés égal à
+    transforme chaque signature parmi signatures
+    tel que signature.validité = SignatureValable
+    en signature.identifiant
+
+  # Article L131-11 : signatures de personnes incapables de s'obliger par chèques, signatures fausses,
+  # signatures de personnes imaginaires, ou signatures qui, pour toute autre raison, ne sauraient obliger.
+  définition signatures_sans_effet égal à
+    transforme chaque signature parmi signatures
+    tel que
+      signature.validité = SignatureDunePersonneIncapable
+      ou signature.validité = SignatureFausse
+      ou signature.validité = SignatureDunePersonneImaginaire
+      ou signature.validité = SignatureNonObligatoirePourAutreRaison
+    en signature.identifiant
+
+  # Article L131-11 : une validité inconnue n'est ni valable ni sans effet ; elle reste à qualifier.
+  définition signatures_à_qualifier égal à
+    transforme chaque signature parmi signatures
+    tel que signature.validité = SignatureValiditéÀQualifier
+    en signature.identifiant
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSignaturesDuChèqueL131_11:
+  sans_signature champ d'application SignaturesDuChèqueL131_11
+  toutes_valables champ d'application SignaturesDuChèqueL131_11
+  causes_mêlées champ d'application SignaturesDuChèqueL131_11
+  autre_raison_et_incapacité champ d'application SignaturesDuChèqueL131_11
+  seulement_à_qualifier champ d'application SignaturesDuChèqueL131_11
+
+champ d'application TestSignaturesDuChèqueL131_11:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune signature.
+  définition sans_signature.date_d_application égal à |2005-12-31|
+  définition sans_signature.signatures égal à []
+  assertion sans_signature.signataires_obligés = []
+  assertion sans_signature.signatures_sans_effet = []
+  assertion sans_signature.signatures_à_qualifier = []
+
+  # Cas d'essai synthétique : deux signatures valables, 7 puis 3 ; l'ordre d'entrée est conservé.
+  définition toutes_valables.date_d_application égal à |2005-12-31|
+  définition toutes_valables.signatures égal à [
+    SignatureL131_11 { -- identifiant: 7 -- validité: SignatureValable };
+    SignatureL131_11 { -- identifiant: 3 -- validité: SignatureValable }
+  ]
+  assertion toutes_valables.signataires_obligés = [7; 3]
+  assertion toutes_valables.signatures_sans_effet = []
+  assertion toutes_valables.signatures_à_qualifier = []
+
+  # Cas d'essai synthétique : signature fausse (2) et de personne imaginaire (4) sans effet, 1 et 5
+  # restent obligés, 3 est à qualifier.
+  définition causes_mêlées.date_d_application égal à |2005-12-31|
+  définition causes_mêlées.signatures égal à [
+    SignatureL131_11 { -- identifiant: 1 -- validité: SignatureValable };
+    SignatureL131_11 { -- identifiant: 2 -- validité: SignatureFausse };
+    SignatureL131_11 { -- identifiant: 3 -- validité: SignatureValiditéÀQualifier };
+    SignatureL131_11 { -- identifiant: 4 -- validité: SignatureDunePersonneImaginaire };
+    SignatureL131_11 { -- identifiant: 5 -- validité: SignatureValable }
+  ]
+  assertion causes_mêlées.signataires_obligés = [1; 5]
+  assertion causes_mêlées.signatures_sans_effet = [2; 4]
+  assertion causes_mêlées.signatures_à_qualifier = [3]
+
+  # Cas d'essai synthétique : personne incapable (8) et autre raison (6) sans effet, 9 obligé.
+  définition autre_raison_et_incapacité.date_d_application égal à |2005-12-31|
+  définition autre_raison_et_incapacité.signatures égal à [
+    SignatureL131_11 { -- identifiant: 8 -- validité: SignatureDunePersonneIncapable };
+    SignatureL131_11 { -- identifiant: 9 -- validité: SignatureValable };
+    SignatureL131_11 { -- identifiant: 6 -- validité: SignatureNonObligatoirePourAutreRaison }
+  ]
+  assertion autre_raison_et_incapacité.signataires_obligés = [9]
+  assertion autre_raison_et_incapacité.signatures_sans_effet = [8; 6]
+  assertion autre_raison_et_incapacité.signatures_à_qualifier = []
+
+  # Cas d'essai synthétique : une seule signature, de validité inconnue ; personne n'est encore obligé.
+  définition seulement_à_qualifier.date_d_application égal à |2005-12-31|
+  définition seulement_à_qualifier.signatures égal à [
+    SignatureL131_11 { -- identifiant: 1 -- validité: SignatureValiditéÀQualifier }
+  ]
+  assertion seulement_à_qualifier.signataires_obligés = []
+  assertion seulement_à_qualifier.signatures_sans_effet = []
+  assertion seulement_à_qualifier.signatures_à_qualifier = [1]
+```

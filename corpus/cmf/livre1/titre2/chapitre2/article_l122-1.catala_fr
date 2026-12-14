@@ -1,0 +1,804 @@
+#### Article L122-1|LEGIARTI000006644286
+
+Les billets ayant cours légal sont émis dans les conditions prévues à l'article L. 141-5. Le cours légal d'un type déterminé de billets libellés en francs peut, sur proposition de la Banque de France, être supprimé par décret. La Banque reste tenue d'en assurer dans un délai de dix ans l'échange à ses guichets contre d'autres types de billets ayant cours légal. Les dispositions relatives aux titres au porteur perdus ou volés ne sont pas applicables aux billets ayant cours légal.
+
+Interface `ÉchangeBilletsFrancs@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant décrit le billet, le retrait de son cours légal (date d'effet et, si elle est connue, date de publication du décret), la date et les circonstances de la présentation à l'échange, et peut qualifier le point de départ du délai de dix ans et la borne du jour anniversaire, que le texte ne fixe pas (candidats AMBIGUITE de la fiche). La sortie donne l'état de l'obligation d'échange de la Banque de France, l'échéance du délai quand une seule est possible, et ce que l'article dit du régime des titres au porteur perdus ou volés. Sans lecture choisie, une présentation entre les deux échéances possibles, ou le jour de l'échéance sans convention de borne, reste `ÉchéanceÀQualifier` ; sans date de publication ni lecture, l'état vaut `DonnéeInconnue`. Les conditions d'émission (renvoi à l'article L. 141-5) ne sont pas traduites.
+
+```catala
+déclaration structure ÉchangeBilletsFrancsDatesDeRetrait:
+  donnée date_d_effet contenu date
+  donnée date_de_publication_du_décret contenu optionnel de date
+
+déclaration énumération ÉchangeBilletsFrancsRetrait:
+  -- AucunRetrait
+  -- RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait
+  -- RetraitInconnu
+
+déclaration énumération ÉchangeBilletsFrancsPointDeDépart:
+  -- DateDEffet
+  -- DateDePublication
+
+déclaration énumération ÉchangeBilletsFrancsBorneDuJourAnniversaire:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+
+déclaration énumération ÉchangeBilletsFrancsÉtat:
+  -- HorsChamp
+  -- DonnéeInconnue
+  -- RetraitNonPrononcé
+  -- AvantLeRetrait
+  -- ÉchangeObligatoire
+  -- ÉchéanceÀQualifier
+  -- DélaiExpiré
+
+déclaration énumération ÉchangeBilletsFrancsRégimeTitresAuPorteur:
+  -- ÉcartéParLeCoursLégal
+  -- NonRégleParCetArticle
+
+déclaration champ d'application ÉchangeBilletsFrancs:
+  entrée date_d_application contenu date
+  entrée type_de_billet_libellé_en_francs contenu booléen
+  entrée retrait_du_cours_légal contenu ÉchangeBilletsFrancsRetrait
+  entrée date_de_présentation_à_l_échange contenu optionnel de date
+  entrée présentation_à_un_guichet_de_la_banque contenu booléen
+  entrée contrepartie_en_billets_ayant_cours_légal contenu booléen
+  entrée billet_a_cours_légal contenu booléen
+  entrée appréciation_point_de_départ_du_délai contenu optionnel de ÉchangeBilletsFrancsPointDeDépart
+  entrée appréciation_borne_du_jour_anniversaire contenu optionnel de ÉchangeBilletsFrancsBorneDuJourAnniversaire
+  résultat état_de_l_obligation_d_échange contenu ÉchangeBilletsFrancsÉtat
+  résultat échéance_du_délai contenu optionnel de date
+  résultat régime_des_titres_au_porteur_perdus_ou_volés contenu ÉchangeBilletsFrancsRégimeTitresAuPorteur
+  interne circonstances_réunies contenu booléen
+  interne présentation_avant_l_effet contenu booléen
+  interne présentation_à_compter_de_l_effet contenu booléen
+  interne échéance_par_la_date_d_effet contenu optionnel de date
+  interne échéance_par_la_publication contenu optionnel de date
+  interne échéance_unique contenu optionnel de date
+  interne état_au_regard_du_délai contenu ÉchangeBilletsFrancsÉtat
+
+# Article L122-1, troisième phrase : état de l'échange au regard d'une seule échéance possible. Le jour
+# même de l'échéance dépend de la borne du jour anniversaire (candidat AMBIGUITE de la fiche).
+déclaration état_à_l_échéance_unique_l122_1 contenu ÉchangeBilletsFrancsÉtat
+  dépend de
+    présentation contenu date,
+    échéance contenu date,
+    borne contenu optionnel de ÉchangeBilletsFrancsBorneDuJourAnniversaire
+  égal à
+    si présentation < échéance alors ÉchangeObligatoire
+    sinon si présentation > échéance alors DélaiExpiré
+    sinon
+      (selon borne sous forme
+       -- Présent contenu convention :
+         (selon convention sous forme
+          -- JourAnniversaireInclus : ÉchangeObligatoire
+          -- JourAnniversaireExclu : DélaiExpiré)
+       -- Absent : ÉchéanceÀQualifier)
+
+# Article L122-1, troisième phrase : état de l'échange quand les deux points de départ donnent deux
+# échéances distinctes (candidat AMBIGUITE de la fiche) ; entre les deux, l'état reste à qualifier.
+déclaration état_entre_deux_échéances_l122_1 contenu ÉchangeBilletsFrancsÉtat
+  dépend de
+    présentation contenu date,
+    première_échéance contenu date,
+    seconde_échéance contenu date,
+    borne contenu optionnel de ÉchangeBilletsFrancsBorneDuJourAnniversaire
+  égal à
+    si présentation < première_échéance alors ÉchangeObligatoire
+    sinon si présentation = première_échéance alors
+      (selon borne sous forme
+       -- Présent contenu convention :
+         (selon convention sous forme
+          -- JourAnniversaireInclus : ÉchangeObligatoire
+          -- JourAnniversaireExclu : ÉchéanceÀQualifier)
+       -- Absent : ÉchéanceÀQualifier)
+    sinon si présentation < seconde_échéance alors ÉchéanceÀQualifier
+    sinon si présentation = seconde_échéance alors
+      (selon borne sous forme
+       -- Présent contenu convention :
+         (selon convention sous forme
+          -- JourAnniversaireInclus : ÉchéanceÀQualifier
+          -- JourAnniversaireExclu : DélaiExpiré)
+       -- Absent : ÉchéanceÀQualifier)
+    sinon DélaiExpiré
+
+champ d'application ÉchangeBilletsFrancs:
+  # LEGIARTI000006644286, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L122-1, deuxième et troisième phrases : billets « libellés en francs », échange « à ses
+  # guichets contre d'autres types de billets ayant cours légal ».
+  définition circonstances_réunies égal à
+    type_de_billet_libellé_en_francs
+    et présentation_à_un_guichet_de_la_banque
+    et contrepartie_en_billets_ayant_cours_légal
+
+  # Article L122-1, deuxième phrase : position de la présentation par rapport à la date d'effet du
+  # retrait du cours légal.
+  définition présentation_avant_l_effet égal à
+    selon retrait_du_cours_légal sous forme
+    -- RetraitÀUneDate contenu dates :
+      (selon date_de_présentation_à_l_échange sous forme
+       -- Présent contenu présentation : présentation < dates.date_d_effet
+       -- Absent : faux)
+    -- n'importe quel : faux
+  définition présentation_à_compter_de_l_effet égal à
+    selon retrait_du_cours_légal sous forme
+    -- RetraitÀUneDate contenu dates :
+      (selon date_de_présentation_à_l_échange sous forme
+       -- Présent contenu présentation : présentation >= dates.date_d_effet
+       -- Absent : faux)
+    -- n'importe quel : faux
+
+  # Article L122-1, troisième phrase : « dans un délai de dix ans », compté depuis la date d'effet du
+  # retrait (première lecture de la fiche).
+  définition échéance_par_la_date_d_effet égal à
+    selon retrait_du_cours_légal sous forme
+    -- RetraitÀUneDate contenu dates :
+      # Article L122-1, troisième phrase : dix ans.
+      Présent contenu (Date.ajout_arrondi_inférieur de dates.date_d_effet, 10 an)
+    -- n'importe quel : Absent
+
+  # Article L122-1, troisième phrase : « dans un délai de dix ans », compté depuis la publication du
+  # décret (seconde lecture de la fiche).
+  définition échéance_par_la_publication égal à
+    selon retrait_du_cours_légal sous forme
+    -- RetraitÀUneDate contenu dates :
+      (selon dates.date_de_publication_du_décret sous forme
+       -- Présent contenu publication :
+         # Article L122-1, troisième phrase : dix ans.
+         Présent contenu (Date.ajout_arrondi_inférieur de publication, 10 an)
+       -- Absent : Absent)
+    -- n'importe quel : Absent
+
+  # Article L122-1, troisième phrase : l'échéance n'est connue que si la lecture est choisie, ou si les
+  # deux lectures donnent la même date.
+  définition échéance_unique égal à
+    selon appréciation_point_de_départ_du_délai sous forme
+    -- Présent contenu point_de_départ :
+      (selon point_de_départ sous forme
+       -- DateDEffet : échéance_par_la_date_d_effet
+       -- DateDePublication : échéance_par_la_publication)
+    -- Absent :
+      si échéance_par_la_date_d_effet = échéance_par_la_publication
+      alors échéance_par_la_publication
+      sinon Absent
+
+  # Article L122-1, troisième phrase : la Banque « reste tenue d'en assurer dans un délai de dix ans
+  # l'échange ». Sans échéance unique ni seconde échéance connue, on ne sait pas si les lectures
+  # divergent : la donnée manquante l'emporte.
+  définition état_au_regard_du_délai égal à
+    selon date_de_présentation_à_l_échange sous forme
+    -- Présent contenu présentation :
+      (selon échéance_unique sous forme
+       -- Présent contenu échéance :
+         état_à_l_échéance_unique_l122_1 de
+           présentation, échéance, appréciation_borne_du_jour_anniversaire
+       -- Absent :
+         (selon échéance_par_la_date_d_effet sous forme
+          -- Présent contenu par_l_effet :
+            (selon échéance_par_la_publication sous forme
+             -- Présent contenu par_la_publication :
+               si par_l_effet < par_la_publication
+               alors état_entre_deux_échéances_l122_1 de
+                 présentation, par_l_effet, par_la_publication,
+                 appréciation_borne_du_jour_anniversaire
+               sinon état_entre_deux_échéances_l122_1 de
+                 présentation, par_la_publication, par_l_effet,
+                 appréciation_borne_du_jour_anniversaire
+             -- Absent : DonnéeInconnue)
+          -- Absent : DonnéeInconnue))
+    -- Absent : DonnéeInconnue
+
+  # Article L122-1, deuxième et troisième phrases : hors des circonstances de l'échange, l'article ne
+  # s'applique pas.
+  définition état_de_l_obligation_d_échange sous condition non circonstances_réunies
+  conséquence égal à HorsChamp
+
+  # Article L122-1, deuxième phrase : le cours légal « peut » être supprimé ; sans retrait, pas
+  # d'obligation d'échange au titre de l'article.
+  définition état_de_l_obligation_d_échange
+  sous condition circonstances_réunies et retrait_du_cours_légal sous forme AucunRetrait
+  conséquence égal à RetraitNonPrononcé
+
+  # Article L122-1, deuxième phrase : retrait non renseigné.
+  définition état_de_l_obligation_d_échange
+  sous condition circonstances_réunies et retrait_du_cours_légal sous forme RetraitInconnu
+  conséquence égal à DonnéeInconnue
+
+  # Article L122-1, troisième phrase : date de présentation non renseignée.
+  définition état_de_l_obligation_d_échange
+  sous condition
+    circonstances_réunies
+    et retrait_du_cours_légal sous forme RetraitÀUneDate
+    et date_de_présentation_à_l_échange = Absent
+  conséquence égal à DonnéeInconnue
+
+  # Article L122-1, deuxième phrase : présentation avant que le retrait prenne effet.
+  définition état_de_l_obligation_d_échange
+  sous condition circonstances_réunies et présentation_avant_l_effet
+  conséquence égal à AvantLeRetrait
+
+  # Article L122-1, troisième phrase : présentation à compter de la date d'effet du retrait.
+  définition état_de_l_obligation_d_échange
+  sous condition circonstances_réunies et présentation_à_compter_de_l_effet
+  conséquence égal à état_au_regard_du_délai
+
+  # Article L122-1, troisième phrase : l'échéance n'est donnée que dans le délai calculé.
+  définition échéance_du_délai
+  sous condition circonstances_réunies et présentation_à_compter_de_l_effet
+  conséquence égal à échéance_unique
+  # Article L122-1, troisième phrase : hors de ce cas, aucune échéance n'est donnée.
+  définition échéance_du_délai
+  sous condition non (circonstances_réunies et présentation_à_compter_de_l_effet)
+  conséquence égal à Absent
+
+  # Article L122-1, quatrième phrase : le régime des titres au porteur perdus ou volés n'est pas
+  # applicable aux billets ayant cours légal.
+  définition régime_des_titres_au_porteur_perdus_ou_volés sous condition billet_a_cours_légal
+  conséquence égal à ÉcartéParLeCoursLégal
+  # Article L122-1, quatrième phrase : l'article ne dit rien des billets qui n'ont pas cours légal.
+  définition régime_des_titres_au_porteur_perdus_ou_volés sous condition non billet_a_cours_légal
+  conséquence égal à NonRégleParCetArticle
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchangeBilletsFrancs:
+  hors_champ_type champ d'application ÉchangeBilletsFrancs
+  hors_champ_guichet champ d'application ÉchangeBilletsFrancs
+  hors_champ_contrepartie champ d'application ÉchangeBilletsFrancs
+  aucun_retrait champ d'application ÉchangeBilletsFrancs
+  retrait_inconnu champ d'application ÉchangeBilletsFrancs
+  présentation_inconnue champ d'application ÉchangeBilletsFrancs
+  avant_le_retrait champ d'application ÉchangeBilletsFrancs
+  présentation_le_jour_de_l_effet champ d'application ÉchangeBilletsFrancs
+  publication_inconnue_sans_lecture champ d'application ÉchangeBilletsFrancs
+  publication_inconnue_lecture_publication champ d'application ÉchangeBilletsFrancs
+  publication_inconnue_lecture_effet champ d'application ÉchangeBilletsFrancs
+  veille_de_l_échéance champ d'application ÉchangeBilletsFrancs
+  jour_de_l_échéance_sans_convention champ d'application ÉchangeBilletsFrancs
+  jour_de_l_échéance_inclus champ d'application ÉchangeBilletsFrancs
+  jour_de_l_échéance_exclu champ d'application ÉchangeBilletsFrancs
+  lendemain_de_l_échéance champ d'application ÉchangeBilletsFrancs
+  avant_les_deux_échéances champ d'application ÉchangeBilletsFrancs
+  entre_les_deux_échéances champ d'application ÉchangeBilletsFrancs
+  après_les_deux_échéances champ d'application ÉchangeBilletsFrancs
+  entre_les_deux_lecture_effet champ d'application ÉchangeBilletsFrancs
+  entre_les_deux_lecture_publication champ d'application ÉchangeBilletsFrancs
+  première_échéance_incluse champ d'application ÉchangeBilletsFrancs
+  première_échéance_exclue champ d'application ÉchangeBilletsFrancs
+  première_échéance_sans_convention champ d'application ÉchangeBilletsFrancs
+  seconde_échéance_exclue champ d'application ÉchangeBilletsFrancs
+  seconde_échéance_incluse champ d'application ÉchangeBilletsFrancs
+  seconde_échéance_sans_convention champ d'application ÉchangeBilletsFrancs
+  échéances_identiques champ d'application ÉchangeBilletsFrancs
+  bissextile_jour_de_l_échéance champ d'application ÉchangeBilletsFrancs
+  bissextile_veille champ d'application ÉchangeBilletsFrancs
+  bissextile_lendemain champ d'application ÉchangeBilletsFrancs
+
+champ d'application TestÉchangeBilletsFrancs:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billet qui n'est pas libellé en francs.
+  définition hors_champ_type.date_d_application égal à |2001-01-01|
+  définition hors_champ_type.type_de_billet_libellé_en_francs égal à faux
+  définition hors_champ_type.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition hors_champ_type.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition hors_champ_type.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition hors_champ_type.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition hors_champ_type.billet_a_cours_légal égal à faux
+  définition hors_champ_type.appréciation_point_de_départ_du_délai égal à Absent
+  définition hors_champ_type.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion hors_champ_type.état_de_l_obligation_d_échange = HorsChamp
+  assertion hors_champ_type.échéance_du_délai = Absent
+  assertion hors_champ_type.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : présentation hors des guichets de la Banque.
+  définition hors_champ_guichet.date_d_application égal à |2001-01-01|
+  définition hors_champ_guichet.type_de_billet_libellé_en_francs égal à vrai
+  définition hors_champ_guichet.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition hors_champ_guichet.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition hors_champ_guichet.présentation_à_un_guichet_de_la_banque égal à faux
+  définition hors_champ_guichet.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition hors_champ_guichet.billet_a_cours_légal égal à faux
+  définition hors_champ_guichet.appréciation_point_de_départ_du_délai égal à Absent
+  définition hors_champ_guichet.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion hors_champ_guichet.état_de_l_obligation_d_échange = HorsChamp
+  assertion hors_champ_guichet.échéance_du_délai = Absent
+  assertion hors_champ_guichet.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : contrepartie qui n'est pas en billets ayant cours légal.
+  définition hors_champ_contrepartie.date_d_application égal à |2001-01-01|
+  définition hors_champ_contrepartie.type_de_billet_libellé_en_francs égal à vrai
+  définition hors_champ_contrepartie.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition hors_champ_contrepartie.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition hors_champ_contrepartie.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition hors_champ_contrepartie.contrepartie_en_billets_ayant_cours_légal égal à faux
+  définition hors_champ_contrepartie.billet_a_cours_légal égal à faux
+  définition hors_champ_contrepartie.appréciation_point_de_départ_du_délai égal à Absent
+  définition hors_champ_contrepartie.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion hors_champ_contrepartie.état_de_l_obligation_d_échange = HorsChamp
+  assertion hors_champ_contrepartie.échéance_du_délai = Absent
+  assertion hors_champ_contrepartie.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : aucun retrait du cours légal ; billet ayant cours légal.
+  définition aucun_retrait.date_d_application égal à |2001-01-01|
+  définition aucun_retrait.type_de_billet_libellé_en_francs égal à vrai
+  définition aucun_retrait.retrait_du_cours_légal égal à
+    AucunRetrait
+  définition aucun_retrait.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition aucun_retrait.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition aucun_retrait.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition aucun_retrait.billet_a_cours_légal égal à vrai
+  définition aucun_retrait.appréciation_point_de_départ_du_délai égal à Absent
+  définition aucun_retrait.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion aucun_retrait.état_de_l_obligation_d_échange = RetraitNonPrononcé
+  assertion aucun_retrait.échéance_du_délai = Absent
+  assertion aucun_retrait.régime_des_titres_au_porteur_perdus_ou_volés = ÉcartéParLeCoursLégal
+
+  # Cas d'essai synthétique : retrait non renseigné.
+  définition retrait_inconnu.date_d_application égal à |2001-01-01|
+  définition retrait_inconnu.type_de_billet_libellé_en_francs égal à vrai
+  définition retrait_inconnu.retrait_du_cours_légal égal à
+    RetraitInconnu
+  définition retrait_inconnu.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition retrait_inconnu.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition retrait_inconnu.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition retrait_inconnu.billet_a_cours_légal égal à faux
+  définition retrait_inconnu.appréciation_point_de_départ_du_délai égal à Absent
+  définition retrait_inconnu.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion retrait_inconnu.état_de_l_obligation_d_échange = DonnéeInconnue
+  assertion retrait_inconnu.échéance_du_délai = Absent
+  assertion retrait_inconnu.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : retrait à effet du 2002-01-01, date de présentation non renseignée.
+  définition présentation_inconnue.date_d_application égal à |2001-01-01|
+  définition présentation_inconnue.type_de_billet_libellé_en_francs égal à vrai
+  définition présentation_inconnue.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition présentation_inconnue.date_de_présentation_à_l_échange égal à Absent
+  définition présentation_inconnue.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition présentation_inconnue.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition présentation_inconnue.billet_a_cours_légal égal à faux
+  définition présentation_inconnue.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition présentation_inconnue.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion présentation_inconnue.état_de_l_obligation_d_échange = DonnéeInconnue
+  assertion présentation_inconnue.échéance_du_délai = Absent
+  assertion présentation_inconnue.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : effet du retrait le 2002-01-01, présentation la veille ; billet encore ayant cours légal.
+  définition avant_le_retrait.date_d_application égal à |2001-01-01|
+  définition avant_le_retrait.type_de_billet_libellé_en_francs égal à vrai
+  définition avant_le_retrait.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition avant_le_retrait.date_de_présentation_à_l_échange égal à Présent contenu |2001-12-31|
+  définition avant_le_retrait.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition avant_le_retrait.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition avant_le_retrait.billet_a_cours_légal égal à vrai
+  définition avant_le_retrait.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition avant_le_retrait.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion avant_le_retrait.état_de_l_obligation_d_échange = AvantLeRetrait
+  assertion avant_le_retrait.échéance_du_délai = Absent
+  assertion avant_le_retrait.régime_des_titres_au_porteur_perdus_ou_volés = ÉcartéParLeCoursLégal
+
+  # Cas d'essai synthétique : présentation le jour même de l'effet, 2002-01-01 ; échéance 2012-01-01.
+  définition présentation_le_jour_de_l_effet.date_d_application égal à |2001-01-01|
+  définition présentation_le_jour_de_l_effet.type_de_billet_libellé_en_francs égal à vrai
+  définition présentation_le_jour_de_l_effet.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition présentation_le_jour_de_l_effet.date_de_présentation_à_l_échange égal à Présent contenu |2002-01-01|
+  définition présentation_le_jour_de_l_effet.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition présentation_le_jour_de_l_effet.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition présentation_le_jour_de_l_effet.billet_a_cours_légal égal à faux
+  définition présentation_le_jour_de_l_effet.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition présentation_le_jour_de_l_effet.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion présentation_le_jour_de_l_effet.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion présentation_le_jour_de_l_effet.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion présentation_le_jour_de_l_effet.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : effet 2002-01-01, publication non renseignée, aucune lecture.
+  définition publication_inconnue_sans_lecture.date_d_application égal à |2001-01-01|
+  définition publication_inconnue_sans_lecture.type_de_billet_libellé_en_francs égal à vrai
+  définition publication_inconnue_sans_lecture.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Absent }
+  définition publication_inconnue_sans_lecture.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition publication_inconnue_sans_lecture.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition publication_inconnue_sans_lecture.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition publication_inconnue_sans_lecture.billet_a_cours_légal égal à faux
+  définition publication_inconnue_sans_lecture.appréciation_point_de_départ_du_délai égal à Absent
+  définition publication_inconnue_sans_lecture.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion publication_inconnue_sans_lecture.état_de_l_obligation_d_échange = DonnéeInconnue
+  assertion publication_inconnue_sans_lecture.échéance_du_délai = Absent
+  assertion publication_inconnue_sans_lecture.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : effet 2002-01-01, publication non renseignée, lecture « date de publication ».
+  définition publication_inconnue_lecture_publication.date_d_application égal à |2001-01-01|
+  définition publication_inconnue_lecture_publication.type_de_billet_libellé_en_francs égal à vrai
+  définition publication_inconnue_lecture_publication.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Absent }
+  définition publication_inconnue_lecture_publication.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition publication_inconnue_lecture_publication.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition publication_inconnue_lecture_publication.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition publication_inconnue_lecture_publication.billet_a_cours_légal égal à faux
+  définition publication_inconnue_lecture_publication.appréciation_point_de_départ_du_délai égal à Présent contenu DateDePublication
+  définition publication_inconnue_lecture_publication.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion publication_inconnue_lecture_publication.état_de_l_obligation_d_échange = DonnéeInconnue
+  assertion publication_inconnue_lecture_publication.échéance_du_délai = Absent
+  assertion publication_inconnue_lecture_publication.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : effet 2002-01-01, publication non renseignée, lecture « date d'effet » ; échéance 2012-01-01.
+  définition publication_inconnue_lecture_effet.date_d_application égal à |2001-01-01|
+  définition publication_inconnue_lecture_effet.type_de_billet_libellé_en_francs égal à vrai
+  définition publication_inconnue_lecture_effet.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Absent }
+  définition publication_inconnue_lecture_effet.date_de_présentation_à_l_échange égal à Présent contenu |2005-01-01|
+  définition publication_inconnue_lecture_effet.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition publication_inconnue_lecture_effet.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition publication_inconnue_lecture_effet.billet_a_cours_légal égal à faux
+  définition publication_inconnue_lecture_effet.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition publication_inconnue_lecture_effet.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion publication_inconnue_lecture_effet.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion publication_inconnue_lecture_effet.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion publication_inconnue_lecture_effet.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : effet 2002-01-01, lecture « date d'effet », échéance 2012-01-01, présentation 2011-12-31, borne non choisie.
+  définition veille_de_l_échéance.date_d_application égal à |2001-01-01|
+  définition veille_de_l_échéance.type_de_billet_libellé_en_francs égal à vrai
+  définition veille_de_l_échéance.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition veille_de_l_échéance.date_de_présentation_à_l_échange égal à Présent contenu |2011-12-31|
+  définition veille_de_l_échéance.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition veille_de_l_échéance.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition veille_de_l_échéance.billet_a_cours_légal égal à faux
+  définition veille_de_l_échéance.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition veille_de_l_échéance.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion veille_de_l_échéance.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion veille_de_l_échéance.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion veille_de_l_échéance.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : effet 2002-01-01, lecture « date d'effet », échéance 2012-01-01, présentation 2012-01-01, borne non choisie.
+  définition jour_de_l_échéance_sans_convention.date_d_application égal à |2001-01-01|
+  définition jour_de_l_échéance_sans_convention.type_de_billet_libellé_en_francs égal à vrai
+  définition jour_de_l_échéance_sans_convention.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition jour_de_l_échéance_sans_convention.date_de_présentation_à_l_échange égal à Présent contenu |2012-01-01|
+  définition jour_de_l_échéance_sans_convention.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition jour_de_l_échéance_sans_convention.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition jour_de_l_échéance_sans_convention.billet_a_cours_légal égal à faux
+  définition jour_de_l_échéance_sans_convention.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition jour_de_l_échéance_sans_convention.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion jour_de_l_échéance_sans_convention.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion jour_de_l_échéance_sans_convention.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion jour_de_l_échéance_sans_convention.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : effet 2002-01-01, lecture « date d'effet », échéance 2012-01-01, présentation 2012-01-01, borne JourAnniversaireInclus.
+  définition jour_de_l_échéance_inclus.date_d_application égal à |2001-01-01|
+  définition jour_de_l_échéance_inclus.type_de_billet_libellé_en_francs égal à vrai
+  définition jour_de_l_échéance_inclus.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition jour_de_l_échéance_inclus.date_de_présentation_à_l_échange égal à Présent contenu |2012-01-01|
+  définition jour_de_l_échéance_inclus.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition jour_de_l_échéance_inclus.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition jour_de_l_échéance_inclus.billet_a_cours_légal égal à faux
+  définition jour_de_l_échéance_inclus.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition jour_de_l_échéance_inclus.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  assertion jour_de_l_échéance_inclus.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion jour_de_l_échéance_inclus.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion jour_de_l_échéance_inclus.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : effet 2002-01-01, lecture « date d'effet », échéance 2012-01-01, présentation 2012-01-01, borne JourAnniversaireExclu.
+  définition jour_de_l_échéance_exclu.date_d_application égal à |2001-01-01|
+  définition jour_de_l_échéance_exclu.type_de_billet_libellé_en_francs égal à vrai
+  définition jour_de_l_échéance_exclu.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition jour_de_l_échéance_exclu.date_de_présentation_à_l_échange égal à Présent contenu |2012-01-01|
+  définition jour_de_l_échéance_exclu.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition jour_de_l_échéance_exclu.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition jour_de_l_échéance_exclu.billet_a_cours_légal égal à faux
+  définition jour_de_l_échéance_exclu.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition jour_de_l_échéance_exclu.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireExclu
+  assertion jour_de_l_échéance_exclu.état_de_l_obligation_d_échange = DélaiExpiré
+  assertion jour_de_l_échéance_exclu.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion jour_de_l_échéance_exclu.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : effet 2002-01-01, lecture « date d'effet », échéance 2012-01-01, présentation 2012-01-02, borne non choisie.
+  définition lendemain_de_l_échéance.date_d_application égal à |2001-01-01|
+  définition lendemain_de_l_échéance.type_de_billet_libellé_en_francs égal à vrai
+  définition lendemain_de_l_échéance.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2001-12-20| }
+  définition lendemain_de_l_échéance.date_de_présentation_à_l_échange égal à Présent contenu |2012-01-02|
+  définition lendemain_de_l_échéance.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition lendemain_de_l_échéance.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition lendemain_de_l_échéance.billet_a_cours_légal égal à faux
+  définition lendemain_de_l_échéance.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition lendemain_de_l_échéance.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion lendemain_de_l_échéance.état_de_l_obligation_d_échange = DélaiExpiré
+  assertion lendemain_de_l_échéance.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion lendemain_de_l_échéance.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-05-31, lecture non choisie, borne non choisie.
+  définition avant_les_deux_échéances.date_d_application égal à |2001-01-01|
+  définition avant_les_deux_échéances.type_de_billet_libellé_en_francs égal à vrai
+  définition avant_les_deux_échéances.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition avant_les_deux_échéances.date_de_présentation_à_l_échange égal à Présent contenu |2012-05-31|
+  définition avant_les_deux_échéances.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition avant_les_deux_échéances.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition avant_les_deux_échéances.billet_a_cours_légal égal à faux
+  définition avant_les_deux_échéances.appréciation_point_de_départ_du_délai égal à Absent
+  définition avant_les_deux_échéances.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion avant_les_deux_échéances.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion avant_les_deux_échéances.échéance_du_délai = Absent
+  assertion avant_les_deux_échéances.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-07-15, lecture non choisie, borne non choisie.
+  définition entre_les_deux_échéances.date_d_application égal à |2001-01-01|
+  définition entre_les_deux_échéances.type_de_billet_libellé_en_francs égal à vrai
+  définition entre_les_deux_échéances.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition entre_les_deux_échéances.date_de_présentation_à_l_échange égal à Présent contenu |2012-07-15|
+  définition entre_les_deux_échéances.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition entre_les_deux_échéances.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition entre_les_deux_échéances.billet_a_cours_légal égal à faux
+  définition entre_les_deux_échéances.appréciation_point_de_départ_du_délai égal à Absent
+  définition entre_les_deux_échéances.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion entre_les_deux_échéances.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion entre_les_deux_échéances.échéance_du_délai = Absent
+  assertion entre_les_deux_échéances.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-09-02, lecture non choisie, borne non choisie.
+  définition après_les_deux_échéances.date_d_application égal à |2001-01-01|
+  définition après_les_deux_échéances.type_de_billet_libellé_en_francs égal à vrai
+  définition après_les_deux_échéances.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition après_les_deux_échéances.date_de_présentation_à_l_échange égal à Présent contenu |2012-09-02|
+  définition après_les_deux_échéances.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition après_les_deux_échéances.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition après_les_deux_échéances.billet_a_cours_légal égal à faux
+  définition après_les_deux_échéances.appréciation_point_de_départ_du_délai égal à Absent
+  définition après_les_deux_échéances.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion après_les_deux_échéances.état_de_l_obligation_d_échange = DélaiExpiré
+  assertion après_les_deux_échéances.échéance_du_délai = Absent
+  assertion après_les_deux_échéances.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-07-15, lecture DateDEffet, borne non choisie.
+  définition entre_les_deux_lecture_effet.date_d_application égal à |2001-01-01|
+  définition entre_les_deux_lecture_effet.type_de_billet_libellé_en_francs égal à vrai
+  définition entre_les_deux_lecture_effet.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition entre_les_deux_lecture_effet.date_de_présentation_à_l_échange égal à Présent contenu |2012-07-15|
+  définition entre_les_deux_lecture_effet.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition entre_les_deux_lecture_effet.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition entre_les_deux_lecture_effet.billet_a_cours_légal égal à faux
+  définition entre_les_deux_lecture_effet.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition entre_les_deux_lecture_effet.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion entre_les_deux_lecture_effet.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion entre_les_deux_lecture_effet.échéance_du_délai = Présent contenu |2012-09-01|
+  assertion entre_les_deux_lecture_effet.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-07-15, lecture DateDePublication, borne non choisie.
+  définition entre_les_deux_lecture_publication.date_d_application égal à |2001-01-01|
+  définition entre_les_deux_lecture_publication.type_de_billet_libellé_en_francs égal à vrai
+  définition entre_les_deux_lecture_publication.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition entre_les_deux_lecture_publication.date_de_présentation_à_l_échange égal à Présent contenu |2012-07-15|
+  définition entre_les_deux_lecture_publication.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition entre_les_deux_lecture_publication.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition entre_les_deux_lecture_publication.billet_a_cours_légal égal à faux
+  définition entre_les_deux_lecture_publication.appréciation_point_de_départ_du_délai égal à Présent contenu DateDePublication
+  définition entre_les_deux_lecture_publication.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion entre_les_deux_lecture_publication.état_de_l_obligation_d_échange = DélaiExpiré
+  assertion entre_les_deux_lecture_publication.échéance_du_délai = Présent contenu |2012-06-01|
+  assertion entre_les_deux_lecture_publication.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-06-01, lecture non choisie, borne JourAnniversaireInclus.
+  définition première_échéance_incluse.date_d_application égal à |2001-01-01|
+  définition première_échéance_incluse.type_de_billet_libellé_en_francs égal à vrai
+  définition première_échéance_incluse.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition première_échéance_incluse.date_de_présentation_à_l_échange égal à Présent contenu |2012-06-01|
+  définition première_échéance_incluse.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition première_échéance_incluse.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition première_échéance_incluse.billet_a_cours_légal égal à faux
+  définition première_échéance_incluse.appréciation_point_de_départ_du_délai égal à Absent
+  définition première_échéance_incluse.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  assertion première_échéance_incluse.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion première_échéance_incluse.échéance_du_délai = Absent
+  assertion première_échéance_incluse.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-06-01, lecture non choisie, borne JourAnniversaireExclu.
+  définition première_échéance_exclue.date_d_application égal à |2001-01-01|
+  définition première_échéance_exclue.type_de_billet_libellé_en_francs égal à vrai
+  définition première_échéance_exclue.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition première_échéance_exclue.date_de_présentation_à_l_échange égal à Présent contenu |2012-06-01|
+  définition première_échéance_exclue.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition première_échéance_exclue.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition première_échéance_exclue.billet_a_cours_légal égal à faux
+  définition première_échéance_exclue.appréciation_point_de_départ_du_délai égal à Absent
+  définition première_échéance_exclue.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireExclu
+  assertion première_échéance_exclue.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion première_échéance_exclue.échéance_du_délai = Absent
+  assertion première_échéance_exclue.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-06-01, lecture non choisie, borne non choisie.
+  définition première_échéance_sans_convention.date_d_application égal à |2001-01-01|
+  définition première_échéance_sans_convention.type_de_billet_libellé_en_francs égal à vrai
+  définition première_échéance_sans_convention.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition première_échéance_sans_convention.date_de_présentation_à_l_échange égal à Présent contenu |2012-06-01|
+  définition première_échéance_sans_convention.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition première_échéance_sans_convention.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition première_échéance_sans_convention.billet_a_cours_légal égal à faux
+  définition première_échéance_sans_convention.appréciation_point_de_départ_du_délai égal à Absent
+  définition première_échéance_sans_convention.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion première_échéance_sans_convention.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion première_échéance_sans_convention.échéance_du_délai = Absent
+  assertion première_échéance_sans_convention.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-09-01, lecture non choisie, borne JourAnniversaireExclu.
+  définition seconde_échéance_exclue.date_d_application égal à |2001-01-01|
+  définition seconde_échéance_exclue.type_de_billet_libellé_en_francs égal à vrai
+  définition seconde_échéance_exclue.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition seconde_échéance_exclue.date_de_présentation_à_l_échange égal à Présent contenu |2012-09-01|
+  définition seconde_échéance_exclue.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition seconde_échéance_exclue.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition seconde_échéance_exclue.billet_a_cours_légal égal à faux
+  définition seconde_échéance_exclue.appréciation_point_de_départ_du_délai égal à Absent
+  définition seconde_échéance_exclue.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireExclu
+  assertion seconde_échéance_exclue.état_de_l_obligation_d_échange = DélaiExpiré
+  assertion seconde_échéance_exclue.échéance_du_délai = Absent
+  assertion seconde_échéance_exclue.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-09-01, lecture non choisie, borne JourAnniversaireInclus.
+  définition seconde_échéance_incluse.date_d_application égal à |2001-01-01|
+  définition seconde_échéance_incluse.type_de_billet_libellé_en_francs égal à vrai
+  définition seconde_échéance_incluse.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition seconde_échéance_incluse.date_de_présentation_à_l_échange égal à Présent contenu |2012-09-01|
+  définition seconde_échéance_incluse.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition seconde_échéance_incluse.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition seconde_échéance_incluse.billet_a_cours_légal égal à faux
+  définition seconde_échéance_incluse.appréciation_point_de_départ_du_délai égal à Absent
+  définition seconde_échéance_incluse.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  assertion seconde_échéance_incluse.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion seconde_échéance_incluse.échéance_du_délai = Absent
+  assertion seconde_échéance_incluse.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : publication 2002-06-01, effet 2002-09-01, échéances 2012-06-01 et 2012-09-01, présentation 2012-09-01, lecture non choisie, borne non choisie.
+  définition seconde_échéance_sans_convention.date_d_application égal à |2001-01-01|
+  définition seconde_échéance_sans_convention.type_de_billet_libellé_en_francs égal à vrai
+  définition seconde_échéance_sans_convention.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-09-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-06-01| }
+  définition seconde_échéance_sans_convention.date_de_présentation_à_l_échange égal à Présent contenu |2012-09-01|
+  définition seconde_échéance_sans_convention.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition seconde_échéance_sans_convention.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition seconde_échéance_sans_convention.billet_a_cours_légal égal à faux
+  définition seconde_échéance_sans_convention.appréciation_point_de_départ_du_délai égal à Absent
+  définition seconde_échéance_sans_convention.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion seconde_échéance_sans_convention.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion seconde_échéance_sans_convention.échéance_du_délai = Absent
+  assertion seconde_échéance_sans_convention.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : publication et effet le 2002-01-01, aucune lecture ; une seule échéance, 2012-01-01.
+  définition échéances_identiques.date_d_application égal à |2001-01-01|
+  définition échéances_identiques.type_de_billet_libellé_en_francs égal à vrai
+  définition échéances_identiques.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2002-01-01|
+      -- date_de_publication_du_décret: Présent contenu |2002-01-01| }
+  définition échéances_identiques.date_de_présentation_à_l_échange égal à Présent contenu |2011-06-01|
+  définition échéances_identiques.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition échéances_identiques.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition échéances_identiques.billet_a_cours_légal égal à faux
+  définition échéances_identiques.appréciation_point_de_départ_du_délai égal à Absent
+  définition échéances_identiques.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion échéances_identiques.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion échéances_identiques.échéance_du_délai = Présent contenu |2012-01-01|
+  assertion échéances_identiques.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : effet 2004-02-29, lecture « date d'effet », échéance 2014-02-28, présentation 2014-02-28 sans convention.
+  définition bissextile_jour_de_l_échéance.date_d_application égal à |2001-01-01|
+  définition bissextile_jour_de_l_échéance.type_de_billet_libellé_en_francs égal à vrai
+  définition bissextile_jour_de_l_échéance.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2004-02-29|
+      -- date_de_publication_du_décret: Présent contenu |2004-01-15| }
+  définition bissextile_jour_de_l_échéance.date_de_présentation_à_l_échange égal à Présent contenu |2014-02-28|
+  définition bissextile_jour_de_l_échéance.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition bissextile_jour_de_l_échéance.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition bissextile_jour_de_l_échéance.billet_a_cours_légal égal à faux
+  définition bissextile_jour_de_l_échéance.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition bissextile_jour_de_l_échéance.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion bissextile_jour_de_l_échéance.état_de_l_obligation_d_échange = ÉchéanceÀQualifier
+  assertion bissextile_jour_de_l_échéance.échéance_du_délai = Présent contenu |2014-02-28|
+  assertion bissextile_jour_de_l_échéance.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : même retrait, présentation 2014-02-27.
+  définition bissextile_veille.date_d_application égal à |2001-01-01|
+  définition bissextile_veille.type_de_billet_libellé_en_francs égal à vrai
+  définition bissextile_veille.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2004-02-29|
+      -- date_de_publication_du_décret: Présent contenu |2004-01-15| }
+  définition bissextile_veille.date_de_présentation_à_l_échange égal à Présent contenu |2014-02-27|
+  définition bissextile_veille.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition bissextile_veille.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition bissextile_veille.billet_a_cours_légal égal à faux
+  définition bissextile_veille.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition bissextile_veille.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion bissextile_veille.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion bissextile_veille.échéance_du_délai = Présent contenu |2014-02-28|
+  assertion bissextile_veille.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+
+  # Cas d'essai synthétique : tiré de la fiche : même retrait, présentation 2014-03-01.
+  définition bissextile_lendemain.date_d_application égal à |2001-01-01|
+  définition bissextile_lendemain.type_de_billet_libellé_en_francs égal à vrai
+  définition bissextile_lendemain.retrait_du_cours_légal égal à
+    RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait {
+      -- date_d_effet: |2004-02-29|
+      -- date_de_publication_du_décret: Présent contenu |2004-01-15| }
+  définition bissextile_lendemain.date_de_présentation_à_l_échange égal à Présent contenu |2014-03-01|
+  définition bissextile_lendemain.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition bissextile_lendemain.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition bissextile_lendemain.billet_a_cours_légal égal à faux
+  définition bissextile_lendemain.appréciation_point_de_départ_du_délai égal à Présent contenu DateDEffet
+  définition bissextile_lendemain.appréciation_borne_du_jour_anniversaire égal à Absent
+  assertion bissextile_lendemain.état_de_l_obligation_d_échange = DélaiExpiré
+  assertion bissextile_lendemain.échéance_du_délai = Présent contenu |2014-02-28|
+  assertion bissextile_lendemain.régime_des_titres_au_porteur_perdus_ou_volés = NonRégleParCetArticle
+```

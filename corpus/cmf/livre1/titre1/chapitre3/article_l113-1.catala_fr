@@ -1,0 +1,178 @@
+#### Article L113-1|LEGIARTI000006644012
+
+La modification, du fait de l'introduction de l'euro, de la composition ou de la définition d'un taux variable ou d'un indice auquel il est fait référence dans une convention est sans effet sur l'application de cette convention. Lorsque ce taux variable ou cet indice disparaît du fait de l'introduction de l'euro, le ministre chargé de l'économie peut désigner, par arrêté, le taux variable ou l'indice qui s'y substitue. Toutefois, les parties à la convention peuvent déroger, d'un commun accord, à l'application du taux ou de l'indice ainsi désigné.
+
+Interface `EffetDeLEuroSurIndexation@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant indique si le taux variable ou l'indice de la convention a disparu du fait de l'introduction de l'euro, si un arrêté désigne un substitut et si les parties se sont accordées sur une autre référence. La sortie dit quelle référence s'applique ; une donnée inconnue donne `DonnéeInconnue`. Quand la référence a disparu et qu'aucun arrêté ne désigne de substitut, le texte ne dit pas quelle référence s'applique : la sortie vaut `ÀQualifier`, quel que soit l'accord des parties, puisque la dérogation ne vise que le taux ou l'indice « ainsi désigné ».
+
+```catala
+déclaration énumération EffetDeLEuroSurIndexationDisparition:
+  -- NonDisparu
+  -- Disparu
+  -- DisparitionInconnue
+
+déclaration énumération EffetDeLEuroSurIndexationArrêté:
+  -- AucunArrêté
+  -- SubstitutDésigné
+  -- ArrêtéInconnu
+
+déclaration énumération EffetDeLEuroSurIndexationAccord:
+  -- AucunAccord
+  -- AccordSurUneAutreRéférence
+  -- AccordInconnu
+
+déclaration énumération EffetDeLEuroSurIndexationRéférence:
+  -- RéférenceDOrigine
+  -- RéférenceDésignéeParArrêté
+  -- RéférenceConvenueParLesParties
+  -- DonnéeInconnue
+  -- ÀQualifier
+
+déclaration champ d'application EffetDeLEuroSurIndexation:
+  entrée date_d_application contenu date
+  entrée taux_ou_indice_disparu_du_fait_de_l_euro contenu EffetDeLEuroSurIndexationDisparition
+  entrée arrêté_de_substitution contenu EffetDeLEuroSurIndexationArrêté
+  entrée accord_des_parties_sur_une_autre_référence contenu EffetDeLEuroSurIndexationAccord
+  résultat référence_appliquée contenu EffetDeLEuroSurIndexationRéférence
+
+champ d'application EffetDeLEuroSurIndexation:
+  # LEGIARTI000006644012, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L113-1, première phrase : la modification du taux ou de l'indice est sans effet sur
+  # l'application de la convention ; tant qu'il n'a pas disparu, la référence d'origine s'applique.
+  définition référence_appliquée
+  sous condition taux_ou_indice_disparu_du_fait_de_l_euro = NonDisparu
+  conséquence égal à RéférenceDOrigine
+
+  # Article L113-1, deuxième phrase : disparition non renseignée.
+  définition référence_appliquée
+  sous condition taux_ou_indice_disparu_du_fait_de_l_euro = DisparitionInconnue
+  conséquence égal à DonnéeInconnue
+
+  # Article L113-1, deuxième phrase : disparition, arrêté non renseigné.
+  définition référence_appliquée
+  sous condition
+    taux_ou_indice_disparu_du_fait_de_l_euro = Disparu
+    et arrêté_de_substitution = ArrêtéInconnu
+  conséquence égal à DonnéeInconnue
+
+  # Article L113-1, deuxième phrase : le ministre « peut » désigner un substitut. Sans arrêté, le texte
+  # ne dit pas quelle référence s'applique (état à qualifier de l'interface) ; la troisième phrase ne
+  # vise que le taux ou l'indice « ainsi désigné », l'accord des parties n'est donc pas lu.
+  définition référence_appliquée
+  sous condition
+    taux_ou_indice_disparu_du_fait_de_l_euro = Disparu
+    et arrêté_de_substitution = AucunArrêté
+  conséquence égal à ÀQualifier
+
+  # Article L113-1, deuxième phrase : l'arrêté désigne le taux ou l'indice qui se substitue.
+  étiquette substitut_désigné
+  définition référence_appliquée
+  sous condition
+    taux_ou_indice_disparu_du_fait_de_l_euro = Disparu
+    et arrêté_de_substitution = SubstitutDésigné
+  conséquence égal à RéférenceDésignéeParArrêté
+
+  # Article L113-1, troisième phrase : « Toutefois, les parties […] peuvent déroger, d'un commun
+  # accord » au substitut désigné.
+  exception substitut_désigné
+  définition référence_appliquée
+  sous condition
+    taux_ou_indice_disparu_du_fait_de_l_euro = Disparu
+    et arrêté_de_substitution = SubstitutDésigné
+    et accord_des_parties_sur_une_autre_référence = AccordSurUneAutreRéférence
+  conséquence égal à RéférenceConvenueParLesParties
+
+  # Article L113-1, troisième phrase : accord des parties non renseigné.
+  exception substitut_désigné
+  définition référence_appliquée
+  sous condition
+    taux_ou_indice_disparu_du_fait_de_l_euro = Disparu
+    et arrêté_de_substitution = SubstitutDésigné
+    et accord_des_parties_sur_une_autre_référence = AccordInconnu
+  conséquence égal à DonnéeInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEffetDeLEuroSurIndexation:
+  non_disparu champ d'application EffetDeLEuroSurIndexation
+  disparition_inconnue champ d'application EffetDeLEuroSurIndexation
+  arrêté_inconnu champ d'application EffetDeLEuroSurIndexation
+  sans_arrêté_sans_accord champ d'application EffetDeLEuroSurIndexation
+  sans_arrêté_avec_accord champ d'application EffetDeLEuroSurIndexation
+  sans_arrêté_accord_inconnu champ d'application EffetDeLEuroSurIndexation
+  substitut_sans_accord champ d'application EffetDeLEuroSurIndexation
+  substitut_et_accord champ d'application EffetDeLEuroSurIndexation
+  substitut_accord_inconnu champ d'application EffetDeLEuroSurIndexation
+
+champ d'application TestEffetDeLEuroSurIndexation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; référence non
+  # disparue, arrêté inconnu : la référence d'origine s'applique.
+  définition non_disparu.date_d_application égal à |2005-05-07|
+  définition non_disparu.taux_ou_indice_disparu_du_fait_de_l_euro égal à NonDisparu
+  définition non_disparu.arrêté_de_substitution égal à ArrêtéInconnu
+  définition non_disparu.accord_des_parties_sur_une_autre_référence égal à AccordInconnu
+  assertion non_disparu.référence_appliquée = RéférenceDOrigine
+
+  # Cas d'essai synthétique : disparition non renseignée.
+  définition disparition_inconnue.date_d_application égal à |2005-05-07|
+  définition disparition_inconnue.taux_ou_indice_disparu_du_fait_de_l_euro égal à DisparitionInconnue
+  définition disparition_inconnue.arrêté_de_substitution égal à SubstitutDésigné
+  définition disparition_inconnue.accord_des_parties_sur_une_autre_référence égal à AucunAccord
+  assertion disparition_inconnue.référence_appliquée = DonnéeInconnue
+
+  # Cas d'essai synthétique : référence disparue, arrêté non renseigné.
+  définition arrêté_inconnu.date_d_application égal à |2005-05-07|
+  définition arrêté_inconnu.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition arrêté_inconnu.arrêté_de_substitution égal à ArrêtéInconnu
+  définition arrêté_inconnu.accord_des_parties_sur_une_autre_référence égal à AucunAccord
+  assertion arrêté_inconnu.référence_appliquée = DonnéeInconnue
+
+  # Cas d'essai synthétique : référence disparue, aucun arrêté, aucun accord ; à qualifier.
+  définition sans_arrêté_sans_accord.date_d_application égal à |2005-05-07|
+  définition sans_arrêté_sans_accord.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition sans_arrêté_sans_accord.arrêté_de_substitution égal à AucunArrêté
+  définition sans_arrêté_sans_accord.accord_des_parties_sur_une_autre_référence égal à AucunAccord
+  assertion sans_arrêté_sans_accord.référence_appliquée = ÀQualifier
+
+  # Cas d'essai synthétique : référence disparue, aucun arrêté, accord des parties ; l'accord n'est
+  # pas lu, à qualifier.
+  définition sans_arrêté_avec_accord.date_d_application égal à |2005-05-07|
+  définition sans_arrêté_avec_accord.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition sans_arrêté_avec_accord.arrêté_de_substitution égal à AucunArrêté
+  définition sans_arrêté_avec_accord.accord_des_parties_sur_une_autre_référence égal à
+    AccordSurUneAutreRéférence
+  assertion sans_arrêté_avec_accord.référence_appliquée = ÀQualifier
+
+  # Cas d'essai synthétique : référence disparue, aucun arrêté, accord inconnu ; à qualifier.
+  définition sans_arrêté_accord_inconnu.date_d_application égal à |2005-05-07|
+  définition sans_arrêté_accord_inconnu.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition sans_arrêté_accord_inconnu.arrêté_de_substitution égal à AucunArrêté
+  définition sans_arrêté_accord_inconnu.accord_des_parties_sur_une_autre_référence égal à AccordInconnu
+  assertion sans_arrêté_accord_inconnu.référence_appliquée = ÀQualifier
+
+  # Cas d'essai synthétique : substitut désigné, aucun accord ; la référence de l'arrêté s'applique.
+  définition substitut_sans_accord.date_d_application égal à |2005-05-07|
+  définition substitut_sans_accord.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition substitut_sans_accord.arrêté_de_substitution égal à SubstitutDésigné
+  définition substitut_sans_accord.accord_des_parties_sur_une_autre_référence égal à AucunAccord
+  assertion substitut_sans_accord.référence_appliquée = RéférenceDésignéeParArrêté
+
+  # Cas d'essai synthétique : substitut désigné et accord des parties ; la dérogation l'emporte.
+  définition substitut_et_accord.date_d_application égal à |2005-05-07|
+  définition substitut_et_accord.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition substitut_et_accord.arrêté_de_substitution égal à SubstitutDésigné
+  définition substitut_et_accord.accord_des_parties_sur_une_autre_référence égal à
+    AccordSurUneAutreRéférence
+  assertion substitut_et_accord.référence_appliquée = RéférenceConvenueParLesParties
+
+  # Cas d'essai synthétique : substitut désigné, accord non renseigné.
+  définition substitut_accord_inconnu.date_d_application égal à |2005-05-07|
+  définition substitut_accord_inconnu.taux_ou_indice_disparu_du_fait_de_l_euro égal à Disparu
+  définition substitut_accord_inconnu.arrêté_de_substitution égal à SubstitutDésigné
+  définition substitut_accord_inconnu.accord_des_parties_sur_une_autre_référence égal à AccordInconnu
+  assertion substitut_accord_inconnu.référence_appliquée = DonnéeInconnue
+```

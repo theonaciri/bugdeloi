@@ -1,0 +1,212 @@
+#### Article L131-6|LEGIARTI000006644420
+
+Le chèque peut être stipulé payable : - à une personne dénommée, avec ou sans clause expresse " à ordre " ; - à une personne dénommée, avec la clause " non à ordre " ou une clause équivalente ; - au porteur. Le chèque au profit d'une personne dénommée, avec la mention " ou au porteur " ou un terme équivalent, vaut comme chèque au porteur. Le chèque sans indication du bénéficiaire vaut comme chèque au porteur.
+
+Interface `BénéficiaireDuChèqueL131_6@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant décrit le bénéficiaire, la clause portée et la mention « ou au porteur » ; l'équivalence d'une clause ou d'un terme est une appréciation qu'il fournit. La sortie donne le régime du chèque : à ordre, non à ordre ou au porteur ; pour une personne dénommée avec une clause équivalente, sans mention « ou au porteur », le régime suit l'appréciation de l'effet de cette clause et reste à qualifier sans elle.
+
+```catala
+déclaration énumération BénéficiaireL131_6:
+  -- BénéficiairePersonneDénommée
+  -- BénéficiaireAuPorteur
+  -- BénéficiaireNonIndiqué
+
+déclaration énumération ClauseL131_6:
+  -- ClauseÀOrdre
+  -- ClauseNonÀOrdre
+  -- AucuneClause
+  -- ClauseÉquivalente
+
+déclaration énumération MentionOuAuPorteurL131_6:
+  -- MentionOuAuPorteur
+  -- MentionÉquivalenteÀOuAuPorteur
+  -- AucuneMentionOuAuPorteur
+
+déclaration énumération EffetClauseÉquivalenteL131_6:
+  -- EffetÀOrdre
+  -- EffetNonÀOrdre
+  -- EffetAuPorteur
+
+déclaration énumération RégimeDuChèqueL131_6:
+  -- RégimeÀOrdre
+  -- RégimeNonÀOrdre
+  -- RégimeAuPorteur
+  -- RégimeÀQualifier
+
+déclaration champ d'application BénéficiaireDuChèqueL131_6:
+  entrée date_d_application contenu date
+  entrée bénéficiaire contenu BénéficiaireL131_6
+  entrée clause_portée contenu ClauseL131_6
+  entrée mention_ou_au_porteur contenu MentionOuAuPorteurL131_6
+  entrée appréciation_effet_de_la_clause_équivalente contenu optionnel de EffetClauseÉquivalenteL131_6
+  résultat régime_du_chèque contenu RégimeDuChèqueL131_6
+
+champ d'application BénéficiaireDuChèqueL131_6:
+  # LEGIARTI000006644420, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-6, premier tiret : « à une personne dénommée, avec ou sans clause expresse " à
+  # ordre " ».
+  étiquette régime_par_la_clause
+  définition régime_du_chèque
+  sous condition
+    bénéficiaire = BénéficiairePersonneDénommée
+    et (clause_portée = ClauseÀOrdre ou clause_portée = AucuneClause)
+  conséquence égal à RégimeÀOrdre
+
+  # Article L131-6, deuxième tiret : « à une personne dénommée, avec la clause " non à ordre " ».
+  étiquette régime_par_la_clause
+  définition régime_du_chèque
+  sous condition
+    bénéficiaire = BénéficiairePersonneDénommée et clause_portée = ClauseNonÀOrdre
+  conséquence égal à RégimeNonÀOrdre
+
+  # Article L131-6, deuxième tiret : « ou une clause équivalente » ; son effet est une appréciation
+  # reçue, et le régime reste à qualifier sans elle.
+  étiquette régime_par_la_clause
+  définition régime_du_chèque
+  sous condition
+    bénéficiaire = BénéficiairePersonneDénommée et clause_portée = ClauseÉquivalente
+  conséquence égal à
+    selon appréciation_effet_de_la_clause_équivalente sous forme
+    -- Présent contenu effet :
+      (selon effet sous forme
+       -- EffetÀOrdre : RégimeÀOrdre
+       -- EffetNonÀOrdre : RégimeNonÀOrdre
+       -- EffetAuPorteur : RégimeAuPorteur)
+    -- Absent : RégimeÀQualifier
+
+  # Article L131-6, deuxième phrase : le chèque au profit d'une personne dénommée « avec la mention " ou
+  # au porteur " ou un terme équivalent, vaut comme chèque au porteur », quelle que soit la clause.
+  exception régime_par_la_clause
+  définition régime_du_chèque
+  sous condition
+    bénéficiaire = BénéficiairePersonneDénommée
+    et (mention_ou_au_porteur = MentionOuAuPorteur
+        ou mention_ou_au_porteur = MentionÉquivalenteÀOuAuPorteur)
+  conséquence égal à RégimeAuPorteur
+
+  # Article L131-6, troisième tiret : « au porteur ».
+  définition régime_du_chèque sous condition bénéficiaire = BénéficiaireAuPorteur
+  conséquence égal à RégimeAuPorteur
+
+  # Article L131-6, troisième phrase : « Le chèque sans indication du bénéficiaire vaut comme chèque au
+  # porteur. »
+  définition régime_du_chèque sous condition bénéficiaire = BénéficiaireNonIndiqué
+  conséquence égal à RégimeAuPorteur
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBénéficiaireDuChèqueL131_6:
+  dénommée_sans_clause champ d'application BénéficiaireDuChèqueL131_6
+  dénommée_à_ordre champ d'application BénéficiaireDuChèqueL131_6
+  dénommée_non_à_ordre champ d'application BénéficiaireDuChèqueL131_6
+  clause_équivalente_à_qualifier champ d'application BénéficiaireDuChèqueL131_6
+  clause_équivalente_à_ordre champ d'application BénéficiaireDuChèqueL131_6
+  clause_équivalente_non_à_ordre champ d'application BénéficiaireDuChèqueL131_6
+  clause_équivalente_au_porteur champ d'application BénéficiaireDuChèqueL131_6
+  mention_ou_au_porteur champ d'application BénéficiaireDuChèqueL131_6
+  terme_équivalent_ou_au_porteur champ d'application BénéficiaireDuChèqueL131_6
+  mention_et_clause_à_ordre champ d'application BénéficiaireDuChèqueL131_6
+  au_porteur champ d'application BénéficiaireDuChèqueL131_6
+  bénéficiaire_non_indiqué champ d'application BénéficiaireDuChèqueL131_6
+
+champ d'application TestBénéficiaireDuChèqueL131_6:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne dénommée, sans clause.
+  définition dénommée_sans_clause.date_d_application égal à |2005-12-31|
+  définition dénommée_sans_clause.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition dénommée_sans_clause.clause_portée égal à AucuneClause
+  définition dénommée_sans_clause.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition dénommée_sans_clause.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion dénommée_sans_clause.régime_du_chèque = RégimeÀOrdre
+
+  # Cas d'essai synthétique : personne dénommée, clause à ordre.
+  définition dénommée_à_ordre.date_d_application égal à |2005-12-31|
+  définition dénommée_à_ordre.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition dénommée_à_ordre.clause_portée égal à ClauseÀOrdre
+  définition dénommée_à_ordre.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition dénommée_à_ordre.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion dénommée_à_ordre.régime_du_chèque = RégimeÀOrdre
+
+  # Cas d'essai synthétique : personne dénommée, clause non à ordre.
+  définition dénommée_non_à_ordre.date_d_application égal à |2005-12-31|
+  définition dénommée_non_à_ordre.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition dénommée_non_à_ordre.clause_portée égal à ClauseNonÀOrdre
+  définition dénommée_non_à_ordre.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition dénommée_non_à_ordre.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion dénommée_non_à_ordre.régime_du_chèque = RégimeNonÀOrdre
+
+  # Cas d'essai synthétique : personne dénommée, clause équivalente sans appréciation.
+  définition clause_équivalente_à_qualifier.date_d_application égal à |2005-12-31|
+  définition clause_équivalente_à_qualifier.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition clause_équivalente_à_qualifier.clause_portée égal à ClauseÉquivalente
+  définition clause_équivalente_à_qualifier.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition clause_équivalente_à_qualifier.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion clause_équivalente_à_qualifier.régime_du_chèque = RégimeÀQualifier
+
+  # Cas d'essai synthétique : même cas, effet apprécié à ordre.
+  définition clause_équivalente_à_ordre.date_d_application égal à |2005-12-31|
+  définition clause_équivalente_à_ordre.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition clause_équivalente_à_ordre.clause_portée égal à ClauseÉquivalente
+  définition clause_équivalente_à_ordre.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition clause_équivalente_à_ordre.appréciation_effet_de_la_clause_équivalente égal à Présent contenu EffetÀOrdre
+  assertion clause_équivalente_à_ordre.régime_du_chèque = RégimeÀOrdre
+
+  # Cas d'essai synthétique : même cas, effet apprécié non à ordre.
+  définition clause_équivalente_non_à_ordre.date_d_application égal à |2005-12-31|
+  définition clause_équivalente_non_à_ordre.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition clause_équivalente_non_à_ordre.clause_portée égal à ClauseÉquivalente
+  définition clause_équivalente_non_à_ordre.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition clause_équivalente_non_à_ordre.appréciation_effet_de_la_clause_équivalente égal à Présent contenu EffetNonÀOrdre
+  assertion clause_équivalente_non_à_ordre.régime_du_chèque = RégimeNonÀOrdre
+
+  # Cas d'essai synthétique : même cas, effet apprécié au porteur.
+  définition clause_équivalente_au_porteur.date_d_application égal à |2005-12-31|
+  définition clause_équivalente_au_porteur.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition clause_équivalente_au_porteur.clause_portée égal à ClauseÉquivalente
+  définition clause_équivalente_au_porteur.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition clause_équivalente_au_porteur.appréciation_effet_de_la_clause_équivalente égal à Présent contenu EffetAuPorteur
+  assertion clause_équivalente_au_porteur.régime_du_chèque = RégimeAuPorteur
+
+  # Cas d'essai synthétique : personne dénommée, clause non à ordre et mention « ou au porteur ».
+  définition mention_ou_au_porteur.date_d_application égal à |2005-12-31|
+  définition mention_ou_au_porteur.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition mention_ou_au_porteur.clause_portée égal à ClauseNonÀOrdre
+  définition mention_ou_au_porteur.mention_ou_au_porteur égal à MentionOuAuPorteur
+  définition mention_ou_au_porteur.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion mention_ou_au_porteur.régime_du_chèque = RégimeAuPorteur
+
+  # Cas d'essai synthétique : personne dénommée, clause équivalente sans appréciation et terme équivalent à « ou au porteur ».
+  définition terme_équivalent_ou_au_porteur.date_d_application égal à |2005-12-31|
+  définition terme_équivalent_ou_au_porteur.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition terme_équivalent_ou_au_porteur.clause_portée égal à ClauseÉquivalente
+  définition terme_équivalent_ou_au_porteur.mention_ou_au_porteur égal à MentionÉquivalenteÀOuAuPorteur
+  définition terme_équivalent_ou_au_porteur.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion terme_équivalent_ou_au_porteur.régime_du_chèque = RégimeAuPorteur
+
+  # Cas d'essai synthétique : personne dénommée, clause à ordre et mention « ou au porteur ».
+  définition mention_et_clause_à_ordre.date_d_application égal à |2005-12-31|
+  définition mention_et_clause_à_ordre.bénéficiaire égal à BénéficiairePersonneDénommée
+  définition mention_et_clause_à_ordre.clause_portée égal à ClauseÀOrdre
+  définition mention_et_clause_à_ordre.mention_ou_au_porteur égal à MentionOuAuPorteur
+  définition mention_et_clause_à_ordre.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion mention_et_clause_à_ordre.régime_du_chèque = RégimeAuPorteur
+
+  # Cas d'essai synthétique : chèque au porteur portant une clause non à ordre.
+  définition au_porteur.date_d_application égal à |2005-12-31|
+  définition au_porteur.bénéficiaire égal à BénéficiaireAuPorteur
+  définition au_porteur.clause_portée égal à ClauseNonÀOrdre
+  définition au_porteur.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition au_porteur.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion au_porteur.régime_du_chèque = RégimeAuPorteur
+
+  # Cas d'essai synthétique : bénéficiaire non indiqué, clause à ordre.
+  définition bénéficiaire_non_indiqué.date_d_application égal à |2005-12-31|
+  définition bénéficiaire_non_indiqué.bénéficiaire égal à BénéficiaireNonIndiqué
+  définition bénéficiaire_non_indiqué.clause_portée égal à ClauseÀOrdre
+  définition bénéficiaire_non_indiqué.mention_ou_au_porteur égal à AucuneMentionOuAuPorteur
+  définition bénéficiaire_non_indiqué.appréciation_effet_de_la_clause_équivalente égal à Absent
+  assertion bénéficiaire_non_indiqué.régime_du_chèque = RégimeAuPorteur
+```
