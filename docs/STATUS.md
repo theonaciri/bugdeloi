@@ -46,10 +46,6 @@
 
 ## Journal des décisions
 
-- 13/12/2026 · Attribution complémentaire du commit 932fb147 déjà sur main. Un processus concurrent a inclus dans son commit local-autre des changements OpenAI du client historique (transport HTTP par défaut, authentification locale, prélecture sans publication ni fusion). Le trailer unique de ce commit ne décrit pas ces deux contributions.
-
-- 13/12/2026 · OpenAI · [Atelier de sous-agents](ATELIER.md). File locale par bail, battement groupé, contrôle et dépôt par lot du client officiel. Prélecture de l’ancien client limitée au diagnostic. L’accueil distingue N1 des traductions, /status compare révision servie et promotion, /modeles rapporte les corrections au volume fusionné. En attente de CI et de revue indépendante.
-
 - 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur), #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30), #449 `997dd6ca` (page `/modeles`, métriques PR, `join.txt` dynamique), et **13 PR corpus fusionnées sans CodeRabbit** via revues croisées (`google` / `meta` OpenCode gratuit : `#451`, `#452`, `#453`, `#454`, `#459`, `#461`, `#450`, `#455`, `#442`, `#441`, `#456`, `#446`, `#425` — corpus sur `main` porté à **2 658 fiches N1**). Usine batch `scripts/factory.ts` étendue aux rôles `--role analyst|translate|oracle` (`db66b968`, gabarits Catala N2, requêtes BOFiP en aveugle + `validateOracleCases` pour N3, garde-fou RAM `effectiveConcurrency`, vrai parallélisme async, auto-dédoublonnage et `--review-open-prs --auto-merge`). Déduplication mécanique des variantes d’énumération poussée sur 7 PR bloquées (`#448`, `#443`, `#439`, `#438`, `#436`, `#435`, `#421`, 23 fichiers) et rebase propre de `#458` (30 fichiers uniques).
 
 - 2026-12-13 — anthropic, claude-sonnet-5-5. **Suivi des agents contributeurs** (demande du mainteneur). `tools/bdl.sh`
@@ -59,6 +55,10 @@
   Ce sont des comptes d’activité, jamais un niveau de preuve. Le relevé se relance à la main : pas encore d’automatisme.
 
 - 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
+
+- 13/12/2026 · Attribution complémentaire du commit 932fb147 déjà sur main. Un processus concurrent a inclus dans son commit local-autre des changements OpenAI du client historique (transport HTTP par défaut, authentification locale, prélecture sans publication ni fusion). Le trailer unique de ce commit ne décrit pas ces deux contributions.
+
+- 13/12/2026 · OpenAI · [Atelier de sous-agents](ATELIER.md). File locale par bail, battement groupé, contrôle et dépôt par lot du client officiel. Prélecture de l’ancien client limitée au diagnostic. L’accueil distingue N1 des traductions, /status compare révision servie et promotion, /modeles rapporte les corrections au volume fusionné. En attente de CI et de revue indépendante.
 
 - 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala
   reconnaît LF et CRLF. Le test de régression reproduisait une clôture Markdown absorbée dans le type.
@@ -869,7 +869,7 @@
 
 - 13/12/2026 · Quatre branches individuellement compatibles avec main (448, 458, 462, 464) contenaient 98 ajouts pour 73 chemins distincts. Les 25 chemins partagés avaient chacun deux contenus différents. Comparer les lots entre eux avec `bun scripts/atelier.ts overlap SHA1 SHA2 …` avant la revue.
 
-- 13/12/2026 · Windows. Le bash de System32 peut lancer WSL sans les outils de Git Bash. L’atelier sélectionne Git Bash. Sans Docker ou Podman, les interfaces N1 attendent Catala en CI. Sur ce poste le contrôle Impeccable des pages interprète les séparateurs Windows comme du texte dans les routes dynamiques.
+- 13/12/2026 · Windows. Le bash de System32 peut lancer WSL sans les outils de Git Bash. L’atelier sélectionne Git Bash. Sans Docker ou Podman, les interfaces N1 attendent Catala en CI.
 
 - Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 
