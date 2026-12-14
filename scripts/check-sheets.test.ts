@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
-import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
+import { changedSheets, explicitSheetStatus, fetchRecord, fetchRecords, sheetErrors } from './check-sheets.ts'
 import { boundsVersion, sheetHints } from './corpus-sheet.ts'
 import { signatures, template, trialErrors } from './sheet-try.ts'
 
@@ -571,4 +571,87 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
       expect.stringContaining('UTF-8 corrompus'),
     ])
   })
+})
+
+describe('projection LEGI par lot', () => {
+  const id = 'LEGIARTI000000000001'
+  test('déduplique, découpe à 100 et respecte Retry-After', async () => {
+    const ids = Array.from({ length: 101 }, (_, i) => `LEGIARTI${String(i + 1).padStart(12, '0')}`)
+    const sizes: number[] = []
+    const pauses: number[] = []
+    const request = (async (url: string) => {
+      const batch = new URL(url).searchParams.get('ids')?.split(',') ?? []
+      sizes.push(batch.length)
+      if (sizes.length === 1) return new Response(null, { status: 429, headers: { 'retry-after': '38' } })
+      return Response.json(
+        Object.fromEntries(batch.map((key) => [key, key === id ? { ...record, id } : null])),
+      )
+    }) as unknown as typeof fetch
+    const result = await fetchRecords('https://site.example', [id, ...ids], request, async (ms) =>
+      pauses.push(ms),
+    )
+    expect(sizes).toEqual([100, 100, 1])
+    expect(pauses).toEqual([38000])
+    expect(result.size).toBe(101)
+    expect(result.get(id)).toEqual({ ...record, id })
+    expect(result.get(ids[100] as string)).toBeNull()
+  })
+  test('une réponse tronquée reste une panne', async () => {
+    const request = (async () => Response.json({})) as unknown as typeof fetch
+    await expect(fetchRecords('https://site.example', [id], request, async () => {})).rejects.toThrow(
+      'incomplète',
+    )
+  })
+  test('instance sans route de lot', async () => {
+    const replies = [
+      new Response(null, { status: 404 }),
+      Response.json({ result: { content: [{ text: JSON.stringify(record) }] } }),
+    ]
+    const request = (async () => replies.shift()) as unknown as typeof fetch
+    expect((await fetchRecords('https://site.example', [id], request)).get(id)).toEqual(record)
+  })
+})
+
+test('--files refuse les chemins illisibles avant de consulter LEGI pour les autres fiches', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-files-'))
+  const id = 'LEGIARTI000000000001'
+  const readable = join(dir, `${id}.md`)
+  const missing = join(dir, 'LEGIARTI000000000002.md')
+  const folder = join(dir, 'LEGIARTI000000000003.md')
+  const requests: string[] = []
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(request) {
+      const ids = new URL(request.url).searchParams.get('ids') ?? ''
+      requests.push(ids)
+      return Response.json(Object.fromEntries(ids.split(',').map((key) => [key, null])))
+    },
+  })
+  try {
+    mkdirSync(folder)
+    writeFileSync(readable, sheet())
+    for (const files of [
+      [missing, folder],
+      [missing, readable, folder],
+    ]) {
+      const proc = Bun.spawn(
+        [process.execPath, join(import.meta.dir, 'check-sheets.ts'), '--files', ...files],
+        {
+          cwd: dir,
+          env: { ...process.env, BDL_ORIGIN: server.url.origin },
+          stderr: 'pipe',
+        },
+      )
+      const stderr = await new Response(proc.stderr).text()
+      expect(await proc.exited).toBe(1)
+      expect(stderr).toContain(`${missing} : fiche illisible`)
+      expect(stderr).toContain(`${folder} : fiche illisible (pas un fichier ordinaire)`)
+      if (files.includes(readable)) expect(stderr).toContain(`${readable} : article inconnu`)
+      expect(requests).toEqual(files.includes(readable) ? [id] : [])
+    }
+  } finally {
+    server.stop(true)
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

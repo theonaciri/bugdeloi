@@ -160,7 +160,10 @@ Empreinte normalisée SHA-256 \`${'a'.repeat(64)}\`.
   expect(out.join('')).not.toContain(token)
 
   expect(await run('check', id)).toBe(0)
-  expect(scripts).toEqual([['scripts/check-corpus-pr.ts'], ['scripts/check-sheets.ts', '--files', sheet]])
+  expect(scripts).toEqual([
+    ['scripts/check-corpus-pr.ts', '--local-cache'],
+    ['scripts/check-sheets.ts', '--files', sheet],
+  ])
 
   write('hors-sujet.txt', 'jamais déposé\n')
   write('.bdl/retour.md', 'rien à signaler\n')

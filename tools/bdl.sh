@@ -1257,7 +1257,11 @@ check_task() {
     jq -e '(.task.blind_to // []) == []' "$checked_lease" >/dev/null ||
       die "Le contrôle parcourt le corpus et une tâche déclare des fichiers à garder aveugles."
   done
-  bun scripts/check-corpus-pr.ts
+  if (( ${#sheet_paths[@]} )); then
+    bun scripts/check-corpus-pr.ts --local-cache
+  else
+    bun scripts/check-corpus-pr.ts
+  fi
   if (( ${#sheet_paths[@]} )); then
     sheet_dir=$(shared_tmpdir)
     sheet_cmd=(scripts/check-sheets.ts --files "${sheet_paths[@]}" --emit-dir "$sheet_dir")
