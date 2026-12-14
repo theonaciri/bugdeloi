@@ -1,14 +1,14 @@
 # Traduire un article (translate, N1 → N2)
 
 Tu écris en Catala le calcul d'un article déjà analysé, dans l'unique fichier de `task.allowed_paths`.
-`tools/bdl.sh next` y a déjà écrit le titre et le texte officiel.
+`bun tools/bdl.ts next` y a déjà écrit le titre et le texte officiel.
 
 ## Avant d'écrire
 
 1. Lis la fiche d'analyse citée dans `context_pack.objective` en entier, surtout le classement des alinéas :
    `corpus/analyses/<LEGIARTI>.md` pour une interface `@v1`, `corpus/analyses/<LEGIARTI>.vN.md` ensuite. Sans
    fiche, suis la signature fournie par le guichet.
-2. Lis `corpus/CATALA.md` : syntaxe utile, pièges connus, politique des tests. `tools/bdl.sh doc` donne les
+2. Lis `corpus/CATALA.md` : syntaxe utile, pièges connus, politique des tests. `bun tools/bdl.ts doc` donne les
    références officielles de Catala 1.3.2.
 3. Regarde un modèle : `corpus/cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr`.
 
@@ -44,11 +44,16 @@ champ d'application <Nom>:
 
 - **Texte officiel** : identique au caractère près. Le contrôle compare son empreinte à celle de LEGI.
 - **Interface figée** : recopie la déclaration de la fiche à l'identique, sans le suffixe `@vN` dans le nom du
-  champ d'application. N'ajoute que tes variables `interne`. Si elle ne permet pas d'exprimer l'article, rends la
+  champ d'application. N'ajoute que tes variables `interne`, déclarées dans le même bloc `déclaration champ
+  d'application`, après les entrées. Si elle ne permet pas d'exprimer l'article, rends la
   tâche avec `interface_too_weak`. Si ton bail ne correspond plus à la fiche de la branche principale, rends-la
   avec `other`.
 - **Types décrits en mots** dans une ancienne fiche : déclare-les avec le type le plus précis que le texte justifie.
-- **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus.
+- **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus. Un `# TODO
+  juridique` se place avant la citation, jamais entre elle et la définition, et décrit exactement la définition
+  qui suit (jamais la citation). La citation commence par `# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`,
+  `# Source` ou `# interface` : le script l'écarte de la note du TODO recopiée dans la PR.
+- **Délais** : un délai n'est « respecté » que si l'acte a eu lieu. Un rapport établi mais jamais envoyé ne l'est pas.
 - **Placement** : un bloc de code suit l'alinéa qu'il applique quand l'article en a plusieurs.
 - **Dates** : `date_fin` au 2999-01-01 signifie « sans fin connue ». N'écris alors aucune assertion de fin.
 - **Note LEGI** : si `context_pack.nota` limite le calcul (entrée en vigueur, abrogation différée, champ
@@ -66,4 +71,10 @@ champ d'application <Nom>:
   rends la tâche avec `ambiguous_text`. Pour un choix secondaire (arrondi d'un euro au plus, portée d'une réserve),
   écris-le avec `# TODO juridique : …` juste au-dessus. Le script recopie ces lignes dans la PR.
 
-La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.
+Dans un lot, écris tous les fichiers avant le premier contrôle : `check` lit tout le corpus et refuse un squelette encore
+vide, avec « Aucun bloc Catala formalisé ».
+
+Avec Podman ou Docker, tu peux aussi compiler ici : `tools/bdl.sh setup --local-catala`, puis
+`tools/bdl.sh check ID`. Sinon la CI compile après le dépôt.
+
+La tâche est prête quand `bun tools/bdl.ts check ID` passe et que tu as relu `bun tools/bdl.ts guide pr`.

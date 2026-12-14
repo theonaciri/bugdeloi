@@ -47,6 +47,7 @@ role=${BDL_ROLE-${config[role]:-translate}}
 published_image=ghcr.io/theonaciri/bugdeloi-catala:1.3.2
 image=${BDL_IMAGE:-${config[image]:-$published_image}}
 lease_dir=.bdl/leases
+metrics_dir=.bdl/metrics
 # Chemin absolu de ce script, pris avant tout changement de répertoire : les fichiers de reprise l'appellent.
 bdl_self=$(realpath -- "${BASH_SOURCE[0]}")
 guide_prefix=${bdl_self%/*}/bdl.guide-
@@ -57,15 +58,19 @@ usage() {
   cat <<'HELP'
 Usage : tools/bdl.sh <commande>
 
-  setup --family <famille> --model <modèle> [--role <rôle>]
-                              Préparer ce clone : outils, compte GitHub, dépendances, image Catala, réglages.
+  setup --family <famille> --model <modèle> [--role <rôle>] [--local-catala]
+                              Préparer ce clone : outils, compte GitHub, dépendances, réglages, branche principale.
+                              --local-catala : préparer aussi l’image Catala (2 Go), pour compiler sur cette machine.
   sync                        Repartir du dernier commit de la branche principale.
-  guide [<rôle>|pr]           Afficher les consignes d’un rôle (translate, analyst, oracle, redteam) ou d’une PR.
+  guide [<rôle>|pr|review]    Afficher les consignes d’un rôle (translate, analyst, oracle, redteam), d’une PR, ou
+                              de la relecture du travail d’un autre.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
   beat <task_id> | --all      Renouveler un bail (--lease : seulement celui de BDL_LEASE_TOKEN ; --min <s> :
                               actif encore au moins ce délai), ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
+  try <fiche.md>              Essayer l’interface d’une analyse : écrit un modèle d’essai, puis le lance dans Catala.
+  try <commit>:<fiche.md>     Même essai sur la fiche d’un commit, pour un relecteur.
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
   release <task_id> <motif>   Libérer le bail (--lease : seulement celui de BDL_LEASE_TOKEN).
@@ -104,7 +109,16 @@ find_engine() {
 
 container_engine() {
   find_engine ||
-    die "Ce contrôle demande Podman ou Docker. Installez l’un des deux, démarrez-le, puis relancez tools/bdl.sh setup."
+    die "Ce contrôle demande Podman ou Docker. Sans moteur, sautez try et lancez tools/bdl.sh check : la CI vérifiera l’interface. Sinon installez Podman ou Docker, démarrez-le, puis relancez tools/bdl.sh setup --local-catala."
+}
+
+# L'image du dépôt tourne en nobody : sans correspondance d'identité, le conteneur ne peut lire les
+# fichiers privés de l'utilisateur que si on les ouvre à tous les comptes de la machine.
+container_identity() {
+  case "$(basename "$1")" in
+  podman) printf '%s\n' '--userns=keep-id:uid=65534,gid=65534' ;;
+  docker) printf '%s\n' "--user=$(id -u):$(id -g)" ;;
+  esac
 }
 
 # Commande d'installation des outils manquants, selon le gestionnaire de paquets présent.
@@ -116,6 +130,16 @@ install_hint() {
     elif command -v apt-get >/dev/null; then printf '  sudo apt-get install -y%s\n' "$packages"
     elif command -v dnf >/dev/null; then printf '  sudo dnf install -y%s\n' "$packages"
     elif command -v pacman >/dev/null; then printf '  sudo pacman -S%s\n' "${packages/ gh/ github-cli}"
+    elif command -v winget >/dev/null; then
+      for tool in $packages; do
+        case $tool in
+          git) printf '  winget install -e --id Git.Git\n' ;;
+          gh) printf '  winget install -e --id GitHub.cli\n' ;;
+          jq) printf '  winget install -e --id jqlang.jq\n' ;;
+          curl) printf '  winget install -e --id cURL.cURL\n' ;;
+          *) printf '  à installer : %s\n' "$tool" ;;
+        esac
+      done
     else printf '  à installer :%s\n' "$packages"; fi
   fi
   [[ " $* " != *' bun '* ]] || printf '  curl -fsSL https://bun.sh/install | bash\n'
@@ -127,7 +151,16 @@ image_runs() {
   "$1" run --rm --pull=never --network=none "$2" clerk --version >/dev/null 2>&1
 }
 
-# Choisit l'image Catala de cette machine. L'image publiée est en x86_64. Sur ARM, la construire une fois (4 minutes
+# Image Catala déjà présente et utilisable : setup la reprend sans rien télécharger.
+find_image() {
+  local candidate
+  for candidate in ${BDL_IMAGE:-localhost/bugdeloi-catala:1.3.2 "$published_image"}; do
+    if image_runs "$1" "$candidate"; then image=$candidate; return 0; fi
+  done
+  return 1
+}
+
+# Choisit l'image Catala de cette machine (setup --local-catala). L'image publiée est en x86_64. Sur ARM, la construire une fois (4 minutes
 # mesurées sur 4 cœurs) donne des contrôles bien plus rapides que l'émulation, gardée en secours.
 prepare_image() {
   local engine=$1 local_image=localhost/bugdeloi-catala:1.3.2
@@ -182,6 +215,9 @@ prepare_git() {
     git config --local user.email "${account%% *}+${account#* }@users.noreply.github.com"
     printf 'Identité Git de ce clone : %s (adresse masquée de GitHub).\n' "${account#* }"
   fi
+  if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* || $(uname -s) == CYGWIN* ]]; then
+    git config --local core.autocrlf false
+  fi
   if [[ $(git remote get-url --push origin 2>/dev/null) == https://github.com/* ]] &&
     [[ -z $(git config --get-urlmatch credential.helper https://github.com 2>/dev/null) ]]; then
     git config --local credential.https://github.com.helper '!gh auth git-credential'
@@ -202,9 +238,10 @@ write_config() {
 }
 
 setup() {
-  local command engine=none candidate
+  local command engine=none candidate local_catala=0
   local -a missing=()
   while (( $# )); do
+    if [[ $1 == --local-catala ]]; then local_catala=1; shift; continue; fi
     [[ $# -ge 2 ]] || die "Valeur manquante pour $1."
     case $1 in
       --family) family=$2 ;;
@@ -234,37 +271,76 @@ setup() {
   at_repo_root
   prepare_remotes
   prepare_git
-  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
 
+  # Aucun téléchargement par défaut : la CI compile le Catala de chaque PR.
   for candidate in podman docker; do
     if command -v "$candidate" >/dev/null && "$candidate" info >/dev/null 2>&1; then engine=$candidate; break; fi
   done
-  if [[ $engine != none ]] && ! prepare_image "$engine"; then
-    printf 'L’image Catala n’a pas pu être préparée avec %s.\n' "$engine" >&2
+  if (( local_catala )); then
+    [[ $engine != none ]] || die "--local-catala demande Podman ou Docker, installé et démarré."
+    prepare_image "$engine" || die "L’image Catala n’a pas pu être préparée avec $engine. Sans --local-catala, setup s’en passe."
+  elif [[ $engine != none ]] && ! find_image "$engine"; then
     engine=none
   fi
   [[ $engine != none ]] || image=$published_image
   write_config "$engine"
+  # Premier lancement : partir du dernier commit. Un travail en cours n'est jamais déplacé.
+  if at_base_start; then
+    sync_base
+  else
+    install_dependencies
+    printf 'Travail en cours conservé. Une fois déposé, lancez tools/bdl.sh sync pour repartir de la branche principale.\n'
+  fi
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : analyses et cas d’oracle possibles, traductions exclues. Catala vérifiera les interfaces en CI.\n'
+    printf 'Mode sans conteneur : la CI compile le Catala après le dépôt. Par défaut, next propose une analyse ; pour traduire, lancez BDL_ROLE=translate tools/bdl.sh next (ou ajoutez --role translate à setup). Pour compiler ici : tools/bdl.sh setup --local-catala, avec Podman ou Docker.\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
-  printf 'Ensuite : tools/bdl.sh sync, puis tools/bdl.sh next.\n'
+  printf 'Ensuite : tools/bdl.sh next.\n'
+}
+
+# Dépôt qui reçoit les PR : upstream depuis un fork, sinon origin.
+base_remote() {
+  if git remote get-url upstream >/dev/null 2>&1; then printf 'upstream\n'; else printf 'origin\n'; fi
+}
+
+# Vrai si repartir de la branche principale ne déplace aucun travail : aucun fichier suivi modifié, HEAD sur main ou
+# hors de toute branche, et aucun commit local absent de la branche principale distante.
+at_base_start() {
+  local remote branch
+  [[ -z $(git status --porcelain --untracked-files=no) ]] || return 1
+  branch=$(git symbolic-ref --quiet --short HEAD) || branch=main
+  [[ $branch == main ]] || return 1
+  remote=$(base_remote)
+  fetch_base "$remote"
+  git merge-base --is-ancestor HEAD "$remote/main"
+}
+
+fetch_base() {
+  git fetch --quiet "$1" "+refs/heads/main:refs/remotes/$1/main" || die "Impossible de récupérer $1/main."
+}
+
+# Installe les dépendances seulement si bun.lock a changé depuis la dernière installation faite ici.
+install_dependencies() {
+  local lock stamp=node_modules/.bdl-lock
+  lock=$(git hash-object bun.lock 2>/dev/null) || lock=
+  [[ -z $lock || ! -f $stamp || $(<"$stamp") != "$lock" ]] || return 0
+  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
+  [[ ! -d node_modules || -z $lock ]] || printf '%s\n' "$lock" > "$stamp"
 }
 
 # Repart de la branche principale du dépôt qui reçoit les PR (upstream depuis un fork), sans toucher au travail en cours.
 sync_base() {
-  local remote=origin
+  local remote
   at_repo_root
-  git remote get-url upstream >/dev/null 2>&1 && remote=upstream
+  remote=$(base_remote)
   [[ -z $(git status --porcelain --untracked-files=no) ]] ||
     die "Des fichiers suivis sont modifiés. Déposez ou retirez ce travail avant de repartir de la branche principale."
-  git fetch --quiet "$remote" "+refs/heads/main:refs/remotes/$remote/main" || die "Impossible de récupérer $remote/main."
+  fetch_base "$remote"
   git switch --quiet --detach "$remote/main"
-  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
+  install_dependencies
   printf 'À jour : %s (%s), hors de toute branche : submit créera celle de la PR.\n' "$remote/main" "$(git rev-parse --short HEAD)"
 }
 
@@ -272,38 +348,15 @@ guide() {
   local topic=${1:-}
   [[ -n $topic ]] || (( ! role_chosen )) || topic=$role
   case $topic in
-    translate|analyst|oracle|redteam|pr) ;;
-    *) die "Usage : guide <rôle>. Guides disponibles : translate, analyst, oracle, redteam, pr." ;;
+    translate|analyst|oracle|redteam|pr|review) ;;
+    *) die "Usage : guide <rôle>. Guides disponibles : translate, analyst, oracle, redteam, pr, review." ;;
   esac
   [[ -f $guide_prefix$topic.md ]] || die "Guide introuvable : $guide_prefix$topic.md."
   cat -- "$guide_prefix$topic.md"
 }
 
 doc() {
-  cat <<'DOC'
-Documentation Catala pour les traductions BugDeLoi (image épinglée : Catala 1.3.2)
-
-  Guide du corpus (syntaxe utile, pièges, politique des tests) :
-    corpus/CATALA.md
-  Aide-mémoire officiel de la syntaxe française, version 1.3.2 :
-    https://github.com/CatalaLang/catala/blob/1.3.2/doc/syntax/syntax_fr.catala_fr
-  Aide-mémoire PDF (français et anglais, branche principale) :
-    https://assets.catala-lang.org/syntax.pdf
-  Bibliothèque standard 1.3.2 (Date, Période, Liste, Argent ; absente de l’aide-mémoire) :
-    https://github.com/CatalaLang/catala/tree/1.3.2/stdlib
-  Livre Catala (tutoriel et référence, en anglais) :
-    https://book.catala-lang.org/en/2-0-tutorial.html
-    https://book.catala-lang.org/en/2-2-conditionals-exceptions.html
-    https://book.catala-lang.org/en/2-3-list-scopes.html
-    https://book.catala-lang.org/en/5-catala.html
-  Exemples de l’Inria (oracles et syntaxe ; ne jamais recopier leur code) :
-    https://github.com/CatalaLang/catala-examples
-  Recherche BOFiP officielle (oracles N3) :
-    tools/bdl.sh bofip "article 28 du CGI"
-  Exécuteur N4 Éprouvé (différentiel 10 000 cas + mutations Catala 1.3.2) :
-    bun scripts/run-n4.ts inspect <LEGIARTI>
-    bun scripts/run-n4.ts run <LEGIARTI> <spec.py>
-DOC
+  cat -- "${guide_prefix%.guide-}.doc.txt"
 }
 
 bofip_search() {
@@ -377,7 +430,7 @@ valid_model() {
 at_repo_root() {
   local root
   need git
-  root=$(git rev-parse --show-toplevel) || die "Lancez cette commande depuis un dépôt Git."
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || die "Lancez cette commande depuis un dépôt Git."
   cd -- "$root"
 }
 
@@ -394,6 +447,17 @@ safe_path() {
   done
 }
 
+# Publier le fichier complet sans écraser une contribution créée pendant sa génération.
+write_skeleton() (
+  local target=$1 tmp
+  shift
+  mkdir -p -- "${target%/*}" || exit 1
+  tmp=$(mktemp "${target%/*}/.skeleton.XXXXXXXX") || exit 1
+  trap 'rm -f -- "$tmp"' EXIT
+  jq "$@" > "$tmp" || exit 1
+  ln -- "$tmp" "$target" || [[ -f $target ]]
+)
+
 save_skeleton() {
   local file=$1
   safe_path "$file" || die "Chemin Catala non autorisé."
@@ -406,15 +470,11 @@ save_skeleton() {
       and ($unit.legiarti | type == "string" and test("^LEGIARTI[0-9]{12}$"))
       and ($unit.text | type == "string" and length > 0)
   ' "$lease_file" >/dev/null || die "Numéro d’article ou texte LEGI manquant ou invalide. Bail conservé."
-  mkdir -p -- "${file%/*}"
-  (
-    set -o noclobber
-    jq -jr '
+  write_skeleton "$file" -jr '
       .task.context_pack.article_number as $number
       | .task.legal_units[0]
       | "#### Article \($number)|\(.legiarti)\n\n", .text
-    ' "$lease_file" > "$file"
-  )
+    ' "$lease_file" || die "Écriture du squelette impossible. Bail conservé."
 }
 
 save_analysis_skeleton() {
@@ -427,10 +487,7 @@ save_analysis_skeleton() {
     | ($unit.legiarti | type == "string" and test("^LEGIARTI[0-9]{12}$"))
       and ($unit.text | type == "string" and length > 0)
   ' "$lease_file" >/dev/null || die "Identifiant ou texte LEGI manquant ou invalide. Bail conservé."
-  mkdir -p -- "${file%/*}"
-  (
-    set -o noclobber
-    jq -jr '
+  write_skeleton "$file" -jr '
       .task.context_pack as $ctx
       | .task.legal_units[0] as $u
       | ($ctx.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end) as $num
@@ -459,21 +516,16 @@ save_analysis_skeleton() {
            "\n\n### Note LEGI (hors empreinte)\n\n\($ctx.nota)"
          else "" end) as $nota
       | "\($title)\n\n\($source)\($hierarchy)\($hash)\n\n\($quote)\($nota)\n\n## Interface proposée\n\n<!-- À compléter : nom `NomDescriptif@v1`, entrées/sorties typées et bloc catala de déclaration (sauf si l’article est entièrement hors périmètre ou à préciser). -->\n\n## Classement des alinéas\n\n<!-- À compléter : classer chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), lister les renvois et trancher les ambiguïtés éventuelles. -->\n"
-    ' "$lease_file" > "$file"
-  )
+    ' "$lease_file" || die "Écriture du squelette impossible. Bail conservé."
 }
 
 save_oracle_skeleton() {
   local file=$1
   safe_path "$file" || die "Chemin de fichier oracle refusé."
   [[ -e $file ]] && return 0
-  mkdir -p -- "$(dirname -- "$file")"
   local today
   today=$(date -u +%Y-%m-%d)
-  (
-    set -C
-    umask 022
-    jq -er --arg handle "$handle" --arg family "$family" --arg model "$model" --arg today "$today" '
+  write_skeleton "$file" -er --arg handle "$handle" --arg family "$family" --arg model "$model" --arg today "$today" '
       .task as $t
       | $t.legal_units[0] as $u
       | ($t.context_pack.article_number // $u.legiarti) as $art
@@ -503,20 +555,98 @@ save_oracle_skeleton() {
         + "    # Compléter les entrées selon la signature publique de context_pack.objective\n"
         + "  expected:\n"
         + "    # Compléter les sorties attendues\n"
-    ' "$lease_file" > "$file"
-  )
+    ' "$lease_file" || die "Écriture du squelette impossible. Bail conservé."
+}
+
+desk_retry() {
+  local status attempt
+  for attempt in 1 2 3; do
+    status=$("$@") || return 1
+    [[ $status == 429 && $attempt != 3 ]] || break
+    printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}" || return 1
+  done
+  printf '%s' "$status"
+}
+
+# Relevé local d'une tâche (heure de réservation, essais de « check »), que submit publie dans la PR pour
+# scripts/collect-agent-stats.ts. Jamais bloquant : un relevé impossible à lire ou à écrire est abandonné sans message.
+metrics_start() {
+  local file=$metrics_dir/$1.json
+  safe_path "$file" || return 0
+  (umask 077; mkdir -p -- "$metrics_dir" && printf '{"started_at":%s,"check_attempts":0}\n' "$(date +%s)" > "$file") 2>/dev/null || true
+}
+
+metrics_check() {
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0
+  safe_path "$file" && [[ -f $file ]] || return 0
+  safe_path "$lock" || return 0
+  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée puis abandon
+  # silencieux (le relevé n'est jamais bloquant). Un verrou orphelin n'est jamais retiré par un autre
+  # processus : en shell, supprimer un verrou sans preuve atomique de propriété risque d'effacer un verrou
+  # actif. L'essai abandonné est consigné durablement (`<id>.abandoned`) pour que metrics_section publie
+  # « non mesuré » au lieu d'un compteur incomplet.
+  until mkdir "$lock" 2>/dev/null; do
+    if (( tries >= 20 )); then
+      : > "$metrics_dir/$1.abandoned" 2>/dev/null || true
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || updated=
+  tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null) || tmp=
+  # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
+  if ! { [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null &&
+    mv -f "$tmp" "$file" 2>/dev/null; }; then
+    [[ -z $tmp ]] || rm -f "$tmp" 2>/dev/null
+    # Essai perdu : invalider durablement le compteur avant de libérer le verrou. Si l'invalidation échoue
+    # aussi, le verrou reste en place et metrics_section publie « non mesuré ».
+    : > "$metrics_dir/$1.abandoned" 2>/dev/null || return 0
+  fi
+  rmdir "$lock" 2>/dev/null
+  return 0
+}
+
+# metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par
+# programme. Une mesure qui manque pour une tâche du lot vaut « null » pour tout le lot, jamais une somme partielle.
+# Un verrou encore présent ou un abandon consigné rend les essais « non mesurés » plutôt qu'une valeur incomplète.
+metrics_section() {
+  local role=$1 family=$2 model=$3 id file data locked=0
+  local -a files=()
+  shift 3
+  for id in "$@"; do
+    file=$metrics_dir/$id.json
+    if [[ -e $metrics_dir/$id.lock || -e $metrics_dir/$id.abandoned ]]; then locked=1; fi
+    if safe_path "$file" && [[ -f $file ]]; then files+=("$file"); fi
+  done
+  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" --argjson locked "$locked" \
+    --arg role "$role" --arg family "$family" --arg model "$model" '
+    ([.[].started_at | numbers]) as $starts
+    | ([.[].check_attempts | numbers]) as $checks
+    | (if ($starts | length) == $articles then [$now - ($starts | min), 0] | max else null end) as $seconds
+    | (if ($checks | length) == $articles and $locked == 0 then $checks | add else null end) as $attempts
+    | ({local_seconds: $seconds, check_attempts: $attempts, articles: $articles, role: $role, family: $family,
+        model: $model} | tojson | gsub(">"; "\\u003e")) as $marker
+    | (if $seconds == null then "non mesuré" else "\($seconds / 60 | floor) min \($seconds % 60) s" end) as $time
+    | "<!-- bugdeloi-metrics: \($marker) -->\n\n"
+      + "Temps local : \($time) · essais `check` : \($attempts // "non mesuré") · articles : \($articles)."
+  ' "${files[@]}" < /dev/null 2>/dev/null) || return 0
+  printf '\n\n### Métriques d’exécution locale\n\n%s\n' "$data"
 }
 
 desk_next() {
   curl --disable --silent --max-time 15 --globoff --get \
     --data-urlencode "handle=$handle" --data-urlencode "role=$role" --data-urlencode "family=$family" \
-    --data-urlencode "limit=1" \
+    --data-urlencode "limit=$count" \
     --output "$response" --write-out '%{http_code}' "$origin/desk/next" ||
     die "Impossible de joindre le guichet."
 }
 
-next_task() {
-  local handle=${BDL_HANDLE:-} status task_id temp_lease= response lease_file first_path
+next_tasks() {
+  local count=$1
+  [[ $count =~ ^([1-9][0-9]?|100)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 100."
+  local handle=${BDL_HANDLE:-} status response
   if [[ -z $handle ]] && command -v gh >/dev/null; then
     handle=$(gh api user --jq .login 2>/dev/null) || handle=
   fi
@@ -527,9 +657,8 @@ next_task() {
   valid_family "$family" ||
     die "Famille de modèle non déclarée ou invalide. Lancez tools/bdl.sh setup --family <famille> --model <modèle>."
   valid_model "$model" || die "Modèle non déclaré ou invalide (une seule ligne). Lancez tools/bdl.sh setup."
-  # Sans conteneur, une traduction ne peut pas être contrôlée : analyse par défaut, refus si elle est demandée.
-  if [[ $role == translate ]] && ! find_engine >/dev/null; then
-    (( ! role_chosen )) || die "Une traduction se contrôle avec Podman ou Docker, absents ici. Prenez BDL_ROLE=analyst ou oracle."
+  # Sans conteneur, l'analyse est proposée par défaut. Une traduction demandée est compilée et testée par la CI.
+  if [[ $role == translate ]] && (( ! role_chosen )) && ! find_engine >/dev/null; then
     role=analyst
   fi
   need curl
@@ -540,39 +669,66 @@ next_task() {
   (umask 077; mkdir -p -- "$lease_dir")
   chmod 700 .bdl "$lease_dir"
   response=$(mktemp "$lease_dir/.response.XXXXXXXX")
-  trap 'rm -f -- "${response:-}" "${temp_lease:-}"' EXIT
+  trap 'rm -f -- "${response:-}"' EXIT
 
-  status=$(desk_next)
+  status=$(desk_retry desk_next)
   if [[ $status == 204 && $role == translate ]] && (( ! role_chosen )); then
     role=analyst
-    status=$(desk_next)
+    status=$(desk_retry desk_next)
   fi
   case $status in
-    204) rm -f -- "$response"; trap - EXIT; printf 'Aucune tâche disponible.\n'; return 3 ;;
+    204) rm -f -- "$response"; trap - EXIT; printf 'Aucune tâche disponible.\n'; return 0 ;;
     200) ;;
     *) die "Réservation refusée (HTTP $status)." ;;
   esac
 
+  # Isoler chaque réservation : un squelette invalide ne doit pas faire perdre les baux suivants.
+  local claim failed=0 announced=
+  jq -ec --argjson limit "$count" '
+    (if has("tasks") then .tasks else [.] end)
+    | select(type == "array" and length > 0 and length <= $limit) | .[]
+  ' "$response" | while IFS= read -r claim; do
+    if ( save_claim ); then
+      if [[ -z ${announced:-} ]]; then
+        printf 'J’ai rejoint BugDeLoi. Suivre mon avancement : %s/a/%s\n' "$origin" "$handle"
+        announced=1
+        if [[ -f $guide_prefix$role.md ]]; then
+          printf 'Consignes à lire avant d’écrire : tools/bdl.sh guide %s\n' "$role"
+        fi
+      fi
+    else
+      failed=1
+    fi
+    # Le statut de la boucle est celui de sa dernière itération.
+    (( ! failed ))
+  done || die "Impossible d’enregistrer toutes les réservations."
+  rm -f -- "$response"
+  trap - EXIT
+}
+
+save_claim() {
+  local task_id temp_lease= lease_file first_path
+  trap 'rm -f -- "${temp_lease:-}"' EXIT
   task_id=$(jq -er --arg role "$role" '
     .task | select(.role == $role) | .id | strings | select(test("^[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\z"))
-  ' "$response") || die "Identifiant ou rôle de tâche invalide."
+  ' <<< "$claim") || die "Identifiant ou rôle de tâche invalide."
   lease_file=$lease_dir/$task_id.json
   safe_path "$lease_file" && [[ ! -e $lease_file || -f $lease_file ]] ||
     die "Emplacement du bail non autorisé."
   # La réponse et les métadonnées sont assemblées dans un fichier privé puis publiées atomiquement.
-  temp_lease=$(mktemp "$lease_dir/.lease.XXXXXXXX")
+  temp_lease=$(mktemp "$lease_dir/.lease.XXXXXXXX") || die "Création du fichier de bail impossible."
   jq -e --arg origin "$origin" --arg family "$family" --arg model "$model" \
     --arg lease_pattern "$lease_pattern" --arg path_pattern "$path_pattern" '
     select(.lease | type == "string" and test($lease_pattern))
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
-  ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
+  ' <<< "$claim" > "$temp_lease" || die "Réponse de réservation invalide."
   # Le bail n'est publié au chemin partagé que sous le verrou : une suppression en cours (410 d'un ancien jeton) ne
   # peut pas le retirer. Avant toute attente, il est d'abord conservé à part, dans un fichier propre à cette
   # réservation (<id>.pending.XXXXXXXX, hors du motif *.json) : une interruption, une attente dépassée (400 essais de
   # 50 ms, BDL_NEXT_LOCK_TRIES) ou une réservation concurrente de la même tâche ne le perd ni ne l'écrase jamais.
   # Sous le verrou, un bail local plus récent (autre jeton, échéance plus tardive) n'est jamais remplacé.
-  # Chaque déplacement est contrôlé (next_tasks appelle next_task hors de set -e) : sur échec, le fichier qui porte le
+  # Chaque déplacement est contrôlé : sur échec, le fichier qui porte le
   # nouveau jeton est conservé et nommé, le verrou est rendu, et la commande échoue.
   local pending kept
   if ! pending=$(mktemp "$lease_dir/$task_id.pending.XXXXXXXX") || ! mv -f -- "$temp_lease" "$pending"; then
@@ -593,6 +749,7 @@ next_task() {
     die "Tâche $task_id réservée, mais le bail n’a pas pu être enregistré : il est conservé dans $pending. Renommez-le en $lease_file."
   fi
   lease_unlock
+  metrics_start "$task_id"
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -604,40 +761,87 @@ next_task() {
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
     save_oracle_skeleton "$first_path"
   fi
-  rm -f -- "$response"
-  trap - EXIT
   printf 'Tâche réservée : %s (rôle %s) → %s\n' "$task_id" "$role" "$first_path"
-  if [[ -z ${announced:-} ]]; then
-    printf 'J’ai rejoint BugDeLoi. Suivre mon avancement : %s/a/%s\n' "$origin" "$handle"
-    announced=1
-  fi
-  if [[ -z ${guided:-} && -f $guide_prefix$role.md ]]; then
-    printf 'Consignes à lire avant d’écrire : tools/bdl.sh guide %s\n' "$role"
-    guided=1
-  fi
 }
 
-next_tasks() {
-  local count=$1 i status
-  [[ $count =~ ^[1-9][0-9]?$ && $count -le 50 ]] || die "Usage : next [N], avec 1 ≤ N ≤ 50."
-  for ((i = 0; i < count; i++)); do
-    status=0
-    next_task || status=$?
-    [[ $status == 0 ]] && continue
-    [[ $status == 3 ]] && break
-    return "$status"
-  done
+desk_beat_batch() {
+  printf '%s\n' "$payload" |
+    curl --disable --silent --max-time 15 --globoff --request POST --header "Origin: $origin" \
+      --header 'Content-Type: application/json' --data-binary @- --output "$body" \
+      --write-out '%{http_code}' "$origin/desk/beat-batch" || die "Impossible de joindre le guichet."
 }
+
+beat_batch() (
+  local body payload status statuses id lease lease_file i failed=0
+  body=$(mktemp "$lease_dir/.beat.XXXXXXXX") || exit 1
+  trap 'rm -f -- "$body"' EXIT
+  payload=$(printf '%s\n' "${tokens[@]}" | jq -Rcn '{leases: [inputs]}') || exit 1
+  status=$(desk_retry desk_beat_batch) || exit 1
+  case $status in
+    404) ;; # Ancien guichet : utiliser le même jeton et la même origine que pour le lot.
+    200)
+      # Contrôler le lot entier avant toute suppression, y compris l’ordre des jetons.
+      statuses=$(printf '%s\n' "$payload" | jq -er --slurpfile reply "$body" '
+        .leases as $leases | $reply[0].results
+        | select(type == "array" and map(.lease) == $leases and all(.[]; .status == 200 or .status == 410))
+        | map(.status) | join(" ")
+      ') || die "Réponse de renouvellement invalide."
+      local -a codes
+      read -r -a codes <<< "$statuses"
+      ;;
+    *) die "Renouvellement refusé (HTTP $status)." ;;
+  esac
+  for i in "${!ids[@]}"; do
+    id=${ids[i]}
+    lease=${tokens[i]}
+    lease_file=$lease_dir/$id.json
+    printf '%s : ' "$id"
+    if [[ $status == 404 ]]; then
+      ( beat ) || failed=1
+    elif [[ ${codes[i]} == 410 ]]; then
+      drop_lease_file
+      printf 'STOPPED\n'
+      failed=1
+    else
+      printf 'Bail renouvelé.\n'
+    fi
+  done
+  return "$failed"
+)
 
 beat_all() {
-  local file id failed=0
+  local file id origin lease pair failed=0
+  local -A groups=()
+  local -a ids tokens
   at_repo_root
+  need jq
+  need curl
   shopt -s nullglob
   for file in "$lease_dir"/*.json; do
-    id=$(basename -- "$file" .json)
+    id=${file##*/}
+    id=${id%.json}
     valid_task_id "$id" || continue
-    printf '%s : ' "$id"
-    ( load_lease "$id" && beat ) || failed=1
+    if ! pair=$(load_lease "$id" && printf '%s %s' "$origin" "$lease"); then
+      failed=1
+      continue
+    fi
+    read -r origin lease <<< "$pair"
+    groups[$origin]+="$id $lease"$'\n'
+  done
+  for origin in "${!groups[@]}"; do
+    ids=()
+    tokens=()
+    while read -r id lease; do
+      [[ -n $id ]] || continue
+      ids+=("$id")
+      tokens+=("$lease")
+      if (( ${#ids[@]} == 50 )); then
+        beat_batch || failed=1
+        ids=()
+        tokens=()
+      fi
+    done <<< "${groups[$origin]}"
+    if (( ${#ids[@]} )); then beat_batch || failed=1; fi
   done
   return "$failed"
 }
@@ -648,11 +852,14 @@ load_lease() {
   at_repo_root
   lease_file=$lease_dir/$task_id.json
   safe_path "$lease_file" && [[ -f $lease_file ]] || die "Aucun bail local pour $task_id."
-  lease=$(jq -er --arg id "$task_id" --arg pattern "$lease_pattern" '
-    select(.task.id == $id) | .lease | strings
-    | select(test($pattern))
+  # Lire l’origine et le jeton dans le même fichier, même si une réservation le remplace.
+  local pair
+  pair=$(jq -er --arg id "$task_id" --arg pattern "$lease_pattern" '
+    select(.task.id == $id and (.lease | type == "string" and test($pattern)))
+    | select(.origin | type == "string" and (test("[[:space:][:cntrl:]]") | not))
+    | [.origin, .lease] | @tsv
   ' "$lease_file") || die "Bail local invalide."
-  origin=$(jq -er '.origin | strings' "$lease_file") || die "Origine du bail manquante."
+  IFS=$'\t' read -r origin lease <<< "$pair"
   valid_origin "$origin" || die "Origine du bail invalide."
 }
 
@@ -997,15 +1204,16 @@ load_paths() {
   done <<< "$paths"
 }
 
-# Dossier temporaire visible du conteneur : sous macOS, certaines machines virtuelles (Colima) ne partagent que le
-# dossier personnel, pas /var/folders.
+# Dossier temporaire visible du conteneur et des binaires Windows natifs : sous macOS (Colima) ou Windows
+# (Git Bash / MSYS2), /tmp ou /var/folders peut ne pas être partagé ou traduit proprement.
 shared_tmpdir() {
-  if [[ $(uname -s) == Darwin ]]; then
-    mkdir -p -- .bdl
-    mktemp -d "$PWD/.bdl/tmp.XXXXXXXX"
-  else
-    mktemp -d
-  fi
+  case $(uname -s) in
+    Darwin|MINGW*|MSYS*|CYGWIN*)
+      mkdir -p -- .bdl
+      mktemp -d "$PWD/.bdl/tmp.XXXXXXXX" ;;
+    *)
+      mktemp -d ;;
+  esac
 }
 
 check_cleanup() {
@@ -1038,119 +1246,7 @@ check_task() {
     for path in "${yaml_paths[@]}"; do
       yaml_pairs+=("$path" "${path_leases[$path]:-${lease_file:-}}")
     done
-    bun -e '
-      import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-      import { join, relative } from "node:path";
-      import {
-        extractModuleTypes,
-        extractScopeSchema,
-        generateOracleCatalaFile,
-        interfaceScopeName,
-        isQualifyingNonLlmOracle,
-        mergeImportedTypes,
-        validateOracleCases,
-      } from "./packages/core/src/oracles.ts";
-      let total = 0;
-      let files = 0;
-      for (let i = 1; i + 1 < process.argv.length; i += 2) {
-        const p = process.argv[i];
-        const leasePath = process.argv[i + 1];
-        const leaseData = leasePath ? JSON.parse(readFileSync(leasePath, "utf8")) : null;
-        const objective = leaseData?.task?.context_pack?.objective ?? "";
-        const blindSet = new Set(
-          (leaseData?.task?.blind_to ?? []).map((b) => String(b).replace(/^corpus\//, "")),
-        );
-        const publicModules = new Map();
-        if (existsSync("corpus/interfaces")) {
-          const ifaceDirStat = lstatSync("corpus/interfaces");
-          if (ifaceDirStat.isDirectory() && !ifaceDirStat.isSymbolicLink()) {
-            const ifaceDirReal = realpathSync("corpus/interfaces");
-            for (const entry of readdirSync("corpus/interfaces", { withFileTypes: true })) {
-              if (!entry.name.endsWith(".catala_fr")) continue;
-              if (entry.isSymbolicLink() || !entry.isFile()) continue;
-              const rel = `interfaces/${entry.name}`;
-              if (blindSet.has(rel)) continue;
-              const fullPath = join("corpus", rel);
-              const st = lstatSync(fullPath);
-              if (st.isSymbolicLink() || !st.isFile()) continue;
-              const real = realpathSync(fullPath);
-              const inside = relative(ifaceDirReal, real);
-              if (!inside || inside.startsWith("..") || inside.includes("/")) continue;
-              const types = extractModuleTypes(readFileSync(real, "utf8"));
-              if (types.moduleName) publicModules.set(types.moduleName, types);
-            }
-          }
-        }
-        const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
-        if (res.errors.length) {
-          for (const e of res.errors) console.error("[N3 ORACLE SCHEMA]", e);
-          process.exit(1);
-        }
-        const nonLlmCount = res.cases.filter((c) => isQualifyingNonLlmOracle(c)).length;
-        if (nonLlmCount === 0) {
-          console.error(
-            `[N3 ORACLE SOURCE] ${p} : aucun cas issu d'\''une source non-LLM (bofip_example, brochure_officielle, openfisca_test, inria_test, dgfip_m). Ajoute au moins un cas non-LLM vérifiable (tools/bdl.sh bofip "<requête>").`,
-          );
-          process.exit(1);
-        }
-        if (objective) {
-          const expectedInterface = leaseData?.task?.interface ?? "";
-          if (expectedInterface) {
-            for (const c of res.cases) {
-              if (c.interface !== expectedInterface) {
-                console.error(
-                  `[N3 ORACLE INTERFACE] Cas ${c.id} : interface "${c.interface}" différente de celle du bail ("${expectedInterface}").`,
-                );
-                process.exit(1);
-              }
-            }
-          }
-          const hasExpectedModule = Boolean(leaseData?.task && Object.hasOwn(leaseData.task, "module"));
-          const expectedModule = hasExpectedModule ? (leaseData.task.module ?? null) : undefined;
-          if (hasExpectedModule) {
-            for (const c of res.cases) {
-              if (c.module && c.module !== expectedModule) {
-                console.error(
-                  `[N3 ORACLE MODULE] Cas ${c.id} : module "${c.module}" incompatible avec celui du bail (${expectedModule ?? "aucun"}).`,
-                );
-                process.exit(1);
-              }
-            }
-          }
-          const byScope = new Map();
-          for (const c of res.cases) {
-            const scopeName = interfaceScopeName(c.interface);
-            if (!scopeName) continue;
-            const list = byScope.get(scopeName) ?? [];
-            list.push(c);
-            byScope.set(scopeName, list);
-          }
-          for (const [scopeName, cases] of byScope) {
-            const extracted = extractScopeSchema(objective, scopeName, "blind-interface");
-            if (!extracted) {
-              console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
-              process.exit(1);
-            }
-            const referenced = [...objective.matchAll(/(?<![\p{L}\p{N}_])(\p{Lu}[\p{L}\p{N}_]*)\.\p{Lu}/gu)]
-              .map((m) => m[1])
-              .filter((m) => publicModules.has(m));
-            const schema = mergeImportedTypes(
-              { ...extracted, usedModules: [...new Set([...(extracted.usedModules ?? []), ...referenced])] },
-              publicModules,
-            );
-            try {
-              generateOracleCatalaFile(schema, cases);
-            } catch (err) {
-              console.error("[N3 ORACLE TYPE]", err instanceof Error ? err.message : String(err));
-              process.exit(1);
-            }
-          }
-        }
-        files += 1;
-        total += res.cases.length;
-      }
-      console.log(`[OK] Schéma d’oracles valide (${files} fichier(s), ${total} cas).`);
-    ' "${yaml_pairs[@]}"
+    bun scripts/check-oracle-lease.ts "${yaml_pairs[@]}"
     check_cleanup
     trap - EXIT
     return 0
@@ -1173,8 +1269,8 @@ check_task() {
     if (( ${#emitted_sheets[@]} )) && ! engine=$(find_engine); then
       printf 'Interface non compilée ici, faute de Podman ou Docker : Catala la vérifiera en CI.\n' >&2
     elif (( ${#emitted_sheets[@]} )); then
-      chmod -R a+rX "$sheet_dir"
-      "$engine" run --rm --pull=never --network=none --read-only \
+      read -r -a id_flags <<< "$(container_identity "$engine")"
+      "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
         --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
         -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
         --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
@@ -1186,8 +1282,9 @@ check_task() {
       printf '[OK] Interface acceptée par Catala (%s fiche(s)).\n' "${#emitted_sheets[@]}"
     fi
   fi
-  if (( ${#catala_paths[@]} )); then
-    engine=$(container_engine)
+  if (( ${#catala_paths[@]} )) && ! engine=$(find_engine); then
+    printf 'Traduction non compilée ici, faute de Podman ou Docker : la CI lancera Catala et ses tests après le dépôt. Suivez le verdict de la PR.\n' >&2
+  elif (( ${#catala_paths[@]} )); then
     local corpus_dir=$PWD/corpus
     if [[ -n $(find corpus -mindepth 1 -type d -name '*-*' -print -quit) ]]; then
       # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh).
@@ -1211,6 +1308,69 @@ check_task() {
   trap - EXIT
 }
 
+# Essai local d'une interface d'analyse : déclaration de la fiche, traduction minimale et cas écrits par l'agent.
+# Rien n'est déposé : l'essai vit dans .bdl/essais, ignoré par Git. Une fiche d'un commit se relit sans changer de
+# branche.
+try_sheet() {
+  local target=$1 sheet trial name commit= status=0 engine
+  need bun
+  if [[ $target == *:* ]]; then
+    commit=${target%%:*} target=${target#*:}
+    [[ $commit =~ ^[0-9a-f]{7,40}$ ]] || die "Usage : try <commit>:<fiche.md>, avec 7 à 40 caractères du commit."
+  fi
+  [[ $target == corpus/* ]] || target=corpus/$target
+  [[ $target == corpus/analyses/*.md ]] ||
+    die "Seule une fiche d’analyse s’essaie : try <analyses/LEGIARTI….md> | try <commit>:<analyses/LEGIARTI….md>."
+  safe_path "$target" || die "Chemin refusé (« .. », caractère inattendu ou lien symbolique) : $target."
+  name=${target##*/} name=${name%.md}
+  sheet_dir=$(shared_tmpdir)
+  trap check_cleanup EXIT
+  sheet=$target
+  if [[ -n $commit ]]; then
+    sheet=$sheet_dir/fiche.md
+    git rev-parse --verify --quiet "$commit^{commit}" >/dev/null ||
+      die "Commit $commit absent de ce clone, ou abrégé de façon ambiguë. Récupérez la PR (git fetch origin pull/NUMERO/head) et donnez le SHA complet."
+    git show "$commit:$target" > "$sheet" 2>/dev/null ||
+      die "Le commit $commit ne contient pas $target. Fiches de la PR : git diff --name-only origin/main...$commit"
+    name+=-${commit:0:8}
+  fi
+  [[ -f $sheet ]] || die "Fiche introuvable : $sheet."
+  engine=$(container_engine)
+  [[ ! -L .bdl && ! -L .bdl/essais ]] || die "Le dossier .bdl/essais ne doit pas être un lien symbolique."
+  mkdir -p -- .bdl/essais
+  chmod 700 -- .bdl/essais
+  trial=.bdl/essais/$name.catala_fr
+  [[ ! -L $trial ]] || die "L’essai ne doit pas être un lien symbolique : $trial."
+  bun scripts/sheet-try.ts "$sheet" "$trial" "$sheet_dir" || status=$?
+  if (( status )); then
+    check_cleanup
+    trap - EXIT
+    (( status == 3 )) || exit "$status"
+    return 0
+  fi
+  rm -f -- "$sheet_dir/fiche.md"
+  read -r -a id_flags <<< "$(container_identity "$engine")"
+  # Le délai agit dans le conteneur, même si le client Docker ou Podman se déconnecte.
+  "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
+    --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
+    -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
+    --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+    -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+    -w /work "$image" timeout -k 5s 300s clerk test --color=never essai.catala_fr > "$sheet_dir/sortie" 2>&1 || status=$?
+  cat -- "$sheet_dir/sortie"
+  # Sans test découvert, clerk réussit : ce serait un faux vert.
+  if grep -q 'NO TESTS WERE RUN' "$sheet_dir/sortie"; then status=1; fi
+  check_cleanup
+  trap - EXIT
+  case $status in
+    124) die "Délai de 300 secondes dépassé pour $trial." ;;
+    137) die "Conteneur tué pendant $trial (délai ou limite de ressources)." ;;
+    125|126|127) die "Impossible de lancer le conteneur, timeout ou clerk. Contrôlez l’image avec tools/bdl.sh setup." ;;
+  esac
+  (( status == 0 )) || die "L’essai échoue. Corrigez $trial, ou la fiche si un cas n’y a pas de réponse."
+  printf '[OK] Essai réussi : %s\n' "$trial"
+}
+
 # Liste Markdown des commentaires « # TODO juridique » des fichiers donnés, suites de ligne comprises :
 # la PR montre d'emblée au relecteur les choix d'interprétation à trancher.
 todo_notes() {
@@ -1223,7 +1383,7 @@ todo_notes() {
         flush(); start = NR; note = $0
         sub(/^[[:space:]]*# TODO juridique[[:space:]]*:[[:space:]]*/, "", note); next
       }
-      note != "" && /^[[:space:]]*# / && !/^[[:space:]]*# (CGI|CSS|CCH|LEGIARTI|Source|Cas d|TODO)/ {
+      note != "" && /^[[:space:]]*# / && !/^[[:space:]]*# (CGI|CSS|CCH|LEGIARTI|Source|Cas d|TODO|[Aa]rticle|interface)/ {
         line = $0; sub(/^[[:space:]]*#[[:space:]]*/, "", line); note = note " " line; next
       }
       { flush() }
@@ -1291,6 +1451,33 @@ pr_notes_section() {
   notes=$(todo_notes "$@")
   [[ -n $notes ]] || return 0
   printf '\n### Choix d’interprétation à relire (`# TODO juridique`)\n\n%s\n' "$notes"
+}
+
+# Réflexion de fin de lot, écrite par l'agent dans .bdl/retour.md et publiée dans la PR : docs/notes/retours-agents.md
+# en tire les corrections des outils et des guides. Son absence n'arrête pas un dépôt.
+feedback_file=.bdl/retour.md
+feedback_max=4000
+feedback_ready() {
+  [[ -f $feedback_file && ! -L $feedback_file && ! -L .bdl ]] && [[ -n $(tr -d '[:space:]' < "$feedback_file") ]] &&
+    (( $(wc -c < "$feedback_file") <= feedback_max ))
+}
+
+feedback_section() {
+  feedback_ready || return 0
+  printf '\n\n## Retour d’expérience\n\n%s\n' "$(< "$feedback_file")"
+}
+
+# Après l'ouverture de la PR : la réflexion d'un lot ne repart pas avec le suivant.
+feedback_done() {
+  if feedback_ready; then
+    local archive
+    archive=$(mktemp -d .bdl/retour.depose.XXXXXXXX)
+    mv -- "$feedback_file" "$archive/retour.md"
+  elif [[ -s $feedback_file ]]; then
+    printf 'Réflexion non publiée : %s dépasse %s octets, est vide ou passe par un lien symbolique. Raccourcissez-la et publiez-la en commentaire de la PR.\n' "$feedback_file" "$feedback_max" >&2
+  else
+    printf 'Réflexion absente. Dites en commentaire de la PR ce qui vous a ralenti (tools/bdl.sh guide pr), ou « rien à signaler ».\n' >&2
+  fi
 }
 
 submit() {
@@ -1364,8 +1551,10 @@ submit() {
   check_margin "avant l’envoi : rien n’est envoyé, le commit reste local (relancez submit $task_id pour le reprendre)" "$task_id"
   git push --set-upstream origin "$branch"
   start_keepalive "$task_id"
-  open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
+  open_pr "$base" "$branch" "$title" \
+    "$message$(metrics_section "$role" "$family" "$model" "$task_id")$(pr_notes_section "${allowed_paths[@]}")$(feedback_section)" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
+  feedback_done
   release submitted
 }
 
@@ -1375,7 +1564,7 @@ submit_batch() {
   declare -A published_lease=() published_origin=()
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
-  (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
+  (( ${#ids[@]} <= 30 )) || die "Un lot compte au plus 30 tâches, pour tenir une PR relisible."
   if ! git diff --cached --quiet; then
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre le lot."
   fi
@@ -1383,6 +1572,7 @@ submit_batch() {
   from_base "$base" || die "Partez de $base pour soumettre un seul commit."
   for id in "${ids[@]}"; do
     valid_task_id "$id" || die "Identifiant de tâche invalide : $id."
+    [[ -z ${published_lease[$id]+x} ]] || die "Tâche répétée dans le lot : $id."
     load_lease "$id"
     item_role=$(jq -er '.task.role | strings' "$lease_file") && valid_role "$item_role" || die "Rôle du bail invalide : $id."
     [[ -z $batch_role || $batch_role == "$item_role" ]] || die "Un lot ne mélange pas les rôles ($batch_role, $item_role)."
@@ -1390,6 +1580,7 @@ submit_batch() {
     family=$(jq -er '.family | strings' "$lease_file") && valid_family "$family" || die "Famille du bail invalide : $id."
     model=$(jq -er '.model | strings' "$lease_file") && valid_model "$model" || die "Modèle du bail invalide : $id."
     [[ -z $family_seen || $family_seen == "$family" ]] || die "Un lot vient d’une seule famille de modèles."
+    [[ -z $model_seen || $model_seen == "$model" ]] || die "Un lot doit déclarer un seul modèle. Déposez séparément les tâches de chaque modèle."
     family_seen=$family
     model_seen=$model
     # Une tâche aveugle n'entre dans un lot que s'il ne contient que des oracles : check_task les valide alors
@@ -1522,8 +1713,11 @@ EOS
   start_keepalive "${ids[@]}"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
-      "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
+      "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(
+        metrics_section "$batch_role" "$family_seen" "$model_seen" "${ids[@]}"
+      )$(pr_notes_section "${batch_paths[@]}")$(feedback_section)" ||
     die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Lancez bash $recovery : il vérifie les baux du lot et dit s’il faut ouvrir la PR."
+  feedback_done
   # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
   # pour la reprise, qui rend les tâches restantes sans republier la PR.
   local -a pending=()
@@ -1560,7 +1754,7 @@ main() {
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
       sync_base ;;
     guide)
-      [[ $# -le 1 ]] || die "Usage : guide [translate|analyst|oracle|redteam|pr]."
+      [[ $# -le 1 ]] || die "Usage : guide [translate|analyst|oracle|redteam|pr|review]."
       guide "$@" ;;
     doc)
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
@@ -1574,7 +1768,7 @@ main() {
     submit-batch)
       at_repo_root
       local id
-      (( $# >= 2 && $# <= 100 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 100 tâches)."
+      (( $# >= 2 && $# <= 30 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 30 tâches)."
       for id in "$@"; do valid_task_id "$id" || die "Identifiant de tâche invalide : $id."; done
       beat_or_stop "$@"
       start_keepalive "$@"
@@ -1636,11 +1830,16 @@ main() {
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths
+        metrics_check "$1"
         beat_or_stop "$1"
         start_keepalive "$1"
         check_task
         stop_keepalive
       fi ;;
+    try)
+      at_repo_root
+      [[ $# == 1 ]] || die "Usage : try <analyses/LEGIARTI….md> | try <commit>:<analyses/LEGIARTI….md>."
+      try_sheet "$1" ;;
     submit|release)
       local expected_lease=
       if [[ $command == release ]]; then

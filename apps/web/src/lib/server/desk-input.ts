@@ -99,3 +99,10 @@ export function parseDeskInput<S extends Record<string, Validator>>(
   }
   return result as Input<S>
 }
+
+export function parseBeatBatch(body: unknown): string[] | null {
+  if (!body || typeof body !== 'object' || !('leases' in body) || Object.keys(body).length !== 1) return null
+  const { leases } = body
+  if (!Array.isArray(leases) || leases.length < 1 || leases.length > 50) return null
+  return leases.every((value) => typeof value === 'string' && lease(value)) ? leases : null
+}

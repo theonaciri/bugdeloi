@@ -93,6 +93,15 @@ describe('oracles YAML (AGENTS.md §4.3)', () => {
     expect(res.errors[1]).toContain('doublon')
   })
 
+  test('isole les types des blocs Catala en LF et CRLF sans absorber la clôture', () => {
+    const source = `${SAMPLE_CATALA}\`\`\`catala\nchamp d'application CalculImpôtRevenu:\n\`\`\`\n`
+    for (const newline of ['\n', '\r\n']) {
+      const schema = extractScopeSchema(source.replaceAll('\n', newline), 'CalculImpôtRevenu')
+      expect(schema?.outputs.get('impôt_mis_en_recouvrement')).toBe('argent')
+      expect(schema?.enumConstructors.get('Célibataire')).toBe('SituationFamiliale')
+    }
+  })
+
   test('extrait le schéma Catala et génère un fichier #[test] valide', () => {
     const schema = extractScopeSchema(SAMPLE_CATALA, 'CalculImpôtRevenu')
     expect(schema).not.toBeNull()
