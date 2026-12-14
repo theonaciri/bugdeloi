@@ -44,6 +44,8 @@ Chaque sous-agent enchaîne les prises jusqu’à épuisement. Les entrées sont
 
 ## Régler le débit et surveiller les PR
 
+La commande `overlap` signale aussi les structures, énumérations et champs d’application de même nom dans des traductions distinctes, hors noms de test. Si deux fiches figées imposent ce nom, proposer une fiche v2 et attendre sa fusion avant d’adapter la traduction. Réserver cette comparaison au coordinateur autorisé à lire les traductions.
+
 Après récupération des branches, comparer les lots avec `bun scripts/atelier.ts overlap SHA1 SHA2 …`. La commande compare chaque tête à sa base commune avec `origin/main`. Elle renvoie 1 si plusieurs lots ajoutent ou modifient le même chemin du corpus. Une seule version indique des contenus identiques. Plusieurs versions demandent une relecture des différences avant de retenir une fiche. Ce contrôle ne remplace pas les contrôles de fusion Git.
 
 - **Contributeur**. Un lot pilote, un rôle et un modèle. Utiliser `build` pour un essai local ou `submit` pour contribuer. Les oracles conservent la signature et le contrôle propres à chaque bail.

@@ -865,6 +865,8 @@
 
 ## Pièges connus
 
+- 13/12/2026 · 134 chemins distincts dans sept lots de traduction, mais deux déclarations de RetraitLivretJeune dans les PR 468 et 483. La commande overlap compare désormais aussi les déclarations Catala des traductions touchées. La fiche R221-89 v2 (ebfc9551) précède l’adaptation de la traduction. L’essai local combiné passe le contrôle statique avec les deux changements.
+
 - 13/12/2026 · Quatre branches individuellement compatibles avec main (448, 458, 462, 464) contenaient 98 ajouts pour 73 chemins distincts. Les 25 chemins partagés avaient chacun deux contenus différents. Comparer les lots entre eux avec `bun scripts/atelier.ts overlap SHA1 SHA2 …` avant la revue.
 
 - 13/12/2026 · Windows. Le bash de System32 peut lancer WSL sans les outils de Git Bash. L’atelier sélectionne Git Bash. Sans Docker ou Podman, les interfaces N1 attendent Catala en CI. Sur ce poste le contrôle Impeccable des pages interprète les séparateurs Windows comme du texte dans les routes dynamiques.

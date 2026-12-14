@@ -173,6 +173,53 @@ export function overlaps(lots: { ref: string; delta: string }[]) {
       })),
   }
 }
+export function commonDeclarations(files: { ref: string; path: string; raw: string }[]) {
+  const seen = new Map<string, Map<string, string>>()
+  for (const { ref, path, raw } of files) {
+    for (const block of raw.matchAll(/```catala\r?\n([\s\S]*?)```/g)) {
+      for (const m of (block[1] ?? '').matchAll(
+        /^\s*déclaration\s+(structure|énumération|champ d'application)\s+([^\s:]+)\s*:/gm,
+      )) {
+        if (!m[2] || m[2].startsWith('Test')) continue
+        const symbol = m[1] + ' ' + m[2]
+        const entries = seen.get(symbol) ?? new Map<string, string>()
+        entries.set(path, ref)
+        seen.set(symbol, entries)
+      }
+    }
+  }
+  return [...seen]
+    .filter(([, paths]) => paths.size > 1)
+    .flatMap(([symbol, paths]) => [...paths].map(([path, ref]) => ({ symbol, ref, path })))
+}
+
+function translationFiles({ ref, delta }: { ref: string; delta: string }) {
+  const files = delta
+    .split('\n')
+    .filter((line) => line.endsWith('.catala_fr'))
+    .map((line) => {
+      const [meta, path] = line.split('\t')
+      const hash = meta?.split(' ')[3]
+      if (!path || !hash || !/^[a-f0-9]+$/.test(hash)) throw Error('Fichier Catala inattendu')
+      return { path, hash }
+    })
+  if (!files.length) return []
+  const result = Bun.spawnSync(['git', 'cat-file', '--batch'], {
+    stdin: Buffer.from(files.map((f) => f.hash + '\n').join('')),
+  })
+  if (result.exitCode !== 0) throw Error('Lecture des traductions impossible')
+  let offset = 0
+  return files.map(({ path, hash }) => {
+    const end = result.stdout.indexOf(10, offset)
+    const [oid, type, size] = result.stdout.toString('ascii', offset, end).split(' ')
+    const next = end + 1 + Number(size)
+    if (end < 0 || oid !== hash || type !== 'blob' || result.stdout[next] !== 10)
+      throw Error('Objet Git incomplet')
+    const raw = result.stdout.toString('utf8', end + 1, next)
+    offset = next + 1
+    return { ref, path, raw }
+  })
+}
 function compareLots(refs: string[]) {
   if (refs.length < 2 || new Set(refs).size !== refs.length)
     throw Error('Indiquer au moins deux SHA de lots distincts')
@@ -195,6 +242,12 @@ function compareLots(refs: string[]) {
     return { ref, delta: diff.stdout.toString() }
   })
   const report = overlaps(lots)
+  const declarations = commonDeclarations(lots.flatMap(translationFiles))
+  if (declarations.length) {
+    console.log('Déclarations Catala présentes dans plusieurs fichiers')
+    console.table(declarations)
+    process.exitCode = 1
+  }
   console.log(report.distinct, 'chemins distincts,', report.duplicates.length, 'communs à plusieurs lots')
   if (report.duplicates.length) {
     console.table(report.duplicates)

@@ -3,7 +3,24 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { deployment } from '../apps/web/src/lib/server/deployment.ts'
-import { board, capacity, overlaps, submittedIds } from './atelier.ts'
+import { board, capacity, commonDeclarations, overlaps, submittedIds } from './atelier.ts'
+
+test('repère les champs de même nom entre deux traductions distinctes en excluant tests et prose', () => {
+  const file = (path: string, scope: string) => ({
+    ref: path,
+    path,
+    raw:
+      "déclaration structure Prose:\n```catala\ndéclaration champ d'application " +
+      scope +
+      ":\ndéclaration champ d'application TestCommun:\n```",
+  })
+  const a = file('d221-91', 'RetraitLivretJeune')
+  expect(commonDeclarations([a, file('r221-89', 'RetraitLivretJeune')]).map((x) => x.path)).toEqual([
+    'd221-91',
+    'r221-89',
+  ])
+  expect(commonDeclarations([a, file('r221-89', 'RetraitTitulaireLivretJeuneR22189')])).toEqual([])
+})
 
 test('compte les chemins communs et distingue deux versions d’une copie identique', () => {
   const row = (hash: string, file: string) => `:000000 100644 0000000 ${hash} A\tcorpus/analyses/${file}.md\n`
