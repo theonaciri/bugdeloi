@@ -95,22 +95,28 @@ console.log(
 )
 
 // 1. Contrôle N2 : clerk test dans le bac à sable Catala 1.3.2 épinglé
-console.log(`[N2] Exécution de clerk test sur ${files.length} fichier(s) dans le bac à sable Catala 1.3.2…`)
-const sandbox = await withStagedCorpus(workdir, (staged) =>
-  runInSandbox({
-    workdir: staged,
-    command: ['clerk', 'test', '--color=never', ...files.map(stagedPath)],
-    timeoutMs: 300_000,
-    memoryMb: 1536,
-    cpus: 2,
-    network: false,
-  }),
-)
-process.stdout.write(sandbox.stdout)
-process.stderr.write(sandbox.stderr)
-if (sandbox.exitCode !== 0) {
-  console.error(`[N2 ECHEC] clerk test a échoué (code ${sandbox.exitCode}).`)
-  process.exit(sandbox.exitCode || 1)
+// (peut être ignoré via --skip-clerk lors des déploiements : la CI a déjà exécuté clerk test sur la PR).
+const skipClerk = process.argv.includes('--skip-clerk')
+if (skipClerk) {
+  console.log(`[N2] clerk test ignoré (--skip-clerk, vérifié en CI) pour ${files.length} fichier(s).`)
+} else {
+  console.log(`[N2] Exécution de clerk test sur ${files.length} fichier(s) dans le bac à sable Catala 1.3.2…`)
+  const sandbox = await withStagedCorpus(workdir, (staged) =>
+    runInSandbox({
+      workdir: staged,
+      command: ['clerk', 'test', '--color=never', ...files.map(stagedPath)],
+      timeoutMs: 300_000,
+      memoryMb: 1536,
+      cpus: 2,
+      network: false,
+    }),
+  )
+  process.stdout.write(sandbox.stdout)
+  process.stderr.write(sandbox.stderr)
+  if (sandbox.exitCode !== 0) {
+    console.error(`[N2 ECHEC] clerk test a échoué (code ${sandbox.exitCode}).`)
+    process.exit(sandbox.exitCode || 1)
+  }
 }
 
 // 2. Contrôle N1 contre la base LEGI locale + promotion en N2
