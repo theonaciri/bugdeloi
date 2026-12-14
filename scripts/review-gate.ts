@@ -9,7 +9,8 @@
  * Exécuté par `.github/workflows/review-gate.yml` depuis la branche principale : le code d'une PR n'est
  * jamais exécuté. Pour chaque PR ouverte, le script
  * 1. publie le statut `coderabbit-gate` (exigé par la protection de branche) ;
- * 2. arme la fusion automatique d'une PR admise qui n'ajoute que des fichiers du corpus.
+ * 2. arme la fusion automatique d'une PR admise qui n'ajoute que des fichiers du corpus, si `POLICY` le permet ;
+ *    sinon retire celle qu'il avait armée.
  *
  * « --request-reviews » fait seulement une autre tâche : redemander la revue (« @coderabbitai review ») d'un
  * commit non relu (limite horaire, pause ou panne), une PR par passage. CodeRabbit ignore les demandes des
@@ -29,6 +30,28 @@ const REQUEST = '@coderabbitai review'
 /** Délai laissé à la revue automatique d'un commit, puis entre deux demandes pour une même PR. */
 const GRACE_MS = 10 * 60_000
 const RETRY_MS = 20 * 60_000
+
+/** Règles de la garde que le mainteneur peut suspendre sans retirer leur code ni la configuration de CodeRabbit. */
+export interface Policy {
+  /** CodeRabbit relit les PR de contrôle ; sinon elles attendent la revue « garde-fous approuvés ». */
+  coderabbit: boolean
+  /** Une PR du corpus seul exige une revue consignée (statut `bugdeloi/local-review` ou approbation). */
+  corpusReview: boolean
+  /** Le robot arme la fusion automatique des PR admises qui n'ajoutent que des fichiers du corpus. */
+  autoMergeCorpus: boolean
+}
+
+/** Règles d'avant le 14/12/2026 : il suffit de les remettre dans `POLICY` pour les réactiver. */
+export const PREVIOUS_POLICY: Policy = { coderabbit: true, corpusReview: true, autoMergeCorpus: true }
+
+/**
+ * Règles en vigueur (décision du mainteneur du 14/12/2026) : CodeRabbit en pause, sa configuration gardée ; les PR
+ * du corpus seul passent la garde sans revue et sont fusionnées à la main, après vérification et CI verte, sur le
+ * commit vérifié ; le robot n'arme plus de fusion et retire celle qu'il avait armée. Les PR qui touchent aux
+ * garde-fous ou aux contrôles attendent la revue « garde-fous approuvés » d'un administrateur sur leur commit.
+ * Changer cette constante modifie un garde-fou : la PR attend la même revue.
+ */
+export const POLICY: Policy = { coderabbit: false, corpusReview: false, autoMergeCorpus: false }
 
 export interface PullState {
   id: string
@@ -279,10 +302,23 @@ function peerApproved(pull: PullState): boolean {
   })
 }
 
+/**
+ * PR du corpus seul : tous ses fichiers, anciens chemins compris, sont sous `corpus/` et aucun ne relève des
+ * contrôles (`VERIFICATION_PATHS`, qui couvre par exemple `corpus/README.md` et `corpus/interfaces/`).
+ */
+export function corpusOnly(pull: PullState): boolean {
+  const inCorpus = (path: string) => path.startsWith('corpus/')
+  return (
+    pull.files.length > 0 &&
+    !requiresCodeRabbit(pull) &&
+    pull.files.every((f) => inCorpus(f.path) && (f.previousPath === undefined || inCorpus(f.previousPath)))
+  )
+}
+
 /** Commande qui obtient une approbation ou clôt des remarques sans que la revue le décide. */
 const OVERRIDE = /^\s*@coderabbit(?:ai)?\s+(?:approve|resolve)\b/im
 
-export function evaluate(pull: PullState): Verdict {
+export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   const fail = (reason: string): Verdict => ({ state: 'failure', reason })
   const wait = (reason: string): Verdict => ({ state: 'pending', reason })
   if (
@@ -304,12 +340,23 @@ export function evaluate(pull: PullState): Verdict {
   if (guarded && !pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited))
     return wait(`Garde-fous modifiés : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
   if (pull.isDraft) return wait('PR en brouillon.')
+  if (!policy.corpusReview && corpusOnly(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
+    return { state: 'success', reason: 'PR du corpus : vérifiée et fusionnée à la main, sans revue exigée.' }
+  }
   if (!requiresCodeRabbit(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La revue indépendante vise main.')
     return peerApproved(pull)
       ? { state: 'success', reason: 'Revue indépendante consignée sur ce commit.' }
       : wait('Revue indépendante attendue sur ce commit. Voir docs/notes/review-gate.md.')
   }
+  if (!policy.coderabbit)
+    return guarded || pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited)
+      ? {
+          state: 'success',
+          reason: `CodeRabbit en pause : revue « ${GUARD_PHRASE} » consignée sur ce commit.`,
+        }
+      : wait(`CodeRabbit en pause : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
   const decision = pull.reviews
     .filter((r) => r.bot && isReviewer(r.author))
     .filter((r) => ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
@@ -322,7 +369,8 @@ export function evaluate(pull: PullState): Verdict {
 }
 
 /** Vrai si la revue du commit courant manque et qu'il est temps de la redemander. */
-export function needsReview(pull: PullState, now: number): boolean {
+export function needsReview(pull: PullState, now: number, policy: Policy = POLICY): boolean {
+  if (!policy.coderabbit) return false
   if (pull.isDraft || pull.truncated || pull.files.length !== pull.changedFiles || !requiresCodeRabbit(pull))
     return false
   if (
@@ -379,8 +427,10 @@ export interface Judged {
 export function mergeAction(
   { autoMergeBy, pull }: Pick<Judged, 'autoMergeBy' | 'pull'>,
   verdict: Verdict,
+  policy: Policy = POLICY,
 ): 'arm' | 'disarm' | 'none' {
   const allowed =
+    policy.autoMergeCorpus &&
     pull !== null &&
     verdict.state === 'success' &&
     pull.base === PROTECTED_BRANCH &&
@@ -430,7 +480,12 @@ function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Ve
  * avant toute publication. Sur une liste tronquée, les retraits et les statuts bloquants avancent
  * indépendamment. Rien n'est armé sans statut publié.
  */
-export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
+export async function apply(
+  judged: Judged[],
+  effects: Effects,
+  listTruncated = false,
+  policy: Policy = POLICY,
+) {
   const stuck = new Set<string>()
   // Commits d'une PR déplacée pendant le passage (rempli avant les retraits, sur une liste complète).
   const moved = new Set<string>()
@@ -445,7 +500,8 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
   // possiblement périmée) ; une fusion armée depuis par un mainteneur est laissée intacte.
   const withdraw = async (entries: Judged[], incomplete = false, robotOnly = incomplete) => {
     for (const entry of entries) {
-      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete)) !== 'disarm') continue
+      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete), policy) !== 'disarm')
+        continue
       tried.add(entry)
       const disarm = robotOnly ? effects.disarmIfStillRobotOwned : effects.disarm
       await disarm(entry.id).catch((error) => {
@@ -535,7 +591,7 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
       const early = published.get(entry)
       if (early && early.state === verdict.state && early.reason === verdict.reason) continue
       await effects.publish(entry.head, verdict)
-      if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
+      if (entry.pull && mergeAction(entry, verdict, policy) === 'arm') await effects.arm(entry.pull)
     } catch (error) {
       effects.report(error)
     }

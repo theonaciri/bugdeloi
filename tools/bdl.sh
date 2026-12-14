@@ -578,28 +578,54 @@ metrics_start() {
 }
 
 metrics_check() {
-  local file=$metrics_dir/$1.json updated
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0
   safe_path "$file" && [[ -f $file ]] || return 0
-  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || return 0
-  printf '%s\n' "$updated" > "$file" 2>/dev/null || true
+  safe_path "$lock" || return 0
+  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée puis abandon
+  # silencieux (le relevé n'est jamais bloquant). Un verrou orphelin n'est jamais retiré par un autre
+  # processus : en shell, supprimer un verrou sans preuve atomique de propriété risque d'effacer un verrou
+  # actif. L'essai abandonné est consigné durablement (`<id>.abandoned`) pour que metrics_section publie
+  # « non mesuré » au lieu d'un compteur incomplet.
+  until mkdir "$lock" 2>/dev/null; do
+    if (( tries >= 20 )); then
+      : > "$metrics_dir/$1.abandoned" 2>/dev/null || true
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || updated=
+  tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null) || tmp=
+  # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
+  if ! { [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null &&
+    mv -f "$tmp" "$file" 2>/dev/null; }; then
+    [[ -z $tmp ]] || rm -f "$tmp" 2>/dev/null
+    # Essai perdu : invalider durablement le compteur avant de libérer le verrou. Si l'invalidation échoue
+    # aussi, le verrou reste en place et metrics_section publie « non mesuré ».
+    : > "$metrics_dir/$1.abandoned" 2>/dev/null || return 0
+  fi
+  rmdir "$lock" 2>/dev/null
+  return 0
 }
 
 # metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par
 # programme. Une mesure qui manque pour une tâche du lot vaut « null » pour tout le lot, jamais une somme partielle.
+# Un verrou encore présent ou un abandon consigné rend les essais « non mesurés » plutôt qu'une valeur incomplète.
 metrics_section() {
-  local role=$1 family=$2 model=$3 id file data
+  local role=$1 family=$2 model=$3 id file data locked=0
   local -a files=()
   shift 3
   for id in "$@"; do
     file=$metrics_dir/$id.json
+    if [[ -e $metrics_dir/$id.lock || -e $metrics_dir/$id.abandoned ]]; then locked=1; fi
     if safe_path "$file" && [[ -f $file ]]; then files+=("$file"); fi
   done
-  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" \
+  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" --argjson locked "$locked" \
     --arg role "$role" --arg family "$family" --arg model "$model" '
     ([.[].started_at | numbers]) as $starts
     | ([.[].check_attempts | numbers]) as $checks
     | (if ($starts | length) == $articles then [$now - ($starts | min), 0] | max else null end) as $seconds
-    | (if ($checks | length) == $articles then $checks | add else null end) as $attempts
+    | (if ($checks | length) == $articles and $locked == 0 then $checks | add else null end) as $attempts
     | ({local_seconds: $seconds, check_attempts: $attempts, articles: $articles, role: $role, family: $family,
         model: $model} | tojson | gsub(">"; "\\u003e")) as $marker
     | (if $seconds == null then "non mesuré" else "\($seconds / 60 | floor) min \($seconds % 60) s" end) as $time
@@ -619,7 +645,7 @@ desk_next() {
 
 next_tasks() {
   local count=$1
-  [[ $count =~ ^([1-9][0-9]?|100)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 100."
+  [[ $count =~ ^([1-9][0-9]{0,2}|1000)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 1000."
   local handle=${BDL_HANDLE:-} status response
   if [[ -z $handle ]] && command -v gh >/dev/null; then
     handle=$(gh api user --jq .login 2>/dev/null) || handle=
@@ -955,7 +981,7 @@ beat_for() {
 # tard par beat ou release, qui reçoivent eux aussi 410 : aucune suppression concurrente, donc aucun
 # verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
 # Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
-# le quota du guichet (30 requêtes par minute et par IP).
+# le quota du guichet (600 requêtes par minute et par IP depuis #514 ; l’espacement reste prudent).
 # BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même) ; jamais la confirmation des baux
 # avant publication (handoff_leases).
 keepalive_pid=
@@ -1538,7 +1564,7 @@ submit_batch() {
   declare -A published_lease=() published_origin=()
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
-  (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
+  (( ${#ids[@]} <= 30 )) || die "Un lot compte au plus 30 tâches, pour tenir une PR relisible."
   if ! git diff --cached --quiet; then
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre le lot."
   fi
@@ -1742,7 +1768,7 @@ main() {
     submit-batch)
       at_repo_root
       local id
-      (( $# >= 2 && $# <= 100 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 100 tâches)."
+      (( $# >= 2 && $# <= 30 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 30 tâches)."
       for id in "$@"; do valid_task_id "$id" || die "Identifiant de tâche invalide : $id."; done
       beat_or_stop "$@"
       start_keepalive "$@"

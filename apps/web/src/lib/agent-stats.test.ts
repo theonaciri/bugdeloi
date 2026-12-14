@@ -9,6 +9,7 @@ import {
   METRICS,
   MODEL_PATTERN,
   modelStats,
+  ROLE_LABELS,
   type RoleTotals,
   rankModels,
   recommendedSubagentsBySubscription,
@@ -65,6 +66,12 @@ const dataset: AgentStatsDataset = {
 }
 
 describe('statistiques des agents', () => {
+  test('couvre les huit rôles du guichet, chacun avec un libellé', () => {
+    expect(AGENT_ROLES).toHaveLength(8)
+    for (const role of AGENT_ROLES) expect(ROLE_LABELS[role]).toBeTruthy()
+    expect(AGENT_ROLES).toContain('redteam')
+  })
+
   test('déduit le niveau d’abonnement du seul nom du modèle', () => {
     expect(subscriptionTier('subq-savant-1.4-free')).toBe('gratuit')
     expect(subscriptionTier('claude-haiku-5-5')).toBe('leger')
