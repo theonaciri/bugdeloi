@@ -28,21 +28,47 @@ déclaration champ d'application EmploiDesDepotsCaisseCreditAgricole:
   entrée situation_regularisee contenu booléen
   résultat issue_de_l_emploi contenu EmploiDesDepotsCaisseCreditAgricoleIssue
   résultat nouvelles_avances_moyen_long_terme_accordees contenu booléen
-  assertion date_d_application >= |2005-08-25|
 ```
 
+Implémentation et test :
+
 ```catala
-# LEGIARTI000006684560
+champ d'application EmploiDesDepotsCaisseCreditAgricole:
+  # LEGIARTI000006684560, date de début de la version : borne du champ d'application.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-12, premier et troisième alinéas : emploi des dépôts selon leur échéance.
+  définition issue_de_l_emploi égal à
+    si non caisse_recoit_des_avances alors NonApplicableSansAvance
+    sinon selon echeance_du_depot sous forme
+    -- Absent : AQualifierEcheanceInconnue
+    -- Présent contenu échéance :
+      # Article R512-12, premier alinéa : deux ans au plus, borne incluse.
+      si échéance <= 2 an alors
+        (si type_d_emploi = CourtTerme alors EmploiConforme sinon EmploiNonConforme)
+      sinon
+        (si type_d_emploi = CourtTerme alors EmploiConforme
+         sinon si appreciation_correspondance_des_durees alors EmploiConforme
+         sinon EmploiNonConforme)
+
+  # Article R512-12, deuxième alinéa : pas de nouvelle avance tant que la situation n'est pas régularisée.
+  définition nouvelles_avances_moyen_long_terme_accordees égal à
+    non (depots_anterieurs_non_conformes et non situation_regularisee)
+
 #[test]
+déclaration champ d'application TestEmploiConformeCourtTerme:
+  cas champ d'application EmploiDesDepotsCaisseCreditAgricole
+
 champ d'application TestEmploiConformeCourtTerme:
-  définition EmploiDesDepotsCaisseCreditAgricole.date_d_application égal à |2006-01-01|
-  définition EmploiDesDepotsCaisseCreditAgricole.caisse_recoit_des_avances égal à vrai
-  définition EmploiDesDepotsCaisseCreditAgricole.echeance_du_depot égal à Présent(|1 an|)
-  définition EmploiDesDepotsCaisseCreditAgricole.type_d_emploi égal à CourtTerme
-  définition EmploiDesDepotsCaisseCreditAgricole.duree_de_l_emploi égal à |1 an|
-  définition EmploiDesDepotsCaisseCreditAgricole.appreciation_correspondance_des_durees égal à vrai
-  définition EmploiDesDepotsCaisseCreditAgricole.depots_anterieurs_non_conformes égal à faux
-  définition EmploiDesDepotsCaisseCreditAgricole.situation_regularisee égal à faux
-  assertion EmploiDesDepotsCaisseCreditAgricole.issue_de_l_emploi = EmploiConforme
-  assertion EmploiDesDepotsCaisseCreditAgricole.nouvelles_avances_moyen_long_terme_accordees = vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt d'un an employé à court terme.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.caisse_recoit_des_avances égal à vrai
+  définition cas.echeance_du_depot égal à Présent contenu 1 an
+  définition cas.type_d_emploi égal à CourtTerme
+  définition cas.duree_de_l_emploi égal à 1 an
+  définition cas.appreciation_correspondance_des_durees égal à vrai
+  définition cas.depots_anterieurs_non_conformes égal à faux
+  définition cas.situation_regularisee égal à faux
+  assertion cas.issue_de_l_emploi = EmploiConforme
+  assertion cas.nouvelles_avances_moyen_long_terme_accordees
 ```
