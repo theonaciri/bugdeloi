@@ -463,7 +463,7 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
       ].join('\n'),
     )
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
-      expect.stringContaining('« Oui » déclarée deux fois dans l\'énumération « A »'),
+      expect.stringContaining("« Oui » déclarée deux fois dans l'énumération « A »"),
     ])
   })
 
