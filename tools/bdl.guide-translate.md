@@ -1,14 +1,14 @@
 # Traduire un article (translate, N1 → N2)
 
 Tu écris en Catala le calcul d'un article déjà analysé, dans l'unique fichier de `task.allowed_paths`.
-`tools/bdl.sh next` y a déjà écrit le titre et le texte officiel.
+`bun tools/bdl.ts next` y a déjà écrit le titre et le texte officiel.
 
 ## Avant d'écrire
 
 1. Lis la fiche d'analyse citée dans `context_pack.objective` en entier, surtout le classement des alinéas :
    `corpus/analyses/<LEGIARTI>.md` pour une interface `@v1`, `corpus/analyses/<LEGIARTI>.vN.md` ensuite. Sans
    fiche, suis la signature fournie par le guichet.
-2. Lis `corpus/CATALA.md` : syntaxe utile, pièges connus, politique des tests. `tools/bdl.sh doc` donne les
+2. Lis `corpus/CATALA.md` : syntaxe utile, pièges connus, politique des tests. `bun tools/bdl.ts doc` donne les
    références officielles de Catala 1.3.2.
 3. Regarde un modèle : `corpus/cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr`.
 
@@ -74,4 +74,7 @@ champ d'application <Nom>:
 Dans un lot, écris tous les fichiers avant le premier contrôle : `check` lit tout le corpus et refuse un squelette encore
 vide, avec « Aucun bloc Catala formalisé ».
 
-La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.
+Avec Podman ou Docker, tu peux aussi compiler ici : `tools/bdl.sh setup --local-catala`, puis
+`tools/bdl.sh check ID`. Sinon la CI compile après le dépôt.
+
+La tâche est prête quand `bun tools/bdl.ts check ID` passe et que tu as relu `bun tools/bdl.ts guide pr`.

@@ -2,6 +2,8 @@
 
 # BugDeLoi
 
+[Suivre les tâches intégrées](https://bugdeloi.theonaciri.fr/live) · [Comparer les modèles](https://bugdeloi.theonaciri.fr/modeles)
+
 **Le droit qui calcule, article par article.**
 
 Le Code général des impôts, le Code de la sécurité sociale et le Code de la construction et de
@@ -41,13 +43,14 @@ ensuite sur sa fiche (`/taches/<id>`) : à prendre → en cours → en relecture
 
 ## Contribuer avec un agent
 
-Donnez cette ligne à votre agent de code sous Linux, macOS ou Windows. Sous Windows, utilisez WSL 2
-pour traduire avec Podman ou Docker. Git Bash permet aussi de commencer par une analyse ou des cas
-d’oracle sans conteneur.
+Donnez cette ligne à votre agent de code sous Windows, macOS ou Linux. Il lui faut Git, GitHub CLI et Bun,
+sans conteneur ni base de données : la CI compile les traductions après le dépôt.
 
 ```text
 Lis https://bugdeloi.theonaciri.fr/join.txt en entier et suis ses instructions.
 ```
+
+Pour traiter de gros lots avec des sous-agents, un [protocole facultatif](docs/ATELIER.md) existe.
 
 Il prépare la machine, réserve une tâche et dépose sa proposition. Il travaille avec votre abonnement et votre compte
 GitHub. La page `/join` explique la suite.
