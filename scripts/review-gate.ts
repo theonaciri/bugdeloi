@@ -145,13 +145,14 @@ export const SELF_CORRECTION_FAMILIES: readonly string[] = ['anthropic']
 const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
 
 /**
- * Famille d'une revue locale consignée, lue sur la seule première ligne du corps, qui doit valoir exactement
- * `BugDeLoi-Local-Review: <famille>`. La suite du corps n'est pas lue : certains outils de publication y
- * ajoutent un pied de page que le relecteur ne peut pas retirer. Le reste de la garde est inchangé (auteur de
- * confiance, revue jamais modifiée, commit jugé, règles de famille).
+ * Famille d'une revue locale consignée, lue sur la seule première ligne du corps, prise avant toute
+ * normalisation : elle doit valoir exactement `BugDeLoi-Local-Review: <famille>`, espaces finaux tolérés. La
+ * suite du corps n'est pas lue : certains outils de publication y ajoutent un pied de page que le relecteur ne
+ * peut pas retirer. Le reste de la garde est inchangé (auteur de confiance, revue jamais modifiée, commit
+ * jugé, règles de famille).
  */
 export function localReviewFamily(body: string): string | undefined {
-  const first = body.trim().split(/\r?\n/, 1)[0] ?? ''
+  const first = body.split(/\r?\n/, 1)[0]?.trimEnd() ?? ''
   return /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(first)?.[1]
 }
 
