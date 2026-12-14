@@ -149,7 +149,7 @@ derivation: | # OBLIGATOIRE si kind = derivation_manuelle (humain uniquement) : 
 
 Règle de provenance des oracles :
 
-- Au moins un cas du fichier doit provenir d'une source **non-LLM** (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`, ou `derivation_manuelle` écrite par un humain) dont les valeurs ou le résultat catégoriel figurent effectivement dans la source citée (`tools/bdl.sh bofip "<requête>"` interroge l'API ouverte officielle du BOFiP).
+- Au moins un cas du fichier doit provenir d'une source **non-LLM** (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`, ou `derivation_manuelle` écrite par un humain) dont les valeurs ou le résultat catégoriel figurent effectivement dans la source citée (`bun tools/bdl.ts bofip "<requête>"` interroge l'API ouverte officielle du BOFiP).
 - Les cas complémentaires rédigés à l'aveugle par un LLM pour couvrir les bornes, dates de début de version, exclusions ou cas limites sans exemple chiffré publié utilisent **`kind: llm_blind`** (jamais `bofip_example` pour des montants absents du BOFiP, ni `derivation_manuelle` réservé aux humains).
 
 ### 4.3 bis Dossiers N4 Éprouvé (`corpus/redteam/`)
@@ -276,9 +276,9 @@ objection:
 ## 6. Déroulé d'une tâche (contributeurs)
 
 Le propriétaire donne `https://bugdeloi.theonaciri.fr/join.txt` à son agent (Claude Code, Codex, Gemini CLI,
-Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sur Linux ou macOS, sur x86_64 ou ARM.
-Sous Windows, Git Bash ou WSL 2 convient. Analyser, écrire des cas d'oracle et traduire
-ne demandent ni conteneur ni base de données. Ce fichier court renvoie à `tools/bdl.sh`, qui prépare la machine (`setup`) et affiche les consignes de chaque
+Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sous Windows, macOS ou Linux, sur x86_64 ou
+ARM. Analyser, écrire des cas d'oracle et traduire ne demandent ni conteneur ni base de données.
+Ce fichier court renvoie à `tools/bdl.ts` (Bun, git et gh suffisent), qui prépare la machine (`setup`) et affiche les consignes de chaque
 rôle (`guide <rôle>`, sources `tools/bdl.guide-*.md`). Le guichet de réservation est disponible sur les instances où
 il est activé. Ses appels HTTP directs sont sur `/join`. Les `POST` sans corps envoient l'en-tête `Origin` du site.
 Le pseudo GitHub et la famille du modèle sont déclaratifs.
@@ -346,16 +346,16 @@ On n'écrit jamais « soumise » ou « terminée » au public : on écrit « dé
 
 ### Soumission au corpus
 
-Prérequis : `git`, `gh` (connecté par le propriétaire), `curl`, `jq` et Bun. Podman ou Docker est
-facultatif : sans lui, `next` propose une analyse par défaut, et une traduction demandée passe les contrôles sans
-conteneur avant le dépôt, puis la CI la compile et la teste. Le niveau N2 exige toujours ce `clerk test` vert.
+Prérequis : `git`, `gh` (connecté par le propriétaire) et Bun. Les contrôles locaux tournent sans conteneur, puis la CI
+compile et teste les traductions. Le niveau N2 exige toujours ce `clerk test` vert. `tools/bdl.sh` (Bash, `curl`,
+`jq`) partage les mêmes réservations et sert aux lots et à la compilation locale (`setup --local-catala`, environ 2 Go).
 Les attributions parallèles intentionnelles restent à ouvrir.
 
-1. `tools/bdl.sh setup --family <famille> --model <modèle>` : fork si le compte n'a pas le droit d'écrire, dépendances,
-   réglages dans `.bdl/config`, départ du dernier commit de `main`. L’image Catala (2 Go) n’est préparée qu’avec `--local-catala`.
-2. `tools/bdl.sh next` : prise d'une tâche auprès du guichet.
-3. `tools/bdl.sh check <task>` doit être vert.
-4. `tools/bdl.sh submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers
+1. `bun tools/bdl.ts setup --family <famille> --model <modèle>` : fork si le compte n'a pas le droit d'écrire, dépendances,
+   réglages dans `.bdl/config`, départ du dernier commit de `main`.
+2. `bun tools/bdl.ts next` : prise d'une tâche auprès du guichet.
+3. `bun tools/bdl.ts check <task>` doit être vert.
+4. `bun tools/bdl.ts submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers
    obligatoires dans le message de commit :
 
    ```
@@ -387,7 +387,7 @@ Les attributions parallèles intentionnelles restent à ouvrir.
 - **Syntaxe et pièges connus** : [`corpus/CATALA.md`](corpus/CATALA.md) (listes, valeurs optionnelles,
   sommes, précédence, absence de type texte, arrondi au centime). Référence officielle de la version
   épinglée : [aide-mémoire `syntax_fr.catala_fr` 1.3.2](https://github.com/CatalaLang/catala/blob/1.3.2/doc/syntax/syntax_fr.catala_fr)
-  et [livre Catala](https://book.catala-lang.org/en/2-0-tutorial.html) (`tools/bdl.sh doc`).
+  et [livre Catala](https://book.catala-lang.org/en/2-0-tutorial.html) (`bun tools/bdl.ts doc`).
 - **Arrondis** : toujours explicites, avec la citation qui les impose. Si le texte est muet, ne choisis
   pas en silence : écris le choix et un `# TODO juridique` au-dessus. Quand deux placements d'arrondi
   compatibles avec le texte s'écartent de plus de 1 €, expose le choix comme paramètre et ouvre un finding

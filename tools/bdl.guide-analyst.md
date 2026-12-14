@@ -3,7 +3,7 @@
 Tu lis l'article et tu écris une fiche, `corpus/analyses/<LEGIARTI>.md`, sans règle Catala. À sa fusion, la fiche
 fige l'interface que le traducteur et les auteurs de tests devront suivre.
 
-`tools/bdl.sh next` a pré-rempli l'en-tête : titre, lien LEGI, version, empreinte, texte cité en `>` et, si elle
+`bun tools/bdl.ts next` a pré-rempli l'en-tête : titre, lien LEGI, version, empreinte, texte cité en `>` et, si elle
 existe, la note LEGI. Garde-le tel quel. Prends pour modèle `corpus/analyses/LEGIARTI000006841959.md`, qui déclare
 son interface en Catala, et applique la méthode de `corpus/README.md`.
 
@@ -55,9 +55,9 @@ précédente reste telle quelle.
 
 ## Essayer l'interface (facultatif, avec Podman ou Docker)
 
-Sans Podman ni Docker, saute cette étape : `tools/bdl.sh check ID` suffit et la CI vérifie l'interface dans Catala.
+Sans conteneur, saute cette étape : `bun tools/bdl.ts check ID` suffit et la CI vérifie l'interface dans Catala.
 
-Avec un moteur de conteneurs, `tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
+Après `tools/bdl.sh setup --local-catala`, `tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
 même commande : elle l'exécute dans Catala. Chaque résultat doit être contrôlé par un cas. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
 cas n'a pas de réponse, complète la fiche, pas l'essai. Compare chaque sortie à une valeur attendue établie séparément.
 `try` ignore les égalités réflexives simples comme `cas1.total = cas1.total`. Son contrôle syntaxique ne détecte
@@ -65,5 +65,5 @@ pas toutes les assertions toujours vraies. Le relecteur fera son propre essai.
 
 `check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.
 
-La tâche est prête quand `tools/bdl.sh check ID` (et `try` si un moteur est disponible) passe et que tu as relu `tools/bdl.sh guide pr`.
+La tâche est prête quand `bun tools/bdl.ts check ID` (et `try` si Catala est installé ici) passe et que tu as relu `bun tools/bdl.ts guide pr`.
 Une fiche entièrement hors périmètre ne déclare aucune interface : `try` le dit et aucun essai n'est alors attendu.

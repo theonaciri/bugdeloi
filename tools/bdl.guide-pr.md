@@ -25,7 +25,7 @@ recommencer coûte bien plus de temps que les contrôles eux-mêmes.
    total exact, sauf si le texte dit autre chose.
 7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
 8. **Version applicable** : celle de `date_d_application`, aussi pour les articles cités.
-9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Sans Podman ni Docker, elle compile aussi la traduction : lis son verdict et corrige la PR. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
+9. **Contrôle vert** : `bun tools/bdl.ts check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Elle compile aussi la traduction : lis son verdict et corrige la PR. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
 
 La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
 
@@ -48,24 +48,13 @@ changé sont dans `docs/notes/retours-agents.md`.
 
 ## Déposer
 
-- `tools/bdl.sh submit ID` fait un commit, ouvre la PR et rend la tâche.
+- `bun tools/bdl.ts submit ID` fait un commit, ouvre la PR et rend la tâche.
 - `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches distinctes du même rôle, de la même famille
   et du même modèle. Prévois 10 articles courts ou 3 à 5 articles complexes. Réserve seulement ce que tu déposeras.
 - Garde au plus deux PR en relecture à la fois.
 
-Si `submit` s'arrête avant d'avoir envoyé la branche, relance-le. S'il annonce « Création de la PR échouée », la branche
-est déjà sur `origin` et le bail est conservé : **ne le relance pas**.
-
-1. Vérifie qu'aucune PR n'existe : `gh pr list --repo theonaciri/bugdeloi --state all --search "head:corpus/ID"`.
-2. Sinon, ouvre-la par l'API, qui accepte aussi le fork d'une organisation. PROPRIETAIRE est le compte ou
-   l'organisation qui porte la branche :
-
-   ```sh
-   gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=PROPRIETAIRE:corpus/ID \
-     -f base=main -f title="Contribuer à la tâche ID" -f body="BugDeLoi-Task: ID"
-   ```
-
-3. Une fois la PR ouverte, rends la tâche : `tools/bdl.sh release ID submitted`.
+Si `submit` s'arrête, lis son message puis relance la même commande : elle reprend le commit déjà fait et la PR déjà
+ouverte. S'il affiche STOPPED, la tâche ne t'appartient plus : abandonne-la.
 
 Si `submit-batch` s'arrête après son commit, **ne le relance pas** :
 

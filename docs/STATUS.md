@@ -46,6 +46,12 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — anthropic, claude-opus-5-5. **Un client Bun pour contribuer** (demande du mainteneur).
+  `bun tools/bdl.ts` couvre une tâche du début à la fin sous Windows, macOS et Linux, sans Bash, `jq`, `curl` ni
+  conteneur. `submit` se relance sans risque : il reprend le commit et la PR existants. `tools/bdl.sh` reste pour les
+  lots et la compilation locale, avec les mêmes fichiers de bail. Le contrôle aveugle des oracles, commun aux deux, est
+  dans `scripts/check-oracle-lease.ts`.
+
 - 2026-12-13 — anthropic, claude-opus-5-5. **Contribuer sans conteneur ni base de données** (demande du mainteneur).
   Une traduction peut être réservée et déposée sans Podman ni Docker : les contrôles statiques restent locaux et la CI
   lance `clerk test`. Le hook Claude Code ne bloque plus la fin de session, car il exigeait PostgreSQL en local.

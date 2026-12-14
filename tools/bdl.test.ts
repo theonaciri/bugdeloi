@@ -1306,7 +1306,7 @@ describe('tools/bdl.sh', () => {
       // bun journalise ses arguments : le contrôle aveugle reçoit chaque fichier avec son bail.
       await writeFile(
         join(repo, 'bin', 'bun'),
-        '#!/bin/sh\nshift 2\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        '#!/bin/sh\nshift\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
         { mode: 0o755 },
       )
       const leases = join(repo, '.bdl', 'leases')
@@ -2049,11 +2049,10 @@ exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
     await mkdir(leases, { recursive: true })
     await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
     await mkdir(join(repo, 'packages', 'core', 'src'), { recursive: true })
-    // Copie le module réel packages/core/src/oracles.ts dans le dépôt temporaire pour tester la vraie validation.
-    await writeFile(
-      join(repo, 'packages', 'core', 'src', 'oracles.ts'),
-      await readFile(join(import.meta.dir, '..', 'packages', 'core', 'src', 'oracles.ts'), 'utf8'),
-    )
+    await mkdir(join(repo, 'scripts'))
+    // Copie le vrai contrôle et son module dans le dépôt temporaire.
+    for (const path of ['scripts/check-oracle-lease.ts', 'packages/core/src/oracles.ts'])
+      await writeFile(join(repo, path), await readFile(join(import.meta.dir, '..', path), 'utf8'))
     await mkdir(join(repo, 'corpus', 'interfaces'), { recursive: true })
     await writeFile(
       join(repo, 'corpus', 'interfaces', 'TypesAccent.catala_fr'),

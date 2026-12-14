@@ -356,30 +356,7 @@ guide() {
 }
 
 doc() {
-  cat <<'DOC'
-Documentation Catala pour les traductions BugDeLoi (image épinglée : Catala 1.3.2)
-
-  Guide du corpus (syntaxe utile, pièges, politique des tests) :
-    corpus/CATALA.md
-  Aide-mémoire officiel de la syntaxe française, version 1.3.2 :
-    https://github.com/CatalaLang/catala/blob/1.3.2/doc/syntax/syntax_fr.catala_fr
-  Aide-mémoire PDF (français et anglais, branche principale) :
-    https://assets.catala-lang.org/syntax.pdf
-  Bibliothèque standard 1.3.2 (Date, Période, Liste, Argent ; absente de l’aide-mémoire) :
-    https://github.com/CatalaLang/catala/tree/1.3.2/stdlib
-  Livre Catala (tutoriel et référence, en anglais) :
-    https://book.catala-lang.org/en/2-0-tutorial.html
-    https://book.catala-lang.org/en/2-2-conditionals-exceptions.html
-    https://book.catala-lang.org/en/2-3-list-scopes.html
-    https://book.catala-lang.org/en/5-catala.html
-  Exemples de l’Inria (oracles et syntaxe ; ne jamais recopier leur code) :
-    https://github.com/CatalaLang/catala-examples
-  Recherche BOFiP officielle (oracles N3) :
-    tools/bdl.sh bofip "article 28 du CGI"
-  Exécuteur N4 Éprouvé (différentiel 10 000 cas + mutations Catala 1.3.2) :
-    bun scripts/run-n4.ts inspect <LEGIARTI>
-    bun scripts/run-n4.ts run <LEGIARTI> <spec.py>
-DOC
+  cat -- "${guide_prefix%.guide-}.doc.txt"
 }
 
 bofip_search() {
@@ -1243,119 +1220,7 @@ check_task() {
     for path in "${yaml_paths[@]}"; do
       yaml_pairs+=("$path" "${path_leases[$path]:-${lease_file:-}}")
     done
-    bun -e '
-      import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-      import { join, relative } from "node:path";
-      import {
-        extractModuleTypes,
-        extractScopeSchema,
-        generateOracleCatalaFile,
-        interfaceScopeName,
-        isQualifyingNonLlmOracle,
-        mergeImportedTypes,
-        validateOracleCases,
-      } from "./packages/core/src/oracles.ts";
-      let total = 0;
-      let files = 0;
-      for (let i = 1; i + 1 < process.argv.length; i += 2) {
-        const p = process.argv[i];
-        const leasePath = process.argv[i + 1];
-        const leaseData = leasePath ? JSON.parse(readFileSync(leasePath, "utf8")) : null;
-        const objective = leaseData?.task?.context_pack?.objective ?? "";
-        const blindSet = new Set(
-          (leaseData?.task?.blind_to ?? []).map((b) => String(b).replace(/^corpus\//, "")),
-        );
-        const publicModules = new Map();
-        if (existsSync("corpus/interfaces")) {
-          const ifaceDirStat = lstatSync("corpus/interfaces");
-          if (ifaceDirStat.isDirectory() && !ifaceDirStat.isSymbolicLink()) {
-            const ifaceDirReal = realpathSync("corpus/interfaces");
-            for (const entry of readdirSync("corpus/interfaces", { withFileTypes: true })) {
-              if (!entry.name.endsWith(".catala_fr")) continue;
-              if (entry.isSymbolicLink() || !entry.isFile()) continue;
-              const rel = `interfaces/${entry.name}`;
-              if (blindSet.has(rel)) continue;
-              const fullPath = join("corpus", rel);
-              const st = lstatSync(fullPath);
-              if (st.isSymbolicLink() || !st.isFile()) continue;
-              const real = realpathSync(fullPath);
-              const inside = relative(ifaceDirReal, real);
-              if (!inside || inside.startsWith("..") || inside.includes("/")) continue;
-              const types = extractModuleTypes(readFileSync(real, "utf8"));
-              if (types.moduleName) publicModules.set(types.moduleName, types);
-            }
-          }
-        }
-        const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
-        if (res.errors.length) {
-          for (const e of res.errors) console.error("[N3 ORACLE SCHEMA]", e);
-          process.exit(1);
-        }
-        const nonLlmCount = res.cases.filter((c) => isQualifyingNonLlmOracle(c)).length;
-        if (nonLlmCount === 0) {
-          console.error(
-            `[N3 ORACLE SOURCE] ${p} : aucun cas issu d'\''une source non-LLM (bofip_example, brochure_officielle, openfisca_test, inria_test, dgfip_m). Ajoute au moins un cas non-LLM vérifiable (tools/bdl.sh bofip "<requête>").`,
-          );
-          process.exit(1);
-        }
-        if (objective) {
-          const expectedInterface = leaseData?.task?.interface ?? "";
-          if (expectedInterface) {
-            for (const c of res.cases) {
-              if (c.interface !== expectedInterface) {
-                console.error(
-                  `[N3 ORACLE INTERFACE] Cas ${c.id} : interface "${c.interface}" différente de celle du bail ("${expectedInterface}").`,
-                );
-                process.exit(1);
-              }
-            }
-          }
-          const hasExpectedModule = Boolean(leaseData?.task && Object.hasOwn(leaseData.task, "module"));
-          const expectedModule = hasExpectedModule ? (leaseData.task.module ?? null) : undefined;
-          if (hasExpectedModule) {
-            for (const c of res.cases) {
-              if (c.module && c.module !== expectedModule) {
-                console.error(
-                  `[N3 ORACLE MODULE] Cas ${c.id} : module "${c.module}" incompatible avec celui du bail (${expectedModule ?? "aucun"}).`,
-                );
-                process.exit(1);
-              }
-            }
-          }
-          const byScope = new Map();
-          for (const c of res.cases) {
-            const scopeName = interfaceScopeName(c.interface);
-            if (!scopeName) continue;
-            const list = byScope.get(scopeName) ?? [];
-            list.push(c);
-            byScope.set(scopeName, list);
-          }
-          for (const [scopeName, cases] of byScope) {
-            const extracted = extractScopeSchema(objective, scopeName, "blind-interface");
-            if (!extracted) {
-              console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
-              process.exit(1);
-            }
-            const referenced = [...objective.matchAll(/(?<![\p{L}\p{N}_])(\p{Lu}[\p{L}\p{N}_]*)\.\p{Lu}/gu)]
-              .map((m) => m[1])
-              .filter((m) => publicModules.has(m));
-            const schema = mergeImportedTypes(
-              { ...extracted, usedModules: [...new Set([...(extracted.usedModules ?? []), ...referenced])] },
-              publicModules,
-            );
-            try {
-              generateOracleCatalaFile(schema, cases);
-            } catch (err) {
-              console.error("[N3 ORACLE TYPE]", err instanceof Error ? err.message : String(err));
-              process.exit(1);
-            }
-          }
-        }
-        files += 1;
-        total += res.cases.length;
-      }
-      console.log(`[OK] Schéma d’oracles valide (${files} fichier(s), ${total} cas).`);
-    ' "${yaml_pairs[@]}"
+    bun scripts/check-oracle-lease.ts "${yaml_pairs[@]}"
     check_cleanup
     trap - EXIT
     return 0

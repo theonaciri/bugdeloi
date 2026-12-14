@@ -1,18 +1,19 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { families, releaseReasons } from '../../../../packages/cli/src/protocol.ts'
 import { joinText } from './join-text.ts'
 
 const root = join(import.meta.dir, '..', '..', '..', '..')
-const bdl = readFileSync(join(root, 'tools', 'bdl.sh'), 'utf8').replaceAll('\r\n', '\n')
+const bdl = readFileSync(join(root, 'tools', 'bdl.ts'), 'utf8')
 const text = joinText('https://bugdeloi.theonaciri.fr', true)
 
 test('join.txt tient en une lecture et ne suppose ni machine ni modèle', () => {
   expect(text.length).toBeLessThan(9_000)
   for (const line of text.split('\n')) expect(line.length).toBeLessThanOrEqual(110)
   for (const word of [
+    'Windows',
     'macOS',
-    'WSL',
     'ARM',
     'local-autre',
     'curl -fsSL https://bugdeloi.theonaciri.fr/join.txt',
@@ -21,17 +22,17 @@ test('join.txt tient en une lecture et ne suppose ni machine ni modèle', () => 
   }
   expect(text).not.toContain('export BDL_')
   expect(text).not.toMatch(/Add-MpPreference|ExclusionPath/i)
-  expect(text).toContain('Git Bash')
-  expect(text).toContain('Saute tools/bdl.sh try')
-  expect(text).toContain('Pour traduire, lance BDL_ROLE=translate tools/bdl.sh next')
+  // Le parcours tient avec git, gh et Bun : ni Bash, ni jq, ni conteneur, ni variable propre à un shell.
+  expect(text).not.toMatch(/Git Bash|Podman|Docker|BDL_ROLE|&&/)
+  expect(text).toContain('ni conteneur, ni base de données')
   expect(text).not.toContain('**')
   // Un shell lirait « <famille> » comme une redirection : les commandes se copient telles quelles.
   expect(text).not.toMatch(/[<>]/)
 })
 
-test('chaque commande citée existe dans tools/bdl.sh, chaque guide dans le dépôt', () => {
-  const usage = /usage\(\) \{[\s\S]*?\nHELP\n/.exec(bdl)?.[0] ?? ''
-  const commands = new Set([...text.matchAll(/tools\/bdl\.sh ([a-z-]+)/g)].map((m) => m[1]))
+test('chaque commande citée existe dans tools/bdl.ts, chaque guide dans le dépôt', () => {
+  const usage = /const USAGE = `[\s\S]*?`\r?\n/.exec(bdl)?.[0] ?? ''
+  const commands = new Set([...text.matchAll(/bun tools\/bdl\.ts ([a-z-]+)/g)].map((m) => m[1]))
   expect(commands.size).toBeGreaterThan(6)
   for (const command of commands) expect(usage).toContain(`\n  ${command} `)
   for (const topic of ['translate', 'analyst', 'oracle', 'redteam', 'pr', 'review']) {
@@ -40,10 +41,8 @@ test('chaque commande citée existe dans tools/bdl.sh, chaque guide dans le dép
 })
 
 test('les familles et les motifs annoncés sont ceux que le script accepte', () => {
-  const accepted = (name: string) =>
-    (new RegExp(`${name}\\(\\) \\{\\n  case \\$1 in\\n\\s+([a-z0-9_|-]+)\\)`).exec(bdl)?.[1] ?? '').split('|')
-  for (const family of accepted('valid_family')) if (family !== 'humain') expect(text).toContain(family)
-  for (const reason of accepted('valid_reason')) if (reason !== 'submitted') expect(text).toContain(reason)
+  for (const family of families) if (family !== 'humain') expect(text).toContain(family)
+  for (const reason of releaseReasons) if (reason !== 'submitted') expect(text).toContain(reason)
 })
 
 test('une autre instance est transmise à setup, sans sortir des guillemets', () => {
