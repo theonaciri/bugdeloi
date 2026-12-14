@@ -1,0 +1,76 @@
+#### Article L512-46|LEGIARTI000006655314
+
+Les caisses régionales de crédit agricole mutuel ne peuvent émettre des bons de caisse à échéance variable, avec ou sans intérêt, qu'en faveur des agriculteurs domiciliés dans la circonscription de la caisse régionale.
+
+Interface `EmissionDeBonsDeCaisseParCaisseRegionale@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant dit si le souscripteur est un agriculteur, s'il est domicilié dans la circonscription de la caisse régionale et si un bon de caisse à échéance variable a été émis. `emission_autorisee` vaut vrai quand les deux conditions de l'article sont réunies ; `emission_reguliere` vaut vrai quand aucun bon n'a été émis ou que l'émission est autorisée. Le texte ne fixe ni plafond ni montant.
+
+```catala
+déclaration champ d'application EmissionDeBonsDeCaisseParCaisseRegionale:
+  entrée date_d_application contenu date
+  entrée beneficiaire_agriculteur contenu booléen
+  entrée domicilie_dans_la_circonscription contenu booléen
+  entrée bon_a_echeance_variable_emis contenu booléen
+  résultat emission_autorisee contenu booléen
+  résultat emission_reguliere contenu booléen
+
+champ d'application EmissionDeBonsDeCaisseParCaisseRegionale:
+  # LEGIARTI000006655314, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L512-46, alinéa unique : l'émission n'est permise qu'en faveur des agriculteurs domiciliés
+  # dans la circonscription de la caisse régionale ; deux conditions cumulatives.
+  définition emission_autorisee égal à
+    beneficiaire_agriculteur et domicilie_dans_la_circonscription
+
+  # Article L512-46, alinéa unique : une émission de bon à échéance variable doit être autorisée.
+  définition emission_reguliere sous condition bon_a_echeance_variable_emis
+  conséquence égal à emission_autorisee
+  # Article L512-46, alinéa unique : sans émission, l'interdiction n'est pas méconnue.
+  définition emission_reguliere sous condition non bon_a_echeance_variable_emis
+  conséquence égal à vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEmissionDeBonsDeCaisseParCaisseRegionale:
+  agriculteur_domicilie champ d'application EmissionDeBonsDeCaisseParCaisseRegionale
+  non_agriculteur champ d'application EmissionDeBonsDeCaisseParCaisseRegionale
+  hors_circonscription champ d'application EmissionDeBonsDeCaisseParCaisseRegionale
+  sans_emission champ d'application EmissionDeBonsDeCaisseParCaisseRegionale
+
+champ d'application TestEmissionDeBonsDeCaisseParCaisseRegionale:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agriculteur domicilié
+  # dans la circonscription, bon émis : émission autorisée et régulière.
+  définition agriculteur_domicilie.date_d_application égal à |2001-01-01|
+  définition agriculteur_domicilie.beneficiaire_agriculteur égal à vrai
+  définition agriculteur_domicilie.domicilie_dans_la_circonscription égal à vrai
+  définition agriculteur_domicilie.bon_a_echeance_variable_emis égal à vrai
+  assertion agriculteur_domicilie.emission_autorisee = vrai
+  assertion agriculteur_domicilie.emission_reguliere = vrai
+
+  # Cas d'essai synthétique : souscripteur non agriculteur, bon émis : ni autorisée ni régulière.
+  définition non_agriculteur.date_d_application égal à |2001-01-01|
+  définition non_agriculteur.beneficiaire_agriculteur égal à faux
+  définition non_agriculteur.domicilie_dans_la_circonscription égal à vrai
+  définition non_agriculteur.bon_a_echeance_variable_emis égal à vrai
+  assertion non_agriculteur.emission_autorisee = faux
+  assertion non_agriculteur.emission_reguliere = faux
+
+  # Cas d'essai synthétique : agriculteur domicilié hors de la circonscription, bon émis.
+  définition hors_circonscription.date_d_application égal à |2001-01-01|
+  définition hors_circonscription.beneficiaire_agriculteur égal à vrai
+  définition hors_circonscription.domicilie_dans_la_circonscription égal à faux
+  définition hors_circonscription.bon_a_echeance_variable_emis égal à vrai
+  assertion hors_circonscription.emission_autorisee = faux
+  assertion hors_circonscription.emission_reguliere = faux
+
+  # Cas d'essai synthétique : aucun bon émis au profit d'un non-agriculteur : non autorisée mais régulière.
+  définition sans_emission.date_d_application égal à |2001-01-01|
+  définition sans_emission.beneficiaire_agriculteur égal à faux
+  définition sans_emission.domicilie_dans_la_circonscription égal à vrai
+  définition sans_emission.bon_a_echeance_variable_emis égal à faux
+  assertion sans_emission.emission_autorisee = faux
+  assertion sans_emission.emission_reguliere = vrai
+```

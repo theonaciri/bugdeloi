@@ -1,0 +1,323 @@
+#### Article L621-34|LEGIARTI000006661373
+
+L'association peut prononcer à l'égard des entreprises adhérentes, de leur directeur de la publication ou, à défaut, de leur représentant légal, en fonction de la gravité du manquement, l'une des sanctions suivantes : 1° L'avertissement ; 2° Le blâme ; 3° L'insertion obligatoire d'un avis ou d'un communiqué dans le support concerné ; 4° La diffusion d'un communiqué à l'antenne. L'association peut également exclure temporairement ou définitivement l'un de ses adhérents. Cette mesure ne peut être prononcée que dans les cas où l'adhérent concerné n'exécute pas une sanction prononcée à son encontre ou lorsqu'il a été sanctionné de façon répétée pour des manquements aux règles définies dans le code de bonne conduite. Aucune sanction ne peut être prononcée sans que la personne poursuivie ou son représentant ait été entendu ou, à défaut, dûment appelé. L'association se prononce au plus tard dans les trois mois qui suivent sa saisine. Elle informe, dans le mois suivant sa décision, l'Autorité des marchés financiers de cette dernière. En l'absence de décision à l'expiration de ce délai de trois mois, l'association est réputée avoir décidé qu'il n'y avait pas lieu à sanction. L'association peut rendre publique sa décision dans les publications, journaux ou supports qu'elle désigne. Les frais y afférents sont supportés par l'adhérent sanctionné. Les statuts de l'association prévoient les modalités de déclenchement et de déroulement de la procédure de sanction prévue aux alinéas précédents.
+
+Interface `ProcédureDeSanctionAssociation@v1`. Version applicable à compter du 2005-07-27, sans date de fin connue.
+
+L'appelant fournit la date de la saisine, celle de la décision éventuelle, le jour d'appréciation, les faits d'audition et d'inexécution ou de sanctions répétées, et deux appréciations qui portent les ambiguïtés de la fiche : une décision rendue après les trois mois prime-t-elle la fiction de non-sanction, et une décision rendue le jour anniversaire de la saisine est-elle encore dans le délai. Les sorties donnent l'échéance des trois mois, la place de la décision par rapport à elle, la fiction de non-sanction, la régularité de l'audition et de la sanction, l'ouverture de l'exclusion et l'échéance d'information de l'Autorité des marchés financiers. Le choix de la sanction selon la gravité, la publication et les frais restent hors du calcul ; une échéance qui tombe un jour absent du mois (31 novembre) est ramenée au dernier jour du mois, choix que le texte ne fait pas.
+
+```catala
+déclaration champ d'application ProcédureDeSanctionAssociation:
+  entrée date_d_application contenu date
+  entrée date_saisine contenu date
+  entrée date_decision contenu optionnel de date
+  entrée date_appréciation contenu date
+  entrée personne_poursuivie_entendue contenu booléen
+  entrée personne_poursuivie_dûment_appelée contenu booléen
+  entrée adhérent_n_exécute_pas_une_sanction_prononcée contenu booléen
+  entrée adhérent_sanctionné_de_façon_répétée contenu booléen
+  entrée appréciation_effet_de_la_décision_tardive contenu booléen
+  entrée appréciation_jour_d_échéance_inclus contenu booléen
+  résultat date_limite_de_décision contenu date
+  résultat délai_expiré contenu booléen
+  résultat décision_dans_le_délai contenu booléen
+  résultat décision_tardive contenu booléen
+  résultat réputée_sans_sanction contenu booléen
+  résultat audition_régulière contenu booléen
+  résultat sanction_régulièrement_prononcée contenu booléen
+  résultat exclusion_peut_être_prononcée contenu booléen
+  résultat date_limite_d_information_de_l_amf contenu optionnel de date
+  interne décision_rendue contenu booléen
+
+champ d'application ProcédureDeSanctionAssociation:
+  # LEGIARTI000006661373, version applicable à compter du 2005-07-27.
+  assertion date_d_application >= |2005-07-27|
+
+  # TODO juridique : le texte ne dit pas comment compter trois mois depuis un jour absent du mois
+  # d'arrivée ; l'échéance est ramenée au dernier jour du mois.
+  # Article L621-34, quatrième phrase : l'association se prononce « au plus tard dans les trois mois
+  # qui suivent sa saisine ».
+  définition date_limite_de_décision égal à
+    Date.ajout_arrondi_inférieur de date_saisine, 3 mois
+
+  # TODO juridique : la fiche définit l'expiration comme le lendemain de l'échéance, quelle que soit la
+  # lecture du jour anniversaire retenue par appréciation_jour_d_échéance_inclus.
+  # Article L621-34, sixième phrase : « à l'expiration de ce délai de trois mois ».
+  définition délai_expiré égal à date_appréciation > date_limite_de_décision
+
+  définition décision_rendue égal à
+    selon date_decision sous forme
+    -- Présent contenu décision : vrai
+    -- Absent : faux
+
+  # Article L621-34, quatrième phrase : décision avant l'échéance, ou le jour anniversaire selon la
+  # lecture retenue (candidat AMBIGUITE de la fiche, porté par appréciation_jour_d_échéance_inclus).
+  définition décision_dans_le_délai égal à
+    selon date_decision sous forme
+    -- Présent contenu décision :
+      décision < date_limite_de_décision
+      ou (décision = date_limite_de_décision et appréciation_jour_d_échéance_inclus)
+    -- Absent : faux
+
+  # Article L621-34, quatrième phrase : décision rendue hors du délai de trois mois.
+  définition décision_tardive égal à décision_rendue et non décision_dans_le_délai
+
+  # Article L621-34, sixième phrase : « En l'absence de décision à l'expiration de ce délai de trois
+  # mois, l'association est réputée avoir décidé qu'il n'y avait pas lieu à sanction ». Une décision
+  # tardive l'écarte ou non selon appréciation_effet_de_la_décision_tardive (candidat AMBIGUITE).
+  définition réputée_sans_sanction égal à
+    (non décision_rendue et délai_expiré)
+    ou (décision_tardive et non appréciation_effet_de_la_décision_tardive)
+
+  # Article L621-34, troisième phrase : la personne poursuivie ou son représentant « entendu ou, à
+  # défaut, dûment appelé ».
+  définition audition_régulière égal à
+    personne_poursuivie_entendue ou personne_poursuivie_dûment_appelée
+
+  # Article L621-34, troisième et quatrième phrases : décision rendue dans le délai, ou tardive mais
+  # effective, après une audition régulière.
+  définition sanction_régulièrement_prononcée égal à
+    décision_rendue
+    et (décision_dans_le_délai ou (décision_tardive et appréciation_effet_de_la_décision_tardive))
+    et audition_régulière
+
+  # Article L621-34, deuxième alinéa : l'exclusion ne peut être prononcée qu'en cas d'inexécution d'une
+  # sanction ou de sanctions répétées pour manquement au code de bonne conduite.
+  définition exclusion_peut_être_prononcée égal à
+    adhérent_n_exécute_pas_une_sanction_prononcée ou adhérent_sanctionné_de_façon_répétée
+
+  # TODO juridique : même ramenée au dernier jour du mois qu'au délai de trois mois.
+  # Article L621-34, cinquième phrase : elle informe l'Autorité « dans le mois suivant sa décision ».
+  définition date_limite_d_information_de_l_amf égal à
+    selon date_decision sous forme
+    -- Présent contenu décision :
+      # Article L621-34, cinquième phrase : un mois après la décision.
+      Présent contenu (Date.ajout_arrondi_inférieur de décision, 1 mois)
+    -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestProcédureDeSanctionAssociation:
+  dans_le_délai champ d'application ProcédureDeSanctionAssociation
+  veille_de_l_échéance champ d'application ProcédureDeSanctionAssociation
+  jour_anniversaire_inclus champ d'application ProcédureDeSanctionAssociation
+  jour_anniversaire_exclu champ d'application ProcédureDeSanctionAssociation
+  tardive_fiction_définitive champ d'application ProcédureDeSanctionAssociation
+  tardive_effective champ d'application ProcédureDeSanctionAssociation
+  sans_décision_délai_expiré champ d'application ProcédureDeSanctionAssociation
+  sans_décision_jour_de_l_échéance champ d'application ProcédureDeSanctionAssociation
+  sans_audition champ d'application ProcédureDeSanctionAssociation
+  dûment_appelée champ d'application ProcédureDeSanctionAssociation
+  inexécution champ d'application ProcédureDeSanctionAssociation
+  sanctions_répétées champ d'application ProcédureDeSanctionAssociation
+  fin_de_mois champ d'application ProcédureDeSanctionAssociation
+
+champ d'application TestProcédureDeSanctionAssociation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine 2006-01-10, échéance 2006-04-10 ; décision
+  # le 2006-03-01 après audition : régulière ; information de l'Autorité avant le 2006-04-01.
+  définition dans_le_délai.date_d_application égal à |2005-07-27|
+  définition dans_le_délai.date_saisine égal à |2006-01-10|
+  définition dans_le_délai.date_decision égal à Présent contenu |2006-03-01|
+  définition dans_le_délai.date_appréciation égal à |2006-03-01|
+  définition dans_le_délai.personne_poursuivie_entendue égal à vrai
+  définition dans_le_délai.personne_poursuivie_dûment_appelée égal à faux
+  définition dans_le_délai.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition dans_le_délai.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition dans_le_délai.appréciation_effet_de_la_décision_tardive égal à faux
+  définition dans_le_délai.appréciation_jour_d_échéance_inclus égal à faux
+  assertion dans_le_délai.date_limite_de_décision = |2006-04-10|
+  assertion dans_le_délai.délai_expiré = faux
+  assertion dans_le_délai.décision_dans_le_délai = vrai
+  assertion dans_le_délai.décision_tardive = faux
+  assertion dans_le_délai.réputée_sans_sanction = faux
+  assertion dans_le_délai.audition_régulière = vrai
+  assertion dans_le_délai.sanction_régulièrement_prononcée = vrai
+  assertion dans_le_délai.exclusion_peut_être_prononcée = faux
+  assertion dans_le_délai.date_limite_d_information_de_l_amf = Présent contenu |2006-04-01|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le 2006-04-09, jour anniversaire exclu : dans le délai.
+  définition veille_de_l_échéance.date_d_application égal à |2005-07-27|
+  définition veille_de_l_échéance.date_saisine égal à |2006-01-10|
+  définition veille_de_l_échéance.date_decision égal à Présent contenu |2006-04-09|
+  définition veille_de_l_échéance.date_appréciation égal à |2006-05-20|
+  définition veille_de_l_échéance.personne_poursuivie_entendue égal à vrai
+  définition veille_de_l_échéance.personne_poursuivie_dûment_appelée égal à faux
+  définition veille_de_l_échéance.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition veille_de_l_échéance.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition veille_de_l_échéance.appréciation_effet_de_la_décision_tardive égal à faux
+  définition veille_de_l_échéance.appréciation_jour_d_échéance_inclus égal à faux
+  assertion veille_de_l_échéance.décision_dans_le_délai = vrai
+  assertion veille_de_l_échéance.décision_tardive = faux
+
+  # Exemple de la fiche : saisine 2006-01-10, décision 2006-04-10, jour anniversaire inclus : dans le
+  # délai.
+  définition jour_anniversaire_inclus.date_d_application égal à |2005-07-27|
+  définition jour_anniversaire_inclus.date_saisine égal à |2006-01-10|
+  définition jour_anniversaire_inclus.date_decision égal à Présent contenu |2006-04-10|
+  définition jour_anniversaire_inclus.date_appréciation égal à |2006-05-20|
+  définition jour_anniversaire_inclus.personne_poursuivie_entendue égal à vrai
+  définition jour_anniversaire_inclus.personne_poursuivie_dûment_appelée égal à faux
+  définition jour_anniversaire_inclus.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition jour_anniversaire_inclus.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition jour_anniversaire_inclus.appréciation_effet_de_la_décision_tardive égal à faux
+  définition jour_anniversaire_inclus.appréciation_jour_d_échéance_inclus égal à vrai
+  assertion jour_anniversaire_inclus.décision_dans_le_délai = vrai
+  assertion jour_anniversaire_inclus.décision_tardive = faux
+  assertion jour_anniversaire_inclus.réputée_sans_sanction = faux
+  assertion jour_anniversaire_inclus.sanction_régulièrement_prononcée = vrai
+
+  # Même exemple, le délai expire la veille : décision tardive ; sans effet (lecture de la fiction
+  # définitive), réputée sans sanction.
+  définition jour_anniversaire_exclu.date_d_application égal à |2005-07-27|
+  définition jour_anniversaire_exclu.date_saisine égal à |2006-01-10|
+  définition jour_anniversaire_exclu.date_decision égal à Présent contenu |2006-04-10|
+  définition jour_anniversaire_exclu.date_appréciation égal à |2006-05-20|
+  définition jour_anniversaire_exclu.personne_poursuivie_entendue égal à vrai
+  définition jour_anniversaire_exclu.personne_poursuivie_dûment_appelée égal à faux
+  définition jour_anniversaire_exclu.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition jour_anniversaire_exclu.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition jour_anniversaire_exclu.appréciation_effet_de_la_décision_tardive égal à faux
+  définition jour_anniversaire_exclu.appréciation_jour_d_échéance_inclus égal à faux
+  assertion jour_anniversaire_exclu.décision_dans_le_délai = faux
+  assertion jour_anniversaire_exclu.décision_tardive = vrai
+  assertion jour_anniversaire_exclu.réputée_sans_sanction = vrai
+  assertion jour_anniversaire_exclu.sanction_régulièrement_prononcée = faux
+
+  # Exemple de la fiche : saisine 2006-01-10, décision 2006-05-15 ; lecture A, la fiction est
+  # définitive.
+  définition tardive_fiction_définitive.date_d_application égal à |2005-07-27|
+  définition tardive_fiction_définitive.date_saisine égal à |2006-01-10|
+  définition tardive_fiction_définitive.date_decision égal à Présent contenu |2006-05-15|
+  définition tardive_fiction_définitive.date_appréciation égal à |2006-05-20|
+  définition tardive_fiction_définitive.personne_poursuivie_entendue égal à vrai
+  définition tardive_fiction_définitive.personne_poursuivie_dûment_appelée égal à faux
+  définition tardive_fiction_définitive.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition tardive_fiction_définitive.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition tardive_fiction_définitive.appréciation_effet_de_la_décision_tardive égal à faux
+  définition tardive_fiction_définitive.appréciation_jour_d_échéance_inclus égal à faux
+  assertion tardive_fiction_définitive.délai_expiré = vrai
+  assertion tardive_fiction_définitive.décision_tardive = vrai
+  assertion tardive_fiction_définitive.réputée_sans_sanction = vrai
+  assertion tardive_fiction_définitive.sanction_régulièrement_prononcée = faux
+  assertion tardive_fiction_définitive.date_limite_d_information_de_l_amf = Présent contenu |2006-06-15|
+
+  # Même exemple, lecture B, la décision expresse prime la fiction.
+  définition tardive_effective.date_d_application égal à |2005-07-27|
+  définition tardive_effective.date_saisine égal à |2006-01-10|
+  définition tardive_effective.date_decision égal à Présent contenu |2006-05-15|
+  définition tardive_effective.date_appréciation égal à |2006-05-20|
+  définition tardive_effective.personne_poursuivie_entendue égal à vrai
+  définition tardive_effective.personne_poursuivie_dûment_appelée égal à faux
+  définition tardive_effective.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition tardive_effective.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition tardive_effective.appréciation_effet_de_la_décision_tardive égal à vrai
+  définition tardive_effective.appréciation_jour_d_échéance_inclus égal à faux
+  assertion tardive_effective.décision_tardive = vrai
+  assertion tardive_effective.réputée_sans_sanction = faux
+  assertion tardive_effective.sanction_régulièrement_prononcée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision, appréciation le 2006-04-11, lendemain
+  # de l'échéance : réputée sans sanction.
+  définition sans_décision_délai_expiré.date_d_application égal à |2005-07-27|
+  définition sans_décision_délai_expiré.date_saisine égal à |2006-01-10|
+  définition sans_décision_délai_expiré.date_decision égal à Absent
+  définition sans_décision_délai_expiré.date_appréciation égal à |2006-04-11|
+  définition sans_décision_délai_expiré.personne_poursuivie_entendue égal à vrai
+  définition sans_décision_délai_expiré.personne_poursuivie_dûment_appelée égal à faux
+  définition sans_décision_délai_expiré.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition sans_décision_délai_expiré.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition sans_décision_délai_expiré.appréciation_effet_de_la_décision_tardive égal à faux
+  définition sans_décision_délai_expiré.appréciation_jour_d_échéance_inclus égal à faux
+  assertion sans_décision_délai_expiré.délai_expiré = vrai
+  assertion sans_décision_délai_expiré.décision_dans_le_délai = faux
+  assertion sans_décision_délai_expiré.décision_tardive = faux
+  assertion sans_décision_délai_expiré.réputée_sans_sanction = vrai
+  assertion sans_décision_délai_expiré.sanction_régulièrement_prononcée = faux
+  assertion sans_décision_délai_expiré.date_limite_d_information_de_l_amf = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision, appréciation le jour de l'échéance :
+  # délai non expiré.
+  définition sans_décision_jour_de_l_échéance.date_d_application égal à |2005-07-27|
+  définition sans_décision_jour_de_l_échéance.date_saisine égal à |2006-01-10|
+  définition sans_décision_jour_de_l_échéance.date_decision égal à Absent
+  définition sans_décision_jour_de_l_échéance.date_appréciation égal à |2006-04-10|
+  définition sans_décision_jour_de_l_échéance.personne_poursuivie_entendue égal à vrai
+  définition sans_décision_jour_de_l_échéance.personne_poursuivie_dûment_appelée égal à faux
+  définition sans_décision_jour_de_l_échéance.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition sans_décision_jour_de_l_échéance.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition sans_décision_jour_de_l_échéance.appréciation_effet_de_la_décision_tardive égal à faux
+  définition sans_décision_jour_de_l_échéance.appréciation_jour_d_échéance_inclus égal à faux
+  assertion sans_décision_jour_de_l_échéance.délai_expiré = faux
+  assertion sans_décision_jour_de_l_échéance.réputée_sans_sanction = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne ni entendue ni appelée : sanction irrégulière.
+  définition sans_audition.date_d_application égal à |2005-07-27|
+  définition sans_audition.date_saisine égal à |2006-01-10|
+  définition sans_audition.date_decision égal à Présent contenu |2006-03-01|
+  définition sans_audition.date_appréciation égal à |2006-05-20|
+  définition sans_audition.personne_poursuivie_entendue égal à faux
+  définition sans_audition.personne_poursuivie_dûment_appelée égal à faux
+  définition sans_audition.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition sans_audition.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition sans_audition.appréciation_effet_de_la_décision_tardive égal à faux
+  définition sans_audition.appréciation_jour_d_échéance_inclus égal à faux
+  assertion sans_audition.audition_régulière = faux
+  assertion sans_audition.sanction_régulièrement_prononcée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non entendue mais dûment appelée.
+  définition dûment_appelée.date_d_application égal à |2005-07-27|
+  définition dûment_appelée.date_saisine égal à |2006-01-10|
+  définition dûment_appelée.date_decision égal à Présent contenu |2006-03-01|
+  définition dûment_appelée.date_appréciation égal à |2006-05-20|
+  définition dûment_appelée.personne_poursuivie_entendue égal à faux
+  définition dûment_appelée.personne_poursuivie_dûment_appelée égal à vrai
+  définition dûment_appelée.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition dûment_appelée.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition dûment_appelée.appréciation_effet_de_la_décision_tardive égal à faux
+  définition dûment_appelée.appréciation_jour_d_échéance_inclus égal à faux
+  assertion dûment_appelée.audition_régulière = vrai
+  assertion dûment_appelée.sanction_régulièrement_prononcée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'adhérent n'exécute pas une sanction : exclusion possible.
+  définition inexécution.date_d_application égal à |2005-07-27|
+  définition inexécution.date_saisine égal à |2006-01-10|
+  définition inexécution.date_decision égal à Présent contenu |2006-03-01|
+  définition inexécution.date_appréciation égal à |2006-05-20|
+  définition inexécution.personne_poursuivie_entendue égal à vrai
+  définition inexécution.personne_poursuivie_dûment_appelée égal à faux
+  définition inexécution.adhérent_n_exécute_pas_une_sanction_prononcée égal à vrai
+  définition inexécution.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition inexécution.appréciation_effet_de_la_décision_tardive égal à faux
+  définition inexécution.appréciation_jour_d_échéance_inclus égal à faux
+  assertion inexécution.exclusion_peut_être_prononcée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'adhérent a été sanctionné de façon répétée.
+  définition sanctions_répétées.date_d_application égal à |2005-07-27|
+  définition sanctions_répétées.date_saisine égal à |2006-01-10|
+  définition sanctions_répétées.date_decision égal à Présent contenu |2006-03-01|
+  définition sanctions_répétées.date_appréciation égal à |2006-05-20|
+  définition sanctions_répétées.personne_poursuivie_entendue égal à vrai
+  définition sanctions_répétées.personne_poursuivie_dûment_appelée égal à faux
+  définition sanctions_répétées.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition sanctions_répétées.adhérent_sanctionné_de_façon_répétée égal à vrai
+  définition sanctions_répétées.appréciation_effet_de_la_décision_tardive égal à faux
+  définition sanctions_répétées.appréciation_jour_d_échéance_inclus égal à faux
+  assertion sanctions_répétées.exclusion_peut_être_prononcée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine 2006-11-30 : échéance ramenée au 2007-02-28 ;
+  # décision 2007-01-31 : information avant le 2007-02-28.
+  définition fin_de_mois.date_d_application égal à |2005-07-27|
+  définition fin_de_mois.date_saisine égal à |2006-11-30|
+  définition fin_de_mois.date_decision égal à Présent contenu |2007-01-31|
+  définition fin_de_mois.date_appréciation égal à |2007-02-01|
+  définition fin_de_mois.personne_poursuivie_entendue égal à vrai
+  définition fin_de_mois.personne_poursuivie_dûment_appelée égal à faux
+  définition fin_de_mois.adhérent_n_exécute_pas_une_sanction_prononcée égal à faux
+  définition fin_de_mois.adhérent_sanctionné_de_façon_répétée égal à faux
+  définition fin_de_mois.appréciation_effet_de_la_décision_tardive égal à faux
+  définition fin_de_mois.appréciation_jour_d_échéance_inclus égal à faux
+  assertion fin_de_mois.date_limite_de_décision = |2007-02-28|
+  assertion fin_de_mois.décision_dans_le_délai = vrai
+  assertion fin_de_mois.date_limite_d_information_de_l_amf = Présent contenu |2007-02-28|
+```

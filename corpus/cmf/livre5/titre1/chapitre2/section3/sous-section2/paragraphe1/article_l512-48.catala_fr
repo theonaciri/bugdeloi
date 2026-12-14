@@ -1,0 +1,91 @@
+#### Article L512-48|LEGIARTI000006655336
+
+Les droits de vote attachés aux actions de l'organe central du crédit agricole détenues par les caisses régionales de crédit agricole mutuel sont répartis pour un tiers par parts égales entre ces dernières et pour deux tiers proportionnellement au nombre d'actions détenues par chacune d'entre elles.
+
+Interface `RepartitionDesDroitsDeVote@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant donne, pour chaque caisse régionale, le nombre d'actions de l'organe central qu'elle détient. Les sorties expriment les droits de vote en fraction du total des droits attachés à ces actions (1 = tous les droits) : un tiers à parts égales, deux tiers au prorata des actions, et leur somme par caisse, dans l'ordre de la liste. Le texte ne règle ni une liste vide de caisses ni un total d'actions nul, où la répartition n'a pas de sens : ces cas restent sans règle.
+
+```catala
+déclaration champ d'application RepartitionDesDroitsDeVote:
+  entrée date_d_application contenu date
+  entrée actions_detenues_par_caisse_regionale contenu liste de entier
+  résultat nombre_de_caisses contenu entier
+  résultat total_des_actions contenu entier
+  résultat part_egale_par_caisse contenu décimal
+  résultat part_proportionnelle_par_caisse contenu liste de décimal
+  résultat voix_par_caisse contenu liste de décimal
+
+champ d'application RepartitionDesDroitsDeVote:
+  # LEGIARTI000006655336, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L512-48, alinéa unique : les caisses régionales entre lesquelles les droits sont répartis.
+  définition nombre_de_caisses égal à nombre de actions_detenues_par_caisse_regionale
+
+  # Article L512-48, alinéa unique : nombre total d'actions détenues par les caisses régionales.
+  définition total_des_actions égal à Entier.somme de actions_detenues_par_caisse_regionale
+
+  # TODO juridique : candidat VIDE de la fiche. Aucune caisse : le texte ne dit pas comment répartir le
+  # tiers égalitaire ; la sortie reste sans règle.
+  # Article L512-48, alinéa unique : un tiers par parts égales entre les caisses régionales.
+  définition part_egale_par_caisse sous condition nombre_de_caisses > 0
+  conséquence égal à (1,0 / 3,0) / (décimal de nombre_de_caisses)
+
+  # TODO juridique : candidat VIDE de la fiche. Total d'actions nul : la proportion n'est pas définie ;
+  # la sortie reste sans règle.
+  # Article L512-48, alinéa unique : deux tiers proportionnellement au nombre d'actions de chacune.
+  définition part_proportionnelle_par_caisse sous condition total_des_actions > 0
+  conséquence égal à
+    transforme chaque actions parmi actions_detenues_par_caisse_regionale
+    # Article L512-48, alinéa unique : deux tiers au prorata des actions détenues.
+    en (2,0 / 3,0) * (décimal de actions) / (décimal de total_des_actions)
+
+  # Article L512-48, alinéa unique : les deux fractions s'ajoutent pour chaque caisse.
+  définition voix_par_caisse égal à
+    transforme chaque part parmi part_proportionnelle_par_caisse
+    en part_egale_par_caisse + part
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRepartitionDesDroitsDeVote:
+  deux_caisses champ d'application RepartitionDesDroitsDeVote
+  trois_caisses champ d'application RepartitionDesDroitsDeVote
+  caisse_unique champ d'application RepartitionDesDroitsDeVote
+
+champ d'application TestRepartitionDesDroitsDeVote:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actions [10; 30] :
+  # part égale 1/3 / 2 = 1/6 ; parts proportionnelles 2/3 × 10/40 = 1/6 et 2/3 × 30/40 = 1/2 ;
+  # voix 1/3 et 2/3, total 1.
+  définition deux_caisses.date_d_application égal à |2005-05-07|
+  définition deux_caisses.actions_detenues_par_caisse_regionale égal à [10; 30]
+  assertion deux_caisses.nombre_de_caisses = 2
+  assertion deux_caisses.total_des_actions = 40
+  assertion deux_caisses.part_egale_par_caisse = 1,0 / 6,0
+  assertion Liste.nième_élément de deux_caisses.part_proportionnelle_par_caisse, 1
+    = Présent contenu (1,0 / 6,0)
+  assertion Liste.nième_élément de deux_caisses.part_proportionnelle_par_caisse, 2
+    = Présent contenu (1,0 / 2,0)
+  assertion Liste.nième_élément de deux_caisses.voix_par_caisse, 1 = Présent contenu (1,0 / 3,0)
+  assertion Liste.nième_élément de deux_caisses.voix_par_caisse, 2 = Présent contenu (2,0 / 3,0)
+  assertion (Décimal.somme de deux_caisses.voix_par_caisse) = 1,0
+
+  # Cas d'essai synthétique : actions [0; 50; 100] : part égale 1/9 ; parts proportionnelles 0, 2/9
+  # et 4/9 ; voix 1/9, 3/9 et 5/9. Une caisse sans action garde sa part égale.
+  définition trois_caisses.date_d_application égal à |2005-05-07|
+  définition trois_caisses.actions_detenues_par_caisse_regionale égal à [0; 50; 100]
+  assertion trois_caisses.nombre_de_caisses = 3
+  assertion trois_caisses.total_des_actions = 150
+  assertion trois_caisses.part_egale_par_caisse = 1,0 / 9,0
+  assertion Liste.nième_élément de trois_caisses.voix_par_caisse, 1 = Présent contenu (1,0 / 9,0)
+  assertion Liste.nième_élément de trois_caisses.voix_par_caisse, 2 = Présent contenu (3,0 / 9,0)
+  assertion Liste.nième_élément de trois_caisses.voix_par_caisse, 3 = Présent contenu (5,0 / 9,0)
+  assertion (Décimal.somme de trois_caisses.voix_par_caisse) = 1,0
+
+  # Cas d'essai synthétique : une seule caisse avec 7 actions : 1/3 + 2/3 = 1.
+  définition caisse_unique.date_d_application égal à |2005-05-07|
+  définition caisse_unique.actions_detenues_par_caisse_regionale égal à [7]
+  assertion caisse_unique.part_egale_par_caisse = 1,0 / 3,0
+  assertion Liste.nième_élément de caisse_unique.voix_par_caisse, 1 = Présent contenu 1,0
+```

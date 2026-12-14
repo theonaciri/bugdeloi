@@ -1,0 +1,92 @@
+#### Article L545-6|LEGIARTI000006658275
+
+Tout prestataire de services d'investissement qui a recours à un agent lié prend les mesures adéquates afin d'éviter que les activités de ce dernier n'entrant pas dans le champ d'application du présent chapitre aient un effet négatif sur les activités que ce même agent exerce pour le compte dudit prestataire.
+
+Interface `MesuresAgentLie@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
+
+L'appelant décrit le recours à un agent lié, les activités hors champ de cet agent et leur effet négatif sur celles qu'il exerce pour le prestataire, et apprécie lui-même si les mesures prises sont adéquates (standard non calculable). La sortie `manquement` vaut vrai, comme la fiche la définit, quand ces trois faits sont réunis et que les mesures ne sont pas adéquates. Le texte impose des mesures « afin d'éviter » l'effet négatif : la fiche n'y voit un manquement que lorsque cet effet s'est produit.
+
+```catala
+déclaration champ d'application MesuresAgentLie:
+  entrée date_d_application contenu date
+  entrée recours_a_un_agent_lie contenu booléen
+  entrée agent_exerce_des_activites_hors_du_champ_du_chapitre contenu booléen
+  entrée effet_negatif_sur_les_activites_pour_le_prestataire contenu booléen
+  entrée appréciation_mesures_adéquates_prises contenu booléen
+  résultat manquement contenu booléen
+  interne situation_visée contenu booléen
+
+champ d'application MesuresAgentLie:
+  # LEGIARTI000006658275, version applicable à compter du 2007-11-01.
+  assertion date_d_application >= |2007-11-01|
+
+  # TODO juridique : le texte impose des mesures « afin d'éviter » l'effet négatif, obligation qui
+  # pourrait être méconnue même sans effet constaté ; la sortie de la fiche exige l'effet négatif.
+  # Article L545-6, alinéa unique : prestataire recourant à un agent lié dont les activités hors champ
+  # ont un effet négatif sur celles exercées pour son compte.
+  définition situation_visée égal à
+    recours_a_un_agent_lie
+    et agent_exerce_des_activites_hors_du_champ_du_chapitre
+    et effet_negatif_sur_les_activites_pour_le_prestataire
+
+  # Article L545-6, alinéa unique : le prestataire « prend les mesures adéquates » ; leur défaut est un
+  # manquement.
+  définition manquement sous condition situation_visée
+  conséquence égal à non appréciation_mesures_adéquates_prises
+
+  # Article L545-6, alinéa unique : hors de la situation visée, aucun manquement n'est retenu.
+  définition manquement sous condition non situation_visée
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMesuresAgentLie:
+  manquement_constaté champ d'application MesuresAgentLie
+  mesures_adéquates champ d'application MesuresAgentLie
+  sans_agent_lié champ d'application MesuresAgentLie
+  sans_activité_hors_champ champ d'application MesuresAgentLie
+  sans_effet_négatif champ d'application MesuresAgentLie
+
+champ d'application TestMesuresAgentLie:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent lié, activités hors champ à effet négatif, mesures
+  # inadéquates : manquement.
+  définition manquement_constaté.date_d_application égal à |2007-11-01|
+  définition manquement_constaté.recours_a_un_agent_lie égal à vrai
+  définition manquement_constaté.agent_exerce_des_activites_hors_du_champ_du_chapitre égal à vrai
+  définition manquement_constaté.effet_negatif_sur_les_activites_pour_le_prestataire égal à vrai
+  définition manquement_constaté.appréciation_mesures_adéquates_prises égal à faux
+  assertion manquement_constaté.manquement = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même situation, mesures adéquates : pas de manquement.
+  définition mesures_adéquates.date_d_application égal à |2007-11-01|
+  définition mesures_adéquates.recours_a_un_agent_lie égal à vrai
+  définition mesures_adéquates.agent_exerce_des_activites_hors_du_champ_du_chapitre égal à vrai
+  définition mesures_adéquates.effet_negatif_sur_les_activites_pour_le_prestataire égal à vrai
+  définition mesures_adéquates.appréciation_mesures_adéquates_prises égal à vrai
+  assertion mesures_adéquates.manquement = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun recours à un agent lié.
+  définition sans_agent_lié.date_d_application égal à |2007-11-01|
+  définition sans_agent_lié.recours_a_un_agent_lie égal à faux
+  définition sans_agent_lié.agent_exerce_des_activites_hors_du_champ_du_chapitre égal à vrai
+  définition sans_agent_lié.effet_negatif_sur_les_activites_pour_le_prestataire égal à vrai
+  définition sans_agent_lié.appréciation_mesures_adéquates_prises égal à faux
+  assertion sans_agent_lié.manquement = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'agent n'exerce pas d'activité hors champ.
+  définition sans_activité_hors_champ.date_d_application égal à |2007-11-01|
+  définition sans_activité_hors_champ.recours_a_un_agent_lie égal à vrai
+  définition sans_activité_hors_champ.agent_exerce_des_activites_hors_du_champ_du_chapitre égal à faux
+  définition sans_activité_hors_champ.effet_negatif_sur_les_activites_pour_le_prestataire égal à vrai
+  définition sans_activité_hors_champ.appréciation_mesures_adéquates_prises égal à faux
+  assertion sans_activité_hors_champ.manquement = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun effet négatif constaté.
+  définition sans_effet_négatif.date_d_application égal à |2007-11-01|
+  définition sans_effet_négatif.recours_a_un_agent_lie égal à vrai
+  définition sans_effet_négatif.agent_exerce_des_activites_hors_du_champ_du_chapitre égal à vrai
+  définition sans_effet_négatif.effet_negatif_sur_les_activites_pour_le_prestataire égal à faux
+  définition sans_effet_négatif.appréciation_mesures_adéquates_prises égal à faux
+  assertion sans_effet_négatif.manquement = faux
+```
