@@ -1,0 +1,252 @@
+#### Article L512-38|LEGIARTI000006655246
+
+Dans le cas où le conseil d'administration d'une caisse régionale de crédit agricole mutuel cesserait ses fonctions ou prendrait des décisions contraires aux dispositions légales ou réglementaires ou aux instructions de l'organe central du crédit agricole, celui-ci peut nommer une commission chargée de la gestion provisoire de la caisse régionale en attendant l'élection d'un nouveau conseil d'administration. Les prêts à des administrateurs de caisses régionales de crédit agricole mutuel ne peuvent être consentis que par une délibération spéciale motivée des conseils d'administration et doivent être autorisés par l'organe central du crédit agricole. De même, les prêts aux administrateurs de caisses locales doivent faire l'objet d'une délibération analogue des conseils d'administration et être autorisés par la caisse régionale. Les prêts consentis à une collectivité qui a un ou plusieurs administrateurs communs avec la caisse prêteuse doivent faire l'objet d'une décision spéciale motivée du conseil d'administration de la caisse régionale, ladite décision devant être communiquée à l'organe central du crédit agricole.
+
+Interface `AdministrationEtPretsCaissesCreditAgricole@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant indique si le conseil d'administration de la caisse régionale a cessé ses fonctions, fournit l'appréciation du caractère contraire de ses décisions à la loi, au règlement ou aux instructions de l'organe central, la qualité de l'emprunteur et les délibérations, décisions, autorisations et communications intervenues pour le prêt. `nomination_commission_de_gestion_provisoire_possible` dit si l'organe central peut nommer une commission de gestion provisoire (faculté, non obligation) ; `conditions_speciales_du_pret` dit si les conditions propres à la qualité de l'emprunteur sont remplies, et vaut `AucuneConditionSpeciale` pour un autre emprunteur.
+
+```catala
+déclaration énumération EmprunteurCaisseCreditAgricole:
+  -- AdministrateurCaisseRegionale
+  -- AdministrateurCaisseLocale
+  -- CollectiviteAvecAdministrateurCommun
+  -- Autre
+
+déclaration énumération ConditionsSpecialesDuPret:
+  -- ConditionsRemplies
+  -- ConditionsNonRemplies
+  -- AucuneConditionSpeciale
+
+déclaration champ d'application AdministrationEtPretsCaissesCreditAgricole:
+  entrée date_d_application contenu date
+  entrée conseil_d_administration_a_casse_ses_fonctions contenu booléen
+  entrée appréciation_decisions_contraires_aux_dispositions_ou_instructions contenu booléen
+  entrée qualite_de_l_emprunteur contenu EmprunteurCaisseCreditAgricole
+  entrée deliberation_speciale_motivee_du_conseil contenu booléen
+  entrée autorise_par_l_organe_central contenu booléen
+  entrée autorise_par_la_caisse_regionale contenu booléen
+  entrée decision_speciale_motivee_du_conseil_de_la_caisse_regionale contenu booléen
+  entrée decision_communiquee_a_l_organe_central contenu booléen
+  résultat nomination_commission_de_gestion_provisoire_possible contenu booléen
+  résultat conditions_speciales_du_pret contenu ConditionsSpecialesDuPret
+
+champ d'application AdministrationEtPretsCaissesCreditAgricole:
+  # LEGIARTI000006655246, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L512-38, première phrase : conseil ayant cessé ses fonctions ou décisions contraires aux
+  # dispositions légales ou réglementaires ou aux instructions de l'organe central : celui-ci peut nommer
+  # une commission de gestion provisoire.
+  définition nomination_commission_de_gestion_provisoire_possible égal à
+    conseil_d_administration_a_casse_ses_fonctions
+    ou appréciation_decisions_contraires_aux_dispositions_ou_instructions
+
+  # Article L512-38, deuxième phrase : prêt à un administrateur de caisse régionale, délibération spéciale
+  # motivée et autorisation de l'organe central.
+  définition conditions_speciales_du_pret sous condition
+    qualite_de_l_emprunteur = AdministrateurCaisseRegionale
+  conséquence égal à
+    si deliberation_speciale_motivee_du_conseil et autorise_par_l_organe_central
+    alors ConditionsRemplies
+    sinon ConditionsNonRemplies
+  # Article L512-38, troisième phrase : prêt à un administrateur de caisse locale, délibération analogue
+  # et autorisation de la caisse régionale.
+  définition conditions_speciales_du_pret sous condition
+    qualite_de_l_emprunteur = AdministrateurCaisseLocale
+  conséquence égal à
+    si deliberation_speciale_motivee_du_conseil et autorise_par_la_caisse_regionale
+    alors ConditionsRemplies
+    sinon ConditionsNonRemplies
+  # Article L512-38, quatrième phrase : prêt à une collectivité ayant un administrateur commun avec la
+  # caisse prêteuse, décision spéciale motivée du conseil de la caisse régionale communiquée à l'organe
+  # central.
+  définition conditions_speciales_du_pret sous condition
+    qualite_de_l_emprunteur = CollectiviteAvecAdministrateurCommun
+  conséquence égal à
+    si decision_speciale_motivee_du_conseil_de_la_caisse_regionale
+      et decision_communiquee_a_l_organe_central
+    alors ConditionsRemplies
+    sinon ConditionsNonRemplies
+  # Article L512-38 : aucune des trois dernières phrases ne vise un autre emprunteur.
+  définition conditions_speciales_du_pret sous condition qualite_de_l_emprunteur = Autre
+  conséquence égal à AucuneConditionSpeciale
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAdministrationEtPretsCaissesCreditAgricole:
+  administrateur_régional_conforme champ d'application AdministrationEtPretsCaissesCreditAgricole
+  administrateur_régional_sans_délibération champ d'application AdministrationEtPretsCaissesCreditAgricole
+  administrateur_régional_sans_autorisation champ d'application AdministrationEtPretsCaissesCreditAgricole
+  administrateur_local_conforme champ d'application AdministrationEtPretsCaissesCreditAgricole
+  administrateur_local_sans_délibération champ d'application AdministrationEtPretsCaissesCreditAgricole
+  administrateur_local_sans_autorisation_régionale champ d'application AdministrationEtPretsCaissesCreditAgricole
+  collectivité_conforme champ d'application AdministrationEtPretsCaissesCreditAgricole
+  collectivité_sans_décision champ d'application AdministrationEtPretsCaissesCreditAgricole
+  collectivité_sans_communication champ d'application AdministrationEtPretsCaissesCreditAgricole
+  autre_emprunteur champ d'application AdministrationEtPretsCaissesCreditAgricole
+  conseil_ayant_cessé champ d'application AdministrationEtPretsCaissesCreditAgricole
+  décisions_contraires champ d'application AdministrationEtPretsCaissesCreditAgricole
+
+champ d'application TestAdministrationEtPretsCaissesCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêt à un administrateur de
+  # caisse régionale, délibération et autorisation de l'organe central : conditions remplies.
+  définition administrateur_régional_conforme.date_d_application égal à |2005-05-07|
+  définition administrateur_régional_conforme.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition administrateur_régional_conforme.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition administrateur_régional_conforme.qualite_de_l_emprunteur égal à AdministrateurCaisseRegionale
+  définition administrateur_régional_conforme.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition administrateur_régional_conforme.autorise_par_l_organe_central égal à vrai
+  définition administrateur_régional_conforme.autorise_par_la_caisse_regionale égal à faux
+  définition administrateur_régional_conforme.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition administrateur_régional_conforme.decision_communiquee_a_l_organe_central égal à faux
+  assertion administrateur_régional_conforme.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion administrateur_régional_conforme.conditions_speciales_du_pret = ConditionsRemplies
+
+  # Cas d'essai synthétique : sans délibération spéciale motivée : non remplies.
+  définition administrateur_régional_sans_délibération.date_d_application égal à |2005-05-07|
+  définition administrateur_régional_sans_délibération.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition administrateur_régional_sans_délibération.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition administrateur_régional_sans_délibération.qualite_de_l_emprunteur égal à AdministrateurCaisseRegionale
+  définition administrateur_régional_sans_délibération.deliberation_speciale_motivee_du_conseil égal à faux
+  définition administrateur_régional_sans_délibération.autorise_par_l_organe_central égal à vrai
+  définition administrateur_régional_sans_délibération.autorise_par_la_caisse_regionale égal à faux
+  définition administrateur_régional_sans_délibération.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition administrateur_régional_sans_délibération.decision_communiquee_a_l_organe_central égal à faux
+  assertion administrateur_régional_sans_délibération.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion administrateur_régional_sans_délibération.conditions_speciales_du_pret = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : sans autorisation de l'organe central, malgré celle de la caisse régionale :
+  # non remplies.
+  définition administrateur_régional_sans_autorisation.date_d_application égal à |2005-05-07|
+  définition administrateur_régional_sans_autorisation.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition administrateur_régional_sans_autorisation.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition administrateur_régional_sans_autorisation.qualite_de_l_emprunteur égal à AdministrateurCaisseRegionale
+  définition administrateur_régional_sans_autorisation.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition administrateur_régional_sans_autorisation.autorise_par_l_organe_central égal à faux
+  définition administrateur_régional_sans_autorisation.autorise_par_la_caisse_regionale égal à vrai
+  définition administrateur_régional_sans_autorisation.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition administrateur_régional_sans_autorisation.decision_communiquee_a_l_organe_central égal à faux
+  assertion administrateur_régional_sans_autorisation.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion administrateur_régional_sans_autorisation.conditions_speciales_du_pret = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : administrateur de caisse locale, délibération et autorisation de la caisse
+  # régionale : remplies.
+  définition administrateur_local_conforme.date_d_application égal à |2005-05-07|
+  définition administrateur_local_conforme.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition administrateur_local_conforme.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition administrateur_local_conforme.qualite_de_l_emprunteur égal à AdministrateurCaisseLocale
+  définition administrateur_local_conforme.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition administrateur_local_conforme.autorise_par_l_organe_central égal à faux
+  définition administrateur_local_conforme.autorise_par_la_caisse_regionale égal à vrai
+  définition administrateur_local_conforme.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition administrateur_local_conforme.decision_communiquee_a_l_organe_central égal à faux
+  assertion administrateur_local_conforme.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion administrateur_local_conforme.conditions_speciales_du_pret = ConditionsRemplies
+
+  # Cas d'essai synthétique : administrateur de caisse locale sans délibération : non remplies.
+  définition administrateur_local_sans_délibération.date_d_application égal à |2005-05-07|
+  définition administrateur_local_sans_délibération.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition administrateur_local_sans_délibération.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition administrateur_local_sans_délibération.qualite_de_l_emprunteur égal à AdministrateurCaisseLocale
+  définition administrateur_local_sans_délibération.deliberation_speciale_motivee_du_conseil égal à faux
+  définition administrateur_local_sans_délibération.autorise_par_l_organe_central égal à vrai
+  définition administrateur_local_sans_délibération.autorise_par_la_caisse_regionale égal à vrai
+  définition administrateur_local_sans_délibération.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition administrateur_local_sans_délibération.decision_communiquee_a_l_organe_central égal à faux
+  assertion administrateur_local_sans_délibération.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion administrateur_local_sans_délibération.conditions_speciales_du_pret = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : autorisé par l'organe central mais non par la caisse régionale : non remplies.
+  définition administrateur_local_sans_autorisation_régionale.date_d_application égal à |2005-05-07|
+  définition administrateur_local_sans_autorisation_régionale.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition administrateur_local_sans_autorisation_régionale.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition administrateur_local_sans_autorisation_régionale.qualite_de_l_emprunteur égal à AdministrateurCaisseLocale
+  définition administrateur_local_sans_autorisation_régionale.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition administrateur_local_sans_autorisation_régionale.autorise_par_l_organe_central égal à vrai
+  définition administrateur_local_sans_autorisation_régionale.autorise_par_la_caisse_regionale égal à faux
+  définition administrateur_local_sans_autorisation_régionale.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition administrateur_local_sans_autorisation_régionale.decision_communiquee_a_l_organe_central égal à faux
+  assertion administrateur_local_sans_autorisation_régionale.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion administrateur_local_sans_autorisation_régionale.conditions_speciales_du_pret = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : collectivité avec administrateur commun, décision spéciale motivée
+  # communiquée à l'organe central : remplies.
+  définition collectivité_conforme.date_d_application égal à |2005-05-07|
+  définition collectivité_conforme.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition collectivité_conforme.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition collectivité_conforme.qualite_de_l_emprunteur égal à CollectiviteAvecAdministrateurCommun
+  définition collectivité_conforme.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition collectivité_conforme.autorise_par_l_organe_central égal à vrai
+  définition collectivité_conforme.autorise_par_la_caisse_regionale égal à faux
+  définition collectivité_conforme.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à vrai
+  définition collectivité_conforme.decision_communiquee_a_l_organe_central égal à vrai
+  assertion collectivité_conforme.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion collectivité_conforme.conditions_speciales_du_pret = ConditionsRemplies
+
+  # Cas d'essai synthétique : sans décision spéciale motivée : non remplies.
+  définition collectivité_sans_décision.date_d_application égal à |2005-05-07|
+  définition collectivité_sans_décision.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition collectivité_sans_décision.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition collectivité_sans_décision.qualite_de_l_emprunteur égal à CollectiviteAvecAdministrateurCommun
+  définition collectivité_sans_décision.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition collectivité_sans_décision.autorise_par_l_organe_central égal à vrai
+  définition collectivité_sans_décision.autorise_par_la_caisse_regionale égal à faux
+  définition collectivité_sans_décision.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition collectivité_sans_décision.decision_communiquee_a_l_organe_central égal à vrai
+  assertion collectivité_sans_décision.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion collectivité_sans_décision.conditions_speciales_du_pret = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : décision non communiquée à l'organe central : non remplies.
+  définition collectivité_sans_communication.date_d_application égal à |2005-05-07|
+  définition collectivité_sans_communication.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition collectivité_sans_communication.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition collectivité_sans_communication.qualite_de_l_emprunteur égal à CollectiviteAvecAdministrateurCommun
+  définition collectivité_sans_communication.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition collectivité_sans_communication.autorise_par_l_organe_central égal à vrai
+  définition collectivité_sans_communication.autorise_par_la_caisse_regionale égal à faux
+  définition collectivité_sans_communication.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à vrai
+  définition collectivité_sans_communication.decision_communiquee_a_l_organe_central égal à faux
+  assertion collectivité_sans_communication.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion collectivité_sans_communication.conditions_speciales_du_pret = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : autre emprunteur, aucune délibération : aucune condition spéciale.
+  définition autre_emprunteur.date_d_application égal à |2005-05-07|
+  définition autre_emprunteur.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition autre_emprunteur.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition autre_emprunteur.qualite_de_l_emprunteur égal à Autre
+  définition autre_emprunteur.deliberation_speciale_motivee_du_conseil égal à faux
+  définition autre_emprunteur.autorise_par_l_organe_central égal à faux
+  définition autre_emprunteur.autorise_par_la_caisse_regionale égal à faux
+  définition autre_emprunteur.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition autre_emprunteur.decision_communiquee_a_l_organe_central égal à faux
+  assertion autre_emprunteur.nomination_commission_de_gestion_provisoire_possible = faux
+  assertion autre_emprunteur.conditions_speciales_du_pret = AucuneConditionSpeciale
+
+  # Cas d'essai synthétique : conseil ayant cessé ses fonctions : nomination possible.
+  définition conseil_ayant_cessé.date_d_application égal à |2005-05-07|
+  définition conseil_ayant_cessé.conseil_d_administration_a_casse_ses_fonctions égal à vrai
+  définition conseil_ayant_cessé.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à faux
+  définition conseil_ayant_cessé.qualite_de_l_emprunteur égal à AdministrateurCaisseRegionale
+  définition conseil_ayant_cessé.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition conseil_ayant_cessé.autorise_par_l_organe_central égal à vrai
+  définition conseil_ayant_cessé.autorise_par_la_caisse_regionale égal à faux
+  définition conseil_ayant_cessé.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition conseil_ayant_cessé.decision_communiquee_a_l_organe_central égal à faux
+  assertion conseil_ayant_cessé.nomination_commission_de_gestion_provisoire_possible = vrai
+  assertion conseil_ayant_cessé.conditions_speciales_du_pret = ConditionsRemplies
+
+  # Cas d'essai synthétique : décisions appréciées contraires aux instructions : nomination possible.
+  définition décisions_contraires.date_d_application égal à |2005-05-07|
+  définition décisions_contraires.conseil_d_administration_a_casse_ses_fonctions égal à faux
+  définition décisions_contraires.appréciation_decisions_contraires_aux_dispositions_ou_instructions égal à vrai
+  définition décisions_contraires.qualite_de_l_emprunteur égal à AdministrateurCaisseRegionale
+  définition décisions_contraires.deliberation_speciale_motivee_du_conseil égal à vrai
+  définition décisions_contraires.autorise_par_l_organe_central égal à vrai
+  définition décisions_contraires.autorise_par_la_caisse_regionale égal à faux
+  définition décisions_contraires.decision_speciale_motivee_du_conseil_de_la_caisse_regionale égal à faux
+  définition décisions_contraires.decision_communiquee_a_l_organe_central égal à faux
+  assertion décisions_contraires.nomination_commission_de_gestion_provisoire_possible = vrai
+  assertion décisions_contraires.conditions_speciales_du_pret = ConditionsRemplies
+```

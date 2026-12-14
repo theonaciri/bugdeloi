@@ -1,0 +1,83 @@
+#### Article L512-35|LEGIARTI000006655206
+
+Pour faire des opérations avec une caisse régionale de crédit agricole mutuel, une caisse locale de crédit agricole mutuel doit y être préalablement autorisée par l'organe central du crédit agricole. Elle doit, en outre, être régulièrement affiliée à cette caisse régionale et avoir souscrit au moins une part du capital social de celle-ci.
+
+Interface `ConditionsDOperationsCaisseLocaleCreditAgricole@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant indique si la caisse locale a été préalablement autorisée par l'organe central du crédit agricole, si elle est régulièrement affiliée à la caisse régionale et combien de parts du capital social de celle-ci elle a souscrites. La sortie vaut vrai quand les trois conditions cumulatives sont réunies, une seule part suffisant.
+
+```catala
+déclaration champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole:
+  entrée date_d_application contenu date
+  entrée autorisee_par_l_organe_central contenu booléen
+  entrée affiliee_regulierement_a_la_caisse_regionale contenu booléen
+  entrée parts_souscrites_au_capital_de_la_caisse_regionale contenu entier
+  résultat operations_avec_la_caisse_regionale_autorisees contenu booléen
+
+champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole:
+  # LEGIARTI000006655206, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L512-35 : autorisation préalable de l'organe central, affiliation régulière à la caisse
+  # régionale et souscription d'« au moins une part » de son capital social.
+  définition operations_avec_la_caisse_regionale_autorisees sous condition
+    autorisee_par_l_organe_central
+    et affiliee_regulierement_a_la_caisse_regionale
+    # Article L512-35, seconde phrase : « au moins une part » du capital social.
+    et parts_souscrites_au_capital_de_la_caisse_regionale >= 1
+  conséquence égal à vrai
+  # Article L512-35 : une des trois conditions manque (moins d'une part souscrite, soit aucune).
+  définition operations_avec_la_caisse_regionale_autorisees sous condition
+    non autorisee_par_l_organe_central
+    ou non affiliee_regulierement_a_la_caisse_regionale
+    # Article L512-35, seconde phrase : moins d'« une part » souscrite.
+    ou parts_souscrites_au_capital_de_la_caisse_regionale < 1
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConditionsDOperationsCaisseLocaleCreditAgricole:
+  une_part champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole
+  plusieurs_parts champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole
+  aucune_part champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole
+  sans_autorisation champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole
+  non_affiliée champ d'application ConditionsDOperationsCaisseLocaleCreditAgricole
+
+champ d'application TestConditionsDOperationsCaisseLocaleCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autorisée, affiliée, une
+  # part souscrite, au seuil : opérations autorisées.
+  définition une_part.date_d_application égal à |2005-05-07|
+  définition une_part.autorisee_par_l_organe_central égal à vrai
+  définition une_part.affiliee_regulierement_a_la_caisse_regionale égal à vrai
+  définition une_part.parts_souscrites_au_capital_de_la_caisse_regionale égal à 1
+  assertion une_part.operations_avec_la_caisse_regionale_autorisees = vrai
+
+  # Cas d'essai synthétique : deux parts, au-dessus du seuil : autorisées.
+  définition plusieurs_parts.date_d_application égal à |2005-05-07|
+  définition plusieurs_parts.autorisee_par_l_organe_central égal à vrai
+  définition plusieurs_parts.affiliee_regulierement_a_la_caisse_regionale égal à vrai
+  définition plusieurs_parts.parts_souscrites_au_capital_de_la_caisse_regionale égal à 2
+  assertion plusieurs_parts.operations_avec_la_caisse_regionale_autorisees = vrai
+
+  # Cas d'essai synthétique : aucune part, sous le seuil : non autorisées.
+  définition aucune_part.date_d_application égal à |2005-05-07|
+  définition aucune_part.autorisee_par_l_organe_central égal à vrai
+  définition aucune_part.affiliee_regulierement_a_la_caisse_regionale égal à vrai
+  définition aucune_part.parts_souscrites_au_capital_de_la_caisse_regionale égal à 0
+  assertion aucune_part.operations_avec_la_caisse_regionale_autorisees = faux
+
+  # Cas d'essai synthétique : sans autorisation de l'organe central : non autorisées.
+  définition sans_autorisation.date_d_application égal à |2005-05-07|
+  définition sans_autorisation.autorisee_par_l_organe_central égal à faux
+  définition sans_autorisation.affiliee_regulierement_a_la_caisse_regionale égal à vrai
+  définition sans_autorisation.parts_souscrites_au_capital_de_la_caisse_regionale égal à 1
+  assertion sans_autorisation.operations_avec_la_caisse_regionale_autorisees = faux
+
+  # Cas d'essai synthétique : caisse non régulièrement affiliée : non autorisées.
+  définition non_affiliée.date_d_application égal à |2005-05-07|
+  définition non_affiliée.autorisee_par_l_organe_central égal à vrai
+  définition non_affiliée.affiliee_regulierement_a_la_caisse_regionale égal à faux
+  définition non_affiliée.parts_souscrites_au_capital_de_la_caisse_regionale égal à 1
+  assertion non_affiliée.operations_avec_la_caisse_regionale_autorisees = faux
+```

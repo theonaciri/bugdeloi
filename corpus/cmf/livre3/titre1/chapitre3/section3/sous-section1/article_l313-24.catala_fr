@@ -1,0 +1,147 @@
+#### Article L313-24|LEGIARTI000006652139
+
+Même lorsqu'elle est effectuée à titre de garantie et sans stipulation d'un prix, la cession de créance transfère au cessionnaire la propriété de la créance cédée. Sauf convention contraire, le signataire de l'acte de cession ou de nantissement est garant solidaire du paiement des créances cédées ou données en nantissement.
+
+Interface `CessionCréanceL313_24@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant indique la nature de l'opération (cession ou nantissement), si la cession est faite à titre de garantie, si un prix est stipulé, si l'acte porte un signataire et si une convention écarte la garantie solidaire. `sort_de_la_propriété` vaut transfert au cessionnaire pour toute cession, quels que soient le titre de garantie et le prix, et « sans objet » pour un nantissement, que la première phrase ne vise pas ; `signataire_garant_solidaire` donne le statut du signataire, écarté par une convention contraire, et reste à qualifier quand l'acte n'a pas de signataire, cas que le texte présuppose sans le régler.
+
+```catala
+déclaration énumération CessionCréanceL313_24Opération:
+  -- Cession
+  -- Nantissement
+
+déclaration énumération CessionCréanceL313_24SortDeLaPropriété:
+  -- PropriétéTransféréeAuCessionnaire
+  -- QuestionSansObjetPourUnNantissement
+
+déclaration énumération CessionCréanceL313_24GarantieSolidaire:
+  -- GarantSolidaire
+  -- GarantieÉcartéeParConvention
+  -- ÀQualifierSansSignataire
+
+déclaration champ d'application CessionCréanceL313_24:
+  entrée date_d_application contenu date
+  entrée opération contenu CessionCréanceL313_24Opération
+  entrée cession_effectuée_à_titre_de_garantie contenu booléen
+  entrée prix_stipulé contenu booléen
+  entrée acte_signé_par_un_signataire contenu booléen
+  entrée convention_contraire_à_la_garantie_solidaire contenu booléen
+  résultat sort_de_la_propriété contenu CessionCréanceL313_24SortDeLaPropriété
+  résultat signataire_garant_solidaire contenu CessionCréanceL313_24GarantieSolidaire
+
+champ d'application CessionCréanceL313_24:
+  # LEGIARTI000006652139, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L313-24, première phrase : même faite à titre de garantie et sans prix, la cession transfère
+  # au cessionnaire la propriété de la créance cédée.
+  définition sort_de_la_propriété sous condition opération = Cession
+  conséquence égal à PropriétéTransféréeAuCessionnaire
+  # Article L313-24, première phrase : elle ne vise que la cession ; question sans objet pour un
+  # nantissement.
+  définition sort_de_la_propriété sous condition opération = Nantissement
+  conséquence égal à QuestionSansObjetPourUnNantissement
+
+  # Article L313-24, seconde phrase : le signataire de l'acte est garant solidaire du paiement des
+  # créances cédées ou données en nantissement.
+  étiquette garantie_solidaire
+  définition signataire_garant_solidaire sous condition acte_signé_par_un_signataire
+  conséquence égal à GarantSolidaire
+
+  # Article L313-24, seconde phrase : « Sauf convention contraire ».
+  exception garantie_solidaire
+  définition signataire_garant_solidaire sous condition
+    acte_signé_par_un_signataire et convention_contraire_à_la_garantie_solidaire
+  conséquence égal à GarantieÉcartéeParConvention
+
+  # Article L313-24, seconde phrase : le texte présuppose un signataire et ne règle pas son absence ;
+  # l'interface le laisse à qualifier.
+  définition signataire_garant_solidaire sous condition non acte_signé_par_un_signataire
+  conséquence égal à ÀQualifierSansSignataire
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCessionCréanceL313_24:
+  cession_en_garantie_sans_prix champ d'application CessionCréanceL313_24
+  cession_ordinaire_avec_prix champ d'application CessionCréanceL313_24
+  nantissement champ d'application CessionCréanceL313_24
+  convention_contraire champ d'application CessionCréanceL313_24
+  nantissement_avec_convention champ d'application CessionCréanceL313_24
+  sans_signataire champ d'application CessionCréanceL313_24
+  sans_signataire_avec_convention champ d'application CessionCréanceL313_24
+
+champ d'application TestCessionCréanceL313_24:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession à titre de
+  # garantie sans prix, acte signé, aucune convention : propriété transférée, signataire garant solidaire.
+  définition cession_en_garantie_sans_prix.date_d_application égal à |2001-01-01|
+  définition cession_en_garantie_sans_prix.opération égal à Cession
+  définition cession_en_garantie_sans_prix.cession_effectuée_à_titre_de_garantie égal à vrai
+  définition cession_en_garantie_sans_prix.prix_stipulé égal à faux
+  définition cession_en_garantie_sans_prix.acte_signé_par_un_signataire égal à vrai
+  définition cession_en_garantie_sans_prix.convention_contraire_à_la_garantie_solidaire égal à faux
+  assertion cession_en_garantie_sans_prix.sort_de_la_propriété = PropriétéTransféréeAuCessionnaire
+  assertion cession_en_garantie_sans_prix.signataire_garant_solidaire = GarantSolidaire
+
+  # Cas d'essai synthétique : cession pure et simple avec prix : même résultat.
+  définition cession_ordinaire_avec_prix.date_d_application égal à |2001-01-01|
+  définition cession_ordinaire_avec_prix.opération égal à Cession
+  définition cession_ordinaire_avec_prix.cession_effectuée_à_titre_de_garantie égal à faux
+  définition cession_ordinaire_avec_prix.prix_stipulé égal à vrai
+  définition cession_ordinaire_avec_prix.acte_signé_par_un_signataire égal à vrai
+  définition cession_ordinaire_avec_prix.convention_contraire_à_la_garantie_solidaire égal à faux
+  assertion cession_ordinaire_avec_prix.sort_de_la_propriété = PropriétéTransféréeAuCessionnaire
+  assertion cession_ordinaire_avec_prix.signataire_garant_solidaire = GarantSolidaire
+
+  # Cas d'essai synthétique : nantissement signé, aucune convention : propriété sans objet, signataire
+  # garant solidaire.
+  définition nantissement.date_d_application égal à |2001-01-01|
+  définition nantissement.opération égal à Nantissement
+  définition nantissement.cession_effectuée_à_titre_de_garantie égal à faux
+  définition nantissement.prix_stipulé égal à faux
+  définition nantissement.acte_signé_par_un_signataire égal à vrai
+  définition nantissement.convention_contraire_à_la_garantie_solidaire égal à faux
+  assertion nantissement.sort_de_la_propriété = QuestionSansObjetPourUnNantissement
+  assertion nantissement.signataire_garant_solidaire = GarantSolidaire
+
+  # Cas d'essai synthétique : convention contraire : garantie écartée.
+  définition convention_contraire.date_d_application égal à |2001-01-01|
+  définition convention_contraire.opération égal à Cession
+  définition convention_contraire.cession_effectuée_à_titre_de_garantie égal à vrai
+  définition convention_contraire.prix_stipulé égal à faux
+  définition convention_contraire.acte_signé_par_un_signataire égal à vrai
+  définition convention_contraire.convention_contraire_à_la_garantie_solidaire égal à vrai
+  assertion convention_contraire.sort_de_la_propriété = PropriétéTransféréeAuCessionnaire
+  assertion convention_contraire.signataire_garant_solidaire = GarantieÉcartéeParConvention
+
+  # Cas d'essai synthétique : nantissement et convention contraire.
+  définition nantissement_avec_convention.date_d_application égal à |2001-01-01|
+  définition nantissement_avec_convention.opération égal à Nantissement
+  définition nantissement_avec_convention.cession_effectuée_à_titre_de_garantie égal à vrai
+  définition nantissement_avec_convention.prix_stipulé égal à faux
+  définition nantissement_avec_convention.acte_signé_par_un_signataire égal à vrai
+  définition nantissement_avec_convention.convention_contraire_à_la_garantie_solidaire égal à vrai
+  assertion nantissement_avec_convention.sort_de_la_propriété = QuestionSansObjetPourUnNantissement
+  assertion nantissement_avec_convention.signataire_garant_solidaire = GarantieÉcartéeParConvention
+
+  # Cas d'essai synthétique : acte sans signataire : statut à qualifier.
+  définition sans_signataire.date_d_application égal à |2001-01-01|
+  définition sans_signataire.opération égal à Cession
+  définition sans_signataire.cession_effectuée_à_titre_de_garantie égal à vrai
+  définition sans_signataire.prix_stipulé égal à faux
+  définition sans_signataire.acte_signé_par_un_signataire égal à faux
+  définition sans_signataire.convention_contraire_à_la_garantie_solidaire égal à faux
+  assertion sans_signataire.sort_de_la_propriété = PropriétéTransféréeAuCessionnaire
+  assertion sans_signataire.signataire_garant_solidaire = ÀQualifierSansSignataire
+
+  # Cas d'essai synthétique : acte sans signataire et convention contraire : toujours à qualifier.
+  définition sans_signataire_avec_convention.date_d_application égal à |2001-01-01|
+  définition sans_signataire_avec_convention.opération égal à Cession
+  définition sans_signataire_avec_convention.cession_effectuée_à_titre_de_garantie égal à vrai
+  définition sans_signataire_avec_convention.prix_stipulé égal à faux
+  définition sans_signataire_avec_convention.acte_signé_par_un_signataire égal à faux
+  définition sans_signataire_avec_convention.convention_contraire_à_la_garantie_solidaire égal à vrai
+  assertion sans_signataire_avec_convention.sort_de_la_propriété = PropriétéTransféréeAuCessionnaire
+  assertion sans_signataire_avec_convention.signataire_garant_solidaire = ÀQualifierSansSignataire
+```

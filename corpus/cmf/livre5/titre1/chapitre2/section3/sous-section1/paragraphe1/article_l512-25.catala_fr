@@ -1,0 +1,139 @@
+#### Article L512-25|LEGIARTI000006655110
+
+Le capital des caisses de crédit agricole mutuel ayant fait appel au concours financier de l'organe central du crédit agricole, ne peut être réduit sans une autorisation expresse de cet établissement au-dessous du chiffre qu'il avait atteint lors de l'attribution de la dernière avance.
+
+Interface `RéductionDuCapitalAprèsConcoursCaisseCréditAgricole@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant indique si la caisse a fait appel au concours financier de l'organe central du crédit agricole, et fournit le capital avant réduction, les apports repris aux sociétaires sortants, le chiffre atteint par le capital lors de l'attribution de la dernière avance et la décision de l'organe central sur une autorisation expresse (`Absent` tant qu'elle n'est pas prise). `capital_après_réduction` est le capital une fois les apports repris ; `réduction` est autorisée tant que ce capital ne descend pas au-dessous de ce chiffre (l'égalité est permise) ou avec l'autorisation expresse, interdite si l'autorisation est refusée, à qualifier tant qu'elle n'est pas prise, et non applicable sans concours de l'organe central.
+
+```catala
+déclaration énumération RéductionIssue:
+  -- RéductionAutorisée
+  -- RéductionInterdite
+  -- RéductionÀQualifierAutorisation
+  -- RéductionNonApplicable
+
+déclaration champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole:
+  entrée date_d_application contenu date
+  entrée concours_financier_de_l_organe_central contenu booléen
+  entrée capital_avant_réduction contenu argent
+  entrée apports_des_sociétaires_sortants contenu argent
+  entrée capital_à_l_attribution_de_la_dernière_avance contenu argent
+  entrée autorisation_expresse_de_l_organe_central contenu optionnel de booléen
+  résultat capital_après_réduction contenu argent
+  résultat réduction contenu RéductionIssue
+
+champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole:
+  # LEGIARTI000006655110, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L512-25 : capital une fois les apports repris.
+  définition capital_après_réduction égal à
+    capital_avant_réduction - apports_des_sociétaires_sortants
+
+  # Article L512-25 : l'article ne vise que les caisses ayant fait appel au concours financier de l'organe
+  # central.
+  définition réduction sous condition non concours_financier_de_l_organe_central
+  conséquence égal à RéductionNonApplicable
+  # Article L512-25 : « au-dessous » exclut l'égalité ; sans descendre sous le chiffre de la dernière
+  # avance, aucune autorisation n'est requise.
+  définition réduction sous condition
+    concours_financier_de_l_organe_central
+    et capital_après_réduction >= capital_à_l_attribution_de_la_dernière_avance
+  conséquence égal à RéductionAutorisée
+  # Article L512-25 : le capital ne peut être réduit au-dessous du chiffre atteint lors de l'attribution de
+  # la dernière avance.
+  étiquette interdiction
+  définition réduction sous condition
+    concours_financier_de_l_organe_central
+    et capital_après_réduction < capital_à_l_attribution_de_la_dernière_avance
+  conséquence égal à RéductionInterdite
+  # Article L512-25 : « sans une autorisation expresse de cet établissement » : l'autorisation donnée lève
+  # l'interdiction.
+  exception interdiction
+  définition réduction sous condition
+    concours_financier_de_l_organe_central
+    et capital_après_réduction < capital_à_l_attribution_de_la_dernière_avance
+    et autorisation_expresse_de_l_organe_central = Présent contenu vrai
+  conséquence égal à RéductionAutorisée
+  # Article L512-25 : autorisation ni donnée ni refusée, réduction à qualifier.
+  exception interdiction
+  définition réduction sous condition
+    concours_financier_de_l_organe_central
+    et capital_après_réduction < capital_à_l_attribution_de_la_dernière_avance
+    et autorisation_expresse_de_l_organe_central = Absent
+  conséquence égal à RéductionÀQualifierAutorisation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéductionDuCapitalAprèsConcoursCaisseCréditAgricole:
+  égal_au_chiffre_sans_autorisation champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole
+  au_dessus_du_chiffre champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole
+  sous_le_chiffre_autorisation_inconnue champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole
+  sous_le_chiffre_autorisée champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole
+  sous_le_chiffre_refusée champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole
+  sans_concours champ d'application RéductionDuCapitalAprèsConcoursCaisseCréditAgricole
+
+champ d'application TestRéductionDuCapitalAprèsConcoursCaisseCréditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 000 € − 5 000 € =
+  # 95 000 €, égal au chiffre de la dernière avance : autorisée sans autorisation.
+  définition égal_au_chiffre_sans_autorisation.date_d_application égal à |2005-05-07|
+  définition égal_au_chiffre_sans_autorisation.concours_financier_de_l_organe_central égal à vrai
+  définition égal_au_chiffre_sans_autorisation.capital_avant_réduction égal à 100 000 €
+  définition égal_au_chiffre_sans_autorisation.apports_des_sociétaires_sortants égal à 5 000 €
+  définition égal_au_chiffre_sans_autorisation.capital_à_l_attribution_de_la_dernière_avance égal à 95 000 €
+  définition égal_au_chiffre_sans_autorisation.autorisation_expresse_de_l_organe_central égal à Absent
+  assertion égal_au_chiffre_sans_autorisation.capital_après_réduction = 95 000 €
+  assertion égal_au_chiffre_sans_autorisation.réduction = RéductionAutorisée
+
+  # Cas d'essai synthétique : 4 999,99 € repris, 95 000,01 € : autorisée.
+  définition au_dessus_du_chiffre.date_d_application égal à |2005-05-07|
+  définition au_dessus_du_chiffre.concours_financier_de_l_organe_central égal à vrai
+  définition au_dessus_du_chiffre.capital_avant_réduction égal à 100 000 €
+  définition au_dessus_du_chiffre.apports_des_sociétaires_sortants égal à 4 999,99 €
+  définition au_dessus_du_chiffre.capital_à_l_attribution_de_la_dernière_avance égal à 95 000 €
+  définition au_dessus_du_chiffre.autorisation_expresse_de_l_organe_central égal à Absent
+  assertion au_dessus_du_chiffre.capital_après_réduction = 95 000,01 €
+  assertion au_dessus_du_chiffre.réduction = RéductionAutorisée
+
+  # Cas d'essai synthétique : 5 000,01 € repris, 94 999,99 €, autorisation non prise : à qualifier.
+  définition sous_le_chiffre_autorisation_inconnue.date_d_application égal à |2005-05-07|
+  définition sous_le_chiffre_autorisation_inconnue.concours_financier_de_l_organe_central égal à vrai
+  définition sous_le_chiffre_autorisation_inconnue.capital_avant_réduction égal à 100 000 €
+  définition sous_le_chiffre_autorisation_inconnue.apports_des_sociétaires_sortants égal à 5 000,01 €
+  définition sous_le_chiffre_autorisation_inconnue.capital_à_l_attribution_de_la_dernière_avance égal à 95 000 €
+  définition sous_le_chiffre_autorisation_inconnue.autorisation_expresse_de_l_organe_central égal à Absent
+  assertion sous_le_chiffre_autorisation_inconnue.capital_après_réduction = 94 999,99 €
+  assertion sous_le_chiffre_autorisation_inconnue.réduction = RéductionÀQualifierAutorisation
+
+  # Cas d'essai synthétique : 20 000 € repris, 80 000 €, autorisation expresse donnée : autorisée.
+  définition sous_le_chiffre_autorisée.date_d_application égal à |2005-05-07|
+  définition sous_le_chiffre_autorisée.concours_financier_de_l_organe_central égal à vrai
+  définition sous_le_chiffre_autorisée.capital_avant_réduction égal à 100 000 €
+  définition sous_le_chiffre_autorisée.apports_des_sociétaires_sortants égal à 20 000 €
+  définition sous_le_chiffre_autorisée.capital_à_l_attribution_de_la_dernière_avance égal à 95 000 €
+  définition sous_le_chiffre_autorisée.autorisation_expresse_de_l_organe_central égal à Présent contenu vrai
+  assertion sous_le_chiffre_autorisée.capital_après_réduction = 80 000 €
+  assertion sous_le_chiffre_autorisée.réduction = RéductionAutorisée
+
+  # Cas d'essai synthétique : 20 000 € repris, autorisation refusée : interdite.
+  définition sous_le_chiffre_refusée.date_d_application égal à |2005-05-07|
+  définition sous_le_chiffre_refusée.concours_financier_de_l_organe_central égal à vrai
+  définition sous_le_chiffre_refusée.capital_avant_réduction égal à 100 000 €
+  définition sous_le_chiffre_refusée.apports_des_sociétaires_sortants égal à 20 000 €
+  définition sous_le_chiffre_refusée.capital_à_l_attribution_de_la_dernière_avance égal à 95 000 €
+  définition sous_le_chiffre_refusée.autorisation_expresse_de_l_organe_central égal à Présent contenu faux
+  assertion sous_le_chiffre_refusée.capital_après_réduction = 80 000 €
+  assertion sous_le_chiffre_refusée.réduction = RéductionInterdite
+
+  # Cas d'essai synthétique : aucun concours de l'organe central : non applicable.
+  définition sans_concours.date_d_application égal à |2005-05-07|
+  définition sans_concours.concours_financier_de_l_organe_central égal à faux
+  définition sans_concours.capital_avant_réduction égal à 100 000 €
+  définition sans_concours.apports_des_sociétaires_sortants égal à 20 000 €
+  définition sans_concours.capital_à_l_attribution_de_la_dernière_avance égal à 95 000 €
+  définition sans_concours.autorisation_expresse_de_l_organe_central égal à Présent contenu faux
+  assertion sans_concours.capital_après_réduction = 80 000 €
+  assertion sans_concours.réduction = RéductionNonApplicable
+```

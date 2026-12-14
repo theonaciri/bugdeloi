@@ -1,0 +1,323 @@
+#### Article L512-22|LEGIARTI000006655080
+
+Les caisses de crédit agricole mutuel admettent comme sociétaires les groupements agricoles ou leurs membres, les collectivités, associations et organismes dont la liste est fixée par décret ainsi que les artisans ruraux n'employant pas plus de deux ouvriers de façon permanente. Toutefois, les statuts peuvent prévoir la possibilité pour les caisses de crédit agricole mutuel d'admettre comme sociétaires les personnes pour lesquelles elles ont effectué une des opérations mentionnées aux articles L. 311-1, L. 311-2, L. 511-2 et L. 511-3. Les dispositions du premier alinéa ne font pas obstacle à l'application des dispositions de l'article 3 bis de la loi n° 47-1775 du 10 septembre 1947 portant statut de la coopération.
+
+Interface `AdmissionSociétaireCaisseCréditAgricole@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant fournit la catégorie du candidat, l'effectif permanent d'un artisan rural, l'inscription sur la liste fixée par décret (le décret n'est pas fourni), la lecture retenue du rattachement de « dont la liste est fixée par décret » (candidat AMBIGUITE de la fiche : liste des seules collectivités, associations et organismes, ou de tous les sociétaires qui précèdent, groupements agricoles compris), et, pour la faculté statutaire du deuxième alinéa, si les statuts la prévoient et si l'opération effectuée est l'une de celles des articles visés. La sortie dit si le candidat est admissible, non admissible ou à qualifier quand une donnée nécessaire est inconnue (`Absent`). L'articulation avec l'article 3 bis de la loi du 10 septembre 1947 est hors périmètre.
+
+```catala
+déclaration énumération CatégorieDeCandidat:
+  -- GroupementAgricoleOuMembre
+  -- CollectivitéAssociationOuOrganisme
+  -- ArtisanRural
+  -- PersonneAyantBénéficiéDUneOpération
+  -- Autre
+
+déclaration énumération LectureDuRattachementDuDécret:
+  -- ListePourLesCollectivitésSeules
+  -- ListePourTousLesSociétaires
+
+déclaration énumération AdmissionIssue:
+  -- Admissible
+  -- NonAdmissible
+  -- ÀQualifier
+
+déclaration champ d'application AdmissionSociétaireCaisseCréditAgricole:
+  entrée date_d_application contenu date
+  entrée catégorie_du_candidat contenu CatégorieDeCandidat
+  entrée nombre_ouvriers_permanents contenu optionnel de entier
+  entrée inscrit_sur_la_liste_du_décret contenu optionnel de booléen
+  entrée lecture_du_rattachement_du_décret contenu LectureDuRattachementDuDécret
+  entrée statuts_prévoient_admission_des_clients contenu booléen
+  entrée opération_effectuée_mentionnée_aux_articles_visés contenu optionnel de booléen
+  résultat admission contenu AdmissionIssue
+  interne admission_au_titre_du_premier_alinéa contenu AdmissionIssue
+
+champ d'application AdmissionSociétaireCaisseCréditAgricole:
+  # LEGIARTI000006655080, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L512-22, premier alinéa, lecture (a) : groupements agricoles ou leurs membres admis par leur
+  # catégorie.
+  définition admission_au_titre_du_premier_alinéa sous condition
+    catégorie_du_candidat = GroupementAgricoleOuMembre
+    et lecture_du_rattachement_du_décret = ListePourLesCollectivitésSeules
+  conséquence égal à Admissible
+  # Article L512-22, premier alinéa : collectivités, associations et organismes dont la liste est fixée
+  # par décret ; lecture (b) : la liste vaut aussi pour les groupements agricoles. Liste inconnue : à
+  # qualifier.
+  définition admission_au_titre_du_premier_alinéa sous condition
+    catégorie_du_candidat = CollectivitéAssociationOuOrganisme
+    ou (catégorie_du_candidat = GroupementAgricoleOuMembre
+        et lecture_du_rattachement_du_décret = ListePourTousLesSociétaires)
+  conséquence égal à
+    selon inscrit_sur_la_liste_du_décret sous forme
+    -- Présent contenu inscrit : si inscrit alors Admissible sinon NonAdmissible
+    -- Absent : ÀQualifier
+  # Article L512-22, premier alinéa : artisans ruraux n'employant pas plus de deux ouvriers de façon
+  # permanente ; effectif inconnu : à qualifier.
+  définition admission_au_titre_du_premier_alinéa sous condition
+    catégorie_du_candidat = ArtisanRural
+  conséquence égal à
+    selon nombre_ouvriers_permanents sous forme
+    # Article L512-22, premier alinéa : « pas plus de deux ouvriers ».
+    -- Présent contenu ouvriers : si ouvriers <= 2 alors Admissible sinon NonAdmissible
+    -- Absent : ÀQualifier
+  # Article L512-22, premier alinéa : les autres personnes ne figurent pas parmi les sociétaires admis.
+  définition admission_au_titre_du_premier_alinéa sous condition
+    catégorie_du_candidat = PersonneAyantBénéficiéDUneOpération ou catégorie_du_candidat = Autre
+  conséquence égal à NonAdmissible
+
+  # Article L512-22, premier alinéa : admission selon la catégorie du candidat.
+  étiquette premier_alinéa
+  définition admission égal à admission_au_titre_du_premier_alinéa
+
+  # Article L512-22, deuxième alinéa : « Toutefois, les statuts peuvent prévoir » l'admission des personnes
+  # pour lesquelles la caisse a effectué une opération des articles L. 311-1, L. 311-2, L. 511-2 et
+  # L. 511-3.
+  exception premier_alinéa
+  définition admission sous condition
+    statuts_prévoient_admission_des_clients
+    et opération_effectuée_mentionnée_aux_articles_visés = Présent contenu vrai
+  conséquence égal à Admissible
+  # Article L512-22, deuxième alinéa : nature de l'opération inconnue, le candidat que le premier alinéa
+  # n'admet pas reste à qualifier.
+  exception premier_alinéa
+  définition admission sous condition
+    statuts_prévoient_admission_des_clients
+    et opération_effectuée_mentionnée_aux_articles_visés = Absent
+    et admission_au_titre_du_premier_alinéa != Admissible
+  conséquence égal à ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAdmissionSociétaireCaisseCréditAgricole:
+  groupement_lecture_a champ d'application AdmissionSociétaireCaisseCréditAgricole
+  groupement_hors_liste_lecture_a champ d'application AdmissionSociétaireCaisseCréditAgricole
+  groupement_hors_liste_lecture_b champ d'application AdmissionSociétaireCaisseCréditAgricole
+  groupement_inscrit_lecture_b champ d'application AdmissionSociétaireCaisseCréditAgricole
+  groupement_liste_inconnue_lecture_b champ d'application AdmissionSociétaireCaisseCréditAgricole
+  collectivité_inscrite champ d'application AdmissionSociétaireCaisseCréditAgricole
+  collectivité_non_inscrite champ d'application AdmissionSociétaireCaisseCréditAgricole
+  collectivité_liste_inconnue champ d'application AdmissionSociétaireCaisseCréditAgricole
+  artisan_deux_ouvriers champ d'application AdmissionSociétaireCaisseCréditAgricole
+  artisan_un_ouvrier champ d'application AdmissionSociétaireCaisseCréditAgricole
+  artisan_trois_ouvriers champ d'application AdmissionSociétaireCaisseCréditAgricole
+  artisan_effectif_inconnu champ d'application AdmissionSociétaireCaisseCréditAgricole
+  artisan_hors_liste_lecture_b champ d'application AdmissionSociétaireCaisseCréditAgricole
+  client_admis_par_les_statuts champ d'application AdmissionSociétaireCaisseCréditAgricole
+  client_sans_clause_statutaire champ d'application AdmissionSociétaireCaisseCréditAgricole
+  client_opération_non_visée champ d'application AdmissionSociétaireCaisseCréditAgricole
+  client_opération_inconnue champ d'application AdmissionSociétaireCaisseCréditAgricole
+  autre_personne champ d'application AdmissionSociétaireCaisseCréditAgricole
+  artisan_trois_ouvriers_client champ d'application AdmissionSociétaireCaisseCréditAgricole
+  groupement_opération_inconnue champ d'application AdmissionSociétaireCaisseCréditAgricole
+
+champ d'application TestAdmissionSociétaireCaisseCréditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; groupement agricole,
+  # lecture (a), liste inconnue : admissible par sa catégorie.
+  définition groupement_lecture_a.date_d_application égal à |2001-01-01|
+  définition groupement_lecture_a.catégorie_du_candidat égal à GroupementAgricoleOuMembre
+  définition groupement_lecture_a.nombre_ouvriers_permanents égal à Absent
+  définition groupement_lecture_a.inscrit_sur_la_liste_du_décret égal à Absent
+  définition groupement_lecture_a.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition groupement_lecture_a.statuts_prévoient_admission_des_clients égal à faux
+  définition groupement_lecture_a.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion groupement_lecture_a.admission = Admissible
+
+  # Cas chiffré du candidat AMBIGUITE : groupement de 120 exploitations absent de la liste du décret ;
+  # lecture (a) : admissible.
+  définition groupement_hors_liste_lecture_a.date_d_application égal à |2001-01-01|
+  définition groupement_hors_liste_lecture_a.catégorie_du_candidat égal à GroupementAgricoleOuMembre
+  définition groupement_hors_liste_lecture_a.nombre_ouvriers_permanents égal à Absent
+  définition groupement_hors_liste_lecture_a.inscrit_sur_la_liste_du_décret égal à Présent contenu faux
+  définition groupement_hors_liste_lecture_a.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition groupement_hors_liste_lecture_a.statuts_prévoient_admission_des_clients égal à faux
+  définition groupement_hors_liste_lecture_a.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion groupement_hors_liste_lecture_a.admission = Admissible
+
+  # Même cas, lecture (b) : non admissible.
+  définition groupement_hors_liste_lecture_b.date_d_application égal à |2001-01-01|
+  définition groupement_hors_liste_lecture_b.catégorie_du_candidat égal à GroupementAgricoleOuMembre
+  définition groupement_hors_liste_lecture_b.nombre_ouvriers_permanents égal à Absent
+  définition groupement_hors_liste_lecture_b.inscrit_sur_la_liste_du_décret égal à Présent contenu faux
+  définition groupement_hors_liste_lecture_b.lecture_du_rattachement_du_décret égal à ListePourTousLesSociétaires
+  définition groupement_hors_liste_lecture_b.statuts_prévoient_admission_des_clients égal à faux
+  définition groupement_hors_liste_lecture_b.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion groupement_hors_liste_lecture_b.admission = NonAdmissible
+
+  # Cas d'essai synthétique : groupement inscrit sur la liste, lecture (b) : admissible.
+  définition groupement_inscrit_lecture_b.date_d_application égal à |2001-01-01|
+  définition groupement_inscrit_lecture_b.catégorie_du_candidat égal à GroupementAgricoleOuMembre
+  définition groupement_inscrit_lecture_b.nombre_ouvriers_permanents égal à Absent
+  définition groupement_inscrit_lecture_b.inscrit_sur_la_liste_du_décret égal à Présent contenu vrai
+  définition groupement_inscrit_lecture_b.lecture_du_rattachement_du_décret égal à ListePourTousLesSociétaires
+  définition groupement_inscrit_lecture_b.statuts_prévoient_admission_des_clients égal à faux
+  définition groupement_inscrit_lecture_b.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion groupement_inscrit_lecture_b.admission = Admissible
+
+  # Cas d'essai synthétique : groupement, liste inconnue, lecture (b) : à qualifier.
+  définition groupement_liste_inconnue_lecture_b.date_d_application égal à |2001-01-01|
+  définition groupement_liste_inconnue_lecture_b.catégorie_du_candidat égal à GroupementAgricoleOuMembre
+  définition groupement_liste_inconnue_lecture_b.nombre_ouvriers_permanents égal à Absent
+  définition groupement_liste_inconnue_lecture_b.inscrit_sur_la_liste_du_décret égal à Absent
+  définition groupement_liste_inconnue_lecture_b.lecture_du_rattachement_du_décret égal à ListePourTousLesSociétaires
+  définition groupement_liste_inconnue_lecture_b.statuts_prévoient_admission_des_clients égal à faux
+  définition groupement_liste_inconnue_lecture_b.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion groupement_liste_inconnue_lecture_b.admission = ÀQualifier
+
+  # Cas d'essai synthétique : association inscrite sur la liste du décret : admissible.
+  définition collectivité_inscrite.date_d_application égal à |2001-01-01|
+  définition collectivité_inscrite.catégorie_du_candidat égal à CollectivitéAssociationOuOrganisme
+  définition collectivité_inscrite.nombre_ouvriers_permanents égal à Absent
+  définition collectivité_inscrite.inscrit_sur_la_liste_du_décret égal à Présent contenu vrai
+  définition collectivité_inscrite.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition collectivité_inscrite.statuts_prévoient_admission_des_clients égal à faux
+  définition collectivité_inscrite.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion collectivité_inscrite.admission = Admissible
+
+  # Cas d'essai synthétique : organisme absent de la liste : non admissible.
+  définition collectivité_non_inscrite.date_d_application égal à |2001-01-01|
+  définition collectivité_non_inscrite.catégorie_du_candidat égal à CollectivitéAssociationOuOrganisme
+  définition collectivité_non_inscrite.nombre_ouvriers_permanents égal à Absent
+  définition collectivité_non_inscrite.inscrit_sur_la_liste_du_décret égal à Présent contenu faux
+  définition collectivité_non_inscrite.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition collectivité_non_inscrite.statuts_prévoient_admission_des_clients égal à faux
+  définition collectivité_non_inscrite.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion collectivité_non_inscrite.admission = NonAdmissible
+
+  # Cas d'essai synthétique : collectivité, liste inconnue : à qualifier.
+  définition collectivité_liste_inconnue.date_d_application égal à |2001-01-01|
+  définition collectivité_liste_inconnue.catégorie_du_candidat égal à CollectivitéAssociationOuOrganisme
+  définition collectivité_liste_inconnue.nombre_ouvriers_permanents égal à Absent
+  définition collectivité_liste_inconnue.inscrit_sur_la_liste_du_décret égal à Absent
+  définition collectivité_liste_inconnue.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition collectivité_liste_inconnue.statuts_prévoient_admission_des_clients égal à faux
+  définition collectivité_liste_inconnue.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion collectivité_liste_inconnue.admission = ÀQualifier
+
+  # Cas d'essai synthétique : artisan rural employant deux ouvriers permanents, au seuil : admissible.
+  définition artisan_deux_ouvriers.date_d_application égal à |2001-01-01|
+  définition artisan_deux_ouvriers.catégorie_du_candidat égal à ArtisanRural
+  définition artisan_deux_ouvriers.nombre_ouvriers_permanents égal à Présent contenu 2
+  définition artisan_deux_ouvriers.inscrit_sur_la_liste_du_décret égal à Absent
+  définition artisan_deux_ouvriers.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition artisan_deux_ouvriers.statuts_prévoient_admission_des_clients égal à faux
+  définition artisan_deux_ouvriers.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion artisan_deux_ouvriers.admission = Admissible
+
+  # Cas d'essai synthétique : un ouvrier, sous le seuil : admissible.
+  définition artisan_un_ouvrier.date_d_application égal à |2001-01-01|
+  définition artisan_un_ouvrier.catégorie_du_candidat égal à ArtisanRural
+  définition artisan_un_ouvrier.nombre_ouvriers_permanents égal à Présent contenu 1
+  définition artisan_un_ouvrier.inscrit_sur_la_liste_du_décret égal à Absent
+  définition artisan_un_ouvrier.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition artisan_un_ouvrier.statuts_prévoient_admission_des_clients égal à faux
+  définition artisan_un_ouvrier.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion artisan_un_ouvrier.admission = Admissible
+
+  # Cas d'essai synthétique : trois ouvriers, au-dessus du seuil : non admissible.
+  définition artisan_trois_ouvriers.date_d_application égal à |2001-01-01|
+  définition artisan_trois_ouvriers.catégorie_du_candidat égal à ArtisanRural
+  définition artisan_trois_ouvriers.nombre_ouvriers_permanents égal à Présent contenu 3
+  définition artisan_trois_ouvriers.inscrit_sur_la_liste_du_décret égal à Absent
+  définition artisan_trois_ouvriers.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition artisan_trois_ouvriers.statuts_prévoient_admission_des_clients égal à faux
+  définition artisan_trois_ouvriers.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion artisan_trois_ouvriers.admission = NonAdmissible
+
+  # Cas d'essai synthétique : effectif inconnu : à qualifier.
+  définition artisan_effectif_inconnu.date_d_application égal à |2001-01-01|
+  définition artisan_effectif_inconnu.catégorie_du_candidat égal à ArtisanRural
+  définition artisan_effectif_inconnu.nombre_ouvriers_permanents égal à Absent
+  définition artisan_effectif_inconnu.inscrit_sur_la_liste_du_décret égal à Absent
+  définition artisan_effectif_inconnu.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition artisan_effectif_inconnu.statuts_prévoient_admission_des_clients égal à faux
+  définition artisan_effectif_inconnu.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion artisan_effectif_inconnu.admission = ÀQualifier
+
+  # Cas d'essai synthétique : artisan de deux ouvriers absent de la liste, lecture (b) : la relative précède
+  # « ainsi que les artisans ruraux », admissible.
+  définition artisan_hors_liste_lecture_b.date_d_application égal à |2001-01-01|
+  définition artisan_hors_liste_lecture_b.catégorie_du_candidat égal à ArtisanRural
+  définition artisan_hors_liste_lecture_b.nombre_ouvriers_permanents égal à Présent contenu 2
+  définition artisan_hors_liste_lecture_b.inscrit_sur_la_liste_du_décret égal à Présent contenu faux
+  définition artisan_hors_liste_lecture_b.lecture_du_rattachement_du_décret égal à ListePourTousLesSociétaires
+  définition artisan_hors_liste_lecture_b.statuts_prévoient_admission_des_clients égal à faux
+  définition artisan_hors_liste_lecture_b.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion artisan_hors_liste_lecture_b.admission = Admissible
+
+  # Cas d'essai synthétique : personne ayant bénéficié d'une opération visée, statuts le prévoyant :
+  # admissible.
+  définition client_admis_par_les_statuts.date_d_application égal à |2001-01-01|
+  définition client_admis_par_les_statuts.catégorie_du_candidat égal à PersonneAyantBénéficiéDUneOpération
+  définition client_admis_par_les_statuts.nombre_ouvriers_permanents égal à Absent
+  définition client_admis_par_les_statuts.inscrit_sur_la_liste_du_décret égal à Absent
+  définition client_admis_par_les_statuts.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition client_admis_par_les_statuts.statuts_prévoient_admission_des_clients égal à vrai
+  définition client_admis_par_les_statuts.opération_effectuée_mentionnée_aux_articles_visés égal à Présent contenu vrai
+  assertion client_admis_par_les_statuts.admission = Admissible
+
+  # Cas d'essai synthétique : même personne, statuts muets : non admissible.
+  définition client_sans_clause_statutaire.date_d_application égal à |2001-01-01|
+  définition client_sans_clause_statutaire.catégorie_du_candidat égal à PersonneAyantBénéficiéDUneOpération
+  définition client_sans_clause_statutaire.nombre_ouvriers_permanents égal à Absent
+  définition client_sans_clause_statutaire.inscrit_sur_la_liste_du_décret égal à Absent
+  définition client_sans_clause_statutaire.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition client_sans_clause_statutaire.statuts_prévoient_admission_des_clients égal à faux
+  définition client_sans_clause_statutaire.opération_effectuée_mentionnée_aux_articles_visés égal à Présent contenu vrai
+  assertion client_sans_clause_statutaire.admission = NonAdmissible
+
+  # Cas d'essai synthétique : statuts le prévoyant, opération non visée : non admissible.
+  définition client_opération_non_visée.date_d_application égal à |2001-01-01|
+  définition client_opération_non_visée.catégorie_du_candidat égal à PersonneAyantBénéficiéDUneOpération
+  définition client_opération_non_visée.nombre_ouvriers_permanents égal à Absent
+  définition client_opération_non_visée.inscrit_sur_la_liste_du_décret égal à Absent
+  définition client_opération_non_visée.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition client_opération_non_visée.statuts_prévoient_admission_des_clients égal à vrai
+  définition client_opération_non_visée.opération_effectuée_mentionnée_aux_articles_visés égal à Présent contenu faux
+  assertion client_opération_non_visée.admission = NonAdmissible
+
+  # Cas d'essai synthétique : statuts le prévoyant, nature de l'opération inconnue : à qualifier.
+  définition client_opération_inconnue.date_d_application égal à |2001-01-01|
+  définition client_opération_inconnue.catégorie_du_candidat égal à PersonneAyantBénéficiéDUneOpération
+  définition client_opération_inconnue.nombre_ouvriers_permanents égal à Absent
+  définition client_opération_inconnue.inscrit_sur_la_liste_du_décret égal à Absent
+  définition client_opération_inconnue.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition client_opération_inconnue.statuts_prévoient_admission_des_clients égal à vrai
+  définition client_opération_inconnue.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion client_opération_inconnue.admission = ÀQualifier
+
+  # Cas d'essai synthétique : autre personne, aucune clause statutaire : non admissible.
+  définition autre_personne.date_d_application égal à |2001-01-01|
+  définition autre_personne.catégorie_du_candidat égal à Autre
+  définition autre_personne.nombre_ouvriers_permanents égal à Absent
+  définition autre_personne.inscrit_sur_la_liste_du_décret égal à Absent
+  définition autre_personne.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition autre_personne.statuts_prévoient_admission_des_clients égal à faux
+  définition autre_personne.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion autre_personne.admission = NonAdmissible
+
+  # Cas d'essai synthétique : artisan de trois ouvriers, client pour une opération visée, statuts le
+  # prévoyant : admissible par le deuxième alinéa.
+  définition artisan_trois_ouvriers_client.date_d_application égal à |2001-01-01|
+  définition artisan_trois_ouvriers_client.catégorie_du_candidat égal à ArtisanRural
+  définition artisan_trois_ouvriers_client.nombre_ouvriers_permanents égal à Présent contenu 3
+  définition artisan_trois_ouvriers_client.inscrit_sur_la_liste_du_décret égal à Absent
+  définition artisan_trois_ouvriers_client.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition artisan_trois_ouvriers_client.statuts_prévoient_admission_des_clients égal à vrai
+  définition artisan_trois_ouvriers_client.opération_effectuée_mentionnée_aux_articles_visés égal à Présent contenu vrai
+  assertion artisan_trois_ouvriers_client.admission = Admissible
+
+  # Cas d'essai synthétique : groupement admis par le premier alinéa, opération inconnue : admissible.
+  définition groupement_opération_inconnue.date_d_application égal à |2001-01-01|
+  définition groupement_opération_inconnue.catégorie_du_candidat égal à GroupementAgricoleOuMembre
+  définition groupement_opération_inconnue.nombre_ouvriers_permanents égal à Absent
+  définition groupement_opération_inconnue.inscrit_sur_la_liste_du_décret égal à Absent
+  définition groupement_opération_inconnue.lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+  définition groupement_opération_inconnue.statuts_prévoient_admission_des_clients égal à vrai
+  définition groupement_opération_inconnue.opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+  assertion groupement_opération_inconnue.admission = Admissible
+```

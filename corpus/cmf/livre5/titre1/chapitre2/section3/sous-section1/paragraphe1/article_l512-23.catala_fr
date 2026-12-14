@@ -1,0 +1,134 @@
+#### Article L512-23|LEGIARTI000006655089
+
+Le capital des caisses de crédit agricole mutuel ne peut être formé par des souscriptions d'actions. Il doit l'être par les sociétaires au moyen de parts. Ces parts sont nominatives. Elles sont négociables, mais leur cession est soumise à l'agrément du conseil d'administration de la caisse. Les caisses de crédit agricole mutuel ne peuvent être constituées qu'après versement du quart du capital social.
+
+Interface `PartsEtConstitutionCaisseCréditAgricole@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant indique si le capital est formé par des souscriptions d'actions, fournit le versement initial et le capital social, et la décision du conseil d'administration sur une cession de parts (`Absent` tant qu'elle n'est pas prise). `formation_du_capital_conforme` est faux pour un capital formé d'actions ; `quart_atteint` dit si le versement atteint le quart du capital social, comparé sans arrondi en multipliant le versement par quatre ; `cession_de_parts` est non interdite avec l'agrément, interdite sans lui et à qualifier tant qu'il n'est pas pris. Le caractère nominatif des parts est hors périmètre.
+
+```catala
+déclaration énumération CessionDePartsIssue:
+  -- CessionNonInterdite
+  -- CessionInterdite
+  -- CessionÀQualifier
+
+déclaration champ d'application PartsEtConstitutionCaisseCréditAgricole:
+  entrée date_d_application contenu date
+  entrée capital_souscrit_par_actions contenu booléen
+  entrée versement_initial contenu argent
+  entrée capital_social contenu argent
+  entrée agrément_du_conseil_d_administration contenu optionnel de booléen
+  résultat formation_du_capital_conforme contenu booléen
+  résultat quart_atteint contenu booléen
+  résultat cession_de_parts contenu CessionDePartsIssue
+
+champ d'application PartsEtConstitutionCaisseCréditAgricole:
+  # LEGIARTI000006655089, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L512-23, première phrase : le capital ne peut être formé par des souscriptions d'actions.
+  définition formation_du_capital_conforme sous condition capital_souscrit_par_actions
+  conséquence égal à faux
+  # Article L512-23, deuxième phrase : il doit l'être par les sociétaires au moyen de parts.
+  définition formation_du_capital_conforme sous condition non capital_souscrit_par_actions
+  conséquence égal à vrai
+
+  # Article L512-23, cinquième phrase : constitution après versement du quart du capital social ;
+  # versement × 4 ≥ capital, sans division arrondie au centime.
+  définition quart_atteint égal à versement_initial * 4,0 >= capital_social
+
+  # Article L512-23, quatrième phrase : cession soumise à l'agrément du conseil d'administration.
+  définition cession_de_parts sous condition agrément_du_conseil_d_administration = Présent contenu vrai
+  conséquence égal à CessionNonInterdite
+  # Article L512-23, quatrième phrase : agrément refusé.
+  définition cession_de_parts sous condition agrément_du_conseil_d_administration = Présent contenu faux
+  conséquence égal à CessionInterdite
+  # Article L512-23, quatrième phrase : agrément pas encore pris.
+  définition cession_de_parts sous condition agrément_du_conseil_d_administration = Absent
+  conséquence égal à CessionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPartsEtConstitutionCaisseCréditAgricole:
+  constitution_au_quart champ d'application PartsEtConstitutionCaisseCréditAgricole
+  versement_sous_le_quart champ d'application PartsEtConstitutionCaisseCréditAgricole
+  versement_au_dessus_du_quart champ d'application PartsEtConstitutionCaisseCréditAgricole
+  quart_non_entier champ d'application PartsEtConstitutionCaisseCréditAgricole
+  capital_en_actions champ d'application PartsEtConstitutionCaisseCréditAgricole
+  cession_refusée champ d'application PartsEtConstitutionCaisseCréditAgricole
+  cession_en_attente champ d'application PartsEtConstitutionCaisseCréditAgricole
+
+champ d'application TestPartsEtConstitutionCaisseCréditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 000 € versés sur
+  # 100 000 €, exactement le quart ; cession agréée.
+  définition constitution_au_quart.date_d_application égal à |2001-01-01|
+  définition constitution_au_quart.capital_souscrit_par_actions égal à faux
+  définition constitution_au_quart.versement_initial égal à 25 000 €
+  définition constitution_au_quart.capital_social égal à 100 000 €
+  définition constitution_au_quart.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  assertion constitution_au_quart.formation_du_capital_conforme = vrai
+  assertion constitution_au_quart.quart_atteint = vrai
+  assertion constitution_au_quart.cession_de_parts = CessionNonInterdite
+
+  # Cas d'essai synthétique : 24 999,99 € versés, un centime sous le quart : non atteint.
+  définition versement_sous_le_quart.date_d_application égal à |2001-01-01|
+  définition versement_sous_le_quart.capital_souscrit_par_actions égal à faux
+  définition versement_sous_le_quart.versement_initial égal à 24 999,99 €
+  définition versement_sous_le_quart.capital_social égal à 100 000 €
+  définition versement_sous_le_quart.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  assertion versement_sous_le_quart.formation_du_capital_conforme = vrai
+  assertion versement_sous_le_quart.quart_atteint = faux
+  assertion versement_sous_le_quart.cession_de_parts = CessionNonInterdite
+
+  # Cas d'essai synthétique : 25 000,01 € versés : atteint.
+  définition versement_au_dessus_du_quart.date_d_application égal à |2001-01-01|
+  définition versement_au_dessus_du_quart.capital_souscrit_par_actions égal à faux
+  définition versement_au_dessus_du_quart.versement_initial égal à 25 000,01 €
+  définition versement_au_dessus_du_quart.capital_social égal à 100 000 €
+  définition versement_au_dessus_du_quart.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  assertion versement_au_dessus_du_quart.formation_du_capital_conforme = vrai
+  assertion versement_au_dessus_du_quart.quart_atteint = vrai
+  assertion versement_au_dessus_du_quart.cession_de_parts = CessionNonInterdite
+
+  # Cas d'essai synthétique : capital 10,01 €, quart exact 2,5025 € ; 2,50 € versés : non atteint
+  # (2,50 × 4 = 10,00 € < 10,01 €).
+  définition quart_non_entier.date_d_application égal à |2001-01-01|
+  définition quart_non_entier.capital_souscrit_par_actions égal à faux
+  définition quart_non_entier.versement_initial égal à 2,50 €
+  définition quart_non_entier.capital_social égal à 10,01 €
+  définition quart_non_entier.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  assertion quart_non_entier.formation_du_capital_conforme = vrai
+  assertion quart_non_entier.quart_atteint = faux
+  assertion quart_non_entier.cession_de_parts = CessionNonInterdite
+
+  # Cas d'essai synthétique : capital formé par des souscriptions d'actions : non conforme.
+  définition capital_en_actions.date_d_application égal à |2001-01-01|
+  définition capital_en_actions.capital_souscrit_par_actions égal à vrai
+  définition capital_en_actions.versement_initial égal à 25 000 €
+  définition capital_en_actions.capital_social égal à 100 000 €
+  définition capital_en_actions.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  assertion capital_en_actions.formation_du_capital_conforme = faux
+  assertion capital_en_actions.quart_atteint = vrai
+  assertion capital_en_actions.cession_de_parts = CessionNonInterdite
+
+  # Cas d'essai synthétique : agrément refusé : cession interdite.
+  définition cession_refusée.date_d_application égal à |2001-01-01|
+  définition cession_refusée.capital_souscrit_par_actions égal à faux
+  définition cession_refusée.versement_initial égal à 25 000 €
+  définition cession_refusée.capital_social égal à 100 000 €
+  définition cession_refusée.agrément_du_conseil_d_administration égal à Présent contenu faux
+  assertion cession_refusée.formation_du_capital_conforme = vrai
+  assertion cession_refusée.quart_atteint = vrai
+  assertion cession_refusée.cession_de_parts = CessionInterdite
+
+  # Cas d'essai synthétique : agrément pas encore pris : à qualifier.
+  définition cession_en_attente.date_d_application égal à |2001-01-01|
+  définition cession_en_attente.capital_souscrit_par_actions égal à faux
+  définition cession_en_attente.versement_initial égal à 25 000 €
+  définition cession_en_attente.capital_social égal à 100 000 €
+  définition cession_en_attente.agrément_du_conseil_d_administration égal à Absent
+  assertion cession_en_attente.formation_du_capital_conforme = vrai
+  assertion cession_en_attente.quart_atteint = vrai
+  assertion cession_en_attente.cession_de_parts = CessionÀQualifier
+```

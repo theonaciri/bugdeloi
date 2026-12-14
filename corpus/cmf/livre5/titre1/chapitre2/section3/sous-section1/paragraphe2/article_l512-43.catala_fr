@@ -1,0 +1,138 @@
+#### Article L512-43|LEGIARTI000006655289
+
+En cas de dissolution de caisses régionales de crédit agricole mutuel ayant reçu des avances de l'organe central du crédit agricole, le reliquat de l'actif est, après paiement des dettes sociales et remboursement du capital effectivement versé, placé en dépôt, sans intérêt, à l'organe central du crédit agricole, jusqu'à ce que le montant puisse en être mis, au fur et à mesure des besoins, à la disposition de toute caisse régionale de crédit agricole mutuel qui se constituerait pour remplacer la caisse dissoute dans le même département. En cas de dissolution de caisses locales de crédit agricole mutuel ayant participé au bénéfice de ces avances par l'intermédiaire des caisses régionales, leur actif, y compris les réserves, est, après paiement des dettes sociales et remboursement du capital effectivement versé, affecté à une oeuvre d'intérêt agricole, sur décision de l'assemblée générale approuvée par l'organe central du crédit agricole.
+
+Interface `DissolutionDeCaisseDeCreditAgricole@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant décrit la caisse dissoute (caisse régionale ayant reçu des avances de l'organe central, ou caisse locale ayant participé à leur bénéfice), son actif (réserves comprises pour une caisse locale), ses dettes sociales, le capital effectivement versé, la décision de l'assemblée générale et son approbation par l'organe central. `reliquat_apres_dettes_et_capital` est l'actif diminué des dettes et du capital ; les deux booléens disent si les conditions du dépôt sans intérêt à l'organe central, ou de l'affectation à une œuvre d'intérêt agricole, sont réunies. Le texte ne règle pas le sort du reliquat d'une caisse qui n'est dans aucun des deux cas (candidat VIDE).
+
+```catala
+déclaration champ d'application DissolutionDeCaisseDeCreditAgricole:
+  entrée date_d_application contenu date
+  entrée caisse_regionale_ayant_recu_des_avances contenu booléen
+  entrée caisse_locale_ayant_participe_aux_avances contenu booléen
+  entrée actif_total contenu argent
+  entrée dettes_sociales contenu argent
+  entrée capital_effectivement_verse contenu argent
+  entrée decision_de_l_assemblee_generale contenu booléen
+  entrée approbation_de_l_organe_central contenu booléen
+  résultat reliquat_apres_dettes_et_capital contenu argent
+  résultat conditions_du_depot_a_l_organe_central_reunies contenu booléen
+  résultat conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies contenu booléen
+
+champ d'application DissolutionDeCaisseDeCreditAgricole:
+  # LEGIARTI000006655289, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L512-43, première et deuxième phrases : l'actif, après paiement des dettes sociales et
+  # remboursement du capital effectivement versé.
+  définition reliquat_apres_dettes_et_capital égal à
+    actif_total - dettes_sociales - capital_effectivement_verse
+
+  # TODO juridique : candidat VIDE, relevé par la fiche ; le texte ne règle pas le sort du reliquat d'une caisse
+  # qui n'est ni une caisse régionale ayant reçu des avances ni une caisse locale y ayant participé. Les
+  # sorties disent seulement que les conditions de cet article ne sont pas réunies.
+  # Article L512-43, première phrase : caisse régionale ayant reçu des avances, reliquat placé en dépôt,
+  # sans intérêt, à l'organe central.
+  définition conditions_du_depot_a_l_organe_central_reunies sous condition
+    caisse_regionale_ayant_recu_des_avances
+  conséquence égal à vrai
+  # Article L512-43, première phrase : hors de ce cas, le dépôt n'est pas prévu par l'article.
+  définition conditions_du_depot_a_l_organe_central_reunies sous condition
+    non caisse_regionale_ayant_recu_des_avances
+  conséquence égal à faux
+
+  # Article L512-43, deuxième phrase : caisse locale ayant participé aux avances, affectation à une œuvre
+  # d'intérêt agricole sur décision de l'assemblée générale approuvée par l'organe central.
+  définition conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies sous condition
+    caisse_locale_ayant_participe_aux_avances
+    et decision_de_l_assemblee_generale
+    et approbation_de_l_organe_central
+  conséquence égal à vrai
+  # Article L512-43, deuxième phrase : hors de ce cas, ou sans décision ou sans approbation, l'article
+  # n'autorise pas l'affectation.
+  définition conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies sous condition
+    non caisse_locale_ayant_participe_aux_avances
+    ou non decision_de_l_assemblee_generale
+    ou non approbation_de_l_organe_central
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDissolutionDeCaisseDeCreditAgricole:
+  caisse_régionale champ d'application DissolutionDeCaisseDeCreditAgricole
+  caisse_locale_affectation champ d'application DissolutionDeCaisseDeCreditAgricole
+  caisse_locale_sans_décision champ d'application DissolutionDeCaisseDeCreditAgricole
+  caisse_locale_sans_approbation champ d'application DissolutionDeCaisseDeCreditAgricole
+  caisse_sans_avances champ d'application DissolutionDeCaisseDeCreditAgricole
+
+champ d'application TestDissolutionDeCaisseDeCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caisse régionale ayant reçu
+  # des avances : 1 000 000 € − 200 000 € − 300 000 € = 500 000 € placés en dépôt.
+  définition caisse_régionale.date_d_application égal à |2005-05-07|
+  définition caisse_régionale.caisse_regionale_ayant_recu_des_avances égal à vrai
+  définition caisse_régionale.caisse_locale_ayant_participe_aux_avances égal à faux
+  définition caisse_régionale.actif_total égal à 1 000 000 €
+  définition caisse_régionale.dettes_sociales égal à 200 000 €
+  définition caisse_régionale.capital_effectivement_verse égal à 300 000 €
+  définition caisse_régionale.decision_de_l_assemblee_generale égal à faux
+  définition caisse_régionale.approbation_de_l_organe_central égal à faux
+  assertion caisse_régionale.reliquat_apres_dettes_et_capital = 500 000 €
+  assertion caisse_régionale.conditions_du_depot_a_l_organe_central_reunies = vrai
+  assertion caisse_régionale.conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies = faux
+
+  # Cas d'essai synthétique : caisse locale ayant participé aux avances, décision approuvée, 80 000 € −
+  # 15 000,50 € − 20 000 € = 44 999,50 € affectés.
+  définition caisse_locale_affectation.date_d_application égal à |2005-05-07|
+  définition caisse_locale_affectation.caisse_regionale_ayant_recu_des_avances égal à faux
+  définition caisse_locale_affectation.caisse_locale_ayant_participe_aux_avances égal à vrai
+  définition caisse_locale_affectation.actif_total égal à 80 000 €
+  définition caisse_locale_affectation.dettes_sociales égal à 15 000,50 €
+  définition caisse_locale_affectation.capital_effectivement_verse égal à 20 000 €
+  définition caisse_locale_affectation.decision_de_l_assemblee_generale égal à vrai
+  définition caisse_locale_affectation.approbation_de_l_organe_central égal à vrai
+  assertion caisse_locale_affectation.reliquat_apres_dettes_et_capital = 44 999,50 €
+  assertion caisse_locale_affectation.conditions_du_depot_a_l_organe_central_reunies = faux
+  assertion caisse_locale_affectation.conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies = vrai
+
+  # Cas d'essai synthétique : caisse locale sans décision de l'assemblée générale : non réunies.
+  définition caisse_locale_sans_décision.date_d_application égal à |2005-05-07|
+  définition caisse_locale_sans_décision.caisse_regionale_ayant_recu_des_avances égal à faux
+  définition caisse_locale_sans_décision.caisse_locale_ayant_participe_aux_avances égal à vrai
+  définition caisse_locale_sans_décision.actif_total égal à 1 000 000 €
+  définition caisse_locale_sans_décision.dettes_sociales égal à 200 000 €
+  définition caisse_locale_sans_décision.capital_effectivement_verse égal à 300 000 €
+  définition caisse_locale_sans_décision.decision_de_l_assemblee_generale égal à faux
+  définition caisse_locale_sans_décision.approbation_de_l_organe_central égal à vrai
+  assertion caisse_locale_sans_décision.reliquat_apres_dettes_et_capital = 500 000 €
+  assertion caisse_locale_sans_décision.conditions_du_depot_a_l_organe_central_reunies = faux
+  assertion caisse_locale_sans_décision.conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies = faux
+
+  # Cas d'essai synthétique : décision non approuvée par l'organe central : non réunies.
+  définition caisse_locale_sans_approbation.date_d_application égal à |2005-05-07|
+  définition caisse_locale_sans_approbation.caisse_regionale_ayant_recu_des_avances égal à faux
+  définition caisse_locale_sans_approbation.caisse_locale_ayant_participe_aux_avances égal à vrai
+  définition caisse_locale_sans_approbation.actif_total égal à 1 000 000 €
+  définition caisse_locale_sans_approbation.dettes_sociales égal à 200 000 €
+  définition caisse_locale_sans_approbation.capital_effectivement_verse égal à 300 000 €
+  définition caisse_locale_sans_approbation.decision_de_l_assemblee_generale égal à vrai
+  définition caisse_locale_sans_approbation.approbation_de_l_organe_central égal à faux
+  assertion caisse_locale_sans_approbation.reliquat_apres_dettes_et_capital = 500 000 €
+  assertion caisse_locale_sans_approbation.conditions_du_depot_a_l_organe_central_reunies = faux
+  assertion caisse_locale_sans_approbation.conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies = faux
+
+  # Cas d'essai synthétique : caisse n'ayant ni reçu ni partagé d'avances, décision approuvée : aucune des
+  # deux destinations n'est prévue (candidat VIDE).
+  définition caisse_sans_avances.date_d_application égal à |2005-05-07|
+  définition caisse_sans_avances.caisse_regionale_ayant_recu_des_avances égal à faux
+  définition caisse_sans_avances.caisse_locale_ayant_participe_aux_avances égal à faux
+  définition caisse_sans_avances.actif_total égal à 1 000 000 €
+  définition caisse_sans_avances.dettes_sociales égal à 200 000 €
+  définition caisse_sans_avances.capital_effectivement_verse égal à 300 000 €
+  définition caisse_sans_avances.decision_de_l_assemblee_generale égal à vrai
+  définition caisse_sans_avances.approbation_de_l_organe_central égal à vrai
+  assertion caisse_sans_avances.reliquat_apres_dettes_et_capital = 500 000 €
+  assertion caisse_sans_avances.conditions_du_depot_a_l_organe_central_reunies = faux
+  assertion caisse_sans_avances.conditions_de_l_affectation_a_une_oeuvre_d_interet_agricole_reunies = faux
+```

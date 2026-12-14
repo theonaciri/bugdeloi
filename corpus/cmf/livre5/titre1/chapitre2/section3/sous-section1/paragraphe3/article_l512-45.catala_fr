@@ -1,0 +1,135 @@
+#### Article L512-45|LEGIARTI000006655308
+
+Les dépôts reçus par les caisses locales affiliées à une caisse régionale de crédit agricole mutuel doivent être transmis immédiatement à ladite caisse régionale qui en assure la gestion. Lorsqu'une caisse régionale a un excédent de dépôt, cet excédent doit être déposé à l'organe central du crédit agricole.
+
+Interface `DepotsDesCaissesDeCreditAgricole@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant indique si une caisse locale affiliée a reçu un dépôt, s'il a été transmis à la caisse régionale, l'appréciation du caractère immédiat de cette transmission, la qualification d'excédent de dépôt de la caisse régionale (que le texte ne définit pas) et si l'excédent a été déposé à l'organe central. Les sorties disent quelles transmissions sont obligatoires et si elles sont conformes ; une obligation qui ne naît pas est conforme par défaut d'objet.
+
+```catala
+déclaration champ d'application DepotsDesCaissesDeCreditAgricole:
+  entrée date_d_application contenu date
+  entrée depot_recu_par_caisse_locale_affiliee contenu booléen
+  entrée transmission_effectuee_a_la_regionale contenu booléen
+  entrée appréciation_caractere_immediat_de_la_transmission contenu booléen
+  entrée excedent_de_depot_de_la_regionale contenu booléen
+  entrée depot_de_l_excedent_effectue contenu booléen
+  résultat transmission_a_la_regionale_obligatoire contenu booléen
+  résultat transmission_a_la_regionale_conforme contenu booléen
+  résultat depot_de_l_excedent_obligatoire contenu booléen
+  résultat depot_de_l_excedent_conforme contenu booléen
+
+champ d'application DepotsDesCaissesDeCreditAgricole:
+  # LEGIARTI000006655308, version applicable à compter du 2005-05-07.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article L512-45, première phrase : les dépôts reçus par les caisses locales affiliées doivent être
+  # transmis à la caisse régionale.
+  définition transmission_a_la_regionale_obligatoire égal à depot_recu_par_caisse_locale_affiliee
+
+  # Article L512-45, première phrase : transmission « immédiatement », appréciée.
+  définition transmission_a_la_regionale_conforme sous condition
+    transmission_a_la_regionale_obligatoire
+  conséquence égal à
+    transmission_effectuee_a_la_regionale et appréciation_caractere_immediat_de_la_transmission
+  # Article L512-45, première phrase : aucun dépôt reçu, aucune transmission exigée.
+  définition transmission_a_la_regionale_conforme sous condition
+    non transmission_a_la_regionale_obligatoire
+  conséquence égal à vrai
+
+  # Article L512-45, seconde phrase : l'excédent de dépôt de la caisse régionale doit être déposé à
+  # l'organe central.
+  définition depot_de_l_excedent_obligatoire égal à excedent_de_depot_de_la_regionale
+
+  # Article L512-45, seconde phrase : dépôt de l'excédent effectué.
+  définition depot_de_l_excedent_conforme sous condition depot_de_l_excedent_obligatoire
+  conséquence égal à depot_de_l_excedent_effectue
+  # Article L512-45, seconde phrase : aucun excédent, aucun dépôt exigé.
+  définition depot_de_l_excedent_conforme sous condition non depot_de_l_excedent_obligatoire
+  conséquence égal à vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepotsDesCaissesDeCreditAgricole:
+  tout_conforme champ d'application DepotsDesCaissesDeCreditAgricole
+  transmission_tardive champ d'application DepotsDesCaissesDeCreditAgricole
+  sans_transmission champ d'application DepotsDesCaissesDeCreditAgricole
+  aucun_dépôt_reçu champ d'application DepotsDesCaissesDeCreditAgricole
+  excédent_non_déposé champ d'application DepotsDesCaissesDeCreditAgricole
+  aucun_excédent champ d'application DepotsDesCaissesDeCreditAgricole
+
+champ d'application TestDepotsDesCaissesDeCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt transmis
+  # immédiatement, excédent déposé : obligations nées et respectées.
+  définition tout_conforme.date_d_application égal à |2005-05-07|
+  définition tout_conforme.depot_recu_par_caisse_locale_affiliee égal à vrai
+  définition tout_conforme.transmission_effectuee_a_la_regionale égal à vrai
+  définition tout_conforme.appréciation_caractere_immediat_de_la_transmission égal à vrai
+  définition tout_conforme.excedent_de_depot_de_la_regionale égal à vrai
+  définition tout_conforme.depot_de_l_excedent_effectue égal à vrai
+  assertion tout_conforme.transmission_a_la_regionale_obligatoire = vrai
+  assertion tout_conforme.transmission_a_la_regionale_conforme = vrai
+  assertion tout_conforme.depot_de_l_excedent_obligatoire = vrai
+  assertion tout_conforme.depot_de_l_excedent_conforme = vrai
+
+  # Cas d'essai synthétique : transmission non immédiate : non conforme.
+  définition transmission_tardive.date_d_application égal à |2005-05-07|
+  définition transmission_tardive.depot_recu_par_caisse_locale_affiliee égal à vrai
+  définition transmission_tardive.transmission_effectuee_a_la_regionale égal à vrai
+  définition transmission_tardive.appréciation_caractere_immediat_de_la_transmission égal à faux
+  définition transmission_tardive.excedent_de_depot_de_la_regionale égal à vrai
+  définition transmission_tardive.depot_de_l_excedent_effectue égal à vrai
+  assertion transmission_tardive.transmission_a_la_regionale_obligatoire = vrai
+  assertion transmission_tardive.transmission_a_la_regionale_conforme = faux
+  assertion transmission_tardive.depot_de_l_excedent_obligatoire = vrai
+  assertion transmission_tardive.depot_de_l_excedent_conforme = vrai
+
+  # Cas d'essai synthétique : dépôt non transmis : non conforme.
+  définition sans_transmission.date_d_application égal à |2005-05-07|
+  définition sans_transmission.depot_recu_par_caisse_locale_affiliee égal à vrai
+  définition sans_transmission.transmission_effectuee_a_la_regionale égal à faux
+  définition sans_transmission.appréciation_caractere_immediat_de_la_transmission égal à vrai
+  définition sans_transmission.excedent_de_depot_de_la_regionale égal à vrai
+  définition sans_transmission.depot_de_l_excedent_effectue égal à vrai
+  assertion sans_transmission.transmission_a_la_regionale_obligatoire = vrai
+  assertion sans_transmission.transmission_a_la_regionale_conforme = faux
+  assertion sans_transmission.depot_de_l_excedent_obligatoire = vrai
+  assertion sans_transmission.depot_de_l_excedent_conforme = vrai
+
+  # Cas d'essai synthétique : aucun dépôt reçu, rien transmis : pas d'obligation, conforme.
+  définition aucun_dépôt_reçu.date_d_application égal à |2005-05-07|
+  définition aucun_dépôt_reçu.depot_recu_par_caisse_locale_affiliee égal à faux
+  définition aucun_dépôt_reçu.transmission_effectuee_a_la_regionale égal à faux
+  définition aucun_dépôt_reçu.appréciation_caractere_immediat_de_la_transmission égal à faux
+  définition aucun_dépôt_reçu.excedent_de_depot_de_la_regionale égal à vrai
+  définition aucun_dépôt_reçu.depot_de_l_excedent_effectue égal à vrai
+  assertion aucun_dépôt_reçu.transmission_a_la_regionale_obligatoire = faux
+  assertion aucun_dépôt_reçu.transmission_a_la_regionale_conforme = vrai
+  assertion aucun_dépôt_reçu.depot_de_l_excedent_obligatoire = vrai
+  assertion aucun_dépôt_reçu.depot_de_l_excedent_conforme = vrai
+
+  # Cas d'essai synthétique : excédent non déposé à l'organe central : non conforme.
+  définition excédent_non_déposé.date_d_application égal à |2005-05-07|
+  définition excédent_non_déposé.depot_recu_par_caisse_locale_affiliee égal à vrai
+  définition excédent_non_déposé.transmission_effectuee_a_la_regionale égal à vrai
+  définition excédent_non_déposé.appréciation_caractere_immediat_de_la_transmission égal à vrai
+  définition excédent_non_déposé.excedent_de_depot_de_la_regionale égal à vrai
+  définition excédent_non_déposé.depot_de_l_excedent_effectue égal à faux
+  assertion excédent_non_déposé.transmission_a_la_regionale_obligatoire = vrai
+  assertion excédent_non_déposé.transmission_a_la_regionale_conforme = vrai
+  assertion excédent_non_déposé.depot_de_l_excedent_obligatoire = vrai
+  assertion excédent_non_déposé.depot_de_l_excedent_conforme = faux
+
+  # Cas d'essai synthétique : aucun excédent, rien déposé : pas d'obligation, conforme.
+  définition aucun_excédent.date_d_application égal à |2005-05-07|
+  définition aucun_excédent.depot_recu_par_caisse_locale_affiliee égal à vrai
+  définition aucun_excédent.transmission_effectuee_a_la_regionale égal à vrai
+  définition aucun_excédent.appréciation_caractere_immediat_de_la_transmission égal à vrai
+  définition aucun_excédent.excedent_de_depot_de_la_regionale égal à faux
+  définition aucun_excédent.depot_de_l_excedent_effectue égal à faux
+  assertion aucun_excédent.transmission_a_la_regionale_obligatoire = vrai
+  assertion aucun_excédent.transmission_a_la_regionale_conforme = vrai
+  assertion aucun_excédent.depot_de_l_excedent_obligatoire = faux
+  assertion aucun_excédent.depot_de_l_excedent_conforme = vrai
+```

@@ -1,0 +1,96 @@
+#### Article L512-7|LEGIARTI000006654871
+
+Les sociétaires d'une banque populaire ne peuvent, en aucun cas, à aucun moment et sous quelque forme que ce soit, recevoir en remboursement de leur apport une somme excédant la fraction libérée des parts sociales dont ils sont titulaires. En particulier, les réserves et provisions constituées par la société ne peuvent donner lieu à une répartition entre ses membres.
+
+Interface `RemboursementDesPartsBanquePopulaire@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant fournit la somme reçue par le sociétaire en remboursement de son apport, sous quelque forme que ce soit, la fraction libérée des parts sociales dont il est titulaire et la somme répartie entre les membres au titre des réserves et provisions. `remboursement_maximal` est la fraction libérée, `remboursement_conforme` dit si la somme remboursée ne la dépasse pas, et `répartition_des_réserves_autorisée` devient faux dès qu'une répartition positive des réserves ou provisions intervient.
+
+```catala
+déclaration champ d'application RemboursementDesPartsBanquePopulaire:
+  entrée date_d_application contenu date
+  entrée somme_remboursée_au_sociétaire contenu argent
+  entrée fraction_libérée_des_parts contenu argent
+  entrée répartition_des_réserves_et_provisions contenu argent
+  résultat remboursement_maximal contenu argent
+  résultat remboursement_conforme contenu booléen
+  résultat répartition_des_réserves_autorisée contenu booléen
+
+champ d'application RemboursementDesPartsBanquePopulaire:
+  # LEGIARTI000006654871, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L512-7, première phrase : aucun remboursement excédant la fraction libérée des parts.
+  définition remboursement_maximal égal à fraction_libérée_des_parts
+
+  # Article L512-7, première phrase : en aucun cas, à aucun moment et sous quelque forme que ce soit.
+  définition remboursement_conforme égal à
+    somme_remboursée_au_sociétaire <= fraction_libérée_des_parts
+
+  # Article L512-7, seconde phrase : les réserves et provisions ne peuvent donner lieu à répartition ; la
+  # fiche LEGIARTI000006654871 rend faux dès qu'une répartition positive (au-delà de 0 €) intervient.
+  définition répartition_des_réserves_autorisée sous condition
+    répartition_des_réserves_et_provisions > 0 €
+  conséquence égal à faux
+  # Article L512-7, seconde phrase : aucune répartition (0 €), rien à interdire.
+  définition répartition_des_réserves_autorisée sous condition
+    répartition_des_réserves_et_provisions <= 0 €
+  conséquence égal à vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemboursementDesPartsBanquePopulaire:
+  remboursement_inférieur champ d'application RemboursementDesPartsBanquePopulaire
+  remboursement_égal champ d'application RemboursementDesPartsBanquePopulaire
+  remboursement_supérieur champ d'application RemboursementDesPartsBanquePopulaire
+  répartition_minime champ d'application RemboursementDesPartsBanquePopulaire
+  répartition_et_excès champ d'application RemboursementDesPartsBanquePopulaire
+
+champ d'application TestRemboursementDesPartsBanquePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € remboursés pour
+  # 1 000 € libérés, aucune répartition : conforme.
+  définition remboursement_inférieur.date_d_application égal à |2001-01-01|
+  définition remboursement_inférieur.somme_remboursée_au_sociétaire égal à 800 €
+  définition remboursement_inférieur.fraction_libérée_des_parts égal à 1 000 €
+  définition remboursement_inférieur.répartition_des_réserves_et_provisions égal à 0 €
+  assertion remboursement_inférieur.remboursement_maximal = 1 000 €
+  assertion remboursement_inférieur.remboursement_conforme = vrai
+  assertion remboursement_inférieur.répartition_des_réserves_autorisée = vrai
+
+  # Cas d'essai synthétique : 1 000 € remboursés, égal au plafond : conforme.
+  définition remboursement_égal.date_d_application égal à |2001-01-01|
+  définition remboursement_égal.somme_remboursée_au_sociétaire égal à 1 000 €
+  définition remboursement_égal.fraction_libérée_des_parts égal à 1 000 €
+  définition remboursement_égal.répartition_des_réserves_et_provisions égal à 0 €
+  assertion remboursement_égal.remboursement_maximal = 1 000 €
+  assertion remboursement_égal.remboursement_conforme = vrai
+  assertion remboursement_égal.répartition_des_réserves_autorisée = vrai
+
+  # Cas d'essai synthétique : 1 000,01 € remboursés, un centime au-dessus : non conforme.
+  définition remboursement_supérieur.date_d_application égal à |2001-01-01|
+  définition remboursement_supérieur.somme_remboursée_au_sociétaire égal à 1 000,01 €
+  définition remboursement_supérieur.fraction_libérée_des_parts égal à 1 000 €
+  définition remboursement_supérieur.répartition_des_réserves_et_provisions égal à 0 €
+  assertion remboursement_supérieur.remboursement_maximal = 1 000 €
+  assertion remboursement_supérieur.remboursement_conforme = faux
+  assertion remboursement_supérieur.répartition_des_réserves_autorisée = vrai
+
+  # Cas d'essai synthétique : répartition de 0,01 € des réserves : non autorisée.
+  définition répartition_minime.date_d_application égal à |2001-01-01|
+  définition répartition_minime.somme_remboursée_au_sociétaire égal à 800 €
+  définition répartition_minime.fraction_libérée_des_parts égal à 1 000 €
+  définition répartition_minime.répartition_des_réserves_et_provisions égal à 0,01 €
+  assertion répartition_minime.remboursement_maximal = 1 000 €
+  assertion répartition_minime.remboursement_conforme = vrai
+  assertion répartition_minime.répartition_des_réserves_autorisée = faux
+
+  # Cas d'essai synthétique : 1 500 € remboursés et 200 € de réserves répartis : les deux règles violées.
+  définition répartition_et_excès.date_d_application égal à |2001-01-01|
+  définition répartition_et_excès.somme_remboursée_au_sociétaire égal à 1 500 €
+  définition répartition_et_excès.fraction_libérée_des_parts égal à 1 000 €
+  définition répartition_et_excès.répartition_des_réserves_et_provisions égal à 200 €
+  assertion répartition_et_excès.remboursement_maximal = 1 000 €
+  assertion répartition_et_excès.remboursement_conforme = faux
+  assertion répartition_et_excès.répartition_des_réserves_autorisée = faux
+```
