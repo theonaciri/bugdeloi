@@ -269,6 +269,29 @@ describe('tools/bdl.sh', () => {
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
 
+    // Un verrou orphelin ne bloque pas le contrôle : attente bornée, relevé abandonné, verrou préservé
+    // (une suppression concurrente en shell pourrait effacer un verrou actif), puis reprise une fois levé.
+    const lock = join(repo, '.bdl', 'metrics', `${task}.lock`)
+    await mkdir(lock, { recursive: true })
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
+    expect(await isDir(lock)).toBe(true)
+    await rm(lock, { recursive: true })
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 3 })
+    // Ni verrou ni fichier temporaire ne restent ; l'abandon est consigné et le relevé reste un JSON entier.
+    expect((await readdir(join(repo, '.bdl', 'metrics'))).sort()).toEqual(
+      [`${task}.abandoned`, `${task}.json`].sort(),
+    )
+
+    // Un essai qui ne peut pas être compté (relevé illisible) invalide le compteur avant de libérer le verrou.
+    await rm(join(repo, '.bdl', 'metrics', `${task}.abandoned`))
+    await writeFile(join(repo, '.bdl', 'metrics', `${task}.json`), '{illisible')
+    expect(run(['check', task]).code).toBe(0)
+    expect((await readdir(join(repo, '.bdl', 'metrics'))).sort()).toEqual(
+      [`${task}.abandoned`, `${task}.json`].sort(),
+    )
+
     // Sans relevé, check reste silencieux et n'en invente pas.
     await rm(join(repo, '.bdl', 'metrics'), { recursive: true })
     const checked = run(['check', task])
@@ -1865,6 +1888,27 @@ exec "${realGit}" "$@"
       expect(await requests()).toMatch(
         /### Métriques d’exécution locale\n\n<!-- bugdeloi-metrics: \{"local_seconds":\d+,"check_attempts":3,"articles":1,"role":"translate","family":"anthropic","model":"test-model"\} -->\n\nTemps local : 1 min \d+ s · essais `check` : 3 · articles : 1\./,
       )
+
+      // Un verrou resté en place, puis un abandon consigné, rendent le compteur « non mesuré ».
+      const nullCount = async () => ((await requests()).match(/check_attempts":null/g) ?? []).length
+      const nullsBefore = await nullCount()
+      await mkdir(join(repo, '.bdl', 'metrics', `${task}.lock`), { recursive: true })
+      await writeFile(
+        join(leases, `${task}.json`),
+        JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
+      )
+      expect(run(['submit', task]).code).toBe(0)
+      expect(await nullCount()).toBe(nullsBefore + 1)
+      // Le verrou est levé mais l'abandon reste consigné : le compteur demeure indisponible.
+      await rm(join(repo, '.bdl', 'metrics', `${task}.lock`), { recursive: true })
+      await writeFile(join(repo, '.bdl', 'metrics', `${task}.abandoned`), '')
+      await writeFile(
+        join(leases, `${task}.json`),
+        JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
+      )
+      expect(run(['submit', task]).code).toBe(0)
+      expect(await nullCount()).toBe(nullsBefore + 2)
+      await rm(join(repo, '.bdl', 'metrics', `${task}.abandoned`))
 
       // Une réécriture pushInsteadOf vers un autre hébergeur est refusée au lieu de retomber sur origin.url.
       git('switch', '--quiet', 'main')

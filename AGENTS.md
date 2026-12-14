@@ -621,6 +621,13 @@ mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y com
 sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
 l'orchestrateur. Il fusionne une PR selon cette procédure :
 
+**CodeRabbit en pause (décision du 14/12/2026).** Une PR du corpus, dont tous les fichiers sont sous
+`corpus/`, ne demande aucune revue : l'orchestrateur la vérifie, la corrige si besoin et la fusionne
+après la CI verte sur le SHA vérifié. Le robot ne fusionne plus seul. Une PR qui modifie les garde-fous
+attend la revue « garde-fous approuvés » à la place de CodeRabbit. Détail et retour en arrière :
+[le protocole de relecture](docs/notes/review-gate.md). Le reste de cette section décrit les règles
+antérieures, qui restent valables hors de ces points.
+
 Applique [le protocole de relecture](docs/notes/review-gate.md). Seuls les fichiers du système
 de vérification listés dans `VERIFICATION_PATHS` exigent CodeRabbit. Une PR mixte le déclenche
 sur ces fichiers. Pour le frontend, les tâches du corpus et les autres fichiers hors liste, ne
