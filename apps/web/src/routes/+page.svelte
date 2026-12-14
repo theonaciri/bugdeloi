@@ -9,6 +9,7 @@ import {
   Terminal,
   Wallet,
 } from '@lucide/svelte'
+import { TIER_LABELS } from '#lib/agent-stats.ts'
 import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
 import ApproachComparison from '#lib/components/ApproachComparison.svelte'
 import {
@@ -268,11 +269,15 @@ const c03Deltas = $derived(
 
     {#if snap}
       <p class="max-w-[68ch] text-small text-muted">
-        Aujourd’hui :
-        <a href="/methode#compteur-articles" class="tabular">{formatInt(totalArticles)} articles en vigueur</a>
-        dans <span class="tabular">{formatInt(followedCodes.length)}</span> codes suivis,
+        Sur les <a href="/methode#compteur-articles" class="tabular">{formatInt(totalArticles)} articles en vigueur</a>
+        des <span class="tabular">{formatInt(followedCodes.length)}</span> codes suivis,
+        <a href="/travail?niveau=N1" class="tabular font-semibold">{formatInt(levels.N1)} sont au niveau N1 Analysé</a>
+        et
         <a href="/methode#compteur-formalisations" class="tabular">
-          {formatInt(translated)} traduits en programme (N2 à N4)</a>,
+          {formatInt(translated)} sont traduits en programme (N2 à N4)</a>.
+        <a href="/live">Suivre les tâches en direct</a>
+      </p>
+      <p class="max-w-[68ch] text-small text-muted">
         <a href={findingListHref('anomalies')} class="tabular">{formatInt(snap.findings.anomalies)} anomalies au registre</a>
         et
         <a href={findingListHref('renvois')} class="tabular">{formatInt(snap.findings.renvois)} renvois vers des textes abrogés</a>.
@@ -697,6 +702,36 @@ const c03Deltas = $derived(
   </section>
 {/if}
 
+<!-- MODÈLES D’IA : les trois meilleurs rapports qualité/prix du relevé, détail sur /modeles -->
+{#if data.topModels.length > 0}
+  <section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="modeles-title">
+    <div class="container-wide grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+      <div class="space-y-3">
+        <h2 id="modeles-title" class="text-display text-ink max-w-[18ch]">Les modèles au meilleur rapport qualité/prix</h2>
+        <p class="text-small text-muted">
+          Calculé sur les PR fusionnées, tous rôles confondus. Ce n’est pas une preuve de justesse juridique.
+        </p>
+        <p>
+          <a class="inline-flex items-center gap-1 font-semibold" href="/modeles">
+            Comparer tous les modèles <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
+        </p>
+      </div>
+      <ol class="top-models">
+        {#each data.topModels as m (`${m.family}/${m.model}`)}
+          <li>
+            <span class="mono text-small font-semibold text-ink break-all">{m.model}</span>
+            <span class="text-small text-muted tabular">
+              {TIER_LABELS[m.tier]} · {formatInt(m.firstPassPulls)} PR sur {formatInt(m.pulls)} sans correction ·
+              {formatInt(m.articles)} articles
+            </span>
+          </li>
+        {/each}
+      </ol>
+    </div>
+  </section>
+{/if}
+
 <!-- 6. APPEL CITOYEN : don de tokens en 30 secondes, déroulé rejoué, visages des contributeurs -->
 <section class="band-community py-16 sm:py-24" aria-labelledby="participer-title">
   <div class="container-wide space-y-12">
@@ -897,6 +932,16 @@ const c03Deltas = $derived(
     font-size: var(--fs-small);
     font-weight: 700;
     color: var(--brand-strong);
+  }
+  .top-models {
+    display: grid;
+    border-top: 1px solid var(--line-strong);
+  }
+  .top-models li {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--line);
   }
   .vision-uses {
     display: grid;

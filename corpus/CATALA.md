@@ -20,7 +20,7 @@ Le corpus compile avec **Catala 1.3.2** : préfère toujours la documentation de
 | Programmes de l’Inria (lecture de la syntaxe en situation ; jamais recopiés)                                                 | <https://github.com/CatalaLang/catala-examples>                                  |
 
 Le livre est en anglais et écrit ses exemples en Catala anglais : les mots-clés français
-correspondants sont dans l’aide-mémoire `syntax_fr.catala_fr`. `tools/bdl.sh doc` affiche ces liens.
+correspondants sont dans l’aide-mémoire `syntax_fr.catala_fr`. `bun tools/bdl.ts doc` affiche ces liens.
 
 L’aide-mémoire montre aussi l’arrondi explicite (`arrondi de 9,99€`) et les opérateurs typés (`+€`,
 `+^`), absents de ce guide. Il ne liste pas les fonctions de la bibliothèque standard : elles sont
@@ -53,10 +53,10 @@ Interface `<Nom>@v1`. Version applicable à compter du <date_debut>, sans date d
 Quand la fiche d’analyse (la plus récente : `<LEGIARTI>.v2.md` remplace `<LEGIARTI>.md`) contient un
 bloc ` ```catala ` de déclaration, ce bloc est l’interface : recopie ses structures, ses énumérations et
 la déclaration du champ d’application à l’identique, ajoute seulement tes variables `interne`, et cite
-la même version (``Interface `Nom@v2` ``). `tools/bdl.sh check` refuse tout écart.
+la même version (``Interface `Nom@v2` ``). `bun tools/bdl.ts check` refuse tout écart.
 
-Le titre et le texte sont écrits par `tools/bdl.sh next`. Le texte reste identique au caractère près :
-`tools/bdl.sh check` le compare à la citation de la fiche d’analyse, et `promote-corpus` à LEGI.
+Le titre et le texte sont écrits par `bun tools/bdl.ts next`. Le texte reste identique au caractère près :
+`bun tools/bdl.ts check` le compare à la citation de la fiche d’analyse, et `promote-corpus` à LEGI.
 
 ## Texte douteux
 
@@ -77,7 +77,7 @@ aucune assertion de fin. Une vraie date de fin donne `assertion date_d_applicati
 | Besoin                  | Catala                                                      | Exemple dans le corpus |
 | ----------------------- | ----------------------------------------------------------- | ---------------------- |
 | Montant                 | `argent`, littéral `1 000 €`                                | CGI 28                 |
-| Taux ou proportion      | `décimal`, littéral `0,25` ou `20%`                         | CGI 8 bis, CGI 278     |
+| Taux ou proportion      | `décimal`, littéral `0,25`, `20%`, `2080,0` (sans espace)   | CGI 8 bis, CGI 278     |
 | Année, compte, code     | `entier`                                                    | CGI 11, CGI 12         |
 | Date                    | `date`, littéral `                                          | 2026-01-01             | `   | tous |
 | Oui ou non              | `booléen`, `vrai`, `faux`                                   | CGI 4 bis              |
@@ -120,7 +120,41 @@ selon loyer_par_comparaison sous forme
 selon catégorie sous forme
 -- AutreBien : faux
 -- n'importe quel : vrai
+
+# Énumération dont un cas porte une valeur : « -- Expire contenu date » dans la déclaration
+définition issue égal à si expiré alors Expire contenu |2027-01-15| sinon SansObjet
+définition fin égal à
+  selon issue sous forme
+  -- Expire contenu jour_de_fin : Présent contenu jour_de_fin
+  -- SansObjet : Absent
+assertion x.issue = Expire contenu |2027-01-15|
 ```
+
+**Calcul réutilisé** : une variable intermédiaire se déclare `interne nom contenu type` dans la déclaration du champ.
+Dans un essai, la déclaration vient de la fiche et ne se modifie pas : écris une fonction à part.
+
+```catala
+déclaration échéance_de contenu date
+  dépend de début contenu date
+  égal à Date.ajout_arrondi_inférieur de début, 6 mois
+
+# Dans une définition : échéance_de de date_de_remise
+# Nombre de jours entre deux dates : entier de ((fin - début) / 1 jour)
+```
+
+**Calcul de proche en proche** : quand chaque élément dépend du précédent (incidents successifs, dernière option
+connue, solde), `combine` parcourt la liste dans l'ordre et porte un état, au besoin une structure :
+
+```catala
+# Un rejet plus de 30 jours après le premier rejet de l'incident en ouvre un autre. La liste est triée.
+combine tout r parmi rejets
+dans s initialement Suivi { -- début: |1900-01-01| -- incidents: 0 }
+avec (si s.incidents = 0 ou r - s.début > 30 jour alors
+  Suivi { -- début: r -- incidents: s.incidents + 1 }
+sinon s)
+```
+
+Sur une liste vide, le résultat est l'état initial. Modèle : CGI 100 bis.
 
 **Précédence** : `Argent.somme de` et `transforme … en` s’étendent jusqu’à la fin de l’expression. Mets des
 parenthèses avant une comparaison, sinon Catala compare à l’intérieur :
@@ -131,7 +165,7 @@ tentants sont `résultat`, `entrée`, `interne`, `contexte`, `donnée`, `conditi
 `étiquette`, `exception`, `type`, `règle`, `structure`, `somme`, `contenu`, `date`, `durée`, `argent`,
 `entier`, `an`, `mois`, `jour`, `minimum`, `maximum`. L’erreur est obscure (« Syntax error at "résultat":
 expected the name of this struct data. Those are valid at this point: "somme" ») : préfère
-`résultat_du_bilan`, `date_de_clôture`, `montant_de_la_somme`. `tools/bdl.sh check` refuse ces noms
+`résultat_du_bilan`, `date_de_clôture`, `montant_de_la_somme`. `bun tools/bdl.ts check` refuse ces noms
 avant la compilation, avec un message clair. Liste complète : les `MS_` du
 [lexer français 1.3.2](https://github.com/CatalaLang/catala/blob/1.3.2/compiler/surface/lexer_fr.cppo.ml).
 
@@ -142,11 +176,18 @@ identifiant (`taux_39_1_3` et non `taux_39_1_3°`).
 **Parenthèses** : entoure de parenthèses un `selon` placé comme valeur d'un champ de structure, et un
 premier argument calculé : `Date.depuis_année_mois_jour de ((Date.accès_année de d) + 1), 12, 31` ;
 `Argent.min de (montant * taux), plafond`.
+Entoure aussi un `selon` placé dans une branche d'un autre `selon`. Sans elles, les branches suivantes se rattachent au
+`selon` intérieur : « The constructor Absent has been matched twice », ou « previous cases were matching Optional ».
+Un motif ne s'imbrique pas : `-- Présent contenu Oui :` est refusé. Écris `x = Présent contenu Oui`, ou filtre
+`-- Présent contenu r :` puis `r` dans un second `selon`.
 
 **Durées** : Catala 1.3.2 ne compare pas des jours à des mois ou des années ; `d >= 3 an` échoue à
 l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates
 (`fin >= Date.ajout_arrondi_inférieur de début, 3 an`). Quand l'interface ne donne qu'une durée, écris dans
 la prose du fichier qu'elle se fournit en mois ou en années.
+Une échéance sans quantième (31 janvier plus un mois) est ramenée au dernier jour du mois par
+`Date.ajout_arrondi_inférieur` : 28 ou 29 février. `date -d` déborde au 2 ou 3 mars : n'en tire pas la valeur
+attendue d'un test.
 
 **Arrondi** : le produit d’un `argent` par un `décimal` est arrondi au centime par Catala. Si le texte ne
 fixe pas d’arrondi, écris au-dessus de la définition
@@ -183,6 +224,21 @@ champ d'application Exemple:
   définition taux sous condition non dans_le_champ conséquence égal à 0 %
 ```
 
+Une exception peut avoir sa propre exception. L'ordre est alors `étiquette`, `exception`, puis `définition` :
+
+```catala
+  # Article X, deuxième alinéa, 1° : dérogation, elle-même écartée plus bas.
+  étiquette dérogation exception règle_générale
+  définition taux sous condition dans_le_champ et logement_neuf conséquence égal à 5 %
+
+  # Article X, deuxième alinéa, 2° : exception à la dérogation.
+  exception dérogation
+  définition taux sous condition dans_le_champ et logement_neuf et zone_exclue conséquence égal à 10 %
+```
+
+L'ordre inverse (`exception` puis `étiquette`) échoue avec « expected a rule or a definition after the exception
+declaration ».
+
 Ce découpage permet de détecter mécaniquement deux anomalies (AGENTS.md §4.4) :
 
 - **`VIDE`** : aucune condition ne vaut pour une entrée réaliste. Le texte ne dit pas quelle règle
@@ -200,7 +256,7 @@ la PR au lieu d'inventer la règle.
 
 Chaque constante de la règle (montant, taux, seuil, durée, date, rang) est précédée dans les trois
 lignes au-dessus d’un commentaire qui cite l’article et l’alinéa qui la fixent : `# CGI, article 28 : …`.
-`tools/bdl.sh check` refuse une constante sans citation et donne sa ligne. Dans une expression longue
+`bun tools/bdl.ts check` refuse une constante sans citation et donne sa ligne. Dans une expression longue
 (barème, fenêtre de dates), un commentaire se place entre deux lignes, juste avant la branche :
 
 ```catala
@@ -252,7 +308,8 @@ champ d'application TestRevenuNetFoncier:
 
 ## Contrôler
 
-`tools/bdl.sh check <id>` (ou `tools/bdl.sh check <fichier.catala_fr>…` sans bail, pour corriger un
+`bun tools/bdl.ts check <id>` (ou `bun tools/bdl.ts check <fichier.catala_fr>…` sans bail, pour corriger un
 fichier déjà déposé) lance `scripts/check-corpus-pr.ts` (en-têtes, doublons, texte et nom du champ
-d’application comparés à la fiche d’analyse) puis `clerk test` dans le conteneur Catala épinglé. Une
+d’application comparés à la fiche d’analyse). La CI lance ensuite `clerk test` dans le conteneur Catala épinglé ;
+`tools/bdl.sh setup --local-catala`, puis `tools/bdl.sh check`, le font sur votre machine. Une
 erreur « Incompatible types: got bool, expected money » vient presque toujours d’une parenthèse manquante.
