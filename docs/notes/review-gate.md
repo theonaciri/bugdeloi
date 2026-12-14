@@ -28,15 +28,28 @@ liste incomplète ou un fil ouvert empêche la validation. Le relecteur ne parti
   relu avec pour seul corps `BugDeLoi-Review: humain` pour une revue humaine, ou la famille
   effective à la place de `humain` pour une revue assistée.
 - Sur une PR du mainteneur, celui-ci peut faire relire le diff dans une session indépendante
-  d’une autre famille. Après avis favorable, il consigne ce résultat sur le SHA relu dans une
-  revue GitHub **Comment** avec pour seul corps `BugDeLoi-Local-Review: anthropic` (adapter la
-  famille). Ne jamais produire cette attestation sans la revue distincte. Un commentaire de
-  conversation, une auto-approbation ou une déclaration de revue humaine par l’auteur ne suffit pas.
+  d’une autre famille. Après avis favorable, il consigne ce résultat sur le SHA relu par un statut de
+  commit `bugdeloi/local-review`, à l’état `success`, avec pour seule description
+  `BugDeLoi-Local-Review: anthropic` (adapter la famille) :
+  `gh api repos/theonaciri/bugdeloi/statuses/<sha> -f context=bugdeloi/local-review -f state=success -f description='BugDeLoi-Local-Review: anthropic'`.
+  C’est la seule forme admise depuis le 14/12/2026 : une revue GitHub qui porte cette ligne ne compte
+  plus. Le statut s’affiche dans la liste des contrôles, sans message dans la conversation. Seul le
+  plus récent statut de ce contexte compte : en poser un autre, à l’état `failure` par exemple,
+  retire l’attestation. Le statut doit venir d’un compte habilité, jamais d’un robot ; les règles de
+  famille ci-dessous s’appliquent de la même façon. Ne jamais produire cette attestation sans la
+  revue distincte. Un commentaire de conversation, une auto-approbation ou une déclaration de revue humaine par
+  l’auteur ne suffit pas.
 - La famille du modèle de revue doit être absente de tous les commits. Les déclarations sont
   auditables mais la garde ne peut pas établir l’identité réelle du modèle. Seul le compte du
   mainteneur est initialement habilité. Toute extension de `TRUSTED` passe par les garde-fous.
+- Exception du corpus (décision du 14/12/2026) : une famille de `SELF_CORRECTION_FAMILIES` (dans
+  [la garde](../../scripts/review-gate.ts), aujourd’hui `anthropic` seule) peut consigner la revue locale d’une
+  PR qu’elle a seulement corrigée. Conditions : tous les fichiers sont sous `corpus/`, au moins un commit vient
+  d’une autre famille et chacun de ses propres commits porte `BugDeLoi-Role: correction`. Les lignes de ces
+  commits ne sont alors relues que par la famille qui les a écrites ; la CI du corpus reste exigée.
 - Ne pas modifier une revue. Après correction, relire et déposer un nouveau verdict sur le nouveau SHA.
-  Pour déclencher la garde sans attendre le cycle complet, commenter la PR après la revue.
+  Un statut ne déclenche pas la garde : pour ne pas attendre le cycle suivant, commenter la PR ou
+  lancer `review-gate.yml` à la main.
 
 ## Participer à la relecture du corpus
 
