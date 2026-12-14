@@ -584,9 +584,13 @@ metrics_check() {
   # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée puis abandon
   # silencieux (le relevé n'est jamais bloquant). Un verrou orphelin n'est jamais retiré par un autre
   # processus : en shell, supprimer un verrou sans preuve atomique de propriété risque d'effacer un verrou
-  # actif. metrics_section publie alors « non mesuré » au lieu d'un compteur figé.
+  # actif. L'essai abandonné est consigné durablement (`<id>.abandoned`) pour que metrics_section publie
+  # « non mesuré » au lieu d'un compteur incomplet.
   until mkdir "$lock" 2>/dev/null; do
-    (( tries < 20 )) || return 0
+    if (( tries >= 20 )); then
+      : > "$metrics_dir/$1.abandoned" 2>/dev/null || true
+      return 0
+    fi
     tries=$((tries + 1))
     sleep 0.1 2>/dev/null || sleep 1
   done
@@ -604,14 +608,14 @@ metrics_check() {
 
 # metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par
 # programme. Une mesure qui manque pour une tâche du lot vaut « null » pour tout le lot, jamais une somme partielle.
-# Un verrou encore présent (relevé orphelin) rend les essais « non mesurés » plutôt que de publier une valeur figée.
+# Un verrou encore présent ou un abandon consigné rend les essais « non mesurés » plutôt qu'une valeur incomplète.
 metrics_section() {
   local role=$1 family=$2 model=$3 id file data locked=0
   local -a files=()
   shift 3
   for id in "$@"; do
     file=$metrics_dir/$id.json
-    if [[ -e $metrics_dir/$id.lock ]]; then locked=1; fi
+    if [[ -e $metrics_dir/$id.lock || -e $metrics_dir/$id.abandoned ]]; then locked=1; fi
     if safe_path "$file" && [[ -f $file ]]; then files+=("$file"); fi
   done
   data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" --argjson locked "$locked" \
