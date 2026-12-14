@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
-import { boundsVersion } from './corpus-sheet.ts'
+import { boundsVersion, sheetHints } from './corpus-sheet.ts'
+import { signatures, template, trialErrors } from './sheet-try.ts'
 
 const text = 'Texte fictif du test : 12, 13.'
 const hash = sha256Hex(normalizeLegalText(text))
@@ -92,6 +96,13 @@ describe('contrôle des fiches', () => {
     expect(sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', complete, record, true)).toEqual([])
   })
 
+  test('« aucune note LEGI » ne réclame pas de section, un renvoi à la note si', () => {
+    const classified = (line: string) => `${sheet()}\n## Classement des alinéas\n\n- Calculable. ${line}\n`
+    for (const line of ['Aucune note LEGI.', 'Article sans note LEGI.', 'Pas de note LEGI ici.'])
+      expect(sheetErrors(path, classified(line), record, true)).toEqual([])
+    expect(sheetErrors(path, classified('Voir la note LEGI.'), record, true)[0]).toContain('retire ces mots')
+  })
+
   test('valide hors ligne sans appel réseau', () => {
     expect(sheetErrors(path, sheet(), undefined, true)).toEqual([])
     const badDate = sheet().replace('version du 2020-01-01.', 'sans date.')
@@ -154,11 +165,32 @@ describe('contrôle des fiches', () => {
   })
 
   test('distingue fiche existante et fiche nouvelle pour --files et refuse une --base introuvable', () => {
-    expect(explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md')).toBe('M')
-    expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md')).toBe('A')
-    expect(() =>
-      explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md', 'branche-inexistante'),
-    ).toThrow('introuvable')
+    const cwd = mkdtempSync(join(tmpdir(), 'bdl-fiches-'))
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(['git', ...args], { cwd })
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+    }
+    try {
+      git('init', '--quiet')
+      mkdirSync(join(cwd, 'corpus/analyses'), { recursive: true })
+      writeFileSync(join(cwd, path), sheet())
+      git('add', path)
+      git(
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.invalid',
+        'commit',
+        '--no-gpg-sign',
+        '-qm',
+        'fiche',
+      )
+      expect(explicitSheetStatus(path, undefined, cwd)).toBe('M')
+      expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md', undefined, cwd)).toBe('A')
+      expect(() => explicitSheetStatus(path, 'branche-inexistante', cwd)).toThrow('introuvable')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
   })
 })
 
@@ -203,6 +235,243 @@ describe('borne de version et fiches touchées', () => {
     expect(changedSheets(output)).toEqual([
       { status: 'A', path: 'corpus/analyses/a b.md' },
       { status: 'T', path: 'corpus/analyses/c.md' },
+    ])
+  })
+})
+
+describe('points à relire dans une fiche', () => {
+  const cited = (quote: string, block: string) => sheet(`> ${quote}`, block)
+  const enums = (first: string, second: string) =>
+    `\`\`\`catala\ndéclaration énumération A:\n  -- ${first}\n  -- ADeux\n\ndéclaration énumération B:\n  -- ${second}\n\`\`\``
+
+  test('sans interface, cite les phrases qui posent une règle et elles seules', () => {
+    const hints = sheetHints(
+      cited(
+        "Le fichier prévu à l'article L. 341-7 est tenu par la Banque de France. Lorsque le dossier est complet, il en est délivré récépissé.",
+        'Aucune interface.',
+      ),
+    )
+    expect(hints).toHaveLength(1)
+    expect(hints[0]).toContain('« Lorsque le dossier est complet, il en est délivré récépissé. »')
+    expect(sheetHints(cited('Les conditions mentionnées au I sont fixées par arrêté.', 'Aucune.'))).toEqual(
+      [],
+    )
+    for (const rule of [
+      'Toute publicité mentionne le document.',
+      "Lorsqu'il est complet, un récépissé est délivré.",
+    ])
+      expect(sheetHints(cited(rule, 'Aucune.'))).toHaveLength(1)
+  })
+
+  test('nomme la variante partagée par deux énumérations', () => {
+    expect(sheetHints(cited('Texte.', enums('ÀQualifier', 'ÀQualifier')))[0]).toContain(
+      '« ÀQualifier » est dans A et B',
+    )
+    expect(sheetHints(cited('Texte.', enums('AUn', 'BUn')))).toEqual([])
+  })
+
+  test('interroge une date optionnelle, une ambiguïté sans choix et deux seuils différents', () => {
+    const block = (input: string) =>
+      `\`\`\`catala\ndéclaration champ d'application T:\n  entrée ${input}\n\`\`\``
+    expect(sheetHints(cited('Texte.', block('date_de_remise contenu optionnel de date')))[0]).toContain(
+      'date_de_remise',
+    )
+    const ambiguous = `${cited('Texte.', block('montant contenu argent'))}\n### Candidat AMBIGUITE\n\nDeux lectures.\n`
+    expect(sheetHints(ambiguous)).toHaveLength(2)
+    const thresholds = 'Celui qui possède plus du dixième ; celui dont les titres atteignent le dixième.'
+    expect(sheetHints(cited(thresholds, block('montant contenu argent')))[0]).toContain('égalité')
+  })
+})
+
+describe('essai d’une interface', () => {
+  const block = [
+    'déclaration énumération TIssue:',
+    '  -- TOui',
+    '  -- TNon',
+    '',
+    "déclaration champ d'application T:",
+    '  entrée date_d_application contenu date',
+    '  entrée montants contenu liste de argent # un par ligne',
+    '  résultat issue contenu TIssue',
+    '',
+  ].join('\n')
+
+  const declared = signatures(block)
+  const code = (body: string) => `\`\`\`catala\n${body}\n\`\`\`\n`
+
+  test('lit chaque champ déclaré et propose un cas complet', () => {
+    expect(declared).toEqual([
+      {
+        scope: 'T',
+        inputs: [
+          { name: 'date_d_application', type: 'date' },
+          { name: 'montants', type: 'liste de argent' },
+        ],
+        outputs: [{ name: 'issue', type: 'TIssue' }],
+      },
+    ])
+    const model = template(declared)
+    expect(model).toContain('définition cas1.date_d_application égal à ?? # date : |2026-01-31|')
+    expect(trialErrors(model, declared)).toEqual(['il reste 4 valeur(s) « ?? » à écrire.'])
+    expect(signatures('déclaration énumération Seule:\n  -- Un\n')).toEqual([])
+
+    const two = signatures(`${block}\ndéclaration champ d'application U:\n  résultat autre contenu entier\n`)
+    expect(two.map((d) => d.scope)).toEqual(['T', 'U'])
+    expect(
+      trialErrors(template(two).replaceAll('??', '1').replace('cas1.autre = 1', 'vrai'), two)[0],
+    ).toContain('autre')
+  })
+
+  test('refuse un essai qui réussirait sans rien contrôler', () => {
+    expect(trialErrors("champ d'application T:", declared)[0]).toContain('aucun bloc')
+    expect(trialErrors(code("champ d'application T:"), declared)).toHaveLength(2)
+    for (const empty of [
+      '# assertion cas1.issue = TOui',
+      'assertion vrai = vrai',
+      'assertion cas1.issue = cas1.issue',
+      'assertion (cas1.issue = (cas1.issue))',
+      'assertion cas1.issue = # même sortie\n    cas1.issue',
+      'assertion date_d_application = date_d_application',
+    ])
+      expect(trialErrors(code(`#[test]\n  ${empty}`), declared)).toEqual([
+        'aucun cas ne contrôle issue : écris « assertion cas1.issue = … ».',
+      ])
+  })
+
+  test('accepte ce que Catala accepte : retrait, fin de ligne Windows, assertion sur plusieurs lignes', () => {
+    const valid = '  #[test]\n  assertion\n    cas1.issue = TOui # ?? résolu'
+    expect(trialErrors(code(valid), declared)).toEqual([])
+    expect(trialErrors(code('#[test]\n  assertion cas1.issue = cas2.issue'), declared)).toEqual([])
+    expect(trialErrors(code(valid).replaceAll('\n', '\r\n'), declared)).toEqual([])
+  })
+})
+
+describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes)', () => {
+  const validSheet = (catala: string) =>
+    [
+      '# Article 1',
+      '',
+      'Source LEGI, version du 2026-01-01.',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Interface proposée',
+      '',
+      '`Test@v1`',
+      '',
+      '```catala',
+      catala,
+      '```',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa 1 : calculable.',
+    ].join('\n')
+
+  test('signale les syntaxes rencontrées ensemble dans les cinq interfaces de la PR 486', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    const bad = errors([
+      'déclaration énumération Choix',
+      '  | Aucun',
+      'déclaration structure Valeur:',
+      '  champ montant contenu argent optionnel',
+      "déclaration champ d'application Test@v1:",
+      "déclaration champ d'application:",
+      '  entrée choix contenu Choix optionnel',
+    ])
+    for (const hint of [
+      'termine la déclaration',
+      'barre verticale',
+      'donnée nom',
+      'optionnel de argent',
+      '@vN',
+      'nom proposé',
+      'optionnel de Choix',
+    ])
+      expect(bad.some((e) => e.includes(hint))).toBe(true)
+    expect(
+      errors([
+        'déclaration énumération Choix :',
+        '  -- Aucun',
+        'déclaration structure Valeur:',
+        '  donnée montant contenu optionnel de argent',
+        "déclaration champ d'application Test:",
+        '  entrée choix contenu optionnel de Choix',
+      ]),
+    ).toEqual([])
+  })
+
+  test('accepte le deux-points d’une déclaration placé sur une ligne suivante', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    expect(
+      errors([
+        'déclaration structure Valeur',
+        ':',
+        '  donnée montant contenu argent',
+        'déclaration énumération Choix',
+        '  # commentaire avant le deux-points',
+        '',
+        '  :',
+        '  -- Aucun',
+        'déclaration énumération Autre:',
+        '  -- Aucun',
+        "déclaration champ d'application Test",
+        ':',
+        '  entrée choix contenu Choix',
+      ]),
+    ).toEqual([expect.stringContaining('« Aucun » dupliquée entre « Choix » et « Autre »')])
+    expect(errors(["déclaration champ d'application Test", '  entrée choix contenu booléen'])).toEqual([
+      expect.stringContaining('termine la déclaration'),
+    ])
+  })
+
+  test('refuse une entrée sans mot-clé contenu', () => {
+    const s = validSheet("déclaration champ d'application Test:\n  entrée actif booléen")
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('doit utiliser « contenu »'),
+    ])
+  })
+
+  test('refuse deux énumérations qui partagent une variante', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A:',
+        '  -- ÀQualifier',
+        'déclaration énumération B:',
+        '  -- ÀQualifier',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu A',
+      ].join('\n'),
+    )
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('dupliquée entre « A » et « B »'),
+    ])
+  })
+
+  test('refuse les blocs Catala invalides (variante, optionnel sans de, énumération avec accolade)', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A {',
+        '  variante Foo',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu optionnel date',
+        '  entrée b contenu liste entier',
+      ].join('\n'),
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('jamais de « {'))).toBe(true)
+    expect(errs.some((e) => e.includes('« variante » n’existe pas'))).toBe(true)
+    expect(errs.some((e) => e.includes('« optionnel de date »'))).toBe(true)
+    expect(errs.some((e) => e.includes('« liste de entier »'))).toBe(true)
+  })
+
+  test('refuse les caractères UTF-8 corrompus', () => {
+    const s = validSheet("déclaration champ d'application Test:\n  entrée appr??ciation_test contenu booléen")
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('UTF-8 corrompus'),
     ])
   })
 })

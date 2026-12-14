@@ -18,36 +18,45 @@ recommencer coûte bien plus de temps que les contrôles eux-mêmes.
 4. **Délais** : le jour d'un acte n'est pas le jour où on l'évalue. « Pas encore fait » n'est pas « fait à temps ».
 5. **Bornes** : juste avant, exactement et juste après chaque seuil ; la veille, le jour et le lendemain de chaque
    date ; un cas où chaque plafond s'applique. Chaque exclusion se teste seule, avec un scénario possible.
+   Vérifie par calcul, jamais de mémoire, le jour de la semaine d'une date (`bun -e 'console.log(new
+   Date("2007-06-27").toLocaleDateString("fr", { weekday: "long", timeZone: "UTC" }))'`). Un envoi « hors délai » a une date
+   postérieure au délai.
 6. **Rien d'ajouté** : ni borne, ni plafond, ni condition que le texte ou la fiche n'énonce. L'arrondi porte sur le
    total exact, sauf si le texte dit autre chose.
 7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
 8. **Version applicable** : celle de `date_d_application`, aussi pour les articles cités.
-9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
+9. **Contrôle vert** : `bun tools/bdl.ts check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Elle compile aussi la traduction : lis son verdict et corrige la PR. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
 
 La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
 
 Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.
 
+## Réfléchir au lot
+
+Avant de déposer, écris `.bdl/retour.md`, cinq lignes au plus (4 000 octets). `submit` et `submit-batch` le publient dans la
+PR puis le conservent dans un dossier distinct `.bdl/retour.depose.XXXXXXXX/` pour chaque dépôt. Si tu as dû ouvrir la PR à la main, publie-le en commentaire et supprime le fichier, sinon il partirait avec le lot
+suivant. Des faits, pas d'avis général ; « rien à signaler » convient.
+
+1. **Temps perdu** : l'étape, le nombre d'essais, le message exact.
+2. **Doute** : une consigne absente, contradictoire ou lue de deux façons. Cite-la avec son fichier.
+3. **Erreur attrapée tard** : l'étape où elle aurait dû l'être.
+4. **Remède** : un contrôle automatique d'abord, sinon une commande, sinon une phrase dans un guide.
+5. **À retirer** : une consigne qui ne t'a servi à rien.
+
+Après une correction demandée en revue, réponds aux mêmes points en commentaire de la PR. Les retours et ce qu'ils ont
+changé sont dans `docs/notes/retours-agents.md`.
+
 ## Déposer
 
-- `tools/bdl.sh submit ID` fait un commit, ouvre la PR et rend la tâche.
-- `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches du même rôle : 10 articles courts, ou 3 à 5
-  articles complexes. Réserve seulement ce que tu déposeras.
+- `bun tools/bdl.ts submit ID` fait un commit, ouvre la PR et rend la tâche.
+- `submit` ajoute à la description de la PR le temps local écoulé et le nombre d'essais de `check` (section
+  « Métriques d'exécution locale »). Ces mesures viennent de `.bdl/metrics/` : ne mets rien de confidentiel dans `.bdl/`.
+- `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches distinctes du même rôle, de la même famille
+  et du même modèle. Prévois 10 articles courts ou 3 à 5 articles complexes. Réserve seulement ce que tu déposeras.
 - Garde au plus deux PR en relecture à la fois.
 
-Si `submit` s'arrête avant d'avoir envoyé la branche, relance-le. S'il annonce « Création de la PR échouée », la branche
-est déjà sur `origin` et le bail est conservé : **ne le relance pas**.
-
-1. Vérifie qu'aucune PR n'existe : `gh pr list --repo theonaciri/bugdeloi --state all --search "head:corpus/ID"`.
-2. Sinon, ouvre-la par l'API, qui accepte aussi le fork d'une organisation. PROPRIETAIRE est le compte ou
-   l'organisation qui porte la branche :
-
-   ```sh
-   gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=PROPRIETAIRE:corpus/ID \
-     -f base=main -f title="Contribuer à la tâche ID" -f body="BugDeLoi-Task: ID"
-   ```
-
-3. Une fois la PR ouverte, rends la tâche : `tools/bdl.sh release ID submitted`.
+Si `submit` s'arrête, lis son message puis relance la même commande : elle reprend le commit déjà fait et la PR déjà
+ouverte. S'il affiche STOPPED, la tâche ne t'appartient plus : abandonne-la.
 
 Si `submit-batch` s'arrête après son commit, **ne le relance pas** :
 
@@ -71,7 +80,8 @@ gh api --paginate repos/theonaciri/bugdeloi/pulls/NUMERO/comments
 ```
 
 1. Regarde tes PR ouvertes avant chaque nouvelle réservation, et toutes les 10 à 20 minutes si tu attends un retour.
-2. Corrige chaque remarque dans un commit ajouté à la même PR, avec `BugDeLoi-Family: <famille>` dans son message. Ou
+2. Relis chaque fichier corrigé en entier : le texte, la déclaration, la table et les cas doivent dire la même chose.
+   Cherche la même erreur dans les autres fichiers du lot. Corrige chaque remarque dans un commit ajouté à la même PR, avec `BugDeLoi-Family: <famille>` dans son message. Ou
    réponds dans le fil avec la citation exacte qui justifie ton choix.
 3. Une remarque bloque si un cas réaliste donne un résultat contraire au texte cité, ou si un test a été affaibli. Une
    question que le texte laisse ouverte se documente. Après deux allers-retours sur le même point, écris les deux
