@@ -45,7 +45,7 @@ déclaration champ d'application SeuilsDemarchageBancaire:
   résultat situation_actifs_gérés contenu SeuilsDemarchageBancaireSituation
   résultat situation_effectifs_annuels_moyens contenu SeuilsDemarchageBancaireSituation
   résultat conclusion_du_franchissement contenu SeuilsDemarchageBancaireConclusion
-  assertion date_d_application >= |2005-08-25|
+  interne comptes_retenus contenu SeuilsDemarchageBancaireComptes
 ```
 
 Constantes des seuils (alinéa 1 du classement) :
@@ -61,16 +61,177 @@ déclaration SeuilChiffreAffairesOuRecettes contenu argent égal à 5 000 000 �
 déclaration SeuilActifsGérés contenu argent égal à 5 000 000 €
 
 # Article D341-1, 4° (LEGIARTI000006640607)
-déclaration SeuilEffectifsAnnuelsMoyens contenu décimal égal à 50
+déclaration SeuilEffectifsAnnuelsMoyens contenu décimal égal à 50,0
 ```
 
-Test :
+Implémentation :
+
+```catala
+champ d'application SeuilsDemarchageBancaire:
+  # LEGIARTI000006640607, date de début de la version : borne du champ d'application.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article D341-1 : derniers comptes consolidés, sinon comptes sociaux, jamais de mélange.
+  définition comptes_retenus égal à
+    selon comptes_consolidés_les_plus_récents sous forme
+    -- Présent contenu comptes : comptes
+    -- Absent :
+      (selon comptes_sociaux_les_plus_récents sous forme
+       -- Présent contenu comptes : comptes
+       -- Absent :
+         SeuilsDemarchageBancaireComptes {
+           -- total_de_bilan: Absent
+           -- chiffre_d_affaires: Absent
+           -- recettes: Absent
+           -- actifs_gérés: Absent
+           -- effectifs_annuels_moyens: Absent
+         })
+
+  définition source_des_comptes_retenue égal à
+    selon comptes_consolidés_les_plus_récents sous forme
+    -- Présent contenu comptes : SeuilsDemarchageBancaireSource.ComptesConsolidés
+    -- Absent :
+      (selon comptes_sociaux_les_plus_récents sous forme
+       -- Présent contenu comptes : SeuilsDemarchageBancaireSource.ComptesSociaux
+       -- Absent : SeuilsDemarchageBancaireSource.AucunComptePublié)
+
+  # Article D341-1, 2° : le chiffre d'affaires, sinon les recettes ; un montant présent, même nul, n'est jamais remplacé.
+  définition montant_retenu_pour_le_chiffre_d_affaires_ou_recettes égal à
+    selon comptes_retenus.chiffre_d_affaires sous forme
+    -- Présent contenu montant : Présent contenu montant
+    -- Absent : comptes_retenus.recettes
+
+  définition situation_de_montant de valeur, seuil égal à
+    selon valeur sous forme
+    -- Absent : SeuilsDemarchageBancaireSituation.DonnéeManquante
+    -- Présent contenu montant :
+      si montant < seuil alors SeuilsDemarchageBancaireSituation.EnDessous
+      sinon si montant = seuil alors SeuilsDemarchageBancaireSituation.AuSeuil
+      sinon SeuilsDemarchageBancaireSituation.AuDessus
+
+  définition situation_d_effectif de valeur, seuil égal à
+    selon valeur sous forme
+    -- Absent : SeuilsDemarchageBancaireSituation.DonnéeManquante
+    -- Présent contenu effectif :
+      si effectif < seuil alors SeuilsDemarchageBancaireSituation.EnDessous
+      sinon si effectif = seuil alors SeuilsDemarchageBancaireSituation.AuSeuil
+      sinon SeuilsDemarchageBancaireSituation.AuDessus
+
+  définition situation_total_de_bilan égal à
+    situation_de_montant de comptes_retenus.total_de_bilan, SeuilTotalDeBilan
+
+  définition situation_chiffre_d_affaires_ou_recettes égal à
+    situation_de_montant de montant_retenu_pour_le_chiffre_d_affaires_ou_recettes, SeuilChiffreAffairesOuRecettes
+
+  définition situation_actifs_gérés égal à
+    situation_de_montant de comptes_retenus.actifs_gérés, SeuilActifsGérés
+
+  définition situation_effectifs_annuels_moyens égal à
+    situation_d_effectif de comptes_retenus.effectifs_annuels_moyens, SeuilEffectifsAnnuelsMoyens
+
+  # Article D341-1 : un critère est franchi au-delà du seuil, ou au seuil si la lecture le dit.
+  définition franchi de situation, lecture égal à
+    situation = SeuilsDemarchageBancaireSituation.AuDessus
+    ou (situation = SeuilsDemarchageBancaireSituation.AuSeuil
+        et lecture = SeuilsDemarchageBancaireLectureAtteinte.AtteintDèsLeSeuil)
+
+  définition non_franchi de situation, lecture égal à
+    situation = SeuilsDemarchageBancaireSituation.EnDessous
+    ou (situation = SeuilsDemarchageBancaireSituation.AuSeuil
+        et lecture = SeuilsDemarchageBancaireLectureAtteinte.AtteintAuDelàDuSeuil)
+
+  définition au_moins_un_franchi de lecture égal à
+    franchi de situation_total_de_bilan, lecture
+    ou franchi de situation_chiffre_d_affaires_ou_recettes, lecture
+    ou franchi de situation_actifs_gérés, lecture
+    ou franchi de situation_effectifs_annuels_moyens, lecture
+
+  définition aucun_franchi_ni_inconnu de lecture égal à
+    non_franchi de situation_total_de_bilan, lecture
+    et non_franchi de situation_chiffre_d_affaires_ou_recettes, lecture
+    et non_franchi de situation_actifs_gérés, lecture
+    et non_franchi de situation_effectifs_annuels_moyens, lecture
+
+  définition conclusion_pour de lecture égal à
+    si au_moins_un_franchi de lecture alors SeuilsDemarchageBancaireConclusion.SeuilsAtteints
+    sinon si aucun_franchi_ni_inconnu de lecture alors SeuilsDemarchageBancaireConclusion.SeuilsNonAtteints
+    sinon SeuilsDemarchageBancaireConclusion.DonnéesManquantes
+
+  définition un_critère_au_dessus égal à
+    situation_total_de_bilan = SeuilsDemarchageBancaireSituation.AuDessus
+    ou situation_chiffre_d_affaires_ou_recettes = SeuilsDemarchageBancaireSituation.AuDessus
+    ou situation_actifs_gérés = SeuilsDemarchageBancaireSituation.AuDessus
+    ou situation_effectifs_annuels_moyens = SeuilsDemarchageBancaireSituation.AuDessus
+
+  définition une_donnée_manquante égal à
+    situation_total_de_bilan = SeuilsDemarchageBancaireSituation.DonnéeManquante
+    ou situation_chiffre_d_affaires_ou_recettes = SeuilsDemarchageBancaireSituation.DonnéeManquante
+    ou situation_actifs_gérés = SeuilsDemarchageBancaireSituation.DonnéeManquante
+    ou situation_effectifs_annuels_moyens = SeuilsDemarchageBancaireSituation.DonnéeManquante
+
+  définition un_critère_au_seuil égal à
+    situation_total_de_bilan = SeuilsDemarchageBancaireSituation.AuSeuil
+    ou situation_chiffre_d_affaires_ou_recettes = SeuilsDemarchageBancaireSituation.AuSeuil
+    ou situation_actifs_gérés = SeuilsDemarchageBancaireSituation.AuSeuil
+    ou situation_effectifs_annuels_moyens = SeuilsDemarchageBancaireSituation.AuSeuil
+
+  # Article D341-1 : les seuils ne sont pas cumulatifs ; sans lecture fixée, l'égalité au seuil est exposée.
+  définition conclusion_du_franchissement égal à
+    selon appréciation_lecture_de_l_atteinte_du_seuil sous forme
+    -- Présent contenu lecture : conclusion_pour de lecture
+    -- Absent :
+      si un_critère_au_dessus alors SeuilsDemarchageBancaireConclusion.SeuilsAtteints
+      sinon si une_donnée_manquante alors SeuilsDemarchageBancaireConclusion.DonnéesManquantes
+      sinon si un_critère_au_seuil alors SeuilsDemarchageBancaireConclusion.ÀQualifier
+      sinon SeuilsDemarchageBancaireConclusion.SeuilsNonAtteints
+```
+
+Tests :
 
 ```catala
 #[test]
-champ d'application TestSeuilsDemarchageBancaire:
-  assertion SeuilTotalDeBilan = 5 000 000 €
-  assertion SeuilEffectifsAnnuelsMoyens = 50
-```
+déclaration champ d'application TestSeuilsDemarchageBancaire:
+  cas champ d'application SeuilsDemarchageBancaire
 
-Note : la fiche N1 est tronquée après « Seui » dans le classement des alinéas (alinéa 3, puis suite non fournie). Les règles de conclusion (`SeuilsAtteints` dès un critère franchi, `à défaut` pour le chiffre d'affaires) ne sont donc pas encore traduites en règles ; à compléter à partir de la fiche complète.
+champ d'application TestSeuilsDemarchageBancaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de bilan au-dessus du seuil, autres critères absents ou en dessous.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.comptes_consolidés_les_plus_récents égal à
+    Présent contenu (SeuilsDemarchageBancaireComptes {
+      -- total_de_bilan: Présent contenu 6 000 000 €
+      -- chiffre_d_affaires: Présent contenu 4 000 000 €
+      -- recettes: Absent
+      -- actifs_gérés: Absent
+      -- effectifs_annuels_moyens: Absent
+    })
+  définition cas.comptes_sociaux_les_plus_récents égal à Absent
+  définition cas.appréciation_lecture_de_l_atteinte_du_seuil égal à
+    Présent contenu SeuilsDemarchageBancaireLectureAtteinte.AtteintDèsLeSeuil
+  assertion cas.source_des_comptes_retenue = SeuilsDemarchageBancaireSource.ComptesConsolidés
+  assertion cas.montant_retenu_pour_le_chiffre_d_affaires_ou_recettes = Présent contenu 4 000 000 €
+  assertion cas.situation_total_de_bilan = SeuilsDemarchageBancaireSituation.AuDessus
+  assertion cas.situation_chiffre_d_affaires_ou_recettes = SeuilsDemarchageBancaireSituation.EnDessous
+  assertion cas.situation_actifs_gérés = SeuilsDemarchageBancaireSituation.DonnéeManquante
+  assertion cas.situation_effectifs_annuels_moyens = SeuilsDemarchageBancaireSituation.DonnéeManquante
+  assertion cas.conclusion_du_franchissement = SeuilsDemarchageBancaireConclusion.SeuilsAtteints
+
+#[test]
+déclaration champ d'application TestEgaliteAuSeuilSansLecture:
+  cas champ d'application SeuilsDemarchageBancaire
+
+champ d'application TestEgaliteAuSeuilSansLecture:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le total de bilan est au seuil, la lecture de l'égalité n'est pas fixée.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.comptes_consolidés_les_plus_récents égal à
+    Présent contenu (SeuilsDemarchageBancaireComptes {
+      -- total_de_bilan: Présent contenu 5 000 000 €
+      -- chiffre_d_affaires: Présent contenu 4 000 000 €
+      -- recettes: Absent
+      -- actifs_gérés: Présent contenu 1 000 000 €
+      -- effectifs_annuels_moyens: Présent contenu 10,0
+    })
+  définition cas.comptes_sociaux_les_plus_récents égal à Absent
+  définition cas.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion cas.situation_total_de_bilan = SeuilsDemarchageBancaireSituation.AuSeuil
+  assertion cas.conclusion_du_franchissement = SeuilsDemarchageBancaireConclusion.ÀQualifier
+```

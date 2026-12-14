@@ -31,35 +31,38 @@ déclaration champ d'application DelaiDeclarationFranchissementD421_9:
   résultat état_du_délai contenu DelaiDeclarationFranchissementD421_9ÉtatDuDélai
 
 # LEGIARTI000006640979
-déclaration constante délai_en_jours contenu entier égal à 7
+déclaration délai_en_jours contenu entier égal à 7
 
 # LEGIARTI000006640979
-déclaration constante jours_décomptés_si_franchissement_compté contenu entier égal à 6
+déclaration jours_décomptés_si_franchissement_compté contenu entier égal à 6
 
-champ d'application DelaiDeclarationFranchissementD421_9 :
+champ d'application DelaiDeclarationFranchissementD421_9:
+  # LEGIARTI000006640979, date de début de la version : borne du champ d'application.
   assertion date_d_application >= |2007-11-01|
 
   définition date_brute_de_l_échéance égal à
     si appréciation_le_jour_du_franchissement_est_compté
-    alors date_du_franchissement +@ jours_décomptés_si_franchissement_compté jours
-    sinon date_du_franchissement +@ délai_en_jours jours
+    alors date_du_franchissement +^ jours_décomptés_si_franchissement_compté jours
+    sinon date_du_franchissement +^ délai_en_jours jours
 
   définition date_limite_du_dépôt égal à
-    si (date_brute_de_l_échéance est dans jours_non_ouvrables)
+    si (jours_non_ouvrables contient date_brute_de_l_échéance)
        et appréciation_prolongation_si_échéance_non_ouvrable
-    alors date_brute_de_l_échéance +@ 1 jours
+    # Article D421-9 : report d'un jour quand l'échéance tombe un jour non ouvrable.
+    alors date_brute_de_l_échéance +^ 1 jours
     sinon date_brute_de_l_échéance
 
   définition nombre_de_jours_par_rapport_à_l_échéance égal à
-    (date_limite_du_dépôt -- date_d_observation) en jours
+    # Article D421-9 : écart en jours entre l'échéance et la date d'observation.
+    entier de ((date_limite_du_dépôt - date_d_observation) / 1 jour)
 
   définition état_du_délai égal à
-    selon dépôt
-    sous forme Déposé d ⟶
+    selon dépôt sous forme
+    -- Déposé contenu d :
       si d <= date_limite_du_dépôt alors DansLeDélai sinon HorsDélai
-    sous forme NonDéposé ⟶
+    -- NonDéposé :
       si date_d_observation <= date_limite_du_dépôt alors DélaiEnCours sinon HorsDélai
-    sous forme DateInconnue ⟶
+    -- DateInconnue :
       ÀQualifier
 ```
 
@@ -71,7 +74,18 @@ Tests (à compléter selon la syntaxe de scope de test de Catala 1.3.2) : le cas
 
 ```catala
 #[test]
-champ d'application TestAmbiguïtéSansReport :
-  assertion date_d_application >= |2007-11-01|
-  assertion date_limite_du_dépôt = |2026-03-08|
+déclaration champ d'application TestSansReport:
+  cas champ d'application DelaiDeclarationFranchissementD421_9
+
+champ d'application TestSansReport:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; franchissement le 2026-03-01, échéance le 2026-03-08, aucun jour non ouvrable.
+  définition cas.date_d_application égal à |2007-11-01|
+  définition cas.date_du_franchissement égal à |2026-03-01|
+  définition cas.dépôt égal à Déposé contenu |2026-03-08|
+  définition cas.date_d_observation égal à |2026-03-08|
+  définition cas.appréciation_le_jour_du_franchissement_est_compté égal à faux
+  définition cas.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition cas.jours_non_ouvrables égal à []
+  assertion cas.date_limite_du_dépôt = |2026-03-08|
+  assertion cas.état_du_délai = DansLeDélai
 ```
