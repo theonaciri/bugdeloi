@@ -13,8 +13,10 @@ import {
   JUDGED_CHECK,
   type Judged,
   LIGHT_SCHEDULE,
+  LOCAL_REVIEW_CONTEXT,
   lightTargets,
   localReviewFamily,
+  localStatusReview,
   mergeAction,
   needsReview,
   type PullState,
@@ -930,6 +932,78 @@ describe('Relecture indépendante hors vérification', () => {
     expect(localReviewFamily('BugDeLoi-Local-Review: anthropic, relu')).toBeUndefined()
     expect(localReviewFamily('bugdeloi-local-review: anthropic')).toBeUndefined()
     expect(localReviewFamily('')).toBeUndefined()
+  })
+
+  test('un statut de commit consigne la revue locale sans message dans la PR', () => {
+    const fiche = { path: 'corpus/analyses/LEGIARTI000006304211.md', status: 'added' }
+    const correction = 'Corriger la fiche\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: anthropic'
+    const status = {
+      state: 'success',
+      description: 'BugDeLoi-Local-Review: anthropic',
+      author: 'theonaciri',
+      bot: false,
+      createdAt: '2026-11-30T10:00:00Z',
+    }
+    const pr = task({
+      files: [fiche],
+      reviews: [],
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', correction] },
+    })
+    expect(LOCAL_REVIEW_CONTEXT).toBe('bugdeloi/local-review')
+    expect(evaluate({ ...pr, localStatuses: [status] }).state).toBe('success')
+    expect(localStatusReview({ ...pr, localStatuses: [status] })).toMatchObject({
+      localFamily: 'anthropic',
+      commit: head,
+      state: 'COMMENTED',
+    })
+    // Sans statut, ou avec un statut qui ne vaut pas revue, rien n'est consigné.
+    for (const statuses of [
+      undefined,
+      [],
+      [{ ...status, state: 'pending' }],
+      [{ ...status, state: 'failure' }],
+      [{ ...status, author: 'alice' }],
+      [{ ...status, author: '' }],
+      [{ ...status, bot: true }],
+      [{ ...status, description: null }],
+      [{ ...status, description: 'BugDeLoi-Local-Review: anthropic, relu' }],
+      [{ ...status, description: ' BugDeLoi-Local-Review: anthropic' }],
+      [{ ...status, description: 'bugdeloi-local-review: anthropic' }],
+      // Famille présente dans un commit d'auteur.
+      [{ ...status, description: 'BugDeLoi-Local-Review: local-autre' }],
+      [{ ...status, description: 'BugDeLoi-Local-Review: humain' }],
+      // Un statut plus récent retire le précédent, quel que soit son état.
+      [status, { ...status, state: 'failure', createdAt: '2026-11-30T11:00:00Z' }],
+      [{ ...status, state: 'error', createdAt: '2026-11-30T11:00:00Z' }, status],
+      // Deux statuts du même instant ne valent rien.
+      [status, { ...status, state: 'failure' }],
+    ])
+      expect(evaluate({ ...pr, localStatuses: statuses }).state).toBe('pending')
+    // Le plus récent compte, dans n'importe quel ordre de lecture.
+    const withdrawn = { ...status, state: 'failure', createdAt: '2026-11-30T09:00:00Z' }
+    expect(evaluate({ ...pr, localStatuses: [status, withdrawn] }).state).toBe('success')
+    expect(evaluate({ ...pr, localStatuses: [withdrawn, status] }).state).toBe('success')
+    // Le reste de la garde s'applique : correctifs seuls, fils clos, demande de changements, liste complète.
+    const own = {
+      contribution: {
+        author: 'theonaciri',
+        messages: ['BugDeLoi-Family: local-autre', 'BugDeLoi-Family: anthropic'],
+      },
+    }
+    expect(evaluate({ ...pr, ...own, localStatuses: [status] }).state).toBe('pending')
+    const open = [{ openedBy: 'bob', resolved: false, resolvedBy: null }]
+    expect(evaluate({ ...pr, threads: open, localStatuses: [status] }).state).toBe('pending')
+    const asked = {
+      ...review,
+      peerFamily: undefined,
+      state: 'CHANGES_REQUESTED',
+      submittedAt: '2026-11-30T09:00:00Z',
+    }
+    expect(evaluate({ ...pr, reviews: [asked], localStatuses: [status] }).state).toBe('pending')
+    expect(evaluate({ ...pr, truncated: true, localStatuses: [status] }).state).toBe('failure')
+    // La revue « Comment » portant le marqueur reste admise.
+    const local = { ...review, peerFamily: undefined, state: 'COMMENTED', localFamily: 'anthropic' }
+    expect(evaluate({ ...pr, reviews: [local] }).state).toBe('success')
   })
 
   test('classe aussi le chemin avant renommage et refuse les données incomplètes', () => {
