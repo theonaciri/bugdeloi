@@ -6,7 +6,16 @@
 import data from './data/agent-stats.json'
 
 export type SubscriptionTier = 'gratuit' | 'leger' | 'standard'
-export type AgentRole = 'analyst' | 'translate' | 'oracle' | 'redteam'
+/** Les huit rôles du guichet (AGENTS.md §5) : aucun rôle de contribution n'est écarté du relevé. */
+export type AgentRole =
+  | 'analyst'
+  | 'translate'
+  | 'oracle'
+  | 'redteam'
+  | 'backtranslate'
+  | 'judge'
+  | 'doctrine'
+  | 'reduce'
 export type RoleFilter = AgentRole | 'all'
 export type Subscription = 'gratuit' | 'anthropic' | 'openai' | 'google'
 export type AgentMetric =
@@ -19,13 +28,26 @@ export type AgentMetric =
   | 'batch'
   | 'fixes_per_100'
 
-export const AGENT_ROLES: readonly AgentRole[] = ['analyst', 'translate', 'oracle', 'redteam']
+export const AGENT_ROLES: readonly AgentRole[] = [
+  'analyst',
+  'translate',
+  'oracle',
+  'redteam',
+  'backtranslate',
+  'judge',
+  'doctrine',
+  'reduce',
+]
 
 export const ROLE_LABELS: Record<AgentRole, string> = {
   analyst: 'Analyse',
   translate: 'Traduction',
   oracle: 'Oracle',
   redteam: 'Mise à l’épreuve',
+  backtranslate: 'Rétro-traduction',
+  judge: 'Jugement',
+  doctrine: 'Doctrine',
+  reduce: 'Découpage',
 }
 
 export const TIER_LABELS: Record<SubscriptionTier, string> = {
@@ -127,15 +149,16 @@ export const METRICS: readonly MetricInfo[] = [
   },
   {
     id: 'value',
-    label: 'Qualité/Prix',
+    label: 'Rendement estimé',
     higherIsBetter: true,
-    explanation: '100 divisé par le coût relatif et par le nombre de passes par PR. Plus haut, c’est mieux.',
+    explanation:
+      '100 ÷ (niveau d’abonnement déduit du nom × (1 + corrections par PR)). Un rendement conventionnel, pas une qualité ni un prix : plus haut, c’est mieux.',
   },
   {
     id: 'local',
     label: 'Temps local',
     higherIsBetter: false,
-    explanation: 'Temps moyen entre la réservation et le dépôt. Plus court, c’est mieux.',
+    explanation: 'Temps moyen par PR, de la réservation au dépôt de tout le lot. Plus court, c’est mieux.',
   },
   {
     id: 'github',
@@ -287,7 +310,7 @@ export type RecommendedRole = (typeof RECOMMENDED_ROLES)[number]
 export interface SubagentRecommendation {
   subscription: Subscription
   label: string
-  /** Meilleur rapport qualité/prix par rôle, parmi les modèles qui ont au moins `MIN_SAMPLE` PR. */
+  /** Meilleur rendement estimé par rôle, parmi les modèles qui ont au moins `MIN_SAMPLE` PR. */
   picks: Partial<Record<RecommendedRole, AgentModelStat>>
 }
 

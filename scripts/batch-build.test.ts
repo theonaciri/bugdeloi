@@ -83,4 +83,10 @@ describe('Contrôle groupé des contributions prêtes', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stdout.toString()).toContain('submit-batch')
   }, 15000)
+
+  test("l'atelier valide l'homogénéité d'un lot plus grand que la limite de dépôt", () => {
+    const ids = Array.from({ length: 48 }, (_, i) => `t${i}`)
+    expect(() => planBuild(ids, true, lease)).toThrow()
+    expect(planBuild(ids, true, lease, ids.length)).toEqual([['submit-batch', ...ids]])
+  })
 })

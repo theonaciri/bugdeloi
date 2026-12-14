@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+  AGENT_ROLES,
   type AgentMetric,
   type AgentModelStat,
   formatDuration,
@@ -33,9 +34,7 @@ const TIERS: { id: SubscriptionTier | 'all'; label: string }[] = [
 ]
 const ROLES: { id: RoleFilter; label: string }[] = [
   { id: 'all', label: 'Tous' },
-  { id: 'analyst', label: ROLE_LABELS.analyst },
-  { id: 'translate', label: ROLE_LABELS.translate },
-  { id: 'oracle', label: ROLE_LABELS.oracle },
+  ...AGENT_ROLES.map((r) => ({ id: r as RoleFilter, label: ROLE_LABELS[r] })),
 ]
 
 let tier = $state<SubscriptionTier | 'all'>('all')
@@ -58,14 +57,25 @@ const filtered = $derived(
 )
 const metricInfo = $derived(METRICS.find((m) => m.id === metric) ?? METRICS[0])
 const ranked = $derived(rankModels(filtered, metric))
-const scale = $derived(
-  metric === 'first_pass' ? 1 : Math.max(0, ...filtered.map((s) => metricValue(s, metric) ?? 0)),
-)
+const range = $derived.by(() => {
+  const values = filtered.map((s) => metricValue(s, metric)).filter((v): v is number => v !== null)
+  return values.length ? { min: Math.min(...values), max: Math.max(...values) } : { min: 0, max: 0 }
+})
 const measured = $derived(filtered.some((s) => metricValue(s, metric) !== null))
 const detail = $derived(ranked.find((s) => keyOf(s) === selected) ?? ranked[0] ?? null)
 const localPulls = $derived(modelStats(data.dataset).reduce((sum, s) => sum + s.localPulls, 0))
 
-const barWidth = (s: AgentModelStat) => (scale > 0 ? ((metricValue(s, metric) ?? 0) / scale) * 100 : 0)
+// La barre montre la position dans l'échelle de la métrique, dans le sens du meilleur : pour une durée,
+// la valeur la plus basse remplit la barre. Toutes les valeurs égales remplissent également.
+const barWidth = (s: AgentModelStat) => {
+  const value = metricValue(s, metric)
+  if (value === null) return 0
+  if (metric === 'first_pass') return Math.max(0, Math.min(1, value)) * 100
+  const { min, max } = range
+  if (max === min) return 100
+  const good = metricInfo?.higherIsBetter ? (value - min) / (max - min) : (max - value) / (max - min)
+  return Math.max(0, Math.min(1, good)) * 100
+}
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 
 interface Column {
@@ -124,7 +134,12 @@ const COLUMNS: Column[] = [
         ? `${formatMetric(s, 'coderabbit')} (${plural(s.coderabbitReviewedPulls, 'PR', 'PR')})`
         : 'non relu',
   },
-  { key: 'value', label: 'Qualité/Prix', sort: (s) => s.valueScore, text: (s) => formatMetric(s, 'value') },
+  {
+    key: 'value',
+    label: 'Rendement estimé',
+    sort: (s) => s.valueScore,
+    text: (s) => formatMetric(s, 'value'),
+  },
   {
     key: 'period',
     label: 'PR n°',
@@ -180,7 +195,7 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
     <div class="space-y-3">
       <h2 id="choix-title" class="text-title text-ink">Quel sous-agent choisir selon votre abonnement ?</h2>
       <p class="text-small text-muted">
-        Pour chaque rôle, le meilleur rapport qualité/prix parmi les modèles qui ont au moins {MIN_SAMPLE} PR.
+        Pour chaque rôle, le meilleur rendement estimé parmi les modèles qui ont au moins {MIN_SAMPLE} PR.
       </p>
     </div>
     <ul class="picks">
@@ -335,7 +350,7 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
                   {/if}
                 </dd>
               </div>
-              <div><dt>Qualité/Prix</dt><dd>{formatMetric(detail, 'value')}</dd></div>
+              <div><dt>Rendement estimé</dt><dd>{formatMetric(detail, 'value')}</dd></div>
             </dl>
           </div>
         {/if}
@@ -392,6 +407,10 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
         {formatInt(data.dataset.merged_pulls)} PR fusionnées lues, {formatInt(data.dataset.task_pulls)} retenues : celles
         qui livrent des tâches. Les PR de correction et de maintenance ne comptent pas.
       </li>
+      <li>
+        {formatInt(data.dataset.ignored_pulls)} PR de contribution écartées : leur rôle, leur famille ou leur modèle
+        déclaré n’est pas exploitable. Elles ne sont ni comptées ni attribuées.
+      </li>
       <li>La famille et le modèle sont déclarés par le contributeur. Personne ne les contrôle.</li>
       <li>Une PR « sans correction » n’a qu’un commit, sans compter les fusions de la branche principale.</li>
       <li>
@@ -406,15 +425,16 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
       </li>
       <li>Le temps GitHub va de l’ouverture à la fusion. Il dépend surtout de la disponibilité des relecteurs.</li>
       <li>
-        Le temps local va de la réservation au dépôt, pour tout le lot. Il n’est relevé que depuis la version actuelle
-        de <span class="mono text-small">tools/bdl</span> : {plural(localPulls, 'PR mesurée', 'PR mesurées')}.
+        Le temps local va de la réservation au dépôt, pour tout le lot, et la moyenne est par PR : un lot de
+        plusieurs articles est compté une fois. Il n'est relevé que depuis la version actuelle de
+        <span class="mono text-small">tools/bdl</span> : {plural(localPulls, 'PR mesurée', 'PR mesurées')}.
       </li>
       <li>
         CodeRabbit ne relit plus les tâches du corpus. La moyenne ne porte que sur les PR qu’il a relues, souvent
         anciennes.
       </li>
       <li>
-        Qualité/Prix = 100 ÷ (coût relatif × (1 + corrections par PR)). Coût relatif : gratuit {TIER_WEIGHTS.gratuit},
+        Rendement estimé = 100 ÷ (niveau d’abonnement × (1 + corrections par PR)). Niveau : gratuit {TIER_WEIGHTS.gratuit},
         léger {TIER_WEIGHTS.leger}, standard {TIER_WEIGHTS.standard}. Le niveau est déduit du nom du modèle : ce n’est
         pas un tarif.
       </li>
