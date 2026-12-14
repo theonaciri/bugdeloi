@@ -1,0 +1,150 @@
+#### Article L131-30|LEGIARTI000006644856
+
+Le donneur d'aval est tenu de la même manière que celui dont il s'est porté garant. Son engagement est valable, alors même que l'obligation qu'il a garantie serait nulle pour toute cause autre qu'un vice de forme. Quand il paie le chèque, le donneur d'aval acquiert les droits résultant du chèque contre le garanti et contre ceux qui sont tenus envers ce dernier en vertu du chèque.
+
+Interface `EffetsDeLAvalL131_30@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique la cause de nullité éventuelle de l'obligation garantie (aucune, vice de forme, autre cause), l'identité du garanti, le montant qu'il doit s'il est connu, ceux qui sont tenus envers lui en vertu du chèque, et le paiement du chèque par le donneur d'aval. La sortie dit si l'engagement du donneur d'aval est valable, ce qu'il doit, et contre qui il acquiert les droits résultant du chèque quand il paie ; le vice de forme est lu a contrario comme privant l'engagement de validité, sans que le texte dise s'il le rend nul ou seulement inopposable, et les droits du donneur d'aval qui paie malgré ce vice restent non établis.
+
+```catala
+déclaration énumération CmfL131_30CauseDeNullité:
+  -- CmfL131_30AucuneNullité
+  -- CmfL131_30ViceDeForme
+  -- CmfL131_30AutreCause
+
+déclaration énumération CmfL131_30MontantDû:
+  -- CmfL131_30MontantDuGaranti contenu argent
+  -- CmfL131_30MontantInconnu
+  -- CmfL131_30SansEngagementValable
+
+déclaration énumération CmfL131_30DroitsAcquis:
+  -- CmfL131_30ContreLeGarantiEtLesTenusEnversLui contenu liste de entier
+  -- CmfL131_30DroitsNonÉtablis
+  -- CmfL131_30AucunPaiement
+
+déclaration champ d'application EffetsDeLAvalL131_30:
+  entrée date_d_application contenu date
+  entrée cause_de_la_nullité_de_l_obligation_garantie contenu CmfL131_30CauseDeNullité
+  entrée identifiant_du_garanti contenu entier
+  entrée montant_dû_par_le_garanti contenu optionnel de argent
+  entrée tenus_envers_le_garanti contenu liste de entier
+  entrée donneur_d_aval_a_payé_le_chèque contenu booléen
+  résultat engagement_du_donneur_d_aval_valable contenu booléen
+  résultat montant_dû_par_le_donneur_d_aval contenu CmfL131_30MontantDû
+  résultat droits_acquis_par_le_paiement contenu CmfL131_30DroitsAcquis
+
+champ d'application EffetsDeLAvalL131_30:
+  # LEGIARTI000006644856, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-30, deuxième phrase : « Son engagement est valable, alors même que l'obligation
+  # qu'il a garantie serait nulle pour toute cause autre qu'un vice de forme. »
+  définition engagement_du_donneur_d_aval_valable sous condition
+    cause_de_la_nullité_de_l_obligation_garantie = CmfL131_30AucuneNullité
+    ou cause_de_la_nullité_de_l_obligation_garantie = CmfL131_30AutreCause
+  conséquence égal à vrai
+  # TODO juridique : lecture a contrario retenue par la fiche ; le texte ne dit pas si le vice de
+  # forme rend l'engagement nul ou seulement inopposable.
+  # Article L131-30, deuxième phrase : le vice de forme est la seule nullité que l'engagement ne
+  # couvre pas.
+  définition engagement_du_donneur_d_aval_valable sous condition
+    cause_de_la_nullité_de_l_obligation_garantie = CmfL131_30ViceDeForme
+  conséquence égal à faux
+
+  # Article L131-30, première phrase : « Le donneur d'aval est tenu de la même manière que celui dont
+  # il s'est porté garant. »
+  définition montant_dû_par_le_donneur_d_aval sous condition engagement_du_donneur_d_aval_valable
+  conséquence égal à
+    selon montant_dû_par_le_garanti sous forme
+    -- Présent contenu montant : CmfL131_30MontantDuGaranti contenu montant
+    -- Absent : CmfL131_30MontantInconnu
+  # Article L131-30, deuxième phrase : sans engagement valable, rien n'est dû à ce titre.
+  définition montant_dû_par_le_donneur_d_aval sous condition non engagement_du_donneur_d_aval_valable
+  conséquence égal à CmfL131_30SansEngagementValable
+
+  # Article L131-30, troisième phrase : « Quand il paie le chèque, le donneur d'aval acquiert les
+  # droits résultant du chèque contre le garanti et contre ceux qui sont tenus envers ce dernier ».
+  définition droits_acquis_par_le_paiement sous condition
+    donneur_d_aval_a_payé_le_chèque et engagement_du_donneur_d_aval_valable
+  conséquence égal à
+    CmfL131_30ContreLeGarantiEtLesTenusEnversLui contenu
+      ([identifiant_du_garanti] ++ tenus_envers_le_garanti)
+  # Article L131-30, troisième phrase : le texte n'établit pas l'acquisition pour le donneur d'aval
+  # dont l'engagement n'est pas valable ; elle reste non établie, sans être niée.
+  définition droits_acquis_par_le_paiement sous condition
+    donneur_d_aval_a_payé_le_chèque et non engagement_du_donneur_d_aval_valable
+  conséquence égal à CmfL131_30DroitsNonÉtablis
+  # Article L131-30, troisième phrase : hors du champ, aucun paiement.
+  définition droits_acquis_par_le_paiement sous condition non donneur_d_aval_a_payé_le_chèque
+  conséquence égal à CmfL131_30AucunPaiement
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEffetsDeLAvalL131_30:
+  sans_nullité_payé champ d'application EffetsDeLAvalL131_30
+  autre_cause_payé_sans_tenus champ d'application EffetsDeLAvalL131_30
+  montant_inconnu champ d'application EffetsDeLAvalL131_30
+  vice_de_forme_payé champ d'application EffetsDeLAvalL131_30
+  vice_de_forme_non_payé champ d'application EffetsDeLAvalL131_30
+
+champ d'application TestEffetsDeLAvalL131_30:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune nullité,
+  # garanti 10 qui doit 800 €, tenus [20; 30], paiement : 800 €, droits contre [10; 20; 30].
+  définition sans_nullité_payé.date_d_application égal à |2005-12-31|
+  définition sans_nullité_payé.cause_de_la_nullité_de_l_obligation_garantie égal à CmfL131_30AucuneNullité
+  définition sans_nullité_payé.identifiant_du_garanti égal à 10
+  définition sans_nullité_payé.montant_dû_par_le_garanti égal à Présent contenu 800 €
+  définition sans_nullité_payé.tenus_envers_le_garanti égal à [20; 30]
+  définition sans_nullité_payé.donneur_d_aval_a_payé_le_chèque égal à vrai
+  assertion sans_nullité_payé.engagement_du_donneur_d_aval_valable
+  assertion sans_nullité_payé.montant_dû_par_le_donneur_d_aval = CmfL131_30MontantDuGaranti contenu 800 €
+  assertion sans_nullité_payé.droits_acquis_par_le_paiement
+    = CmfL131_30ContreLeGarantiEtLesTenusEnversLui contenu [10; 20; 30]
+
+  # Cas d'essai synthétique : nullité pour une autre cause, aucun tenu : engagement valable, droits
+  # contre [10] seulement.
+  définition autre_cause_payé_sans_tenus.date_d_application égal à |2005-12-31|
+  définition autre_cause_payé_sans_tenus.cause_de_la_nullité_de_l_obligation_garantie égal à CmfL131_30AutreCause
+  définition autre_cause_payé_sans_tenus.identifiant_du_garanti égal à 10
+  définition autre_cause_payé_sans_tenus.montant_dû_par_le_garanti égal à Présent contenu 250 €
+  définition autre_cause_payé_sans_tenus.tenus_envers_le_garanti égal à []
+  définition autre_cause_payé_sans_tenus.donneur_d_aval_a_payé_le_chèque égal à vrai
+  assertion autre_cause_payé_sans_tenus.engagement_du_donneur_d_aval_valable
+  assertion autre_cause_payé_sans_tenus.montant_dû_par_le_donneur_d_aval = CmfL131_30MontantDuGaranti contenu 250 €
+  assertion autre_cause_payé_sans_tenus.droits_acquis_par_le_paiement
+    = CmfL131_30ContreLeGarantiEtLesTenusEnversLui contenu [10]
+
+  # Cas d'essai synthétique : montant du garanti inconnu, pas de paiement : montant inconnu, aucun
+  # paiement.
+  définition montant_inconnu.date_d_application égal à |2005-12-31|
+  définition montant_inconnu.cause_de_la_nullité_de_l_obligation_garantie égal à CmfL131_30AucuneNullité
+  définition montant_inconnu.identifiant_du_garanti égal à 10
+  définition montant_inconnu.montant_dû_par_le_garanti égal à Absent
+  définition montant_inconnu.tenus_envers_le_garanti égal à [20]
+  définition montant_inconnu.donneur_d_aval_a_payé_le_chèque égal à faux
+  assertion montant_inconnu.engagement_du_donneur_d_aval_valable
+  assertion montant_inconnu.montant_dû_par_le_donneur_d_aval = CmfL131_30MontantInconnu
+  assertion montant_inconnu.droits_acquis_par_le_paiement = CmfL131_30AucunPaiement
+
+  # Cas d'essai synthétique : vice de forme, paiement : engagement non valable, droits non établis.
+  définition vice_de_forme_payé.date_d_application égal à |2005-12-31|
+  définition vice_de_forme_payé.cause_de_la_nullité_de_l_obligation_garantie égal à CmfL131_30ViceDeForme
+  définition vice_de_forme_payé.identifiant_du_garanti égal à 10
+  définition vice_de_forme_payé.montant_dû_par_le_garanti égal à Présent contenu 800 €
+  définition vice_de_forme_payé.tenus_envers_le_garanti égal à [20]
+  définition vice_de_forme_payé.donneur_d_aval_a_payé_le_chèque égal à vrai
+  assertion non vice_de_forme_payé.engagement_du_donneur_d_aval_valable
+  assertion vice_de_forme_payé.montant_dû_par_le_donneur_d_aval = CmfL131_30SansEngagementValable
+  assertion vice_de_forme_payé.droits_acquis_par_le_paiement = CmfL131_30DroitsNonÉtablis
+
+  # Cas d'essai synthétique : vice de forme, pas de paiement : aucun paiement.
+  définition vice_de_forme_non_payé.date_d_application égal à |2005-12-31|
+  définition vice_de_forme_non_payé.cause_de_la_nullité_de_l_obligation_garantie égal à CmfL131_30ViceDeForme
+  définition vice_de_forme_non_payé.identifiant_du_garanti égal à 10
+  définition vice_de_forme_non_payé.montant_dû_par_le_garanti égal à Absent
+  définition vice_de_forme_non_payé.tenus_envers_le_garanti égal à []
+  définition vice_de_forme_non_payé.donneur_d_aval_a_payé_le_chèque égal à faux
+  assertion vice_de_forme_non_payé.montant_dû_par_le_donneur_d_aval = CmfL131_30SansEngagementValable
+  assertion vice_de_forme_non_payé.droits_acquis_par_le_paiement = CmfL131_30AucunPaiement
+```

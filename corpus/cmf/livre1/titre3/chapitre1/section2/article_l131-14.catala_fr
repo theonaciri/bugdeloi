@@ -1,0 +1,331 @@
+#### Article L131-14|LEGIARTI000006644564
+
+Tout chèque pour lequel la provision correspondante existe à la disposition du tireur doit être certifié par le tiré si le tireur ou le porteur le demande, sauf la faculté pour le tiré de remplacer ce chèque par un chèque émis dans les conditions prévues au troisième alinéa de l'article L. 131-7. La provision du chèque certifié reste, sous la responsabilité du tiré, bloquée au profit du porteur jusqu'au terme du délai de présentation fixé par l'article L. 131-32.
+
+Interface `ChequeCertificationL131_14@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit l'existence de la provision, l'auteur de la demande de certification, l'usage par le tiré de sa faculté de remplacement et l'appréciation de la conformité du chèque de remplacement au troisième alinéa de l'article L. 131-7 (renvoi non traduit), ainsi que, pour le blocage, la certification constatée, le jour observé et la date de fin du délai de présentation de l'article L. 131-32 (renvoi non traduit). La sortie dit si le tiré doit certifier et si la provision est bloquée ; le jour même du terme du délai, le texte ne dit pas si ce jour est inclus : l'entrée `appréciation_terme_du_délai_inclus` porte la lecture et, sans elle, le blocage reste à qualifier (candidat AMBIGUITE de la fiche).
+
+```catala
+déclaration énumération ChequeCertificationL131_14Provision:
+  -- ProvisionDisponible
+  -- ProvisionAbsente
+  -- ProvisionIndéterminée
+
+déclaration énumération ChequeCertificationL131_14Demande:
+  -- DemandeDuTireur
+  -- DemandeDuPorteur
+  -- DemandeDuTireurEtDuPorteur
+  -- AucuneDemande
+  -- DemandeIndéterminée
+
+déclaration énumération ChequeCertificationL131_14Remplacement:
+  -- RemplacementEffectué
+  -- AucunRemplacement
+  -- RemplacementIndéterminé
+
+déclaration énumération ChequeCertificationL131_14Certification:
+  -- CertificationObligatoire
+  -- CertificationÉcartée
+  -- CertificationHorsChamp
+  -- CertificationIndéterminée
+
+déclaration énumération ChequeCertificationL131_14CertificationConstatée:
+  -- ChequeCertifié
+  -- ChequeNonCertifié
+  -- CertificationConstatéeIndéterminée
+
+déclaration énumération ChequeCertificationL131_14Blocage:
+  -- ProvisionBloquée
+  -- ProvisionLibérée
+  -- BlocageSansObjet
+  -- BlocageÀQualifier
+  -- BlocageIndéterminé
+
+déclaration champ d'application ChequeCertificationL131_14:
+  entrée date_d_application contenu date
+  entrée provision contenu ChequeCertificationL131_14Provision
+  entrée demande_de_certification contenu ChequeCertificationL131_14Demande
+  entrée remplacement_du_chèque contenu ChequeCertificationL131_14Remplacement
+  entrée appréciation_conditions_l131_7_al_3_remplies contenu booléen
+  entrée date_d_observation contenu date
+  entrée date_de_fin_du_délai_de_présentation contenu date
+  entrée appréciation_terme_du_délai_inclus contenu optionnel de booléen
+  entrée certification_constatée contenu ChequeCertificationL131_14CertificationConstatée
+  résultat obligation_de_certifier contenu ChequeCertificationL131_14Certification
+  résultat blocage_de_la_provision contenu ChequeCertificationL131_14Blocage
+  interne demande_faite contenu booléen
+  interne hors_champ_de_la_certification contenu booléen
+  interne dans_le_champ_de_la_certification contenu booléen
+
+champ d'application ChequeCertificationL131_14:
+  # LEGIARTI000006644564, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-14, première phrase : « si le tireur ou le porteur le demande » ; l'un, l'autre ou
+  # les deux.
+  définition demande_faite égal à
+    selon demande_de_certification sous forme
+    -- DemandeDuTireur : vrai
+    -- DemandeDuPorteur : vrai
+    -- DemandeDuTireurEtDuPorteur : vrai
+    -- AucuneDemande : faux
+    -- DemandeIndéterminée : faux
+
+  # Article L131-14, première phrase : hors du champ si la provision n'existe pas ou si personne ne
+  # demande la certification.
+  définition hors_champ_de_la_certification égal à
+    provision = ProvisionAbsente ou demande_de_certification = AucuneDemande
+
+  # Article L131-14, première phrase : provision existante à la disposition du tireur et demande.
+  définition dans_le_champ_de_la_certification égal à
+    provision = ProvisionDisponible et demande_faite
+
+  # Article L131-14, première phrase : le chèque « doit être certifié par le tiré ».
+  étiquette obligation_de_certification
+  définition obligation_de_certifier sous condition
+    dans_le_champ_de_la_certification
+  conséquence égal à CertificationObligatoire
+
+  # Article L131-14, première phrase : « sauf la faculté pour le tiré de remplacer ce chèque par un
+  # chèque émis dans les conditions prévues au troisième alinéa de l'article L. 131-7 ».
+  exception obligation_de_certification
+  définition obligation_de_certifier sous condition
+    dans_le_champ_de_la_certification
+    et remplacement_du_chèque = RemplacementEffectué
+    et appréciation_conditions_l131_7_al_3_remplies
+  conséquence égal à CertificationÉcartée
+
+  # Article L131-14, première phrase : remplacement inconnu, l'exception ne peut être écartée.
+  exception obligation_de_certification
+  définition obligation_de_certifier sous condition
+    dans_le_champ_de_la_certification
+    et remplacement_du_chèque = RemplacementIndéterminé
+  conséquence égal à CertificationIndéterminée
+
+  # Article L131-14, première phrase : hors du champ, l'obligation ne naît pas.
+  définition obligation_de_certifier sous condition
+    hors_champ_de_la_certification
+  conséquence égal à CertificationHorsChamp
+
+  # Provision ou demande inconnue, sans que l'autre donnée écarte l'article.
+  définition obligation_de_certifier sous condition
+    non hors_champ_de_la_certification
+    et (provision = ProvisionIndéterminée
+        ou demande_de_certification = DemandeIndéterminée)
+  conséquence égal à CertificationIndéterminée
+
+  # Article L131-14, seconde phrase : seule « la provision du chèque certifié » est bloquée.
+  définition blocage_de_la_provision sous condition
+    certification_constatée = ChequeNonCertifié
+  conséquence égal à BlocageSansObjet
+  # Certification inconnue : le blocage ne peut être déterminé.
+  définition blocage_de_la_provision sous condition
+    certification_constatée = CertificationConstatéeIndéterminée
+  conséquence égal à BlocageIndéterminé
+
+  # Article L131-14, seconde phrase : bloquée « jusqu'au terme du délai de présentation fixé par
+  # l'article L. 131-32 » ; avant ce terme, les deux lectures donnent une provision bloquée.
+  définition blocage_de_la_provision sous condition
+    certification_constatée = ChequeCertifié
+    et date_d_observation < date_de_fin_du_délai_de_présentation
+  conséquence égal à ProvisionBloquée
+  # Article L131-14, seconde phrase : après le terme, les deux lectures donnent une provision libérée.
+  définition blocage_de_la_provision sous condition
+    certification_constatée = ChequeCertifié
+    et date_d_observation > date_de_fin_du_délai_de_présentation
+  conséquence égal à ProvisionLibérée
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. « jusqu'au terme du délai » ne dit pas si le
+  # jour du terme est inclus ; l'appréciation porte la lecture retenue, sans elle le blocage reste à
+  # qualifier.
+  # Article L131-14, seconde phrase : le jour même du terme du délai de présentation.
+  définition blocage_de_la_provision sous condition
+    certification_constatée = ChequeCertifié
+    et date_d_observation = date_de_fin_du_délai_de_présentation
+  conséquence égal à
+    selon appréciation_terme_du_délai_inclus sous forme
+    -- Présent contenu terme_inclus :
+      si terme_inclus alors ProvisionBloquée sinon ProvisionLibérée
+    -- Absent : BlocageÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChequeCertificationL131_14:
+  demande_du_tireur champ d'application ChequeCertificationL131_14
+  demande_du_porteur champ d'application ChequeCertificationL131_14
+  demande_conjointe champ d'application ChequeCertificationL131_14
+  remplacement_conforme champ d'application ChequeCertificationL131_14
+  remplacement_non_conforme champ d'application ChequeCertificationL131_14
+  remplacement_inconnu champ d'application ChequeCertificationL131_14
+  provision_absente champ d'application ChequeCertificationL131_14
+  aucune_demande champ d'application ChequeCertificationL131_14
+  provision_inconnue champ d'application ChequeCertificationL131_14
+  demande_inconnue champ d'application ChequeCertificationL131_14
+  jour_du_terme_inclus champ d'application ChequeCertificationL131_14
+  jour_du_terme_exclu champ d'application ChequeCertificationL131_14
+
+champ d'application TestChequeCertificationL131_14:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; provision disponible,
+  # demande du tireur, aucun remplacement : certification obligatoire. Chèque certifié observé la veille
+  # de la fin du délai : provision bloquée.
+  définition demande_du_tireur.date_d_application égal à |2005-12-31|
+  définition demande_du_tireur.provision égal à ProvisionDisponible
+  définition demande_du_tireur.demande_de_certification égal à DemandeDuTireur
+  définition demande_du_tireur.remplacement_du_chèque égal à AucunRemplacement
+  définition demande_du_tireur.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition demande_du_tireur.date_d_observation égal à |2025-12-30|
+  définition demande_du_tireur.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition demande_du_tireur.appréciation_terme_du_délai_inclus égal à Absent
+  définition demande_du_tireur.certification_constatée égal à ChequeCertifié
+  assertion demande_du_tireur.obligation_de_certifier = CertificationObligatoire
+  assertion demande_du_tireur.blocage_de_la_provision = ProvisionBloquée
+
+  # Cas d'essai synthétique : demande du porteur ; obligatoire. Observé le lendemain de la fin du
+  # délai : provision libérée.
+  définition demande_du_porteur.date_d_application égal à |2005-12-31|
+  définition demande_du_porteur.provision égal à ProvisionDisponible
+  définition demande_du_porteur.demande_de_certification égal à DemandeDuPorteur
+  définition demande_du_porteur.remplacement_du_chèque égal à AucunRemplacement
+  définition demande_du_porteur.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition demande_du_porteur.date_d_observation égal à |2026-01-01|
+  définition demande_du_porteur.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition demande_du_porteur.appréciation_terme_du_délai_inclus égal à Absent
+  définition demande_du_porteur.certification_constatée égal à ChequeCertifié
+  assertion demande_du_porteur.obligation_de_certifier = CertificationObligatoire
+  assertion demande_du_porteur.blocage_de_la_provision = ProvisionLibérée
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : demande conjointe ; obligatoire. Observé le
+  # jour de la fin du délai, sans appréciation : blocage à qualifier.
+  définition demande_conjointe.date_d_application égal à |2005-12-31|
+  définition demande_conjointe.provision égal à ProvisionDisponible
+  définition demande_conjointe.demande_de_certification égal à DemandeDuTireurEtDuPorteur
+  définition demande_conjointe.remplacement_du_chèque égal à AucunRemplacement
+  définition demande_conjointe.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition demande_conjointe.date_d_observation égal à |2025-12-31|
+  définition demande_conjointe.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition demande_conjointe.appréciation_terme_du_délai_inclus égal à Absent
+  définition demande_conjointe.certification_constatée égal à ChequeCertifié
+  assertion demande_conjointe.obligation_de_certifier = CertificationObligatoire
+  assertion demande_conjointe.blocage_de_la_provision = BlocageÀQualifier
+
+  # Cas d'essai synthétique : remplacement par un chèque conforme ; certification écartée. Chèque non
+  # certifié : blocage sans objet.
+  définition remplacement_conforme.date_d_application égal à |2005-12-31|
+  définition remplacement_conforme.provision égal à ProvisionDisponible
+  définition remplacement_conforme.demande_de_certification égal à DemandeDuTireur
+  définition remplacement_conforme.remplacement_du_chèque égal à RemplacementEffectué
+  définition remplacement_conforme.appréciation_conditions_l131_7_al_3_remplies égal à vrai
+  définition remplacement_conforme.date_d_observation égal à |2025-12-30|
+  définition remplacement_conforme.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition remplacement_conforme.appréciation_terme_du_délai_inclus égal à Absent
+  définition remplacement_conforme.certification_constatée égal à ChequeNonCertifié
+  assertion remplacement_conforme.obligation_de_certifier = CertificationÉcartée
+  assertion remplacement_conforme.blocage_de_la_provision = BlocageSansObjet
+
+  # Cas d'essai synthétique : remplacement par un chèque non conforme ; l'obligation demeure.
+  # Certification constatée inconnue : blocage indéterminé.
+  définition remplacement_non_conforme.date_d_application égal à |2005-12-31|
+  définition remplacement_non_conforme.provision égal à ProvisionDisponible
+  définition remplacement_non_conforme.demande_de_certification égal à DemandeDuPorteur
+  définition remplacement_non_conforme.remplacement_du_chèque égal à RemplacementEffectué
+  définition remplacement_non_conforme.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition remplacement_non_conforme.date_d_observation égal à |2025-12-30|
+  définition remplacement_non_conforme.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition remplacement_non_conforme.appréciation_terme_du_délai_inclus égal à Absent
+  définition remplacement_non_conforme.certification_constatée égal à CertificationConstatéeIndéterminée
+  assertion remplacement_non_conforme.obligation_de_certifier = CertificationObligatoire
+  assertion remplacement_non_conforme.blocage_de_la_provision = BlocageIndéterminé
+
+  # Cas d'essai synthétique : remplacement inconnu ; certification indéterminée.
+  définition remplacement_inconnu.date_d_application égal à |2005-12-31|
+  définition remplacement_inconnu.provision égal à ProvisionDisponible
+  définition remplacement_inconnu.demande_de_certification égal à DemandeDuTireur
+  définition remplacement_inconnu.remplacement_du_chèque égal à RemplacementIndéterminé
+  définition remplacement_inconnu.appréciation_conditions_l131_7_al_3_remplies égal à vrai
+  définition remplacement_inconnu.date_d_observation égal à |2025-12-30|
+  définition remplacement_inconnu.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition remplacement_inconnu.appréciation_terme_du_délai_inclus égal à Absent
+  définition remplacement_inconnu.certification_constatée égal à ChequeCertifié
+  assertion remplacement_inconnu.obligation_de_certifier = CertificationIndéterminée
+  assertion remplacement_inconnu.blocage_de_la_provision = ProvisionBloquée
+
+  # Cas d'essai synthétique : provision absente, demande inconnue ; hors champ.
+  définition provision_absente.date_d_application égal à |2005-12-31|
+  définition provision_absente.provision égal à ProvisionAbsente
+  définition provision_absente.demande_de_certification égal à DemandeIndéterminée
+  définition provision_absente.remplacement_du_chèque égal à AucunRemplacement
+  définition provision_absente.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition provision_absente.date_d_observation égal à |2025-12-30|
+  définition provision_absente.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition provision_absente.appréciation_terme_du_délai_inclus égal à Absent
+  définition provision_absente.certification_constatée égal à ChequeNonCertifié
+  assertion provision_absente.obligation_de_certifier = CertificationHorsChamp
+  assertion provision_absente.blocage_de_la_provision = BlocageSansObjet
+
+  # Cas d'essai synthétique : aucune demande, provision inconnue ; hors champ.
+  définition aucune_demande.date_d_application égal à |2005-12-31|
+  définition aucune_demande.provision égal à ProvisionIndéterminée
+  définition aucune_demande.demande_de_certification égal à AucuneDemande
+  définition aucune_demande.remplacement_du_chèque égal à AucunRemplacement
+  définition aucune_demande.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition aucune_demande.date_d_observation égal à |2025-12-30|
+  définition aucune_demande.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition aucune_demande.appréciation_terme_du_délai_inclus égal à Absent
+  définition aucune_demande.certification_constatée égal à ChequeNonCertifié
+  assertion aucune_demande.obligation_de_certifier = CertificationHorsChamp
+  assertion aucune_demande.blocage_de_la_provision = BlocageSansObjet
+
+  # Cas d'essai synthétique : provision inconnue, demande du tireur ; certification indéterminée.
+  définition provision_inconnue.date_d_application égal à |2005-12-31|
+  définition provision_inconnue.provision égal à ProvisionIndéterminée
+  définition provision_inconnue.demande_de_certification égal à DemandeDuTireur
+  définition provision_inconnue.remplacement_du_chèque égal à AucunRemplacement
+  définition provision_inconnue.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition provision_inconnue.date_d_observation égal à |2025-12-30|
+  définition provision_inconnue.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition provision_inconnue.appréciation_terme_du_délai_inclus égal à Absent
+  définition provision_inconnue.certification_constatée égal à ChequeNonCertifié
+  assertion provision_inconnue.obligation_de_certifier = CertificationIndéterminée
+  assertion provision_inconnue.blocage_de_la_provision = BlocageSansObjet
+
+  # Cas d'essai synthétique : provision disponible, demande inconnue ; certification indéterminée.
+  définition demande_inconnue.date_d_application égal à |2005-12-31|
+  définition demande_inconnue.provision égal à ProvisionDisponible
+  définition demande_inconnue.demande_de_certification égal à DemandeIndéterminée
+  définition demande_inconnue.remplacement_du_chèque égal à AucunRemplacement
+  définition demande_inconnue.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition demande_inconnue.date_d_observation égal à |2025-12-30|
+  définition demande_inconnue.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition demande_inconnue.appréciation_terme_du_délai_inclus égal à Absent
+  définition demande_inconnue.certification_constatée égal à ChequeNonCertifié
+  assertion demande_inconnue.obligation_de_certifier = CertificationIndéterminée
+  assertion demande_inconnue.blocage_de_la_provision = BlocageSansObjet
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : jour du terme, lecture inclusive ; bloquée.
+  définition jour_du_terme_inclus.date_d_application égal à |2005-12-31|
+  définition jour_du_terme_inclus.provision égal à ProvisionDisponible
+  définition jour_du_terme_inclus.demande_de_certification égal à DemandeDuTireur
+  définition jour_du_terme_inclus.remplacement_du_chèque égal à AucunRemplacement
+  définition jour_du_terme_inclus.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition jour_du_terme_inclus.date_d_observation égal à |2025-12-31|
+  définition jour_du_terme_inclus.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition jour_du_terme_inclus.appréciation_terme_du_délai_inclus égal à Présent contenu vrai
+  définition jour_du_terme_inclus.certification_constatée égal à ChequeCertifié
+  assertion jour_du_terme_inclus.obligation_de_certifier = CertificationObligatoire
+  assertion jour_du_terme_inclus.blocage_de_la_provision = ProvisionBloquée
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : jour du terme, lecture exclusive ; libérée.
+  définition jour_du_terme_exclu.date_d_application égal à |2005-12-31|
+  définition jour_du_terme_exclu.provision égal à ProvisionDisponible
+  définition jour_du_terme_exclu.demande_de_certification égal à DemandeDuTireur
+  définition jour_du_terme_exclu.remplacement_du_chèque égal à AucunRemplacement
+  définition jour_du_terme_exclu.appréciation_conditions_l131_7_al_3_remplies égal à faux
+  définition jour_du_terme_exclu.date_d_observation égal à |2025-12-31|
+  définition jour_du_terme_exclu.date_de_fin_du_délai_de_présentation égal à |2025-12-31|
+  définition jour_du_terme_exclu.appréciation_terme_du_délai_inclus égal à Présent contenu faux
+  définition jour_du_terme_exclu.certification_constatée égal à ChequeCertifié
+  assertion jour_du_terme_exclu.obligation_de_certifier = CertificationObligatoire
+  assertion jour_du_terme_exclu.blocage_de_la_provision = ProvisionLibérée
+```

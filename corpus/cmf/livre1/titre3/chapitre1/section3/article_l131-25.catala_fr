@@ -1,0 +1,109 @@
+#### Article L131-25|LEGIARTI000006644721
+
+Les personnes actionnées en vertu du chèque ne peuvent pas opposer au porteur les exceptions fondées sur leurs rapports personnels avec le tireur ou avec les porteurs antérieurs, à moins que le porteur, en acquérant le chèque, n'ait agi sciemment au détriment du débiteur.
+
+Interface `ExceptionsPersonnellesL131_25@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique si le débiteur est actionné en vertu du chèque, si l'exception qu'il invoque se fonde sur un rapport personnel avec le tireur ou avec un porteur antérieur, et son appréciation de ce que le porteur, en acquérant le chèque, a agi sciemment au détriment du débiteur. La sortie dit si l'exception est opposable au porteur, ou pourquoi l'article ne la règle pas (débiteur non concerné, exception étrangère à ces rapports personnels).
+
+```catala
+déclaration énumération CmfL131_25Sort:
+  -- CmfL131_25ExceptionInopposable
+  -- CmfL131_25ExceptionOpposable
+  -- CmfL131_25DébiteurNonConcerné
+  -- CmfL131_25ExceptionSansLienAvecTireurOuPorteurAntérieur
+
+déclaration champ d'application ExceptionsPersonnellesL131_25:
+  entrée date_d_application contenu date
+  entrée débiteur_actionné_en_vertu_du_chèque contenu booléen
+  entrée exception_fondée_sur_rapport_personnel_avec_le_tireur contenu booléen
+  entrée exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur contenu booléen
+  entrée appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur contenu booléen
+  résultat sort_de_l_exception contenu CmfL131_25Sort
+  interne exception_personnelle contenu booléen
+
+champ d'application ExceptionsPersonnellesL131_25:
+  # LEGIARTI000006644721, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-25 : « les exceptions fondées sur leurs rapports personnels avec le tireur ou avec
+  # les porteurs antérieurs » ; l'un des deux rapports suffit.
+  définition exception_personnelle égal à
+    exception_fondée_sur_rapport_personnel_avec_le_tireur
+    ou exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur
+
+  # Article L131-25 : hors du champ, une personne qui n'est pas « actionnée en vertu du chèque ».
+  définition sort_de_l_exception sous condition non débiteur_actionné_en_vertu_du_chèque
+  conséquence égal à CmfL131_25DébiteurNonConcerné
+
+  # Article L131-25 : hors du champ, une exception étrangère à ces rapports personnels.
+  définition sort_de_l_exception sous condition
+    débiteur_actionné_en_vertu_du_chèque et non exception_personnelle
+  conséquence égal à CmfL131_25ExceptionSansLienAvecTireurOuPorteurAntérieur
+
+  # Article L131-25 : les personnes actionnées « ne peuvent pas opposer au porteur » ces exceptions.
+  étiquette inopposabilité
+  définition sort_de_l_exception sous condition
+    débiteur_actionné_en_vertu_du_chèque et exception_personnelle
+  conséquence égal à CmfL131_25ExceptionInopposable
+
+  # Article L131-25 : « à moins que le porteur, en acquérant le chèque, n'ait agi sciemment au
+  # détriment du débiteur ».
+  exception inopposabilité
+  définition sort_de_l_exception sous condition
+    débiteur_actionné_en_vertu_du_chèque et exception_personnelle
+    et appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur
+  conséquence égal à CmfL131_25ExceptionOpposable
+```
+
+```catala
+#[test]
+déclaration champ d'application TestExceptionsPersonnellesL131_25:
+  rapport_avec_le_tireur champ d'application ExceptionsPersonnellesL131_25
+  rapport_avec_un_porteur_antérieur champ d'application ExceptionsPersonnellesL131_25
+  porteur_de_mauvaise_foi champ d'application ExceptionsPersonnellesL131_25
+  sans_rapport_personnel champ d'application ExceptionsPersonnellesL131_25
+  débiteur_non_actionné champ d'application ExceptionsPersonnellesL131_25
+
+champ d'application TestExceptionsPersonnellesL131_25:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débiteur actionné,
+  # exception tirée d'un rapport avec le tireur, porteur sans fraude : inopposable.
+  définition rapport_avec_le_tireur.date_d_application égal à |2005-12-31|
+  définition rapport_avec_le_tireur.débiteur_actionné_en_vertu_du_chèque égal à vrai
+  définition rapport_avec_le_tireur.exception_fondée_sur_rapport_personnel_avec_le_tireur égal à vrai
+  définition rapport_avec_le_tireur.exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur égal à faux
+  définition rapport_avec_le_tireur.appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur égal à faux
+  assertion rapport_avec_le_tireur.sort_de_l_exception = CmfL131_25ExceptionInopposable
+
+  # Cas d'essai synthétique : rapport avec un porteur antérieur seul : inopposable.
+  définition rapport_avec_un_porteur_antérieur.date_d_application égal à |2005-12-31|
+  définition rapport_avec_un_porteur_antérieur.débiteur_actionné_en_vertu_du_chèque égal à vrai
+  définition rapport_avec_un_porteur_antérieur.exception_fondée_sur_rapport_personnel_avec_le_tireur égal à faux
+  définition rapport_avec_un_porteur_antérieur.exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur égal à vrai
+  définition rapport_avec_un_porteur_antérieur.appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur égal à faux
+  assertion rapport_avec_un_porteur_antérieur.sort_de_l_exception = CmfL131_25ExceptionInopposable
+
+  # Cas d'essai synthétique : le porteur a agi sciemment au détriment du débiteur : opposable.
+  définition porteur_de_mauvaise_foi.date_d_application égal à |2005-12-31|
+  définition porteur_de_mauvaise_foi.débiteur_actionné_en_vertu_du_chèque égal à vrai
+  définition porteur_de_mauvaise_foi.exception_fondée_sur_rapport_personnel_avec_le_tireur égal à vrai
+  définition porteur_de_mauvaise_foi.exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur égal à faux
+  définition porteur_de_mauvaise_foi.appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur égal à vrai
+  assertion porteur_de_mauvaise_foi.sort_de_l_exception = CmfL131_25ExceptionOpposable
+
+  # Cas d'essai synthétique : aucune des deux sortes de rapport personnel : hors champ.
+  définition sans_rapport_personnel.date_d_application égal à |2005-12-31|
+  définition sans_rapport_personnel.débiteur_actionné_en_vertu_du_chèque égal à vrai
+  définition sans_rapport_personnel.exception_fondée_sur_rapport_personnel_avec_le_tireur égal à faux
+  définition sans_rapport_personnel.exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur égal à faux
+  définition sans_rapport_personnel.appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur égal à vrai
+  assertion sans_rapport_personnel.sort_de_l_exception = CmfL131_25ExceptionSansLienAvecTireurOuPorteurAntérieur
+
+  # Cas d'essai synthétique : débiteur qui n'est pas actionné en vertu du chèque : non concerné.
+  définition débiteur_non_actionné.date_d_application égal à |2005-12-31|
+  définition débiteur_non_actionné.débiteur_actionné_en_vertu_du_chèque égal à faux
+  définition débiteur_non_actionné.exception_fondée_sur_rapport_personnel_avec_le_tireur égal à vrai
+  définition débiteur_non_actionné.exception_fondée_sur_rapport_personnel_avec_un_porteur_antérieur égal à faux
+  définition débiteur_non_actionné.appréciation_porteur_a_agi_sciemment_au_détriment_du_débiteur égal à faux
+  assertion débiteur_non_actionné.sort_de_l_exception = CmfL131_25DébiteurNonConcerné
+```

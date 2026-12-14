@@ -1,0 +1,135 @@
+#### Article L131-24|LEGIARTI000006644710
+
+Lorsqu'une personne a été dépossédée d'un chèque à ordre par quelque événement que ce soit, le bénéficiaire qui justifie de son droit de la manière indiquée à l'article L. 131-22, n'est tenu de se dessaisir du chèque que s'il l'a acquis de mauvaise foi ou si, en l'acquérant, il a commis une faute lourde.
+
+Interface `DessaisissementChèqueÀOrdreL131_24@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique si le chèque dépossédé est à ordre, si une dépossession est survenue, si le bénéficiaire justifie de son droit au sens de l'article L. 131-22 (résultat de ce renvoi, reçu en entrée) et ses appréciations de la mauvaise foi et de la faute lourde lors de l'acquisition. La sortie dit si le bénéficiaire est tenu de se dessaisir du chèque, ou pourquoi l'article ne règle pas le cas (protection non applicable, droit non justifié).
+
+```catala
+déclaration énumération CmfL131_24Obligation:
+  -- CmfL131_24DessaisissementDû
+  -- CmfL131_24DessaisissementNonDû
+  -- CmfL131_24ProtectionNonApplicable
+  -- CmfL131_24DroitNonJustifié
+
+déclaration champ d'application DessaisissementChèqueÀOrdreL131_24:
+  entrée date_d_application contenu date
+  entrée titre_a_ordre contenu booléen
+  entrée dépossession_survenue contenu booléen
+  entrée bénéficiaire_justifie_son_droit_selon_l131_22 contenu booléen
+  entrée appréciation_mauvaise_foi_à_l_acquisition contenu booléen
+  entrée appréciation_faute_lourde_en_acquérant contenu booléen
+  résultat obligation_de_se_dessaisir contenu CmfL131_24Obligation
+  interne dans_le_champ contenu booléen
+
+champ d'application DessaisissementChèqueÀOrdreL131_24:
+  # LEGIARTI000006644710, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-24 : « Lorsqu'une personne a été dépossédée d'un chèque à ordre par quelque
+  # événement que ce soit ».
+  définition dans_le_champ égal à titre_a_ordre et dépossession_survenue
+
+  # Article L131-24 : hors du champ, titre qui n'est pas à ordre ou aucune dépossession.
+  définition obligation_de_se_dessaisir sous condition non dans_le_champ
+  conséquence égal à CmfL131_24ProtectionNonApplicable
+
+  # Article L131-24 : le bénéficiaire ne justifie pas de son droit « de la manière indiquée à
+  # l'article L. 131-22 » ; l'article ne règle pas son dessaisissement.
+  définition obligation_de_se_dessaisir sous condition
+    dans_le_champ et non bénéficiaire_justifie_son_droit_selon_l131_22
+  conséquence égal à CmfL131_24DroitNonJustifié
+
+  # Article L131-24 : le bénéficiaire qui justifie de son droit « n'est tenu de se dessaisir du
+  # chèque que » dans les cas qui suivent.
+  étiquette protection_du_bénéficiaire
+  définition obligation_de_se_dessaisir sous condition
+    dans_le_champ et bénéficiaire_justifie_son_droit_selon_l131_22
+  conséquence égal à CmfL131_24DessaisissementNonDû
+
+  # Article L131-24 : « s'il l'a acquis de mauvaise foi ou si, en l'acquérant, il a commis une faute
+  # lourde » ; l'une des deux causes suffit.
+  exception protection_du_bénéficiaire
+  définition obligation_de_se_dessaisir sous condition
+    dans_le_champ et bénéficiaire_justifie_son_droit_selon_l131_22
+    et (appréciation_mauvaise_foi_à_l_acquisition ou appréciation_faute_lourde_en_acquérant)
+  conséquence égal à CmfL131_24DessaisissementDû
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDessaisissementChèqueÀOrdreL131_24:
+  protégé champ d'application DessaisissementChèqueÀOrdreL131_24
+  mauvaise_foi champ d'application DessaisissementChèqueÀOrdreL131_24
+  faute_lourde champ d'application DessaisissementChèqueÀOrdreL131_24
+  les_deux_causes champ d'application DessaisissementChèqueÀOrdreL131_24
+  titre_non_à_ordre champ d'application DessaisissementChèqueÀOrdreL131_24
+  sans_dépossession champ d'application DessaisissementChèqueÀOrdreL131_24
+  droit_non_justifié champ d'application DessaisissementChèqueÀOrdreL131_24
+
+champ d'application TestDessaisissementChèqueÀOrdreL131_24:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèque à ordre
+  # dépossédé, droit justifié, bonne foi sans faute lourde : dessaisissement non dû.
+  définition protégé.date_d_application égal à |2005-12-31|
+  définition protégé.titre_a_ordre égal à vrai
+  définition protégé.dépossession_survenue égal à vrai
+  définition protégé.bénéficiaire_justifie_son_droit_selon_l131_22 égal à vrai
+  définition protégé.appréciation_mauvaise_foi_à_l_acquisition égal à faux
+  définition protégé.appréciation_faute_lourde_en_acquérant égal à faux
+  assertion protégé.obligation_de_se_dessaisir = CmfL131_24DessaisissementNonDû
+
+  # Cas d'essai synthétique : acquisition de mauvaise foi : dessaisissement dû.
+  définition mauvaise_foi.date_d_application égal à |2005-12-31|
+  définition mauvaise_foi.titre_a_ordre égal à vrai
+  définition mauvaise_foi.dépossession_survenue égal à vrai
+  définition mauvaise_foi.bénéficiaire_justifie_son_droit_selon_l131_22 égal à vrai
+  définition mauvaise_foi.appréciation_mauvaise_foi_à_l_acquisition égal à vrai
+  définition mauvaise_foi.appréciation_faute_lourde_en_acquérant égal à faux
+  assertion mauvaise_foi.obligation_de_se_dessaisir = CmfL131_24DessaisissementDû
+
+  # Cas d'essai synthétique : faute lourde en acquérant : dessaisissement dû.
+  définition faute_lourde.date_d_application égal à |2005-12-31|
+  définition faute_lourde.titre_a_ordre égal à vrai
+  définition faute_lourde.dépossession_survenue égal à vrai
+  définition faute_lourde.bénéficiaire_justifie_son_droit_selon_l131_22 égal à vrai
+  définition faute_lourde.appréciation_mauvaise_foi_à_l_acquisition égal à faux
+  définition faute_lourde.appréciation_faute_lourde_en_acquérant égal à vrai
+  assertion faute_lourde.obligation_de_se_dessaisir = CmfL131_24DessaisissementDû
+
+  # Cas d'essai synthétique : les deux causes réunies : dessaisissement dû.
+  définition les_deux_causes.date_d_application égal à |2005-12-31|
+  définition les_deux_causes.titre_a_ordre égal à vrai
+  définition les_deux_causes.dépossession_survenue égal à vrai
+  définition les_deux_causes.bénéficiaire_justifie_son_droit_selon_l131_22 égal à vrai
+  définition les_deux_causes.appréciation_mauvaise_foi_à_l_acquisition égal à vrai
+  définition les_deux_causes.appréciation_faute_lourde_en_acquérant égal à vrai
+  assertion les_deux_causes.obligation_de_se_dessaisir = CmfL131_24DessaisissementDû
+
+  # Cas d'essai synthétique : titre qui n'est pas à ordre : protection non applicable.
+  définition titre_non_à_ordre.date_d_application égal à |2005-12-31|
+  définition titre_non_à_ordre.titre_a_ordre égal à faux
+  définition titre_non_à_ordre.dépossession_survenue égal à vrai
+  définition titre_non_à_ordre.bénéficiaire_justifie_son_droit_selon_l131_22 égal à vrai
+  définition titre_non_à_ordre.appréciation_mauvaise_foi_à_l_acquisition égal à vrai
+  définition titre_non_à_ordre.appréciation_faute_lourde_en_acquérant égal à faux
+  assertion titre_non_à_ordre.obligation_de_se_dessaisir = CmfL131_24ProtectionNonApplicable
+
+  # Cas d'essai synthétique : aucune dépossession : protection non applicable.
+  définition sans_dépossession.date_d_application égal à |2005-12-31|
+  définition sans_dépossession.titre_a_ordre égal à vrai
+  définition sans_dépossession.dépossession_survenue égal à faux
+  définition sans_dépossession.bénéficiaire_justifie_son_droit_selon_l131_22 égal à vrai
+  définition sans_dépossession.appréciation_mauvaise_foi_à_l_acquisition égal à faux
+  définition sans_dépossession.appréciation_faute_lourde_en_acquérant égal à faux
+  assertion sans_dépossession.obligation_de_se_dessaisir = CmfL131_24ProtectionNonApplicable
+
+  # Cas d'essai synthétique : droit non justifié selon l'article L. 131-22.
+  définition droit_non_justifié.date_d_application égal à |2005-12-31|
+  définition droit_non_justifié.titre_a_ordre égal à vrai
+  définition droit_non_justifié.dépossession_survenue égal à vrai
+  définition droit_non_justifié.bénéficiaire_justifie_son_droit_selon_l131_22 égal à faux
+  définition droit_non_justifié.appréciation_mauvaise_foi_à_l_acquisition égal à faux
+  définition droit_non_justifié.appréciation_faute_lourde_en_acquérant égal à faux
+  assertion droit_non_justifié.obligation_de_se_dessaisir = CmfL131_24DroitNonJustifié
+```

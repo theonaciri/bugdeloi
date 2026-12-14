@@ -1,0 +1,282 @@
+#### Article L131-27|LEGIARTI000006644773
+
+L'endossement fait après le protêt ou après l'expiration du délai de présentation ne produit que les effets d'une cession ordinaire. Sauf preuve contraire, l'endossement sans date est présumé avoir été fait avant le protêt ou avant l'expiration du délai de présentation. Il est défendu d'antidater les ordres à peine de faux.
+
+Interface `EndossementAprèsÉchéanceL131_27@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit la date de l'endossement (absente s'il est sans date), l'état du protêt et de l'expiration du délai de présentation (non survenu, survenu à une date, ou date inconnue) et l'établissement d'une preuve contraire. La sortie donne la date retenue, l'application de la présomption d'antériorité de l'endossement sans date et l'effet de l'endossement ; « après » est lu strictement, selon la table de la fiche, de sorte qu'un endossement du même jour que le protêt ou l'expiration garde ses effets, et la défense d'antidater, sanction pénale, n'est pas calculée.
+
+```catala
+déclaration énumération CmfL131_27Effet:
+  -- CmfL131_27EffetsDeLEndossement
+  -- CmfL131_27EffetsDeCessionOrdinaire
+  -- CmfL131_27ComparaisonImpossible
+
+déclaration énumération CmfL131_27Événement:
+  -- CmfL131_27ÉvénementNonSurvenu
+  -- CmfL131_27ÉvénementSurvenu contenu date
+  -- CmfL131_27ÉvénementDateInconnue
+
+déclaration champ d'application EndossementAprèsÉchéanceL131_27:
+  entrée date_d_application contenu date
+  entrée date_de_l_endossement contenu optionnel de date
+  entrée protêt contenu CmfL131_27Événement
+  entrée expiration_du_délai_de_présentation contenu CmfL131_27Événement
+  entrée preuve_contraire_établie contenu booléen
+  résultat date_retenue_pour_l_endossement contenu optionnel de date
+  résultat présomption_appliquée contenu booléen
+  résultat effet_de_l_endossement contenu CmfL131_27Effet
+  interne endossement_daté contenu booléen
+  interne postérieur_à_un_événement_établi contenu booléen
+  interne antérieur_aux_événements_établi contenu booléen
+  interne événement_de_référence contenu booléen
+
+# Article L131-27, première phrase : l'événement est survenu strictement avant la date donnée.
+déclaration l131_27_survenu_avant contenu booléen
+  dépend de événement contenu CmfL131_27Événement, jour_donné contenu date
+  égal à
+    selon événement sous forme
+    -- CmfL131_27ÉvénementSurvenu contenu jour_de_l_événement : jour_de_l_événement < jour_donné
+    -- n'importe quel : faux
+
+# Article L131-27, première phrase : l'événement n'a pas eu lieu, ou est survenu le jour donné ou
+# après ; l'endossement n'est alors pas fait « après » lui.
+déclaration l131_27_écarté contenu booléen
+  dépend de événement contenu CmfL131_27Événement, jour_donné contenu date
+  égal à
+    selon événement sous forme
+    -- CmfL131_27ÉvénementNonSurvenu : vrai
+    -- CmfL131_27ÉvénementSurvenu contenu jour_de_l_événement : jour_de_l_événement >= jour_donné
+    -- CmfL131_27ÉvénementDateInconnue : faux
+
+champ d'application EndossementAprèsÉchéanceL131_27:
+  # LEGIARTI000006644773, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-27 : la date portée par l'endossement, absente pour un endossement sans date.
+  définition date_retenue_pour_l_endossement égal à date_de_l_endossement
+
+  # Article L131-27, deuxième phrase : « l'endossement sans date ».
+  définition endossement_daté égal à
+    selon date_de_l_endossement sous forme
+    -- Présent contenu jour_d_endossement : vrai
+    -- Absent : faux
+
+  # Article L131-27, première phrase : « fait après le protêt ou après l'expiration du délai de
+  # présentation » ; l'un des deux suffit.
+  définition postérieur_à_un_événement_établi égal à
+    selon date_de_l_endossement sous forme
+    -- Présent contenu jour_d_endossement :
+      l131_27_survenu_avant de protêt, jour_d_endossement
+      ou l131_27_survenu_avant de expiration_du_délai_de_présentation, jour_d_endossement
+    -- Absent : faux
+
+  # Article L131-27, première phrase : aucun des deux événements n'a précédé l'endossement.
+  définition antérieur_aux_événements_établi égal à
+    selon date_de_l_endossement sous forme
+    -- Présent contenu jour_d_endossement :
+      l131_27_écarté de protêt, jour_d_endossement
+      et l131_27_écarté de expiration_du_délai_de_présentation, jour_d_endossement
+    -- Absent : faux
+
+  # Article L131-27, deuxième phrase : la présomption n'a d'objet que si le protêt ou l'expiration
+  # est survenu ou peut l'être.
+  définition événement_de_référence égal à
+    non (protêt = CmfL131_27ÉvénementNonSurvenu)
+    ou non (expiration_du_délai_de_présentation = CmfL131_27ÉvénementNonSurvenu)
+
+  # Article L131-27, deuxième phrase : « Sauf preuve contraire, l'endossement sans date est présumé
+  # avoir été fait avant le protêt ou avant l'expiration du délai de présentation. »
+  définition présomption_appliquée sous condition
+    non endossement_daté et événement_de_référence et non preuve_contraire_établie
+  conséquence égal à vrai
+  # Article L131-27, deuxième phrase : endossement daté, aucun événement, ou preuve contraire.
+  définition présomption_appliquée sous condition
+    endossement_daté ou non événement_de_référence ou preuve_contraire_établie
+  conséquence égal à faux
+
+  # Article L131-27, première phrase : l'endossement fait après « ne produit que les effets d'une
+  # cession ordinaire ».
+  définition effet_de_l_endossement sous condition
+    endossement_daté et postérieur_à_un_événement_établi
+  conséquence égal à CmfL131_27EffetsDeCessionOrdinaire
+  # Article L131-27, première phrase : endossement daté qui n'est fait après aucun des deux
+  # événements ; il garde ses effets.
+  définition effet_de_l_endossement sous condition
+    endossement_daté et antérieur_aux_événements_établi
+  conséquence égal à CmfL131_27EffetsDeLEndossement
+  # TODO juridique : la date seule n'ordonne pas deux événements du même jour ; la fiche retient la
+  # lecture stricte de « après », et l'ordre horaire n'est pas représentable par les entrées.
+  # Article L131-27, première phrase : date d'un événement inconnue, sans autre événement qui
+  # établisse la postériorité ; la comparaison est impossible.
+  définition effet_de_l_endossement sous condition
+    endossement_daté et non postérieur_à_un_événement_établi
+    et non antérieur_aux_événements_établi
+  conséquence égal à CmfL131_27ComparaisonImpossible
+
+  # Article L131-27, deuxième phrase : sans protêt ni expiration, rien à présumer ; l'endossement
+  # sans date garde ses effets.
+  définition effet_de_l_endossement sous condition
+    non endossement_daté et non événement_de_référence
+  conséquence égal à CmfL131_27EffetsDeLEndossement
+  # Article L131-27, deuxième phrase : l'endossement sans date est présumé antérieur.
+  étiquette présomption_d_antériorité
+  définition effet_de_l_endossement sous condition
+    non endossement_daté et événement_de_référence
+  conséquence égal à CmfL131_27EffetsDeLEndossement
+  # Article L131-27, deuxième phrase : « Sauf preuve contraire » ; la preuve établie, la première
+  # phrase s'applique.
+  exception présomption_d_antériorité
+  définition effet_de_l_endossement sous condition
+    non endossement_daté et événement_de_référence et preuve_contraire_établie
+  conséquence égal à CmfL131_27EffetsDeCessionOrdinaire
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEndossementAprèsÉchéanceL131_27:
+  daté_sans_événement champ d'application EndossementAprèsÉchéanceL131_27
+  daté_même_jour_que_le_protêt champ d'application EndossementAprèsÉchéanceL131_27
+  daté_avant_l_expiration champ d'application EndossementAprèsÉchéanceL131_27
+  daté_avant_les_deux champ d'application EndossementAprèsÉchéanceL131_27
+  daté_après_le_protêt champ d'application EndossementAprèsÉchéanceL131_27
+  daté_après_l_expiration champ d'application EndossementAprèsÉchéanceL131_27
+  protêt_date_inconnue champ d'application EndossementAprèsÉchéanceL131_27
+  expiration_date_inconnue champ d'application EndossementAprèsÉchéanceL131_27
+  inconnue_et_après champ d'application EndossementAprèsÉchéanceL131_27
+  inconnue_et_écartée champ d'application EndossementAprèsÉchéanceL131_27
+  deux_dates_inconnues champ d'application EndossementAprèsÉchéanceL131_27
+  sans_date_sans_événement champ d'application EndossementAprèsÉchéanceL131_27
+  sans_date_présumé champ d'application EndossementAprèsÉchéanceL131_27
+  sans_date_preuve_contraire champ d'application EndossementAprèsÉchéanceL131_27
+
+champ d'application TestEndossementAprèsÉchéanceL131_27:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; endossement daté du
+  # 2026-03-10, aucun événement : effets de l'endossement.
+  définition daté_sans_événement.date_d_application égal à |2005-12-31|
+  définition daté_sans_événement.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition daté_sans_événement.protêt égal à CmfL131_27ÉvénementNonSurvenu
+  définition daté_sans_événement.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition daté_sans_événement.preuve_contraire_établie égal à faux
+  assertion daté_sans_événement.date_retenue_pour_l_endossement = Présent contenu |2026-03-10|
+  assertion non daté_sans_événement.présomption_appliquée
+  assertion daté_sans_événement.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+
+  # Cas d'essai synthétique : protêt le même jour que l'endossement (égal, « après » strict) :
+  # effets de l'endossement.
+  définition daté_même_jour_que_le_protêt.date_d_application égal à |2005-12-31|
+  définition daté_même_jour_que_le_protêt.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition daté_même_jour_que_le_protêt.protêt égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-10|
+  définition daté_même_jour_que_le_protêt.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition daté_même_jour_que_le_protêt.preuve_contraire_établie égal à faux
+  assertion non daté_même_jour_que_le_protêt.présomption_appliquée
+  assertion daté_même_jour_que_le_protêt.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+
+  # Cas d'essai synthétique : expiration le lendemain de l'endossement : effets de l'endossement.
+  définition daté_avant_l_expiration.date_d_application égal à |2005-12-31|
+  définition daté_avant_l_expiration.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition daté_avant_l_expiration.protêt égal à CmfL131_27ÉvénementNonSurvenu
+  définition daté_avant_l_expiration.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-11|
+  définition daté_avant_l_expiration.preuve_contraire_établie égal à vrai
+  assertion non daté_avant_l_expiration.présomption_appliquée
+  assertion daté_avant_l_expiration.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+
+  # Cas d'essai synthétique : protêt et expiration postérieurs : effets de l'endossement.
+  définition daté_avant_les_deux.date_d_application égal à |2005-12-31|
+  définition daté_avant_les_deux.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition daté_avant_les_deux.protêt égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-12|
+  définition daté_avant_les_deux.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-11|
+  définition daté_avant_les_deux.preuve_contraire_établie égal à faux
+  assertion daté_avant_les_deux.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+
+  # Cas d'essai synthétique : protêt la veille de l'endossement, expiration inconnue : cession
+  # ordinaire.
+  définition daté_après_le_protêt.date_d_application égal à |2005-12-31|
+  définition daté_après_le_protêt.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition daté_après_le_protêt.protêt égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-09|
+  définition daté_après_le_protêt.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementDateInconnue
+  définition daté_après_le_protêt.preuve_contraire_établie égal à faux
+  assertion non daté_après_le_protêt.présomption_appliquée
+  assertion daté_après_le_protêt.effet_de_l_endossement = CmfL131_27EffetsDeCessionOrdinaire
+
+  # Cas d'essai synthétique : expiration la veille, protêt postérieur : cession ordinaire.
+  définition daté_après_l_expiration.date_d_application égal à |2005-12-31|
+  définition daté_après_l_expiration.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition daté_après_l_expiration.protêt égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-20|
+  définition daté_après_l_expiration.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-09|
+  définition daté_après_l_expiration.preuve_contraire_établie égal à faux
+  assertion daté_après_l_expiration.effet_de_l_endossement = CmfL131_27EffetsDeCessionOrdinaire
+
+  # Cas d'essai synthétique : protêt de date inconnue, pas d'expiration : comparaison impossible.
+  définition protêt_date_inconnue.date_d_application égal à |2005-12-31|
+  définition protêt_date_inconnue.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition protêt_date_inconnue.protêt égal à CmfL131_27ÉvénementDateInconnue
+  définition protêt_date_inconnue.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition protêt_date_inconnue.preuve_contraire_établie égal à faux
+  assertion non protêt_date_inconnue.présomption_appliquée
+  assertion protêt_date_inconnue.effet_de_l_endossement = CmfL131_27ComparaisonImpossible
+
+  # Cas d'essai synthétique : pas de protêt, expiration de date inconnue : comparaison impossible.
+  définition expiration_date_inconnue.date_d_application égal à |2005-12-31|
+  définition expiration_date_inconnue.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition expiration_date_inconnue.protêt égal à CmfL131_27ÉvénementNonSurvenu
+  définition expiration_date_inconnue.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementDateInconnue
+  définition expiration_date_inconnue.preuve_contraire_établie égal à faux
+  assertion expiration_date_inconnue.effet_de_l_endossement = CmfL131_27ComparaisonImpossible
+
+  # Cas d'essai synthétique : protêt de date inconnue, expiration postérieure : comparaison impossible.
+  définition inconnue_et_après.date_d_application égal à |2005-12-31|
+  définition inconnue_et_après.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition inconnue_et_après.protêt égal à CmfL131_27ÉvénementDateInconnue
+  définition inconnue_et_après.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-10|
+  définition inconnue_et_après.preuve_contraire_établie égal à faux
+  assertion inconnue_et_après.effet_de_l_endossement = CmfL131_27ComparaisonImpossible
+
+  # Cas d'essai synthétique : protêt postérieur, expiration de date inconnue : comparaison impossible.
+  définition inconnue_et_écartée.date_d_application égal à |2005-12-31|
+  définition inconnue_et_écartée.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition inconnue_et_écartée.protêt égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-11|
+  définition inconnue_et_écartée.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementDateInconnue
+  définition inconnue_et_écartée.preuve_contraire_établie égal à faux
+  assertion inconnue_et_écartée.effet_de_l_endossement = CmfL131_27ComparaisonImpossible
+
+  # Cas d'essai synthétique : les deux dates inconnues : comparaison impossible.
+  définition deux_dates_inconnues.date_d_application égal à |2005-12-31|
+  définition deux_dates_inconnues.date_de_l_endossement égal à Présent contenu |2026-03-10|
+  définition deux_dates_inconnues.protêt égal à CmfL131_27ÉvénementDateInconnue
+  définition deux_dates_inconnues.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementDateInconnue
+  définition deux_dates_inconnues.preuve_contraire_établie égal à faux
+  assertion deux_dates_inconnues.effet_de_l_endossement = CmfL131_27ComparaisonImpossible
+
+  # Cas d'essai synthétique : endossement sans date, aucun événement, preuve établie : rien à
+  # présumer, effets de l'endossement.
+  définition sans_date_sans_événement.date_d_application égal à |2005-12-31|
+  définition sans_date_sans_événement.date_de_l_endossement égal à Absent
+  définition sans_date_sans_événement.protêt égal à CmfL131_27ÉvénementNonSurvenu
+  définition sans_date_sans_événement.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition sans_date_sans_événement.preuve_contraire_établie égal à vrai
+  assertion sans_date_sans_événement.date_retenue_pour_l_endossement = Absent
+  assertion non sans_date_sans_événement.présomption_appliquée
+  assertion sans_date_sans_événement.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+
+  # Cas d'essai synthétique : endossement sans date, protêt survenu, sans preuve contraire :
+  # présomption appliquée, effets de l'endossement.
+  définition sans_date_présumé.date_d_application égal à |2005-12-31|
+  définition sans_date_présumé.date_de_l_endossement égal à Absent
+  définition sans_date_présumé.protêt égal à CmfL131_27ÉvénementSurvenu contenu |2026-03-10|
+  définition sans_date_présumé.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementNonSurvenu
+  définition sans_date_présumé.preuve_contraire_établie égal à faux
+  assertion sans_date_présumé.date_retenue_pour_l_endossement = Absent
+  assertion sans_date_présumé.présomption_appliquée
+  assertion sans_date_présumé.effet_de_l_endossement = CmfL131_27EffetsDeLEndossement
+
+  # Cas d'essai synthétique : endossement sans date, expiration de date inconnue, preuve contraire
+  # établie : cession ordinaire.
+  définition sans_date_preuve_contraire.date_d_application égal à |2005-12-31|
+  définition sans_date_preuve_contraire.date_de_l_endossement égal à Absent
+  définition sans_date_preuve_contraire.protêt égal à CmfL131_27ÉvénementNonSurvenu
+  définition sans_date_preuve_contraire.expiration_du_délai_de_présentation égal à CmfL131_27ÉvénementDateInconnue
+  définition sans_date_preuve_contraire.preuve_contraire_établie égal à vrai
+  assertion non sans_date_preuve_contraire.présomption_appliquée
+  assertion sans_date_preuve_contraire.effet_de_l_endossement = CmfL131_27EffetsDeCessionOrdinaire
+```

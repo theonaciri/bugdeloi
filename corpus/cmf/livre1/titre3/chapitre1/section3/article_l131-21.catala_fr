@@ -1,0 +1,314 @@
+#### Article L131-21|LEGIARTI000006644674
+
+L'endosseur est, sauf clause contraire, garant du paiement. Il peut interdire un nouvel endossement ; dans ce cas, il n'est pas tenu à la garantie envers les personnes auxquelles le chèque est ultérieurement endossé.
+
+Interface `ChequeGarantieDeLEndosseurL131_21@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique l'existence d'une clause contraire, l'interdiction d'un nouvel endossement et sa date, l'origine de la détention du porteur actuel et la date de l'endossement qui la lui a donnée, ainsi que l'ordre des deux actes quand leurs dates ne le disent pas. La sortie dit si l'endosseur est garant du paiement et s'il l'est envers le porteur actuel : l'interdiction ne l'en libère qu'envers ceux à qui le chèque est « ultérieurement » endossé ; des dates différentes tranchent, sinon l'ordre reçu, et à défaut la sortie reste indéterminée.
+
+```catala
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Clause:
+  -- ClauseContrairePrésente
+  -- AucuneClauseContraire
+  -- ClauseContraireIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Interdiction:
+  -- InterdictionFormulée
+  -- AucuneInterdiction
+  -- InterdictionIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Origine:
+  -- DétentionParEndossement
+  -- DétentionSansEndossement
+  -- OrigineIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21OrdreDesActes:
+  -- EndossementAvantLInterdiction
+  -- EndossementAprèsLInterdiction
+  -- OrdreIndéterminé
+  -- OrdreSansObjet
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21Garantie:
+  -- GarantieDue
+  -- GarantieÉcartéeParClause
+  -- GarantieIndéterminée
+
+déclaration énumération ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur:
+  -- GarantieEnversPorteurDue
+  -- GarantieEnversPorteurÉcartée
+  -- GarantieEnversPorteurSansObjet
+  -- GarantieEnversPorteurIndéterminée
+
+déclaration champ d'application ChequeGarantieDeLEndosseurL131_21:
+  entrée date_d_application contenu date
+  entrée clause_contraire_de_non_garantie contenu ChequeGarantieDeLEndosseurL131_21Clause
+  entrée interdiction_de_nouvel_endossement contenu ChequeGarantieDeLEndosseurL131_21Interdiction
+  entrée date_de_l_interdiction contenu optionnel de date
+  entrée origine_de_la_détention contenu ChequeGarantieDeLEndosseurL131_21Origine
+  entrée date_de_l_endossement_au_porteur contenu optionnel de date
+  entrée ordre_des_actes contenu ChequeGarantieDeLEndosseurL131_21OrdreDesActes
+  résultat garantie_du_paiement_par_l_endosseur contenu ChequeGarantieDeLEndosseurL131_21Garantie
+  résultat garantie_envers_le_porteur_actuel contenu ChequeGarantieDeLEndosseurL131_21GarantieEnversLePorteur
+  interne interdiction_formulée contenu booléen
+  interne endossement_ultérieur contenu booléen
+  interne endossement_antérieur contenu booléen
+
+champ d'application ChequeGarantieDeLEndosseurL131_21:
+  # LEGIARTI000006644674, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-21, première phrase : « L'endosseur est […] garant du paiement. »
+  étiquette garantie_légale
+  définition garantie_du_paiement_par_l_endosseur égal à GarantieDue
+  # Article L131-21, première phrase : « sauf clause contraire ».
+  exception garantie_légale
+  définition garantie_du_paiement_par_l_endosseur sous condition
+    clause_contraire_de_non_garantie = ClauseContrairePrésente
+  conséquence égal à GarantieÉcartéeParClause
+  # Clause inconnue : l'exception ne peut être ni retenue ni écartée.
+  exception garantie_légale
+  définition garantie_du_paiement_par_l_endosseur sous condition
+    clause_contraire_de_non_garantie = ClauseContraireIndéterminée
+  conséquence égal à GarantieIndéterminée
+
+  # Article L131-21, seconde phrase : « Il peut interdire un nouvel endossement ».
+  définition interdiction_formulée égal à
+    interdiction_de_nouvel_endossement = InterdictionFormulée
+
+  # Article L131-21, seconde phrase : « ultérieurement endossé ». Des dates différentes tranchent ;
+  # des dates égales ou une date inconnue laissent l'ordre reçu trancher.
+  définition endossement_ultérieur égal à
+    selon date_de_l_interdiction sous forme
+    -- Présent contenu jour_d_interdiction :
+      (selon date_de_l_endossement_au_porteur sous forme
+       -- Présent contenu jour_d_endossement :
+         jour_d_endossement > jour_d_interdiction
+         ou (jour_d_endossement = jour_d_interdiction
+             et ordre_des_actes = EndossementAprèsLInterdiction)
+       -- Absent : ordre_des_actes = EndossementAprèsLInterdiction)
+    -- Absent : ordre_des_actes = EndossementAprèsLInterdiction
+  # Article L131-21, seconde phrase : endossement qui n'est pas ultérieur à l'interdiction.
+  définition endossement_antérieur égal à
+    selon date_de_l_interdiction sous forme
+    -- Présent contenu jour_d_interdiction :
+      (selon date_de_l_endossement_au_porteur sous forme
+       -- Présent contenu jour_d_endossement :
+         jour_d_endossement < jour_d_interdiction
+         ou (jour_d_endossement = jour_d_interdiction
+             et ordre_des_actes = EndossementAvantLInterdiction)
+       -- Absent : ordre_des_actes = EndossementAvantLInterdiction)
+    -- Absent : ordre_des_actes = EndossementAvantLInterdiction
+
+  # Article L131-21, première phrase : sans clause contraire, l'endosseur est garant.
+  étiquette garantie_envers_le_porteur
+  définition garantie_envers_le_porteur_actuel sous condition
+    clause_contraire_de_non_garantie = AucuneClauseContraire
+  conséquence égal à GarantieEnversPorteurDue
+
+  # Article L131-21, seconde phrase : « dans ce cas, il n'est pas tenu à la garantie envers les
+  # personnes auxquelles le chèque est ultérieurement endossé ».
+  exception garantie_envers_le_porteur
+  définition garantie_envers_le_porteur_actuel sous condition
+    clause_contraire_de_non_garantie = AucuneClauseContraire
+    et interdiction_formulée
+    et origine_de_la_détention = DétentionParEndossement
+    et endossement_ultérieur
+  conséquence égal à GarantieEnversPorteurÉcartée
+
+  # Article L131-21, seconde phrase : interdiction inconnue, origine de la détention inconnue, ou
+  # ordre des actes inconnu ; l'exception ne peut être ni retenue ni écartée.
+  exception garantie_envers_le_porteur
+  définition garantie_envers_le_porteur_actuel sous condition
+    clause_contraire_de_non_garantie = AucuneClauseContraire
+    et (interdiction_de_nouvel_endossement = InterdictionIndéterminée
+        ou (interdiction_formulée
+            et (origine_de_la_détention = OrigineIndéterminée
+                ou (origine_de_la_détention = DétentionParEndossement
+                    et non endossement_ultérieur et non endossement_antérieur))))
+  conséquence égal à GarantieEnversPorteurIndéterminée
+
+  # Article L131-21, première phrase : la clause contraire écarte la garantie, la question envers le
+  # porteur est sans objet.
+  définition garantie_envers_le_porteur_actuel sous condition
+    clause_contraire_de_non_garantie = ClauseContrairePrésente
+  conséquence égal à GarantieEnversPorteurSansObjet
+  # Clause inconnue : la garantie envers le porteur ne peut être déterminée.
+  définition garantie_envers_le_porteur_actuel sous condition
+    clause_contraire_de_non_garantie = ClauseContraireIndéterminée
+  conséquence égal à GarantieEnversPorteurIndéterminée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChequeGarantieDeLEndosseurL131_21:
+  sans_interdiction champ d'application ChequeGarantieDeLEndosseurL131_21
+  clause_contraire champ d'application ChequeGarantieDeLEndosseurL131_21
+  clause_inconnue champ d'application ChequeGarantieDeLEndosseurL131_21
+  interdiction_inconnue champ d'application ChequeGarantieDeLEndosseurL131_21
+  détention_sans_endossement champ d'application ChequeGarantieDeLEndosseurL131_21
+  origine_inconnue champ d'application ChequeGarantieDeLEndosseurL131_21
+  endossement_antérieur champ d'application ChequeGarantieDeLEndosseurL131_21
+  endossement_postérieur champ d'application ChequeGarantieDeLEndosseurL131_21
+  postérieur_d_un_jour champ d'application ChequeGarantieDeLEndosseurL131_21
+  même_jour_après champ d'application ChequeGarantieDeLEndosseurL131_21
+  même_jour_avant champ d'application ChequeGarantieDeLEndosseurL131_21
+  même_jour_ordre_inconnu champ d'application ChequeGarantieDeLEndosseurL131_21
+  date_inconnue_ordre_après champ d'application ChequeGarantieDeLEndosseurL131_21
+  date_inconnue_ordre_inconnu champ d'application ChequeGarantieDeLEndosseurL131_21
+
+champ d'application TestChequeGarantieDeLEndosseurL131_21:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni clause ni
+  # interdiction : garantie due, y compris envers le porteur.
+  définition sans_interdiction.date_d_application égal à |2005-12-31|
+  définition sans_interdiction.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition sans_interdiction.interdiction_de_nouvel_endossement égal à AucuneInterdiction
+  définition sans_interdiction.date_de_l_interdiction égal à Absent
+  définition sans_interdiction.origine_de_la_détention égal à DétentionParEndossement
+  définition sans_interdiction.date_de_l_endossement_au_porteur égal à Présent contenu |2026-03-10|
+  définition sans_interdiction.ordre_des_actes égal à OrdreSansObjet
+  assertion sans_interdiction.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion sans_interdiction.garantie_envers_le_porteur_actuel = GarantieEnversPorteurDue
+
+  # Cas d'essai synthétique : clause contraire : garantie écartée, sans objet envers le porteur.
+  définition clause_contraire.date_d_application égal à |2005-12-31|
+  définition clause_contraire.clause_contraire_de_non_garantie égal à ClauseContrairePrésente
+  définition clause_contraire.interdiction_de_nouvel_endossement égal à AucuneInterdiction
+  définition clause_contraire.date_de_l_interdiction égal à Absent
+  définition clause_contraire.origine_de_la_détention égal à DétentionParEndossement
+  définition clause_contraire.date_de_l_endossement_au_porteur égal à Présent contenu |2026-03-10|
+  définition clause_contraire.ordre_des_actes égal à OrdreSansObjet
+  assertion clause_contraire.garantie_du_paiement_par_l_endosseur = GarantieÉcartéeParClause
+  assertion clause_contraire.garantie_envers_le_porteur_actuel = GarantieEnversPorteurSansObjet
+
+  # Cas d'essai synthétique : clause inconnue : indéterminées.
+  définition clause_inconnue.date_d_application égal à |2005-12-31|
+  définition clause_inconnue.clause_contraire_de_non_garantie égal à ClauseContraireIndéterminée
+  définition clause_inconnue.interdiction_de_nouvel_endossement égal à AucuneInterdiction
+  définition clause_inconnue.date_de_l_interdiction égal à Absent
+  définition clause_inconnue.origine_de_la_détention égal à DétentionParEndossement
+  définition clause_inconnue.date_de_l_endossement_au_porteur égal à Présent contenu |2026-03-10|
+  définition clause_inconnue.ordre_des_actes égal à OrdreSansObjet
+  assertion clause_inconnue.garantie_du_paiement_par_l_endosseur = GarantieIndéterminée
+  assertion clause_inconnue.garantie_envers_le_porteur_actuel = GarantieEnversPorteurIndéterminée
+
+  # Cas d'essai synthétique : interdiction inconnue : garantie due, indéterminée envers le porteur.
+  définition interdiction_inconnue.date_d_application égal à |2005-12-31|
+  définition interdiction_inconnue.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition interdiction_inconnue.interdiction_de_nouvel_endossement égal à InterdictionIndéterminée
+  définition interdiction_inconnue.date_de_l_interdiction égal à Absent
+  définition interdiction_inconnue.origine_de_la_détention égal à DétentionParEndossement
+  définition interdiction_inconnue.date_de_l_endossement_au_porteur égal à Présent contenu |2026-03-10|
+  définition interdiction_inconnue.ordre_des_actes égal à OrdreIndéterminé
+  assertion interdiction_inconnue.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion interdiction_inconnue.garantie_envers_le_porteur_actuel = GarantieEnversPorteurIndéterminée
+
+  # Cas d'essai synthétique : interdiction, porteur bénéficiaire initial : garantie due.
+  définition détention_sans_endossement.date_d_application égal à |2005-12-31|
+  définition détention_sans_endossement.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition détention_sans_endossement.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition détention_sans_endossement.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition détention_sans_endossement.origine_de_la_détention égal à DétentionSansEndossement
+  définition détention_sans_endossement.date_de_l_endossement_au_porteur égal à Absent
+  définition détention_sans_endossement.ordre_des_actes égal à OrdreSansObjet
+  assertion détention_sans_endossement.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion détention_sans_endossement.garantie_envers_le_porteur_actuel = GarantieEnversPorteurDue
+
+  # Cas d'essai synthétique : interdiction, origine de la détention inconnue : indéterminée.
+  définition origine_inconnue.date_d_application égal à |2005-12-31|
+  définition origine_inconnue.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition origine_inconnue.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition origine_inconnue.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition origine_inconnue.origine_de_la_détention égal à OrigineIndéterminée
+  définition origine_inconnue.date_de_l_endossement_au_porteur égal à Absent
+  définition origine_inconnue.ordre_des_actes égal à OrdreIndéterminé
+  assertion origine_inconnue.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion origine_inconnue.garantie_envers_le_porteur_actuel = GarantieEnversPorteurIndéterminée
+
+  # Cas daté de la fiche : endossement le 2026-01-10, interdiction le 2026-02-10 : garantie due.
+  définition endossement_antérieur.date_d_application égal à |2005-12-31|
+  définition endossement_antérieur.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition endossement_antérieur.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition endossement_antérieur.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition endossement_antérieur.origine_de_la_détention égal à DétentionParEndossement
+  définition endossement_antérieur.date_de_l_endossement_au_porteur égal à Présent contenu |2026-01-10|
+  définition endossement_antérieur.ordre_des_actes égal à EndossementAprèsLInterdiction
+  assertion endossement_antérieur.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion endossement_antérieur.garantie_envers_le_porteur_actuel = GarantieEnversPorteurDue
+
+  # Cas daté de la fiche : endossement le 2026-03-10, interdiction le 2026-02-10 : écartée.
+  définition endossement_postérieur.date_d_application égal à |2005-12-31|
+  définition endossement_postérieur.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition endossement_postérieur.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition endossement_postérieur.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition endossement_postérieur.origine_de_la_détention égal à DétentionParEndossement
+  définition endossement_postérieur.date_de_l_endossement_au_porteur égal à Présent contenu |2026-03-10|
+  définition endossement_postérieur.ordre_des_actes égal à EndossementAvantLInterdiction
+  assertion endossement_postérieur.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion endossement_postérieur.garantie_envers_le_porteur_actuel = GarantieEnversPorteurÉcartée
+
+  # Cas daté de la fiche : endossement le 2026-02-11, interdiction le 2026-02-10 : écartée.
+  définition postérieur_d_un_jour.date_d_application égal à |2005-12-31|
+  définition postérieur_d_un_jour.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition postérieur_d_un_jour.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition postérieur_d_un_jour.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition postérieur_d_un_jour.origine_de_la_détention égal à DétentionParEndossement
+  définition postérieur_d_un_jour.date_de_l_endossement_au_porteur égal à Présent contenu |2026-02-11|
+  définition postérieur_d_un_jour.ordre_des_actes égal à OrdreIndéterminé
+  assertion postérieur_d_un_jour.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion postérieur_d_un_jour.garantie_envers_le_porteur_actuel = GarantieEnversPorteurÉcartée
+
+  # Cas daté de la fiche : même jour, endossement après l'interdiction : écartée.
+  définition même_jour_après.date_d_application égal à |2005-12-31|
+  définition même_jour_après.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition même_jour_après.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition même_jour_après.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition même_jour_après.origine_de_la_détention égal à DétentionParEndossement
+  définition même_jour_après.date_de_l_endossement_au_porteur égal à Présent contenu |2026-02-10|
+  définition même_jour_après.ordre_des_actes égal à EndossementAprèsLInterdiction
+  assertion même_jour_après.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion même_jour_après.garantie_envers_le_porteur_actuel = GarantieEnversPorteurÉcartée
+
+  # Cas daté de la fiche : même jour, endossement avant l'interdiction : due.
+  définition même_jour_avant.date_d_application égal à |2005-12-31|
+  définition même_jour_avant.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition même_jour_avant.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition même_jour_avant.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition même_jour_avant.origine_de_la_détention égal à DétentionParEndossement
+  définition même_jour_avant.date_de_l_endossement_au_porteur égal à Présent contenu |2026-02-10|
+  définition même_jour_avant.ordre_des_actes égal à EndossementAvantLInterdiction
+  assertion même_jour_avant.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion même_jour_avant.garantie_envers_le_porteur_actuel = GarantieEnversPorteurDue
+
+  # Cas daté de la fiche : même jour, ordre inconnu : indéterminée.
+  définition même_jour_ordre_inconnu.date_d_application égal à |2005-12-31|
+  définition même_jour_ordre_inconnu.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition même_jour_ordre_inconnu.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition même_jour_ordre_inconnu.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition même_jour_ordre_inconnu.origine_de_la_détention égal à DétentionParEndossement
+  définition même_jour_ordre_inconnu.date_de_l_endossement_au_porteur égal à Présent contenu |2026-02-10|
+  définition même_jour_ordre_inconnu.ordre_des_actes égal à OrdreIndéterminé
+  assertion même_jour_ordre_inconnu.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion même_jour_ordre_inconnu.garantie_envers_le_porteur_actuel = GarantieEnversPorteurIndéterminée
+
+  # Cas d'essai synthétique : date de l'interdiction inconnue, ordre « après » : écartée.
+  définition date_inconnue_ordre_après.date_d_application égal à |2005-12-31|
+  définition date_inconnue_ordre_après.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition date_inconnue_ordre_après.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition date_inconnue_ordre_après.date_de_l_interdiction égal à Absent
+  définition date_inconnue_ordre_après.origine_de_la_détention égal à DétentionParEndossement
+  définition date_inconnue_ordre_après.date_de_l_endossement_au_porteur égal à Présent contenu |2026-02-10|
+  définition date_inconnue_ordre_après.ordre_des_actes égal à EndossementAprèsLInterdiction
+  assertion date_inconnue_ordre_après.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion date_inconnue_ordre_après.garantie_envers_le_porteur_actuel = GarantieEnversPorteurÉcartée
+
+  # Cas d'essai synthétique : date de l'endossement inconnue, ordre inconnu : indéterminée.
+  définition date_inconnue_ordre_inconnu.date_d_application égal à |2005-12-31|
+  définition date_inconnue_ordre_inconnu.clause_contraire_de_non_garantie égal à AucuneClauseContraire
+  définition date_inconnue_ordre_inconnu.interdiction_de_nouvel_endossement égal à InterdictionFormulée
+  définition date_inconnue_ordre_inconnu.date_de_l_interdiction égal à Présent contenu |2026-02-10|
+  définition date_inconnue_ordre_inconnu.origine_de_la_détention égal à DétentionParEndossement
+  définition date_inconnue_ordre_inconnu.date_de_l_endossement_au_porteur égal à Absent
+  définition date_inconnue_ordre_inconnu.ordre_des_actes égal à OrdreIndéterminé
+  assertion date_inconnue_ordre_inconnu.garantie_du_paiement_par_l_endosseur = GarantieDue
+  assertion date_inconnue_ordre_inconnu.garantie_envers_le_porteur_actuel = GarantieEnversPorteurIndéterminée
+```
