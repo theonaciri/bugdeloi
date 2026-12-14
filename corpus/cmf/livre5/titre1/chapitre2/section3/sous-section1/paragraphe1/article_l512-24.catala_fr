@@ -4,6 +4,8 @@ Dans le cas où la caisse est à capital variable, le capital ne peut être réd
 
 Interface `RéductionDuCapitalVariableCaisseCréditAgricole@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique si la caisse est à capital variable et fournit le capital avant la reprise des apports, les apports repris aux sociétaires sortants et le capital de fondation. `capital_après_réduction` est le capital une fois les apports repris ; `réduction` est interdite quand ce capital passe au-dessous du capital de fondation (l'égalité reste permise), autorisée sinon, et non applicable pour une caisse qui n'est pas à capital variable.
+
 ```catala
 déclaration énumération RéductionDuCapitalIssue:
   -- RéductionAutorisée
@@ -19,30 +21,71 @@ déclaration champ d'application RéductionDuCapitalVariableCaisseCréditAgricol
   résultat capital_après_réduction contenu argent
   résultat réduction contenu RéductionDuCapitalIssue
 
-# LEGIARTI000006655099
 champ d'application RéductionDuCapitalVariableCaisseCréditAgricole:
+  # LEGIARTI000006655099, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
+  # Article L512-24 : réduction du capital par la reprise des apports des sociétaires sortants.
   définition capital_après_réduction égal à
     capital_avant_réduction - apports_des_sociétaires_sortants
 
-  définition réduction égal à
-    si non capital_variable alors RéductionNonApplicable
-    sinon si capital_après_réduction < capital_de_fondation alors RéductionInterdite
-    sinon RéductionAutorisée
+  # Article L512-24 : « Dans le cas où la caisse est à capital variable » ; hors de ce cas, non applicable.
+  définition réduction sous condition non capital_variable
+  conséquence égal à RéductionNonApplicable
+  # Article L512-24 : le capital ne peut être réduit au-dessous du capital de fondation.
+  définition réduction sous condition
+    capital_variable et capital_après_réduction < capital_de_fondation
+  conséquence égal à RéductionInterdite
+  # Article L512-24 : « au-dessous » exclut l'égalité ; un capital au moins égal au capital de fondation
+  # est permis.
+  définition réduction sous condition
+    capital_variable et capital_après_réduction >= capital_de_fondation
+  conséquence égal à RéductionAutorisée
 ```
 
 ```catala
-# LEGIARTI000006655099
 #[test]
-champ d'application TestRéductionAutoriseeEgalite:
-  définition date_d_application égal à |2020-01-01|
-  définition capital_variable égal à vrai
-  définition capital_avant_réduction égal à 100 €
-  définition apports_des_sociétaires_sortants égal à 20 €
-  définition capital_de_fondation égal à 80 €
-  assertion capital_après_réduction = 80 €
-  assertion réduction = RéductionAutorisée
-```
+déclaration champ d'application TestRéductionDuCapitalVariableCaisseCréditAgricole:
+  ramené_au_capital_de_fondation champ d'application RéductionDuCapitalVariableCaisseCréditAgricole
+  un_centime_au_dessous champ d'application RéductionDuCapitalVariableCaisseCréditAgricole
+  un_centime_au_dessus champ d'application RéductionDuCapitalVariableCaisseCréditAgricole
+  capital_fixe champ d'application RéductionDuCapitalVariableCaisseCréditAgricole
 
-Remarque : je n'ai pas pu compiler ce fichier (aucun outil lancé, comme demandé). La syntaxe du bloc de test (appel du champ d'application depuis le test) est à vérifier avec `catala` 1.3.2 avant intégration.
+champ d'application TestRéductionDuCapitalVariableCaisseCréditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 000 € − 20 000 € =
+  # 80 000 €, égal au capital de fondation : autorisée.
+  définition ramené_au_capital_de_fondation.date_d_application égal à |2001-01-01|
+  définition ramené_au_capital_de_fondation.capital_variable égal à vrai
+  définition ramené_au_capital_de_fondation.capital_avant_réduction égal à 100 000 €
+  définition ramené_au_capital_de_fondation.apports_des_sociétaires_sortants égal à 20 000 €
+  définition ramené_au_capital_de_fondation.capital_de_fondation égal à 80 000 €
+  assertion ramené_au_capital_de_fondation.capital_après_réduction = 80 000 €
+  assertion ramené_au_capital_de_fondation.réduction = RéductionAutorisée
+
+  # Cas d'essai synthétique : 20 000,01 € repris, 79 999,99 € : interdite.
+  définition un_centime_au_dessous.date_d_application égal à |2001-01-01|
+  définition un_centime_au_dessous.capital_variable égal à vrai
+  définition un_centime_au_dessous.capital_avant_réduction égal à 100 000 €
+  définition un_centime_au_dessous.apports_des_sociétaires_sortants égal à 20 000,01 €
+  définition un_centime_au_dessous.capital_de_fondation égal à 80 000 €
+  assertion un_centime_au_dessous.capital_après_réduction = 79 999,99 €
+  assertion un_centime_au_dessous.réduction = RéductionInterdite
+
+  # Cas d'essai synthétique : 19 999,99 € repris, 80 000,01 € : autorisée.
+  définition un_centime_au_dessus.date_d_application égal à |2001-01-01|
+  définition un_centime_au_dessus.capital_variable égal à vrai
+  définition un_centime_au_dessus.capital_avant_réduction égal à 100 000 €
+  définition un_centime_au_dessus.apports_des_sociétaires_sortants égal à 19 999,99 €
+  définition un_centime_au_dessus.capital_de_fondation égal à 80 000 €
+  assertion un_centime_au_dessus.capital_après_réduction = 80 000,01 €
+  assertion un_centime_au_dessus.réduction = RéductionAutorisée
+
+  # Cas d'essai synthétique : caisse à capital fixe, même reprise excessive : non applicable.
+  définition capital_fixe.date_d_application égal à |2001-01-01|
+  définition capital_fixe.capital_variable égal à faux
+  définition capital_fixe.capital_avant_réduction égal à 100 000 €
+  définition capital_fixe.apports_des_sociétaires_sortants égal à 50 000 €
+  définition capital_fixe.capital_de_fondation égal à 80 000 €
+  assertion capital_fixe.capital_après_réduction = 50 000 €
+  assertion capital_fixe.réduction = RéductionNonApplicable
+```

@@ -4,6 +4,8 @@ Les sociétaires des caisses de crédit agricole mutuel ne peuvent, en principe,
 
 Interface `ResponsabiliteSocietaireCaisseCreditAgricole@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant fournit la date de sortie du sociétaire (`Absent` si elle est inconnue), indique si les opérations en cours au moment du retrait sont liquidées et si le sociétaire est une personne morale de droit public, et donne le montant des parts souscrites. `liberation_possible` suit la liquidation des opérations en cours ; `etat_de_la_responsabilite` est éteinte à partir du jour où cinq ans sont écoulés depuis la sortie, maintenue avant, et à qualifier sans date de sortie ; le plafond aux parts souscrites ne vaut que pour une personne morale de droit public (`montant_du_plafond` est alors `parts_souscrites`, `Absent` sinon). Les exceptions que réserve « en principe » ne sont pas définies par le texte et ne sont pas traduites.
+
 ```catala
 déclaration énumération ResponsabiliteSocietaireEtat:
   -- ResponsabiliteMaintenue
@@ -24,54 +26,163 @@ déclaration champ d'application ResponsabiliteSocietaireCaisseCreditAgricole:
   résultat etat_de_la_responsabilite contenu ResponsabiliteSocietaireEtat
   résultat plafond_de_la_responsabilite contenu ResponsabiliteSocietairePlafond
   résultat montant_du_plafond contenu optionnel de argent
-```
-
-```catala
-# LEGIARTI000006655120
-définition date_debut_version égal à |2001-01-01|
-
-# LEGIARTI000006655120
-définition duree_responsabilite égal à 5 an
 
 champ d'application ResponsabiliteSocietaireCaisseCreditAgricole:
-  # LEGIARTI000006655120, début de validité de la version.
+  # LEGIARTI000006655120, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
-  définition liberation_possible égal à
-    operations_en_cours_liquidees
 
-  définition etat_de_la_responsabilite égal à
-    filtrer date_de_sortie avec pattern
-    | Absent ⊢ AQualifierDateDeSortieInconnue
-    | Présent d ⊢
-      si date_d_application >= d + duree_responsabilite
+  # TODO juridique : « en principe » réserve des exceptions que le texte ne définit pas ; aucune n'est
+  # traduite.
+  # Article L512-26, première phrase : libération des engagements seulement après liquidation des
+  # opérations en cours au moment du retrait.
+  définition liberation_possible égal à operations_en_cours_liquidees
+
+  # Article L512-26, deuxième phrase : date de sortie inconnue, état à qualifier.
+  définition etat_de_la_responsabilite sous condition date_de_sortie = Absent
+  conséquence égal à AQualifierDateDeSortieInconnue
+  # TODO juridique : le texte ne dit pas quand cesse la responsabilité d'un sociétaire sorti un 29 février ;
+  # l'ajout de cinq ans retient le 28 février (arrondi inférieur).
+  # Article L512-26, deuxième phrase : « Dans tous les cas, leur responsabilité cesse cinq ans après la
+  # date de leur sortie ».
+  définition etat_de_la_responsabilite sous condition date_de_sortie != Absent
+  conséquence égal à
+    selon date_de_sortie sous forme
+    -- Présent contenu sortie :
+      # Article L512-26, deuxième phrase : cinq ans après la sortie.
+      si date_d_application >= Date.ajout_arrondi_inférieur de sortie, 5 an
       alors ResponsabiliteEteinte
       sinon ResponsabiliteMaintenue
+    -- Absent : AQualifierDateDeSortieInconnue
 
-  définition plafond_de_la_responsabilite égal à
-    si personne_morale_de_droit_public
-    alors PlafonneeAuxPartsSouscrites
-    sinon PlafondNonApplicable
+  # Article L512-26, troisième phrase : responsabilité des personnes morales de droit public limitée aux
+  # parts souscrites.
+  définition plafond_de_la_responsabilite sous condition personne_morale_de_droit_public
+  conséquence égal à PlafonneeAuxPartsSouscrites
+  # Article L512-26, troisième phrase : la règle ne vise pas les autres sociétaires.
+  définition plafond_de_la_responsabilite sous condition non personne_morale_de_droit_public
+  conséquence égal à PlafondNonApplicable
 
-  définition montant_du_plafond égal à
-    si personne_morale_de_droit_public
-    alors Présent parts_souscrites
-    sinon Absent
+  # Article L512-26, troisième phrase : plafond égal aux parts souscrites.
+  définition montant_du_plafond sous condition personne_morale_de_droit_public
+  conséquence égal à Présent contenu parts_souscrites
+  # Article L512-26, troisième phrase : aucun plafond hors des personnes morales de droit public.
+  définition montant_du_plafond sous condition non personne_morale_de_droit_public
+  conséquence égal à Absent
 ```
 
 ```catala
 #[test]
-champ d'application TestSocietaireEteint:
-  résultat ok contenu booléen
+déclaration champ d'application TestResponsabiliteSocietaireCaisseCreditAgricole:
+  cinq_ans_révolus champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  veille_des_cinq_ans champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  lendemain_des_cinq_ans champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  date_de_sortie_inconnue champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  opérations_non_liquidées champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  personne_publique champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  sortie_un_29_février champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  veille_après_un_29_février champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
+  premier_jour_de_la_version champ d'application ResponsabiliteSocietaireCaisseCreditAgricole
 
-définition TestSocietaireEteint égal à
-  appel r champ d'application ResponsabiliteSocietaireCaisseCreditAgricole avec
-    date_d_application := |2026-12-13|,
-    date_de_sortie := Présent |2020-01-01|,
-    operations_en_cours_liquidees := vrai,
-    personne_morale_de_droit_public := faux,
-    parts_souscrites := 1000 €
-  assertion r.etat_de_la_responsabilite = ResponsabiliteEteinte
-  assertion r.liberation_possible = vrai
-  assertion r.montant_du_plafond = Absent
-  résultat vrai
+champ d'application TestResponsabiliteSocietaireCaisseCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie le 2010-03-15,
+  # évaluation le 2015-03-15, cinq ans jour pour jour : responsabilité éteinte.
+  définition cinq_ans_révolus.date_d_application égal à |2015-03-15|
+  définition cinq_ans_révolus.date_de_sortie égal à Présent contenu |2010-03-15|
+  définition cinq_ans_révolus.operations_en_cours_liquidees égal à vrai
+  définition cinq_ans_révolus.personne_morale_de_droit_public égal à faux
+  définition cinq_ans_révolus.parts_souscrites égal à 1 500 €
+  assertion cinq_ans_révolus.liberation_possible = vrai
+  assertion cinq_ans_révolus.etat_de_la_responsabilite = ResponsabiliteEteinte
+  assertion cinq_ans_révolus.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion cinq_ans_révolus.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : évaluation le 2015-03-14 : maintenue.
+  définition veille_des_cinq_ans.date_d_application égal à |2015-03-14|
+  définition veille_des_cinq_ans.date_de_sortie égal à Présent contenu |2010-03-15|
+  définition veille_des_cinq_ans.operations_en_cours_liquidees égal à vrai
+  définition veille_des_cinq_ans.personne_morale_de_droit_public égal à faux
+  définition veille_des_cinq_ans.parts_souscrites égal à 1 500 €
+  assertion veille_des_cinq_ans.liberation_possible = vrai
+  assertion veille_des_cinq_ans.etat_de_la_responsabilite = ResponsabiliteMaintenue
+  assertion veille_des_cinq_ans.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion veille_des_cinq_ans.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : évaluation le 2015-03-16 : éteinte.
+  définition lendemain_des_cinq_ans.date_d_application égal à |2015-03-16|
+  définition lendemain_des_cinq_ans.date_de_sortie égal à Présent contenu |2010-03-15|
+  définition lendemain_des_cinq_ans.operations_en_cours_liquidees égal à vrai
+  définition lendemain_des_cinq_ans.personne_morale_de_droit_public égal à faux
+  définition lendemain_des_cinq_ans.parts_souscrites égal à 1 500 €
+  assertion lendemain_des_cinq_ans.liberation_possible = vrai
+  assertion lendemain_des_cinq_ans.etat_de_la_responsabilite = ResponsabiliteEteinte
+  assertion lendemain_des_cinq_ans.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion lendemain_des_cinq_ans.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : date de sortie inconnue, opérations non liquidées : état à qualifier,
+  # libération impossible.
+  définition date_de_sortie_inconnue.date_d_application égal à |2015-03-15|
+  définition date_de_sortie_inconnue.date_de_sortie égal à Absent
+  définition date_de_sortie_inconnue.operations_en_cours_liquidees égal à faux
+  définition date_de_sortie_inconnue.personne_morale_de_droit_public égal à faux
+  définition date_de_sortie_inconnue.parts_souscrites égal à 1 500 €
+  assertion date_de_sortie_inconnue.liberation_possible = faux
+  assertion date_de_sortie_inconnue.etat_de_la_responsabilite = AQualifierDateDeSortieInconnue
+  assertion date_de_sortie_inconnue.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion date_de_sortie_inconnue.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : opérations en cours non liquidées, sortie récente : libération impossible.
+  définition opérations_non_liquidées.date_d_application égal à |2012-01-01|
+  définition opérations_non_liquidées.date_de_sortie égal à Présent contenu |2010-03-15|
+  définition opérations_non_liquidées.operations_en_cours_liquidees égal à faux
+  définition opérations_non_liquidées.personne_morale_de_droit_public égal à faux
+  définition opérations_non_liquidées.parts_souscrites égal à 1 500 €
+  assertion opérations_non_liquidées.liberation_possible = faux
+  assertion opérations_non_liquidées.etat_de_la_responsabilite = ResponsabiliteMaintenue
+  assertion opérations_non_liquidées.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion opérations_non_liquidées.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : personne morale de droit public, 1 500 € de parts : plafond de 1 500 €.
+  définition personne_publique.date_d_application égal à |2012-01-01|
+  définition personne_publique.date_de_sortie égal à Présent contenu |2010-03-15|
+  définition personne_publique.operations_en_cours_liquidees égal à vrai
+  définition personne_publique.personne_morale_de_droit_public égal à vrai
+  définition personne_publique.parts_souscrites égal à 1 500 €
+  assertion personne_publique.liberation_possible = vrai
+  assertion personne_publique.etat_de_la_responsabilite = ResponsabiliteMaintenue
+  assertion personne_publique.plafond_de_la_responsabilite = PlafonneeAuxPartsSouscrites
+  assertion personne_publique.montant_du_plafond = Présent contenu 1 500 €
+
+  # Cas d'essai synthétique : sortie le 2004-02-29, évaluation le 2009-02-28 : éteinte (arrondi inférieur).
+  définition sortie_un_29_février.date_d_application égal à |2009-02-28|
+  définition sortie_un_29_février.date_de_sortie égal à Présent contenu |2004-02-29|
+  définition sortie_un_29_février.operations_en_cours_liquidees égal à vrai
+  définition sortie_un_29_février.personne_morale_de_droit_public égal à faux
+  définition sortie_un_29_février.parts_souscrites égal à 1 500 €
+  assertion sortie_un_29_février.liberation_possible = vrai
+  assertion sortie_un_29_février.etat_de_la_responsabilite = ResponsabiliteEteinte
+  assertion sortie_un_29_février.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion sortie_un_29_février.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : sortie le 2004-02-29, évaluation le 2009-02-27 : maintenue.
+  définition veille_après_un_29_février.date_d_application égal à |2009-02-27|
+  définition veille_après_un_29_février.date_de_sortie égal à Présent contenu |2004-02-29|
+  définition veille_après_un_29_février.operations_en_cours_liquidees égal à vrai
+  définition veille_après_un_29_février.personne_morale_de_droit_public égal à faux
+  définition veille_après_un_29_février.parts_souscrites égal à 1 500 €
+  assertion veille_après_un_29_février.liberation_possible = vrai
+  assertion veille_après_un_29_février.etat_de_la_responsabilite = ResponsabiliteMaintenue
+  assertion veille_après_un_29_février.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion veille_après_un_29_février.montant_du_plafond = Absent
+
+  # Cas d'essai synthétique : évaluation au premier jour de la version, 2001-01-01, sortie le 2000-06-01 :
+  # maintenue.
+  définition premier_jour_de_la_version.date_d_application égal à |2001-01-01|
+  définition premier_jour_de_la_version.date_de_sortie égal à Présent contenu |2000-06-01|
+  définition premier_jour_de_la_version.operations_en_cours_liquidees égal à vrai
+  définition premier_jour_de_la_version.personne_morale_de_droit_public égal à faux
+  définition premier_jour_de_la_version.parts_souscrites égal à 1 500 €
+  assertion premier_jour_de_la_version.liberation_possible = vrai
+  assertion premier_jour_de_la_version.etat_de_la_responsabilite = ResponsabiliteMaintenue
+  assertion premier_jour_de_la_version.plafond_de_la_responsabilite = PlafondNonApplicable
+  assertion premier_jour_de_la_version.montant_du_plafond = Absent
 ```

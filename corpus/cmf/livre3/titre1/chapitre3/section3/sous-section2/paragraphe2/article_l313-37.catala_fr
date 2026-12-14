@@ -4,6 +4,8 @@ Lorsque les établissements de crédit qui ont accordé des avances mentionnées
 
 Interface `PorteursTitresL313_37@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique si l'établissement de crédit a accordé des avances de l'article L. 313-36, s'il a émis des titres destinés à mobiliser tout ou partie de ces avances, si les contrats ou effets ont été mis à la disposition de l'organisme réescompteur et si cette mise à disposition est conforme aux conventions passées avec l'établissement prêteur. `porteurs_bénéficient_des_droits_du_L313_38` vaut vrai quand les quatre conditions sont réunies ; le contenu de ces droits relève de l'article L. 313-38, hors périmètre.
+
 ```catala
 déclaration champ d'application PorteursTitresL313_37:
   entrée date_d_application contenu date
@@ -12,31 +14,78 @@ déclaration champ d'application PorteursTitresL313_37:
   entrée contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur contenu booléen
   entrée conventions_entre_l_organisme_et_l_établissement_prêteur_respectées contenu booléen
   résultat porteurs_bénéficient_des_droits_du_L313_38 contenu booléen
-```
-
-```catala
-# LEGIARTI000006652155
-déclaration date_minimale_d_application contenu date égal à |2001-01-01|
 
 champ d'application PorteursTitresL313_37:
-  définition porteurs_bénéficient_des_droits_du_L313_38 égal à
+  # LEGIARTI000006652155, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L313-37 : titres émis pour mobiliser des avances de l'article L. 313-36, contrats ou effets
+  # mis à la disposition de l'organisme réescompteur conformément aux conventions : les porteurs
+  # bénéficient des droits énumérés à l'article L. 313-38.
+  définition porteurs_bénéficient_des_droits_du_L313_38 sous condition
     établissement_a_accordé_des_avances_L313_36
     et établissement_a_émis_des_titres_destinés_à_la_mobilisation
     et contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur
     et conventions_entre_l_organisme_et_l_établissement_prêteur_respectées
-  # LEGIARTI000006652155, début de validité de la version.
-  assertion date_d_application >= |2001-01-01|
+  conséquence égal à vrai
+  # Article L313-37 : hors du cas visé (« Lorsque ») ou faute de mise à disposition conforme (« à
+  # condition que »), l'article n'ouvre pas ces droits.
+  définition porteurs_bénéficient_des_droits_du_L313_38 sous condition
+    non établissement_a_accordé_des_avances_L313_36
+    ou non établissement_a_émis_des_titres_destinés_à_la_mobilisation
+    ou non contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur
+    ou non conventions_entre_l_organisme_et_l_établissement_prêteur_respectées
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-champ d'application TestPorteursConformes:
-  soit résultat champ d'application PorteursTitresL313_37 = PorteursTitresL313_37 {
-    -- date_d_application : |2002-06-01|
-    -- établissement_a_accordé_des_avances_L313_36 : vrai
-    -- établissement_a_émis_des_titres_destinés_à_la_mobilisation : vrai
-    -- contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur : vrai
-    -- conventions_entre_l_organisme_et_l_établissement_prêteur_respectées : vrai
-  }
-  assertion résultat.porteurs_bénéficient_des_droits_du_L313_38
+déclaration champ d'application TestPorteursTitresL313_37:
+  droits_ouverts champ d'application PorteursTitresL313_37
+  sans_avances champ d'application PorteursTitresL313_37
+  sans_titres champ d'application PorteursTitresL313_37
+  sans_mise_à_disposition champ d'application PorteursTitresL313_37
+  conventions_non_respectées champ d'application PorteursTitresL313_37
+
+champ d'application TestPorteursTitresL313_37:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre conditions
+  # réunies : les porteurs bénéficient des droits.
+  définition droits_ouverts.date_d_application égal à |2001-01-01|
+  définition droits_ouverts.établissement_a_accordé_des_avances_L313_36 égal à vrai
+  définition droits_ouverts.établissement_a_émis_des_titres_destinés_à_la_mobilisation égal à vrai
+  définition droits_ouverts.contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur égal à vrai
+  définition droits_ouverts.conventions_entre_l_organisme_et_l_établissement_prêteur_respectées égal à vrai
+  assertion droits_ouverts.porteurs_bénéficient_des_droits_du_L313_38 = vrai
+
+  # Cas d'essai synthétique : aucune avance de l'article L. 313-36.
+  définition sans_avances.date_d_application égal à |2001-01-01|
+  définition sans_avances.établissement_a_accordé_des_avances_L313_36 égal à faux
+  définition sans_avances.établissement_a_émis_des_titres_destinés_à_la_mobilisation égal à vrai
+  définition sans_avances.contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur égal à vrai
+  définition sans_avances.conventions_entre_l_organisme_et_l_établissement_prêteur_respectées égal à vrai
+  assertion sans_avances.porteurs_bénéficient_des_droits_du_L313_38 = faux
+
+  # Cas d'essai synthétique : aucun titre de mobilisation émis.
+  définition sans_titres.date_d_application égal à |2001-01-01|
+  définition sans_titres.établissement_a_accordé_des_avances_L313_36 égal à vrai
+  définition sans_titres.établissement_a_émis_des_titres_destinés_à_la_mobilisation égal à faux
+  définition sans_titres.contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur égal à vrai
+  définition sans_titres.conventions_entre_l_organisme_et_l_établissement_prêteur_respectées égal à vrai
+  assertion sans_titres.porteurs_bénéficient_des_droits_du_L313_38 = faux
+
+  # Cas d'essai synthétique : contrats ou effets non mis à disposition de l'organisme.
+  définition sans_mise_à_disposition.date_d_application égal à |2001-01-01|
+  définition sans_mise_à_disposition.établissement_a_accordé_des_avances_L313_36 égal à vrai
+  définition sans_mise_à_disposition.établissement_a_émis_des_titres_destinés_à_la_mobilisation égal à vrai
+  définition sans_mise_à_disposition.contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur égal à faux
+  définition sans_mise_à_disposition.conventions_entre_l_organisme_et_l_établissement_prêteur_respectées égal à vrai
+  assertion sans_mise_à_disposition.porteurs_bénéficient_des_droits_du_L313_38 = faux
+
+  # Cas d'essai synthétique : mise à disposition non conforme aux conventions.
+  définition conventions_non_respectées.date_d_application égal à |2001-01-01|
+  définition conventions_non_respectées.établissement_a_accordé_des_avances_L313_36 égal à vrai
+  définition conventions_non_respectées.établissement_a_émis_des_titres_destinés_à_la_mobilisation égal à vrai
+  définition conventions_non_respectées.contrats_ou_effets_mis_à_disposition_de_l_organisme_réescompteur égal à vrai
+  définition conventions_non_respectées.conventions_entre_l_organisme_et_l_établissement_prêteur_respectées égal à faux
+  assertion conventions_non_respectées.porteurs_bénéficient_des_droits_du_L313_38 = faux
 ```

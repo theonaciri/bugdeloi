@@ -4,6 +4,8 @@ Les contrats prévus à l'article L. 313-36, qui bénéficient des mêmes avanta
 
 Interface `ContratsMoyenTermeL313_39@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique si le contrat est l'un de ceux prévus à l'article L. 313-36, si une opposition est formée contre lui et, s'ils sont connus, si les effets qu'il remplace bénéficient d'avantages cambiaires. `avantages_cambiaires_appliqués` reprend ces avantages pour un contrat prévu (à qualifier s'ils sont inconnus, hors champ sinon) ; `sort_de_l_opposition` vaut `Écartée` quand le contrat bénéficie des mêmes avantages que les effets, `SansObjet` sans opposition, `HorsChamp` pour un autre contrat. Suivant la lecture A de la fiche (candidat AMBIGUITE : la relative « qui bénéficient… » lue comme une condition), l'opposition reste à qualifier quand les avantages ne sont pas établis ; la lecture B (simple description, opposition toujours écartée) n'a pas d'entrée dans l'interface.
+
 ```catala
 déclaration énumération ContratsMoyenTermeL313_39AvantagesCambiaires:
   -- MêmesAvantagesQueLesEffets
@@ -25,55 +27,109 @@ déclaration champ d'application ContratsMoyenTermeL313_39:
   entrée avantages_cambiaires_des_effets_remplacés contenu optionnel de booléen
   résultat avantages_cambiaires_appliqués contenu ContratsMoyenTermeL313_39AvantagesCambiaires
   résultat sort_de_l_opposition contenu ContratsMoyenTermeL313_39SortOpposition
+
+champ d'application ContratsMoyenTermeL313_39:
+  # LEGIARTI000006652157, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L313-39 : l'article ne vise que les contrats prévus à l'article L. 313-36.
+  définition avantages_cambiaires_appliqués sous condition non contrat_prévu_à_L313_36
+  conséquence égal à ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp
+  # Article L313-39 : les contrats bénéficient des mêmes avantages cambiaires que les effets auxquels ils
+  # se substituent ; avantages des effets inconnus : à qualifier.
+  définition avantages_cambiaires_appliqués sous condition
+    contrat_prévu_à_L313_36 et avantages_cambiaires_des_effets_remplacés = Absent
+  conséquence égal à AvantagesÀQualifier
+  # Article L313-39 : effets remplacés avantagés, mêmes avantages pour le contrat.
+  définition avantages_cambiaires_appliqués sous condition
+    contrat_prévu_à_L313_36 et avantages_cambiaires_des_effets_remplacés = Présent contenu vrai
+  conséquence égal à MêmesAvantagesQueLesEffets
+  # Article L313-39 : effets remplacés sans avantages, aucun avantage à reprendre.
+  définition avantages_cambiaires_appliqués sous condition
+    contrat_prévu_à_L313_36 et avantages_cambiaires_des_effets_remplacés = Présent contenu faux
+  conséquence égal à SansAvantages
+
+  # Article L313-39 : aucune opposition formée, rien à écarter.
+  définition sort_de_l_opposition sous condition non opposition_formée
+  conséquence égal à SansObjet
+  # Article L313-39 : l'article ne régit que l'opposition aux contrats prévus à l'article L. 313-36.
+  définition sort_de_l_opposition sous condition opposition_formée et non contrat_prévu_à_L313_36
+  conséquence égal à ContratsMoyenTermeL313_39SortOpposition.HorsChamp
+  # Article L313-39 : ces contrats, qui bénéficient des mêmes avantages cambiaires que les effets, ne
+  # peuvent ouvrir droit à opposition.
+  définition sort_de_l_opposition sous condition
+    opposition_formée et contrat_prévu_à_L313_36
+    et avantages_cambiaires_appliqués = MêmesAvantagesQueLesEffets
+  conséquence égal à Écartée
+  # TODO juridique : candidat AMBIGUITE de la fiche. Lue comme une condition (lecture A, retenue par la
+  # fiche), la relative « qui bénéficient des mêmes avantages cambiaires » laisse l'opposition à qualifier
+  # quand les avantages ne sont pas établis ; lue comme une description (lecture B), l'opposition serait
+  # écartée. L'interface n'a pas d'entrée d'appréciation pour porter la lecture B.
+  # Article L313-39 : avantages non établis, sort de l'opposition à qualifier.
+  définition sort_de_l_opposition sous condition
+    opposition_formée et contrat_prévu_à_L313_36
+    et avantages_cambiaires_appliqués != MêmesAvantagesQueLesEffets
+  conséquence égal à ÀQualifier
 ```
 
 ```catala
-champ d'application ContratsMoyenTermeL313_39:
-  # Article L313-39 (LEGIARTI000006652157) : version applicable à compter du 2001-01-01
-  assertion date_d_application >= |2001-01-01|
-
-  # Article L313-39 : avantages cambiaires, branche « contrat non prévu à L. 313-36 »
-  # puis branches « Absent », « vrai » et « faux » pour un contrat prévu à L. 313-36
-  définition avantages_cambiaires_appliqués égal à
-    si non contrat_prévu_à_L313_36
-    alors ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp
-    sinon selon avantages_cambiaires_des_effets_remplacés sous forme
-      -- Absent :
-        ContratsMoyenTermeL313_39AvantagesCambiaires.AvantagesÀQualifier
-      -- Présent v :
-        si v
-        alors ContratsMoyenTermeL313_39AvantagesCambiaires.MêmesAvantagesQueLesEffets
-        sinon ContratsMoyenTermeL313_39AvantagesCambiaires.SansAvantages
-
-  # Article L313-39 : sort de l'opposition
-  # Lecture A retenue (condition) : sans avantages établis, le sort reste à qualifier
-  définition sort_de_l_opposition égal à
-    si non opposition_formée
-    alors ContratsMoyenTermeL313_39SortOpposition.SansObjet
-    sinon si non contrat_prévu_à_L313_36
-    alors ContratsMoyenTermeL313_39SortOpposition.HorsChamp
-    sinon selon avantages_cambiaires_appliqués sous forme
-      -- ContratsMoyenTermeL313_39AvantagesCambiaires.MêmesAvantagesQueLesEffets :
-        ContratsMoyenTermeL313_39SortOpposition.Écartée
-      -- ContratsMoyenTermeL313_39AvantagesCambiaires.SansAvantages :
-        ContratsMoyenTermeL313_39SortOpposition.ÀQualifier
-      -- ContratsMoyenTermeL313_39AvantagesCambiaires.AvantagesÀQualifier :
-        ContratsMoyenTermeL313_39SortOpposition.ÀQualifier
-      -- ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp :
-        ContratsMoyenTermeL313_39SortOpposition.ÀQualifier
-
 #[test]
-champ d'application TestContratPrevuAvantagesEcarteOpposition:
-  # Article L313-39 : contrat prévu à L. 313-36, opposition formée, effets avantagés
-  sous-champ s contenu ContratsMoyenTermeL313_39
-  définition s.date_d_application égal à |2001-01-01|
-  définition s.contrat_prévu_à_L313_36 égal à vrai
-  définition s.opposition_formée égal à vrai
-  définition s.avantages_cambiaires_des_effets_remplacés égal à Présent vrai
-  assertion s.sort_de_l_opposition = ContratsMoyenTermeL313_39SortOpposition.Écartée
-```
+déclaration champ d'application TestContratsMoyenTermeL313_39:
+  opposition_écartée champ d'application ContratsMoyenTermeL313_39
+  avantages_inconnus champ d'application ContratsMoyenTermeL313_39
+  effets_sans_avantages champ d'application ContratsMoyenTermeL313_39
+  sans_opposition champ d'application ContratsMoyenTermeL313_39
+  autre_contrat champ d'application ContratsMoyenTermeL313_39
+  autre_contrat_sans_opposition champ d'application ContratsMoyenTermeL313_39
 
-Points à vérifier avant intégration :
-- Je n'ai pas compilé ce fichier : la syntaxe française exacte (notamment `sous-champ`, `sous forme`, `Présent`, et la forme des tests) est à valider avec `catala` 1.3.2.
-- Le `#[test]` ne couvre qu'un cas (`Écartée`). Un second test pour `Absent` (attendu : `AvantagesÀQualifier` et `ÀQualifier`) serait utile.
-- La branche `ÀQualifier` suit la Lecture A de la fiche. Si la Lecture B est retenue, le cas `SansAvantages` et `AvantagesÀQualifier` deviendrait `Écartée`; ce choix relève de l'arbitrage juridique signalé par le TODO.
+champ d'application TestContratsMoyenTermeL313_39:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat prévu, effets
+  # avantagés, opposition formée : opposition écartée.
+  définition opposition_écartée.date_d_application égal à |2001-01-01|
+  définition opposition_écartée.contrat_prévu_à_L313_36 égal à vrai
+  définition opposition_écartée.opposition_formée égal à vrai
+  définition opposition_écartée.avantages_cambiaires_des_effets_remplacés égal à Présent contenu vrai
+  assertion opposition_écartée.avantages_cambiaires_appliqués = MêmesAvantagesQueLesEffets
+  assertion opposition_écartée.sort_de_l_opposition = Écartée
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : avantages des effets inconnus ; lecture A,
+  # opposition à qualifier.
+  définition avantages_inconnus.date_d_application égal à |2001-01-01|
+  définition avantages_inconnus.contrat_prévu_à_L313_36 égal à vrai
+  définition avantages_inconnus.opposition_formée égal à vrai
+  définition avantages_inconnus.avantages_cambiaires_des_effets_remplacés égal à Absent
+  assertion avantages_inconnus.avantages_cambiaires_appliqués = AvantagesÀQualifier
+  assertion avantages_inconnus.sort_de_l_opposition = ÀQualifier
+
+  # Cas d'essai synthétique : effets remplacés sans avantages cambiaires : opposition à qualifier.
+  définition effets_sans_avantages.date_d_application égal à |2001-01-01|
+  définition effets_sans_avantages.contrat_prévu_à_L313_36 égal à vrai
+  définition effets_sans_avantages.opposition_formée égal à vrai
+  définition effets_sans_avantages.avantages_cambiaires_des_effets_remplacés égal à Présent contenu faux
+  assertion effets_sans_avantages.avantages_cambiaires_appliqués = SansAvantages
+  assertion effets_sans_avantages.sort_de_l_opposition = ÀQualifier
+
+  # Cas d'essai synthétique : aucune opposition formée : sans objet.
+  définition sans_opposition.date_d_application égal à |2001-01-01|
+  définition sans_opposition.contrat_prévu_à_L313_36 égal à vrai
+  définition sans_opposition.opposition_formée égal à faux
+  définition sans_opposition.avantages_cambiaires_des_effets_remplacés égal à Présent contenu vrai
+  assertion sans_opposition.avantages_cambiaires_appliqués = MêmesAvantagesQueLesEffets
+  assertion sans_opposition.sort_de_l_opposition = SansObjet
+
+  # Cas d'essai synthétique : contrat non prévu à l'article L. 313-36, opposition formée : hors champ.
+  définition autre_contrat.date_d_application égal à |2001-01-01|
+  définition autre_contrat.contrat_prévu_à_L313_36 égal à faux
+  définition autre_contrat.opposition_formée égal à vrai
+  définition autre_contrat.avantages_cambiaires_des_effets_remplacés égal à Présent contenu vrai
+  assertion autre_contrat.avantages_cambiaires_appliqués = ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp
+  assertion autre_contrat.sort_de_l_opposition = ContratsMoyenTermeL313_39SortOpposition.HorsChamp
+
+  # Cas d'essai synthétique : autre contrat, aucune opposition : sans objet.
+  définition autre_contrat_sans_opposition.date_d_application égal à |2001-01-01|
+  définition autre_contrat_sans_opposition.contrat_prévu_à_L313_36 égal à faux
+  définition autre_contrat_sans_opposition.opposition_formée égal à faux
+  définition autre_contrat_sans_opposition.avantages_cambiaires_des_effets_remplacés égal à Présent contenu vrai
+  assertion autre_contrat_sans_opposition.avantages_cambiaires_appliqués = ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp
+  assertion autre_contrat_sans_opposition.sort_de_l_opposition = SansObjet
+```

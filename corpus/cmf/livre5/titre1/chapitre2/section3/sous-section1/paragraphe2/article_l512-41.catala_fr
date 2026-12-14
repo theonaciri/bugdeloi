@@ -4,6 +4,8 @@ Les assemblées générales ordinaires doivent être tenues avant le 31 mars pou
 
 Interface `TenueDesAssembleesGenerales@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant donne la catégorie de caisse, le jour de tenue de l'assemblée générale ordinaire et l'appréciation de « avant le 31 mars » / « avant le 30 avril » (candidat AMBIGUITE de la fiche : le jour nommé est-il exclu ou admis comme dernier jour ?). `date_limite` est le dernier jour admis dans l'année de la tenue (30 ou 31 mars pour une caisse régionale, 29 ou 30 avril pour une caisse locale, selon la lecture) et `assemblee_dans_le_delai` dit si la tenue ne le dépasse pas.
+
 ```catala
 déclaration énumération TenueDesAssembleesGeneralesCaisse:
   -- CaisseRegionale
@@ -16,43 +18,118 @@ déclaration champ d'application TenueDesAssembleesGenerales:
   entrée appréciation_dernier_jour_inclus contenu booléen
   résultat date_limite contenu date
   résultat assemblee_dans_le_delai contenu booléen
-```
 
-```catala
 champ d'application TenueDesAssembleesGenerales:
-  # LEGIARTI000006655275, début de validité de la version.
+  # LEGIARTI000006655275, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  # LEGIARTI000006655275
-  # Article L512-41 : caisses régionales, 31 mars (inclus) ou 30 mars (exclu)
-  # Article L512-41 : caisses locales, 30 avril (inclus) ou 29 avril (exclu)
-  définition date_limite égal à
-    soit annee égal à date_year date_de_tenue dans
-    si categorie_de_caisse = CaisseRegionale alors
-      # Article L512-41 : 31 mars (inclus) ou 30 mars (exclu)
-      (si appréciation_dernier_jour_inclus
-       alors date_of_numbers(annee, 3, 31)
-       sinon date_of_numbers(annee, 3, 30))
-    sinon
-      # Article L512-41 : 30 avril (inclus) ou 29 avril (exclu)
-      (si appréciation_dernier_jour_inclus
-       alors date_of_numbers(annee, 4, 30)
-       sinon date_of_numbers(annee, 4, 29))
+  # Article L512-41 : caisses régionales, « avant le 31 mars » ; jour nommé admis, le 31 mars.
+  définition date_limite sous condition
+    categorie_de_caisse = CaisseRegionale et appréciation_dernier_jour_inclus
+  conséquence égal à Date.depuis_année_mois_jour de (Date.accès_année de date_de_tenue), 3, 31
+  # Article L512-41 : caisses régionales, jour nommé exclu, dernier jour le 30 mars.
+  définition date_limite sous condition
+    categorie_de_caisse = CaisseRegionale et non appréciation_dernier_jour_inclus
+  conséquence égal à Date.depuis_année_mois_jour de (Date.accès_année de date_de_tenue), 3, 30
+  # Article L512-41 : caisses locales, « avant le 30 avril » ; jour nommé admis, le 30 avril.
+  définition date_limite sous condition
+    categorie_de_caisse = CaisseLocale et appréciation_dernier_jour_inclus
+  conséquence égal à Date.depuis_année_mois_jour de (Date.accès_année de date_de_tenue), 4, 30
+  # Article L512-41 : caisses locales, jour nommé exclu, dernier jour le 29 avril.
+  définition date_limite sous condition
+    categorie_de_caisse = CaisseLocale et non appréciation_dernier_jour_inclus
+  conséquence égal à Date.depuis_année_mois_jour de (Date.accès_année de date_de_tenue), 4, 29
 
-  # LEGIARTI000006655275
-  définition assemblee_dans_le_delai égal à
-    date_de_tenue <= date_limite
+  # Article L512-41 : l'assemblée doit être tenue au plus tard le dernier jour admis.
+  définition assemblee_dans_le_delai égal à date_de_tenue <= date_limite
 ```
 
 ```catala
 #[test]
-champ d'application TestRegionaleJourInclus:
-  # LEGIARTI000006655275
-  assertion date_of_numbers(2026, 3, 31) = date_of_numbers(2026, 3, 31)
-  assertion date_of_numbers(2026, 3, 31) <= date_of_numbers(2026, 3, 31)
-```
+déclaration champ d'application TestTenueDesAssembleesGenerales:
+  régionale_31_mars_lecture_stricte champ d'application TenueDesAssembleesGenerales
+  régionale_31_mars_lecture_usuelle champ d'application TenueDesAssembleesGenerales
+  régionale_30_mars_lecture_stricte champ d'application TenueDesAssembleesGenerales
+  régionale_1er_avril_lecture_usuelle champ d'application TenueDesAssembleesGenerales
+  locale_30_avril_lecture_stricte champ d'application TenueDesAssembleesGenerales
+  locale_30_avril_lecture_usuelle champ d'application TenueDesAssembleesGenerales
+  locale_29_avril_lecture_stricte champ d'application TenueDesAssembleesGenerales
+  locale_1er_mai_lecture_usuelle champ d'application TenueDesAssembleesGenerales
+  locale_en_janvier champ d'application TenueDesAssembleesGenerales
 
-Points à vérifier avant mise en service :
-- Je n'ai pas compilé ce fichier : aucun outil n'était autorisé. Il faut lancer `catala` 1.3.2 pour valider la syntaxe française, en particulier `soit … égal à … dans`, `date_year`, `date_of_numbers` et le format des blocs `#[test]`.
-- Le bloc de test ci-dessus est minimal : il ne vérifie que des identités de dates. Il ne teste pas encore le champ d'application lui-même. Il faudrait ajouter des cas pour chaque combinaison : régionale ou locale, jour inclus ou exclu, date de tenue dans ou hors délai.
-- Les commentaires `# Article L512-41` sont des libellés de lecture ajoutés pour expliciter les deux constantes. Si la norme de BugDeLoi exige un seul commentaire de citation par constante, il faut les réduire à `# LEGIARTI000006655275`.
+champ d'application TestTenueDesAssembleesGenerales:
+  # Cas daté du candidat AMBIGUITE : caisse régionale, assemblée le 31 mars, lecture stricte : limite au
+  # 30 mars, hors délai.
+  définition régionale_31_mars_lecture_stricte.date_d_application égal à |2001-01-01|
+  définition régionale_31_mars_lecture_stricte.categorie_de_caisse égal à CaisseRegionale
+  définition régionale_31_mars_lecture_stricte.date_de_tenue égal à |2026-03-31|
+  définition régionale_31_mars_lecture_stricte.appréciation_dernier_jour_inclus égal à faux
+  assertion régionale_31_mars_lecture_stricte.date_limite = |2026-03-30|
+  assertion régionale_31_mars_lecture_stricte.assemblee_dans_le_delai = faux
+
+  # Même cas, lecture usuelle : limite au 31 mars, dans le délai.
+  définition régionale_31_mars_lecture_usuelle.date_d_application égal à |2001-01-01|
+  définition régionale_31_mars_lecture_usuelle.categorie_de_caisse égal à CaisseRegionale
+  définition régionale_31_mars_lecture_usuelle.date_de_tenue égal à |2026-03-31|
+  définition régionale_31_mars_lecture_usuelle.appréciation_dernier_jour_inclus égal à vrai
+  assertion régionale_31_mars_lecture_usuelle.date_limite = |2026-03-31|
+  assertion régionale_31_mars_lecture_usuelle.assemblee_dans_le_delai = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assemblée le 30 mars,
+  # lecture stricte : dans le délai.
+  définition régionale_30_mars_lecture_stricte.date_d_application égal à |2001-01-01|
+  définition régionale_30_mars_lecture_stricte.categorie_de_caisse égal à CaisseRegionale
+  définition régionale_30_mars_lecture_stricte.date_de_tenue égal à |2026-03-30|
+  définition régionale_30_mars_lecture_stricte.appréciation_dernier_jour_inclus égal à faux
+  assertion régionale_30_mars_lecture_stricte.date_limite = |2026-03-30|
+  assertion régionale_30_mars_lecture_stricte.assemblee_dans_le_delai = vrai
+
+  # Cas d'essai synthétique : assemblée le 1er avril, lecture usuelle : hors délai.
+  définition régionale_1er_avril_lecture_usuelle.date_d_application égal à |2001-01-01|
+  définition régionale_1er_avril_lecture_usuelle.categorie_de_caisse égal à CaisseRegionale
+  définition régionale_1er_avril_lecture_usuelle.date_de_tenue égal à |2026-04-01|
+  définition régionale_1er_avril_lecture_usuelle.appréciation_dernier_jour_inclus égal à vrai
+  assertion régionale_1er_avril_lecture_usuelle.date_limite = |2026-03-31|
+  assertion régionale_1er_avril_lecture_usuelle.assemblee_dans_le_delai = faux
+
+  # Cas daté du candidat AMBIGUITE : caisse locale, assemblée le 30 avril, lecture stricte : limite au
+  # 29 avril, hors délai.
+  définition locale_30_avril_lecture_stricte.date_d_application égal à |2001-01-01|
+  définition locale_30_avril_lecture_stricte.categorie_de_caisse égal à CaisseLocale
+  définition locale_30_avril_lecture_stricte.date_de_tenue égal à |2026-04-30|
+  définition locale_30_avril_lecture_stricte.appréciation_dernier_jour_inclus égal à faux
+  assertion locale_30_avril_lecture_stricte.date_limite = |2026-04-29|
+  assertion locale_30_avril_lecture_stricte.assemblee_dans_le_delai = faux
+
+  # Même cas, lecture usuelle : limite au 30 avril, dans le délai.
+  définition locale_30_avril_lecture_usuelle.date_d_application égal à |2001-01-01|
+  définition locale_30_avril_lecture_usuelle.categorie_de_caisse égal à CaisseLocale
+  définition locale_30_avril_lecture_usuelle.date_de_tenue égal à |2026-04-30|
+  définition locale_30_avril_lecture_usuelle.appréciation_dernier_jour_inclus égal à vrai
+  assertion locale_30_avril_lecture_usuelle.date_limite = |2026-04-30|
+  assertion locale_30_avril_lecture_usuelle.assemblee_dans_le_delai = vrai
+
+  # Cas d'essai synthétique : caisse locale, assemblée le 29 avril, lecture stricte : dans le délai.
+  définition locale_29_avril_lecture_stricte.date_d_application égal à |2001-01-01|
+  définition locale_29_avril_lecture_stricte.categorie_de_caisse égal à CaisseLocale
+  définition locale_29_avril_lecture_stricte.date_de_tenue égal à |2026-04-29|
+  définition locale_29_avril_lecture_stricte.appréciation_dernier_jour_inclus égal à faux
+  assertion locale_29_avril_lecture_stricte.date_limite = |2026-04-29|
+  assertion locale_29_avril_lecture_stricte.assemblee_dans_le_delai = vrai
+
+  # Cas d'essai synthétique : caisse locale, assemblée le 1er mai, lecture usuelle : hors délai.
+  définition locale_1er_mai_lecture_usuelle.date_d_application égal à |2001-01-01|
+  définition locale_1er_mai_lecture_usuelle.categorie_de_caisse égal à CaisseLocale
+  définition locale_1er_mai_lecture_usuelle.date_de_tenue égal à |2026-05-01|
+  définition locale_1er_mai_lecture_usuelle.appréciation_dernier_jour_inclus égal à vrai
+  assertion locale_1er_mai_lecture_usuelle.date_limite = |2026-04-30|
+  assertion locale_1er_mai_lecture_usuelle.assemblee_dans_le_delai = faux
+
+  # Cas d'essai synthétique : caisse locale, assemblée le 15 janvier 2001 : dans le délai.
+  définition locale_en_janvier.date_d_application égal à |2001-01-01|
+  définition locale_en_janvier.categorie_de_caisse égal à CaisseLocale
+  définition locale_en_janvier.date_de_tenue égal à |2001-01-15|
+  définition locale_en_janvier.appréciation_dernier_jour_inclus égal à faux
+  assertion locale_en_janvier.date_limite = |2001-04-29|
+  assertion locale_en_janvier.assemblee_dans_le_delai = vrai
+```

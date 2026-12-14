@@ -4,6 +4,8 @@ Les parts des sociétaires sont toujours nominatives. Lorsqu'elles sont négocia
 
 Interface `TransfertDesPartsBanquePopulaire@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique si les parts du sociétaire sont négociables, la décision du conseil d'administration sur le transfert (`Absent` tant qu'elle n'est pas prise) et la lecture retenue de « lorsqu'elles sont négociables » (candidat AMBIGUITE de la fiche : agrément exigé pour les seules parts négociables, ou pour tout transfert). La sortie dit si l'article interdit le transfert ; `TransfertNonInterdit` ne vaut pas consentement de la société, et le transfert reste à qualifier tant que l'agrément exigé n'est pas pris. Le caractère nominatif des parts et le renvoi aux statuts pour les banques à capital variable sont hors périmètre.
+
 ```catala
 déclaration énumération LectureDeLaConditionDAgrément:
   -- AgrémentSeulementSiPartsNégociables
@@ -20,38 +22,111 @@ déclaration champ d'application TransfertDesPartsBanquePopulaire:
   entrée agrément_du_conseil_d_administration contenu optionnel de booléen
   entrée lecture_de_la_condition_d_agrément contenu LectureDeLaConditionDAgrément
   résultat transfert contenu TransfertDesPartsIssue
-```
 
-```catala
 champ d'application TransfertDesPartsBanquePopulaire:
-  # LEGIARTI000006654860
+  # LEGIARTI000006654860, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  définition transfert égal à
-    soit issue_agrément égal à
-      selon agrément_du_conseil_d_administration sachant a :
-      | Absent alors TransfertÀQualifier
-      | Présent alors si a alors TransfertNonInterdit sinon TransfertInterdit
-    dans
-    si lecture_de_la_condition_d_agrément = AgrémentSeulementSiPartsNégociables alors
-      (si parts_négociables alors issue_agrément sinon TransfertNonInterdit)
-    sinon
-      issue_agrément
+  # Article L512-6, deuxième phrase : parts négociables, transférées avec l'agrément du conseil
+  # d'administration, sous les deux lectures ; lecture (b) : l'agrément vaut pour tout transfert.
+  définition transfert sous condition
+    (parts_négociables ou lecture_de_la_condition_d_agrément = AgrémentPourToutTransfert)
+    et agrément_du_conseil_d_administration = Présent contenu vrai
+  conséquence égal à TransfertNonInterdit
+  # Article L512-6, deuxième phrase : agrément refusé.
+  définition transfert sous condition
+    (parts_négociables ou lecture_de_la_condition_d_agrément = AgrémentPourToutTransfert)
+    et agrément_du_conseil_d_administration = Présent contenu faux
+  conséquence égal à TransfertInterdit
+  # Article L512-6, deuxième phrase : agrément exigé mais pas encore pris, transfert à qualifier.
+  définition transfert sous condition
+    (parts_négociables ou lecture_de_la_condition_d_agrément = AgrémentPourToutTransfert)
+    et agrément_du_conseil_d_administration = Absent
+  conséquence égal à TransfertÀQualifier
+  # Article L512-6, deuxième phrase, lecture (a) : parts non négociables, la condition d'agrément ne
+  # s'applique pas.
+  définition transfert sous condition
+    non parts_négociables
+    et lecture_de_la_condition_d_agrément = AgrémentSeulementSiPartsNégociables
+  conséquence égal à TransfertNonInterdit
 ```
 
 ```catala
 #[test]
-champ d'application TestCessionNonNégociableSansAgrément:
-  # LEGIARTI000006654860
-  définition date_d_application égal à |2026-12-13|
-  définition parts_négociables égal à faux
-  définition agrément_du_conseil_d_administration égal à Absent
-  définition lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
-  assertion date_d_application >= |2001-01-01|
-  assertion (si lecture_de_la_condition_d_agrément = AgrémentSeulementSiPartsNégociables alors TransfertNonInterdit sinon TransfertInterdit) = TransfertNonInterdit
-```
+déclaration champ d'application TestTransfertDesPartsBanquePopulaire:
+  négociables_agréées champ d'application TransfertDesPartsBanquePopulaire
+  négociables_refusées champ d'application TransfertDesPartsBanquePopulaire
+  négociables_agrément_en_attente champ d'application TransfertDesPartsBanquePopulaire
+  négociables_refusées_lecture_b champ d'application TransfertDesPartsBanquePopulaire
+  non_négociables_lecture_a champ d'application TransfertDesPartsBanquePopulaire
+  non_négociables_lecture_b champ d'application TransfertDesPartsBanquePopulaire
+  non_négociables_lecture_b_agréées champ d'application TransfertDesPartsBanquePopulaire
+  non_négociables_lecture_b_en_attente champ d'application TransfertDesPartsBanquePopulaire
+  non_négociables_lecture_a_en_attente champ d'application TransfertDesPartsBanquePopulaire
 
-Points à vérifier avant mise en production :
-- Je n'ai pas compilé ce code : je n'ai lancé aucun outil, comme demandé. La syntaxe de `selon ... sachant` et des tests `#[test]` (qui doivent en principe appeler le champ d'application et asserter sur `transfert`) est à valider avec `catala` 1.3.2.
-- Le test final ne vérifie que la lecture (a) sur une expression locale ; il ne teste pas réellement la sortie `transfert`. Il faudra le réécrire avec un appel au champ d'application une fois le compilateur disponible.
-- Lecture (b) n'est pas couverte par les tests : pour une cession non négociable sans agrément, elle donne `TransfertInterdit`, à ajouter comme cas de test séparé.
+champ d'application TestTransfertDesPartsBanquePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts négociables, agrément
+  # donné : transfert non interdit.
+  définition négociables_agréées.date_d_application égal à |2001-01-01|
+  définition négociables_agréées.parts_négociables égal à vrai
+  définition négociables_agréées.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  définition négociables_agréées.lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
+  assertion négociables_agréées.transfert = TransfertNonInterdit
+
+  # Cas d'essai synthétique : parts négociables, agrément refusé : interdit.
+  définition négociables_refusées.date_d_application égal à |2001-01-01|
+  définition négociables_refusées.parts_négociables égal à vrai
+  définition négociables_refusées.agrément_du_conseil_d_administration égal à Présent contenu faux
+  définition négociables_refusées.lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
+  assertion négociables_refusées.transfert = TransfertInterdit
+
+  # Cas d'essai synthétique : parts négociables, agrément pas encore pris : à qualifier.
+  définition négociables_agrément_en_attente.date_d_application égal à |2001-01-01|
+  définition négociables_agrément_en_attente.parts_négociables égal à vrai
+  définition négociables_agrément_en_attente.agrément_du_conseil_d_administration égal à Absent
+  définition négociables_agrément_en_attente.lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
+  assertion négociables_agrément_en_attente.transfert = TransfertÀQualifier
+
+  # Cas d'essai synthétique : parts négociables, agrément refusé, lecture (b) : interdit.
+  définition négociables_refusées_lecture_b.date_d_application égal à |2001-01-01|
+  définition négociables_refusées_lecture_b.parts_négociables égal à vrai
+  définition négociables_refusées_lecture_b.agrément_du_conseil_d_administration égal à Présent contenu faux
+  définition négociables_refusées_lecture_b.lecture_de_la_condition_d_agrément égal à AgrémentPourToutTransfert
+  assertion négociables_refusées_lecture_b.transfert = TransfertInterdit
+
+  # Cas daté du candidat AMBIGUITE : 100 parts non négociables cédées le 2026-12-13, agrément refusé ;
+  # lecture (a) : la condition d'agrément ne s'applique pas.
+  définition non_négociables_lecture_a.date_d_application égal à |2026-12-13|
+  définition non_négociables_lecture_a.parts_négociables égal à faux
+  définition non_négociables_lecture_a.agrément_du_conseil_d_administration égal à Présent contenu faux
+  définition non_négociables_lecture_a.lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
+  assertion non_négociables_lecture_a.transfert = TransfertNonInterdit
+
+  # Même cas, lecture (b) : l'agrément manque, transfert interdit.
+  définition non_négociables_lecture_b.date_d_application égal à |2026-12-13|
+  définition non_négociables_lecture_b.parts_négociables égal à faux
+  définition non_négociables_lecture_b.agrément_du_conseil_d_administration égal à Présent contenu faux
+  définition non_négociables_lecture_b.lecture_de_la_condition_d_agrément égal à AgrémentPourToutTransfert
+  assertion non_négociables_lecture_b.transfert = TransfertInterdit
+
+  # Cas d'essai synthétique : parts non négociables, agrément donné, lecture (b) : non interdit.
+  définition non_négociables_lecture_b_agréées.date_d_application égal à |2001-01-01|
+  définition non_négociables_lecture_b_agréées.parts_négociables égal à faux
+  définition non_négociables_lecture_b_agréées.agrément_du_conseil_d_administration égal à Présent contenu vrai
+  définition non_négociables_lecture_b_agréées.lecture_de_la_condition_d_agrément égal à AgrémentPourToutTransfert
+  assertion non_négociables_lecture_b_agréées.transfert = TransfertNonInterdit
+
+  # Cas d'essai synthétique : parts non négociables, agrément pas pris, lecture (b) : à qualifier.
+  définition non_négociables_lecture_b_en_attente.date_d_application égal à |2001-01-01|
+  définition non_négociables_lecture_b_en_attente.parts_négociables égal à faux
+  définition non_négociables_lecture_b_en_attente.agrément_du_conseil_d_administration égal à Absent
+  définition non_négociables_lecture_b_en_attente.lecture_de_la_condition_d_agrément égal à AgrémentPourToutTransfert
+  assertion non_négociables_lecture_b_en_attente.transfert = TransfertÀQualifier
+
+  # Cas d'essai synthétique : parts non négociables, agrément pas pris, lecture (a) : non interdit.
+  définition non_négociables_lecture_a_en_attente.date_d_application égal à |2001-01-01|
+  définition non_négociables_lecture_a_en_attente.parts_négociables égal à faux
+  définition non_négociables_lecture_a_en_attente.agrément_du_conseil_d_administration égal à Absent
+  définition non_négociables_lecture_a_en_attente.lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
+  assertion non_négociables_lecture_a_en_attente.transfert = TransfertNonInterdit
+```

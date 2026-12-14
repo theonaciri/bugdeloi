@@ -4,6 +4,8 @@ A compter de la mise à la disposition de l'organisme réescompteur des contrats
 
 Interface `TransmissionCréancesL313_40@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant fournit la date à laquelle la transmission est envisagée, la mise à disposition des contrats ou effets à l'organisme réescompteur (aucune, depuis une date, sur une période connue, ou dates non établies), l'existence d'une clause contraire des conventions de l'article L. 313-37 et, s'il en a une, l'appréciation sur l'inclusion du dernier jour de la période. La sortie dit si la transmission des créances est interdite à cette date : la clause contraire la permet toujours ; pendant la mise à disposition elle est interdite ; le dernier jour d'une période connue reste à qualifier sans appréciation, faute pour le texte de dire s'il compte dans la durée, et des dates non établies laissent l'interdiction à qualifier.
+
 ```catala
 déclaration énumération TransmissionCréancesL313_40MiseÀDisposition:
   -- PasDeMiseÀDisposition
@@ -24,27 +26,191 @@ déclaration champ d'application TransmissionCréancesL313_40:
   entrée appréciation_dernier_jour_de_la_mise_à_disposition_inclus contenu optionnel de booléen
   résultat transmission_interdite_à_la_date_d_évaluation contenu TransmissionCréancesL313_40Interdiction
 
-# LEGIARTI000006652158
 champ d'application TransmissionCréancesL313_40:
+  # LEGIARTI000006652158, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
+  # Cohérence des entrées (fiche LEGIARTI000006652158) : l'évaluation suit la date d'application, et une
+  # période de mise à disposition commence avant de finir.
+  assertion date_d_évaluation >= date_d_application
+  assertion (selon mise_à_disposition sous forme
+    -- MiseÀDispositionSurPériode contenu période : période.début <= période.fin
+    -- n'importe quel : vrai)
+
+  # TODO juridique : le texte ne dit pas si le dernier jour de la mise à disposition compte dans sa
+  # durée ; l'appréciation reçue le dit et, sans elle, ce jour reste à qualifier.
+  # Article L313-40 : à compter de la mise à disposition et pendant sa durée, l'établissement ne peut
+  # transmettre les créances sous quelque forme que ce soit ; hors de cette durée, rien ne l'interdit.
+  étiquette prohibition
+  définition transmission_interdite_à_la_date_d_évaluation égal à
+    selon mise_à_disposition sous forme
+    -- PasDeMiseÀDisposition : TransmissionPermise
+    -- MiseÀDispositionDepuis contenu début :
+      si date_d_évaluation >= début alors TransmissionInterdite sinon TransmissionPermise
+    -- MiseÀDispositionSurPériode contenu période :
+      si date_d_évaluation >= période.début et date_d_évaluation < période.fin
+      alors TransmissionInterdite
+      sinon si date_d_évaluation = période.fin alors
+        (selon appréciation_dernier_jour_de_la_mise_à_disposition_inclus sous forme
+         -- Présent contenu inclus : si inclus alors TransmissionInterdite sinon TransmissionPermise
+         -- Absent : InterdictionÀQualifier)
+      sinon TransmissionPermise
+    -- DatesNonÉtablies : InterdictionÀQualifier
+
+  # Article L313-40 : « sauf clause contraire des conventions prévues à l'article L. 313-37 ».
+  exception prohibition
+  définition transmission_interdite_à_la_date_d_évaluation
+    sous condition clause_contraire_des_conventions_L313_37
+  conséquence égal à TransmissionPermise
 ```
 
 ```catala
 #[test]
-champ d'application TestTransmissionAvantDebut:
-définition TransmissionCréancesL313_40.date_d_application égal à |2001-01-01|
-définition TransmissionCréancesL313_40.date_d_évaluation égal à |2025-12-31|
-définition TransmissionCréancesL313_40.mise_à_disposition égal à MiseÀDispositionDepuis |2026-01-01|
-définition TransmissionCréancesL313_40.clause_contraire_des_conventions_L313_37 égal à faux
-définition TransmissionCréancesL313_40.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
-assertion résultat.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+déclaration champ d'application TestTransmissionCréancesL313_40:
+  période_veille_du_début champ d'application TransmissionCréancesL313_40
+  période_premier_jour champ d'application TransmissionCréancesL313_40
+  période_veille_du_dernier_jour champ d'application TransmissionCréancesL313_40
+  dernier_jour_inclus champ d'application TransmissionCréancesL313_40
+  dernier_jour_exclu champ d'application TransmissionCréancesL313_40
+  dernier_jour_sans_appréciation champ d'application TransmissionCréancesL313_40
+  période_lendemain champ d'application TransmissionCréancesL313_40
+  période_clause_contraire champ d'application TransmissionCréancesL313_40
+  dernier_jour_clause_contraire champ d'application TransmissionCréancesL313_40
+  depuis_veille champ d'application TransmissionCréancesL313_40
+  depuis_premier_jour champ d'application TransmissionCréancesL313_40
+  depuis_longtemps champ d'application TransmissionCréancesL313_40
+  depuis_clause_contraire champ d'application TransmissionCréancesL313_40
+  pas_de_mise_à_disposition champ d'application TransmissionCréancesL313_40
+  dates_non_établies champ d'application TransmissionCréancesL313_40
+  dates_non_établies_clause_contraire champ d'application TransmissionCréancesL313_40
 
-#[test]
-champ d'application TestTransmissionPremierJour:
-définition TransmissionCréancesL313_40.date_d_application égal à |2001-01-01|
-définition TransmissionCréancesL313_40.date_d_évaluation égal à |2026-01-01|
-définition TransmissionCréancesL313_40.mise_à_disposition égal à MiseÀDispositionDepuis |2026-01-01|
-définition TransmissionCréancesL313_40.clause_contraire_des_conventions_L313_37 égal à faux
-définition TransmissionCréancesL313_40.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
-assertion résultat.transmission_interdite_à_la_date_d_évaluation = TransmissionInterdite
+champ d'application TestTransmissionCréancesL313_40:
+  # Cas de bornes de la fiche : période du 2026-01-01 au 2026-03-31, sans clause contraire ; évaluation au
+  # 2025-12-31, avant le début : permise.
+  définition période_veille_du_début.date_d_application égal à |2001-01-01|
+  définition période_veille_du_début.date_d_évaluation égal à |2025-12-31|
+  définition période_veille_du_début.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition période_veille_du_début.clause_contraire_des_conventions_L313_37 égal à faux
+  définition période_veille_du_début.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion période_veille_du_début.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas de bornes de la fiche : évaluation au 2026-01-01, premier jour : interdite.
+  définition période_premier_jour.date_d_application égal à |2001-01-01|
+  définition période_premier_jour.date_d_évaluation égal à |2026-01-01|
+  définition période_premier_jour.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition période_premier_jour.clause_contraire_des_conventions_L313_37 égal à faux
+  définition période_premier_jour.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion période_premier_jour.transmission_interdite_à_la_date_d_évaluation = TransmissionInterdite
+
+  # Cas de bornes de la fiche : évaluation au 2026-03-30 : interdite.
+  définition période_veille_du_dernier_jour.date_d_application égal à |2001-01-01|
+  définition période_veille_du_dernier_jour.date_d_évaluation égal à |2026-03-30|
+  définition période_veille_du_dernier_jour.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition période_veille_du_dernier_jour.clause_contraire_des_conventions_L313_37 égal à faux
+  définition période_veille_du_dernier_jour.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion période_veille_du_dernier_jour.transmission_interdite_à_la_date_d_évaluation = TransmissionInterdite
+
+  # Cas de bornes de la fiche : dernier jour, 2026-03-31, apprécié inclus : interdite.
+  définition dernier_jour_inclus.date_d_application égal à |2001-01-01|
+  définition dernier_jour_inclus.date_d_évaluation égal à |2026-03-31|
+  définition dernier_jour_inclus.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition dernier_jour_inclus.clause_contraire_des_conventions_L313_37 égal à faux
+  définition dernier_jour_inclus.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Présent contenu vrai
+  assertion dernier_jour_inclus.transmission_interdite_à_la_date_d_évaluation = TransmissionInterdite
+
+  # Cas de bornes de la fiche : dernier jour apprécié exclu : permise.
+  définition dernier_jour_exclu.date_d_application égal à |2001-01-01|
+  définition dernier_jour_exclu.date_d_évaluation égal à |2026-03-31|
+  définition dernier_jour_exclu.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition dernier_jour_exclu.clause_contraire_des_conventions_L313_37 égal à faux
+  définition dernier_jour_exclu.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Présent contenu faux
+  assertion dernier_jour_exclu.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas de bornes de la fiche : dernier jour sans appréciation : à qualifier.
+  définition dernier_jour_sans_appréciation.date_d_application égal à |2001-01-01|
+  définition dernier_jour_sans_appréciation.date_d_évaluation égal à |2026-03-31|
+  définition dernier_jour_sans_appréciation.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition dernier_jour_sans_appréciation.clause_contraire_des_conventions_L313_37 égal à faux
+  définition dernier_jour_sans_appréciation.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion dernier_jour_sans_appréciation.transmission_interdite_à_la_date_d_évaluation = InterdictionÀQualifier
+
+  # Cas de bornes de la fiche : évaluation au 2026-04-01, lendemain : permise.
+  définition période_lendemain.date_d_application égal à |2001-01-01|
+  définition période_lendemain.date_d_évaluation égal à |2026-04-01|
+  définition période_lendemain.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition période_lendemain.clause_contraire_des_conventions_L313_37 égal à faux
+  définition période_lendemain.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion période_lendemain.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas de bornes de la fiche : avec clause contraire, même pendant la période : permise.
+  définition période_clause_contraire.date_d_application égal à |2001-01-01|
+  définition période_clause_contraire.date_d_évaluation égal à |2026-02-15|
+  définition période_clause_contraire.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition période_clause_contraire.clause_contraire_des_conventions_L313_37 égal à vrai
+  définition période_clause_contraire.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion période_clause_contraire.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas d'essai synthétique : clause contraire au dernier jour sans appréciation : permise.
+  définition dernier_jour_clause_contraire.date_d_application égal à |2001-01-01|
+  définition dernier_jour_clause_contraire.date_d_évaluation égal à |2026-03-31|
+  définition dernier_jour_clause_contraire.mise_à_disposition égal à MiseÀDispositionSurPériode contenu Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| }
+  définition dernier_jour_clause_contraire.clause_contraire_des_conventions_L313_37 égal à vrai
+  définition dernier_jour_clause_contraire.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion dernier_jour_clause_contraire.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise à disposition depuis
+  # le 2026-01-01, évaluation au 2025-12-31 : permise.
+  définition depuis_veille.date_d_application égal à |2001-01-01|
+  définition depuis_veille.date_d_évaluation égal à |2025-12-31|
+  définition depuis_veille.mise_à_disposition égal à MiseÀDispositionDepuis contenu |2026-01-01|
+  définition depuis_veille.clause_contraire_des_conventions_L313_37 égal à faux
+  définition depuis_veille.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion depuis_veille.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas d'essai synthétique : évaluation au 2026-01-01 : interdite.
+  définition depuis_premier_jour.date_d_application égal à |2001-01-01|
+  définition depuis_premier_jour.date_d_évaluation égal à |2026-01-01|
+  définition depuis_premier_jour.mise_à_disposition égal à MiseÀDispositionDepuis contenu |2026-01-01|
+  définition depuis_premier_jour.clause_contraire_des_conventions_L313_37 égal à faux
+  définition depuis_premier_jour.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion depuis_premier_jour.transmission_interdite_à_la_date_d_évaluation = TransmissionInterdite
+
+  # Cas d'essai synthétique : évaluation au 2030-06-01, aucune fin connue : interdite.
+  définition depuis_longtemps.date_d_application égal à |2001-01-01|
+  définition depuis_longtemps.date_d_évaluation égal à |2030-06-01|
+  définition depuis_longtemps.mise_à_disposition égal à MiseÀDispositionDepuis contenu |2026-01-01|
+  définition depuis_longtemps.clause_contraire_des_conventions_L313_37 égal à faux
+  définition depuis_longtemps.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion depuis_longtemps.transmission_interdite_à_la_date_d_évaluation = TransmissionInterdite
+
+  # Cas d'essai synthétique : même cas, clause contraire : permise.
+  définition depuis_clause_contraire.date_d_application égal à |2001-01-01|
+  définition depuis_clause_contraire.date_d_évaluation égal à |2030-06-01|
+  définition depuis_clause_contraire.mise_à_disposition égal à MiseÀDispositionDepuis contenu |2026-01-01|
+  définition depuis_clause_contraire.clause_contraire_des_conventions_L313_37 égal à vrai
+  définition depuis_clause_contraire.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion depuis_clause_contraire.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas d'essai synthétique : aucune mise à disposition : permise.
+  définition pas_de_mise_à_disposition.date_d_application égal à |2001-01-01|
+  définition pas_de_mise_à_disposition.date_d_évaluation égal à |2026-01-01|
+  définition pas_de_mise_à_disposition.mise_à_disposition égal à PasDeMiseÀDisposition
+  définition pas_de_mise_à_disposition.clause_contraire_des_conventions_L313_37 égal à faux
+  définition pas_de_mise_à_disposition.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion pas_de_mise_à_disposition.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
+
+  # Cas d'essai synthétique : dates non établies, sans clause contraire : à qualifier.
+  définition dates_non_établies.date_d_application égal à |2001-01-01|
+  définition dates_non_établies.date_d_évaluation égal à |2026-01-01|
+  définition dates_non_établies.mise_à_disposition égal à DatesNonÉtablies
+  définition dates_non_établies.clause_contraire_des_conventions_L313_37 égal à faux
+  définition dates_non_établies.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion dates_non_établies.transmission_interdite_à_la_date_d_évaluation = InterdictionÀQualifier
+
+  # Cas d'essai synthétique : dates non établies, clause contraire : permise.
+  définition dates_non_établies_clause_contraire.date_d_application égal à |2001-01-01|
+  définition dates_non_établies_clause_contraire.date_d_évaluation égal à |2026-01-01|
+  définition dates_non_établies_clause_contraire.mise_à_disposition égal à DatesNonÉtablies
+  définition dates_non_établies_clause_contraire.clause_contraire_des_conventions_L313_37 égal à vrai
+  définition dates_non_établies_clause_contraire.appréciation_dernier_jour_de_la_mise_à_disposition_inclus égal à Absent
+  assertion dates_non_établies_clause_contraire.transmission_interdite_à_la_date_d_évaluation = TransmissionPermise
 ```

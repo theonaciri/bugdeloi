@@ -4,6 +4,8 @@ Est puni d'un emprisonnement de cinq ans et d'une amende de 9 000 euros le fait,
 
 Interface `ManquementsDuLiquidateur231_20@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
 
+L'appelant indique si l'auteur est le liquidateur, s'il a fait usage des biens ou du crédit de la société en liquidation, si cet usage avait un but personnel ou de favoritisme, et fournit les trois qualifications appréciées (mauvaise foi, caractère contraire à l'intérêt de la société, connaissance de ce caractère). `usage_illégitime` réunit les éléments de l'usage (usage, caractère contraire connu, but) ; `infraction_constituée` y ajoute la qualité de liquidateur et la mauvaise foi, et ouvre les peines maximales de cinq ans d'emprisonnement et de 9 000 € d'amende, qui valent zéro sinon.
+
 ```catala
 déclaration champ d'application ManquementsDuLiquidateur231_20:
   entrée date_d_application contenu date
@@ -17,70 +19,140 @@ déclaration champ d'application ManquementsDuLiquidateur231_20:
   résultat infraction_constituée contenu booléen
   résultat emprisonnement_encouru contenu durée
   résultat amende_encourue contenu argent
-```
 
-```catala
-# LEGIARTI000006652021
-déclaration constante peine_emprisonnement_prévue contenu durée égal à 5 ans
-
-# LEGIARTI000006652021
-déclaration constante peine_amende_prévue contenu argent égal à 9000 €
-
-# Article L231-20
-déclaration constante peine_nulle_durée contenu durée égal à 0 jour
-
-# Article L231-20
-déclaration constante peine_nulle_amende contenu argent égal à 0 €
-```
-
-```catala
 champ d'application ManquementsDuLiquidateur231_20:
-  # LEGIARTI000006652021, début de validité de la version.
+  # LEGIARTI000006652021, version applicable à compter du 2002-01-01.
   assertion date_d_application >= |2002-01-01|
 
+  # Article L231-20 : usage des biens ou du crédit de la société en liquidation, que l'auteur sait
+  # contraire à l'intérêt de celle-ci, à des fins personnelles ou pour favoriser une autre société ou
+  # entreprise dans laquelle il est intéressé.
   définition usage_illégitime égal à
-    est_liquidateur
-    et usage_des_biens_ou_du_crédit_de_la_société_en_liquidation
-    et appréciation_mauvaise_foi
+    usage_des_biens_ou_du_crédit_de_la_société_en_liquidation
     et appréciation_usage_contraire_à_l_intérêt_de_la_société
     et appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société
     et but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée
 
-  définition infraction_constituée égal à usage_illégitime
+  # Article L231-20 : le fait, pour le liquidateur, de faire de mauvaise foi cet usage.
+  définition infraction_constituée égal à
+    est_liquidateur et appréciation_mauvaise_foi et usage_illégitime
 
-  définition emprisonnement_encouru égal à
-    si infraction_constituée alors peine_emprisonnement_prévue sinon peine_nulle_durée
+  # Article L231-20 : emprisonnement de cinq ans.
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 5 an
+  # Article L231-20 (fiche LEGIARTI000006652021) : sans infraction, aucune peine, 0 jour.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
 
-  définition amende_encourue égal à
-    si infraction_constituée alors peine_amende_prévue sinon peine_nulle_amende
+  # Article L231-20 : amende de 9 000 euros.
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 9 000 €
+  # Article L231-20 (fiche LEGIARTI000006652021) : sans infraction, aucune peine, 0 €.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
-champ d'application TestManquementsLiquidateurConstitue:
-  définition ManquementsDuLiquidateur231_20.date_d_application égal à |2010-06-01|
-  définition ManquementsDuLiquidateur231_20.est_liquidateur égal à vrai
-  définition ManquementsDuLiquidateur231_20.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
-  définition ManquementsDuLiquidateur231_20.appréciation_mauvaise_foi égal à vrai
-  définition ManquementsDuLiquidateur231_20.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
-  définition ManquementsDuLiquidateur231_20.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
-  définition ManquementsDuLiquidateur231_20.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
-  assertion ManquementsDuLiquidateur231_20.infraction_constituée
-  assertion ManquementsDuLiquidateur231_20.emprisonnement_encouru égal à 5 ans
-  assertion ManquementsDuLiquidateur231_20.amende_encourue égal à 9000 €
+déclaration champ d'application TestManquementsDuLiquidateur231_20:
+  infraction_constituée champ d'application ManquementsDuLiquidateur231_20
+  pas_liquidateur champ d'application ManquementsDuLiquidateur231_20
+  sans_usage champ d'application ManquementsDuLiquidateur231_20
+  bonne_foi champ d'application ManquementsDuLiquidateur231_20
+  usage_conforme champ d'application ManquementsDuLiquidateur231_20
+  sans_connaissance champ d'application ManquementsDuLiquidateur231_20
+  sans_but_personnel champ d'application ManquementsDuLiquidateur231_20
 
-#[test]
-champ d'application TestManquementsLiquidateurNonConstitue:
-  définition ManquementsDuLiquidateur231_20.date_d_application égal à |2010-06-01|
-  définition ManquementsDuLiquidateur231_20.est_liquidateur égal à faux
-  définition ManquementsDuLiquidateur231_20.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
-  définition ManquementsDuLiquidateur231_20.appréciation_mauvaise_foi égal à vrai
-  définition ManquementsDuLiquidateur231_20.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
-  définition ManquementsDuLiquidateur231_20.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
-  définition ManquementsDuLiquidateur231_20.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
-  assertion non ManquementsDuLiquidateur231_20.infraction_constituée
-  assertion ManquementsDuLiquidateur231_20.emprisonnement_encouru égal à 0 jour
-  assertion ManquementsDuLiquidateur231_20.amende_encourue égal à 0 €
+champ d'application TestManquementsDuLiquidateur231_20:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions
+  # réunies : cinq ans et 9 000 €.
+  définition infraction_constituée.date_d_application égal à |2002-01-01|
+  définition infraction_constituée.est_liquidateur égal à vrai
+  définition infraction_constituée.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
+  définition infraction_constituée.appréciation_mauvaise_foi égal à vrai
+  définition infraction_constituée.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition infraction_constituée.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition infraction_constituée.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
+  assertion infraction_constituée.usage_illégitime = vrai
+  assertion infraction_constituée.infraction_constituée = vrai
+  assertion infraction_constituée.emprisonnement_encouru = 5 an
+  assertion infraction_constituée.amende_encourue = 9 000 €
+
+  # Cas d'essai synthétique : l'auteur n'est pas le liquidateur ; aucune peine.
+  définition pas_liquidateur.date_d_application égal à |2002-01-01|
+  définition pas_liquidateur.est_liquidateur égal à faux
+  définition pas_liquidateur.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
+  définition pas_liquidateur.appréciation_mauvaise_foi égal à vrai
+  définition pas_liquidateur.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition pas_liquidateur.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition pas_liquidateur.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
+  assertion pas_liquidateur.usage_illégitime = vrai
+  assertion pas_liquidateur.infraction_constituée = faux
+  assertion pas_liquidateur.emprisonnement_encouru = 0 jour
+  assertion pas_liquidateur.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : aucun usage des biens ou du crédit de la société ; aucune peine.
+  définition sans_usage.date_d_application égal à |2002-01-01|
+  définition sans_usage.est_liquidateur égal à vrai
+  définition sans_usage.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à faux
+  définition sans_usage.appréciation_mauvaise_foi égal à vrai
+  définition sans_usage.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition sans_usage.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition sans_usage.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
+  assertion sans_usage.usage_illégitime = faux
+  assertion sans_usage.infraction_constituée = faux
+  assertion sans_usage.emprisonnement_encouru = 0 jour
+  assertion sans_usage.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : mauvaise foi non retenue ; aucune peine.
+  définition bonne_foi.date_d_application égal à |2002-01-01|
+  définition bonne_foi.est_liquidateur égal à vrai
+  définition bonne_foi.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
+  définition bonne_foi.appréciation_mauvaise_foi égal à faux
+  définition bonne_foi.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition bonne_foi.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition bonne_foi.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
+  assertion bonne_foi.usage_illégitime = vrai
+  assertion bonne_foi.infraction_constituée = faux
+  assertion bonne_foi.emprisonnement_encouru = 0 jour
+  assertion bonne_foi.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : usage non contraire à l'intérêt de la société ; aucune peine.
+  définition usage_conforme.date_d_application égal à |2002-01-01|
+  définition usage_conforme.est_liquidateur égal à vrai
+  définition usage_conforme.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
+  définition usage_conforme.appréciation_mauvaise_foi égal à vrai
+  définition usage_conforme.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à faux
+  définition usage_conforme.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition usage_conforme.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
+  assertion usage_conforme.usage_illégitime = faux
+  assertion usage_conforme.infraction_constituée = faux
+  assertion usage_conforme.emprisonnement_encouru = 0 jour
+  assertion usage_conforme.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : le liquidateur ne savait pas l'usage contraire ; aucune peine.
+  définition sans_connaissance.date_d_application égal à |2002-01-01|
+  définition sans_connaissance.est_liquidateur égal à vrai
+  définition sans_connaissance.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
+  définition sans_connaissance.appréciation_mauvaise_foi égal à vrai
+  définition sans_connaissance.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition sans_connaissance.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à faux
+  définition sans_connaissance.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à vrai
+  assertion sans_connaissance.usage_illégitime = faux
+  assertion sans_connaissance.infraction_constituée = faux
+  assertion sans_connaissance.emprisonnement_encouru = 0 jour
+  assertion sans_connaissance.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : ni fin personnelle ni favoritisme ; aucune peine.
+  définition sans_but_personnel.date_d_application égal à |2002-01-01|
+  définition sans_but_personnel.est_liquidateur égal à vrai
+  définition sans_but_personnel.usage_des_biens_ou_du_crédit_de_la_société_en_liquidation égal à vrai
+  définition sans_but_personnel.appréciation_mauvaise_foi égal à vrai
+  définition sans_but_personnel.appréciation_usage_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition sans_but_personnel.appréciation_connaissance_du_caractère_contraire_à_l_intérêt_de_la_société égal à vrai
+  définition sans_but_personnel.but_personnel_ou_favoritisme_pour_une_autre_société_ou_entreprise_intéressée égal à faux
+  assertion sans_but_personnel.usage_illégitime = faux
+  assertion sans_but_personnel.infraction_constituée = faux
+  assertion sans_but_personnel.emprisonnement_encouru = 0 jour
+  assertion sans_but_personnel.amende_encourue = 0 €
 ```
-
-Note : ce fragment n'a pas été compilé (aucun outil lancé). Trois points à vérifier avec `catala` 1.3.2 : l'opérateur de comparaison de dates dans l'`assertion` (`>=` tel que demandé, à remplacer par la variante `@` si le compilateur la refuse), la syntaxe exacte des `déclaration constante` en français, et la forme des tests (`#[test]` avec appels de sous-champ d'application).

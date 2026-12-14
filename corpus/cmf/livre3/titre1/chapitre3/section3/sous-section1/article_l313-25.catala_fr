@@ -4,6 +4,8 @@ Le bordereau est signé par le cédant. La signature est apposée soit à la mai
 
 Interface `BordereauL313_25@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique si le bordereau est signé par le cédant, le mode de signature (à la main ou par procédé non manuscrit, tous deux admis) et qui a apposé la date. `signature_conforme` vaut vrai si le cédant a signé, `date_conforme` si le cessionnaire a daté, et `conditions_du_bordereau_réunies` réunit les deux ; une date absente et une date apposée par un autre sont distinctes en entrée mais toutes deux non conformes. La faculté de stipuler le bordereau à ordre est hors périmètre.
+
 ```catala
 déclaration énumération BordereauL313_25ModeDeSignature:
   -- ÀLaMain
@@ -24,28 +26,78 @@ déclaration champ d'application BordereauL313_25:
   résultat conditions_du_bordereau_réunies contenu booléen
 
 champ d'application BordereauL313_25:
-  # LEGIARTI000006652140, début de validité de la version.
+  # LEGIARTI000006652140, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  # LEGIARTI000006652140
+  # Article L313-25, première et deuxième phrases : le bordereau est signé par le cédant, à la main ou
+  # par tout procédé non manuscrit ; les deux modes sont admis, le mode est sans effet.
   définition signature_conforme égal à signature_apposée_par_le_cédant
 
-  # LEGIARTI000006652140
-  définition date_conforme égal à
-    date_du_bordereau = BordereauL313_25Date.DateApposéeParLeCessionnaire
+  # Article L313-25, quatrième phrase : la date est apposée par le cessionnaire.
+  définition date_conforme sous condition date_du_bordereau = DateApposéeParLeCessionnaire
+  conséquence égal à vrai
+  # Article L313-25, quatrième phrase : une date absente ou apposée par un autre n'est pas conforme.
+  définition date_conforme sous condition
+    date_du_bordereau = DateAbsente ou date_du_bordereau = DateApposéeParUnAutre
+  conséquence égal à faux
 
-  # LEGIARTI000006652140
-  définition conditions_du_bordereau_réunies égal à
-    signature_conforme et date_conforme
-
-#[test]
-champ d'application TestBordereauConforme:
-  appel bordereau champ d'application BordereauL313_25:
-    définition date_d_application égal à |2001-01-01|
-    définition signature_apposée_par_le_cédant égal à vrai
-    définition mode_de_signature égal à BordereauL313_25ModeDeSignature.ÀLaMain
-    définition date_du_bordereau égal à BordereauL313_25Date.DateApposéeParLeCessionnaire
-  assertion bordereau.conditions_du_bordereau_réunies
+  # Article L313-25 : les deux conditions énoncées par le texte.
+  définition conditions_du_bordereau_réunies égal à signature_conforme et date_conforme
 ```
 
-Le bloc de test n'a pas été compilé : vérifier la syntaxe des appels de champ d'application avec `catala` 1.3.2 avant fusion.
+```catala
+#[test]
+déclaration champ d'application TestBordereauL313_25:
+  conforme_à_la_main champ d'application BordereauL313_25
+  conforme_procédé_non_manuscrit champ d'application BordereauL313_25
+  pas_signé_par_le_cédant champ d'application BordereauL313_25
+  date_absente champ d'application BordereauL313_25
+  date_par_un_autre champ d'application BordereauL313_25
+
+champ d'application TestBordereauL313_25:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signé à la main par le
+  # cédant, daté par le cessionnaire : conforme.
+  définition conforme_à_la_main.date_d_application égal à |2001-01-01|
+  définition conforme_à_la_main.signature_apposée_par_le_cédant égal à vrai
+  définition conforme_à_la_main.mode_de_signature égal à ÀLaMain
+  définition conforme_à_la_main.date_du_bordereau égal à DateApposéeParLeCessionnaire
+  assertion conforme_à_la_main.signature_conforme = vrai
+  assertion conforme_à_la_main.date_conforme = vrai
+  assertion conforme_à_la_main.conditions_du_bordereau_réunies = vrai
+
+  # Cas d'essai synthétique : signature par procédé non manuscrit : également conforme.
+  définition conforme_procédé_non_manuscrit.date_d_application égal à |2001-01-01|
+  définition conforme_procédé_non_manuscrit.signature_apposée_par_le_cédant égal à vrai
+  définition conforme_procédé_non_manuscrit.mode_de_signature égal à ProcédéNonManuscrit
+  définition conforme_procédé_non_manuscrit.date_du_bordereau égal à DateApposéeParLeCessionnaire
+  assertion conforme_procédé_non_manuscrit.signature_conforme = vrai
+  assertion conforme_procédé_non_manuscrit.date_conforme = vrai
+  assertion conforme_procédé_non_manuscrit.conditions_du_bordereau_réunies = vrai
+
+  # Cas d'essai synthétique : bordereau non signé par le cédant.
+  définition pas_signé_par_le_cédant.date_d_application égal à |2001-01-01|
+  définition pas_signé_par_le_cédant.signature_apposée_par_le_cédant égal à faux
+  définition pas_signé_par_le_cédant.mode_de_signature égal à ÀLaMain
+  définition pas_signé_par_le_cédant.date_du_bordereau égal à DateApposéeParLeCessionnaire
+  assertion pas_signé_par_le_cédant.signature_conforme = faux
+  assertion pas_signé_par_le_cédant.date_conforme = vrai
+  assertion pas_signé_par_le_cédant.conditions_du_bordereau_réunies = faux
+
+  # Cas d'essai synthétique : aucune date.
+  définition date_absente.date_d_application égal à |2001-01-01|
+  définition date_absente.signature_apposée_par_le_cédant égal à vrai
+  définition date_absente.mode_de_signature égal à ÀLaMain
+  définition date_absente.date_du_bordereau égal à DateAbsente
+  assertion date_absente.signature_conforme = vrai
+  assertion date_absente.date_conforme = faux
+  assertion date_absente.conditions_du_bordereau_réunies = faux
+
+  # Cas d'essai synthétique : date apposée par une autre personne que le cessionnaire.
+  définition date_par_un_autre.date_d_application égal à |2001-01-01|
+  définition date_par_un_autre.signature_apposée_par_le_cédant égal à vrai
+  définition date_par_un_autre.mode_de_signature égal à ÀLaMain
+  définition date_par_un_autre.date_du_bordereau égal à DateApposéeParUnAutre
+  assertion date_par_un_autre.signature_conforme = vrai
+  assertion date_par_un_autre.date_conforme = faux
+  assertion date_par_un_autre.conditions_du_bordereau_réunies = faux
+```
