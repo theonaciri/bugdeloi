@@ -20,7 +20,7 @@ Le corpus compile avec **Catala 1.3.2** : préfère toujours la documentation de
 | Programmes de l’Inria (lecture de la syntaxe en situation ; jamais recopiés)                                                 | <https://github.com/CatalaLang/catala-examples>                                  |
 
 Le livre est en anglais et écrit ses exemples en Catala anglais : les mots-clés français
-correspondants sont dans l’aide-mémoire `syntax_fr.catala_fr`. `tools/bdl.sh doc` affiche ces liens.
+correspondants sont dans l’aide-mémoire `syntax_fr.catala_fr`. `bun tools/bdl.ts doc` affiche ces liens.
 
 L’aide-mémoire montre aussi l’arrondi explicite (`arrondi de 9,99€`) et les opérateurs typés (`+€`,
 `+^`), absents de ce guide. Il ne liste pas les fonctions de la bibliothèque standard : elles sont
@@ -53,10 +53,10 @@ Interface `<Nom>@v1`. Version applicable à compter du <date_debut>, sans date d
 Quand la fiche d’analyse (la plus récente : `<LEGIARTI>.v2.md` remplace `<LEGIARTI>.md`) contient un
 bloc ` ```catala ` de déclaration, ce bloc est l’interface : recopie ses structures, ses énumérations et
 la déclaration du champ d’application à l’identique, ajoute seulement tes variables `interne`, et cite
-la même version (``Interface `Nom@v2` ``). `tools/bdl.sh check` refuse tout écart.
+la même version (``Interface `Nom@v2` ``). `bun tools/bdl.ts check` refuse tout écart.
 
-Le titre et le texte sont écrits par `tools/bdl.sh next`. Le texte reste identique au caractère près :
-`tools/bdl.sh check` le compare à la citation de la fiche d’analyse, et `promote-corpus` à LEGI.
+Le titre et le texte sont écrits par `bun tools/bdl.ts next`. Le texte reste identique au caractère près :
+`bun tools/bdl.ts check` le compare à la citation de la fiche d’analyse, et `promote-corpus` à LEGI.
 
 ## Texte douteux
 
@@ -165,7 +165,7 @@ tentants sont `résultat`, `entrée`, `interne`, `contexte`, `donnée`, `conditi
 `étiquette`, `exception`, `type`, `règle`, `structure`, `somme`, `contenu`, `date`, `durée`, `argent`,
 `entier`, `an`, `mois`, `jour`, `minimum`, `maximum`. L’erreur est obscure (« Syntax error at "résultat":
 expected the name of this struct data. Those are valid at this point: "somme" ») : préfère
-`résultat_du_bilan`, `date_de_clôture`, `montant_de_la_somme`. `tools/bdl.sh check` refuse ces noms
+`résultat_du_bilan`, `date_de_clôture`, `montant_de_la_somme`. `bun tools/bdl.ts check` refuse ces noms
 avant la compilation, avec un message clair. Liste complète : les `MS_` du
 [lexer français 1.3.2](https://github.com/CatalaLang/catala/blob/1.3.2/compiler/surface/lexer_fr.cppo.ml).
 
@@ -256,7 +256,7 @@ la PR au lieu d'inventer la règle.
 
 Chaque constante de la règle (montant, taux, seuil, durée, date, rang) est précédée dans les trois
 lignes au-dessus d’un commentaire qui cite l’article et l’alinéa qui la fixent : `# CGI, article 28 : …`.
-`tools/bdl.sh check` refuse une constante sans citation et donne sa ligne. Dans une expression longue
+`bun tools/bdl.ts check` refuse une constante sans citation et donne sa ligne. Dans une expression longue
 (barème, fenêtre de dates), un commentaire se place entre deux lignes, juste avant la branche :
 
 ```catala
@@ -308,7 +308,8 @@ champ d'application TestRevenuNetFoncier:
 
 ## Contrôler
 
-`tools/bdl.sh check <id>` (ou `tools/bdl.sh check <fichier.catala_fr>…` sans bail, pour corriger un
+`bun tools/bdl.ts check <id>` (ou `bun tools/bdl.ts check <fichier.catala_fr>…` sans bail, pour corriger un
 fichier déjà déposé) lance `scripts/check-corpus-pr.ts` (en-têtes, doublons, texte et nom du champ
-d’application comparés à la fiche d’analyse) puis `clerk test` dans le conteneur Catala épinglé. Une
+d’application comparés à la fiche d’analyse). La CI lance ensuite `clerk test` dans le conteneur Catala épinglé ;
+`tools/bdl.sh setup --local-catala`, puis `tools/bdl.sh check`, le font sur votre machine. Une
 erreur « Incompatible types: got bool, expected money » vient presque toujours d’une parenthèse manquante.

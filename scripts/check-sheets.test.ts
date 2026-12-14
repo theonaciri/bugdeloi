@@ -369,6 +369,65 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
       '- Alinéa 1 : calculable.',
     ].join('\n')
 
+  test('signale les syntaxes rencontrées ensemble dans les cinq interfaces de la PR 486', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    const bad = errors([
+      'déclaration énumération Choix',
+      '  | Aucun',
+      'déclaration structure Valeur:',
+      '  champ montant contenu argent optionnel',
+      "déclaration champ d'application Test@v1:",
+      "déclaration champ d'application:",
+      '  entrée choix contenu Choix optionnel',
+    ])
+    for (const hint of [
+      'termine la déclaration',
+      'barre verticale',
+      'donnée nom',
+      'optionnel de argent',
+      '@vN',
+      'nom proposé',
+      'optionnel de Choix',
+    ])
+      expect(bad.some((e) => e.includes(hint))).toBe(true)
+    expect(
+      errors([
+        'déclaration énumération Choix :',
+        '  -- Aucun',
+        'déclaration structure Valeur:',
+        '  donnée montant contenu optionnel de argent',
+        "déclaration champ d'application Test:",
+        '  entrée choix contenu optionnel de Choix',
+      ]),
+    ).toEqual([])
+  })
+
+  test('accepte le deux-points d’une déclaration placé sur une ligne suivante', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    expect(
+      errors([
+        'déclaration structure Valeur',
+        ':',
+        '  donnée montant contenu argent',
+        'déclaration énumération Choix',
+        '  # commentaire avant le deux-points',
+        '',
+        '  :',
+        '  -- Aucun',
+        'déclaration énumération Autre:',
+        '  -- Aucun',
+        "déclaration champ d'application Test",
+        ':',
+        '  entrée choix contenu Choix',
+      ]),
+    ).toEqual([expect.stringContaining('« Aucun » dupliquée entre « Choix » et « Autre »')])
+    expect(errors(["déclaration champ d'application Test", '  entrée choix contenu booléen'])).toEqual([
+      expect.stringContaining('termine la déclaration'),
+    ])
+  })
+
   test('refuse une entrée sans mot-clé contenu', () => {
     const s = validSheet("déclaration champ d'application Test:\n  entrée actif booléen")
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
@@ -390,6 +449,23 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
       expect.stringContaining('dupliquée entre « A » et « B »'),
     ])
+  })
+
+  test('refuse les blocs Catala invalides (variante, optionnel sans de, énumération avec accolade)', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A {',
+        '  variante Foo',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu optionnel date',
+        '  entrée b contenu liste entier',
+      ].join('\n'),
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('jamais de « {'))).toBe(true)
+    expect(errs.some((e) => e.includes('« variante » n’existe pas'))).toBe(true)
+    expect(errs.some((e) => e.includes('« optionnel de date »'))).toBe(true)
+    expect(errs.some((e) => e.includes('« liste de entier »'))).toBe(true)
   })
 
   test('refuse les caractères UTF-8 corrompus', () => {

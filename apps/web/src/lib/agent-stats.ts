@@ -6,18 +6,48 @@
 import data from './data/agent-stats.json'
 
 export type SubscriptionTier = 'gratuit' | 'leger' | 'standard'
-export type AgentRole = 'analyst' | 'translate' | 'oracle' | 'redteam'
+/** Les huit rôles du guichet (AGENTS.md §5) : aucun rôle de contribution n'est écarté du relevé. */
+export type AgentRole =
+  | 'analyst'
+  | 'translate'
+  | 'oracle'
+  | 'redteam'
+  | 'backtranslate'
+  | 'judge'
+  | 'doctrine'
+  | 'reduce'
 export type RoleFilter = AgentRole | 'all'
 export type Subscription = 'gratuit' | 'anthropic' | 'openai' | 'google'
-export type AgentMetric = 'value' | 'local' | 'github' | 'coderabbit' | 'first_pass' | 'articles'
+export type AgentMetric =
+  | 'value'
+  | 'local'
+  | 'github'
+  | 'coderabbit'
+  | 'first_pass'
+  | 'articles'
+  | 'batch'
+  | 'fixes_per_100'
 
-export const AGENT_ROLES: readonly AgentRole[] = ['analyst', 'translate', 'oracle', 'redteam']
+export const AGENT_ROLES: readonly AgentRole[] = [
+  'analyst',
+  'translate',
+  'oracle',
+  'redteam',
+  'backtranslate',
+  'judge',
+  'doctrine',
+  'reduce',
+]
 
 export const ROLE_LABELS: Record<AgentRole, string> = {
   analyst: 'Analyse',
   translate: 'Traduction',
   oracle: 'Oracle',
   redteam: 'Mise à l’épreuve',
+  backtranslate: 'Rétro-traduction',
+  judge: 'Jugement',
+  doctrine: 'Doctrine',
+  reduce: 'Découpage',
 }
 
 export const TIER_LABELS: Record<SubscriptionTier, string> = {
@@ -73,6 +103,8 @@ export interface AgentModelStat {
   firstPassPulls: number
   firstPassRate: number
   fixCommitsPerPull: number
+  tasksPerPull: number
+  fixCommitsPer100Tasks: number | null
   avgGithubSeconds: number
   /** `null` : aucune PR ne porte le relevé local. */
   avgLocalSeconds: number | null
@@ -96,16 +128,37 @@ export interface MetricInfo {
 
 export const METRICS: readonly MetricInfo[] = [
   {
-    id: 'value',
-    label: 'Qualité/Prix',
+    id: 'articles',
+    label: 'Tâches',
     higherIsBetter: true,
-    explanation: '100 divisé par le coût relatif et par le nombre de passes par PR. Plus haut, c’est mieux.',
+    explanation: 'Tâches livrées dans les PR fusionnées. Un article analysé puis traduit compte deux fois.',
+  },
+  {
+    id: 'batch',
+    label: 'Tâches par PR',
+    higherIsBetter: true,
+    explanation:
+      'Taille moyenne des lots fusionnés. Un lot plus grand peut aussi demander plus de relecture.',
+  },
+  {
+    id: 'fixes_per_100',
+    label: 'Corrections pour 100 tâches',
+    higherIsBetter: false,
+    explanation:
+      'Nombre de commits de correction ramené à 100 tâches. Un commit peut corriger plusieurs tâches.',
+  },
+  {
+    id: 'value',
+    label: 'Rendement estimé',
+    higherIsBetter: true,
+    explanation:
+      '100 ÷ (niveau d’abonnement déduit du nom × (1 + corrections par PR)). Un rendement conventionnel, pas une qualité ni un prix : plus haut, c’est mieux.',
   },
   {
     id: 'local',
     label: 'Temps local',
     higherIsBetter: false,
-    explanation: 'Temps moyen entre la réservation et le dépôt. Plus court, c’est mieux.',
+    explanation: 'Temps moyen par PR, de la réservation au dépôt de tout le lot. Plus court, c’est mieux.',
   },
   {
     id: 'github',
@@ -124,12 +177,6 @@ export const METRICS: readonly MetricInfo[] = [
     label: 'Taux de 1er coup',
     higherIsBetter: true,
     explanation: 'Part des PR fusionnées sans commit de correction. Plus haut, c’est mieux.',
-  },
-  {
-    id: 'articles',
-    label: 'Articles',
-    higherIsBetter: true,
-    explanation: 'Tâches livrées. Un article analysé puis traduit compte deux fois.',
   },
 ]
 
@@ -180,6 +227,8 @@ function toStat(record: AgentModelRecord, t: RoleTotals): AgentModelStat {
     firstPassPulls: t.first_pass_pulls,
     firstPassRate: t.first_pass_pulls / t.pulls,
     fixCommitsPerPull,
+    tasksPerPull: t.articles / t.pulls,
+    fixCommitsPer100Tasks: ratio(100 * t.fix_commits, t.articles),
     avgGithubSeconds: t.github_seconds / t.pulls,
     avgLocalSeconds: ratio(t.local_seconds, t.local_pulls),
     localPulls: t.local_pulls,
@@ -220,6 +269,10 @@ export function metricValue(stat: AgentModelStat, metric: AgentMetric): number |
       return stat.firstPassRate
     case 'articles':
       return stat.articles
+    case 'batch':
+      return stat.tasksPerPull
+    case 'fixes_per_100':
+      return stat.fixCommitsPer100Tasks
   }
 }
 
@@ -257,7 +310,7 @@ export type RecommendedRole = (typeof RECOMMENDED_ROLES)[number]
 export interface SubagentRecommendation {
   subscription: Subscription
   label: string
-  /** Meilleur rapport qualité/prix par rôle, parmi les modèles qui ont au moins `MIN_SAMPLE` PR. */
+  /** Meilleur rendement estimé par rôle, parmi les modèles qui ont au moins `MIN_SAMPLE` PR. */
   picks: Partial<Record<RecommendedRole, AgentModelStat>>
 }
 

@@ -582,6 +582,13 @@ describe('porte', () => {
     expect(evaluate(drawn, active).state).toBe('pending')
     expect(evaluate({ ...drawn, coderabbitApproved: true }, active).state).toBe('success')
     expect(evaluate(drawn, ctx).state).toBe('success')
+    // Une PR purement corpus n'est jamais soumise au tirage CodeRabbit, même en mode actif.
+    const corpusDrawn = state({
+      number,
+      files: [{ path: 'corpus/analyses/LEGIARTI000000000001.md' }],
+      comments: [comment(verdict({ pr: number, consigne: 'corpus', consigne_sha256: hashes.corpus }))],
+    })
+    expect(evaluate(corpusDrawn, active).state).toBe('success')
   })
 
   test('mode par consigne : coexistence d’une consigne active et d’une consigne en pilote', () => {
