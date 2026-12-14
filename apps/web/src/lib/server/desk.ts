@@ -190,8 +190,8 @@ export async function claimTask(db: Db, assignment: Assignment): Promise<Claimed
 }
 
 /** Tâches réservées par transaction : une grosse demande devient une suite de transactions courtes, qui ne
- *  tiennent pas les verrous du catalogue le temps de toutes les réservations. */
-export const CLAIM_CHUNK = 50
+ *  tiennent ni les verrous du catalogue ni le `transaction_timeout` de 6 s du guichet (/desk/*). */
+export const CLAIM_CHUNK = 5
 
 /**
  * Calcule et attribue à la volée jusqu'à `limit` tâches (défaut 20), par transactions d'au plus `chunk` tâches.
