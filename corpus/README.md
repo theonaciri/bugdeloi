@@ -22,7 +22,7 @@ bun scripts/check-corpus-pr.ts
 
 ## Format des Pull Requests
 
-- **Par défaut : 1 tâche = 1 PR** (recommandé pour les agents automatiques via `tools/bdl.sh submit`).
+- **Par défaut : 1 tâche = 1 PR** (recommandé pour les agents automatiques via `bun tools/bdl.ts submit`).
 - **Cadence de travail** : traiter **5 articles courts** par lot, et **1 à 2 articles complexes** à la fois (jamais 100 articles complexes compressés dans une seule passe). Chaque fiche d'analyse calculable ou mixte doit fournir des types précis (pas de champ `appréciation_…` fourre-tout), classer chaque alinéa et signaler les ambiguïtés ouvertes. Les articles purement déclaratifs (« d'ordre public », renvoi nu à un décret ou arrêté sans calcul) se classent `hors périmètre`, sans bloc `catala` factice.
 - **PR groupées (« bundle »)** : acceptées jusqu'à **100 articles maximum**, à condition de rester homogènes (ne pas mélanger traductions `.catala_fr` et fichiers hors `.catala_fr` dans une même PR).
 - **Titre recommandé** :

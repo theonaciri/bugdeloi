@@ -62,6 +62,8 @@ export function sheetErrors(
     fail(
       'une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala. Si l’article est hors périmètre, la section « Classement » dit « hors périmètre » et n’emploie ni « calculable » seul ni « entrée d’appréciation ».',
     )
+  if (block === null && /```catala/.test(sheet))
+    fail('bloc ```catala non fermé : il manque la ligne de fermeture ```.')
   if (block) {
     for (const match of block.matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
       if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
@@ -69,11 +71,50 @@ export function sheetErrors(
     for (const match of block.matchAll(/^\s*(donnée|entrée|résultat)\s+(\S+)\s+(?!contenu\b)(\S+)/gm)) {
       fail(`syntaxe Catala invalide : « ${match[1]} ${match[2]} ${match[3]} » doit utiliser « contenu ».`)
     }
+    if (/^\s*déclaration\s+énumération\s+\S+\s*\{/m.test(block))
+      fail('syntaxe Catala invalide : un nom d’énumération est suivi de « : », jamais de « { ».')
+    const blockLines = block.split('\n').map((rawLine) => rawLine.replace(/#.*/, '').trimEnd())
+    for (const [index, line] of blockLines.entries()) {
+      if (/^\s*champ\s+\S+\s+contenu\s/.test(line))
+        fail('syntaxe Catala invalide : déclare chaque champ de structure avec « donnée nom contenu type ».')
+      if (/^\s*\|\s+\p{Lu}/u.test(line))
+        fail('syntaxe Catala invalide : une variante commence par « -- », pas par une barre verticale.')
+      if (/^\s*déclaration\s+champ d'application\s*:/.test(line))
+        fail('syntaxe Catala invalide : donne au champ d’application le nom proposé dans la fiche.')
+      if (/^\s*déclaration\s+champ d'application\s+\S+@v\d+\s*:?$/.test(line))
+        fail('syntaxe Catala invalide : garde la version @vN dans la prose et retire-la du nom Catala.')
+      if (
+        /^\s*déclaration\s+(?:champ d'application|énumération|structure)\s+[\p{L}_][\p{L}\p{N}_]*$/u.test(
+          line,
+        ) &&
+        !blockLines
+          .slice(index + 1)
+          .find((next) => next.trim() !== '')
+          ?.trimStart()
+          .startsWith(':')
+      )
+        fail('syntaxe Catala invalide : termine la déclaration par « : ».')
+      const postfix = /^\s*(?:donnée|entrée|résultat|champ)\s+\S+\s+contenu\s+(\S+)\s+optionnel$/.exec(line)
+      if (postfix)
+        fail(`syntaxe Catala invalide : écris « optionnel de ${postfix[1]} » avant de soumettre la fiche.`)
+      if (/^\s*variante\s+\S/.test(line))
+        fail(
+          'syntaxe Catala invalide : « variante » n’existe pas ; écris une variante d’énumération « -- Nom ».',
+        )
+      if (/^\s*--\s+\S+\s*:/.test(line))
+        fail('syntaxe Catala invalide : une variante d’énumération ne se termine pas par « : ».')
+      const opt = /^\s*(?:donnée|entrée|résultat)\s+\S+\s+contenu\s+optionnel\s+(?!de\b)(\S+)/.exec(line)
+      if (opt?.[1])
+        fail(`syntaxe Catala invalide : « optionnel ${opt[1]} » doit s’écrire « optionnel de ${opt[1]} ».`)
+      const lst = /^\s*(?:donnée|entrée|résultat)\s+\S+\s+contenu\s+liste\s+(?!de\b)(\S+)/.exec(line)
+      if (lst?.[1])
+        fail(`syntaxe Catala invalide : « liste ${lst[1]} » doit s’écrire « liste de ${lst[1]} ».`)
+    }
     const seenVariants = new Map<string, string>()
     let currentEnum: string | null = null
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
-      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(line)
+      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*(?::|$)/.exec(line)
       if (enumHead?.[1]) {
         currentEnum = enumHead[1]
         continue
