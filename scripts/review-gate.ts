@@ -47,7 +47,6 @@ export interface PullState {
   changedFiles: number
   contribution?: { author: string; messages: string[] | null }
   reviews: {
-    localFamily?: string
     peerFamily?: string
     author: string
     bot: boolean
@@ -156,29 +155,24 @@ export const SELF_CORRECTION_FAMILIES: readonly string[] = ['anthropic']
 const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
 
 /**
- * Famille d'une revue locale consignée, lue sur la seule première ligne du corps, prise avant toute
- * normalisation : elle doit valoir exactement `BugDeLoi-Local-Review: <famille>`, espaces finaux tolérés. La
- * suite du corps n'est pas lue : certains outils de publication y ajoutent un pied de page que le relecteur ne
- * peut pas retirer. Le reste de la garde est inchangé (auteur de confiance, revue jamais modifiée, commit
- * jugé, règles de famille).
+ * Statut de commit par lequel une revue locale se consigne, sans message dans la conversation de la PR. C'est la
+ * seule forme admise (décision du mainteneur du 14/12/2026) : une revue GitHub qui porte la même ligne ne vaut
+ * rien.
  */
-export function localReviewFamily(body: string): string | undefined {
-  const first = body.split(/\r?\n/, 1)[0]?.trimEnd() ?? ''
-  return /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(first)?.[1]
-}
-
-/** Statut de commit par lequel une revue locale se consigne sans message dans la conversation de la PR. */
 export const LOCAL_REVIEW_CONTEXT = 'bugdeloi/local-review'
+
+/** Décision retenue par la garde ; « localFamily » ne vient que d'un statut `bugdeloi/local-review`. */
+type Decision = PullState['reviews'][number] & { localFamily?: string }
 
 /**
  * Revue locale consignée par un statut de commit du contexte `bugdeloi/local-review`. Seul compte le plus récent
  * statut de ce contexte : un statut posé après, quel que soit son état, retire le précédent, et deux statuts du
  * même instant ne valent rien. Il doit réussir, venir d'un compte de personne et porter pour toute description
- * `BugDeLoi-Local-Review: <famille>`. Il vaut alors une revue « Comment » de son auteur sur le commit jugé, et les
+ * `BugDeLoi-Local-Review: <famille>`. Il vaut alors une décision de son auteur sur le commit jugé, et les
  * autres conditions de la garde (auteur de confiance, règles de famille, correctifs seuls, fils clos)
- * s'appliquent sans changement. Un statut ne se modifie pas : il n'a pas d'historique à contrôler.
+ * s'appliquent comme aux revues. Un statut ne se modifie pas : il n'a pas d'historique à contrôler.
  */
-export function localStatusReview(pull: PullState): PullState['reviews'][number] | undefined {
+export function localStatusReview(pull: PullState): Decision | undefined {
   const [last, previous] = [...(pull.localStatuses ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   )
@@ -231,16 +225,22 @@ function peerApproved(pull: PullState): boolean {
     if (!family) return false
     families.add(family)
   }
+  const trusted = (r: Decision) => !r.bot && TRUSTED.has(r.author.toLowerCase()) && r.commit === pull.head
+  // Les revues GitHub ne portent jamais de revue locale : seul le statut `bugdeloi/local-review` en consigne une.
   const status = localStatusReview(pull)
-  const reviews = status ? [...pull.reviews, status] : pull.reviews
-  const decisions = reviews.filter(
-    (r) =>
-      !r.bot &&
-      TRUSTED.has(r.author.toLowerCase()) &&
-      r.commit === pull.head &&
-      (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state) ||
-        (r.state === 'COMMENTED' && r.localFamily)),
-  )
+  const decisions: Decision[] = [
+    ...pull.reviews
+      .filter((r) => trusted(r) && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
+      .map(({ peerFamily, author, bot, state, commit, submittedAt }) => ({
+        peerFamily,
+        author,
+        bot,
+        state,
+        commit,
+        submittedAt,
+      })),
+    ...(status && trusted(status) ? [status] : []),
+  ]
   if (
     decisions.some(
       (r) =>
@@ -804,10 +804,6 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     })),
     changedFiles: pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
-      localFamily:
-        r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
-          ? localReviewFamily(r.body)
-          : undefined,
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
           ? /^BugDeLoi-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
