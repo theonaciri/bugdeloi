@@ -49,17 +49,25 @@ déclaration champ d'application NotificationDécisionAgrémentD452_6:
 règle délai_en_mois contenu entier égal 6
 
 champ d'application NotificationDécisionAgrémentD452_6:
+  # Début de version LEGI 2005-09-28 · LEGIARTI000006641291
   assertion date_d_application >= |2005-09-28|
 
   # Six mois de calendrier : mois = mois du récépissé + 6, jour borné au dernier jour du mois cible
+  # Article D452-6 : six mois de calendrier à compter du récépissé ; index de mois ramené en base 1.
   règle mois_brut contenu entier égal date_to_month(date_du_récépissé) +@ délai_en_mois -@ 1
+  # Article D452-6 : douze mois par an pour convertir l'index de mois en année.
   règle année_échéance contenu entier égal date_to_year(date_du_récépissé) +@ mois_brut /@ 12
+  # Article D452-6 : douze mois par an, index de mois en base 1.
   règle mois_échéance contenu entier égal mois_brut %@ 12 +@ 1
   règle bissextile contenu booléen égal
+    # Article D452-6 : six mois de calendrier ; année bissextile du calendrier grégorien (multiple de 4, sauf de 100, sauf de 400).
     (année_échéance %@ 4 =@ 0 et non (année_échéance %@ 100 =@ 0)) ou année_échéance %@ 400 =@ 0
   règle jours_du_mois contenu entier égal
+    # Article D452-6 : six mois de calendrier ; février compte 29 jours les années bissextiles, 28 sinon.
     si mois_échéance =@ 2 alors (si bissextile alors 29 sinon 28)
+    # Article D452-6 : six mois de calendrier ; avril, juin, septembre et novembre comptent 30 jours.
     sinon si mois_échéance =@ 4 ou mois_échéance =@ 6 ou mois_échéance =@ 9 ou mois_échéance =@ 11 alors 30
+    # Article D452-6 : six mois de calendrier ; les autres mois comptent 31 jours.
     sinon 31
   règle jour_échéance contenu entier égal
     si date_to_day(date_du_récépissé) <=@ jours_du_mois alors date_to_day(date_du_récépissé) sinon jours_du_mois
@@ -69,15 +77,20 @@ champ d'application NotificationDécisionAgrémentD452_6:
   règle échéance_non_ouvrable contenu booléen égal
     existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance)
   règle jour_1_ouvrable contenu booléen égal
+    # Article D452-6 : report au premier jour ouvrable suivant.
     non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 1)
   règle jour_2_ouvrable contenu booléen égal
+    # Article D452-6 : second jour ouvrable suivant.
     non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 2)
   règle jour_3_ouvrable contenu booléen égal
+    # Article D452-6 : troisième jour ouvrable suivant.
     non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 3)
   règle décalage_report contenu entier égal
+    # Article D452-6 : décalage retenu selon le premier jour ouvrable trouvé (de un à quatre jours).
     si jour_1_ouvrable alors 1 sinon si jour_2_ouvrable alors 2 sinon si jour_3_ouvrable alors 3 sinon 4
   règle échéance_effective_int contenu entier égal
     date_to_int(échéance) +@
+    # Article D452-6 : aucun report si la date est ouvrable ou si l'appréciation ne le prévoit pas.
     (si échéance_non_ouvrable et appréciation_prolongation_si_échéance_non_ouvrable alors décalage_report sinon 0)
 
   définition date_limite_de_notification égal échéance
