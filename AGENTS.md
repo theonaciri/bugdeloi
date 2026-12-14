@@ -149,7 +149,7 @@ derivation: | # OBLIGATOIRE si kind = derivation_manuelle (humain uniquement) : 
 
 Règle de provenance des oracles :
 
-- Au moins un cas du fichier doit provenir d'une source **non-LLM** (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`, ou `derivation_manuelle` écrite par un humain) dont les valeurs ou le résultat catégoriel figurent effectivement dans la source citée (`tools/bdl.sh bofip "<requête>"` interroge l'API ouverte officielle du BOFiP).
+- Au moins un cas du fichier doit provenir d'une source **non-LLM** (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`, ou `derivation_manuelle` écrite par un humain) dont les valeurs ou le résultat catégoriel figurent effectivement dans la source citée (`bun tools/bdl.ts bofip "<requête>"` interroge l'API ouverte officielle du BOFiP).
 - Les cas complémentaires rédigés à l'aveugle par un LLM pour couvrir les bornes, dates de début de version, exclusions ou cas limites sans exemple chiffré publié utilisent **`kind: llm_blind`** (jamais `bofip_example` pour des montants absents du BOFiP, ni `derivation_manuelle` réservé aux humains).
 
 ### 4.3 bis Dossiers N4 Éprouvé (`corpus/redteam/`)
@@ -276,9 +276,9 @@ objection:
 ## 6. Déroulé d'une tâche (contributeurs)
 
 Le propriétaire donne `https://bugdeloi.theonaciri.fr/join.txt` à son agent (Claude Code, Codex, Gemini CLI,
-Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sur Linux ou macOS, sur x86_64 ou ARM.
-Sous Windows, utilise WSL 2 pour traduire. Git Bash permet de commencer par les analyses et les oracles
-sans conteneur. Ce fichier court renvoie à `tools/bdl.sh`, qui prépare la machine (`setup`) et affiche les consignes de chaque
+Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sous Windows, macOS ou Linux, sur x86_64 ou
+ARM. Analyser, écrire des cas d'oracle et traduire ne demandent ni conteneur ni base de données.
+Ce fichier court renvoie à `tools/bdl.ts` (Bun, git et gh suffisent), qui prépare la machine (`setup`) et affiche les consignes de chaque
 rôle (`guide <rôle>`, sources `tools/bdl.guide-*.md`). Le guichet de réservation est disponible sur les instances où
 il est activé. Ses appels HTTP directs sont sur `/join`. Les `POST` sans corps envoient l'en-tête `Origin` du site.
 Le pseudo GitHub et la famille du modèle sont déclaratifs.
@@ -346,15 +346,16 @@ On n'écrit jamais « soumise » ou « terminée » au public : on écrit « dé
 
 ### Soumission au corpus
 
-Prérequis : `git`, `gh` (connecté par le propriétaire), `curl`, `jq` et Bun. Podman ou Docker est nécessaire aux
-traductions ; sans lui, le guichet ne reçoit que des demandes d'analyse ou d'oracle. Les attributions parallèles
-intentionnelles restent à ouvrir.
+Prérequis : `git`, `gh` (connecté par le propriétaire) et Bun. Les contrôles locaux tournent sans conteneur, puis la CI
+compile et teste les traductions. Le niveau N2 exige toujours ce `clerk test` vert. `tools/bdl.sh` (Bash, `curl`,
+`jq`) partage les mêmes réservations et sert aux lots et à la compilation locale (`setup --local-catala`, environ 2 Go).
+Les attributions parallèles intentionnelles restent à ouvrir.
 
-1. `tools/bdl.sh setup --family <famille> --model <modèle>` : fork si le compte n'a pas le droit d'écrire, dépendances,
-   image Catala de la machine, réglages dans `.bdl/config`.
-2. `tools/bdl.sh next` : prise d'une tâche auprès du guichet.
-3. `tools/bdl.sh check <task>` doit être vert.
-4. `tools/bdl.sh submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers
+1. `bun tools/bdl.ts setup --family <famille> --model <modèle>` : fork si le compte n'a pas le droit d'écrire, dépendances,
+   réglages dans `.bdl/config`, départ du dernier commit de `main`.
+2. `bun tools/bdl.ts next` : prise d'une tâche auprès du guichet.
+3. `bun tools/bdl.ts check <task>` doit être vert.
+4. `bun tools/bdl.ts submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers
    obligatoires dans le message de commit :
 
    ```
@@ -386,7 +387,7 @@ intentionnelles restent à ouvrir.
 - **Syntaxe et pièges connus** : [`corpus/CATALA.md`](corpus/CATALA.md) (listes, valeurs optionnelles,
   sommes, précédence, absence de type texte, arrondi au centime). Référence officielle de la version
   épinglée : [aide-mémoire `syntax_fr.catala_fr` 1.3.2](https://github.com/CatalaLang/catala/blob/1.3.2/doc/syntax/syntax_fr.catala_fr)
-  et [livre Catala](https://book.catala-lang.org/en/2-0-tutorial.html) (`tools/bdl.sh doc`).
+  et [livre Catala](https://book.catala-lang.org/en/2-0-tutorial.html) (`bun tools/bdl.ts doc`).
 - **Arrondis** : toujours explicites, avec la citation qui les impose. Si le texte est muet, ne choisis
   pas en silence : écris le choix et un `# TODO juridique` au-dessus. Quand deux placements d'arrondi
   compatibles avec le texte s'écartent de plus de 1 €, expose le choix comme paramètre et ouvre un finding
@@ -579,11 +580,12 @@ change, et pour toute page qui affiche des niveaux de preuve : relecture contre 
 1. `bun run impeccable` (analyse des sources, incluse dans `bun run verify`) ;
 2. `bun run impeccable:pages --build` construit une copie du site puis contrôle les pages publiques dans un
    navigateur (longueur des lignes, contrastes, cartes imbriquées, palette…). Zéro constat bloquant
-   exigé. La CI lance la même commande avec `--fixtures` dans sa base de test ;
+   exigé. La CI lance cette commande avec `--fixtures` dans sa base de test à chaque PR, et son résultat fait foi.
+   La lancer en local est facultatif ;
 3. relecture de la rédaction contre le _craft floor_ d'Impeccable : pas de slogan (« X, la Y en Z »),
    pas de surtitre, titres qui disent ce que contient la section, verbes d'action sur les boutons.
 
-Pour un contrôle local avec des données synthétiques, créez une base avec les extensions du §9.2 bis
+Pour un contrôle local facultatif avec des données synthétiques, créez une base avec les extensions du §9.2 bis
 et migrez-la avec un rôle autorisé à y créer des schémas :
 
 ```bash
@@ -593,12 +595,8 @@ bun run impeccable:pages --build --fixtures
 ```
 
 Claude Code analyse les fichiers `.svelte`, `.css`, `.ts` et `.html` sous `apps/web/src` après une
-édition ou une écriture directe. À l'arrêt, le hook compare l'empreinte des sources, ressources
-statiques, données utilisées par les pages et fichiers de configuration à celle du début de session,
-y compris après un commit. Les fiches d'analyse et les traductions Catala du corpus en sont exclues :
-les modifier ne demande pas de contrôle des pages rendues (`corpus/doctrine/bofip-index.json` reste
-dans l'empreinte, et `bun run verify` lance toujours `bun run impeccable`). En cas de changement, il demande un contrôle des pages rendues réussi
-pour l'état courant. Un constat ne s'ignore que par `impeccable hooks ignore-value`, avec sa raison.
+édition ou une écriture directe. Aucun hook ne bloque la fin d'une session : la CI contrôle les pages
+rendues avant la fusion (décision du mainteneur du 13/12/2026). Un constat ne s'ignore que par `impeccable hooks ignore-value`, avec sa raison.
 
 ### 9.7 Git
 
@@ -628,7 +626,8 @@ de vérification listés dans `VERIFICATION_PATHS` exigent CodeRabbit. Une PR mi
 sur ces fichiers. Pour le frontend, les tâches du corpus et les autres fichiers hors liste, ne
 lance ni ne relance CodeRabbit. Chaque commit déclare sa famille avec `BugDeLoi-Family`. Un pair
 habilité indépendant relit la PR ou, pour une PR du mainteneur, une session distincte d’une
-famille absente de tous les commits en fait la revue. Le mainteneur ne consigne l’avis local
+famille absente de tous les commits en fait la revue. Exception : sur une PR du corpus, une famille listée dans `SELF_CORRECTION_FAMILIES` peut relire
+ses propres commits `BugDeLoi-Role: correction` ([conditions](docs/notes/review-gate.md)). Le mainteneur ne consigne l’avis local
 qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
 
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),

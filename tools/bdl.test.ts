@@ -322,6 +322,25 @@ describe('tools/bdl.sh', () => {
     )
   })
 
+  test('leaves a translation to CI without a container, after the static checks', async () => {
+    const mock = (exit: number) =>
+      writeFile(
+        join(repo, 'bin', 'bun'),
+        `#!/bin/bash\nprintf "%s\\n" bun "$@" >> "$BDL_TEST_REQUESTS"\nexit ${exit}\n`,
+        { mode: 0o755 },
+      )
+    await mock(0)
+    expect(run(['next']).code).toBe(0)
+    await writeFile(join(repo, '.bdl', 'config'), 'engine=none\n')
+    const checked = run(['check', task])
+    expect(checked.code).toBe(0)
+    expect(checked.stderr).toContain('Traduction non compilée ici')
+    expect(await requests()).toBe('translate\nbun\nscripts/check-corpus-pr.ts\n')
+    // Les contrôles sans conteneur (texte LEGI, citations, tests) restent bloquants.
+    await mock(1)
+    expect(run(['check', task]).code).not.toBe(0)
+  })
+
   test('renews the lease before a long check and stops when the desk took the task back', async () => {
     for (const name of ['bun', 'podman']) {
       await writeFile(
@@ -1287,7 +1306,7 @@ describe('tools/bdl.sh', () => {
       // bun journalise ses arguments : le contrôle aveugle reçoit chaque fichier avec son bail.
       await writeFile(
         join(repo, 'bin', 'bun'),
-        '#!/bin/sh\nshift 2\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        '#!/bin/sh\nshift\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
         { mode: 0o755 },
       )
       const leases = join(repo, '.bdl', 'leases')
@@ -2012,6 +2031,15 @@ exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
       `HEAD~1:analyses/${name}.md`,
     ])
       expect(run(['try', refused]).code).toBe(1)
+
+    // Sans moteur de conteneurs, try échoue dès le premier appel sans créer de modèle inutile.
+    await mkdir(join(repo, '.bdl'), { recursive: true })
+    await writeFile(join(repo, '.bdl', 'config'), 'engine=none\n')
+    await rm(join(repo, '.bdl', 'essais'), { recursive: true, force: true })
+    const noEngine = run(['try', `${commit}:analyses/${name}.md`])
+    expect(noEngine.code).toBe(1)
+    expect(noEngine.stderr).toContain('sautez try')
+    expect(await stat(join(repo, '.bdl', 'essais')).catch(() => null)).toBeNull()
   })
 
   test('checks oracle YAML against the lease public signature without reading blind_to', async () => {
@@ -2021,11 +2049,10 @@ exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
     await mkdir(leases, { recursive: true })
     await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
     await mkdir(join(repo, 'packages', 'core', 'src'), { recursive: true })
-    // Copie le module réel packages/core/src/oracles.ts dans le dépôt temporaire pour tester la vraie validation.
-    await writeFile(
-      join(repo, 'packages', 'core', 'src', 'oracles.ts'),
-      await readFile(join(import.meta.dir, '..', 'packages', 'core', 'src', 'oracles.ts'), 'utf8'),
-    )
+    await mkdir(join(repo, 'scripts'))
+    // Copie le vrai contrôle et son module dans le dépôt temporaire.
+    for (const path of ['scripts/check-oracle-lease.ts', 'packages/core/src/oracles.ts'])
+      await writeFile(join(repo, path), await readFile(join(import.meta.dir, '..', path), 'utf8'))
     await mkdir(join(repo, 'corpus', 'interfaces'), { recursive: true })
     await writeFile(
       join(repo, 'corpus', 'interfaces', 'TypesAccent.catala_fr'),
@@ -2270,9 +2297,9 @@ esac
   const declared = ['setup', '--family', 'mistral', '--model', 'devstral-3']
 
   test('remembers the declared model for every later shell, and the environment still wins', async () => {
-    // setup ne contacte pas le dépôt distant : sans redirection, l'adresse de poussée reste celle de GitHub.
-    git('config', '--unset', `url.${remote}.insteadOf`)
-    const result = run(declared, fresh)
+    // La lecture passe par le dépôt local ; l'adresse de poussée, sans « .git », reste celle de GitHub.
+    git('config', 'remote.origin.pushurl', 'https://github.com/theonaciri/bugdeloi')
+    const result = run([...declared, '--local-catala'], fresh)
     expect(result.stderr).toBe('')
     expect(result.code).toBe(0)
     expect(result.stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
@@ -2297,7 +2324,7 @@ esac
   })
 
   test('never passes a container option taken from the settings file', async () => {
-    expect(run(declared, fresh).code).toBe(0)
+    expect(run([...declared, '--local-catala'], fresh).code).toBe(0)
     await writeFile(
       join(repo, '.bdl', 'config'),
       (await settings()).replace(/^image=.*$/m, 'image=--privileged'),
@@ -2353,34 +2380,80 @@ esac
 
   test('builds the ARM image once, and keeps emulation as a last resort', async () => {
     const arm = { ...fresh, BDL_TEST_ARCH: 'arm64' }
-    expect(run(declared, arm).code).toBe(0)
+    const local = [...declared, '--local-catala']
+    expect(run(local, arm).code).toBe(0)
     expect(await settings()).toContain('\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests'))
-    expect(run(declared, arm).code).toBe(0)
+    expect(run(local, arm).code).toBe(0)
     expect(await requests()).not.toMatch(/podman (pull|build)/)
     // Docker exige le nom du Containerfile : mêmes arguments pour les deux moteurs.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
+    expect(run(local, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
     expect(await settings()).toContain('\nengine=docker\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
+    expect(run(local, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
     expect(await settings()).toContain(`\nimage=${published}\n`)
     // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('traductions exclues')
+    const failed = run(local, { ...arm, BDL_TEST_NO_BUILD: '1' })
+    expect(failed.code).toBe(1)
+    expect(failed.stderr).toContain('L’image Catala n’a pas pu être préparée')
   })
 
-  test('works without a container for analyses, and never hands out a translation it cannot check', async () => {
+  test('downloads no image unless asked, and reuses the one already there', async () => {
+    const result = run(declared, fresh)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('setup --local-catala')
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    expect(await settings()).toContain('\nengine=none\n')
+    expect(run([...declared, '--local-catala'], fresh).code).toBe(0)
+    await rm(join(repo, 'requests'))
+    expect(run(declared, fresh).stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    const missing = run([...declared, '--local-catala'], { ...fresh, BDL_TEST_ENGINE: 'aucun' })
+    expect(missing.code).toBe(1)
+    expect(missing.stderr).toContain('--local-catala demande Podman ou Docker')
+  })
+
+  test('setup starts from the latest main, installs once, and leaves unfinished work alone', async () => {
+    const commit = (message: string) =>
+      git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '--quiet', '-m', message)
+    await mock('bun', 'printf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"; mkdir -p node_modules\n')
+    await writeFile(join(repo, 'bun.lock'), 'un\n')
+    git('add', 'bun.lock')
+    commit('verrou')
+    git('push', '--quiet', 'origin', 'HEAD:main')
+    const latest = git('rev-parse', 'HEAD')
+    git('reset', '--quiet', '--hard', 'HEAD^')
+    const result = run(declared, fresh)
+    expect(result.stdout).toContain('À jour : origin/main')
+    expect(git('rev-parse', 'HEAD')).toBe(latest)
+    expect(run(['sync'], fresh).code).toBe(0)
+    expect((await requests()).match(/bun install/g)).toHaveLength(1)
+    git('switch', '--quiet', '-c', 'corpus/en-cours')
+    expect(run(declared, fresh).stdout).toContain('Travail en cours conservé')
+    expect(git('symbolic-ref', '--short', 'HEAD')).toBe('corpus/en-cours')
+    git('switch', '--quiet', 'main')
+    git('reset', '--quiet', '--hard', latest)
+    await writeFile(join(repo, 'bun.lock'), 'modifié\n')
+    expect(run(declared, fresh).stdout).toContain('Travail en cours conservé')
+    expect(await readFile(join(repo, 'bun.lock'), 'utf8')).toBe('modifié\n')
+    expect((await requests()).match(/bun install/g)).toHaveLength(2)
+  })
+
+  test('works without a container, with analyses by default and translations on request', async () => {
     const bare = { ...fresh, BDL_TEST_ENGINE: 'aucun' }
     const result = run(declared, bare)
     expect(result.code).toBe(0)
-    expect(result.stdout).toContain('traductions exclues')
+    expect(result.stdout).toContain('la CI compile le Catala après le dépôt')
     expect(await settings()).toContain('\nengine=none\n')
     await rm(join(repo, 'requests'))
     run(['next'], bare)
     expect(await requests()).toContain('analyst')
     expect(await requests()).not.toContain('translate')
-    expect(run(['next'], { ...bare, BDL_ROLE: 'translate' }).stderr).toContain('Podman ou Docker')
+    await rm(join(repo, 'requests'))
+    run(['next'], { ...bare, BDL_ROLE: 'translate' })
+    expect(await requests()).toContain('translate')
   })
 
   test('creates the owner’s fork only without write access', async () => {

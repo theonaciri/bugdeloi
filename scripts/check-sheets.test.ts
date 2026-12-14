@@ -392,6 +392,23 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     ])
   })
 
+  test('refuse les blocs Catala invalides (variante, optionnel sans de, énumération avec accolade)', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A {',
+        '  variante Foo',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu optionnel date',
+        '  entrée b contenu liste entier',
+      ].join('\n'),
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('jamais de « {'))).toBe(true)
+    expect(errs.some((e) => e.includes('« variante » n’existe pas'))).toBe(true)
+    expect(errs.some((e) => e.includes('« optionnel de date »'))).toBe(true)
+    expect(errs.some((e) => e.includes('« liste de entier »'))).toBe(true)
+  })
+
   test('refuse les caractères UTF-8 corrompus', () => {
     const s = validSheet("déclaration champ d'application Test:\n  entrée appr??ciation_test contenu booléen")
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([

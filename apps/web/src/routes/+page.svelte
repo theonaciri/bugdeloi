@@ -269,11 +269,15 @@ const c03Deltas = $derived(
 
     {#if snap}
       <p class="max-w-[68ch] text-small text-muted">
-        Aujourd’hui :
-        <a href="/methode#compteur-articles" class="tabular">{formatInt(totalArticles)} articles en vigueur</a>
-        dans <span class="tabular">{formatInt(followedCodes.length)}</span> codes suivis,
+        Sur les <a href="/methode#compteur-articles" class="tabular">{formatInt(totalArticles)} articles en vigueur</a>
+        des <span class="tabular">{formatInt(followedCodes.length)}</span> codes suivis,
+        <a href="/travail?niveau=N1" class="tabular font-semibold">{formatInt(levels.N1)} sont au niveau N1 Analysé</a>
+        et
         <a href="/methode#compteur-formalisations" class="tabular">
-          {formatInt(translated)} traduits en programme (N2 à N4)</a>,
+          {formatInt(translated)} sont traduits en programme (N2 à N4)</a>.
+        <a href="/live">Suivre les tâches en direct</a>
+      </p>
+      <p class="max-w-[68ch] text-small text-muted">
         <a href={findingListHref('anomalies')} class="tabular">{formatInt(snap.findings.anomalies)} anomalies au registre</a>
         et
         <a href={findingListHref('renvois')} class="tabular">{formatInt(snap.findings.renvois)} renvois vers des textes abrogés</a>.
