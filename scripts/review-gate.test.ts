@@ -19,6 +19,7 @@ import {
   type PullState,
   pages,
   requiresCodeRabbit,
+  SELF_CORRECTION_FAMILIES,
   strictest,
   UNREADABLE_REASON,
   VERIFICATION_PATHS,
@@ -876,6 +877,44 @@ describe('Relecture indépendante hors vérification', () => {
     }
     expect(evaluate({ ...mixed, reviews: [local] }).state).toBe('pending')
     expect(evaluate({ ...mixed, reviews: [approved] }).state).toBe('success')
+  })
+  test('une famille admise consigne la revue d’une PR du corpus qu’elle a seulement corrigée', () => {
+    const fiche = { path: 'corpus/analyses/LEGIARTI000006304211.md', status: 'added' }
+    const correction = 'Corriger la fiche\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: anthropic'
+    const pr = task({
+      files: [fiche],
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', correction] },
+    })
+    const local = { ...review, peerFamily: undefined, state: 'COMMENTED', localFamily: 'anthropic' }
+    expect(SELF_CORRECTION_FAMILIES).toEqual(['anthropic'])
+    expect(evaluate({ ...pr, reviews: [local] }).state).toBe('success')
+    for (const over of [
+      // Commit de la famille du relecteur sans rôle de correction.
+      {
+        contribution: {
+          author: 'theonaciri',
+          messages: ['BugDeLoi-Family: local-autre', 'BugDeLoi-Family: anthropic'],
+        },
+      },
+      // Aucun commit d’une autre famille : le relecteur serait l’auteur.
+      { contribution: { author: 'theonaciri', messages: [correction] } },
+      // Fichier hors du corpus, même non soumis à CodeRabbit.
+      { files: [fiche, { path: 'apps/web/src/routes/+page.svelte', status: 'modified' }], changedFiles: 2 },
+      // Renommage depuis l’extérieur du corpus.
+      { files: [{ ...fiche, status: 'renamed', previousPath: 'docs/STATUS.md' }] },
+    ])
+      expect(evaluate({ ...pr, ...over, reviews: [local] }).state).toBe('pending')
+    // Une famille hors de la liste ne relit jamais ses propres correctifs.
+    const google = 'Corriger\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: google'
+    const other = {
+      ...pr,
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', google] },
+    }
+    expect(evaluate({ ...other, reviews: [{ ...local, localFamily: 'google' }] }).state).toBe('pending')
+    // Le reste de la garde s’applique toujours : SHA courant et fils clos.
+    expect(evaluate({ ...pr, reviews: [{ ...local, commit: 'ancien' }] }).state).toBe('pending')
+    const open = [{ openedBy: 'bob', resolved: false, resolvedBy: null }]
+    expect(evaluate({ ...pr, reviews: [local], threads: open }).state).toBe('pending')
   })
   test('classe aussi le chemin avant renommage et refuse les données incomplètes', () => {
     const path = 'apps/web/static/test.png'

@@ -35,6 +35,11 @@ liste incomplète ou un fil ouvert empêche la validation. Le relecteur ne parti
 - La famille du modèle de revue doit être absente de tous les commits. Les déclarations sont
   auditables mais la garde ne peut pas établir l’identité réelle du modèle. Seul le compte du
   mainteneur est initialement habilité. Toute extension de `TRUSTED` passe par les garde-fous.
+- Exception du corpus (décision du 14/12/2026) : une famille de `SELF_CORRECTION_FAMILIES` (dans
+  [la garde](../../scripts/review-gate.ts), aujourd’hui `anthropic` seule) peut consigner la revue locale d’une
+  PR qu’elle a seulement corrigée. Conditions : tous les fichiers sont sous `corpus/`, au moins un commit vient
+  d’une autre famille et chacun de ses propres commits porte `BugDeLoi-Role: correction`. Les lignes de ces
+  commits ne sont alors relues que par la famille qui les a écrites ; la CI du corpus reste exigée.
 - Ne pas modifier une revue. Après correction, relire et déposer un nouveau verdict sur le nouveau SHA.
   Pour déclencher la garde sans attendre le cycle complet, commenter la PR après la revue.
 
