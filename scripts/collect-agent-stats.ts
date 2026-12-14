@@ -67,6 +67,8 @@ export interface PullRecord {
   role: AgentRole
   family: string
   model: string
+  /** Tâches livrées par cette PR, pour ne compter chaque tâche qu'une fois entre deux PR. */
+  tasks: string[]
   articles: number
   fixCommits: number
   githubSeconds: number
@@ -136,6 +138,16 @@ export function parsePull(pull: RawPull): PullRecord | 'ignored' | null {
   const role = AGENT_ROLES.find((r) => r === declaredRole)
   const family = trailers(source.message, 'Family')[0] ?? ''
   const model = trailers(source.message, 'Model')[0] ?? ''
+  // Une correction sans tâche ne change pas l'auteur. Aucun crédit global au premier d'un lot mixte.
+  for (const { message } of commits) {
+    if (!trailers(message, 'Task').length) continue
+    if (
+      trailers(message, 'Family').join('\n') !== family ||
+      trailers(message, 'Model').join('\n') !== model ||
+      trailers(message, 'Role').some((r) => r !== role)
+    )
+      return 'ignored'
+  }
   const githubSeconds = Math.round((Date.parse(pull.mergedAt) - Date.parse(pull.createdAt)) / 1000)
   if (!role || !FAMILIES.has(family) || !MODEL_PATTERN.test(model) || !(githubSeconds >= 0)) return 'ignored'
 
@@ -144,12 +156,33 @@ export function parsePull(pull: RawPull): PullRecord | 'ignored' | null {
     role,
     family,
     model,
+    tasks: [...tasks],
     articles,
     fixCommits: Math.max(0, commits.length - 1),
     githubSeconds,
     coderabbitExchanges: pull.messages.filter(isCodeRabbit).length,
     ...parseMetricsMarker(pull.body),
   }
+}
+
+/**
+ * Une tâche livrée par deux PR (branche republiée, PR remplacée) ne compte qu'une fois : la première PR fusionnée
+ * la garde. Une PR dont toutes les tâches sont déjà comptées disparaît ; sinon seules les nouvelles comptent.
+ */
+export function dedupeTasks(records: readonly PullRecord[]): PullRecord[] {
+  const seen = new Set<string>()
+  const kept: PullRecord[] = []
+  for (const record of records) {
+    if (record.tasks.length === 0) {
+      kept.push(record)
+      continue
+    }
+    const fresh = record.tasks.filter((id) => !seen.has(id))
+    if (fresh.length === 0) continue
+    for (const id of fresh) seen.add(id)
+    kept.push({ ...record, articles: fresh.length })
+  }
+  return kept
 }
 
 const emptyTotals = (number: number): RoleTotals => ({
@@ -300,17 +333,18 @@ async function main(): Promise<void> {
       console.warn(`PR #${node.number} ignorée : rôle, famille ou modèle inexploitable.`)
     } else if (record) records.push(record)
   }
+  const kept = dedupeTasks(records)
   const dataset: AgentStatsDataset = {
     collected_at: new Date().toISOString(),
     repository: REPOSITORY,
     merged_pulls: nodes.length,
-    task_pulls: records.length,
+    task_pulls: kept.length,
     ignored_pulls: ignored,
-    models: aggregate(records),
+    models: aggregate(kept),
   }
   await Bun.write(OUTPUT, `${JSON.stringify(dataset, null, 2)}\n`)
   console.log(
-    `${nodes.length} PR fusionnées, ${records.length} PR de contribution, ${ignored} ignorée(s), ` +
+    `${nodes.length} PR fusionnées, ${kept.length} PR de contribution, ${ignored} ignorée(s), ` +
       `${dataset.models.length} modèles → ${OUTPUT}`,
   )
 }
