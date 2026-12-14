@@ -27,7 +27,7 @@ export type Mode = 'pilote' | 'actif'
  * (docs/review/pilote.md) ; l'autre peut rester en pilote. Une PR n'est jugée en mode actif que si toutes les
  * consignes qu'elle demande le sont.
  */
-export const MODES: Record<Consigne, Mode> = { corpus: 'pilote', plateforme: 'pilote' }
+export const MODES: Record<Consigne, Mode> = { corpus: 'actif', plateforme: 'pilote' }
 export const MARKER = '<!-- bugdeloi-review-verdict/1 -->'
 export const WITHDRAWAL_MARKER = '<!-- bugdeloi-review-withdrawal/1 -->'
 export const FAMILIES = [
@@ -627,7 +627,12 @@ export function evaluate(state: GateState, ctx: GateContext): GateVerdict {
   if (categories.length && !state.guardApprovals.some((a) => a.admin && a.commit === state.head && !a.edited))
     return wait(`${categories.join(', ')} : revue « ${GUARD_PHRASE} » d’un administrateur exigée.`)
   const mode = prMode(consignes, ctx.modes)
-  if (mode === 'actif' && sampledForCodeRabbit(state.number) && !state.coderabbitApproved)
+  if (
+    mode === 'actif' &&
+    consignes.includes('plateforme') &&
+    sampledForCodeRabbit(state.number) &&
+    !state.coderabbitApproved
+  )
     return wait('PR tirée pour le contrôle CodeRabbit : son approbation de ce commit est attendue.')
   const prefix = mode === 'pilote' ? 'Pilote, informatif : ' : ''
   return { state: 'success', reason: `${prefix}approuvé (${approvals.join(' ; ')}) sur ce commit.` }

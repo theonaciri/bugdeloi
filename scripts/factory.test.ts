@@ -1,17 +1,24 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   assistantError,
   assistantText,
   buildSkeletonHeader,
   buildTranslateHeader,
+  chooseTransport,
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
+  opencodeAuthHeaders,
   parseModelSpec,
   parseServerInfo,
+  parseT3ThreadJson,
+  uncitedConstants,
   validateOracleYaml,
   validateTranslateContent,
 } from './factory.ts'
@@ -64,6 +71,39 @@ describe('scripts/factory.ts', () => {
     expect(parseServerInfo('{"urls":["http://127.0.0.1:28894/"]}')).toBe('http://127.0.0.1:28894')
     expect(parseServerInfo('{"urls":[]}')).toBeNull()
     expect(parseServerInfo('pas du json')).toBeNull()
+  })
+
+  test('choisit le transport natif et lit la sortie JSON de t3 thread', () => {
+    expect(chooseTransport('auto', 'C:/t3/t3.cmd')).toBe('http')
+    expect(chooseTransport('auto', null)).toBe('http')
+    expect(chooseTransport('http', 'C:/t3/t3.cmd')).toBe('http')
+    expect(chooseTransport('t3', null)).toBe('t3')
+    const raw = [
+      'some noise',
+      '{"threadId":"mcp:abc","runId":"run:abc","status":"completed","reply":"OK","error":null}',
+    ].join('\n')
+    expect(parseT3ThreadJson(raw)).toEqual({
+      threadId: 'mcp:abc',
+      runId: 'run:abc',
+      status: 'completed',
+      reply: 'OK',
+      error: null,
+    })
+    expect(parseT3ThreadJson('pas de json')).toBeNull()
+  })
+
+  test('lit l’authentification Basic du service OpenCode', () => {
+    expect(opencodeAuthHeaders('C:\\home-inexistant')).toEqual({})
+    const home = mkdtempSync(join(tmpdir(), 'bdl-auth-'))
+    mkdirSync(join(home, '.config', 'opencode'), { recursive: true })
+    writeFileSync(
+      join(home, '.config', 'opencode', 'service.json'),
+      JSON.stringify({ password: 'secret-de-test' }),
+      'utf8',
+    )
+    expect(opencodeAuthHeaders(home)).toEqual({
+      authorization: `Basic ${Buffer.from('opencode:secret-de-test').toString('base64')}`,
+    })
   })
 
   test('extrait le texte et l’erreur des messages assistant d’une session', () => {
@@ -143,6 +183,39 @@ describe('scripts/factory.ts', () => {
       '```',
     ].join('\n')
     expect(validateTranslateContent(valid)).toEqual([])
+    const invalidSyntax = [
+      '```catala',
+      "champ d'application Test:",
+      '  variante Foo',
+      '  entrée a contenu optionnel date',
+      '  entrée b contenu liste entier',
+      '```',
+    ].join('\n')
+    const syntaxErrs = validateTranslateContent(invalidSyntax)
+    expect(syntaxErrs.some((e) => e.includes('variante'))).toBe(true)
+    expect(syntaxErrs.some((e) => e.includes('optionnel de date'))).toBe(true)
+    expect(syntaxErrs.some((e) => e.includes('liste de entier'))).toBe(true)
+    expect(validateTranslateContent('```catala\nchamp').some((e) => e.includes('non fermé'))).toBe(true)
+  })
+
+  test('refuse une constante non citée et un test sans assertion', () => {
+    const uncited = [
+      '```catala',
+      "champ d'application Calcul:",
+      '  définition montant égal à 750',
+      '```',
+    ].join('\n')
+    expect(uncitedConstants(uncited).length).toBe(1)
+    const cited = [
+      '```catala',
+      "champ d'application Calcul:",
+      '  # CGI, article 199 septies, alinéa 1 : plafond de 750 €.',
+      '  définition montant égal à 750',
+      '```',
+    ].join('\n')
+    expect(uncitedConstants(cited)).toEqual([])
+    const badTest = ['```catala', '#[test]', "déclaration champ d'application TestCas:", '```'].join('\n')
+    expect(validateTranslateContent(badTest).some((e) => e.includes('sans « assertion »'))).toBe(true)
   })
 
   test('extrait et valide un oracle YAML avec source non-LLM obligatoire', () => {
