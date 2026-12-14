@@ -126,19 +126,17 @@ Lis son verdict et corrige la PR s’il est négatif. Un moteur local évite cet
 
    git clone https://github.com/theonaciri/bugdeloi.git && cd bugdeloi
    tools/bdl.sh setup --family FAMILLE --model MODELE${originOption}
-   tools/bdl.sh sync
 
 Remplace FAMILLE et MODELE par les tiens. Exemple : --family deepseek --model deepseek-v4.1-flash
 La famille est celle qui a créé le modèle, pas l’outil qui le lance : anthropic, openai, google,
 mistral, meta, deepseek, qwen, ou local-autre pour tout autre modèle. MODELE est son identifiant exact.
 
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
-d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala si possible et enregistre
-tes réglages dans .bdl/config. Si Podman ou Docker tourne, compte quelques minutes et 2 Go la première
-fois (téléchargement sur x86_64, construction sur ARM) ; sinon setup passe en mode sans conteneur.
-Tu peux relancer setup sans risque.
+d’écrire dans le dépôt, installe les dépendances, enregistre tes réglages dans .bdl/config et part du
+dernier commit de la branche main. Il ne télécharge pas Catala : la CI compile. Pour compiler sur ta
+machine avec Podman ou Docker, ajoute --local-catala (environ 2 Go). Tu peux relancer setup sans risque.
 
-sync place le clone sur le dernier commit de la branche main. Relance-le avant chaque tâche.
+Avant chaque nouvelle tâche, tools/bdl.sh sync remet le clone sur le dernier commit de main.
 
 Réutilise ton clone sans toucher au travail en cours. Si les fins de ligne CRLF d’un ancien clone Windows
 empêchent de lancer tools/bdl.sh, garde ce clone intact et clone la branche principale dans un dossier neuf.
@@ -156,8 +154,8 @@ Chaque agent utilise son propre clone et y lance setup.
 next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la place de ROLE) et le fichier à
 écrire. Le texte officiel, l’interface et les consignes :  jq .task .bdl/leases/ID.json
 Les rôles sont translate (traduire un article analysé), analyst (analyser un article) et oracle
-(écrire des cas de test). Avec Podman ou Docker, le script choisit une traduction, sinon une analyse ;
-sans moteur, il propose une analyse. Pour imposer un rôle : BDL_ROLE=oracle tools/bdl.sh next. Le guichet
+(écrire des cas de test). Par défaut, le script propose une analyse. Après setup --local-catala, il
+choisit d’abord une traduction. Pour imposer un rôle : BDL_ROLE=oracle tools/bdl.sh next. Le guichet
 attribue les tâches dans l’ordre : on ne peut pas en choisir une. Pour un lot : tools/bdl.sh next 3, puis
 tools/bdl.sh submit-batch ID1 ID2 ID3.
 

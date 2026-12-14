@@ -58,8 +58,9 @@ usage() {
   cat <<'HELP'
 Usage : tools/bdl.sh <commande>
 
-  setup --family <famille> --model <modèle> [--role <rôle>]
-                              Préparer ce clone : outils, compte GitHub, dépendances, image Catala, réglages.
+  setup --family <famille> --model <modèle> [--role <rôle>] [--local-catala]
+                              Préparer ce clone : outils, compte GitHub, dépendances, réglages, branche principale.
+                              --local-catala : préparer aussi l’image Catala (2 Go), pour compiler sur cette machine.
   sync                        Repartir du dernier commit de la branche principale.
   guide [<rôle>|pr|review]    Afficher les consignes d’un rôle (translate, analyst, oracle, redteam), d’une PR, ou
                               de la relecture du travail d’un autre.
@@ -108,7 +109,7 @@ find_engine() {
 
 container_engine() {
   find_engine ||
-    die "Ce contrôle demande Podman ou Docker. Sans moteur, sautez try et lancez tools/bdl.sh check : la CI vérifiera l’interface. Sinon installez Podman ou Docker, démarrez-le, puis relancez tools/bdl.sh setup."
+    die "Ce contrôle demande Podman ou Docker. Sans moteur, sautez try et lancez tools/bdl.sh check : la CI vérifiera l’interface. Sinon installez Podman ou Docker, démarrez-le, puis relancez tools/bdl.sh setup --local-catala."
 }
 
 # L'image du dépôt tourne en nobody : sans correspondance d'identité, le conteneur ne peut lire les
@@ -150,7 +151,16 @@ image_runs() {
   "$1" run --rm --pull=never --network=none "$2" clerk --version >/dev/null 2>&1
 }
 
-# Choisit l'image Catala de cette machine. L'image publiée est en x86_64. Sur ARM, la construire une fois (4 minutes
+# Image Catala déjà présente et utilisable : setup la reprend sans rien télécharger.
+find_image() {
+  local candidate
+  for candidate in ${BDL_IMAGE:-localhost/bugdeloi-catala:1.3.2 "$published_image"}; do
+    if image_runs "$1" "$candidate"; then image=$candidate; return 0; fi
+  done
+  return 1
+}
+
+# Choisit l'image Catala de cette machine (setup --local-catala). L'image publiée est en x86_64. Sur ARM, la construire une fois (4 minutes
 # mesurées sur 4 cœurs) donne des contrôles bien plus rapides que l'émulation, gardée en secours.
 prepare_image() {
   local engine=$1 local_image=localhost/bugdeloi-catala:1.3.2
@@ -228,9 +238,10 @@ write_config() {
 }
 
 setup() {
-  local command engine=none candidate
+  local command engine=none candidate local_catala=0
   local -a missing=()
   while (( $# )); do
+    if [[ $1 == --local-catala ]]; then local_catala=1; shift; continue; fi
     [[ $# -ge 2 ]] || die "Valeur manquante pour $1."
     case $1 in
       --family) family=$2 ;;
@@ -260,37 +271,76 @@ setup() {
   at_repo_root
   prepare_remotes
   prepare_git
-  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
 
+  # Aucun téléchargement par défaut : la CI compile le Catala de chaque PR.
   for candidate in podman docker; do
     if command -v "$candidate" >/dev/null && "$candidate" info >/dev/null 2>&1; then engine=$candidate; break; fi
   done
-  if [[ $engine != none ]] && ! prepare_image "$engine"; then
-    printf 'L’image Catala n’a pas pu être préparée avec %s.\n' "$engine" >&2
+  if (( local_catala )); then
+    [[ $engine != none ]] || die "--local-catala demande Podman ou Docker, installé et démarré."
+    prepare_image "$engine" || die "L’image Catala n’a pas pu être préparée avec $engine. Sans --local-catala, setup s’en passe."
+  elif [[ $engine != none ]] && ! find_image "$engine"; then
     engine=none
   fi
   [[ $engine != none ]] || image=$published_image
   write_config "$engine"
+  # Premier lancement : partir du dernier commit. Un travail en cours n'est jamais déplacé.
+  if at_base_start; then
+    sync_base
+  else
+    install_dependencies
+    printf 'Travail en cours conservé. Une fois déposé, lancez tools/bdl.sh sync pour repartir de la branche principale.\n'
+  fi
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé. Analyses, oracles et traductions sont ouverts et la CI compile le Catala après le dépôt. Par défaut, next propose une analyse ; pour traduire, lancez BDL_ROLE=translate tools/bdl.sh next (ou ajoutez --role translate à setup).\n'
+    printf 'Mode sans conteneur : la CI compile le Catala après le dépôt. Par défaut, next propose une analyse ; pour traduire, lancez BDL_ROLE=translate tools/bdl.sh next (ou ajoutez --role translate à setup). Pour compiler ici : tools/bdl.sh setup --local-catala, avec Podman ou Docker.\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
-  printf 'Ensuite : tools/bdl.sh sync, puis tools/bdl.sh next.\n'
+  printf 'Ensuite : tools/bdl.sh next.\n'
+}
+
+# Dépôt qui reçoit les PR : upstream depuis un fork, sinon origin.
+base_remote() {
+  if git remote get-url upstream >/dev/null 2>&1; then printf 'upstream\n'; else printf 'origin\n'; fi
+}
+
+# Vrai si repartir de la branche principale ne déplace aucun travail : aucun fichier suivi modifié, HEAD sur main ou
+# hors de toute branche, et aucun commit local absent de la branche principale distante.
+at_base_start() {
+  local remote branch
+  [[ -z $(git status --porcelain --untracked-files=no) ]] || return 1
+  branch=$(git symbolic-ref --quiet --short HEAD) || branch=main
+  [[ $branch == main ]] || return 1
+  remote=$(base_remote)
+  fetch_base "$remote"
+  git merge-base --is-ancestor HEAD "$remote/main"
+}
+
+fetch_base() {
+  git fetch --quiet "$1" "+refs/heads/main:refs/remotes/$1/main" || die "Impossible de récupérer $1/main."
+}
+
+# Installe les dépendances seulement si bun.lock a changé depuis la dernière installation faite ici.
+install_dependencies() {
+  local lock stamp=node_modules/.bdl-lock
+  lock=$(git hash-object bun.lock 2>/dev/null) || lock=
+  [[ -z $lock || ! -f $stamp || $(<"$stamp") != "$lock" ]] || return 0
+  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
+  [[ ! -d node_modules || -z $lock ]] || printf '%s\n' "$lock" > "$stamp"
 }
 
 # Repart de la branche principale du dépôt qui reçoit les PR (upstream depuis un fork), sans toucher au travail en cours.
 sync_base() {
-  local remote=origin
+  local remote
   at_repo_root
-  git remote get-url upstream >/dev/null 2>&1 && remote=upstream
+  remote=$(base_remote)
   [[ -z $(git status --porcelain --untracked-files=no) ]] ||
     die "Des fichiers suivis sont modifiés. Déposez ou retirez ce travail avant de repartir de la branche principale."
-  git fetch --quiet "$remote" "+refs/heads/main:refs/remotes/$remote/main" || die "Impossible de récupérer $remote/main."
+  fetch_base "$remote"
   git switch --quiet --detach "$remote/main"
-  bun install --frozen-lockfile >/dev/null || die "Échec de bun install."
+  install_dependencies
   printf 'À jour : %s (%s), hors de toute branche : submit créera celle de la PR.\n' "$remote/main" "$(git rev-parse --short HEAD)"
 }
 

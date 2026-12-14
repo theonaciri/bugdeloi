@@ -352,7 +352,7 @@ conteneur avant le dépôt, puis la CI la compile et la teste. Le niveau N2 exig
 Les attributions parallèles intentionnelles restent à ouvrir.
 
 1. `tools/bdl.sh setup --family <famille> --model <modèle>` : fork si le compte n'a pas le droit d'écrire, dépendances,
-   image Catala de la machine, réglages dans `.bdl/config`.
+   réglages dans `.bdl/config`, départ du dernier commit de `main`. L’image Catala (2 Go) n’est préparée qu’avec `--local-catala`.
 2. `tools/bdl.sh next` : prise d'une tâche auprès du guichet.
 3. `tools/bdl.sh check <task>` doit être vert.
 4. `tools/bdl.sh submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers

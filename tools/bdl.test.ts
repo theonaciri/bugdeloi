@@ -2298,9 +2298,9 @@ esac
   const declared = ['setup', '--family', 'mistral', '--model', 'devstral-3']
 
   test('remembers the declared model for every later shell, and the environment still wins', async () => {
-    // setup ne contacte pas le dépôt distant : sans redirection, l'adresse de poussée reste celle de GitHub.
-    git('config', '--unset', `url.${remote}.insteadOf`)
-    const result = run(declared, fresh)
+    // La lecture passe par le dépôt local ; l'adresse de poussée, sans « .git », reste celle de GitHub.
+    git('config', 'remote.origin.pushurl', 'https://github.com/theonaciri/bugdeloi')
+    const result = run([...declared, '--local-catala'], fresh)
     expect(result.stderr).toBe('')
     expect(result.code).toBe(0)
     expect(result.stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
@@ -2325,7 +2325,7 @@ esac
   })
 
   test('never passes a container option taken from the settings file', async () => {
-    expect(run(declared, fresh).code).toBe(0)
+    expect(run([...declared, '--local-catala'], fresh).code).toBe(0)
     await writeFile(
       join(repo, '.bdl', 'config'),
       (await settings()).replace(/^image=.*$/m, 'image=--privileged'),
@@ -2381,21 +2381,65 @@ esac
 
   test('builds the ARM image once, and keeps emulation as a last resort', async () => {
     const arm = { ...fresh, BDL_TEST_ARCH: 'arm64' }
-    expect(run(declared, arm).code).toBe(0)
+    const local = [...declared, '--local-catala']
+    expect(run(local, arm).code).toBe(0)
     expect(await settings()).toContain('\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests'))
-    expect(run(declared, arm).code).toBe(0)
+    expect(run(local, arm).code).toBe(0)
     expect(await requests()).not.toMatch(/podman (pull|build)/)
     // Docker exige le nom du Containerfile : mêmes arguments pour les deux moteurs.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
+    expect(run(local, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
     expect(await settings()).toContain('\nengine=docker\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
+    expect(run(local, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
     expect(await settings()).toContain(`\nimage=${published}\n`)
     // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('mode sans conteneur')
+    const failed = run(local, { ...arm, BDL_TEST_NO_BUILD: '1' })
+    expect(failed.code).toBe(1)
+    expect(failed.stderr).toContain('L’image Catala n’a pas pu être préparée')
+  })
+
+  test('downloads no image unless asked, and reuses the one already there', async () => {
+    const result = run(declared, fresh)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('setup --local-catala')
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    expect(await settings()).toContain('\nengine=none\n')
+    expect(run([...declared, '--local-catala'], fresh).code).toBe(0)
+    await rm(join(repo, 'requests'))
+    expect(run(declared, fresh).stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    const missing = run([...declared, '--local-catala'], { ...fresh, BDL_TEST_ENGINE: 'aucun' })
+    expect(missing.code).toBe(1)
+    expect(missing.stderr).toContain('--local-catala demande Podman ou Docker')
+  })
+
+  test('setup starts from the latest main, installs once, and leaves unfinished work alone', async () => {
+    const commit = (message: string) =>
+      git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '--quiet', '-m', message)
+    await mock('bun', 'printf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"; mkdir -p node_modules\n')
+    await writeFile(join(repo, 'bun.lock'), 'un\n')
+    git('add', 'bun.lock')
+    commit('verrou')
+    git('push', '--quiet', 'origin', 'HEAD:main')
+    const latest = git('rev-parse', 'HEAD')
+    git('reset', '--quiet', '--hard', 'HEAD^')
+    const result = run(declared, fresh)
+    expect(result.stdout).toContain('À jour : origin/main')
+    expect(git('rev-parse', 'HEAD')).toBe(latest)
+    expect(run(['sync'], fresh).code).toBe(0)
+    expect((await requests()).match(/bun install/g)).toHaveLength(1)
+    git('switch', '--quiet', '-c', 'corpus/en-cours')
+    expect(run(declared, fresh).stdout).toContain('Travail en cours conservé')
+    expect(git('symbolic-ref', '--short', 'HEAD')).toBe('corpus/en-cours')
+    git('switch', '--quiet', 'main')
+    git('reset', '--quiet', '--hard', latest)
+    await writeFile(join(repo, 'bun.lock'), 'modifié\n')
+    expect(run(declared, fresh).stdout).toContain('Travail en cours conservé')
+    expect(await readFile(join(repo, 'bun.lock'), 'utf8')).toBe('modifié\n')
+    expect((await requests()).match(/bun install/g)).toHaveLength(2)
   })
 
   test('works without a container, with analyses by default and translations on request', async () => {
