@@ -25,7 +25,7 @@ nécessaire.
 
 - **Au moins un cas vient d'une source non-LLM** : `bofip_example`, `brochure_officielle`, `openfisca_test`,
   `inria_test` ou `dgfip_m`. Ses montants ou son résultat figurent dans la source citée.
-- `tools/bdl.sh bofip "article <numéro> du CGI"` donne les permaliens et extraits officiels du BOFiP.
+- `bun tools/bdl.ts bofip "article <numéro> du CGI"` donne les permaliens et extraits officiels du BOFiP.
 - **Cas complémentaires** (bornes, exclusions, cas limites absents de la source) : `kind: llm_blind`. N'attribue
   jamais au BOFiP un montant qui n'y est pas. `derivation_manuelle` est réservé aux humains.
 - Si tu ne trouves aucune source non-LLM, rends la tâche avec `missing_dependency`.
@@ -47,4 +47,4 @@ Un lot d'oracles ne contient que des oracles, et tu n'ouvres aucun fichier du `b
 L'article passe au niveau N3 Testé quand tous ses cas réussissent en CI. Si un cas échoue, confronte ses entrées et sa
 sortie à la source citée. Si la source confirme ta valeur, dépose une objection : n'ajuste jamais la valeur au calcul.
 
-La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.
+La tâche est prête quand `bun tools/bdl.ts check ID` passe et que tu as relu `bun tools/bdl.ts guide pr`.
