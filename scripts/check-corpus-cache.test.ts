@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { corpusKey } from './check-corpus-cache.ts'
+import { corpusSnapshot } from './check-corpus-cache.ts'
+
+const corpusKey = (dir: string) => corpusSnapshot(dir)?.key ?? null
 
 test('la clé suit les contenus, les chemins et les contrôles, sans suivre les liens', () => {
   const dir = mkdtempSync(join(tmpdir(), 'corpus-key-'))
@@ -26,7 +28,17 @@ test('la clé suit les contenus, les chemins et les contrôles, sans suivre les 
     expect(corpusKey(dir)).toBe(initial)
     const translation = join(dir, 'corpus/a.catala_fr')
     writeFileSync(translation, '# Article |LEGIARTI000006302202')
-    const referenced = corpusKey(dir)
+    const snapshot = corpusSnapshot(dir)
+    const referenced = snapshot?.key
+    const transient = join(dir, 'corpus/transient.ts')
+    writeFileSync(transient, '')
+    writeFileSync(sheet, 'modification temporaire')
+    expect(snapshot?.read('corpus/analyses/LEGIARTI000006302202.md')).toBe('a')
+    expect(snapshot?.scan('**/*.ts')).toEqual([])
+    expect(() => snapshot?.read('corpus/transient.ts')).toThrow('absent')
+    rmSync(transient)
+    writeFileSync(sheet, 'a')
+    expect(corpusKey(dir)).toBe(referenced)
     writeFileSync(sheet, 'b')
     expect(corpusKey(dir)).not.toBe(referenced)
     rmSync(translation)

@@ -29,20 +29,23 @@ import {
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
-import { cached, corpusKey, remember } from './check-corpus-cache.ts'
+import { cached, corpusSnapshot, remember } from './check-corpus-cache.ts'
 import { runN4Checks } from './check-n4.ts'
 import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
 // Même lecture pour les fiches, les traductions et les déclarations utilisées par les oracles.
 function readCorpusText(path: string): string {
-  return readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+  return readRaw(path).replaceAll('\r\n', '\n')
 }
 
 /** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
 function indexAnalyses(dir: string) {
   const index = new Map<string, { path: string; version: number }>()
-  if (!existsSync(dir)) return index
-  for (const name of readdirSync(dir)) {
+  if (!snapshot && !existsSync(dir)) return index
+  const names = snapshot
+    ? snapshot.scan('analyses/*').map((path) => path.slice('analyses/'.length))
+    : readdirSync(dir)
+  for (const name of names) {
     const match = /^(LEGIARTI\d{12})(?:\.v(\d+))?\.md$/.exec(name)
     if (!match?.[1]) continue
     const version = match[2] ? Number(match[2]) : 1
@@ -169,14 +172,17 @@ function checkN4() {
     process.exit(1)
   }
 }
-const key = process.argv.includes('--local-cache') && !process.env.CI ? corpusKey() : null
-if (key && cached(key)) {
+const snapshot = process.argv.includes('--local-cache') && !process.env.CI ? corpusSnapshot() : null
+const readRaw = snapshot?.read ?? ((path: string) => readFileSync(path, 'utf8'))
+const scan =
+  snapshot?.scan ?? ((pattern: string) => Array.from(new Bun.Glob(pattern).scanSync({ cwd: workdir })))
+if (snapshot && cached(snapshot.key)) {
   checkN4()
   console.log('[OK] Corpus inchangé (cache local), contrôle N4 rejoué.')
   process.exit(0)
 }
 const analyses = indexAnalyses(join(workdir, 'analyses'))
-const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir }))
+const files = scan('**/*.catala_fr')
   .map((f) => f.replaceAll('\\', '/'))
   .sort()
 
@@ -384,7 +390,7 @@ if (errors) {
 }
 
 // Contrôle liste blanche §8 : aucun script exécutable imprévu dans corpus/ (hors outils corpus/doctrine/*.ts)
-const forbiddenScripts = Array.from(new Bun.Glob('**/*.{sh,py,js,mjs,cjs,ts}').scanSync({ cwd: workdir }))
+const forbiddenScripts = scan('**/*.{sh,py,js,mjs,cjs,ts}')
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => !f.startsWith('doctrine/'))
 if (forbiddenScripts.length > 0) {
@@ -395,7 +401,7 @@ if (forbiddenScripts.length > 0) {
 }
 
 // Contrôle des fiches d'analyse v2+ : empreinte LEGI, bloc Catala figé et absence de mots réservés
-const v2Analyses = Array.from(new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir }))
+const v2Analyses = scan('analyses/LEGIARTI*.v*.md')
   .map((f) => f.replaceAll('\\', '/'))
   .sort()
 for (const file of v2Analyses) {
@@ -422,7 +428,7 @@ for (const file of v2Analyses) {
   }
 }
 
-const oracleFiles = Array.from(new Bun.Glob('oracles/**/*.yaml').scanSync({ cwd: workdir }))
+const oracleFiles = scan('oracles/**/*.yaml')
   .map((f) => f.replaceAll('\\', '/'))
   .sort()
 let oracleCasesCount = 0
@@ -456,7 +462,7 @@ if (oracleFiles.length > 0) {
 for (const file of oracleFiles) {
   let parsed: unknown
   try {
-    parsed = Bun.YAML.parse(readFileSync(join(workdir, file), 'utf8'))
+    parsed = Bun.YAML.parse(readRaw(join(workdir, file)))
   } catch (err) {
     console.error(`[N3 ORACLE YAML] ${file} : ${err instanceof Error ? err.message : String(err)}`)
     process.exit(1)
@@ -504,7 +510,7 @@ for (const file of oracleFiles) {
 }
 
 checkN4()
-if (key) remember(key)
+if (snapshot) remember(snapshot.key)
 
 console.log(
   `[OK] Corpus PR check : ${files.length} fichiers, ${seenLegiarti.size} LEGIARTI uniques, ${seenSymbols.size} déclarations Catala uniques, ${v2Analyses.length} fiches v2, ${oracleFiles.length} fichiers d'oracles (${oracleCasesCount} cas).`,
