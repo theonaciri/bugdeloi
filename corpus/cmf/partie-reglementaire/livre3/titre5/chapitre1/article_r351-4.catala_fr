@@ -1,0 +1,135 @@
+#### Article R351-4|LEGIARTI000006684335
+
+Le fait, pour tout dirigeant de droit ou de fait, d'une société commerciale mentionnée à l'article R. 313-14 de contrevenir aux obligations mentionnées au I de cet article, ou pour toute autre personne morale ou personne physique ayant la qualité de commerçant, de contrevenir aux obligations mentionnées au II dudit article est puni de l'amende prévue pour les contraventions de la 5e classe. La récidive de la contravention au présent article est réprimée conformément à l'article 132-11 du code pénal.
+
+Interface `SanctionR351_4@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la qualité de l'auteur, les obligations de l'article R. 313-14 qu'il a méconnues (I ou II) et l'existence d'une récidive. La sortie dit si le fait relève de l'amende des contraventions de la cinquième classe, dont le montant est fixé par le code pénal, et si la récidive est réprimée selon l'article 132-11 du code pénal, dont les effets ne sont pas calculés ici.
+
+```catala
+déclaration énumération QualitéAuteurR351_4:
+  -- DirigeantSociétéCommercialeR313_14
+  -- AutrePersonneMoraleOuPhysiqueCommerçant
+  -- Autre
+
+déclaration énumération ObligationsMéconnuesR351_4:
+  -- ObligationsDuI
+  -- ObligationsDuII
+  -- Aucune
+
+déclaration champ d'application SanctionR351_4:
+  entrée date_d_application contenu date
+  entrée qualité_auteur contenu QualitéAuteurR351_4
+  entrée obligations_méconnues contenu ObligationsMéconnuesR351_4
+  entrée récidive contenu booléen
+  résultat amende_cinquième_classe contenu booléen
+  résultat récidive_réprimée_selon_132_11 contenu booléen
+
+champ d'application SanctionR351_4:
+  # LEGIARTI000006684335, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R351-4, première phrase : le dirigeant de droit ou de fait d'une société commerciale
+  # mentionnée à l'article R. 313-14 qui contrevient aux obligations du I, ou toute autre personne
+  # commerçante qui contrevient à celles du II, est puni de l'amende de la 5e classe.
+  définition amende_cinquième_classe sous condition
+    (qualité_auteur sous forme DirigeantSociétéCommercialeR313_14
+     et obligations_méconnues sous forme ObligationsDuI)
+    ou (qualité_auteur sous forme AutrePersonneMoraleOuPhysiqueCommerçant
+        et obligations_méconnues sous forme ObligationsDuII)
+  conséquence égal à vrai
+
+  # Article R351-4, première phrase : hors de ces deux cas, l'amende n'est pas encourue au titre
+  # de cet article.
+  définition amende_cinquième_classe sous condition
+    non ((qualité_auteur sous forme DirigeantSociétéCommercialeR313_14
+          et obligations_méconnues sous forme ObligationsDuI)
+         ou (qualité_auteur sous forme AutrePersonneMoraleOuPhysiqueCommerçant
+             et obligations_méconnues sous forme ObligationsDuII))
+  conséquence égal à faux
+
+  # Article R351-4, seconde phrase : la récidive de la contravention est réprimée conformément à
+  # l'article 132-11 du code pénal (renvoi, effets non calculés).
+  définition récidive_réprimée_selon_132_11 sous condition
+    amende_cinquième_classe et récidive
+  conséquence égal à vrai
+
+  # Article R351-4, seconde phrase : sans contravention ou sans récidive, le renvoi ne joue pas.
+  définition récidive_réprimée_selon_132_11 sous condition
+    non amende_cinquième_classe ou non récidive
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSanctionR351_4:
+  dirigeant_obligations_du_i champ d'application SanctionR351_4
+  dirigeant_obligations_du_ii champ d'application SanctionR351_4
+  dirigeant_aucune champ d'application SanctionR351_4
+  commerçant_obligations_du_ii champ d'application SanctionR351_4
+  commerçant_obligations_du_i champ d'application SanctionR351_4
+  autre_auteur champ d'application SanctionR351_4
+  récidive_réprimée champ d'application SanctionR351_4
+  récidive_sans_contravention champ d'application SanctionR351_4
+
+champ d'application TestSanctionR351_4:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dirigeant, obligations
+  # du I, sans récidive : amende, pas de récidive.
+  définition dirigeant_obligations_du_i.date_d_application égal à |2005-08-25|
+  définition dirigeant_obligations_du_i.qualité_auteur égal à DirigeantSociétéCommercialeR313_14
+  définition dirigeant_obligations_du_i.obligations_méconnues égal à ObligationsDuI
+  définition dirigeant_obligations_du_i.récidive égal à faux
+  assertion dirigeant_obligations_du_i.amende_cinquième_classe = vrai
+  assertion dirigeant_obligations_du_i.récidive_réprimée_selon_132_11 = faux
+
+  # Cas d'essai synthétique : dirigeant, obligations du II : pas d'amende au titre de cet article.
+  définition dirigeant_obligations_du_ii.date_d_application égal à |2005-08-25|
+  définition dirigeant_obligations_du_ii.qualité_auteur égal à DirigeantSociétéCommercialeR313_14
+  définition dirigeant_obligations_du_ii.obligations_méconnues égal à ObligationsDuII
+  définition dirigeant_obligations_du_ii.récidive égal à faux
+  assertion dirigeant_obligations_du_ii.amende_cinquième_classe = faux
+
+  # Cas d'essai synthétique : dirigeant sans obligation méconnue : pas d'amende.
+  définition dirigeant_aucune.date_d_application égal à |2005-08-25|
+  définition dirigeant_aucune.qualité_auteur égal à DirigeantSociétéCommercialeR313_14
+  définition dirigeant_aucune.obligations_méconnues égal à Aucune
+  définition dirigeant_aucune.récidive égal à faux
+  assertion dirigeant_aucune.amende_cinquième_classe = faux
+
+  # Cas d'essai synthétique : autre commerçant, obligations du II : amende.
+  définition commerçant_obligations_du_ii.date_d_application égal à |2005-08-25|
+  définition commerçant_obligations_du_ii.qualité_auteur égal à AutrePersonneMoraleOuPhysiqueCommerçant
+  définition commerçant_obligations_du_ii.obligations_méconnues égal à ObligationsDuII
+  définition commerçant_obligations_du_ii.récidive égal à faux
+  assertion commerçant_obligations_du_ii.amende_cinquième_classe = vrai
+
+  # Cas d'essai synthétique : autre commerçant, obligations du I : pas d'amende au titre de cet article.
+  définition commerçant_obligations_du_i.date_d_application égal à |2005-08-25|
+  définition commerçant_obligations_du_i.qualité_auteur égal à AutrePersonneMoraleOuPhysiqueCommerçant
+  définition commerçant_obligations_du_i.obligations_méconnues égal à ObligationsDuI
+  définition commerçant_obligations_du_i.récidive égal à faux
+  assertion commerçant_obligations_du_i.amende_cinquième_classe = faux
+
+  # Cas d'essai synthétique : auteur sans l'une des deux qualités, obligations du II : pas d'amende.
+  définition autre_auteur.date_d_application égal à |2005-08-25|
+  définition autre_auteur.qualité_auteur égal à Autre
+  définition autre_auteur.obligations_méconnues égal à ObligationsDuII
+  définition autre_auteur.récidive égal à vrai
+  assertion autre_auteur.amende_cinquième_classe = faux
+  assertion autre_auteur.récidive_réprimée_selon_132_11 = faux
+
+  # Cas d'essai synthétique : autre commerçant, obligations du II, récidive : renvoi à 132-11.
+  définition récidive_réprimée.date_d_application égal à |2005-08-25|
+  définition récidive_réprimée.qualité_auteur égal à AutrePersonneMoraleOuPhysiqueCommerçant
+  définition récidive_réprimée.obligations_méconnues égal à ObligationsDuII
+  définition récidive_réprimée.récidive égal à vrai
+  assertion récidive_réprimée.amende_cinquième_classe = vrai
+  assertion récidive_réprimée.récidive_réprimée_selon_132_11 = vrai
+
+  # Cas d'essai synthétique : dirigeant sans obligation méconnue mais récidive déclarée : pas de renvoi.
+  définition récidive_sans_contravention.date_d_application égal à |2005-08-25|
+  définition récidive_sans_contravention.qualité_auteur égal à DirigeantSociétéCommercialeR313_14
+  définition récidive_sans_contravention.obligations_méconnues égal à Aucune
+  définition récidive_sans_contravention.récidive égal à vrai
+  assertion récidive_sans_contravention.récidive_réprimée_selon_132_11 = faux
+```

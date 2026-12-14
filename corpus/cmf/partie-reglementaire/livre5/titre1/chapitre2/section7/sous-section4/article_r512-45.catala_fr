@@ -1,0 +1,87 @@
+#### Article R512-45|LEGIARTI000006684715
+
+La dénomination de crédit maritime mutuel ne peut être utilisée que par les sociétés soumises aux dispositions des articles L. 512-68 à L. 512-84.
+
+Interface `DenominationCreditMaritimeMutuel@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la nature du titulaire (société ou autre entité) et, en appréciation, si la société est soumise aux articles L. 512-68 à L. 512-84, qui ne sont pas traduits ici. La sortie dit si l'usage de la dénomination « crédit maritime mutuel » est autorisé, interdit, ou à qualifier quand la soumission d'une société n'est pas appréciée.
+
+```catala
+déclaration énumération TitulaireDeLaDenomination:
+  -- EstSociete
+  -- AutreEntite
+
+déclaration énumération UsageDeLaDenomination:
+  -- UsageAutorise
+  -- UsageInterdit
+  -- UsageAQualifier
+
+déclaration champ d'application DenominationCreditMaritimeMutuel:
+  entrée date_d_application contenu date
+  entrée nature_du_titulaire contenu TitulaireDeLaDenomination
+  entrée appréciation_société_soumise_aux_articles contenu optionnel de booléen
+  résultat usage_de_la_denomination contenu UsageDeLaDenomination
+
+champ d'application DenominationCreditMaritimeMutuel:
+  # LEGIARTI000006684715, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-45 : la dénomination ne peut être utilisée « que par les sociétés » ; une autre
+  # entité ne peut pas l'utiliser.
+  définition usage_de_la_denomination sous condition nature_du_titulaire sous forme AutreEntite
+  conséquence égal à UsageInterdit
+
+  # Article R512-45 : les sociétés « soumises aux dispositions des articles L. 512-68 à L. 512-84 »
+  # peuvent l'utiliser.
+  définition usage_de_la_denomination sous condition
+    nature_du_titulaire sous forme EstSociete
+    et appréciation_société_soumise_aux_articles = Présent contenu vrai
+  conséquence égal à UsageAutorise
+
+  # Article R512-45 : une société non soumise à ces articles ne peut pas l'utiliser.
+  définition usage_de_la_denomination sous condition
+    nature_du_titulaire sous forme EstSociete
+    et appréciation_société_soumise_aux_articles = Présent contenu faux
+  conséquence égal à UsageInterdit
+
+  # Article R512-45 : soumission non appréciée, l'usage reste à qualifier.
+  définition usage_de_la_denomination sous condition
+    nature_du_titulaire sous forme EstSociete
+    et appréciation_société_soumise_aux_articles = Absent
+  conséquence égal à UsageAQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDenominationCreditMaritimeMutuel:
+  société_soumise champ d'application DenominationCreditMaritimeMutuel
+  société_non_soumise champ d'application DenominationCreditMaritimeMutuel
+  société_à_qualifier champ d'application DenominationCreditMaritimeMutuel
+  autre_entité champ d'application DenominationCreditMaritimeMutuel
+
+champ d'application TestDenominationCreditMaritimeMutuel:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société soumise aux
+  # articles : usage autorisé.
+  définition société_soumise.date_d_application égal à |2005-08-25|
+  définition société_soumise.nature_du_titulaire égal à EstSociete
+  définition société_soumise.appréciation_société_soumise_aux_articles égal à Présent contenu vrai
+  assertion société_soumise.usage_de_la_denomination = UsageAutorise
+
+  # Cas d'essai synthétique : société non soumise : usage interdit.
+  définition société_non_soumise.date_d_application égal à |2005-08-25|
+  définition société_non_soumise.nature_du_titulaire égal à EstSociete
+  définition société_non_soumise.appréciation_société_soumise_aux_articles égal à Présent contenu faux
+  assertion société_non_soumise.usage_de_la_denomination = UsageInterdit
+
+  # Cas d'essai synthétique : société dont la soumission n'est pas appréciée : à qualifier.
+  définition société_à_qualifier.date_d_application égal à |2005-08-25|
+  définition société_à_qualifier.nature_du_titulaire égal à EstSociete
+  définition société_à_qualifier.appréciation_société_soumise_aux_articles égal à Absent
+  assertion société_à_qualifier.usage_de_la_denomination = UsageAQualifier
+
+  # Cas d'essai synthétique : autre entité, même avec une appréciation favorable : usage interdit.
+  définition autre_entité.date_d_application égal à |2005-08-25|
+  définition autre_entité.nature_du_titulaire égal à AutreEntite
+  définition autre_entité.appréciation_société_soumise_aux_articles égal à Présent contenu vrai
+  assertion autre_entité.usage_de_la_denomination = UsageInterdit
+```

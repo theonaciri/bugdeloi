@@ -1,0 +1,137 @@
+#### Article R512-10|LEGIARTI000006684545
+
+Les directeurs reçoivent, à l'exclusion de tout pourcentage sur les bénéfices ou les opérations, un traitement fixe approuvé par l'organe central du Crédit agricole. Une gratification exceptionnelle peut, chaque année, suivant les services, leur être accordée par le conseil d'administration après approbation de l'organe central du Crédit agricole.
+
+Interface `RemunerationDirecteurCreditAgricole@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit le traitement fixe et son approbation par l'organe central, la part de rémunération proportionnelle aux bénéfices ou aux opérations (nulle si aucune), la gratification exceptionnelle envisagée, la décision du conseil d'administration, l'approbation de l'organe central et l'appréciation des services rendus. La sortie dit si la rémunération exclut tout pourcentage, donne le traitement versé (`Absent` sans approbation) et la gratification accordée ; le « peut » laisse la décision au conseil, que l'appelant fournit.
+
+```catala
+déclaration champ d'application RemunerationDirecteurCreditAgricole:
+  entrée date_d_application contenu date
+  entrée traitement_fixe contenu argent
+  entrée taux_sur_benefices_ou_operations contenu décimal
+  entrée montant_gratification_envisagee contenu argent
+  entrée appreciation_services_rendus contenu booléen
+  entrée decision_conseil_administration contenu booléen
+  entrée approbation_traitement_par_organe_central contenu booléen
+  entrée approbation_gratification_par_organe_central contenu booléen
+  résultat remuneration_conforme contenu booléen
+  résultat traitement_verse contenu optionnel de argent
+  résultat gratification_accordee contenu argent
+
+champ d'application RemunerationDirecteurCreditAgricole:
+  # LEGIARTI000006684545, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-10, première phrase : « à l'exclusion de tout pourcentage sur les bénéfices ou les
+  # opérations » ; une part proportionnelle nulle (0) est conforme.
+  définition remuneration_conforme sous condition taux_sur_benefices_ou_operations = 0,0
+  conséquence égal à vrai
+  # Article R512-10, première phrase : toute part proportionnelle non nulle (différente de 0) est exclue.
+  définition remuneration_conforme sous condition taux_sur_benefices_ou_operations != 0,0
+  conséquence égal à faux
+
+  # Article R512-10, première phrase : « un traitement fixe approuvé par l'organe central du Crédit
+  # agricole ».
+  définition traitement_verse sous condition approbation_traitement_par_organe_central
+  conséquence égal à Présent contenu traitement_fixe
+  # Article R512-10, première phrase : sans approbation, aucun traitement fixe n'est établi.
+  définition traitement_verse sous condition non approbation_traitement_par_organe_central
+  conséquence égal à Absent
+
+  # Article R512-10, deuxième phrase : la gratification exceptionnelle est accordée par le conseil
+  # d'administration, suivant les services, après approbation de l'organe central.
+  définition gratification_accordee sous condition
+    decision_conseil_administration et approbation_gratification_par_organe_central
+    et appreciation_services_rendus
+  conséquence égal à montant_gratification_envisagee
+  # Article R512-10, deuxième phrase : l'une des trois conditions manque, aucune gratification (0 €).
+  définition gratification_accordee sous condition
+    non decision_conseil_administration ou non approbation_gratification_par_organe_central
+    ou non appreciation_services_rendus
+  # Article R512-10, deuxième phrase : pas de gratification accordée (0 €).
+  conséquence égal à 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemunerationDirecteurCreditAgricole:
+  tout_approuvé champ d'application RemunerationDirecteurCreditAgricole
+  pourcentage_sur_les_bénéfices champ d'application RemunerationDirecteurCreditAgricole
+  traitement_non_approuvé champ d'application RemunerationDirecteurCreditAgricole
+  sans_décision_du_conseil champ d'application RemunerationDirecteurCreditAgricole
+  sans_approbation_de_la_gratification champ d'application RemunerationDirecteurCreditAgricole
+  services_ne_la_justifiant_pas champ d'application RemunerationDirecteurCreditAgricole
+
+champ d'application TestRemunerationDirecteurCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traitement fixe 3 000 € approuvé, aucun pourcentage, gratification de 500 € décidée, approuvée et justifiée : conforme, 3 000 € versés, 500 € accordés.
+  définition tout_approuvé.date_d_application égal à |2005-08-25|
+  définition tout_approuvé.traitement_fixe égal à 3 000 €
+  définition tout_approuvé.taux_sur_benefices_ou_operations égal à 0,0
+  définition tout_approuvé.montant_gratification_envisagee égal à 500 €
+  définition tout_approuvé.appreciation_services_rendus égal à vrai
+  définition tout_approuvé.decision_conseil_administration égal à vrai
+  définition tout_approuvé.approbation_traitement_par_organe_central égal à vrai
+  définition tout_approuvé.approbation_gratification_par_organe_central égal à vrai
+  assertion tout_approuvé.remuneration_conforme = vrai
+  assertion tout_approuvé.traitement_verse = Présent contenu 3 000 €
+  assertion tout_approuvé.gratification_accordee = 500 €
+
+  # Cas d'essai synthétique : part proportionnelle de 0,01 : non conforme.
+  définition pourcentage_sur_les_bénéfices.date_d_application égal à |2005-08-25|
+  définition pourcentage_sur_les_bénéfices.traitement_fixe égal à 3 000 €
+  définition pourcentage_sur_les_bénéfices.taux_sur_benefices_ou_operations égal à 0,01
+  définition pourcentage_sur_les_bénéfices.montant_gratification_envisagee égal à 500 €
+  définition pourcentage_sur_les_bénéfices.appreciation_services_rendus égal à vrai
+  définition pourcentage_sur_les_bénéfices.decision_conseil_administration égal à vrai
+  définition pourcentage_sur_les_bénéfices.approbation_traitement_par_organe_central égal à vrai
+  définition pourcentage_sur_les_bénéfices.approbation_gratification_par_organe_central égal à vrai
+  assertion pourcentage_sur_les_bénéfices.remuneration_conforme = faux
+
+  # Cas d'essai synthétique : traitement non approuvé par l'organe central : aucun traitement fixe établi.
+  définition traitement_non_approuvé.date_d_application égal à |2005-08-25|
+  définition traitement_non_approuvé.traitement_fixe égal à 3 000 €
+  définition traitement_non_approuvé.taux_sur_benefices_ou_operations égal à 0,0
+  définition traitement_non_approuvé.montant_gratification_envisagee égal à 500 €
+  définition traitement_non_approuvé.appreciation_services_rendus égal à vrai
+  définition traitement_non_approuvé.decision_conseil_administration égal à vrai
+  définition traitement_non_approuvé.approbation_traitement_par_organe_central égal à faux
+  définition traitement_non_approuvé.approbation_gratification_par_organe_central égal à vrai
+  assertion traitement_non_approuvé.traitement_verse = Absent
+  assertion traitement_non_approuvé.gratification_accordee = 500 €
+
+  # Cas d'essai synthétique : le conseil d'administration n'a pas décidé la gratification : 0 €.
+  définition sans_décision_du_conseil.date_d_application égal à |2005-08-25|
+  définition sans_décision_du_conseil.traitement_fixe égal à 3 000 €
+  définition sans_décision_du_conseil.taux_sur_benefices_ou_operations égal à 0,0
+  définition sans_décision_du_conseil.montant_gratification_envisagee égal à 500 €
+  définition sans_décision_du_conseil.appreciation_services_rendus égal à vrai
+  définition sans_décision_du_conseil.decision_conseil_administration égal à faux
+  définition sans_décision_du_conseil.approbation_traitement_par_organe_central égal à vrai
+  définition sans_décision_du_conseil.approbation_gratification_par_organe_central égal à vrai
+  assertion sans_décision_du_conseil.gratification_accordee = 0 €
+  assertion sans_décision_du_conseil.traitement_verse = Présent contenu 3 000 €
+
+  # Cas d'essai synthétique : gratification non approuvée par l'organe central : 0 €.
+  définition sans_approbation_de_la_gratification.date_d_application égal à |2005-08-25|
+  définition sans_approbation_de_la_gratification.traitement_fixe égal à 3 000 €
+  définition sans_approbation_de_la_gratification.taux_sur_benefices_ou_operations égal à 0,0
+  définition sans_approbation_de_la_gratification.montant_gratification_envisagee égal à 500 €
+  définition sans_approbation_de_la_gratification.appreciation_services_rendus égal à vrai
+  définition sans_approbation_de_la_gratification.decision_conseil_administration égal à vrai
+  définition sans_approbation_de_la_gratification.approbation_traitement_par_organe_central égal à vrai
+  définition sans_approbation_de_la_gratification.approbation_gratification_par_organe_central égal à faux
+  assertion sans_approbation_de_la_gratification.gratification_accordee = 0 €
+
+  # Cas d'essai synthétique : services ne justifiant pas la gratification : 0 €.
+  définition services_ne_la_justifiant_pas.date_d_application égal à |2005-08-25|
+  définition services_ne_la_justifiant_pas.traitement_fixe égal à 3 000 €
+  définition services_ne_la_justifiant_pas.taux_sur_benefices_ou_operations égal à 0,0
+  définition services_ne_la_justifiant_pas.montant_gratification_envisagee égal à 500 €
+  définition services_ne_la_justifiant_pas.appreciation_services_rendus égal à faux
+  définition services_ne_la_justifiant_pas.decision_conseil_administration égal à vrai
+  définition services_ne_la_justifiant_pas.approbation_traitement_par_organe_central égal à vrai
+  définition services_ne_la_justifiant_pas.approbation_gratification_par_organe_central égal à vrai
+  assertion services_ne_la_justifiant_pas.gratification_accordee = 0 €
+```

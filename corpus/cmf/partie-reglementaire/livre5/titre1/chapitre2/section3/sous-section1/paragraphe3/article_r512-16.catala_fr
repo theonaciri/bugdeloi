@@ -1,0 +1,111 @@
+#### Article R512-16|LEGIARTI000006684601
+
+Les fonds attribués aux caisses régionales de crédit agricole mutuel par l'organe central du Crédit agricole soit à titre d'avances pour la réalisation de leurs propres opérations d'avances ou de prêts, soit pour la réalisation par leur intermédiaire de prêts de l'organe central du Crédit agricole, sont mis à leur disposition sur justification de leurs besoins et ne peuvent être affectés qu'à la réalisation des opérations pour lesquelles elles ont obtenu l'accord de l'organe central du Crédit agricole.
+
+Interface `MiseADispositionDesFondsOrganeCentral@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit les fonds attribués par l'organe central, les besoins justifiés par la caisse régionale, la convention de lecture de « sur justification de leurs besoins » (candidat AMBIGUITE de la fiche : plafonnement aux besoins justifiés ou montant attribué entier) et l'accord de l'organe central pour l'opération. La sortie donne le montant mis à disposition et dit si l'emploi des fonds est autorisé.
+
+```catala
+déclaration énumération MiseADispositionDesFondsOrganeCentralConventionPlafonnement:
+  -- PlafonnementAuxBesoinsJustifies
+  -- MontantAttribueEntier
+
+déclaration champ d'application MiseADispositionDesFondsOrganeCentral:
+  entrée date_d_application contenu date
+  entrée montant_attribue_par_l_organe_central contenu argent
+  entrée montant_des_besoins_justifies contenu argent
+  entrée convention_de_plafonnement contenu MiseADispositionDesFondsOrganeCentralConventionPlafonnement
+  entrée accord_de_l_organe_central_pour_l_operation contenu booléen
+  résultat montant_mis_a_disposition contenu argent
+  résultat emploi_autorise contenu booléen
+
+champ d'application MiseADispositionDesFondsOrganeCentral:
+  # LEGIARTI000006684601, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-16 : les fonds « sont mis à leur disposition sur justification de leurs besoins » ;
+  # lecture (b) du candidat AMBIGUITE : la mise à disposition suit les besoins justifiés.
+  définition montant_mis_a_disposition sous condition
+    convention_de_plafonnement sous forme PlafonnementAuxBesoinsJustifies
+  conséquence égal à
+    Argent.min de montant_attribue_par_l_organe_central, montant_des_besoins_justifies
+
+  # TODO juridique : sous cette lecture, l'interface ne dit pas si des besoins justifiés nuls
+  # suffisent à « justifier » ; le montant attribué est rendu tel quel.
+  # Article R512-16, lecture (a) du candidat AMBIGUITE : une fois les besoins justifiés, les fonds
+  # attribués sont disponibles en entier.
+  définition montant_mis_a_disposition sous condition
+    convention_de_plafonnement sous forme MontantAttribueEntier
+  conséquence égal à montant_attribue_par_l_organe_central
+
+  # Article R512-16 : les fonds « ne peuvent être affectés qu'à la réalisation des opérations pour
+  # lesquelles elles ont obtenu l'accord de l'organe central ».
+  définition emploi_autorise sous condition accord_de_l_organe_central_pour_l_operation
+  conséquence égal à vrai
+  # Article R512-16 : sans accord pour l'opération, les fonds ne peuvent y être affectés.
+  définition emploi_autorise sous condition non accord_de_l_organe_central_pour_l_operation
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMiseADispositionDesFondsOrganeCentral:
+  plafonnement_aux_besoins champ d'application MiseADispositionDesFondsOrganeCentral
+  montant_attribué_entier champ d'application MiseADispositionDesFondsOrganeCentral
+  besoins_supérieurs champ d'application MiseADispositionDesFondsOrganeCentral
+  besoins_égaux champ d'application MiseADispositionDesFondsOrganeCentral
+  besoins_juste_inférieurs champ d'application MiseADispositionDesFondsOrganeCentral
+  sans_accord champ d'application MiseADispositionDesFondsOrganeCentral
+
+champ d'application TestMiseADispositionDesFondsOrganeCentral:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat AMBIGUITE de la fiche : 1 000 000 € attribués, 600 000 € de besoins justifiés, lecture (b) plafonnement : 600 000 € ; opération approuvée.
+  définition plafonnement_aux_besoins.date_d_application égal à |2005-08-25|
+  définition plafonnement_aux_besoins.montant_attribue_par_l_organe_central égal à 1 000 000 €
+  définition plafonnement_aux_besoins.montant_des_besoins_justifies égal à 600 000 €
+  définition plafonnement_aux_besoins.convention_de_plafonnement égal à PlafonnementAuxBesoinsJustifies
+  définition plafonnement_aux_besoins.accord_de_l_organe_central_pour_l_operation égal à vrai
+  assertion plafonnement_aux_besoins.montant_mis_a_disposition = 600 000 €
+  assertion plafonnement_aux_besoins.emploi_autorise = vrai
+
+  # Cas d'essai synthétique : même cas, lecture (a) montant entier : 1 000 000 €.
+  définition montant_attribué_entier.date_d_application égal à |2005-08-25|
+  définition montant_attribué_entier.montant_attribue_par_l_organe_central égal à 1 000 000 €
+  définition montant_attribué_entier.montant_des_besoins_justifies égal à 600 000 €
+  définition montant_attribué_entier.convention_de_plafonnement égal à MontantAttribueEntier
+  définition montant_attribué_entier.accord_de_l_organe_central_pour_l_operation égal à vrai
+  assertion montant_attribué_entier.montant_mis_a_disposition = 1 000 000 €
+
+  # Cas d'essai synthétique : plafonnement, 1 000 000 € attribués et 1 200 000 € de besoins : 1 000 000 €.
+  définition besoins_supérieurs.date_d_application égal à |2005-08-25|
+  définition besoins_supérieurs.montant_attribue_par_l_organe_central égal à 1 000 000 €
+  définition besoins_supérieurs.montant_des_besoins_justifies égal à 1 200 000 €
+  définition besoins_supérieurs.convention_de_plafonnement égal à PlafonnementAuxBesoinsJustifies
+  définition besoins_supérieurs.accord_de_l_organe_central_pour_l_operation égal à vrai
+  assertion besoins_supérieurs.montant_mis_a_disposition = 1 000 000 €
+
+  # Cas d'essai synthétique : plafonnement, besoins égaux aux fonds attribués, 500 000 € : 500 000 €.
+  définition besoins_égaux.date_d_application égal à |2005-08-25|
+  définition besoins_égaux.montant_attribue_par_l_organe_central égal à 500 000 €
+  définition besoins_égaux.montant_des_besoins_justifies égal à 500 000 €
+  définition besoins_égaux.convention_de_plafonnement égal à PlafonnementAuxBesoinsJustifies
+  définition besoins_égaux.accord_de_l_organe_central_pour_l_operation égal à vrai
+  assertion besoins_égaux.montant_mis_a_disposition = 500 000 €
+
+  # Cas d'essai synthétique : plafonnement, besoins de 499 999,99 € pour 500 000 € attribués : 499 999,99 €.
+  définition besoins_juste_inférieurs.date_d_application égal à |2005-08-25|
+  définition besoins_juste_inférieurs.montant_attribue_par_l_organe_central égal à 500 000 €
+  définition besoins_juste_inférieurs.montant_des_besoins_justifies égal à 499 999,99 €
+  définition besoins_juste_inférieurs.convention_de_plafonnement égal à PlafonnementAuxBesoinsJustifies
+  définition besoins_juste_inférieurs.accord_de_l_organe_central_pour_l_operation égal à vrai
+  assertion besoins_juste_inférieurs.montant_mis_a_disposition = 499 999,99 €
+
+  # Cas d'essai synthétique : opération sans accord de l'organe central : emploi non autorisé.
+  définition sans_accord.date_d_application égal à |2005-08-25|
+  définition sans_accord.montant_attribue_par_l_organe_central égal à 1 000 000 €
+  définition sans_accord.montant_des_besoins_justifies égal à 600 000 €
+  définition sans_accord.convention_de_plafonnement égal à PlafonnementAuxBesoinsJustifies
+  définition sans_accord.accord_de_l_organe_central_pour_l_operation égal à faux
+  assertion sans_accord.emploi_autorise = faux
+  assertion sans_accord.montant_mis_a_disposition = 600 000 €
+```

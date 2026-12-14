@@ -1,0 +1,107 @@
+#### Article R512-17|LEGIARTI000006684609
+
+Les caisses régionales remboursent à l'organe central les avances que celui-ci leur a consenties au fur et à mesure qu'elles obtiennent le remboursement des prêts accordés à l'aide de ces avances et au plus tard dans le délai fixé lors de l'octroi de chaque avance.
+
+Interface `RemboursementAvancesCaisseRegionale@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit le montant de l'avance, le cumul des prêts remboursés accordés à l'aide de cette avance, la date limite fixée lors de l'octroi et la date d'évaluation. Suivant la fiche, la sortie est la part de l'avance que la caisse régionale n'est pas encore tenue d'avoir remboursée à la date d'évaluation : l'avance diminuée des prêts remboursés avant la date limite, 0 € à partir de cette date, le délai couvrant tout ce qui reste.
+
+```catala
+déclaration champ d'application RemboursementAvancesCaisseRegionale:
+  entrée date_d_application contenu date
+  entrée montant_de_l_avance contenu argent
+  entrée cumul_des_prets_rembourses contenu argent
+  entrée date_limite_de_remboursement contenu date
+  entrée date_d_evaluation contenu date
+  résultat montant_restant_du contenu argent
+
+champ d'application RemboursementAvancesCaisseRegionale:
+  # LEGIARTI000006684609, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # TODO juridique : le texte fixe une obligation de rembourser, pas un « restant dû » ; la sortie
+  # suit la formule de la fiche (part non encore exigible), qui tombe à zéro à la date limite.
+  # Article R512-17 : remboursement « au fur et à mesure qu'elles obtiennent le remboursement des
+  # prêts », le cumul étant plafonné par l'avance (plancher de 0 €).
+  définition montant_restant_du sous condition
+    date_d_evaluation < date_limite_de_remboursement
+  conséquence égal à
+    # Article R512-17 : le restant ne descend pas sous 0 €.
+    Argent.max de 0 €, (montant_de_l_avance - cumul_des_prets_rembourses)
+
+  # Article R512-17 : « et au plus tard dans le délai fixé lors de l'octroi de chaque avance » ; à
+  # partir de la date limite incluse, toute l'avance doit être remboursée (0 € restant).
+  définition montant_restant_du sous condition
+    date_d_evaluation >= date_limite_de_remboursement
+  # Article R512-17 : délai expiré, rien ne reste à conserver (0 €).
+  conséquence égal à 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemboursementAvancesCaisseRegionale:
+  remboursement_partiel champ d'application RemboursementAvancesCaisseRegionale
+  veille_de_la_date_limite champ d'application RemboursementAvancesCaisseRegionale
+  jour_de_la_date_limite champ d'application RemboursementAvancesCaisseRegionale
+  après_la_date_limite champ d'application RemboursementAvancesCaisseRegionale
+  prêts_remboursés_en_totalité champ d'application RemboursementAvancesCaisseRegionale
+  prêts_remboursés_au_delà champ d'application RemboursementAvancesCaisseRegionale
+  un_centime_restant champ d'application RemboursementAvancesCaisseRegionale
+
+champ d'application TestRemboursementAvancesCaisseRegionale:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avance de 1 000 €, 300 € de prêts remboursés, évaluation avant la date limite : 1 000 − 300 = 700 €.
+  définition remboursement_partiel.date_d_application égal à |2005-08-25|
+  définition remboursement_partiel.montant_de_l_avance égal à 1 000 €
+  définition remboursement_partiel.cumul_des_prets_rembourses égal à 300 €
+  définition remboursement_partiel.date_limite_de_remboursement égal à |2006-01-01|
+  définition remboursement_partiel.date_d_evaluation égal à |2005-10-01|
+  assertion remboursement_partiel.montant_restant_du = 700 €
+
+  # Cas d'essai synthétique : même avance, évaluation la veille de la date limite : 700 €.
+  définition veille_de_la_date_limite.date_d_application égal à |2005-08-25|
+  définition veille_de_la_date_limite.montant_de_l_avance égal à 1 000 €
+  définition veille_de_la_date_limite.cumul_des_prets_rembourses égal à 300 €
+  définition veille_de_la_date_limite.date_limite_de_remboursement égal à |2006-01-01|
+  définition veille_de_la_date_limite.date_d_evaluation égal à |2005-12-31|
+  assertion veille_de_la_date_limite.montant_restant_du = 700 €
+
+  # Cas d'essai synthétique : même avance, évaluation le jour de la date limite : 0 €.
+  définition jour_de_la_date_limite.date_d_application égal à |2005-08-25|
+  définition jour_de_la_date_limite.montant_de_l_avance égal à 1 000 €
+  définition jour_de_la_date_limite.cumul_des_prets_rembourses égal à 300 €
+  définition jour_de_la_date_limite.date_limite_de_remboursement égal à |2006-01-01|
+  définition jour_de_la_date_limite.date_d_evaluation égal à |2006-01-01|
+  assertion jour_de_la_date_limite.montant_restant_du = 0 €
+
+  # Cas d'essai synthétique : même avance, évaluation après la date limite : 0 €.
+  définition après_la_date_limite.date_d_application égal à |2005-08-25|
+  définition après_la_date_limite.montant_de_l_avance égal à 1 000 €
+  définition après_la_date_limite.cumul_des_prets_rembourses égal à 300 €
+  définition après_la_date_limite.date_limite_de_remboursement égal à |2006-01-01|
+  définition après_la_date_limite.date_d_evaluation égal à |2006-03-01|
+  assertion après_la_date_limite.montant_restant_du = 0 €
+
+  # Cas d'essai synthétique : avance de 1 000 €, 1 000 € de prêts remboursés avant la date limite : 0 €.
+  définition prêts_remboursés_en_totalité.date_d_application égal à |2005-08-25|
+  définition prêts_remboursés_en_totalité.montant_de_l_avance égal à 1 000 €
+  définition prêts_remboursés_en_totalité.cumul_des_prets_rembourses égal à 1 000 €
+  définition prêts_remboursés_en_totalité.date_limite_de_remboursement égal à |2006-01-01|
+  définition prêts_remboursés_en_totalité.date_d_evaluation égal à |2005-10-01|
+  assertion prêts_remboursés_en_totalité.montant_restant_du = 0 €
+
+  # Cas d'essai synthétique : avance de 1 000 €, 1 200 € de prêts remboursés : plafonné, 0 €.
+  définition prêts_remboursés_au_delà.date_d_application égal à |2005-08-25|
+  définition prêts_remboursés_au_delà.montant_de_l_avance égal à 1 000 €
+  définition prêts_remboursés_au_delà.cumul_des_prets_rembourses égal à 1 200 €
+  définition prêts_remboursés_au_delà.date_limite_de_remboursement égal à |2006-01-01|
+  définition prêts_remboursés_au_delà.date_d_evaluation égal à |2005-10-01|
+  assertion prêts_remboursés_au_delà.montant_restant_du = 0 €
+
+  # Cas d'essai synthétique : avance de 1 000 €, 999,99 € de prêts remboursés : 0,01 €.
+  définition un_centime_restant.date_d_application égal à |2005-08-25|
+  définition un_centime_restant.montant_de_l_avance égal à 1 000 €
+  définition un_centime_restant.cumul_des_prets_rembourses égal à 999,99 €
+  définition un_centime_restant.date_limite_de_remboursement égal à |2006-01-01|
+  définition un_centime_restant.date_d_evaluation égal à |2005-10-01|
+  assertion un_centime_restant.montant_restant_du = 0,01 €
+```

@@ -1,0 +1,161 @@
+#### Article R518-30|LEGIARTI000006685319
+
+La Caisse des dépôts et consignations est également autorisée à cesser de conserver les pièces de dépenses concernant les arrérages de rentes, pensions, majorations et allocations servies par son intermédiaire ou par les services ou organismes dont elle a la gestion lorsque dix ans se sont écoulés à compter de la date d'échéance des arrérages.
+
+Interface `ConservationPiècesArrérages518_30@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la date d'échéance des arrérages, la date d'observation, le rattachement des pièces de dépenses à des arrérages servis par la Caisse des dépôts et consignations ou par ses services, et, pour une échéance au 29 février dont le dixième anniversaire tombe une année non bissextile, la date retenue comme anniversaire (candidat AMBIGUITE de la fiche : 28 février ou 1er mars). La sortie donne la date à partir de laquelle la conservation peut cesser (le jour anniversaire inclus) et l'état de la conservation ; sans appréciation dans ce cas, la date est absente et l'état à qualifier.
+
+```catala
+déclaration énumération ConservationPiècesArrérages518_30État:
+  -- ConservationObligatoire
+  -- ConservationLevéePossible
+  -- ÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application ConservationPiècesArrérages518_30:
+  entrée date_d_application contenu date
+  entrée date_d_échéance_des_arrérages contenu date
+  entrée date_d_observation contenu date
+  entrée pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services contenu booléen
+  # TODO juridique : « dix ans se sont écoulés » ne fixe pas le quantième quand le 29 février n'existe pas dans l'année cible.
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de date
+  résultat date_à_partir_de_laquelle_la_conservation_peut_cesser contenu optionnel de date
+  résultat état_de_la_conservation contenu ConservationPiècesArrérages518_30État
+  interne anniversaire_arrondi_inférieur contenu date
+  interne anniversaire_arrondi_supérieur contenu date
+
+champ d'application ConservationPiècesArrérages518_30:
+  # LEGIARTI000006685319, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R518-30 : « lorsque dix ans se sont écoulés à compter de la date d'échéance des
+  # arrérages » ; les deux arrondis ne diffèrent que pour un 29 février sans anniversaire (10 ans).
+  définition anniversaire_arrondi_inférieur égal à
+    Date.ajout_arrondi_inférieur de date_d_échéance_des_arrérages, 10 an
+  # Article R518-30 : dix ans (10 ans), arrondi au jour suivant.
+  définition anniversaire_arrondi_supérieur égal à
+    Date.ajout_arrondi_supérieur de date_d_échéance_des_arrérages, 10 an
+
+  # Article R518-30 : les pièces ne concernent pas des arrérages servis par la Caisse ou par les
+  # services ou organismes dont elle a la gestion.
+  définition date_à_partir_de_laquelle_la_conservation_peut_cesser sous condition
+    non pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+  conséquence égal à Absent
+  # Article R518-30 : l'anniversaire de l'échéance existe, la conservation peut cesser ce jour-là.
+  définition date_à_partir_de_laquelle_la_conservation_peut_cesser sous condition
+    pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+    et anniversaire_arrondi_inférieur = anniversaire_arrondi_supérieur
+  conséquence égal à Présent contenu anniversaire_arrondi_inférieur
+  # TODO juridique : candidat AMBIGUITE de la fiche, anniversaire d'une échéance au 29 février une
+  # année non bissextile ; la date retenue est l'appréciation, absente sans elle (Article R518-30).
+  définition date_à_partir_de_laquelle_la_conservation_peut_cesser sous condition
+    pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+    et anniversaire_arrondi_inférieur != anniversaire_arrondi_supérieur
+  conséquence égal à appréciation_anniversaire_du_29_février
+
+  # Article R518-30 : hors des pièces visées, l'article ne s'applique pas.
+  définition état_de_la_conservation sous condition
+    non pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+  conséquence égal à HorsChamp
+  # Article R518-30 : pièces visées dont la date de fin de conservation reste à qualifier.
+  définition état_de_la_conservation sous condition
+    pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+    et date_à_partir_de_laquelle_la_conservation_peut_cesser = Absent
+  conséquence égal à ÀQualifier
+  # Article R518-30 : la Caisse est autorisée à cesser de conserver les pièces à partir du jour où
+  # dix ans se sont écoulés ; elle doit les conserver avant.
+  définition état_de_la_conservation sous condition
+    pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+    et date_à_partir_de_laquelle_la_conservation_peut_cesser != Absent
+  conséquence égal à
+    selon date_à_partir_de_laquelle_la_conservation_peut_cesser sous forme
+    -- Présent contenu date_de_fin :
+      (si date_d_observation >= date_de_fin alors ConservationLevéePossible
+       sinon ConservationObligatoire)
+    -- Absent : ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConservationPiècesArrérages518_30:
+  jour_anniversaire champ d'application ConservationPiècesArrérages518_30
+  veille_de_l_anniversaire champ d'application ConservationPiècesArrérages518_30
+  lendemain_de_l_anniversaire champ d'application ConservationPiècesArrérages518_30
+  vingt_neuf_février_fin_de_mois champ d'application ConservationPiècesArrérages518_30
+  vingt_neuf_février_mois_suivant champ d'application ConservationPiècesArrérages518_30
+  vingt_neuf_février_sans_appréciation champ d'application ConservationPiècesArrérages518_30
+  appréciation_sans_objet champ d'application ConservationPiècesArrérages518_30
+  hors_champ champ d'application ConservationPiècesArrérages518_30
+
+champ d'application TestConservationPiècesArrérages518_30:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance le 2010-05-15, observation le 2020-05-15 : dix ans écoulés ce jour-là, conservation levée possible.
+  définition jour_anniversaire.date_d_application égal à |2005-08-25|
+  définition jour_anniversaire.date_d_échéance_des_arrérages égal à |2010-05-15|
+  définition jour_anniversaire.date_d_observation égal à |2020-05-15|
+  définition jour_anniversaire.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition jour_anniversaire.appréciation_anniversaire_du_29_février égal à Absent
+  assertion jour_anniversaire.date_à_partir_de_laquelle_la_conservation_peut_cesser = Présent contenu |2020-05-15|
+  assertion jour_anniversaire.état_de_la_conservation = ConservationLevéePossible
+
+  # Cas d'essai synthétique : même échéance, observation le 2020-05-14 : conservation obligatoire.
+  définition veille_de_l_anniversaire.date_d_application égal à |2005-08-25|
+  définition veille_de_l_anniversaire.date_d_échéance_des_arrérages égal à |2010-05-15|
+  définition veille_de_l_anniversaire.date_d_observation égal à |2020-05-14|
+  définition veille_de_l_anniversaire.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition veille_de_l_anniversaire.appréciation_anniversaire_du_29_février égal à Absent
+  assertion veille_de_l_anniversaire.état_de_la_conservation = ConservationObligatoire
+
+  # Cas d'essai synthétique : même échéance, observation le 2020-05-16 : conservation levée possible.
+  définition lendemain_de_l_anniversaire.date_d_application égal à |2005-08-25|
+  définition lendemain_de_l_anniversaire.date_d_échéance_des_arrérages égal à |2010-05-15|
+  définition lendemain_de_l_anniversaire.date_d_observation égal à |2020-05-16|
+  définition lendemain_de_l_anniversaire.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition lendemain_de_l_anniversaire.appréciation_anniversaire_du_29_février égal à Absent
+  assertion lendemain_de_l_anniversaire.état_de_la_conservation = ConservationLevéePossible
+
+  # Cas d'essai synthétique : candidat AMBIGUITE de la fiche : échéance le 2016-02-29, observation le 2026-02-28, lecture dernier jour du mois : levée possible le 2026-02-28.
+  définition vingt_neuf_février_fin_de_mois.date_d_application égal à |2005-08-25|
+  définition vingt_neuf_février_fin_de_mois.date_d_échéance_des_arrérages égal à |2016-02-29|
+  définition vingt_neuf_février_fin_de_mois.date_d_observation égal à |2026-02-28|
+  définition vingt_neuf_février_fin_de_mois.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition vingt_neuf_février_fin_de_mois.appréciation_anniversaire_du_29_février égal à Présent contenu |2026-02-28|
+  assertion vingt_neuf_février_fin_de_mois.date_à_partir_de_laquelle_la_conservation_peut_cesser = Présent contenu |2026-02-28|
+  assertion vingt_neuf_février_fin_de_mois.état_de_la_conservation = ConservationLevéePossible
+
+  # Cas d'essai synthétique : même cas, lecture premier jour du mois suivant : 2026-03-01, conservation obligatoire.
+  définition vingt_neuf_février_mois_suivant.date_d_application égal à |2005-08-25|
+  définition vingt_neuf_février_mois_suivant.date_d_échéance_des_arrérages égal à |2016-02-29|
+  définition vingt_neuf_février_mois_suivant.date_d_observation égal à |2026-02-28|
+  définition vingt_neuf_février_mois_suivant.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition vingt_neuf_février_mois_suivant.appréciation_anniversaire_du_29_février égal à Présent contenu |2026-03-01|
+  assertion vingt_neuf_février_mois_suivant.date_à_partir_de_laquelle_la_conservation_peut_cesser = Présent contenu |2026-03-01|
+  assertion vingt_neuf_février_mois_suivant.état_de_la_conservation = ConservationObligatoire
+
+  # Cas d'essai synthétique : même cas, sans appréciation : date absente, à qualifier.
+  définition vingt_neuf_février_sans_appréciation.date_d_application égal à |2005-08-25|
+  définition vingt_neuf_février_sans_appréciation.date_d_échéance_des_arrérages égal à |2016-02-29|
+  définition vingt_neuf_février_sans_appréciation.date_d_observation égal à |2026-02-28|
+  définition vingt_neuf_février_sans_appréciation.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition vingt_neuf_février_sans_appréciation.appréciation_anniversaire_du_29_février égal à Absent
+  assertion vingt_neuf_février_sans_appréciation.date_à_partir_de_laquelle_la_conservation_peut_cesser = Absent
+  assertion vingt_neuf_février_sans_appréciation.état_de_la_conservation = ÀQualifier
+
+  # Cas d'essai synthétique : échéance le 2010-05-15 avec une appréciation fournie : l'anniversaire exact, 2020-05-15, s'applique.
+  définition appréciation_sans_objet.date_d_application égal à |2005-08-25|
+  définition appréciation_sans_objet.date_d_échéance_des_arrérages égal à |2010-05-15|
+  définition appréciation_sans_objet.date_d_observation égal à |2020-05-15|
+  définition appréciation_sans_objet.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition appréciation_sans_objet.appréciation_anniversaire_du_29_février égal à Présent contenu |2020-05-20|
+  assertion appréciation_sans_objet.date_à_partir_de_laquelle_la_conservation_peut_cesser = Présent contenu |2020-05-15|
+  assertion appréciation_sans_objet.état_de_la_conservation = ConservationLevéePossible
+
+  # Cas d'essai synthétique : pièces ne concernant pas de tels arrérages : hors champ.
+  définition hors_champ.date_d_application égal à |2005-08-25|
+  définition hors_champ.date_d_échéance_des_arrérages égal à |2010-05-15|
+  définition hors_champ.date_d_observation égal à |2020-05-15|
+  définition hors_champ.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à faux
+  définition hors_champ.appréciation_anniversaire_du_29_février égal à Absent
+  assertion hors_champ.date_à_partir_de_laquelle_la_conservation_peut_cesser = Absent
+  assertion hors_champ.état_de_la_conservation = HorsChamp
+```

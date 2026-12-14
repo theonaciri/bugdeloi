@@ -1,0 +1,449 @@
+#### Article R221-111|LEGIARTI000006683756
+
+I. - La date d'ouverture du plan d'épargne en actions est celle du premier versement. II. - Lorsque le plan d'épargne en actions est ouvert auprès d'un organisme autre qu'une entreprise d'assurance, l'organisme gestionnaire du plan porte au crédit du compte en espèces les versements effectués par le titulaire, le montant des produits en espèces que procurent les valeurs inscrites au compte de titres associé, les remboursements ainsi que le montant des ventes de ces valeurs. Il porte au débit du compte le montant des souscriptions ou acquisitions des valeurs inscrites au compte de titres associé et le montant des retraits en espèces. Les frais de gestion peuvent également être portés au débit du compte en espèces. Ce compte ne peut pas présenter un solde débiteur. III. - Lorsque le plan est ouvert auprès d'une entreprise d'assurance, l'organisme gestionnaire enregistre dans le cadre du plan les versements en numéraire et les rachats du souscripteur.
+
+Interface `PlanÉpargneEnActions@v1`. Version applicable à compter du 2007-04-19, sans date de fin connue.
+
+L'appelant fournit le type d'organisme, les mouvements datés, le solde initial du compte en espèces (solde immédiatement avant le premier mouvement par date, ou solde courant si la liste est vide), l'exhaustivité de l'historique et les deux lectures des candidats AMBIGUITE de la fiche : ce que recouvre « premier versement » (`lecture_du_premier_versement`) et le moment du contrôle du solde à une même date (`ordre_des_mouvements_à_une_même_date`). La sortie donne la date d'ouverture (I), puis, pour un organisme autre qu'une entreprise d'assurance (II), le solde final du compte en espèces et le constat d'un solde débiteur ; l'état du solde distingue le solde déterminé, à qualifier (historique incomplet, constat `Absent`), inconnu (solde initial ou exhaustivité inconnus) et non applicable (entreprise d'assurance, III). Un solde initial déjà négatif compte comme solde débiteur constaté.
+
+```catala
+déclaration énumération PlanÉpargneEnActionsTypeDOrganisme:
+  -- AutreQuUneEntrepriseDAssurance
+  -- EntrepriseDAssurance
+
+déclaration énumération PlanÉpargneEnActionsNatureDeMouvement:
+  -- VersementEnNuméraire
+  -- TransfertDeTitres
+  -- ProduitEnEspèces
+  -- Remboursement
+  -- Vente
+  -- SouscriptionOuAcquisition
+  -- Retrait
+  -- FraisDeGestion
+  -- Rachat
+
+déclaration structure PlanÉpargneEnActionsMouvement:
+  donnée date_du_mouvement contenu date
+  donnée nature contenu PlanÉpargneEnActionsNatureDeMouvement
+  donnée montant contenu argent
+
+déclaration énumération PlanÉpargneEnActionsLectureDuPremierVersement:
+  -- VersementsEnNuméraireSeulement
+  -- ToutApportYComprisTitres
+
+déclaration énumération PlanÉpargneEnActionsExhaustivitéDeLHistorique:
+  -- HistoriqueComplet
+  -- HistoriqueIncomplet
+  -- ExhaustivitéInconnue
+
+déclaration énumération PlanÉpargneEnActionsOrdreÀUneMêmeDate:
+  -- RegroupementParDate
+  -- OrdreDeLaListe
+
+déclaration énumération PlanÉpargneEnActionsÉtatDuSolde:
+  -- SoldeDéterminé
+  -- SoldeÀQualifier
+  -- SoldeInconnu
+  -- SoldeNonApplicable
+
+déclaration champ d'application PlanÉpargneEnActions:
+  entrée date_d_application contenu date
+  entrée type_d_organisme contenu PlanÉpargneEnActionsTypeDOrganisme
+  entrée mouvements contenu liste de PlanÉpargneEnActionsMouvement
+  entrée solde_initial_du_compte_en_espèces contenu optionnel de argent
+  entrée exhaustivité_des_mouvements contenu PlanÉpargneEnActionsExhaustivitéDeLHistorique
+  entrée ordre_des_mouvements_à_une_même_date contenu PlanÉpargneEnActionsOrdreÀUneMêmeDate
+  entrée lecture_du_premier_versement contenu PlanÉpargneEnActionsLectureDuPremierVersement
+  résultat date_d_ouverture contenu optionnel de date
+  résultat état_du_solde contenu PlanÉpargneEnActionsÉtatDuSolde
+  résultat solde_du_compte_en_espèces contenu optionnel de argent
+  résultat solde_débiteur_constaté contenu optionnel de booléen
+  interne versements_retenus contenu liste de PlanÉpargneEnActionsMouvement
+  interne variation_du_compte_en_espèces contenu argent
+
+# Article R221-111, II (LEGIARTI000006683756) : effet d'un mouvement sur le compte en espèces.
+déclaration montant_signé_pea_r221_111 contenu argent
+  dépend de mouvement contenu PlanÉpargneEnActionsMouvement
+  égal à
+    selon mouvement.nature sous forme
+    # Article R221-111, II, première phrase : versements, produits en espèces, remboursements et
+    # ventes sont portés au crédit du compte en espèces.
+    -- VersementEnNuméraire : mouvement.montant
+    -- ProduitEnEspèces : mouvement.montant
+    -- Remboursement : mouvement.montant
+    -- Vente : mouvement.montant
+    # Article R221-111, II, deuxième et troisième phrases : souscriptions ou acquisitions, retraits
+    # en espèces et frais de gestion portés au débit sont débités.
+    -- SouscriptionOuAcquisition : - mouvement.montant
+    -- Retrait : - mouvement.montant
+    -- FraisDeGestion : - mouvement.montant
+    # Article R221-111, II : un transfert de titres touche le compte de titres, non le compte en
+    # espèces (la fiche ne suit pas les valeurs) ; il n'y est ni crédité ni débité (0 €).
+    -- TransfertDeTitres : 0 €
+    # TODO juridique : le II ne range pas le rachat (III, entreprise d'assurance) parmi les crédits ni
+    # les débits du compte en espèces ; Article R221-111, II : il n'y est pas porté (0 €).
+    -- Rachat : 0 €
+
+# Article R221-111, II, quatrième phrase, lecture RegroupementParDate : le solde est contrôlé en fin
+# de chaque journée, après la somme des mouvements de toutes les dates antérieures ou égales.
+déclaration solde_débiteur_par_date_pea_r221_111 contenu booléen
+  dépend de
+    liste_des_mouvements contenu liste de PlanÉpargneEnActionsMouvement,
+    solde_initial contenu argent
+  égal à
+    # Article R221-111, II, quatrième phrase : un solde inférieur à 0 € est débiteur.
+    solde_initial < 0 €
+    ou (existe m parmi liste_des_mouvements tel que
+      # Article R221-111, II, quatrième phrase : un solde inférieur à 0 € est débiteur.
+      (solde_initial + (Argent.somme de
+        (transforme chaque n parmi liste_des_mouvements
+          tel que n.date_du_mouvement <= m.date_du_mouvement
+          # Article R221-111, II, quatrième phrase : solde de fin de journée inférieur à 0 €.
+          en montant_signé_pea_r221_111 de n))) < 0 €)
+
+# Article R221-111, II, quatrième phrase, lecture OrdreDeLaListe : le solde est contrôlé après chaque
+# mouvement, pris par date croissante puis, à une même date, dans l'ordre de la liste.
+déclaration solde_débiteur_par_mouvement_pea_r221_111 contenu booléen
+  dépend de
+    liste_des_mouvements contenu liste de PlanÉpargneEnActionsMouvement,
+    solde_initial contenu argent
+  égal à
+    # Article R221-111 : rangs 1 à n des mouvements dans la liste reçue.
+    soit rangs égal à Liste.séquence de 1, ((nombre de liste_des_mouvements) + 1) dans
+    # Article R221-111, II, quatrième phrase : un solde inférieur à 0 € est débiteur.
+    solde_initial < 0 €
+    ou (existe débiteur parmi
+      (transforme chaque (m, i) parmi (liste_des_mouvements, rangs) en
+        # Article R221-111, II, quatrième phrase : un solde inférieur à 0 € est débiteur ; un
+        # mouvement postérieur n'est pas encore porté au compte (0 €).
+        ((solde_initial + (Argent.somme de
+          (transforme chaque (n, j) parmi (liste_des_mouvements, rangs) en
+            (si n.date_du_mouvement < m.date_du_mouvement
+              ou (n.date_du_mouvement = m.date_du_mouvement et j <= i)
+             alors montant_signé_pea_r221_111 de n
+             # Article R221-111, II, quatrième phrase : mouvement non encore porté (0 €), solde
+             # après le mouvement inférieur à 0 €.
+             sinon 0 €)))) < 0 €))
+     tel que débiteur)
+
+champ d'application PlanÉpargneEnActions:
+  # LEGIARTI000006683756, version applicable à compter du 2007-04-19.
+  assertion date_d_application >= |2007-04-19|
+
+  # Article R221-111, I : « La date d'ouverture du plan d'épargne en actions est celle du premier
+  # versement. » Candidat AMBIGUITE de la fiche : la lecture retenue dit si un transfert de titres
+  # compte comme versement.
+  définition versements_retenus égal à
+    liste de m parmi mouvements tel que
+      (m.nature sous forme VersementEnNuméraire)
+      ou (lecture_du_premier_versement sous forme ToutApportYComprisTitres
+          et m.nature sous forme TransfertDeTitres)
+
+  # Article R221-111, I : sans versement, il n'y a pas de premier versement (0 versement).
+  définition date_d_ouverture sous condition nombre de versements_retenus = 0
+  conséquence égal à Absent
+  # Article R221-111, I : la date du premier versement (au moins 1 versement). La valeur de repli ne
+  # sert jamais : la liste n'est pas vide.
+  définition date_d_ouverture sous condition nombre de versements_retenus >= 1
+  conséquence égal à
+    Présent contenu (minimum de
+      (transforme chaque m parmi versements_retenus en m.date_du_mouvement)
+      ou si liste vide alors date_d_application)
+
+  # Article R221-111, II : total des mouvements portés au compte en espèces.
+  définition variation_du_compte_en_espèces égal à
+    Argent.somme de (transforme chaque m parmi mouvements en montant_signé_pea_r221_111 de m)
+
+  # Article R221-111, III : auprès d'une entreprise d'assurance, le compte en espèces du II ne
+  # s'applique pas.
+  définition état_du_solde sous condition type_d_organisme sous forme EntrepriseDAssurance
+  conséquence égal à SoldeNonApplicable
+  # Article R221-111, II (fiche, paragraphe 5) : solde initial non reçu ou exhaustivité inconnue.
+  définition état_du_solde sous condition
+    type_d_organisme sous forme AutreQuUneEntrepriseDAssurance
+    et (solde_initial_du_compte_en_espèces = Absent
+        ou exhaustivité_des_mouvements sous forme ExhaustivitéInconnue)
+  conséquence égal à SoldeInconnu
+  # Article R221-111, II (fiche, paragraphe 5) : historique incomplet, solde partiel.
+  définition état_du_solde sous condition
+    type_d_organisme sous forme AutreQuUneEntrepriseDAssurance
+    et solde_initial_du_compte_en_espèces != Absent
+    et exhaustivité_des_mouvements sous forme HistoriqueIncomplet
+  conséquence égal à SoldeÀQualifier
+  # Article R221-111, II (fiche, paragraphe 5) : solde initial reçu et historique complet.
+  définition état_du_solde sous condition
+    type_d_organisme sous forme AutreQuUneEntrepriseDAssurance
+    et solde_initial_du_compte_en_espèces != Absent
+    et exhaustivité_des_mouvements sous forme HistoriqueComplet
+  conséquence égal à SoldeDéterminé
+
+  # Article R221-111, II : solde final, déterminé ou partiel, du compte en espèces.
+  définition solde_du_compte_en_espèces sous condition
+    état_du_solde sous forme SoldeDéterminé ou état_du_solde sous forme SoldeÀQualifier
+  conséquence égal à
+    selon solde_initial_du_compte_en_espèces sous forme
+    -- Présent contenu solde_initial : Présent contenu (solde_initial + variation_du_compte_en_espèces)
+    -- Absent : Absent
+  # Article R221-111, II et III : solde inconnu ou compte en espèces non applicable.
+  définition solde_du_compte_en_espèces sous condition
+    état_du_solde sous forme SoldeInconnu ou état_du_solde sous forme SoldeNonApplicable
+  conséquence égal à Absent
+
+  # Article R221-111, II, quatrième phrase : « Ce compte ne peut pas présenter un solde débiteur. »
+  # Constat selon la lecture retenue du moment du contrôle (candidat AMBIGUITE de la fiche).
+  définition solde_débiteur_constaté sous condition état_du_solde sous forme SoldeDéterminé
+  conséquence égal à
+    selon solde_initial_du_compte_en_espèces sous forme
+    -- Présent contenu solde_initial :
+      (selon ordre_des_mouvements_à_une_même_date sous forme
+       -- RegroupementParDate :
+         Présent contenu (solde_débiteur_par_date_pea_r221_111 de mouvements, solde_initial)
+       -- OrdreDeLaListe :
+         Présent contenu (solde_débiteur_par_mouvement_pea_r221_111 de mouvements, solde_initial))
+    -- Absent : Absent
+  # Article R221-111, II (fiche, paragraphe 5) : historique incomplet, solde inconnu ou entreprise
+  # d'assurance, aucun constat.
+  définition solde_débiteur_constaté sous condition
+    non (état_du_solde sous forme SoldeDéterminé)
+  conséquence égal à Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPlanÉpargneEnActions:
+  solde_déterminé champ d'application PlanÉpargneEnActions
+  toutes_natures champ d'application PlanÉpargneEnActions
+  solde_final_débiteur champ d'application PlanÉpargneEnActions
+  solde_final_nul champ d'application PlanÉpargneEnActions
+  solde_initial_débiteur champ d'application PlanÉpargneEnActions
+  même_date_regroupée champ d'application PlanÉpargneEnActions
+  même_date_ordre_de_la_liste champ d'application PlanÉpargneEnActions
+  ordre_de_la_liste_inverse champ d'application PlanÉpargneEnActions
+  liste_non_triée champ d'application PlanÉpargneEnActions
+  ouverture_numéraire_seulement champ d'application PlanÉpargneEnActions
+  ouverture_tout_apport champ d'application PlanÉpargneEnActions
+  historique_incomplet champ d'application PlanÉpargneEnActions
+  exhaustivité_inconnue champ d'application PlanÉpargneEnActions
+  solde_initial_inconnu champ d'application PlanÉpargneEnActions
+  entreprise_d_assurance champ d'application PlanÉpargneEnActions
+
+champ d'application TestPlanÉpargneEnActions:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solde initial 1 000 € ; versement de 500 € le 2026-02-01, retrait de 200 € le 2026-03-01 ; solde 1 000 + 500 − 200 = 1 300 €, jamais débiteur ; ouverture le 2026-02-01.
+  définition solde_déterminé.date_d_application égal à |2007-04-19|
+  définition solde_déterminé.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition solde_déterminé.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 500 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-03-01| -- nature: Retrait -- montant: 200 € }
+  ]
+  définition solde_déterminé.solde_initial_du_compte_en_espèces égal à Présent contenu 1 000 €
+  définition solde_déterminé.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition solde_déterminé.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition solde_déterminé.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion solde_déterminé.date_d_ouverture = Présent contenu |2026-02-01|
+  assertion solde_déterminé.état_du_solde = SoldeDéterminé
+  assertion solde_déterminé.solde_du_compte_en_espèces = Présent contenu 1 300 €
+  assertion solde_déterminé.solde_débiteur_constaté = Présent contenu faux
+
+  # Cas d'essai synthétique : solde initial 100 € ; versement 50 €, produit 10 €, remboursement 20 €, vente 30 €, souscription 150 €, retrait 40 €, frais 5 €, transfert de titres 1 000 € ; 100 + 50 + 10 + 20 + 30 − 150 − 40 − 5 = 15 € ; fin de journée 2026-01-02 : 100 + 50 + 10 + 20 + 30 − 150 = 60 €, jamais débiteur.
+  définition toutes_natures.date_d_application égal à |2007-04-19|
+  définition toutes_natures.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition toutes_natures.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-01| -- nature: VersementEnNuméraire -- montant: 50 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-02| -- nature: ProduitEnEspèces -- montant: 10 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-02| -- nature: Remboursement -- montant: 20 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-02| -- nature: Vente -- montant: 30 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-02| -- nature: SouscriptionOuAcquisition -- montant: 150 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-03| -- nature: Retrait -- montant: 40 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-03| -- nature: FraisDeGestion -- montant: 5 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-04| -- nature: TransfertDeTitres -- montant: 1 000 € }
+  ]
+  définition toutes_natures.solde_initial_du_compte_en_espèces égal à Présent contenu 100 €
+  définition toutes_natures.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition toutes_natures.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition toutes_natures.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion toutes_natures.solde_du_compte_en_espèces = Présent contenu 15 €
+  assertion toutes_natures.solde_débiteur_constaté = Présent contenu faux
+  assertion toutes_natures.date_d_ouverture = Présent contenu |2026-01-01|
+
+  # Cas d'essai synthétique : solde initial 100 € ; souscription de 100,01 € ; solde −0,01 €, débiteur.
+  définition solde_final_débiteur.date_d_application égal à |2007-04-19|
+  définition solde_final_débiteur.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition solde_final_débiteur.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-02| -- nature: SouscriptionOuAcquisition -- montant: 100,01 € }
+  ]
+  définition solde_final_débiteur.solde_initial_du_compte_en_espèces égal à Présent contenu 100 €
+  définition solde_final_débiteur.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition solde_final_débiteur.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition solde_final_débiteur.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion solde_final_débiteur.solde_du_compte_en_espèces = Présent contenu -0,01 €
+  assertion solde_final_débiteur.solde_débiteur_constaté = Présent contenu vrai
+  assertion solde_final_débiteur.date_d_ouverture = Absent
+
+  # Cas d'essai synthétique : solde initial 100 € ; souscription de 100 € ; solde 0 €, non débiteur.
+  définition solde_final_nul.date_d_application égal à |2007-04-19|
+  définition solde_final_nul.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition solde_final_nul.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-02| -- nature: SouscriptionOuAcquisition -- montant: 100 € }
+  ]
+  définition solde_final_nul.solde_initial_du_compte_en_espèces égal à Présent contenu 100 €
+  définition solde_final_nul.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition solde_final_nul.ordre_des_mouvements_à_une_même_date égal à OrdreDeLaListe
+  définition solde_final_nul.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion solde_final_nul.solde_du_compte_en_espèces = Présent contenu 0 €
+  assertion solde_final_nul.solde_débiteur_constaté = Présent contenu faux
+
+  # Cas d'essai synthétique : solde initial −5 € et aucun mouvement : le compte présente un solde débiteur.
+  définition solde_initial_débiteur.date_d_application égal à |2007-04-19|
+  définition solde_initial_débiteur.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition solde_initial_débiteur.mouvements égal à []
+  définition solde_initial_débiteur.solde_initial_du_compte_en_espèces égal à Présent contenu -5 €
+  définition solde_initial_débiteur.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition solde_initial_débiteur.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition solde_initial_débiteur.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion solde_initial_débiteur.solde_du_compte_en_espèces = Présent contenu -5 €
+  assertion solde_initial_débiteur.solde_débiteur_constaté = Présent contenu vrai
+  assertion solde_initial_débiteur.date_d_ouverture = Absent
+
+  # Cas d'essai synthétique : candidat AMBIGUITE de la fiche : solde initial 0 €, le même jour retrait de 10 € puis versement de 10 € ; regroupement par date, somme de la journée nulle, pas de solde débiteur.
+  définition même_date_regroupée.date_d_application égal à |2007-04-19|
+  définition même_date_regroupée.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition même_date_regroupée.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: Retrait -- montant: 10 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: VersementEnNuméraire -- montant: 10 € }
+  ]
+  définition même_date_regroupée.solde_initial_du_compte_en_espèces égal à Présent contenu 0 €
+  définition même_date_regroupée.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition même_date_regroupée.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition même_date_regroupée.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion même_date_regroupée.solde_du_compte_en_espèces = Présent contenu 0 €
+  assertion même_date_regroupée.solde_débiteur_constaté = Présent contenu faux
+
+  # Cas d'essai synthétique : même cas, ordre de la liste : après le retrait le solde vaut −10 €, solde débiteur constaté, solde final nul.
+  définition même_date_ordre_de_la_liste.date_d_application égal à |2007-04-19|
+  définition même_date_ordre_de_la_liste.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition même_date_ordre_de_la_liste.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: Retrait -- montant: 10 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: VersementEnNuméraire -- montant: 10 € }
+  ]
+  définition même_date_ordre_de_la_liste.solde_initial_du_compte_en_espèces égal à Présent contenu 0 €
+  définition même_date_ordre_de_la_liste.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition même_date_ordre_de_la_liste.ordre_des_mouvements_à_une_même_date égal à OrdreDeLaListe
+  définition même_date_ordre_de_la_liste.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion même_date_ordre_de_la_liste.solde_du_compte_en_espèces = Présent contenu 0 €
+  assertion même_date_ordre_de_la_liste.solde_débiteur_constaté = Présent contenu vrai
+
+  # Cas d'essai synthétique : ordre de la liste, même jour, versement de 10 € puis retrait de 10 € : solde 10 € puis 0 €, jamais débiteur.
+  définition ordre_de_la_liste_inverse.date_d_application égal à |2007-04-19|
+  définition ordre_de_la_liste_inverse.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition ordre_de_la_liste_inverse.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: VersementEnNuméraire -- montant: 10 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: Retrait -- montant: 10 € }
+  ]
+  définition ordre_de_la_liste_inverse.solde_initial_du_compte_en_espèces égal à Présent contenu 0 €
+  définition ordre_de_la_liste_inverse.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition ordre_de_la_liste_inverse.ordre_des_mouvements_à_une_même_date égal à OrdreDeLaListe
+  définition ordre_de_la_liste_inverse.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion ordre_de_la_liste_inverse.solde_du_compte_en_espèces = Présent contenu 0 €
+  assertion ordre_de_la_liste_inverse.solde_débiteur_constaté = Présent contenu faux
+
+  # Cas d'essai synthétique : ordre de la liste : versement de 10 € le 2026-01-06 inscrit avant un retrait de 10 € le 2026-01-05 ; par date, le retrait vient d'abord, solde −10 €, débiteur.
+  définition liste_non_triée.date_d_application égal à |2007-04-19|
+  définition liste_non_triée.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition liste_non_triée.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-06| -- nature: VersementEnNuméraire -- montant: 10 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: Retrait -- montant: 10 € }
+  ]
+  définition liste_non_triée.solde_initial_du_compte_en_espèces égal à Présent contenu 0 €
+  définition liste_non_triée.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition liste_non_triée.ordre_des_mouvements_à_une_même_date égal à OrdreDeLaListe
+  définition liste_non_triée.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion liste_non_triée.solde_du_compte_en_espèces = Présent contenu 0 €
+  assertion liste_non_triée.solde_débiteur_constaté = Présent contenu vrai
+  assertion liste_non_triée.date_d_ouverture = Présent contenu |2026-01-06|
+
+  # Cas d'essai synthétique : candidat AMBIGUITE de la fiche : transfert de titres le 2026-01-05, premier versement en numéraire le 2026-02-01 ; lecture numéraire seulement, ouverture le 2026-02-01.
+  définition ouverture_numéraire_seulement.date_d_application égal à |2007-04-19|
+  définition ouverture_numéraire_seulement.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition ouverture_numéraire_seulement.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: TransfertDeTitres -- montant: 1 000 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 100 € }
+  ]
+  définition ouverture_numéraire_seulement.solde_initial_du_compte_en_espèces égal à Présent contenu 0 €
+  définition ouverture_numéraire_seulement.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition ouverture_numéraire_seulement.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition ouverture_numéraire_seulement.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion ouverture_numéraire_seulement.date_d_ouverture = Présent contenu |2026-02-01|
+  assertion ouverture_numéraire_seulement.solde_du_compte_en_espèces = Présent contenu 100 €
+
+  # Cas d'essai synthétique : même cas, lecture tout apport y compris titres : ouverture le 2026-01-05.
+  définition ouverture_tout_apport.date_d_application égal à |2007-04-19|
+  définition ouverture_tout_apport.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition ouverture_tout_apport.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-01-05| -- nature: TransfertDeTitres -- montant: 1 000 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 100 € }
+  ]
+  définition ouverture_tout_apport.solde_initial_du_compte_en_espèces égal à Présent contenu 0 €
+  définition ouverture_tout_apport.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition ouverture_tout_apport.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition ouverture_tout_apport.lecture_du_premier_versement égal à ToutApportYComprisTitres
+  assertion ouverture_tout_apport.date_d_ouverture = Présent contenu |2026-01-05|
+
+  # Cas d'essai synthétique : historique incomplet : solde partiel 1 000 + 500 = 1 500 €, constat à qualifier (Absent).
+  définition historique_incomplet.date_d_application égal à |2007-04-19|
+  définition historique_incomplet.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition historique_incomplet.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 500 € }
+  ]
+  définition historique_incomplet.solde_initial_du_compte_en_espèces égal à Présent contenu 1 000 €
+  définition historique_incomplet.exhaustivité_des_mouvements égal à HistoriqueIncomplet
+  définition historique_incomplet.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition historique_incomplet.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion historique_incomplet.état_du_solde = SoldeÀQualifier
+  assertion historique_incomplet.solde_du_compte_en_espèces = Présent contenu 1 500 €
+  assertion historique_incomplet.solde_débiteur_constaté = Absent
+
+  # Cas d'essai synthétique : exhaustivité inconnue : solde inconnu.
+  définition exhaustivité_inconnue.date_d_application égal à |2007-04-19|
+  définition exhaustivité_inconnue.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition exhaustivité_inconnue.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 500 € }
+  ]
+  définition exhaustivité_inconnue.solde_initial_du_compte_en_espèces égal à Présent contenu 1 000 €
+  définition exhaustivité_inconnue.exhaustivité_des_mouvements égal à ExhaustivitéInconnue
+  définition exhaustivité_inconnue.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition exhaustivité_inconnue.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion exhaustivité_inconnue.état_du_solde = SoldeInconnu
+  assertion exhaustivité_inconnue.solde_du_compte_en_espèces = Absent
+  assertion exhaustivité_inconnue.solde_débiteur_constaté = Absent
+  assertion exhaustivité_inconnue.date_d_ouverture = Présent contenu |2026-02-01|
+
+  # Cas d'essai synthétique : solde initial non reçu, historique incomplet : solde inconnu.
+  définition solde_initial_inconnu.date_d_application égal à |2007-04-19|
+  définition solde_initial_inconnu.type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition solde_initial_inconnu.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 500 € }
+  ]
+  définition solde_initial_inconnu.solde_initial_du_compte_en_espèces égal à Absent
+  définition solde_initial_inconnu.exhaustivité_des_mouvements égal à HistoriqueIncomplet
+  définition solde_initial_inconnu.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition solde_initial_inconnu.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion solde_initial_inconnu.état_du_solde = SoldeInconnu
+  assertion solde_initial_inconnu.solde_du_compte_en_espèces = Absent
+  assertion solde_initial_inconnu.solde_débiteur_constaté = Absent
+
+  # Cas d'essai synthétique : entreprise d'assurance : versement le 2026-02-01 puis rachat ; compte en espèces non applicable, ouverture le 2026-02-01.
+  définition entreprise_d_assurance.date_d_application égal à |2007-04-19|
+  définition entreprise_d_assurance.type_d_organisme égal à EntrepriseDAssurance
+  définition entreprise_d_assurance.mouvements égal à [
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-02-01| -- nature: VersementEnNuméraire -- montant: 500 € };
+    PlanÉpargneEnActionsMouvement { -- date_du_mouvement: |2026-03-01| -- nature: Rachat -- montant: 100 € }
+  ]
+  définition entreprise_d_assurance.solde_initial_du_compte_en_espèces égal à Présent contenu 1 000 €
+  définition entreprise_d_assurance.exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition entreprise_d_assurance.ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition entreprise_d_assurance.lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  assertion entreprise_d_assurance.état_du_solde = SoldeNonApplicable
+  assertion entreprise_d_assurance.solde_du_compte_en_espèces = Absent
+  assertion entreprise_d_assurance.solde_débiteur_constaté = Absent
+  assertion entreprise_d_assurance.date_d_ouverture = Présent contenu |2026-02-01|
+```

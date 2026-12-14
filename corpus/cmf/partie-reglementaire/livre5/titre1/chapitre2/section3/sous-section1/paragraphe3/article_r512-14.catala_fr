@@ -1,0 +1,96 @@
+#### Article R512-14|LEGIARTI000006684586
+
+Les avances et les prêts aux caisses régionales de l'organe central du Crédit agricole deviennent immédiatement remboursables en cas de violation des statuts et de modifications à ces statuts qui diminueraient les garanties de remboursement. Ils peuvent être exigibles en cas de malversations des administrateurs et du directeur des sociétés ayant reçu des avances ou des prêts.
+
+Interface `ExigibiliteDesAvancesOrganeCentral@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la violation des statuts, leur modification, l'appréciation de la diminution des garanties de remboursement et celle des malversations des administrateurs ou du directeur. La sortie dit si les avances et prêts deviennent immédiatement remboursables (première phrase, conditions cumulatives selon la fiche) et s'ils peuvent être exigés (deuxième phrase) ; la décision d'exiger, simple faculté de l'organe central, n'est pas calculée.
+
+```catala
+déclaration champ d'application ExigibiliteDesAvancesOrganeCentral:
+  entrée date_d_application contenu date
+  entrée modification_des_statuts contenu booléen
+  entrée violation_des_statuts contenu booléen
+  entrée appreciation_diminution_des_garanties contenu booléen
+  entrée appreciation_malversations contenu booléen
+  résultat remboursement_immediat_obligatoire contenu booléen
+  résultat exigibilite_facultative contenu booléen
+
+champ d'application ExigibiliteDesAvancesOrganeCentral:
+  # LEGIARTI000006684586, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # TODO juridique : « en cas de violation des statuts et de modifications à ces statuts qui
+  # diminueraient les garanties » peut se lire comme deux cas distincts ; la fiche retient des
+  # conditions cumulatives et l'interface n'a pas d'entrée pour l'autre lecture.
+  # Article R512-14, première phrase : les avances et prêts deviennent immédiatement remboursables.
+  définition remboursement_immediat_obligatoire sous condition
+    violation_des_statuts et modification_des_statuts et appreciation_diminution_des_garanties
+  conséquence égal à vrai
+  # Article R512-14, première phrase : l'une des conditions manque.
+  définition remboursement_immediat_obligatoire sous condition
+    non violation_des_statuts ou non modification_des_statuts
+    ou non appreciation_diminution_des_garanties
+  conséquence égal à faux
+
+  # Article R512-14, deuxième phrase : « Ils peuvent être exigibles en cas de malversations des
+  # administrateurs et du directeur ».
+  définition exigibilite_facultative sous condition appreciation_malversations
+  conséquence égal à vrai
+  # Article R512-14, deuxième phrase : sans malversations, la faculté n'est pas ouverte.
+  définition exigibilite_facultative sous condition non appreciation_malversations
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestExigibiliteDesAvancesOrganeCentral:
+  trois_conditions champ d'application ExigibiliteDesAvancesOrganeCentral
+  sans_modification champ d'application ExigibiliteDesAvancesOrganeCentral
+  sans_violation champ d'application ExigibiliteDesAvancesOrganeCentral
+  garanties_non_diminuées champ d'application ExigibiliteDesAvancesOrganeCentral
+  malversations champ d'application ExigibiliteDesAvancesOrganeCentral
+
+champ d'application TestExigibiliteDesAvancesOrganeCentral:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; violation, modification et diminution des garanties, sans malversation : remboursement immédiat, pas d'exigibilité facultative.
+  définition trois_conditions.date_d_application égal à |2005-08-25|
+  définition trois_conditions.modification_des_statuts égal à vrai
+  définition trois_conditions.violation_des_statuts égal à vrai
+  définition trois_conditions.appreciation_diminution_des_garanties égal à vrai
+  définition trois_conditions.appreciation_malversations égal à faux
+  assertion trois_conditions.remboursement_immediat_obligatoire = vrai
+  assertion trois_conditions.exigibilite_facultative = faux
+
+  # Cas d'essai synthétique : violation sans modification des statuts : pas de remboursement immédiat (lecture cumulative de la fiche).
+  définition sans_modification.date_d_application égal à |2005-08-25|
+  définition sans_modification.modification_des_statuts égal à faux
+  définition sans_modification.violation_des_statuts égal à vrai
+  définition sans_modification.appreciation_diminution_des_garanties égal à vrai
+  définition sans_modification.appreciation_malversations égal à faux
+  assertion sans_modification.remboursement_immediat_obligatoire = faux
+
+  # Cas d'essai synthétique : modification diminuant les garanties sans violation : pas de remboursement immédiat (lecture cumulative de la fiche).
+  définition sans_violation.date_d_application égal à |2005-08-25|
+  définition sans_violation.modification_des_statuts égal à vrai
+  définition sans_violation.violation_des_statuts égal à faux
+  définition sans_violation.appreciation_diminution_des_garanties égal à vrai
+  définition sans_violation.appreciation_malversations égal à faux
+  assertion sans_violation.remboursement_immediat_obligatoire = faux
+
+  # Cas d'essai synthétique : violation et modification sans diminution des garanties : pas de remboursement immédiat.
+  définition garanties_non_diminuées.date_d_application égal à |2005-08-25|
+  définition garanties_non_diminuées.modification_des_statuts égal à vrai
+  définition garanties_non_diminuées.violation_des_statuts égal à vrai
+  définition garanties_non_diminuées.appreciation_diminution_des_garanties égal à faux
+  définition garanties_non_diminuées.appreciation_malversations égal à faux
+  assertion garanties_non_diminuées.remboursement_immediat_obligatoire = faux
+
+  # Cas d'essai synthétique : malversations établies, statuts respectés : exigibilité facultative seulement.
+  définition malversations.date_d_application égal à |2005-08-25|
+  définition malversations.modification_des_statuts égal à faux
+  définition malversations.violation_des_statuts égal à faux
+  définition malversations.appreciation_diminution_des_garanties égal à faux
+  définition malversations.appreciation_malversations égal à vrai
+  assertion malversations.remboursement_immediat_obligatoire = faux
+  assertion malversations.exigibilite_facultative = vrai
+```

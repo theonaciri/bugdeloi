@@ -1,0 +1,96 @@
+#### Article R221-101|LEGIARTI000006683729
+
+En cas de méconnaissance par l'établissement ou l'organisme collecteur des dispositions législatives et réglementaires applicables au livret jeune ou des engagements souscrits dans la convention prévue à l'article R. 221-98, l'autorité administrative compétente peut, après avoir mis l'établissement ou l'organisme intéressé en mesure de présenter ses observations, procéder à un retrait total ou partiel de son habilitation.
+
+Interface `SanctionHabilitationLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit l'appréciation de la méconnaissance (constatée, absente ou à qualifier) et indique si l'établissement a été mis en mesure de présenter ses observations. La sortie dit si un retrait de l'habilitation est possible ; une méconnaissance à qualifier rend le résultat à qualifier. La décision de retirer, et le choix entre retrait total et partiel, restent des facultés de l'autorité administrative et ne sont pas calculés.
+
+```catala
+déclaration énumération SanctionHabilitationLivretJeuneMéconnaissance:
+  -- MéconnaissanceConstatée
+  -- AucuneMéconnaissance
+  -- MéconnaissanceÀQualifier
+
+déclaration énumération SanctionHabilitationLivretJeuneRetrait:
+  -- RetraitPossible
+  -- RetraitImpossible
+  -- RetraitÀQualifier
+
+déclaration champ d'application SanctionHabilitationLivretJeune:
+  entrée date_d_application contenu date
+  entrée appréciation_méconnaissance_des_dispositions_ou_des_engagements contenu SanctionHabilitationLivretJeuneMéconnaissance
+  entrée établissement_mis_en_mesure_de_présenter_ses_observations contenu booléen
+  résultat retrait_de_l_habilitation_possible contenu SanctionHabilitationLivretJeuneRetrait
+
+champ d'application SanctionHabilitationLivretJeune:
+  # LEGIARTI000006683729, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-101 : le retrait n'intervient qu'« après avoir mis l'établissement ou l'organisme
+  # intéressé en mesure de présenter ses observations » ; sans cette mise en mesure, il est impossible.
+  définition retrait_de_l_habilitation_possible sous condition
+    non établissement_mis_en_mesure_de_présenter_ses_observations
+  conséquence égal à RetraitImpossible
+
+  # Article R221-101 : « En cas de méconnaissance […] l'autorité administrative compétente peut […]
+  # procéder à un retrait » : la méconnaissance constatée rend le retrait possible.
+  définition retrait_de_l_habilitation_possible sous condition
+    établissement_mis_en_mesure_de_présenter_ses_observations
+    et appréciation_méconnaissance_des_dispositions_ou_des_engagements sous forme MéconnaissanceConstatée
+  conséquence égal à RetraitPossible
+
+  # Article R221-101 : sans méconnaissance, la condition du retrait n'est pas remplie.
+  définition retrait_de_l_habilitation_possible sous condition
+    établissement_mis_en_mesure_de_présenter_ses_observations
+    et appréciation_méconnaissance_des_dispositions_ou_des_engagements sous forme AucuneMéconnaissance
+  conséquence égal à RetraitImpossible
+
+  # Article R221-101 : une méconnaissance à qualifier laisse la possibilité du retrait à qualifier.
+  définition retrait_de_l_habilitation_possible sous condition
+    établissement_mis_en_mesure_de_présenter_ses_observations
+    et appréciation_méconnaissance_des_dispositions_ou_des_engagements sous forme MéconnaissanceÀQualifier
+  conséquence égal à RetraitÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSanctionHabilitationLivretJeune:
+  méconnaissance_constatée champ d'application SanctionHabilitationLivretJeune
+  sans_méconnaissance champ d'application SanctionHabilitationLivretJeune
+  méconnaissance_à_qualifier champ d'application SanctionHabilitationLivretJeune
+  sans_mise_en_mesure champ d'application SanctionHabilitationLivretJeune
+  sans_mise_en_mesure_à_qualifier champ d'application SanctionHabilitationLivretJeune
+
+champ d'application TestSanctionHabilitationLivretJeune:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; méconnaissance
+  # constatée et mise en mesure : retrait possible.
+  définition méconnaissance_constatée.date_d_application égal à |2005-08-25|
+  définition méconnaissance_constatée.appréciation_méconnaissance_des_dispositions_ou_des_engagements égal à MéconnaissanceConstatée
+  définition méconnaissance_constatée.établissement_mis_en_mesure_de_présenter_ses_observations égal à vrai
+  assertion méconnaissance_constatée.retrait_de_l_habilitation_possible = RetraitPossible
+
+  # Cas d'essai synthétique : aucune méconnaissance, mise en mesure : retrait impossible.
+  définition sans_méconnaissance.date_d_application égal à |2005-08-25|
+  définition sans_méconnaissance.appréciation_méconnaissance_des_dispositions_ou_des_engagements égal à AucuneMéconnaissance
+  définition sans_méconnaissance.établissement_mis_en_mesure_de_présenter_ses_observations égal à vrai
+  assertion sans_méconnaissance.retrait_de_l_habilitation_possible = RetraitImpossible
+
+  # Cas d'essai synthétique : méconnaissance à qualifier, mise en mesure : retrait à qualifier.
+  définition méconnaissance_à_qualifier.date_d_application égal à |2005-08-25|
+  définition méconnaissance_à_qualifier.appréciation_méconnaissance_des_dispositions_ou_des_engagements égal à MéconnaissanceÀQualifier
+  définition méconnaissance_à_qualifier.établissement_mis_en_mesure_de_présenter_ses_observations égal à vrai
+  assertion méconnaissance_à_qualifier.retrait_de_l_habilitation_possible = RetraitÀQualifier
+
+  # Cas d'essai synthétique : méconnaissance constatée sans mise en mesure : retrait impossible.
+  définition sans_mise_en_mesure.date_d_application égal à |2005-08-25|
+  définition sans_mise_en_mesure.appréciation_méconnaissance_des_dispositions_ou_des_engagements égal à MéconnaissanceConstatée
+  définition sans_mise_en_mesure.établissement_mis_en_mesure_de_présenter_ses_observations égal à faux
+  assertion sans_mise_en_mesure.retrait_de_l_habilitation_possible = RetraitImpossible
+
+  # Cas d'essai synthétique : méconnaissance à qualifier sans mise en mesure : retrait impossible.
+  définition sans_mise_en_mesure_à_qualifier.date_d_application égal à |2005-08-25|
+  définition sans_mise_en_mesure_à_qualifier.appréciation_méconnaissance_des_dispositions_ou_des_engagements égal à MéconnaissanceÀQualifier
+  définition sans_mise_en_mesure_à_qualifier.établissement_mis_en_mesure_de_présenter_ses_observations égal à faux
+  assertion sans_mise_en_mesure_à_qualifier.retrait_de_l_habilitation_possible = RetraitImpossible
+```

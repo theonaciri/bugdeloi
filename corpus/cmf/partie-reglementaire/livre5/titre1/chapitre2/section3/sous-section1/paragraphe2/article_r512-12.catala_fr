@@ -1,0 +1,239 @@
+#### Article R512-12|LEGIARTI000006684560
+
+Les dépôts de fonds à deux ans au plus d'échéance reçus par les caisses régionales ou locales de crédit agricole mutuel bénéficiant d'avances de l'organe central du Crédit agricole doivent être exclusivement utilisés en opérations de crédit à court terme. Les caisses de crédit agricole mutuel qui n'observeraient pas cette prescription ne pourraient, jusqu'à régularisation de leur situation à ce point de vue, recevoir de nouvelles avances de l'organe central du Crédit agricole pour prêts à moyen terme ou pour prêts à long terme individuels et collectifs. Les dépôts de fonds reçus par ces caisses, et dont l'échéance est supérieure à deux ans, sont employés par elles en opérations de crédit à moyen terme ou à long terme d'une durée correspondante ou en opération de crédit à court terme.
+
+Interface `EmploiDesDepotsCaisseCreditAgricole@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit le bénéfice d'avances de l'organe central, l'échéance du dépôt (exprimée en mois ou en années), le type d'emploi, l'appréciation de la correspondance des durées pour un dépôt de plus de deux ans, et la non-conformité antérieure et sa régularisation. La sortie dit si l'emploi est conforme (non applicable sans avance, à qualifier si l'échéance est inconnue) et si de nouvelles avances à moyen ou long terme peuvent être accordées. Une échéance de deux ans exactement relève du premier alinéa (« au plus »).
+
+```catala
+déclaration énumération EmploiDesDepotsCaisseCreditAgricoleTypeEmploi:
+  -- CourtTerme
+  -- MoyenTerme
+  -- LongTerme
+
+déclaration énumération EmploiDesDepotsCaisseCreditAgricoleIssue:
+  -- EmploiConforme
+  -- EmploiNonConforme
+  -- NonApplicableSansAvance
+  -- AQualifierEcheanceInconnue
+
+déclaration champ d'application EmploiDesDepotsCaisseCreditAgricole:
+  entrée date_d_application contenu date
+  entrée caisse_recoit_des_avances contenu booléen
+  entrée echeance_du_depot contenu optionnel de durée
+  entrée type_d_emploi contenu EmploiDesDepotsCaisseCreditAgricoleTypeEmploi
+  entrée duree_de_l_emploi contenu durée
+  entrée appreciation_correspondance_des_durees contenu booléen
+  entrée depots_anterieurs_non_conformes contenu booléen
+  entrée situation_regularisee contenu booléen
+  résultat issue_de_l_emploi contenu EmploiDesDepotsCaisseCreditAgricoleIssue
+  résultat nouvelles_avances_moyen_long_terme_accordees contenu booléen
+
+champ d'application EmploiDesDepotsCaisseCreditAgricole:
+  # LEGIARTI000006684560, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-12, premier alinéa : la prescription vise les caisses « bénéficiant d'avances de
+  # l'organe central » ; sans avance, elle ne s'applique pas.
+  définition issue_de_l_emploi sous condition non caisse_recoit_des_avances
+  conséquence égal à NonApplicableSansAvance
+
+  # Article R512-12, premier et troisième alinéas : l'échéance inconnue ne permet pas de choisir
+  # l'alinéa applicable.
+  définition issue_de_l_emploi sous condition
+    caisse_recoit_des_avances et echeance_du_depot = Absent
+  conséquence égal à AQualifierEcheanceInconnue
+
+  # Article R512-12, premier alinéa : dépôts « à deux ans au plus d'échéance » exclusivement utilisés
+  # en opérations de crédit à court terme.
+  définition issue_de_l_emploi sous condition
+    caisse_recoit_des_avances
+    et (selon echeance_du_depot sous forme
+        # Article R512-12, premier alinéa : 2 ans au plus, borne incluse.
+        -- Présent contenu échéance : échéance <= 2 an
+        -- Absent : faux)
+  conséquence égal à
+    selon type_d_emploi sous forme
+    -- CourtTerme : EmploiConforme
+    -- MoyenTerme : EmploiNonConforme
+    -- LongTerme : EmploiNonConforme
+
+  # Article R512-12, troisième alinéa : dépôts dont l'échéance est « supérieure à deux ans », employés
+  # en crédit à moyen ou long terme d'une durée correspondante ou en crédit à court terme.
+  définition issue_de_l_emploi sous condition
+    caisse_recoit_des_avances
+    et (selon echeance_du_depot sous forme
+        # Article R512-12, troisième alinéa : échéance supérieure à 2 ans.
+        -- Présent contenu échéance : échéance > 2 an
+        -- Absent : faux)
+  conséquence égal à
+    selon type_d_emploi sous forme
+    -- CourtTerme : EmploiConforme
+    -- MoyenTerme :
+      (si appreciation_correspondance_des_durees alors EmploiConforme sinon EmploiNonConforme)
+    -- LongTerme :
+      (si appreciation_correspondance_des_durees alors EmploiConforme sinon EmploiNonConforme)
+
+  # Article R512-12, deuxième alinéa : la caisse qui n'a pas observé la prescription ne peut recevoir
+  # de nouvelles avances à moyen ou long terme « jusqu'à régularisation de leur situation ».
+  définition nouvelles_avances_moyen_long_terme_accordees sous condition
+    depots_anterieurs_non_conformes et non situation_regularisee
+  conséquence égal à faux
+  # Article R512-12, deuxième alinéa : sans manquement, ou après régularisation, l'interdiction ne
+  # joue pas.
+  définition nouvelles_avances_moyen_long_terme_accordees sous condition
+    non depots_anterieurs_non_conformes ou situation_regularisee
+  conséquence égal à vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEmploiDesDepotsCaisseCreditAgricole:
+  court_terme_dépôt_court champ d'application EmploiDesDepotsCaisseCreditAgricole
+  moyen_terme_dépôt_court champ d'application EmploiDesDepotsCaisseCreditAgricole
+  deux_ans_exactement champ d'application EmploiDesDepotsCaisseCreditAgricole
+  juste_sous_deux_ans champ d'application EmploiDesDepotsCaisseCreditAgricole
+  juste_au_dessus_de_deux_ans champ d'application EmploiDesDepotsCaisseCreditAgricole
+  long_terme_correspondant champ d'application EmploiDesDepotsCaisseCreditAgricole
+  long_terme_non_correspondant champ d'application EmploiDesDepotsCaisseCreditAgricole
+  dépôt_long_court_terme champ d'application EmploiDesDepotsCaisseCreditAgricole
+  sans_avance champ d'application EmploiDesDepotsCaisseCreditAgricole
+  échéance_inconnue champ d'application EmploiDesDepotsCaisseCreditAgricole
+  non_conforme_non_régularisée champ d'application EmploiDesDepotsCaisseCreditAgricole
+  non_conforme_régularisée champ d'application EmploiDesDepotsCaisseCreditAgricole
+
+champ d'application TestEmploiDesDepotsCaisseCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt à un an employé à court terme : conforme ; aucune non-conformité antérieure, avances possibles.
+  définition court_terme_dépôt_court.date_d_application égal à |2005-08-25|
+  définition court_terme_dépôt_court.caisse_recoit_des_avances égal à vrai
+  définition court_terme_dépôt_court.echeance_du_depot égal à Présent contenu 1 an
+  définition court_terme_dépôt_court.type_d_emploi égal à CourtTerme
+  définition court_terme_dépôt_court.duree_de_l_emploi égal à 1 an
+  définition court_terme_dépôt_court.appreciation_correspondance_des_durees égal à faux
+  définition court_terme_dépôt_court.depots_anterieurs_non_conformes égal à faux
+  définition court_terme_dépôt_court.situation_regularisee égal à faux
+  assertion court_terme_dépôt_court.issue_de_l_emploi = EmploiConforme
+  assertion court_terme_dépôt_court.nouvelles_avances_moyen_long_terme_accordees = vrai
+
+  # Cas d'essai synthétique : dépôt à un an employé à moyen terme : non conforme.
+  définition moyen_terme_dépôt_court.date_d_application égal à |2005-08-25|
+  définition moyen_terme_dépôt_court.caisse_recoit_des_avances égal à vrai
+  définition moyen_terme_dépôt_court.echeance_du_depot égal à Présent contenu 1 an
+  définition moyen_terme_dépôt_court.type_d_emploi égal à MoyenTerme
+  définition moyen_terme_dépôt_court.duree_de_l_emploi égal à 3 an
+  définition moyen_terme_dépôt_court.appreciation_correspondance_des_durees égal à vrai
+  définition moyen_terme_dépôt_court.depots_anterieurs_non_conformes égal à faux
+  définition moyen_terme_dépôt_court.situation_regularisee égal à faux
+  assertion moyen_terme_dépôt_court.issue_de_l_emploi = EmploiNonConforme
+
+  # Cas d'essai synthétique : dépôt à deux ans exactement (24 mois) employé à long terme : premier alinéa, non conforme.
+  définition deux_ans_exactement.date_d_application égal à |2005-08-25|
+  définition deux_ans_exactement.caisse_recoit_des_avances égal à vrai
+  définition deux_ans_exactement.echeance_du_depot égal à Présent contenu 24 mois
+  définition deux_ans_exactement.type_d_emploi égal à LongTerme
+  définition deux_ans_exactement.duree_de_l_emploi égal à 2 an
+  définition deux_ans_exactement.appreciation_correspondance_des_durees égal à vrai
+  définition deux_ans_exactement.depots_anterieurs_non_conformes égal à faux
+  définition deux_ans_exactement.situation_regularisee égal à faux
+  assertion deux_ans_exactement.issue_de_l_emploi = EmploiNonConforme
+
+  # Cas d'essai synthétique : dépôt à 23 mois employé à moyen terme : premier alinéa, non conforme.
+  définition juste_sous_deux_ans.date_d_application égal à |2005-08-25|
+  définition juste_sous_deux_ans.caisse_recoit_des_avances égal à vrai
+  définition juste_sous_deux_ans.echeance_du_depot égal à Présent contenu 23 mois
+  définition juste_sous_deux_ans.type_d_emploi égal à MoyenTerme
+  définition juste_sous_deux_ans.duree_de_l_emploi égal à 1 an
+  définition juste_sous_deux_ans.appreciation_correspondance_des_durees égal à vrai
+  définition juste_sous_deux_ans.depots_anterieurs_non_conformes égal à faux
+  définition juste_sous_deux_ans.situation_regularisee égal à faux
+  assertion juste_sous_deux_ans.issue_de_l_emploi = EmploiNonConforme
+
+  # Cas d'essai synthétique : dépôt à 25 mois employé à moyen terme de durée correspondante : troisième alinéa, conforme.
+  définition juste_au_dessus_de_deux_ans.date_d_application égal à |2005-08-25|
+  définition juste_au_dessus_de_deux_ans.caisse_recoit_des_avances égal à vrai
+  définition juste_au_dessus_de_deux_ans.echeance_du_depot égal à Présent contenu 25 mois
+  définition juste_au_dessus_de_deux_ans.type_d_emploi égal à MoyenTerme
+  définition juste_au_dessus_de_deux_ans.duree_de_l_emploi égal à 25 mois
+  définition juste_au_dessus_de_deux_ans.appreciation_correspondance_des_durees égal à vrai
+  définition juste_au_dessus_de_deux_ans.depots_anterieurs_non_conformes égal à faux
+  définition juste_au_dessus_de_deux_ans.situation_regularisee égal à faux
+  assertion juste_au_dessus_de_deux_ans.issue_de_l_emploi = EmploiConforme
+
+  # Cas d'essai synthétique : dépôt à cinq ans employé à long terme de durée correspondante : conforme.
+  définition long_terme_correspondant.date_d_application égal à |2005-08-25|
+  définition long_terme_correspondant.caisse_recoit_des_avances égal à vrai
+  définition long_terme_correspondant.echeance_du_depot égal à Présent contenu 5 an
+  définition long_terme_correspondant.type_d_emploi égal à LongTerme
+  définition long_terme_correspondant.duree_de_l_emploi égal à 5 an
+  définition long_terme_correspondant.appreciation_correspondance_des_durees égal à vrai
+  définition long_terme_correspondant.depots_anterieurs_non_conformes égal à faux
+  définition long_terme_correspondant.situation_regularisee égal à faux
+  assertion long_terme_correspondant.issue_de_l_emploi = EmploiConforme
+
+  # Cas d'essai synthétique : dépôt à cinq ans employé à long terme de durée non correspondante : non conforme.
+  définition long_terme_non_correspondant.date_d_application égal à |2005-08-25|
+  définition long_terme_non_correspondant.caisse_recoit_des_avances égal à vrai
+  définition long_terme_non_correspondant.echeance_du_depot égal à Présent contenu 5 an
+  définition long_terme_non_correspondant.type_d_emploi égal à LongTerme
+  définition long_terme_non_correspondant.duree_de_l_emploi égal à 15 an
+  définition long_terme_non_correspondant.appreciation_correspondance_des_durees égal à faux
+  définition long_terme_non_correspondant.depots_anterieurs_non_conformes égal à faux
+  définition long_terme_non_correspondant.situation_regularisee égal à faux
+  assertion long_terme_non_correspondant.issue_de_l_emploi = EmploiNonConforme
+
+  # Cas d'essai synthétique : dépôt à cinq ans employé à court terme : troisième alinéa, conforme.
+  définition dépôt_long_court_terme.date_d_application égal à |2005-08-25|
+  définition dépôt_long_court_terme.caisse_recoit_des_avances égal à vrai
+  définition dépôt_long_court_terme.echeance_du_depot égal à Présent contenu 5 an
+  définition dépôt_long_court_terme.type_d_emploi égal à CourtTerme
+  définition dépôt_long_court_terme.duree_de_l_emploi égal à 1 an
+  définition dépôt_long_court_terme.appreciation_correspondance_des_durees égal à faux
+  définition dépôt_long_court_terme.depots_anterieurs_non_conformes égal à faux
+  définition dépôt_long_court_terme.situation_regularisee égal à faux
+  assertion dépôt_long_court_terme.issue_de_l_emploi = EmploiConforme
+
+  # Cas d'essai synthétique : caisse sans avances de l'organe central : non applicable.
+  définition sans_avance.date_d_application égal à |2005-08-25|
+  définition sans_avance.caisse_recoit_des_avances égal à faux
+  définition sans_avance.echeance_du_depot égal à Présent contenu 1 an
+  définition sans_avance.type_d_emploi égal à LongTerme
+  définition sans_avance.duree_de_l_emploi égal à 1 an
+  définition sans_avance.appreciation_correspondance_des_durees égal à faux
+  définition sans_avance.depots_anterieurs_non_conformes égal à faux
+  définition sans_avance.situation_regularisee égal à faux
+  assertion sans_avance.issue_de_l_emploi = NonApplicableSansAvance
+
+  # Cas d'essai synthétique : échéance inconnue : à qualifier.
+  définition échéance_inconnue.date_d_application égal à |2005-08-25|
+  définition échéance_inconnue.caisse_recoit_des_avances égal à vrai
+  définition échéance_inconnue.echeance_du_depot égal à Absent
+  définition échéance_inconnue.type_d_emploi égal à CourtTerme
+  définition échéance_inconnue.duree_de_l_emploi égal à 1 an
+  définition échéance_inconnue.appreciation_correspondance_des_durees égal à faux
+  définition échéance_inconnue.depots_anterieurs_non_conformes égal à faux
+  définition échéance_inconnue.situation_regularisee égal à faux
+  assertion échéance_inconnue.issue_de_l_emploi = AQualifierEcheanceInconnue
+
+  # Cas d'essai synthétique : non-conformité antérieure non régularisée : pas de nouvelles avances.
+  définition non_conforme_non_régularisée.date_d_application égal à |2005-08-25|
+  définition non_conforme_non_régularisée.caisse_recoit_des_avances égal à vrai
+  définition non_conforme_non_régularisée.echeance_du_depot égal à Présent contenu 1 an
+  définition non_conforme_non_régularisée.type_d_emploi égal à CourtTerme
+  définition non_conforme_non_régularisée.duree_de_l_emploi égal à 1 an
+  définition non_conforme_non_régularisée.appreciation_correspondance_des_durees égal à faux
+  définition non_conforme_non_régularisée.depots_anterieurs_non_conformes égal à vrai
+  définition non_conforme_non_régularisée.situation_regularisee égal à faux
+  assertion non_conforme_non_régularisée.nouvelles_avances_moyen_long_terme_accordees = faux
+
+  # Cas d'essai synthétique : non-conformité antérieure régularisée : nouvelles avances possibles.
+  définition non_conforme_régularisée.date_d_application égal à |2005-08-25|
+  définition non_conforme_régularisée.caisse_recoit_des_avances égal à vrai
+  définition non_conforme_régularisée.echeance_du_depot égal à Présent contenu 1 an
+  définition non_conforme_régularisée.type_d_emploi égal à CourtTerme
+  définition non_conforme_régularisée.duree_de_l_emploi égal à 1 an
+  définition non_conforme_régularisée.appreciation_correspondance_des_durees égal à faux
+  définition non_conforme_régularisée.depots_anterieurs_non_conformes égal à vrai
+  définition non_conforme_régularisée.situation_regularisee égal à vrai
+  assertion non_conforme_régularisée.nouvelles_avances_moyen_long_terme_accordees = vrai
+```

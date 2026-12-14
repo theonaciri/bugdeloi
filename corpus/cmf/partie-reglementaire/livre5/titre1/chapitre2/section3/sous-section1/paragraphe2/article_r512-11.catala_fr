@@ -1,0 +1,186 @@
+#### Article R512-11|LEGIARTI000006684554
+
+Chaque année, après déduction des charges et frais généraux, paiement des intérêts aux emprunts et aux dépôts, constitution des réserves pour l'amortissement des immobilisations, constitution des provisions suffisantes pour faire face aux risques de pertes que les caisses de crédit agricole mutuel pourraient avoir à supporter et paiement des intérêts aux parts de capital social, les excédents de recettes sont affectés, jusqu'à concurrence des trois quarts au moins, à la constitution d'un fonds de réserve. Le bilan, le compte de pertes et profits et le projet de répartition des excédents annuels des caisses régionales de crédit agricole mutuel doivent être soumis à l'approbation de l'organe central du Crédit agricole un mois au moins avant la tenue de l'assemblée générale. En aucun cas, il ne peut être attribué aux parts sociales un intérêt supérieur à celui qui a été approuvé par l'organe central du Crédit agricole. Les comptes annuels des caisses locales sont soumis, dans les mêmes conditions, à l'approbation des caisses régionales de crédit agricole mutuel.
+
+Interface `RepartitionExcedentsCaisseCreditAgricole@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit les excédents de recettes déjà arrêtés après les déductions énumérées par la première phrase, l'intérêt des parts sociales approuvé et l'intérêt attribué, la date de l'assemblée générale, la date de soumission des comptes et la convention de recul d'un mois (candidat AMBIGUITE de la fiche : mois calendaire ou trente jours, aucune n'étant retenue par défaut). La sortie donne l'affectation minimale au fonds de réserve (trois quarts des excédents), la conformité de l'intérêt des parts sociales, la date limite de soumission et le respect de ce délai ; la quatrième phrase applique le même délai aux caisses locales, l'autorité d'approbation n'étant pas calculée.
+
+```catala
+déclaration énumération RepartitionExcedentsCaisseCreditAgricoleConventionMois:
+  -- MoisCalendaire
+  -- TrenteJours
+
+déclaration champ d'application RepartitionExcedentsCaisseCreditAgricole:
+  entrée date_d_application contenu date
+  entrée excedents_de_recettes contenu argent
+  entrée taux_interet_approuve contenu décimal
+  entrée taux_interet_attribue_aux_parts_sociales contenu décimal
+  entrée date_assemblee_generale contenu date
+  entrée date_de_soumission_des_comptes contenu date
+  entrée convention_de_calcul_du_mois contenu RepartitionExcedentsCaisseCreditAgricoleConventionMois
+  résultat affectation_minimale_au_fonds_de_reserve contenu argent
+  résultat interet_des_parts_sociales_conforme contenu booléen
+  résultat date_limite_de_soumission contenu date
+  résultat soumission_dans_le_delai contenu booléen
+
+champ d'application RepartitionExcedentsCaisseCreditAgricole:
+  # LEGIARTI000006684554, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; la fiche retient le centime supérieur pour que
+  # « les trois quarts au moins » soient atteints.
+  # Article R512-11, première phrase : « jusqu'à concurrence des trois quarts au moins » ; 3/4 = 75
+  # centièmes, arrondis à l'unité supérieure puis ramenés en euros (division par 100).
+  définition affectation_minimale_au_fonds_de_reserve égal à
+    (Argent.arrondi_par_excès de (excedents_de_recettes * 75,0)) / 100,0
+
+  # Article R512-11, troisième phrase : « En aucun cas, il ne peut être attribué aux parts sociales un
+  # intérêt supérieur à celui qui a été approuvé par l'organe central ».
+  définition interet_des_parts_sociales_conforme sous condition
+    taux_interet_attribue_aux_parts_sociales <= taux_interet_approuve
+  conséquence égal à vrai
+  définition interet_des_parts_sociales_conforme sous condition
+    taux_interet_attribue_aux_parts_sociales > taux_interet_approuve
+  conséquence égal à faux
+
+  # Article R512-11, deuxième phrase : « un mois au moins avant la tenue de l'assemblée générale »,
+  # lecture mois calendaire (candidat AMBIGUITE) : recul de 1 mois, ramené au dernier jour du mois.
+  définition date_limite_de_soumission sous condition
+    convention_de_calcul_du_mois sous forme MoisCalendaire
+  # Article R512-11, deuxième phrase : « un mois » avant l'assemblée générale (recul de 1 mois).
+  conséquence égal à Date.ajout_arrondi_inférieur de date_assemblee_generale, -1 mois
+  # Article R512-11, deuxième phrase, lecture trente jours (candidat AMBIGUITE) : recul de 30 jours.
+  définition date_limite_de_soumission sous condition
+    convention_de_calcul_du_mois sous forme TrenteJours
+  conséquence égal à date_assemblee_generale - 30 jour
+
+  # Article R512-11, deuxième et quatrième phrases : « au moins » un mois avant, le jour limite inclus.
+  définition soumission_dans_le_delai sous condition
+    date_de_soumission_des_comptes <= date_limite_de_soumission
+  conséquence égal à vrai
+  définition soumission_dans_le_delai sous condition
+    date_de_soumission_des_comptes > date_limite_de_soumission
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRepartitionExcedentsCaisseCreditAgricole:
+  cas_général champ d'application RepartitionExcedentsCaisseCreditAgricole
+  arrondi_au_centime_supérieur champ d'application RepartitionExcedentsCaisseCreditAgricole
+  arrondi_un_centime champ d'application RepartitionExcedentsCaisseCreditAgricole
+  sans_arrondi champ d'application RepartitionExcedentsCaisseCreditAgricole
+  intérêt_inférieur champ d'application RepartitionExcedentsCaisseCreditAgricole
+  intérêt_supérieur champ d'application RepartitionExcedentsCaisseCreditAgricole
+  soumission_le_jour_limite champ d'application RepartitionExcedentsCaisseCreditAgricole
+  soumission_le_lendemain champ d'application RepartitionExcedentsCaisseCreditAgricole
+  mois_calendaire_fin_de_mois champ d'application RepartitionExcedentsCaisseCreditAgricole
+  trente_jours_fin_de_mois champ d'application RepartitionExcedentsCaisseCreditAgricole
+
+champ d'application TestRepartitionExcedentsCaisseCreditAgricole:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; excédents 1 000 € : 3/4 = 750 € ; intérêt attribué 0,03 égal à l'intérêt approuvé, conforme ; AG le 2006-06-30, limite le 2006-05-30, soumission le 2006-05-15 dans le délai.
+  définition cas_général.date_d_application égal à |2005-08-25|
+  définition cas_général.excedents_de_recettes égal à 1 000 €
+  définition cas_général.taux_interet_approuve égal à 0,03
+  définition cas_général.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition cas_général.date_assemblee_generale égal à |2006-06-30|
+  définition cas_général.date_de_soumission_des_comptes égal à |2006-05-15|
+  définition cas_général.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion cas_général.affectation_minimale_au_fonds_de_reserve = 750 €
+  assertion cas_général.interet_des_parts_sociales_conforme = vrai
+  assertion cas_général.date_limite_de_soumission = |2006-05-30|
+  assertion cas_général.soumission_dans_le_delai = vrai
+
+  # Cas d'essai synthétique : excédents 1 000,01 € : 3/4 = 750,0075 €, arrondi au centime supérieur 750,01 €.
+  définition arrondi_au_centime_supérieur.date_d_application égal à |2005-08-25|
+  définition arrondi_au_centime_supérieur.excedents_de_recettes égal à 1 000,01 €
+  définition arrondi_au_centime_supérieur.taux_interet_approuve égal à 0,03
+  définition arrondi_au_centime_supérieur.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition arrondi_au_centime_supérieur.date_assemblee_generale égal à |2006-06-30|
+  définition arrondi_au_centime_supérieur.date_de_soumission_des_comptes égal à |2006-05-15|
+  définition arrondi_au_centime_supérieur.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion arrondi_au_centime_supérieur.affectation_minimale_au_fonds_de_reserve = 750,01 €
+
+  # Cas d'essai synthétique : excédents 0,01 € : 3/4 = 0,0075 €, arrondi au centime supérieur 0,01 €.
+  définition arrondi_un_centime.date_d_application égal à |2005-08-25|
+  définition arrondi_un_centime.excedents_de_recettes égal à 0,01 €
+  définition arrondi_un_centime.taux_interet_approuve égal à 0,03
+  définition arrondi_un_centime.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition arrondi_un_centime.date_assemblee_generale égal à |2006-06-30|
+  définition arrondi_un_centime.date_de_soumission_des_comptes égal à |2006-05-15|
+  définition arrondi_un_centime.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion arrondi_un_centime.affectation_minimale_au_fonds_de_reserve = 0,01 €
+
+  # Cas d'essai synthétique : excédents 1 000,04 € : 3/4 = 750,03 € exactement.
+  définition sans_arrondi.date_d_application égal à |2005-08-25|
+  définition sans_arrondi.excedents_de_recettes égal à 1 000,04 €
+  définition sans_arrondi.taux_interet_approuve égal à 0,03
+  définition sans_arrondi.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition sans_arrondi.date_assemblee_generale égal à |2006-06-30|
+  définition sans_arrondi.date_de_soumission_des_comptes égal à |2006-05-15|
+  définition sans_arrondi.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion sans_arrondi.affectation_minimale_au_fonds_de_reserve = 750,03 €
+
+  # Cas d'essai synthétique : intérêt attribué 0,0299 sous 0,03 approuvé : conforme.
+  définition intérêt_inférieur.date_d_application égal à |2005-08-25|
+  définition intérêt_inférieur.excedents_de_recettes égal à 1 000 €
+  définition intérêt_inférieur.taux_interet_approuve égal à 0,03
+  définition intérêt_inférieur.taux_interet_attribue_aux_parts_sociales égal à 0,0299
+  définition intérêt_inférieur.date_assemblee_generale égal à |2006-06-30|
+  définition intérêt_inférieur.date_de_soumission_des_comptes égal à |2006-05-15|
+  définition intérêt_inférieur.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion intérêt_inférieur.interet_des_parts_sociales_conforme = vrai
+
+  # Cas d'essai synthétique : intérêt attribué 0,0301 au-dessus de 0,03 approuvé : non conforme.
+  définition intérêt_supérieur.date_d_application égal à |2005-08-25|
+  définition intérêt_supérieur.excedents_de_recettes égal à 1 000 €
+  définition intérêt_supérieur.taux_interet_approuve égal à 0,03
+  définition intérêt_supérieur.taux_interet_attribue_aux_parts_sociales égal à 0,0301
+  définition intérêt_supérieur.date_assemblee_generale égal à |2006-06-30|
+  définition intérêt_supérieur.date_de_soumission_des_comptes égal à |2006-05-15|
+  définition intérêt_supérieur.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion intérêt_supérieur.interet_des_parts_sociales_conforme = faux
+
+  # Cas d'essai synthétique : AG le 2006-06-30, soumission le 2006-05-30, jour limite : dans le délai.
+  définition soumission_le_jour_limite.date_d_application égal à |2005-08-25|
+  définition soumission_le_jour_limite.excedents_de_recettes égal à 1 000 €
+  définition soumission_le_jour_limite.taux_interet_approuve égal à 0,03
+  définition soumission_le_jour_limite.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition soumission_le_jour_limite.date_assemblee_generale égal à |2006-06-30|
+  définition soumission_le_jour_limite.date_de_soumission_des_comptes égal à |2006-05-30|
+  définition soumission_le_jour_limite.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion soumission_le_jour_limite.soumission_dans_le_delai = vrai
+
+  # Cas d'essai synthétique : soumission le 2006-05-31, lendemain du jour limite : hors délai.
+  définition soumission_le_lendemain.date_d_application égal à |2005-08-25|
+  définition soumission_le_lendemain.excedents_de_recettes égal à 1 000 €
+  définition soumission_le_lendemain.taux_interet_approuve égal à 0,03
+  définition soumission_le_lendemain.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition soumission_le_lendemain.date_assemblee_generale égal à |2006-06-30|
+  définition soumission_le_lendemain.date_de_soumission_des_comptes égal à |2006-05-31|
+  définition soumission_le_lendemain.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion soumission_le_lendemain.soumission_dans_le_delai = faux
+
+  # Cas d'essai synthétique : candidat AMBIGUITE : AG le 2006-03-31, comptes soumis le 2006-03-01 ; mois calendaire, limite le 2006-02-28, hors délai.
+  définition mois_calendaire_fin_de_mois.date_d_application égal à |2005-08-25|
+  définition mois_calendaire_fin_de_mois.excedents_de_recettes égal à 1 000 €
+  définition mois_calendaire_fin_de_mois.taux_interet_approuve égal à 0,03
+  définition mois_calendaire_fin_de_mois.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition mois_calendaire_fin_de_mois.date_assemblee_generale égal à |2006-03-31|
+  définition mois_calendaire_fin_de_mois.date_de_soumission_des_comptes égal à |2006-03-01|
+  définition mois_calendaire_fin_de_mois.convention_de_calcul_du_mois égal à MoisCalendaire
+  assertion mois_calendaire_fin_de_mois.date_limite_de_soumission = |2006-02-28|
+  assertion mois_calendaire_fin_de_mois.soumission_dans_le_delai = faux
+
+  # Cas d'essai synthétique : même cas, trente jours : limite le 2006-03-01, dans le délai.
+  définition trente_jours_fin_de_mois.date_d_application égal à |2005-08-25|
+  définition trente_jours_fin_de_mois.excedents_de_recettes égal à 1 000 €
+  définition trente_jours_fin_de_mois.taux_interet_approuve égal à 0,03
+  définition trente_jours_fin_de_mois.taux_interet_attribue_aux_parts_sociales égal à 0,03
+  définition trente_jours_fin_de_mois.date_assemblee_generale égal à |2006-03-31|
+  définition trente_jours_fin_de_mois.date_de_soumission_des_comptes égal à |2006-03-01|
+  définition trente_jours_fin_de_mois.convention_de_calcul_du_mois égal à TrenteJours
+  assertion trente_jours_fin_de_mois.date_limite_de_soumission = |2006-03-01|
+  assertion trente_jours_fin_de_mois.soumission_dans_le_delai = vrai
+```
