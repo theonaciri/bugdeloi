@@ -4,29 +4,35 @@ Les informations destinées aux bénéficiaires ainsi que les documents relatifs
 
 Interface `DocumentsGarantieDesCautions@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la catégorie du document, sa langue et son appréciation du caractère détaillé et aisément compréhensible de l'information. La sortie dit si le document est conforme, et sinon pour quels motifs.
+
 ```catala
-# LEGIARTI000006640553
+# Article D313-31
 déclaration énumération DocumentsGarantieDesCautionsCatégorie:
   -- InformationsAuxBénéficiaires
   -- DocumentsConditionsEtFormalités
   -- AutreDocument
 
+# Article D313-31
 déclaration énumération DocumentsGarantieDesCautionsLangue:
   -- Français
   -- NonFrançais
   -- LangueInconnue
 
+# Article D313-31
 déclaration énumération DocumentsGarantieDesCautionsMotif:
   -- LangueNonFrançaise
   -- InformationNonDétaillée
   -- InformationNonAisémentCompréhensible
 
+# Article D313-31
 déclaration énumération DocumentsGarantieDesCautionsConformité:
   -- HorsChamp
   -- Conforme
   -- NonConforme contenu liste de DocumentsGarantieDesCautionsMotif
   -- DonnéeManquante
 
+# Article D313-31
 déclaration champ d'application DocumentsGarantieDesCautions:
   entrée date_d_application contenu date
   entrée catégorie_du_document contenu DocumentsGarantieDesCautionsCatégorie
@@ -37,38 +43,109 @@ déclaration champ d'application DocumentsGarantieDesCautions:
 ```
 
 ```catala
-# LEGIARTI000006640553
 champ d'application DocumentsGarantieDesCautions:
+  # LEGIARTI000006640553, début de validité de la version.
+  assertion date_d_application >= |2005-08-25|
 
-assertion date_d_application >= |2005-08-25|
-
-définition conformité_du_document égal à
-  si catégorie_du_document est AutreDocument alors HorsChamp
-  sinon
-    si (si langue_du_document est NonFrançais alors [LangueNonFrançaise] sinon [])
-       ++ (si appréciation_information_détaillée est faux alors [InformationNonDétaillée] sinon [])
-       ++ (si appréciation_information_aisément_compréhensible est faux alors [InformationNonAisémentCompréhensible] sinon [])
-       est non vide
-    alors NonConforme (
-      (si langue_du_document est NonFrançais alors [LangueNonFrançaise] sinon [])
-       ++ (si appréciation_information_détaillée est faux alors [InformationNonDétaillée] sinon [])
-       ++ (si appréciation_information_aisément_compréhensible est faux alors [InformationNonAisémentCompréhensible] sinon [])
-    )
-    sinon
-      si langue_du_document est LangueInconnue
-         ou appréciation_information_détaillée est absent
-         ou appréciation_information_aisément_compréhensible est absent
+  # CMF, article D313-31 : seuls les informations destinées aux bénéficiaires et les documents relatifs aux
+  # conditions et formalités sont visés. Ils sont « rédigés en langue française, de façon détaillée et
+  # aisément compréhensible » ; le caractère détaillé et compréhensible est une appréciation de l'appelant.
+  définition conformité_du_document égal à
+    selon catégorie_du_document sous forme
+    -- AutreDocument : HorsChamp
+    -- n'importe quel :
+      si langue_du_document = NonFrançais
+        ou appréciation_information_détaillée = Présent contenu faux
+        ou appréciation_information_aisément_compréhensible = Présent contenu faux
+      alors
+        NonConforme contenu (
+          (si langue_du_document = NonFrançais alors [LangueNonFrançaise] sinon [])
+          ++ (si appréciation_information_détaillée = Présent contenu faux
+              alors [InformationNonDétaillée] sinon [])
+          ++ (si appréciation_information_aisément_compréhensible = Présent contenu faux
+              alors [InformationNonAisémentCompréhensible] sinon []))
+      sinon si langue_du_document = LangueInconnue
+        ou appréciation_information_détaillée = Absent
+        ou appréciation_information_aisément_compréhensible = Absent
       alors DonnéeManquante
       sinon Conforme
+```
 
+```catala
 #[test]
-champ d'application TestDocumentConforme:
-  définition résultat_test égal à DocumentsGarantieDesCautions.conformité_du_document
-    avec { date_d_application: |2026-01-01|,
-           catégorie_du_document: DocumentsConditionsEtFormalités,
-           langue_du_document: Français,
-           appréciation_information_détaillée: vrai,
-           appréciation_information_aisément_compréhensible: vrai }
+déclaration champ d'application TestDocumentsGarantieDesCautions:
+  conforme champ d'application DocumentsGarantieDesCautions
+  information_beneficiaires champ d'application DocumentsGarantieDesCautions
+  autre_document champ d'application DocumentsGarantieDesCautions
+  langue_etrangere champ d'application DocumentsGarantieDesCautions
+  non_detaille champ d'application DocumentsGarantieDesCautions
+  non_comprehensible champ d'application DocumentsGarantieDesCautions
+  langue_inconnue champ d'application DocumentsGarantieDesCautions
+  appreciation_absente champ d'application DocumentsGarantieDesCautions
 
-  assertion résultat_test est égal à Conforme
+champ d'application TestDocumentsGarantieDesCautions:
+  # LEGIARTI000006640553, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document sur les formalités, en français, détaillé et clair.
+  définition conforme.date_d_application égal à |2005-08-25|
+  définition conforme.catégorie_du_document égal à DocumentsConditionsEtFormalités
+  définition conforme.langue_du_document égal à Français
+  définition conforme.appréciation_information_détaillée égal à Présent contenu vrai
+  définition conforme.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion conforme.conformité_du_document = Conforme
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information destinée aux bénéficiaires, conforme.
+  définition information_beneficiaires.date_d_application égal à |2005-08-25|
+  définition information_beneficiaires.catégorie_du_document égal à InformationsAuxBénéficiaires
+  définition information_beneficiaires.langue_du_document égal à Français
+  définition information_beneficiaires.appréciation_information_détaillée égal à Présent contenu vrai
+  définition information_beneficiaires.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion information_beneficiaires.conformité_du_document = Conforme
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document hors du champ de l'article.
+  définition autre_document.date_d_application égal à |2005-08-25|
+  définition autre_document.catégorie_du_document égal à AutreDocument
+  définition autre_document.langue_du_document égal à NonFrançais
+  définition autre_document.appréciation_information_détaillée égal à Présent contenu vrai
+  définition autre_document.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion autre_document.conformité_du_document = HorsChamp
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document rédigé dans une autre langue.
+  définition langue_etrangere.date_d_application égal à |2005-08-25|
+  définition langue_etrangere.catégorie_du_document égal à DocumentsConditionsEtFormalités
+  définition langue_etrangere.langue_du_document égal à NonFrançais
+  définition langue_etrangere.appréciation_information_détaillée égal à Présent contenu vrai
+  définition langue_etrangere.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion langue_etrangere.conformité_du_document = NonConforme contenu [LangueNonFrançaise]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information jugée non détaillée.
+  définition non_detaille.date_d_application égal à |2005-08-25|
+  définition non_detaille.catégorie_du_document égal à DocumentsConditionsEtFormalités
+  définition non_detaille.langue_du_document égal à Français
+  définition non_detaille.appréciation_information_détaillée égal à Présent contenu faux
+  définition non_detaille.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion non_detaille.conformité_du_document = NonConforme contenu [InformationNonDétaillée]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information jugée peu compréhensible, en langue étrangère.
+  définition non_comprehensible.date_d_application égal à |2005-08-25|
+  définition non_comprehensible.catégorie_du_document égal à DocumentsConditionsEtFormalités
+  définition non_comprehensible.langue_du_document égal à NonFrançais
+  définition non_comprehensible.appréciation_information_détaillée égal à Présent contenu vrai
+  définition non_comprehensible.appréciation_information_aisément_compréhensible égal à Présent contenu faux
+  assertion non_comprehensible.conformité_du_document = NonConforme contenu [LangueNonFrançaise; InformationNonAisémentCompréhensible]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; langue du document inconnue.
+  définition langue_inconnue.date_d_application égal à |2005-08-25|
+  définition langue_inconnue.catégorie_du_document égal à DocumentsConditionsEtFormalités
+  définition langue_inconnue.langue_du_document égal à LangueInconnue
+  définition langue_inconnue.appréciation_information_détaillée égal à Présent contenu vrai
+  définition langue_inconnue.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion langue_inconnue.conformité_du_document = DonnéeManquante
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caractère détaillé non apprécié.
+  définition appreciation_absente.date_d_application égal à |2005-08-25|
+  définition appreciation_absente.catégorie_du_document égal à DocumentsConditionsEtFormalités
+  définition appreciation_absente.langue_du_document égal à Français
+  définition appreciation_absente.appréciation_information_détaillée égal à Absent
+  définition appreciation_absente.appréciation_information_aisément_compréhensible égal à Présent contenu vrai
+  assertion appreciation_absente.conformité_du_document = DonnéeManquante
 ```
