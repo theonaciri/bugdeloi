@@ -1,8 +1,9 @@
 #### Article L231-16|LEGIARTI000006652013
 
 Est puni d'un emprisonnement de deux ans et d'une amende de 9 000 euros le fait, pour les dirigeants de la société de gestion, de ne pas provoquer la désignation du ou des commissaires aux comptes de la société.
-
 Interface `DésignationDesCommissaires231_16@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant indique si la personne est dirigeant de la société de gestion et si elle a provoqué la désignation du ou des commissaires aux comptes, dont le nombre relève du code de commerce. Les sorties disent si la désignation a été omise, si l'infraction est constituée et les peines maximales encourues, deux ans d'emprisonnement et 9 000 € d'amende, zéro sinon.
 
 ```catala
 déclaration champ d'application DésignationDesCommissaires231_16:
@@ -13,37 +14,65 @@ déclaration champ d'application DésignationDesCommissaires231_16:
   résultat infraction_constituée contenu booléen
   résultat emprisonnement_encouru contenu durée
   résultat amende_encourue contenu argent
-```
 
-```catala
-champ d'application DésignationDesCommissaires231_16 :
-
-  # LEGIARTI000006652013, début de validité de la version.
+champ d'application DésignationDesCommissaires231_16:
+  # LEGIARTI000006652013, version applicable à compter du 2002-01-01.
   assertion date_d_application >= |2002-01-01|
 
-  # Article L231-16 (LEGIARTI000006652013) : fait pour un dirigeant de la société de gestion de ne pas provoquer la désignation du ou des commissaires aux comptes
-  définition désignation_omise égal à
-    est_dirigeant_de_la_société_de_gestion et non désignation_des_commissaires_aux_comptes_provoquée
+  # Article L231-16 : « de ne pas provoquer la désignation du ou des commissaires aux comptes ».
+  définition désignation_omise égal à non désignation_des_commissaires_aux_comptes_provoquée
 
-  définition infraction_constituée égal à désignation_omise
+  # Article L231-16 : le fait, « pour les dirigeants de la société de gestion », de ne pas provoquer la
+  # désignation.
+  définition infraction_constituée égal à est_dirigeant_de_la_société_de_gestion et désignation_omise
 
-  # Article L231-16 : peine d'emprisonnement de deux ans
-  définition emprisonnement_encouru égal à
-    si infraction_constituée alors 2 ans sinon 0 jour
+  # Article L231-16 : « un emprisonnement de deux ans ».
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 2 an
+  # Article L231-16 (fiche) : sans infraction, aucune peine encourue.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
 
-  # Article L231-16 : amende de 9 000 euros
-  définition amende_encourue égal à
-    si infraction_constituée alors 9000 € sinon 0 €
+  # Article L231-16 : « une amende de 9 000 euros ».
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 9 000 €
+  # Article L231-16 (fiche) : sans infraction, aucune amende encourue.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
-champ d'application TestDésignationOmise:
-  définition DésignationDesCommissaires231_16.date_d_application égal à |2010-06-01|
-  définition DésignationDesCommissaires231_16.est_dirigeant_de_la_société_de_gestion égal à vrai
-  définition DésignationDesCommissaires231_16.désignation_des_commissaires_aux_comptes_provoquée égal à faux
+déclaration champ d'application TestDésignationDesCommissaires231_16:
+  désignation_non_provoquée champ d'application DésignationDesCommissaires231_16
+  désignation_provoquée champ d'application DésignationDesCommissaires231_16
+  non_dirigeant champ d'application DésignationDesCommissaires231_16
 
-  assertion DésignationDesCommissaires231_16.infraction_constituée
-  assertion DésignationDesCommissaires231_16.emprisonnement_encouru = 2 ans
-  assertion DésignationDesCommissaires231_16.amende_encourue = 9000 €
+champ d'application TestDésignationDesCommissaires231_16:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dirigeant qui n'a pas
+  # provoqué la désignation : infraction, 2 ans et 9 000 €.
+  définition désignation_non_provoquée.date_d_application égal à |2002-01-01|
+  définition désignation_non_provoquée.est_dirigeant_de_la_société_de_gestion égal à vrai
+  définition désignation_non_provoquée.désignation_des_commissaires_aux_comptes_provoquée égal à faux
+  assertion désignation_non_provoquée.désignation_omise = vrai
+  assertion désignation_non_provoquée.infraction_constituée = vrai
+  assertion désignation_non_provoquée.emprisonnement_encouru = 2 an
+  assertion désignation_non_provoquée.amende_encourue = 9 000 €
+
+  # Cas d'essai synthétique : désignation provoquée : pas d'infraction, aucune peine.
+  définition désignation_provoquée.date_d_application égal à |2002-01-01|
+  définition désignation_provoquée.est_dirigeant_de_la_société_de_gestion égal à vrai
+  définition désignation_provoquée.désignation_des_commissaires_aux_comptes_provoquée égal à vrai
+  assertion désignation_provoquée.désignation_omise = faux
+  assertion désignation_provoquée.infraction_constituée = faux
+  assertion désignation_provoquée.emprisonnement_encouru = 0 jour
+  assertion désignation_provoquée.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : personne qui n'est pas dirigeant : pas d'infraction.
+  définition non_dirigeant.date_d_application égal à |2002-01-01|
+  définition non_dirigeant.est_dirigeant_de_la_société_de_gestion égal à faux
+  définition non_dirigeant.désignation_des_commissaires_aux_comptes_provoquée égal à faux
+  assertion non_dirigeant.désignation_omise = vrai
+  assertion non_dirigeant.infraction_constituée = faux
+  assertion non_dirigeant.amende_encourue = 0 €
 ```

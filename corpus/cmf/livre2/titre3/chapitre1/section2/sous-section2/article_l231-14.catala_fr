@@ -1,8 +1,9 @@
 #### Article L231-14|LEGIARTI000006652009
 
 Est puni d'un emprisonnement de deux ans et d'une amende de 9 000 euros le fait, pour toute personne : 1. D'empêcher un associé de participer à une assemblée ; 2. De participer au vote dans une assemblée, en se présentant faussement comme associé, directement ou par personne interposée ; 3. De se faire accorder, garantir ou promettre des avantages pour voter dans un certain sens ou pour ne pas participer au vote, ou d'accorder, garantir ou promettre ces avantages.
-
 Interface `ManquementsAuxAssemblées231_14@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant fournit, pour une personne, une assemblée et un acte, les faits de chacun des trois paragraphes : empêchement d'un associé, participation au vote en se présentant faussement comme associé (directement ou par personne interposée), avantages reçus ou accordés, garantis ou promis pour voter dans un certain sens ou ne pas voter. Les sorties disent quels manquements sont réunis, si l'infraction est constituée (un seul suffit) et les peines maximales encourues, deux ans d'emprisonnement et 9 000 € d'amende, zéro sinon.
 
 ```catala
 déclaration champ d'application ManquementsAuxAssemblées231_14:
@@ -22,68 +23,218 @@ déclaration champ d'application ManquementsAuxAssemblées231_14:
   résultat infraction_constituée contenu booléen
   résultat emprisonnement_encouru contenu durée
   résultat amende_encourue contenu argent
-```
 
-```catala
-# LEGIARTI000006652009 : peine d'emprisonnement de deux ans
-déclaration peine_emprisonnement_prévue contenu durée
-définition peine_emprisonnement_prévue égal à 2 an
-
-# LEGIARTI000006652009 : amende de 9 000 euros
-déclaration peine_amende_prévue contenu argent
-définition peine_amende_prévue égal à 9000 €
-
-champ d'application ManquementsAuxAssemblées231_14 :
-  # LEGIARTI000006652009, début de validité de la version.
+champ d'application ManquementsAuxAssemblées231_14:
+  # LEGIARTI000006652009, version applicable à compter du 2002-01-01.
   assertion date_d_application >= |2002-01-01|
 
-  # LEGIARTI000006652009 : alinéa 1, empêcher un associé de participer à une assemblée
+  # Article L231-14, 1. : « D'empêcher un associé de participer à une assemblée ».
   définition manquement_au_1 égal à empêchement_de_participation_d_un_associé_à_une_assemblée
 
-  # LEGIARTI000006652009 : alinéa 2, vote direct ou par personne interposée, en se présentant faussement comme associé
+  # Article L231-14, 2. : participer au vote en se présentant faussement comme associé, directement ou
+  # par personne interposée.
   définition manquement_au_2 égal à
     participation_au_vote_dans_une_assemblée
     et présentation_faussement_comme_associé
     et (vote_directement ou vote_par_personne_interposée)
 
-  # LEGIARTI000006652009 : alinéa 3, recevoir ou accorder, garantir ou promettre des avantages pour voter dans un certain sens ou pour ne pas participer au vote
+  # Article L231-14, 3. : se faire accorder, garantir ou promettre des avantages, ou en accorder, garantir
+  # ou promettre, pour voter dans un certain sens ou pour ne pas participer au vote.
   définition manquement_au_3 égal à
     avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens
     ou avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote
     ou avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens
     ou avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote
 
-  # LEGIARTI000006652009 : chapeau, l'infraction est constituée si au moins un manquement est réuni
-  définition infraction_constituée égal à
-    manquement_au_1 ou manquement_au_2 ou manquement_au_3
+  # Article L231-14, chapeau : l'un des trois faits suffit.
+  définition infraction_constituée égal à manquement_au_1 ou manquement_au_2 ou manquement_au_3
 
-  définition emprisonnement_encouru égal à
-    # LEGIARTI000006652009 : aucune peine si l'infraction n'est pas constituée
-    si infraction_constituée alors peine_emprisonnement_prévue sinon 0 jour
+  # Article L231-14, chapeau : « un emprisonnement de deux ans ».
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 2 an
+  # Article L231-14 (fiche) : sans infraction, aucune peine encourue.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
 
-  définition amende_encourue égal à
-    # LEGIARTI000006652009 : aucune amende si l'infraction n'est pas constituée
-    si infraction_constituée alors peine_amende_prévue sinon 0 €
+  # Article L231-14, chapeau : « une amende de 9 000 euros ».
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 9 000 €
+  # Article L231-14 (fiche) : sans infraction, aucune amende encourue.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
-champ d'application TestManquementsAuxAssemblées231_14:
-  définition résultat_vote_direct égal à
-    appel ManquementsAuxAssemblées231_14 avec {
-      date_d_application: |2002-01-01|,
-      empêchement_de_participation_d_un_associé_à_une_assemblée: faux,
-      participation_au_vote_dans_une_assemblée: vrai,
-      présentation_faussement_comme_associé: vrai,
-      vote_directement: vrai,
-      vote_par_personne_interposée: faux,
-      avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens: faux,
-      avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote: faux,
-      avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens: faux,
-      avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote: faux
-    }
+déclaration champ d'application TestManquementsAuxAssemblées231_14:
+  empêchement champ d'application ManquementsAuxAssemblées231_14
+  aucun_fait champ d'application ManquementsAuxAssemblées231_14
+  faux_associé_direct champ d'application ManquementsAuxAssemblées231_14
+  faux_associé_interposé champ d'application ManquementsAuxAssemblées231_14
+  vrai_associé champ d'application ManquementsAuxAssemblées231_14
+  faux_associé_sans_vote champ d'application ManquementsAuxAssemblées231_14
+  faux_associé_sans_mode champ d'application ManquementsAuxAssemblées231_14
+  avantage_reçu_pour_le_sens_du_vote champ d'application ManquementsAuxAssemblées231_14
+  avantage_reçu_pour_l_abstention champ d'application ManquementsAuxAssemblées231_14
+  avantage_accordé_pour_le_sens_du_vote champ d'application ManquementsAuxAssemblées231_14
+  avantage_accordé_pour_l_abstention champ d'application ManquementsAuxAssemblées231_14
 
-  assertion résultat_vote_direct.manquement_au_2
-  assertion résultat_vote_direct.infraction_constituée
-  assertion résultat_vote_direct.amende_encourue = 9000 €
+champ d'application TestManquementsAuxAssemblées231_14:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; associé empêché de
+  # participer : 1., infraction, 2 ans et 9 000 €.
+  définition empêchement.date_d_application égal à |2002-01-01|
+  définition empêchement.empêchement_de_participation_d_un_associé_à_une_assemblée égal à vrai
+  définition empêchement.participation_au_vote_dans_une_assemblée égal à faux
+  définition empêchement.présentation_faussement_comme_associé égal à faux
+  définition empêchement.vote_directement égal à faux
+  définition empêchement.vote_par_personne_interposée égal à faux
+  définition empêchement.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition empêchement.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition empêchement.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition empêchement.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion empêchement.manquement_au_1 = vrai
+  assertion empêchement.manquement_au_2 = faux
+  assertion empêchement.manquement_au_3 = faux
+  assertion empêchement.infraction_constituée = vrai
+  assertion empêchement.emprisonnement_encouru = 2 an
+  assertion empêchement.amende_encourue = 9 000 €
+
+  # Cas d'essai synthétique : aucun fait : pas d'infraction, aucune peine.
+  définition aucun_fait.date_d_application égal à |2002-01-01|
+  définition aucun_fait.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition aucun_fait.participation_au_vote_dans_une_assemblée égal à faux
+  définition aucun_fait.présentation_faussement_comme_associé égal à faux
+  définition aucun_fait.vote_directement égal à faux
+  définition aucun_fait.vote_par_personne_interposée égal à faux
+  définition aucun_fait.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition aucun_fait.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition aucun_fait.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition aucun_fait.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion aucun_fait.manquement_au_1 = faux
+  assertion aucun_fait.infraction_constituée = faux
+  assertion aucun_fait.emprisonnement_encouru = 0 jour
+  assertion aucun_fait.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : vote direct d'un faux associé : 2.
+  définition faux_associé_direct.date_d_application égal à |2002-01-01|
+  définition faux_associé_direct.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition faux_associé_direct.participation_au_vote_dans_une_assemblée égal à vrai
+  définition faux_associé_direct.présentation_faussement_comme_associé égal à vrai
+  définition faux_associé_direct.vote_directement égal à vrai
+  définition faux_associé_direct.vote_par_personne_interposée égal à faux
+  définition faux_associé_direct.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_direct.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition faux_associé_direct.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_direct.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion faux_associé_direct.manquement_au_2 = vrai
+  assertion faux_associé_direct.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : vote d'un faux associé par personne interposée : 2.
+  définition faux_associé_interposé.date_d_application égal à |2002-01-01|
+  définition faux_associé_interposé.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition faux_associé_interposé.participation_au_vote_dans_une_assemblée égal à vrai
+  définition faux_associé_interposé.présentation_faussement_comme_associé égal à vrai
+  définition faux_associé_interposé.vote_directement égal à faux
+  définition faux_associé_interposé.vote_par_personne_interposée égal à vrai
+  définition faux_associé_interposé.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_interposé.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition faux_associé_interposé.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_interposé.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion faux_associé_interposé.manquement_au_2 = vrai
+
+  # Cas d'essai synthétique : vote sans fausse présentation : pas de 2.
+  définition vrai_associé.date_d_application égal à |2002-01-01|
+  définition vrai_associé.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition vrai_associé.participation_au_vote_dans_une_assemblée égal à vrai
+  définition vrai_associé.présentation_faussement_comme_associé égal à faux
+  définition vrai_associé.vote_directement égal à vrai
+  définition vrai_associé.vote_par_personne_interposée égal à faux
+  définition vrai_associé.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition vrai_associé.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition vrai_associé.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition vrai_associé.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion vrai_associé.manquement_au_2 = faux
+  assertion vrai_associé.infraction_constituée = faux
+
+  # Cas d'essai synthétique : fausse présentation sans participation au vote : pas de 2.
+  définition faux_associé_sans_vote.date_d_application égal à |2002-01-01|
+  définition faux_associé_sans_vote.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition faux_associé_sans_vote.participation_au_vote_dans_une_assemblée égal à faux
+  définition faux_associé_sans_vote.présentation_faussement_comme_associé égal à vrai
+  définition faux_associé_sans_vote.vote_directement égal à vrai
+  définition faux_associé_sans_vote.vote_par_personne_interposée égal à faux
+  définition faux_associé_sans_vote.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_sans_vote.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition faux_associé_sans_vote.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_sans_vote.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion faux_associé_sans_vote.manquement_au_2 = faux
+
+  # Cas d'essai synthétique : ni vote direct ni par personne interposée : pas de 2.
+  définition faux_associé_sans_mode.date_d_application égal à |2002-01-01|
+  définition faux_associé_sans_mode.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition faux_associé_sans_mode.participation_au_vote_dans_une_assemblée égal à vrai
+  définition faux_associé_sans_mode.présentation_faussement_comme_associé égal à vrai
+  définition faux_associé_sans_mode.vote_directement égal à faux
+  définition faux_associé_sans_mode.vote_par_personne_interposée égal à faux
+  définition faux_associé_sans_mode.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_sans_mode.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition faux_associé_sans_mode.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition faux_associé_sans_mode.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion faux_associé_sans_mode.manquement_au_2 = faux
+
+  # Cas d'essai synthétique : seul « avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens » : 3.
+  définition avantage_reçu_pour_le_sens_du_vote.date_d_application égal à |2002-01-01|
+  définition avantage_reçu_pour_le_sens_du_vote.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.participation_au_vote_dans_une_assemblée égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.présentation_faussement_comme_associé égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.vote_directement égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.vote_par_personne_interposée égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à vrai
+  définition avantage_reçu_pour_le_sens_du_vote.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition avantage_reçu_pour_le_sens_du_vote.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion avantage_reçu_pour_le_sens_du_vote.manquement_au_3 = vrai
+  assertion avantage_reçu_pour_le_sens_du_vote.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : seul « avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote » : 3.
+  définition avantage_reçu_pour_l_abstention.date_d_application égal à |2002-01-01|
+  définition avantage_reçu_pour_l_abstention.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition avantage_reçu_pour_l_abstention.participation_au_vote_dans_une_assemblée égal à faux
+  définition avantage_reçu_pour_l_abstention.présentation_faussement_comme_associé égal à faux
+  définition avantage_reçu_pour_l_abstention.vote_directement égal à faux
+  définition avantage_reçu_pour_l_abstention.vote_par_personne_interposée égal à faux
+  définition avantage_reçu_pour_l_abstention.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition avantage_reçu_pour_l_abstention.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à vrai
+  définition avantage_reçu_pour_l_abstention.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition avantage_reçu_pour_l_abstention.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion avantage_reçu_pour_l_abstention.manquement_au_3 = vrai
+  assertion avantage_reçu_pour_l_abstention.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : seul « avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens » : 3.
+  définition avantage_accordé_pour_le_sens_du_vote.date_d_application égal à |2002-01-01|
+  définition avantage_accordé_pour_le_sens_du_vote.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.participation_au_vote_dans_une_assemblée égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.présentation_faussement_comme_associé égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.vote_directement égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.vote_par_personne_interposée égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition avantage_accordé_pour_le_sens_du_vote.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à vrai
+  définition avantage_accordé_pour_le_sens_du_vote.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  assertion avantage_accordé_pour_le_sens_du_vote.manquement_au_3 = vrai
+  assertion avantage_accordé_pour_le_sens_du_vote.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : seul « avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote » : 3.
+  définition avantage_accordé_pour_l_abstention.date_d_application égal à |2002-01-01|
+  définition avantage_accordé_pour_l_abstention.empêchement_de_participation_d_un_associé_à_une_assemblée égal à faux
+  définition avantage_accordé_pour_l_abstention.participation_au_vote_dans_une_assemblée égal à faux
+  définition avantage_accordé_pour_l_abstention.présentation_faussement_comme_associé égal à faux
+  définition avantage_accordé_pour_l_abstention.vote_directement égal à faux
+  définition avantage_accordé_pour_l_abstention.vote_par_personne_interposée égal à faux
+  définition avantage_accordé_pour_l_abstention.avantages_reçus_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition avantage_accordé_pour_l_abstention.avantages_reçus_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à faux
+  définition avantage_accordé_pour_l_abstention.avantages_accordés_garantis_ou_promis_pour_voter_dans_un_certain_sens égal à faux
+  définition avantage_accordé_pour_l_abstention.avantages_accordés_garantis_ou_promis_pour_ne_pas_participer_au_vote égal à vrai
+  assertion avantage_accordé_pour_l_abstention.manquement_au_3 = vrai
+  assertion avantage_accordé_pour_l_abstention.infraction_constituée = vrai
 ```

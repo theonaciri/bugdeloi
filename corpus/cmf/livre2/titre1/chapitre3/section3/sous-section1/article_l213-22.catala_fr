@@ -1,8 +1,9 @@
 #### Article L213-22|LEGIARTI000006648252
 
 Les porteurs de titres d'emprunts amortis, émis ou gérés par l'Etat ne peuvent se voir réclamer le montant des coupons échus qui ont été détachés avant la présentation au remboursement. Seuls les intérêts correspondant aux coupons manquants venus à échéance après la date de présentation sont déduits du capital remboursé.
-
 Interface `RemboursementEmpruntÉtat@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant indique si le titre relève des emprunts amortis, émis ou gérés par l'État, et fournit la date de présentation au remboursement, le capital à rembourser et la liste exhaustive des coupons (échéance, montant, situation : détaché avant la présentation, manquant ou attaché). Les sorties donnent le montant des coupons détachés échus qui ne peuvent être réclamés, les intérêts des coupons manquants venus à échéance après la présentation qui sont déduits, le capital remboursé et les coupons manquants non déduits ; hors champ, toutes valent `Absent`. Un coupon détaché dont l'échéance suit la présentation n'est visé par aucune des deux phrases (candidat AMBIGUITE de la fiche) : il est listé à part et l'appréciation obligatoire `appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants` dit si ses intérêts sont déduits.
 
 ```catala
 déclaration énumération RemboursementEmpruntÉtatCouponSituation:
@@ -29,58 +30,234 @@ déclaration champ d'application RemboursementEmpruntÉtat:
   résultat coupons_manquants_non_déduits contenu optionnel de liste de entier
   résultat coupons_détachés_à_échéance_postérieure contenu optionnel de liste de entier
   résultat montant_des_coupons_détachés_à_échéance_postérieure contenu optionnel de argent
+  interne coupons_détachés_échus contenu liste de RemboursementEmpruntÉtatCoupon
+  interne coupons_manquants_à_échéance_postérieure contenu liste de RemboursementEmpruntÉtatCoupon
+  interne coupons_manquants_échus contenu liste de RemboursementEmpruntÉtatCoupon
+  interne coupons_détachés_postérieurs contenu liste de RemboursementEmpruntÉtatCoupon
+  interne intérêts_déduits contenu argent
 
-# Article L213-22 (LEGIARTI000006648252) : version applicable à compter du 2001-01-01
+déclaration montant_des_coupons_l213_22 contenu argent
+  dépend de liste_de_coupons contenu liste de RemboursementEmpruntÉtatCoupon
+  égal à Argent.somme de (transforme chaque c parmi liste_de_coupons en c.montant)
+
 champ d'application RemboursementEmpruntÉtat:
+  # LEGIARTI000006648252, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  # Article L213-22 : coupons détachés échus avant la présentation, non réclamables (échéance incluse)
-  définition montant_des_coupons_détachés_échus_non_réclamables sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
-    conséquence égal à
-      somme des montant pour c dans coupons tel que
-        c.situation = DétachéAvantLaPrésentation et c.date_d_échéance <= date_de_présentation_au_remboursement
+  # Article L213-22, première phrase : coupons « échus qui ont été détachés avant la présentation » ;
+  # un coupon est échu dès le jour de son échéance (fiche, alinéa 1).
+  définition coupons_détachés_échus égal à
+    liste de c parmi coupons tel que
+      c.situation = DétachéAvantLaPrésentation
+      et c.date_d_échéance <= date_de_présentation_au_remboursement
+  # Article L213-22, seconde phrase : coupons manquants « venus à échéance après la date de présentation ».
+  définition coupons_manquants_à_échéance_postérieure égal à
+    liste de c parmi coupons tel que
+      c.situation = Manquant et c.date_d_échéance > date_de_présentation_au_remboursement
+  # Article L213-22, seconde phrase : « Seuls » ces coupons manquants sont déduits ; les autres ne le sont pas.
+  définition coupons_manquants_échus égal à
+    liste de c parmi coupons tel que
+      c.situation = Manquant et c.date_d_échéance <= date_de_présentation_au_remboursement
+  # Article L213-22 (fiche, candidat AMBIGUITE) : détachés avant la présentation, échéance postérieure.
+  définition coupons_détachés_postérieurs égal à
+    liste de c parmi coupons tel que
+      c.situation = DétachéAvantLaPrésentation
+      et c.date_d_échéance > date_de_présentation_au_remboursement
 
-  # Article L213-22 : seuls les intérêts des coupons manquants échéant après la présentation sont déduits
-  # (hypothèse : coupons détachés postérieurs comptés comme manquants si l'appréciation est vraie, à confirmer)
-  définition intérêts_déduits_du_capital_remboursé sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
-    conséquence égal à
-      somme des montant pour c dans coupons tel que
-        (c.situation = Manquant
-          ou (appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants
-              et c.situation = DétachéAvantLaPrésentation))
-        et c.date_d_échéance > date_de_présentation_au_remboursement
+  # Article L213-22, seconde phrase, lecture A du candidat AMBIGUITE : un coupon détaché n'est pas manquant.
+  définition intérêts_déduits
+    sous condition non appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants
+  conséquence égal à montant_des_coupons_l213_22 de coupons_manquants_à_échéance_postérieure
+  # TODO juridique : candidat AMBIGUITE de la fiche ; lecture B, le coupon détaché à échéance postérieure
+  # est manquant au sens de l'article L213-22, seconde phrase, et ses intérêts sont déduits.
+  définition intérêts_déduits
+    sous condition appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants
+  conséquence égal à
+    montant_des_coupons_l213_22 de coupons_manquants_à_échéance_postérieure
+    + montant_des_coupons_l213_22 de coupons_détachés_postérieurs
 
-  # Article L213-22 : capital remboursé = capital à rembourser − intérêts déduits, sans arrondi
+  # Article L213-22 : hors des titres d'emprunts amortis, émis ou gérés par l'État, l'article ne
+  # s'applique pas.
+  définition montant_des_coupons_détachés_échus_non_réclamables
+    sous condition non titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Absent
+  # Article L213-22, première phrase : le montant de ces coupons ne peut être réclamé aux porteurs.
+  définition montant_des_coupons_détachés_échus_non_réclamables
+    sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Présent contenu (montant_des_coupons_l213_22 de coupons_détachés_échus)
+
+  # Article L213-22 : hors champ.
+  définition intérêts_déduits_du_capital_remboursé
+    sous condition non titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Absent
+  # Article L213-22, seconde phrase : intérêts déduits du capital remboursé.
+  définition intérêts_déduits_du_capital_remboursé
+    sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Présent contenu intérêts_déduits
+
+  # Article L213-22 : hors champ.
+  définition capital_remboursé sous condition non titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Absent
+  # Article L213-22, seconde phrase : les intérêts « sont déduits du capital remboursé » ; le texte ne
+  # fixe aucun arrondi, les montants sont en euros et centimes.
   définition capital_remboursé sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
-    conséquence égal à
-      capital_à_rembourser − intérêts_déduits_du_capital_remboursé
+  conséquence égal à Présent contenu (capital_à_rembourser - intérêts_déduits)
 
-  # Article L213-22 : coupons manquants échus au plus tard le jour de la présentation, non déduits
-  définition coupons_manquants_non_déduits sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
-    conséquence égal à
-      liste des c.identifiant pour c dans coupons tel que
-        c.situation = Manquant et c.date_d_échéance <= date_de_présentation_au_remboursement
+  # Article L213-22 : hors champ.
+  définition coupons_manquants_non_déduits
+    sous condition non titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Absent
+  # Article L213-22, seconde phrase : « Seuls » les manquants à échéance postérieure sont déduits.
+  définition coupons_manquants_non_déduits
+    sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à
+    Présent contenu (transforme chaque c parmi coupons_manquants_échus en c.identifiant)
 
-  # Article L213-22 : coupons détachés à échéance postérieure (population indépendante de l'appréciation)
-  définition coupons_détachés_à_échéance_postérieure sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
-    conséquence égal à
-      liste des c.identifiant pour c dans coupons tel que
-        c.situation = DétachéAvantLaPrésentation et c.date_d_échéance > date_de_présentation_au_remboursement
+  # Article L213-22 : hors champ.
+  définition coupons_détachés_à_échéance_postérieure
+    sous condition non titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Absent
+  # Article L213-22 (fiche, alinéa 5) : population du candidat AMBIGUITE, indépendante de l'appréciation.
+  définition coupons_détachés_à_échéance_postérieure
+    sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à
+    Présent contenu (transforme chaque c parmi coupons_détachés_postérieurs en c.identifiant)
 
-  définition montant_des_coupons_détachés_à_échéance_postérieure sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
-    conséquence égal à
-      somme des c.montant pour c dans coupons tel que
-        c.situation = DétachéAvantLaPrésentation et c.date_d_échéance > date_de_présentation_au_remboursement
-
-#[test]
-champ d'application TestRemboursementEmpruntÉtat:
-  # Article L213-22 : cas de test (capital 1000,00 €, présentation le 2010-06-15)
-  # C1 détaché échu 50,00 € ; C2 manquant postérieur 20,00 € (déduit) ;
-  # C3 manquant le jour même 10,00 € (non déduit) ; C4 attaché 15,00 € ; C5 détaché postérieur 30,00 €
-  assertion RemboursementEmpruntÉtat.capital_remboursé = Présent de 980.00 €
-  assertion RemboursementEmpruntÉtat.intérêts_déduits_du_capital_remboursé = Présent de 20.00 €
+  # Article L213-22 : hors champ.
+  définition montant_des_coupons_détachés_à_échéance_postérieure
+    sous condition non titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Absent
+  # Article L213-22 (fiche, alinéa 5) : somme des coupons détachés à échéance postérieure.
+  définition montant_des_coupons_détachés_à_échéance_postérieure
+    sous condition titre_d_emprunt_amorti_émis_ou_géré_par_l_État
+  conséquence égal à Présent contenu (montant_des_coupons_l213_22 de coupons_détachés_postérieurs)
 ```
 
-Points à vérifier avant mise en production :
-- Je n'ai pas pu compiler ce code : lancez `catala` 1.3.2 pour valider la syntaxe (notamment les opérateurs de liste, les littéraux monétaires et la forme des tests, qui peuvent différer de ce que j'ai écrit).
-- La fiche s'arrête au milieu de la phrase du point 5 (« sur laquel »). J'ai déduit la règle des coupons détachés postérieurs de l'énoncé ; la règle de déduction selon l'appréciation d'entrée est une hypothèse à confirmer.
+```catala
+#[test]
+déclaration champ d'application TestRemboursementEmpruntÉtat:
+  coupons_mêlés_lecture_a champ d'application RemboursementEmpruntÉtat
+  coupons_mêlés_lecture_b champ d'application RemboursementEmpruntÉtat
+  hors_champ champ d'application RemboursementEmpruntÉtat
+  exemple_fiche_lecture_a champ d'application RemboursementEmpruntÉtat
+  exemple_fiche_lecture_b champ d'application RemboursementEmpruntÉtat
+  lendemain_de_la_présentation champ d'application RemboursementEmpruntÉtat
+  sans_coupon champ d'application RemboursementEmpruntÉtat
+
+champ d'application TestRemboursementEmpruntÉtat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le
+  # 2026-03-01. Détachés échus 1 et 2 (échéance le jour même comprise) : 100 € + 50 € = 150 €. Manquant
+  # déduit 3 : 30 € ; manquants non déduits 4 (jour même) et 5. Détaché postérieur 7 : 200 €, non déduit
+  # en lecture A ; capital 10 000 € − 30 € = 9 970 €.
+  définition coupons_mêlés_lecture_a.date_d_application égal à |2001-01-01|
+  définition coupons_mêlés_lecture_a.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à vrai
+  définition coupons_mêlés_lecture_a.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition coupons_mêlés_lecture_a.capital_à_rembourser égal à 10 000 €
+  définition coupons_mêlés_lecture_a.coupons égal à [
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 1 -- date_d_échéance: |2026-01-01| -- montant: 100 € -- situation: DétachéAvantLaPrésentation };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 2 -- date_d_échéance: |2026-03-01| -- montant: 50 € -- situation: DétachéAvantLaPrésentation };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 3 -- date_d_échéance: |2026-05-01| -- montant: 30 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 4 -- date_d_échéance: |2026-03-01| -- montant: 20 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 5 -- date_d_échéance: |2026-02-01| -- montant: 10 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 6 -- date_d_échéance: |2026-06-01| -- montant: 40 € -- situation: Attaché };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 7 -- date_d_échéance: |2026-04-01| -- montant: 200 € -- situation: DétachéAvantLaPrésentation }]
+  définition coupons_mêlés_lecture_a.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à faux
+  assertion coupons_mêlés_lecture_a.montant_des_coupons_détachés_échus_non_réclamables = Présent contenu 150 €
+  assertion coupons_mêlés_lecture_a.intérêts_déduits_du_capital_remboursé = Présent contenu 30 €
+  assertion coupons_mêlés_lecture_a.capital_remboursé = Présent contenu 9 970 €
+  assertion coupons_mêlés_lecture_a.coupons_manquants_non_déduits = Présent contenu [4; 5]
+  assertion coupons_mêlés_lecture_a.coupons_détachés_à_échéance_postérieure = Présent contenu [7]
+  assertion coupons_mêlés_lecture_a.montant_des_coupons_détachés_à_échéance_postérieure = Présent contenu 200 €
+
+  # Même cas, lecture B : 30 € + 200 € = 230 € déduits ; capital 9 770 €.
+  définition coupons_mêlés_lecture_b.date_d_application égal à |2001-01-01|
+  définition coupons_mêlés_lecture_b.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à vrai
+  définition coupons_mêlés_lecture_b.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition coupons_mêlés_lecture_b.capital_à_rembourser égal à 10 000 €
+  définition coupons_mêlés_lecture_b.coupons égal à [
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 1 -- date_d_échéance: |2026-01-01| -- montant: 100 € -- situation: DétachéAvantLaPrésentation };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 2 -- date_d_échéance: |2026-03-01| -- montant: 50 € -- situation: DétachéAvantLaPrésentation };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 3 -- date_d_échéance: |2026-05-01| -- montant: 30 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 4 -- date_d_échéance: |2026-03-01| -- montant: 20 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 5 -- date_d_échéance: |2026-02-01| -- montant: 10 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 6 -- date_d_échéance: |2026-06-01| -- montant: 40 € -- situation: Attaché };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 7 -- date_d_échéance: |2026-04-01| -- montant: 200 € -- situation: DétachéAvantLaPrésentation }]
+  définition coupons_mêlés_lecture_b.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à vrai
+  assertion coupons_mêlés_lecture_b.montant_des_coupons_détachés_échus_non_réclamables = Présent contenu 150 €
+  assertion coupons_mêlés_lecture_b.intérêts_déduits_du_capital_remboursé = Présent contenu 230 €
+  assertion coupons_mêlés_lecture_b.capital_remboursé = Présent contenu 9 770 €
+  assertion coupons_mêlés_lecture_b.coupons_manquants_non_déduits = Présent contenu [4; 5]
+  assertion coupons_mêlés_lecture_b.coupons_détachés_à_échéance_postérieure = Présent contenu [7]
+
+  # Cas d'essai synthétique : titre hors des emprunts de l'État : toutes les sorties absentes.
+  définition hors_champ.date_d_application égal à |2001-01-01|
+  définition hors_champ.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à faux
+  définition hors_champ.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition hors_champ.capital_à_rembourser égal à 10 000 €
+  définition hors_champ.coupons égal à [
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 1 -- date_d_échéance: |2026-01-01| -- montant: 100 € -- situation: DétachéAvantLaPrésentation };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 2 -- date_d_échéance: |2026-03-01| -- montant: 50 € -- situation: DétachéAvantLaPrésentation };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 3 -- date_d_échéance: |2026-05-01| -- montant: 30 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 4 -- date_d_échéance: |2026-03-01| -- montant: 20 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 5 -- date_d_échéance: |2026-02-01| -- montant: 10 € -- situation: Manquant };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 6 -- date_d_échéance: |2026-06-01| -- montant: 40 € -- situation: Attaché };
+    RemboursementEmpruntÉtatCoupon { -- identifiant: 7 -- date_d_échéance: |2026-04-01| -- montant: 200 € -- situation: DétachéAvantLaPrésentation }]
+  définition hors_champ.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à faux
+  assertion hors_champ.montant_des_coupons_détachés_échus_non_réclamables = Absent
+  assertion hors_champ.intérêts_déduits_du_capital_remboursé = Absent
+  assertion hors_champ.capital_remboursé = Absent
+  assertion hors_champ.coupons_manquants_non_déduits = Absent
+  assertion hors_champ.coupons_détachés_à_échéance_postérieure = Absent
+  assertion hors_champ.montant_des_coupons_détachés_à_échéance_postérieure = Absent
+
+  # Cas d'essai synthétique tiré de la fiche : coupon de 200 € détaché, échéant le 2026-04-01 ; lecture A :
+  # 0 € déduit, capital 10 000 €.
+  définition exemple_fiche_lecture_a.date_d_application égal à |2001-01-01|
+  définition exemple_fiche_lecture_a.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à vrai
+  définition exemple_fiche_lecture_a.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition exemple_fiche_lecture_a.capital_à_rembourser égal à 10 000 €
+  définition exemple_fiche_lecture_a.coupons égal à [RemboursementEmpruntÉtatCoupon { -- identifiant: 9 -- date_d_échéance: |2026-04-01| -- montant: 200 € -- situation: DétachéAvantLaPrésentation }]
+  définition exemple_fiche_lecture_a.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à faux
+  assertion exemple_fiche_lecture_a.intérêts_déduits_du_capital_remboursé = Présent contenu 0 €
+  assertion exemple_fiche_lecture_a.capital_remboursé = Présent contenu 10 000 €
+  assertion exemple_fiche_lecture_a.coupons_détachés_à_échéance_postérieure = Présent contenu [9]
+  assertion exemple_fiche_lecture_a.montant_des_coupons_détachés_à_échéance_postérieure = Présent contenu 200 €
+
+  # Même cas, lecture B : 200 € déduits, capital 9 800 €.
+  définition exemple_fiche_lecture_b.date_d_application égal à |2001-01-01|
+  définition exemple_fiche_lecture_b.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à vrai
+  définition exemple_fiche_lecture_b.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition exemple_fiche_lecture_b.capital_à_rembourser égal à 10 000 €
+  définition exemple_fiche_lecture_b.coupons égal à [RemboursementEmpruntÉtatCoupon { -- identifiant: 9 -- date_d_échéance: |2026-04-01| -- montant: 200 € -- situation: DétachéAvantLaPrésentation }]
+  définition exemple_fiche_lecture_b.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à vrai
+  assertion exemple_fiche_lecture_b.intérêts_déduits_du_capital_remboursé = Présent contenu 200 €
+  assertion exemple_fiche_lecture_b.capital_remboursé = Présent contenu 9 800 €
+  assertion exemple_fiche_lecture_b.montant_des_coupons_détachés_à_échéance_postérieure = Présent contenu 200 €
+
+  # Cas d'essai synthétique : échéances au 2026-03-02, lendemain de la présentation : le manquant de
+  # 25 € est déduit, le détaché de 15 € n'est pas échu ; capital 10 000 € − 25 € = 9 975 €.
+  définition lendemain_de_la_présentation.date_d_application égal à |2001-01-01|
+  définition lendemain_de_la_présentation.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à vrai
+  définition lendemain_de_la_présentation.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition lendemain_de_la_présentation.capital_à_rembourser égal à 10 000 €
+  définition lendemain_de_la_présentation.coupons égal à [RemboursementEmpruntÉtatCoupon { -- identifiant: 1 -- date_d_échéance: |2026-03-02| -- montant: 25 € -- situation: Manquant }; RemboursementEmpruntÉtatCoupon { -- identifiant: 2 -- date_d_échéance: |2026-03-02| -- montant: 15 € -- situation: DétachéAvantLaPrésentation }]
+  définition lendemain_de_la_présentation.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à faux
+  assertion lendemain_de_la_présentation.montant_des_coupons_détachés_échus_non_réclamables = Présent contenu 0 €
+  assertion lendemain_de_la_présentation.intérêts_déduits_du_capital_remboursé = Présent contenu 25 €
+  assertion lendemain_de_la_présentation.capital_remboursé = Présent contenu 9 975 €
+  assertion lendemain_de_la_présentation.coupons_manquants_non_déduits = Présent contenu []
+  assertion lendemain_de_la_présentation.coupons_détachés_à_échéance_postérieure = Présent contenu [2]
+
+  # Cas d'essai synthétique : aucun coupon : rien à déduire, capital intégral.
+  définition sans_coupon.date_d_application égal à |2001-01-01|
+  définition sans_coupon.titre_d_emprunt_amorti_émis_ou_géré_par_l_État égal à vrai
+  définition sans_coupon.date_de_présentation_au_remboursement égal à |2026-03-01|
+  définition sans_coupon.capital_à_rembourser égal à 10 000 €
+  définition sans_coupon.coupons égal à []
+  définition sans_coupon.appréciation_coupons_détachés_à_échéance_postérieure_comptés_comme_manquants égal à faux
+  assertion sans_coupon.montant_des_coupons_détachés_échus_non_réclamables = Présent contenu 0 €
+  assertion sans_coupon.intérêts_déduits_du_capital_remboursé = Présent contenu 0 €
+  assertion sans_coupon.capital_remboursé = Présent contenu 10 000 €
+  assertion sans_coupon.coupons_manquants_non_déduits = Présent contenu []
+  assertion sans_coupon.montant_des_coupons_détachés_à_échéance_postérieure = Présent contenu 0 €
+```

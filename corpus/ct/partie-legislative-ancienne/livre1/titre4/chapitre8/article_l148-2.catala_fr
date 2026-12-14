@@ -1,8 +1,9 @@
 #### Article L148-2|LEGIARTI000006646548
 
 L'interdiction posée à l'article précédent ne s'applique pas aux économats de la Société nationale des chemins de fer français et des réseaux de chemins de fer placés sous le contrôle de l'Etat dès lors que : 1. Le personnel n'est pas obligé de se fournir dans ces économats ; 2. La vente ne rapporte aucun bénéfice à l'employeur ; 3. L'économat est géré sous le contrôle d'une commission composée pour un tiers au moins de délégués élus par les salariés de ces entreprises ; 4. Il est procédé tous les cinq ans dans les conditions fixées par un arrêté ministériel à une consultation du personnel sur la suppression ou le maintien desdits économats.
-
 Interface `ExceptionÉconomatsCheminDeFer@v1`. Version applicable à compter du 1973-11-23, sans date de fin connue.
+
+L'appelant indique si l'économat est celui de la SNCF ou d'un réseau placé sous le contrôle de l'État, si le personnel n'est pas obligé de s'y fournir, si la vente ne rapporte aucun bénéfice à l'employeur, la composition de la commission de gestion et l'état de la consultation quinquennale du personnel. Les sorties disent si les élus forment un tiers au moins de la commission, si la consultation est due, à jour ou à qualifier, et si l'exception écarte l'interdiction de l'article L. 148-1 du code du travail (`Absent` quand l'historique est inconnu ou l'échéance à qualifier). Le texte ne fixe ni le point de départ du premier délai quand le personnel n'a jamais été consulté, ni le cinquième anniversaire d'un 29 février : les appréciations `appréciation_point_de_départ_du_premier_délai` et `appréciation_anniversaire_du_29_février` portent ces lectures, et sans elles l'échéance reste à qualifier quand la lecture change le résultat.
 
 ```catala
 déclaration énumération ExceptionÉconomatsCheminDeFerÉtatConsultation:
@@ -16,7 +17,6 @@ déclaration énumération ExceptionÉconomatsCheminDeFerÉchéance:
   -- Due
   -- ÀQualifier
 
-# LEGIARTI000006646548
 déclaration champ d'application ExceptionÉconomatsCheminDeFer:
   entrée date_d_application contenu date
   entrée economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat contenu booléen
@@ -25,43 +25,379 @@ déclaration champ d'application ExceptionÉconomatsCheminDeFer:
   entrée nombre_de_delegues_salaries_elus_dans_la_commission contenu entier
   entrée nombre_de_membres_de_la_commission contenu entier
   entrée appréciation_anniversaire_du_29_février contenu optionnel de date
+  # TODO juridique : le texte ne fixe pas le point de départ du premier délai quinquennal quand le personnel n'a jamais été consulté.
   entrée appréciation_point_de_départ_du_premier_délai contenu optionnel de date
   entrée etat_consultation contenu ExceptionÉconomatsCheminDeFerÉtatConsultation
   résultat condition_du_tiers_atteinte contenu booléen
   résultat echeance_consultation contenu ExceptionÉconomatsCheminDeFerÉchéance
   résultat interdiction_ecartee contenu optionnel de booléen
+  interne trois_premières_conditions_remplies contenu booléen
 
-# LEGIARTI000006646548
+# Article L148-2, 4. : consultation « tous les cinq ans » à compter de la date de départ. Quand la date de
+# départ est un 29 février, le cinquième anniversaire n'existe pas : la date retenue vient de
+# l'appréciation ; sans elle, l'échéance reste à qualifier le seul jour où les lectures (28 février ou
+# 1er mars) divergent.
+# TODO juridique : le texte ne dit pas si le cinquième anniversaire d'un 29 février tombe le 28 février
+# ou le 1er mars.
+déclaration échéance_quinquennale_l148_2 contenu ExceptionÉconomatsCheminDeFerÉchéance
+  dépend de
+    départ contenu date,
+    anniversaire_retenu contenu optionnel de date,
+    date_observée contenu date
+  égal à
+    # Article L148-2, 4. : un départ au 29 février (mois 2, jour 29).
+    si Date.accès_mois de départ = 2 et Date.accès_jour de départ = 29 alors
+      (selon anniversaire_retenu sous forme
+       -- Présent contenu anniversaire :
+         si date_observée >= anniversaire alors Due sinon ÀJour
+       -- Absent :
+         # Article L148-2, 4. : « tous les cinq ans », lecture 28 février ou 1er mars.
+         si date_observée < Date.ajout_arrondi_inférieur de départ, 5 an alors ÀJour
+         # Article L148-2, 4. : les deux lectures donnent la consultation due.
+         sinon si date_observée >= Date.ajout_arrondi_supérieur de départ, 5 an alors Due
+         sinon ExceptionÉconomatsCheminDeFerÉchéance.ÀQualifier)
+    # Article L148-2, 4. : cinq ans écoulés depuis la date de départ.
+    sinon si date_observée >= Date.ajout_arrondi_inférieur de départ, 5 an alors Due
+    sinon ÀJour
+
 champ d'application ExceptionÉconomatsCheminDeFer:
-  # LEGIARTI000006646548, début de validité de la version.
+  # LEGIARTI000006646548, version applicable à compter du 1973-11-23.
   assertion date_d_application >= |1973-11-23|
-  # Fiche d'analyse LEGIARTI000006646548 : nombre de membres strictement positif
+  # Cohérence des entrées (interface) : commission non vide, élus de zéro au nombre de membres.
   assertion nombre_de_membres_de_la_commission > 0
-  # Fiche d'analyse LEGIARTI000006646548 : zéro délégué élu ou plus
+  # Cohérence des entrées (interface) : élus de zéro au nombre de membres.
   assertion nombre_de_delegues_salaries_elus_dans_la_commission >= 0
-  assertion nombre_de_delegues_salaries_elus_dans_la_commission <= nombre_de_membres_de_la_commission
+    et nombre_de_delegues_salaries_elus_dans_la_commission <= nombre_de_membres_de_la_commission
+  # Cohérence des entrées (interface) : la dernière consultation n'est pas postérieure à la date d'application.
+  assertion
+    selon etat_consultation sous forme
+    -- DernièreConsultation contenu dernière : dernière <= date_d_application
+    -- n'importe quel : vrai
 
-# LEGIARTI000006646548
-règle delai_consultation_ans égal à 5
+  # Article L148-2, 3. : commission « composée pour un tiers au moins de délégués élus » ; comparaison
+  # entière exacte, 3 × élus >= membres.
+  définition condition_du_tiers_atteinte égal à
+    3 * nombre_de_delegues_salaries_elus_dans_la_commission >= nombre_de_membres_de_la_commission
 
-# LEGIARTI000006646548
-règle condition_du_tiers_atteinte égal à
-  3 * nombre_de_delegues_salaries_elus_dans_la_commission >= nombre_de_membres_de_la_commission
+  # Article L148-2, 1. à 3. : les trois premières conditions.
+  définition trois_premières_conditions_remplies égal à
+    personnel_non_oblige_de_se_fournir
+    et vente_sans_benefice_pour_l_employeur
+    et condition_du_tiers_atteinte
 
+  # Article L148-2, 4. : consultation du personnel tous les cinq ans. Jamais consulté : le délai court du
+  # point de départ reçu en appréciation (candidat AMBIGUITE de la fiche), sinon il reste à qualifier.
+  définition echeance_consultation égal à
+    selon etat_consultation sous forme
+    -- ExceptionÉconomatsCheminDeFerÉtatConsultation.HistoriqueInconnu :
+      ExceptionÉconomatsCheminDeFerÉchéance.HistoriqueInconnu
+    -- DernièreConsultation contenu dernière :
+      échéance_quinquennale_l148_2 de
+        dernière, appréciation_anniversaire_du_29_février, date_d_application
+    -- JamaisConsulté :
+      (selon appréciation_point_de_départ_du_premier_délai sous forme
+       -- Présent contenu départ :
+         échéance_quinquennale_l148_2 de départ, Absent, date_d_application
+       -- Absent : ExceptionÉconomatsCheminDeFerÉchéance.ÀQualifier)
+
+  # Article L148-2, phrase liminaire : l'exception ne vaut que pour les économats de la SNCF et des
+  # réseaux placés sous le contrôle de l'État.
+  définition interdiction_ecartee sous condition
+    non economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat
+  conséquence égal à Présent contenu faux
+  # Article L148-2, 1. à 3. : une des trois premières conditions manque.
+  définition interdiction_ecartee sous condition
+    economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat
+    et non trois_premières_conditions_remplies
+  conséquence égal à Présent contenu faux
+  # Article L148-2, phrase liminaire et 1. à 4. : toutes les conditions remplies, l'interdiction est écartée ;
+  # consultation due, donc non faite : elle ne l'est pas ; historique inconnu ou échéance à qualifier :
+  # le résultat reste à qualifier (Absent).
+  définition interdiction_ecartee sous condition
+    economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat
+    et trois_premières_conditions_remplies
+  conséquence égal à
+    selon echeance_consultation sous forme
+    -- ÀJour : Présent contenu vrai
+    -- Due : Présent contenu faux
+    -- ExceptionÉconomatsCheminDeFerÉchéance.HistoriqueInconnu : Absent
+    -- ExceptionÉconomatsCheminDeFerÉchéance.ÀQualifier : Absent
+```
+
+```catala
 #[test]
-champ d'application ExceptionÉconomatsCheminDeFerTiersAtteint:
-  définition date_d_application égal à |2026-12-13|
-  définition economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
-  définition personnel_non_oblige_de_se_fournir égal à vrai
-  définition vente_sans_benefice_pour_l_employeur égal à vrai
-  définition nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
-  définition nombre_de_membres_de_la_commission égal à 3
-  définition etat_consultation égal à JamaisConsulté
-  assertion condition_du_tiers_atteinte = vrai
+déclaration champ d'application TestExceptionÉconomatsCheminDeFer:
+  exception_applicable champ d'application ExceptionÉconomatsCheminDeFer
+  hors_champ champ d'application ExceptionÉconomatsCheminDeFer
+  personnel_obligé champ d'application ExceptionÉconomatsCheminDeFer
+  vente_bénéficiaire champ d'application ExceptionÉconomatsCheminDeFer
+  tiers_juste_en_dessous champ d'application ExceptionÉconomatsCheminDeFer
+  tiers_juste_au_dessus champ d'application ExceptionÉconomatsCheminDeFer
+  aucun_élu champ d'application ExceptionÉconomatsCheminDeFer
+  consultation_due_le_jour_anniversaire champ d'application ExceptionÉconomatsCheminDeFer
+  consultation_à_jour_la_veille champ d'application ExceptionÉconomatsCheminDeFer
+  consultation_due_le_lendemain champ d'application ExceptionÉconomatsCheminDeFer
+  historique_inconnu champ d'application ExceptionÉconomatsCheminDeFer
+  historique_inconnu_hors_champ champ d'application ExceptionÉconomatsCheminDeFer
+  jamais_consulté_sans_point_de_départ champ d'application ExceptionÉconomatsCheminDeFer
+  jamais_consulté_départ_récent champ d'application ExceptionÉconomatsCheminDeFer
+  jamais_consulté_départ_ancien champ d'application ExceptionÉconomatsCheminDeFer
+  vingt_neuf_février_le_28 champ d'application ExceptionÉconomatsCheminDeFer
+  vingt_neuf_février_lecture_28 champ d'application ExceptionÉconomatsCheminDeFer
+  vingt_neuf_février_lecture_1er_mars champ d'application ExceptionÉconomatsCheminDeFer
+  vingt_neuf_février_la_veille champ d'application ExceptionÉconomatsCheminDeFer
+  vingt_neuf_février_le_1er_mars champ d'application ExceptionÉconomatsCheminDeFer
 
-# NOTE : la fiche N1 fournie est tronquée à la ligne de `vente_sans_benefice_pour_l_employeur`.
-# La déclaration ci-dessus est reconstituée à partir de la liste des entrées et sorties de la fiche ;
-# à vérifier contre la fiche complète avant compilation.
-# Non compilé : la syntaxe (notamment `optionnel de`, `règle` pour les constantes, et `#[test]`) est à valider avec le compilateur Catala 1.3.2.
-# Les règles de `echeance_consultation` et `interdiction_ecartee` ne sont pas encore écrites (TODO juridique : point de départ du premier délai non fixé par le texte).
+champ d'application TestExceptionÉconomatsCheminDeFer:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 élu sur 3 membres
+  # (3 × 1 >= 3), dernière consultation le 1971-06-01, échéance 1976-06-01 : à jour, interdiction écartée.
+  définition exception_applicable.date_d_application égal à |1973-11-23|
+  définition exception_applicable.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition exception_applicable.personnel_non_oblige_de_se_fournir égal à vrai
+  définition exception_applicable.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition exception_applicable.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition exception_applicable.nombre_de_membres_de_la_commission égal à 3
+  définition exception_applicable.appréciation_anniversaire_du_29_février égal à Absent
+  définition exception_applicable.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition exception_applicable.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion exception_applicable.condition_du_tiers_atteinte = vrai
+  assertion exception_applicable.echeance_consultation = ÀJour
+  assertion exception_applicable.interdiction_ecartee = Présent contenu vrai
+
+  # Cas d'essai synthétique : économat d'une autre entreprise : interdiction non écartée.
+  définition hors_champ.date_d_application égal à |1973-11-23|
+  définition hors_champ.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à faux
+  définition hors_champ.personnel_non_oblige_de_se_fournir égal à vrai
+  définition hors_champ.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition hors_champ.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition hors_champ.nombre_de_membres_de_la_commission égal à 3
+  définition hors_champ.appréciation_anniversaire_du_29_février égal à Absent
+  définition hors_champ.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition hors_champ.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion hors_champ.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique : personnel obligé de se fournir : interdiction non écartée.
+  définition personnel_obligé.date_d_application égal à |1973-11-23|
+  définition personnel_obligé.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition personnel_obligé.personnel_non_oblige_de_se_fournir égal à faux
+  définition personnel_obligé.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition personnel_obligé.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition personnel_obligé.nombre_de_membres_de_la_commission égal à 3
+  définition personnel_obligé.appréciation_anniversaire_du_29_février égal à Absent
+  définition personnel_obligé.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition personnel_obligé.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion personnel_obligé.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique : vente qui rapporte un bénéfice à l'employeur : interdiction non écartée.
+  définition vente_bénéficiaire.date_d_application égal à |1973-11-23|
+  définition vente_bénéficiaire.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition vente_bénéficiaire.personnel_non_oblige_de_se_fournir égal à vrai
+  définition vente_bénéficiaire.vente_sans_benefice_pour_l_employeur égal à faux
+  définition vente_bénéficiaire.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition vente_bénéficiaire.nombre_de_membres_de_la_commission égal à 3
+  définition vente_bénéficiaire.appréciation_anniversaire_du_29_février égal à Absent
+  définition vente_bénéficiaire.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition vente_bénéficiaire.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion vente_bénéficiaire.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique : 3 élus sur 10 membres, 9 < 10 : moins d'un tiers.
+  définition tiers_juste_en_dessous.date_d_application égal à |1973-11-23|
+  définition tiers_juste_en_dessous.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition tiers_juste_en_dessous.personnel_non_oblige_de_se_fournir égal à vrai
+  définition tiers_juste_en_dessous.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition tiers_juste_en_dessous.nombre_de_delegues_salaries_elus_dans_la_commission égal à 3
+  définition tiers_juste_en_dessous.nombre_de_membres_de_la_commission égal à 10
+  définition tiers_juste_en_dessous.appréciation_anniversaire_du_29_février égal à Absent
+  définition tiers_juste_en_dessous.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition tiers_juste_en_dessous.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion tiers_juste_en_dessous.condition_du_tiers_atteinte = faux
+  assertion tiers_juste_en_dessous.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique : 4 élus sur 10 membres, 12 >= 10 : un tiers au moins.
+  définition tiers_juste_au_dessus.date_d_application égal à |1973-11-23|
+  définition tiers_juste_au_dessus.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition tiers_juste_au_dessus.personnel_non_oblige_de_se_fournir égal à vrai
+  définition tiers_juste_au_dessus.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition tiers_juste_au_dessus.nombre_de_delegues_salaries_elus_dans_la_commission égal à 4
+  définition tiers_juste_au_dessus.nombre_de_membres_de_la_commission égal à 10
+  définition tiers_juste_au_dessus.appréciation_anniversaire_du_29_février égal à Absent
+  définition tiers_juste_au_dessus.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition tiers_juste_au_dessus.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion tiers_juste_au_dessus.condition_du_tiers_atteinte = vrai
+
+  # Cas d'essai synthétique : aucun élu sur 3 membres : moins d'un tiers.
+  définition aucun_élu.date_d_application égal à |1973-11-23|
+  définition aucun_élu.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition aucun_élu.personnel_non_oblige_de_se_fournir égal à vrai
+  définition aucun_élu.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition aucun_élu.nombre_de_delegues_salaries_elus_dans_la_commission égal à 0
+  définition aucun_élu.nombre_de_membres_de_la_commission égal à 3
+  définition aucun_élu.appréciation_anniversaire_du_29_février égal à Absent
+  définition aucun_élu.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition aucun_élu.etat_consultation égal à DernièreConsultation contenu |1971-06-01|
+  assertion aucun_élu.condition_du_tiers_atteinte = faux
+
+  # Cas d'essai synthétique : dernière consultation le 1968-11-23, cinq ans le 1973-11-23 : due.
+  définition consultation_due_le_jour_anniversaire.date_d_application égal à |1973-11-23|
+  définition consultation_due_le_jour_anniversaire.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition consultation_due_le_jour_anniversaire.personnel_non_oblige_de_se_fournir égal à vrai
+  définition consultation_due_le_jour_anniversaire.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition consultation_due_le_jour_anniversaire.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition consultation_due_le_jour_anniversaire.nombre_de_membres_de_la_commission égal à 3
+  définition consultation_due_le_jour_anniversaire.appréciation_anniversaire_du_29_février égal à Absent
+  définition consultation_due_le_jour_anniversaire.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition consultation_due_le_jour_anniversaire.etat_consultation égal à DernièreConsultation contenu |1968-11-23|
+  assertion consultation_due_le_jour_anniversaire.echeance_consultation = Due
+  assertion consultation_due_le_jour_anniversaire.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique : dernière consultation le 1968-11-24, cinq ans le 1973-11-24 : à jour.
+  définition consultation_à_jour_la_veille.date_d_application égal à |1973-11-23|
+  définition consultation_à_jour_la_veille.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition consultation_à_jour_la_veille.personnel_non_oblige_de_se_fournir égal à vrai
+  définition consultation_à_jour_la_veille.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition consultation_à_jour_la_veille.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition consultation_à_jour_la_veille.nombre_de_membres_de_la_commission égal à 3
+  définition consultation_à_jour_la_veille.appréciation_anniversaire_du_29_février égal à Absent
+  définition consultation_à_jour_la_veille.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition consultation_à_jour_la_veille.etat_consultation égal à DernièreConsultation contenu |1968-11-24|
+  assertion consultation_à_jour_la_veille.echeance_consultation = ÀJour
+
+  # Cas d'essai synthétique : dernière consultation le 1968-11-22, cinq ans le 1973-11-22 : due.
+  définition consultation_due_le_lendemain.date_d_application égal à |1973-11-23|
+  définition consultation_due_le_lendemain.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition consultation_due_le_lendemain.personnel_non_oblige_de_se_fournir égal à vrai
+  définition consultation_due_le_lendemain.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition consultation_due_le_lendemain.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition consultation_due_le_lendemain.nombre_de_membres_de_la_commission égal à 3
+  définition consultation_due_le_lendemain.appréciation_anniversaire_du_29_février égal à Absent
+  définition consultation_due_le_lendemain.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition consultation_due_le_lendemain.etat_consultation égal à DernièreConsultation contenu |1968-11-22|
+  assertion consultation_due_le_lendemain.echeance_consultation = Due
+
+  # Cas d'essai synthétique : historique inconnu : résultat à qualifier.
+  définition historique_inconnu.date_d_application égal à |1973-11-23|
+  définition historique_inconnu.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition historique_inconnu.personnel_non_oblige_de_se_fournir égal à vrai
+  définition historique_inconnu.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition historique_inconnu.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition historique_inconnu.nombre_de_membres_de_la_commission égal à 3
+  définition historique_inconnu.appréciation_anniversaire_du_29_février égal à Absent
+  définition historique_inconnu.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition historique_inconnu.etat_consultation égal à ExceptionÉconomatsCheminDeFerÉtatConsultation.HistoriqueInconnu
+  assertion historique_inconnu.echeance_consultation = ExceptionÉconomatsCheminDeFerÉchéance.HistoriqueInconnu
+  assertion historique_inconnu.interdiction_ecartee = Absent
+
+  # Cas d'essai synthétique : historique inconnu mais vente bénéficiaire : interdiction non écartée.
+  définition historique_inconnu_hors_champ.date_d_application égal à |1973-11-23|
+  définition historique_inconnu_hors_champ.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition historique_inconnu_hors_champ.personnel_non_oblige_de_se_fournir égal à vrai
+  définition historique_inconnu_hors_champ.vente_sans_benefice_pour_l_employeur égal à faux
+  définition historique_inconnu_hors_champ.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition historique_inconnu_hors_champ.nombre_de_membres_de_la_commission égal à 3
+  définition historique_inconnu_hors_champ.appréciation_anniversaire_du_29_février égal à Absent
+  définition historique_inconnu_hors_champ.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition historique_inconnu_hors_champ.etat_consultation égal à ExceptionÉconomatsCheminDeFerÉtatConsultation.HistoriqueInconnu
+  assertion historique_inconnu_hors_champ.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : jamais consulté, sans point de départ : à qualifier.
+  définition jamais_consulté_sans_point_de_départ.date_d_application égal à |2026-12-13|
+  définition jamais_consulté_sans_point_de_départ.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition jamais_consulté_sans_point_de_départ.personnel_non_oblige_de_se_fournir égal à vrai
+  définition jamais_consulté_sans_point_de_départ.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition jamais_consulté_sans_point_de_départ.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition jamais_consulté_sans_point_de_départ.nombre_de_membres_de_la_commission égal à 3
+  définition jamais_consulté_sans_point_de_départ.appréciation_anniversaire_du_29_février égal à Absent
+  définition jamais_consulté_sans_point_de_départ.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition jamais_consulté_sans_point_de_départ.etat_consultation égal à JamaisConsulté
+  assertion jamais_consulté_sans_point_de_départ.echeance_consultation = ExceptionÉconomatsCheminDeFerÉchéance.ÀQualifier
+  assertion jamais_consulté_sans_point_de_départ.interdiction_ecartee = Absent
+
+  # Même cas, point de départ retenu 2023-01-01, échéance 2028-01-01 : à jour, interdiction écartée.
+  définition jamais_consulté_départ_récent.date_d_application égal à |2026-12-13|
+  définition jamais_consulté_départ_récent.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition jamais_consulté_départ_récent.personnel_non_oblige_de_se_fournir égal à vrai
+  définition jamais_consulté_départ_récent.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition jamais_consulté_départ_récent.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition jamais_consulté_départ_récent.nombre_de_membres_de_la_commission égal à 3
+  définition jamais_consulté_départ_récent.appréciation_anniversaire_du_29_février égal à Absent
+  définition jamais_consulté_départ_récent.appréciation_point_de_départ_du_premier_délai égal à Présent contenu |2023-01-01|
+  définition jamais_consulté_départ_récent.etat_consultation égal à JamaisConsulté
+  assertion jamais_consulté_départ_récent.echeance_consultation = ÀJour
+  assertion jamais_consulté_départ_récent.interdiction_ecartee = Présent contenu vrai
+
+  # Même cas, point de départ retenu 1973-11-23, échéance 1978-11-23 : consultation due.
+  définition jamais_consulté_départ_ancien.date_d_application égal à |2026-12-13|
+  définition jamais_consulté_départ_ancien.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition jamais_consulté_départ_ancien.personnel_non_oblige_de_se_fournir égal à vrai
+  définition jamais_consulté_départ_ancien.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition jamais_consulté_départ_ancien.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition jamais_consulté_départ_ancien.nombre_de_membres_de_la_commission égal à 3
+  définition jamais_consulté_départ_ancien.appréciation_anniversaire_du_29_février égal à Absent
+  définition jamais_consulté_départ_ancien.appréciation_point_de_départ_du_premier_délai égal à Présent contenu |1973-11-23|
+  définition jamais_consulté_départ_ancien.etat_consultation égal à JamaisConsulté
+  assertion jamais_consulté_départ_ancien.echeance_consultation = Due
+  assertion jamais_consulté_départ_ancien.interdiction_ecartee = Présent contenu faux
+
+  # Cas d'essai synthétique : dernière consultation le 1976-02-29, observation le 1981-02-28 sans
+  # appréciation : 28 février ou 1er mars, à qualifier.
+  définition vingt_neuf_février_le_28.date_d_application égal à |1981-02-28|
+  définition vingt_neuf_février_le_28.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition vingt_neuf_février_le_28.personnel_non_oblige_de_se_fournir égal à vrai
+  définition vingt_neuf_février_le_28.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition vingt_neuf_février_le_28.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition vingt_neuf_février_le_28.nombre_de_membres_de_la_commission égal à 3
+  définition vingt_neuf_février_le_28.appréciation_anniversaire_du_29_février égal à Absent
+  définition vingt_neuf_février_le_28.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition vingt_neuf_février_le_28.etat_consultation égal à DernièreConsultation contenu |1976-02-29|
+  assertion vingt_neuf_février_le_28.echeance_consultation = ExceptionÉconomatsCheminDeFerÉchéance.ÀQualifier
+  assertion vingt_neuf_février_le_28.interdiction_ecartee = Absent
+
+  # Même cas, anniversaire retenu le 1981-02-28 : consultation due.
+  définition vingt_neuf_février_lecture_28.date_d_application égal à |1981-02-28|
+  définition vingt_neuf_février_lecture_28.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition vingt_neuf_février_lecture_28.personnel_non_oblige_de_se_fournir égal à vrai
+  définition vingt_neuf_février_lecture_28.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition vingt_neuf_février_lecture_28.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition vingt_neuf_février_lecture_28.nombre_de_membres_de_la_commission égal à 3
+  définition vingt_neuf_février_lecture_28.appréciation_anniversaire_du_29_février égal à Présent contenu |1981-02-28|
+  définition vingt_neuf_février_lecture_28.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition vingt_neuf_février_lecture_28.etat_consultation égal à DernièreConsultation contenu |1976-02-29|
+  assertion vingt_neuf_février_lecture_28.echeance_consultation = Due
+
+  # Même cas, anniversaire retenu le 1981-03-01 : à jour.
+  définition vingt_neuf_février_lecture_1er_mars.date_d_application égal à |1981-02-28|
+  définition vingt_neuf_février_lecture_1er_mars.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition vingt_neuf_février_lecture_1er_mars.personnel_non_oblige_de_se_fournir égal à vrai
+  définition vingt_neuf_février_lecture_1er_mars.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition vingt_neuf_février_lecture_1er_mars.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition vingt_neuf_février_lecture_1er_mars.nombre_de_membres_de_la_commission égal à 3
+  définition vingt_neuf_février_lecture_1er_mars.appréciation_anniversaire_du_29_février égal à Présent contenu |1981-03-01|
+  définition vingt_neuf_février_lecture_1er_mars.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition vingt_neuf_février_lecture_1er_mars.etat_consultation égal à DernièreConsultation contenu |1976-02-29|
+  assertion vingt_neuf_février_lecture_1er_mars.echeance_consultation = ÀJour
+  assertion vingt_neuf_février_lecture_1er_mars.interdiction_ecartee = Présent contenu vrai
+
+  # Cas d'essai synthétique : observation le 1981-02-27 sans appréciation : les deux lectures, à jour.
+  définition vingt_neuf_février_la_veille.date_d_application égal à |1981-02-27|
+  définition vingt_neuf_février_la_veille.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition vingt_neuf_février_la_veille.personnel_non_oblige_de_se_fournir égal à vrai
+  définition vingt_neuf_février_la_veille.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition vingt_neuf_février_la_veille.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition vingt_neuf_février_la_veille.nombre_de_membres_de_la_commission égal à 3
+  définition vingt_neuf_février_la_veille.appréciation_anniversaire_du_29_février égal à Absent
+  définition vingt_neuf_février_la_veille.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition vingt_neuf_février_la_veille.etat_consultation égal à DernièreConsultation contenu |1976-02-29|
+  assertion vingt_neuf_février_la_veille.echeance_consultation = ÀJour
+
+  # Cas d'essai synthétique : observation le 1981-03-01 sans appréciation : les deux lectures, due.
+  définition vingt_neuf_février_le_1er_mars.date_d_application égal à |1981-03-01|
+  définition vingt_neuf_février_le_1er_mars.economat_de_la_sncf_ou_d_un_reseau_controle_par_l_etat égal à vrai
+  définition vingt_neuf_février_le_1er_mars.personnel_non_oblige_de_se_fournir égal à vrai
+  définition vingt_neuf_février_le_1er_mars.vente_sans_benefice_pour_l_employeur égal à vrai
+  définition vingt_neuf_février_le_1er_mars.nombre_de_delegues_salaries_elus_dans_la_commission égal à 1
+  définition vingt_neuf_février_le_1er_mars.nombre_de_membres_de_la_commission égal à 3
+  définition vingt_neuf_février_le_1er_mars.appréciation_anniversaire_du_29_février égal à Absent
+  définition vingt_neuf_février_le_1er_mars.appréciation_point_de_départ_du_premier_délai égal à Absent
+  définition vingt_neuf_février_le_1er_mars.etat_consultation égal à DernièreConsultation contenu |1976-02-29|
+  assertion vingt_neuf_février_le_1er_mars.echeance_consultation = Due
 ```

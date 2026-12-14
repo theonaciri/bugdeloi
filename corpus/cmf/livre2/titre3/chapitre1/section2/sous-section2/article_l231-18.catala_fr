@@ -1,8 +1,9 @@
 #### Article L231-18|LEGIARTI000006652017
 
 Est puni d'un emprisonnement de cinq ans et d'une amende de 18 000 euros le fait, pour un commissaire aux comptes, en son nom personnel ou au titre d'associé dans une société de commissaires aux comptes, de donner ou de confirmer des informations mensongères sur la situation de la société civile de placement immobilier ou de ne pas révéler au procureur de la République les faits délictueux dont il a eu connaissance. Les articles 226-13 et 226-14 du code pénal sont applicables aux commissaires aux comptes.
-
 Interface `ManquementsDuCommissaireAuxComptes231_18@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant fournit, pour un commissaire aux comptes et un acte professionnel, sa modalité d'exercice (en son nom personnel ou comme associé d'une société de commissaires aux comptes), les informations mensongères données ou confirmées et leur objet, les faits délictueux connus et leur révélation au procureur de la République. Les sorties disent si la modalité est visée, quelle alternative est réunie, si l'infraction est constituée et les peines maximales encourues, cinq ans d'emprisonnement et 18 000 € d'amende, zéro sinon ; le renvoi aux articles 226-13 et 226-14 du code pénal n'est pas traduit.
 
 ```catala
 déclaration champ d'application ManquementsDuCommissaireAuxComptes231_18:
@@ -20,54 +21,162 @@ déclaration champ d'application ManquementsDuCommissaireAuxComptes231_18:
   résultat infraction_constituée contenu booléen
   résultat emprisonnement_encouru contenu durée
   résultat amende_encourue contenu argent
-```
 
-```catala
 champ d'application ManquementsDuCommissaireAuxComptes231_18:
-  # LEGIARTI000006652017, début de validité de la version.
+  # LEGIARTI000006652017, version applicable à compter du 2002-01-01.
   assertion date_d_application >= |2002-01-01|
 
+  # Article L231-18, première phrase : « en son nom personnel ou au titre d'associé dans une société de
+  # commissaires aux comptes ».
   définition modalité_d_exercice_visée égal à
-    intervient_en_son_nom_personnel ou intervient_comme_associé_d_une_société_de_commissaires_aux_comptes
+    intervient_en_son_nom_personnel
+    ou intervient_comme_associé_d_une_société_de_commissaires_aux_comptes
 
+  # Article L231-18, première phrase : « donner ou de confirmer des informations mensongères sur la
+  # situation de la société civile de placement immobilier ».
   définition information_mensongère_sur_la_situation égal à
     informations_mensongères_données_ou_confirmées
     et informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier
 
+  # Article L231-18, première phrase : « ne pas révéler au procureur de la République les faits
+  # délictueux dont il a eu connaissance ».
   définition non_révélation_de_faits_délictueux_au_procureur égal à
     faits_délictueux_connus et non révélation_au_procureur_de_la_république
 
+  # Article L231-18, première phrase : le fait, pour un commissaire aux comptes exerçant selon l'une des
+  # deux modalités, de commettre l'une des deux alternatives.
   définition infraction_constituée égal à
     est_commissaire_aux_comptes
     et modalité_d_exercice_visée
     et (information_mensongère_sur_la_situation ou non_révélation_de_faits_délictueux_au_procureur)
 
-  # LEGIARTI000006652017
-  définition emprisonnement_encouru égal à
-    si infraction_constituée alors 5 an sinon 0 jour
+  # Article L231-18, première phrase : « un emprisonnement de cinq ans ».
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 5 an
+  # Article L231-18 (fiche) : sans infraction, aucune peine encourue.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
 
-  # LEGIARTI000006652017
-  définition amende_encourue égal à
-    si infraction_constituée alors 18000 € sinon 0 €
+  # Article L231-18, première phrase : « une amende de 18 000 euros ».
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 18 000 €
+  # Article L231-18 (fiche) : sans infraction, aucune amende encourue.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
 déclaration champ d'application TestManquementsDuCommissaireAuxComptes231_18:
-  résultat infraction_visee contenu booléen
+  information_mensongère champ d'application ManquementsDuCommissaireAuxComptes231_18
+  non_commissaire champ d'application ManquementsDuCommissaireAuxComptes231_18
+  comme_associé champ d'application ManquementsDuCommissaireAuxComptes231_18
+  sans_modalité champ d'application ManquementsDuCommissaireAuxComptes231_18
+  informations_exactes champ d'application ManquementsDuCommissaireAuxComptes231_18
+  informations_sur_autre_objet champ d'application ManquementsDuCommissaireAuxComptes231_18
+  faits_non_révélés champ d'application ManquementsDuCommissaireAuxComptes231_18
+  faits_révélés champ d'application ManquementsDuCommissaireAuxComptes231_18
 
 champ d'application TestManquementsDuCommissaireAuxComptes231_18:
-  définition infraction_visee égal à
-    (ManquementsDuCommissaireAuxComptes231_18 {
-      -- date_d_application : |2026-12-13|
-      -- est_commissaire_aux_comptes : vrai
-      -- intervient_en_son_nom_personnel : vrai
-      -- intervient_comme_associé_d_une_société_de_commissaires_aux_comptes : faux
-      -- informations_mensongères_données_ou_confirmées : vrai
-      -- informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier : vrai
-      -- faits_délictueux_connus : faux
-      -- révélation_au_procureur_de_la_république : faux
-    }).infraction_constituée
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commissaire en son nom
+  # personnel donnant des informations mensongères sur la situation : infraction, 5 ans et 18 000 €.
+  définition information_mensongère.date_d_application égal à |2002-01-01|
+  définition information_mensongère.est_commissaire_aux_comptes égal à vrai
+  définition information_mensongère.intervient_en_son_nom_personnel égal à vrai
+  définition information_mensongère.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition information_mensongère.informations_mensongères_données_ou_confirmées égal à vrai
+  définition information_mensongère.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition information_mensongère.faits_délictueux_connus égal à faux
+  définition information_mensongère.révélation_au_procureur_de_la_république égal à faux
+  assertion information_mensongère.modalité_d_exercice_visée = vrai
+  assertion information_mensongère.information_mensongère_sur_la_situation = vrai
+  assertion information_mensongère.non_révélation_de_faits_délictueux_au_procureur = faux
+  assertion information_mensongère.infraction_constituée = vrai
+  assertion information_mensongère.emprisonnement_encouru = 5 an
+  assertion information_mensongère.amende_encourue = 18 000 €
 
-  assertion infraction_visee
+  # Cas d'essai synthétique : personne qui n'est pas commissaire aux comptes : pas d'infraction.
+  définition non_commissaire.date_d_application égal à |2002-01-01|
+  définition non_commissaire.est_commissaire_aux_comptes égal à faux
+  définition non_commissaire.intervient_en_son_nom_personnel égal à vrai
+  définition non_commissaire.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition non_commissaire.informations_mensongères_données_ou_confirmées égal à vrai
+  définition non_commissaire.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition non_commissaire.faits_délictueux_connus égal à faux
+  définition non_commissaire.révélation_au_procureur_de_la_république égal à faux
+  assertion non_commissaire.infraction_constituée = faux
+  assertion non_commissaire.emprisonnement_encouru = 0 jour
+  assertion non_commissaire.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : commissaire intervenant comme associé d'une société de commissaires.
+  définition comme_associé.date_d_application égal à |2002-01-01|
+  définition comme_associé.est_commissaire_aux_comptes égal à vrai
+  définition comme_associé.intervient_en_son_nom_personnel égal à faux
+  définition comme_associé.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à vrai
+  définition comme_associé.informations_mensongères_données_ou_confirmées égal à vrai
+  définition comme_associé.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition comme_associé.faits_délictueux_connus égal à faux
+  définition comme_associé.révélation_au_procureur_de_la_république égal à faux
+  assertion comme_associé.modalité_d_exercice_visée = vrai
+  assertion comme_associé.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : ni en son nom personnel ni comme associé : pas d'infraction.
+  définition sans_modalité.date_d_application égal à |2002-01-01|
+  définition sans_modalité.est_commissaire_aux_comptes égal à vrai
+  définition sans_modalité.intervient_en_son_nom_personnel égal à faux
+  définition sans_modalité.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition sans_modalité.informations_mensongères_données_ou_confirmées égal à vrai
+  définition sans_modalité.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition sans_modalité.faits_délictueux_connus égal à faux
+  définition sans_modalité.révélation_au_procureur_de_la_république égal à faux
+  assertion sans_modalité.modalité_d_exercice_visée = faux
+  assertion sans_modalité.infraction_constituée = faux
+
+  # Cas d'essai synthétique : informations non mensongères : pas d'infraction.
+  définition informations_exactes.date_d_application égal à |2002-01-01|
+  définition informations_exactes.est_commissaire_aux_comptes égal à vrai
+  définition informations_exactes.intervient_en_son_nom_personnel égal à vrai
+  définition informations_exactes.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition informations_exactes.informations_mensongères_données_ou_confirmées égal à faux
+  définition informations_exactes.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition informations_exactes.faits_délictueux_connus égal à faux
+  définition informations_exactes.révélation_au_procureur_de_la_république égal à faux
+  assertion informations_exactes.information_mensongère_sur_la_situation = faux
+  assertion informations_exactes.infraction_constituée = faux
+
+  # Cas d'essai synthétique : informations mensongères sur un autre objet que la situation de la société.
+  définition informations_sur_autre_objet.date_d_application égal à |2002-01-01|
+  définition informations_sur_autre_objet.est_commissaire_aux_comptes égal à vrai
+  définition informations_sur_autre_objet.intervient_en_son_nom_personnel égal à vrai
+  définition informations_sur_autre_objet.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition informations_sur_autre_objet.informations_mensongères_données_ou_confirmées égal à vrai
+  définition informations_sur_autre_objet.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à faux
+  définition informations_sur_autre_objet.faits_délictueux_connus égal à faux
+  définition informations_sur_autre_objet.révélation_au_procureur_de_la_république égal à faux
+  assertion informations_sur_autre_objet.information_mensongère_sur_la_situation = faux
+  assertion informations_sur_autre_objet.infraction_constituée = faux
+
+  # Cas d'essai synthétique : faits délictueux connus et non révélés au procureur : infraction.
+  définition faits_non_révélés.date_d_application égal à |2002-01-01|
+  définition faits_non_révélés.est_commissaire_aux_comptes égal à vrai
+  définition faits_non_révélés.intervient_en_son_nom_personnel égal à vrai
+  définition faits_non_révélés.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition faits_non_révélés.informations_mensongères_données_ou_confirmées égal à faux
+  définition faits_non_révélés.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition faits_non_révélés.faits_délictueux_connus égal à vrai
+  définition faits_non_révélés.révélation_au_procureur_de_la_république égal à faux
+  assertion faits_non_révélés.non_révélation_de_faits_délictueux_au_procureur = vrai
+  assertion faits_non_révélés.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : faits délictueux connus et révélés au procureur : pas d'infraction.
+  définition faits_révélés.date_d_application égal à |2002-01-01|
+  définition faits_révélés.est_commissaire_aux_comptes égal à vrai
+  définition faits_révélés.intervient_en_son_nom_personnel égal à vrai
+  définition faits_révélés.intervient_comme_associé_d_une_société_de_commissaires_aux_comptes égal à faux
+  définition faits_révélés.informations_mensongères_données_ou_confirmées égal à faux
+  définition faits_révélés.informations_portent_sur_la_situation_de_la_société_civile_de_placement_immobilier égal à vrai
+  définition faits_révélés.faits_délictueux_connus égal à vrai
+  définition faits_révélés.révélation_au_procureur_de_la_république égal à vrai
+  assertion faits_révélés.non_révélation_de_faits_délictueux_au_procureur = faux
+  assertion faits_révélés.infraction_constituée = faux
 ```

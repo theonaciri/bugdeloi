@@ -1,8 +1,9 @@
 #### Article L213-25|LEGIARTI000006648309
 
 Les souscriptions effectuées par les titulaires de comptes courants donnent lieu à une inscription à leur compte d'un crédit égal au montant des bons souscrits, sans délivrance matérielle de formules.
-
 Interface `SouscriptionBonsTrésor@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant indique si la souscription est effectuée par le titulaire du compte courant et fournit le montant des bons souscrits. La sortie donne le crédit inscrit au compte, égal à ce montant, et constate qu'aucune délivrance matérielle de formules n'est autorisée ; hors de ce cas, l'article ne s'applique pas (`NonApplicable`).
 
 ```catala
 déclaration énumération SouscriptionBonsTrésorInscription:
@@ -20,36 +21,48 @@ déclaration champ d'application SouscriptionBonsTrésor:
   résultat inscription_au_compte contenu SouscriptionBonsTrésorInscription
   résultat délivrance_matérielle_de_formules_autorisée contenu SouscriptionBonsTrésorDélivranceMatérielle
 
-# Article L213-25 (LEGIARTI000006648309) : version applicable à compter du 2001-01-01
-assertion date_d_application >= |2001-01-01|
+champ d'application SouscriptionBonsTrésor:
+  # LEGIARTI000006648309, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
 
-# Article L213-25 : alinéa unique, condition de titularité du compte courant
-définition inscription_au_compte égal à NonApplicable
+  # Article L213-25 : « inscription à leur compte d'un crédit égal au montant des bons souscrits ».
+  définition inscription_au_compte
+    sous condition souscription_effectuée_par_le_titulaire_du_compte_courant
+  conséquence égal à CréditInscrit contenu montant_des_bons_souscrits
+  # Article L213-25 : hors des souscriptions des titulaires de comptes courants, l'article ne s'applique pas.
+  définition inscription_au_compte
+    sous condition non souscription_effectuée_par_le_titulaire_du_compte_courant
+  conséquence égal à SouscriptionBonsTrésorInscription.NonApplicable
 
-définition inscription_au_compte sous condition souscription_effectuée_par_le_titulaire_du_compte_courant
-  conséquence égal à CréditInscrit montant_des_bons_souscrits
-
-# Article L213-25 : forme, sans délivrance matérielle de formules dans le champ
-définition délivrance_matérielle_de_formules_autorisée égal à NonApplicable
-
-définition délivrance_matérielle_de_formules_autorisée sous condition souscription_effectuée_par_le_titulaire_du_compte_courant
+  # Article L213-25 : « sans délivrance matérielle de formules ».
+  définition délivrance_matérielle_de_formules_autorisée
+    sous condition souscription_effectuée_par_le_titulaire_du_compte_courant
   conséquence égal à NonAutorisée
+  # Article L213-25 : hors champ.
+  définition délivrance_matérielle_de_formules_autorisée
+    sous condition non souscription_effectuée_par_le_titulaire_du_compte_courant
+  conséquence égal à SouscriptionBonsTrésorDélivranceMatérielle.NonApplicable
 ```
-
-Test de contrôle :
 
 ```catala
 #[test]
-déclaration champ d'application TestSouscriptionTitulaire:
-  résultat inscription contenu SouscriptionBonsTrésorInscription
+déclaration champ d'application TestSouscriptionBonsTrésor:
+  titulaire champ d'application SouscriptionBonsTrésor
+  non_titulaire champ d'application SouscriptionBonsTrésor
 
-champ d'application TestSouscriptionTitulaire:
-  définition SouscriptionBonsTrésor.date_d_application égal à |2001-06-01|
-  définition SouscriptionBonsTrésor.souscription_effectuée_par_le_titulaire_du_compte_courant égal à vrai
-  définition SouscriptionBonsTrésor.montant_des_bons_souscrits égal à 1000 €
+champ d'application TestSouscriptionBonsTrésor:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bons de 15 000 € souscrits
+  # par le titulaire : crédit de 15 000 €, aucune délivrance matérielle.
+  définition titulaire.date_d_application égal à |2001-01-01|
+  définition titulaire.souscription_effectuée_par_le_titulaire_du_compte_courant égal à vrai
+  définition titulaire.montant_des_bons_souscrits égal à 15 000 €
+  assertion titulaire.inscription_au_compte = CréditInscrit contenu 15 000 €
+  assertion titulaire.délivrance_matérielle_de_formules_autorisée = NonAutorisée
 
-  # Article L213-25 : crédit égal au montant des bons souscrits
-  assertion SouscriptionBonsTrésor.inscription_au_compte = CréditInscrit 1000 €
+  # Cas d'essai synthétique : souscription qui n'est pas celle du titulaire : non applicable.
+  définition non_titulaire.date_d_application égal à |2001-01-01|
+  définition non_titulaire.souscription_effectuée_par_le_titulaire_du_compte_courant égal à faux
+  définition non_titulaire.montant_des_bons_souscrits égal à 15 000 €
+  assertion non_titulaire.inscription_au_compte = SouscriptionBonsTrésorInscription.NonApplicable
+  assertion non_titulaire.délivrance_matérielle_de_formules_autorisée = SouscriptionBonsTrésorDélivranceMatérielle.NonApplicable
 ```
-
-Ce bloc n'a pas été compilé avec Catala 1.3.2, car aucun outil n'a été lancé. La syntaxe des règles et du test est à vérifier avant intégration.

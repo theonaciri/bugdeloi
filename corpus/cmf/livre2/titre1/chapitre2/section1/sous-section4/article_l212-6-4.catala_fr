@@ -1,8 +1,9 @@
 #### Article L212-6-4|LEGIARTI000006647405
 
 En cas de mise en oeuvre du 2° de l'article L. 212-6-3, l'évaluation des titres est faite selon les méthodes objectives pratiquées en cas de cession d'actifs et tient compte, selon une pondération appropriée à chaque cas, de la valeur des actifs, des bénéfices réalisés, de la valeur boursière, de l'existence de filiales et des perspectives d'activité. L'indemnisation est égale, par titre, au résultat de l'évaluation précitée ou, s'il est plus élevé, au prix proposé lors de l'offre ou de la demande de retrait. Le montant de l'indemnisation revenant aux détenteurs non identifiés est consigné.
-
 Interface `IndemnisationDesCertificats@v1`. Version applicable à compter du 2004-06-26, sans date de fin connue.
+
+L'appelant indique si le 2° de l'article L. 212-6-3 est mis en œuvre et fournit l'évaluation par titre, reçue comme une appréciation puisque la pondération est « appropriée à chaque cas », le prix proposé lors de l'offre ou de la demande de retrait s'il est connu, l'identification du détenteur et son nombre de titres. La sortie donne l'indemnisation par titre, la plus élevée de l'évaluation et du prix proposé, et le montant consigné pour un détenteur non identifié ; sans prix proposé l'indemnisation n'est qu'au moins égale à l'évaluation (`PrixInconnu`), et pour un détenteur identifié la consignation est sans objet.
 
 ```catala
 déclaration énumération IndemnisationDesCertificatsValeur:
@@ -20,36 +21,121 @@ déclaration champ d'application IndemnisationDesCertificats:
   entrée nombre_de_titres contenu entier
   résultat indemnisation_par_titre contenu IndemnisationDesCertificatsValeur
   résultat montant_consigné contenu IndemnisationDesCertificatsValeur
+
+champ d'application IndemnisationDesCertificats:
+  # LEGIARTI000006647405, version applicable à compter du 2004-06-26.
+  assertion date_d_application >= |2004-06-26|
+
+  # Article L212-6-4, première phrase : « En cas de mise en oeuvre du 2° de l'article L. 212-6-3 » ;
+  # sinon l'article ne s'applique pas.
+  définition indemnisation_par_titre sous condition non mise_en_oeuvre_du_2_de_l_article_L_212_6_3
+  conséquence égal à HorsChamp
+  # Article L212-6-4, deuxième phrase : l'évaluation ou, s'il est plus élevé, le prix proposé ; sans
+  # prix connu, l'indemnisation n'est qu'au moins égale à l'évaluation (fiche, alinéa 2).
+  définition indemnisation_par_titre sous condition mise_en_oeuvre_du_2_de_l_article_L_212_6_3
+  conséquence égal à
+    selon prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait sous forme
+    -- Présent contenu prix :
+      Déterminée contenu (Argent.max de appréciation_évaluation_des_titres_par_titre, prix)
+    -- Absent : PrixInconnu
+
+  # Article L212-6-4 : hors du cas de mise en oeuvre du 2° de l'article L. 212-6-3, rien à consigner.
+  définition montant_consigné sous condition non mise_en_oeuvre_du_2_de_l_article_L_212_6_3
+  conséquence égal à HorsChamp
+  # Article L212-6-4, troisième phrase : seule l'indemnisation des détenteurs non identifiés est
+  # consignée ; pour un détenteur identifié, la consignation est sans objet.
+  définition montant_consigné sous condition
+    mise_en_oeuvre_du_2_de_l_article_L_212_6_3 et détenteur_identifié
+  conséquence égal à SansObjet
+  # Article L212-6-4, troisième phrase : « Le montant de l'indemnisation revenant aux détenteurs non
+  # identifiés est consigné » : indemnisation par titre multipliée par le nombre de titres (produit
+  # exact d'un montant au centime par un entier, sans arrondi).
+  définition montant_consigné sous condition
+    mise_en_oeuvre_du_2_de_l_article_L_212_6_3 et non détenteur_identifié
+  conséquence égal à
+    selon indemnisation_par_titre sous forme
+    -- Déterminée contenu par_titre : Déterminée contenu (par_titre * (décimal de nombre_de_titres))
+    -- n'importe quel : PrixInconnu
 ```
 
 ```catala
-champ d'application IndemnisationDesCertificats:
-  # LEGIARTI000006647405
-  assertion date_d_application >= |2004-06-26|
-
-  # LEGIARTI000006647405
-  définition indemnisation_par_titre égal à
-    si non mise_en_oeuvre_du_2_de_l_article_L_212_6_3 alors HorsChamp
-    sinon si prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait est vide alors PrixInconnu
-    sinon Déterminée (
-      si prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait > appréciation_évaluation_des_titres_par_titre
-      alors prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait
-      sinon appréciation_évaluation_des_titres_par_titre)
-
-  # LEGIARTI000006647405
-  définition montant_consigné égal à
-    si non mise_en_oeuvre_du_2_de_l_article_L_212_6_3 alors HorsChamp
-    sinon si détenteur_identifié alors SansObjet
-    sinon si prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait est vide alors PrixInconnu
-    sinon Déterminée (indemnisation_par_titre_montant * nombre_de_titres)
-
 #[test]
-champ d'application TestPrixInconnuDetenteurNonIdentifie:
-  définition IndemnisationDesCertificats.date_d_application égal à |2004-06-26|
-  définition mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
-  définition appréciation_évaluation_des_titres_par_titre égal à 10,00 €
-  définition détenteur_identifié égal à faux
-  définition nombre_de_titres égal à 3
-  assertion indemnisation_par_titre = PrixInconnu
-  assertion montant_consigné = PrixInconnu
+déclaration champ d'application TestIndemnisationDesCertificats:
+  prix_plus_élevé champ d'application IndemnisationDesCertificats
+  évaluation_plus_élevée champ d'application IndemnisationDesCertificats
+  prix_égal_à_l_évaluation champ d'application IndemnisationDesCertificats
+  prix_inconnu champ d'application IndemnisationDesCertificats
+  détenteur_identifié champ d'application IndemnisationDesCertificats
+  hors_champ champ d'application IndemnisationDesCertificats
+  aucun_titre champ d'application IndemnisationDesCertificats
+
+champ d'application TestIndemnisationDesCertificats:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation 12 €, prix
+  # 15 € : indemnisation 15 € par titre ; détenteur non identifié, 100 titres : 1 500 € consignés.
+  définition prix_plus_élevé.date_d_application égal à |2004-06-26|
+  définition prix_plus_élevé.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition prix_plus_élevé.appréciation_évaluation_des_titres_par_titre égal à 12 €
+  définition prix_plus_élevé.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Présent contenu 15 €
+  définition prix_plus_élevé.détenteur_identifié égal à faux
+  définition prix_plus_élevé.nombre_de_titres égal à 100
+  assertion prix_plus_élevé.indemnisation_par_titre = Déterminée contenu 15 €
+  assertion prix_plus_élevé.montant_consigné = Déterminée contenu 1 500 €
+
+  # Cas d'essai synthétique : évaluation 18 €, prix 15 € : 18 € par titre, 1 800 € consignés.
+  définition évaluation_plus_élevée.date_d_application égal à |2004-06-26|
+  définition évaluation_plus_élevée.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition évaluation_plus_élevée.appréciation_évaluation_des_titres_par_titre égal à 18 €
+  définition évaluation_plus_élevée.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Présent contenu 15 €
+  définition évaluation_plus_élevée.détenteur_identifié égal à faux
+  définition évaluation_plus_élevée.nombre_de_titres égal à 100
+  assertion évaluation_plus_élevée.indemnisation_par_titre = Déterminée contenu 18 €
+  assertion évaluation_plus_élevée.montant_consigné = Déterminée contenu 1 800 €
+
+  # Cas d'essai synthétique : évaluation et prix égaux à 15 € : 15 € par titre.
+  définition prix_égal_à_l_évaluation.date_d_application égal à |2004-06-26|
+  définition prix_égal_à_l_évaluation.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition prix_égal_à_l_évaluation.appréciation_évaluation_des_titres_par_titre égal à 15 €
+  définition prix_égal_à_l_évaluation.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Présent contenu 15 €
+  définition prix_égal_à_l_évaluation.détenteur_identifié égal à faux
+  définition prix_égal_à_l_évaluation.nombre_de_titres égal à 100
+  assertion prix_égal_à_l_évaluation.indemnisation_par_titre = Déterminée contenu 15 €
+
+  # Cas d'essai synthétique : prix proposé inconnu : indemnisation et consignation à prix inconnu.
+  définition prix_inconnu.date_d_application égal à |2004-06-26|
+  définition prix_inconnu.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition prix_inconnu.appréciation_évaluation_des_titres_par_titre égal à 12 €
+  définition prix_inconnu.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Absent
+  définition prix_inconnu.détenteur_identifié égal à faux
+  définition prix_inconnu.nombre_de_titres égal à 100
+  assertion prix_inconnu.indemnisation_par_titre = PrixInconnu
+  assertion prix_inconnu.montant_consigné = PrixInconnu
+
+  # Cas d'essai synthétique : détenteur identifié : consignation sans objet, indemnisation 15 €.
+  définition détenteur_identifié.date_d_application égal à |2004-06-26|
+  définition détenteur_identifié.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition détenteur_identifié.appréciation_évaluation_des_titres_par_titre égal à 12 €
+  définition détenteur_identifié.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Présent contenu 15 €
+  définition détenteur_identifié.détenteur_identifié égal à vrai
+  définition détenteur_identifié.nombre_de_titres égal à 100
+  assertion détenteur_identifié.indemnisation_par_titre = Déterminée contenu 15 €
+  assertion détenteur_identifié.montant_consigné = SansObjet
+
+  # Cas d'essai synthétique : 2° de l'article L. 212-6-3 non mis en oeuvre : hors champ.
+  définition hors_champ.date_d_application égal à |2004-06-26|
+  définition hors_champ.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à faux
+  définition hors_champ.appréciation_évaluation_des_titres_par_titre égal à 12 €
+  définition hors_champ.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Présent contenu 15 €
+  définition hors_champ.détenteur_identifié égal à faux
+  définition hors_champ.nombre_de_titres égal à 100
+  assertion hors_champ.indemnisation_par_titre = HorsChamp
+  assertion hors_champ.montant_consigné = HorsChamp
+
+  # Cas d'essai synthétique : détenteur non identifié sans titre : 15 € × 0 = 0 € consigné.
+  définition aucun_titre.date_d_application égal à |2004-06-26|
+  définition aucun_titre.mise_en_oeuvre_du_2_de_l_article_L_212_6_3 égal à vrai
+  définition aucun_titre.appréciation_évaluation_des_titres_par_titre égal à 12 €
+  définition aucun_titre.prix_proposé_lors_de_l_offre_ou_de_la_demande_de_retrait égal à Présent contenu 15 €
+  définition aucun_titre.détenteur_identifié égal à faux
+  définition aucun_titre.nombre_de_titres égal à 0
+  assertion aucun_titre.montant_consigné = Déterminée contenu 0 €
 ```

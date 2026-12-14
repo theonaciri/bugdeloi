@@ -1,8 +1,9 @@
 #### Article L231-6|LEGIARTI000006651990
 
 Toute condamnation prononcée définitivement à l'encontre des dirigeants de la société de gestion ou de ceux du dépositaire, en application de l'article L. 231-3, du I et du III de l'article L. 231-4, des articles L. 231-5 et L. 231-7, entraîne de plein droit la cessation de leurs fonctions et l'incapacité d'exercer lesdites fonctions. Le tribunal saisi de l'action en responsabilité prévue à l'article L. 214-28 peut prononcer à la demande de tout porteur de parts la révocation des dirigeants de la société de gestion ou de ceux du dépositaire. En outre, le dépositaire peut demander au tribunal la révocation des dirigeants de la société de gestion ; il doit en informer le commissaire aux comptes. Dans ces trois cas, un administrateur provisoire est nommé par le tribunal jusqu'à la désignation de nouveaux dirigeants ou, si cette désignation apparaît impossible, jusqu'à la liquidation.
-
 Interface `ConséquencesPourLesDirigeants231_6@v1`. Version applicable à compter du 2007-06-01, sans date de fin connue.
+
+L'appelant fournit, pour une personne condamnée ou visée par une procédure de révocation, le caractère définitif de la condamnation, sa qualité, le fondement de la condamnation, l'action en responsabilité de l'article L. 214-28, les demandes et décisions de révocation, l'information du commissaire aux comptes et l'appréciation du tribunal sur l'impossibilité de désigner de nouveaux dirigeants. Les sorties disent si les fonctions cessent de plein droit avec incapacité de les exercer, si une révocation peut être demandée par un porteur ou par le dépositaire, si l'information du commissaire aux comptes est requise ou manque, et si un administrateur provisoire est à nommer et jusqu'à quand. Le bien-fondé d'une révocation relève du tribunal et est reçu ; le texte ne dit pas si le « tribunal » saisi par le dépositaire doit être celui de l'action en responsabilité (point signalé en `# TODO juridique`).
 
 ```catala
 déclaration énumération QualitéDuDirigeant231_6:
@@ -43,79 +44,359 @@ déclaration champ d'application ConséquencesPourLesDirigeants231_6:
   résultat révocation_sur_demande_du_dépositaire_possible contenu booléen
   résultat administrateur_provisoire_à_nommer contenu booléen
   résultat fin_de_la_mission_de_l_administrateur contenu FinDeLaMission231_6
-```
+  interne dirigeant_visé contenu booléen
+  interne fondement_énuméré contenu booléen
 
-```catala
 champ d'application ConséquencesPourLesDirigeants231_6:
-
-  # LEGIARTI000006651990
+  # LEGIARTI000006651990, version applicable à compter du 2007-06-01.
   assertion date_d_application >= |2007-06-01|
 
-  # LEGIARTI000006651990
+  # Article L231-6, premier alinéa : « dirigeants de la société de gestion ou de ceux du dépositaire ».
+  définition dirigeant_visé égal à
+    qualité_du_condamné = DirigeantDeLaSociétéDeGestion ou qualité_du_condamné = DirigeantDuDépositaire
+  # Article L231-6, premier alinéa : fondements limitativement énumérés (L. 231-3, I et III de
+  # L. 231-4, L. 231-5 et L. 231-7).
+  définition fondement_énuméré égal à
+    selon fondement_de_la_condamnation sous forme
+    -- AutreFondement : faux
+    -- n'importe quel : vrai
+
+  # Article L231-6, premier alinéa : la condamnation définitive « entraîne de plein droit la cessation
+  # de leurs fonctions ».
   définition cessation_de_plein_droit_des_fonctions égal à
-    condamnation_definitive
-    et non (qualité_du_condamné = QualitéDuDirigeant231_6.AutrePersonne)
-    et non (fondement_de_la_condamnation = FondementDeLaCondamnation231_6.AutreFondement)
-
-  # LEGIARTI000006651990
+    condamnation_definitive et dirigeant_visé et fondement_énuméré
+  # Article L231-6, premier alinéa : « et l'incapacité d'exercer lesdites fonctions ».
   définition incapacité_d_exercer_les_fonctions égal à
-    cessation_de_plein_droit_des_fonctions
+    condamnation_definitive et dirigeant_visé et fondement_énuméré
 
-  # LEGIARTI000006651990
-  définition information_du_commissaire_aux_comptes_requise égal à
-    demande_de_révocation_par_le_dépositaire
-
-  # LEGIARTI000006651990
-  définition information_du_commissaire_aux_comptes_manquante égal à
-    information_du_commissaire_aux_comptes_requise
-    et non information_du_commissaire_aux_comptes
-
-  # LEGIARTI000006651990
+  # Article L231-6, deuxième phrase : le tribunal saisi de l'action de l'article L. 214-28 peut révoquer,
+  # à la demande de tout porteur de parts, les dirigeants de la société de gestion ou du dépositaire.
   définition révocation_sur_demande_d_un_porteur_possible égal à
     action_en_responsabilité_de_l_214_28_engagée
     et demande_de_révocation_par_un_porteur_de_parts
-    et non (qualité_du_condamné = QualitéDuDirigeant231_6.AutrePersonne)
-
-  # LEGIARTI000006651990
+    et dirigeant_visé
+  # TODO juridique : la troisième phrase dit « demander au tribunal » sans préciser s'il s'agit du
+  # tribunal saisi de l'action de l'article L. 214-28 ; l'interface n'a pas d'entrée pour cette lecture,
+  # la traduction n'exige pas l'action en responsabilité.
+  # Article L231-6, troisième phrase : le dépositaire peut demander la révocation des dirigeants de la
+  # société de gestion.
   définition révocation_sur_demande_du_dépositaire_possible égal à
     demande_de_révocation_par_le_dépositaire
-    et qualité_du_condamné = QualitéDuDirigeant231_6.DirigeantDeLaSociétéDeGestion
+    et qualité_du_condamné = DirigeantDeLaSociétéDeGestion
 
-  # LEGIARTI000006651990
+  # Article L231-6, troisième phrase : « il doit en informer le commissaire aux comptes ».
+  définition information_du_commissaire_aux_comptes_requise égal à
+    demande_de_révocation_par_le_dépositaire
+  # Article L231-6, troisième phrase : information requise mais non donnée.
+  définition information_du_commissaire_aux_comptes_manquante égal à
+    information_du_commissaire_aux_comptes_requise et non information_du_commissaire_aux_comptes
+
+  # Article L231-6, dernière phrase : « Dans ces trois cas, un administrateur provisoire est nommé ».
   définition administrateur_provisoire_à_nommer égal à
     cessation_de_plein_droit_des_fonctions
     ou révocation_prononcée_à_la_demande_d_un_porteur
     ou révocation_prononcée_à_la_demande_du_dépositaire
 
-  # LEGIARTI000006651990
-  définition fin_de_la_mission_de_l_administrateur égal à
-    si administrateur_provisoire_à_nommer
-    alors (
-      si appréciation_désignation_de_nouveaux_dirigeants_impossible
-      alors FinDeLaMission231_6.ÀLaLiquidation
-      sinon FinDeLaMission231_6.ÀLaDésignationDeNouveauxDirigeants
-    )
-    sinon FinDeLaMission231_6.SansObjet
+  # Article L231-6, dernière phrase : « jusqu'à la désignation de nouveaux dirigeants ».
+  définition fin_de_la_mission_de_l_administrateur sous condition
+    administrateur_provisoire_à_nommer
+    et non appréciation_désignation_de_nouveaux_dirigeants_impossible
+  conséquence égal à ÀLaDésignationDeNouveauxDirigeants
+  # Article L231-6, dernière phrase : « ou, si cette désignation apparaît impossible, jusqu'à la
+  # liquidation ».
+  définition fin_de_la_mission_de_l_administrateur sous condition
+    administrateur_provisoire_à_nommer
+    et appréciation_désignation_de_nouveaux_dirigeants_impossible
+  conséquence égal à ÀLaLiquidation
+  # Article L231-6 (fiche) : hors des trois cas, la mission est sans objet.
+  définition fin_de_la_mission_de_l_administrateur sous condition
+    non administrateur_provisoire_à_nommer
+  conséquence égal à SansObjet
 ```
 
 ```catala
 #[test]
-champ d'application TestCessationDirigeantSGP:
-  définition ConséquencesPourLesDirigeants231_6.date_d_application égal à |2010-01-01|
-  définition ConséquencesPourLesDirigeants231_6.condamnation_definitive égal à vrai
-  définition ConséquencesPourLesDirigeants231_6.qualité_du_condamné égal à QualitéDuDirigeant231_6.DirigeantDeLaSociétéDeGestion
-  définition ConséquencesPourLesDirigeants231_6.fondement_de_la_condamnation égal à FondementDeLaCondamnation231_6.ArticleL231_3
-  définition ConséquencesPourLesDirigeants231_6.action_en_responsabilité_de_l_214_28_engagée égal à faux
-  définition ConséquencesPourLesDirigeants231_6.demande_de_révocation_par_un_porteur_de_parts égal à faux
-  définition ConséquencesPourLesDirigeants231_6.demande_de_révocation_par_le_dépositaire égal à faux
-  définition ConséquencesPourLesDirigeants231_6.information_du_commissaire_aux_comptes égal à faux
-  définition ConséquencesPourLesDirigeants231_6.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
-  définition ConséquencesPourLesDirigeants231_6.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
-  définition ConséquencesPourLesDirigeants231_6.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+déclaration champ d'application TestConséquencesPourLesDirigeants231_6:
+  condamnation_l231_3 champ d'application ConséquencesPourLesDirigeants231_6
+  désignation_impossible champ d'application ConséquencesPourLesDirigeants231_6
+  condamnation_non_définitive champ d'application ConséquencesPourLesDirigeants231_6
+  dirigeant_du_dépositaire champ d'application ConséquencesPourLesDirigeants231_6
+  autre_personne champ d'application ConséquencesPourLesDirigeants231_6
+  fondement_l231_4_i champ d'application ConséquencesPourLesDirigeants231_6
+  fondement_l231_4_iii champ d'application ConséquencesPourLesDirigeants231_6
+  fondement_l231_5 champ d'application ConséquencesPourLesDirigeants231_6
+  fondement_l231_7 champ d'application ConséquencesPourLesDirigeants231_6
+  autre_fondement champ d'application ConséquencesPourLesDirigeants231_6
+  demande_d_un_porteur champ d'application ConséquencesPourLesDirigeants231_6
+  demande_d_un_porteur_sans_action champ d'application ConséquencesPourLesDirigeants231_6
+  action_sans_demande_d_un_porteur champ d'application ConséquencesPourLesDirigeants231_6
+  demande_d_un_porteur_autre_personne champ d'application ConséquencesPourLesDirigeants231_6
+  demande_du_dépositaire_informée champ d'application ConséquencesPourLesDirigeants231_6
+  demande_du_dépositaire_sans_information champ d'application ConséquencesPourLesDirigeants231_6
+  demande_du_dépositaire_contre_ses_dirigeants champ d'application ConséquencesPourLesDirigeants231_6
 
-  # LEGIARTI000006651990
-  assertion ConséquencesPourLesDirigeants231_6.cessation_de_plein_droit_des_fonctions = vrai
-  assertion ConséquencesPourLesDirigeants231_6.incapacité_d_exercer_les_fonctions = vrai
-  assertion ConséquencesPourLesDirigeants231_6.administrateur_provisoire_à_nommer = vrai
-  assertion ConséquencesPourLesDirigeants231_6.fin_de_la_mission_de_l_administrateur = FinDeLaMission231_6.ÀLaDésignationDeNouveauxDirigeants
+champ d'application TestConséquencesPourLesDirigeants231_6:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dirigeant de la société
+  # de gestion définitivement condamné sur l'article L. 231-3 : cessation, incapacité, administrateur
+  # jusqu'à la désignation de nouveaux dirigeants.
+  définition condamnation_l231_3.date_d_application égal à |2007-06-01|
+  définition condamnation_l231_3.condamnation_definitive égal à vrai
+  définition condamnation_l231_3.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition condamnation_l231_3.fondement_de_la_condamnation égal à ArticleL231_3
+  définition condamnation_l231_3.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition condamnation_l231_3.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition condamnation_l231_3.demande_de_révocation_par_le_dépositaire égal à faux
+  définition condamnation_l231_3.information_du_commissaire_aux_comptes égal à faux
+  définition condamnation_l231_3.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition condamnation_l231_3.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition condamnation_l231_3.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion condamnation_l231_3.cessation_de_plein_droit_des_fonctions = vrai
+  assertion condamnation_l231_3.incapacité_d_exercer_les_fonctions = vrai
+  assertion condamnation_l231_3.administrateur_provisoire_à_nommer = vrai
+  assertion condamnation_l231_3.fin_de_la_mission_de_l_administrateur = ÀLaDésignationDeNouveauxDirigeants
+  assertion condamnation_l231_3.information_du_commissaire_aux_comptes_requise = faux
+  assertion condamnation_l231_3.information_du_commissaire_aux_comptes_manquante = faux
+  assertion condamnation_l231_3.révocation_sur_demande_d_un_porteur_possible = faux
+  assertion condamnation_l231_3.révocation_sur_demande_du_dépositaire_possible = faux
+
+  # Même cas, désignation de nouveaux dirigeants impossible : jusqu'à la liquidation.
+  définition désignation_impossible.date_d_application égal à |2007-06-01|
+  définition désignation_impossible.condamnation_definitive égal à vrai
+  définition désignation_impossible.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition désignation_impossible.fondement_de_la_condamnation égal à ArticleL231_3
+  définition désignation_impossible.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition désignation_impossible.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition désignation_impossible.demande_de_révocation_par_le_dépositaire égal à faux
+  définition désignation_impossible.information_du_commissaire_aux_comptes égal à faux
+  définition désignation_impossible.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition désignation_impossible.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition désignation_impossible.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à vrai
+  assertion désignation_impossible.fin_de_la_mission_de_l_administrateur = ÀLaLiquidation
+
+  # Cas d'essai synthétique : condamnation non définitive : aucune conséquence.
+  définition condamnation_non_définitive.date_d_application égal à |2007-06-01|
+  définition condamnation_non_définitive.condamnation_definitive égal à faux
+  définition condamnation_non_définitive.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition condamnation_non_définitive.fondement_de_la_condamnation égal à ArticleL231_3
+  définition condamnation_non_définitive.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition condamnation_non_définitive.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition condamnation_non_définitive.demande_de_révocation_par_le_dépositaire égal à faux
+  définition condamnation_non_définitive.information_du_commissaire_aux_comptes égal à faux
+  définition condamnation_non_définitive.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition condamnation_non_définitive.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition condamnation_non_définitive.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion condamnation_non_définitive.cessation_de_plein_droit_des_fonctions = faux
+  assertion condamnation_non_définitive.incapacité_d_exercer_les_fonctions = faux
+  assertion condamnation_non_définitive.administrateur_provisoire_à_nommer = faux
+  assertion condamnation_non_définitive.fin_de_la_mission_de_l_administrateur = SansObjet
+
+  # Cas d'essai synthétique : dirigeant du dépositaire condamné : cessation.
+  définition dirigeant_du_dépositaire.date_d_application égal à |2007-06-01|
+  définition dirigeant_du_dépositaire.condamnation_definitive égal à vrai
+  définition dirigeant_du_dépositaire.qualité_du_condamné égal à DirigeantDuDépositaire
+  définition dirigeant_du_dépositaire.fondement_de_la_condamnation égal à ArticleL231_3
+  définition dirigeant_du_dépositaire.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition dirigeant_du_dépositaire.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition dirigeant_du_dépositaire.demande_de_révocation_par_le_dépositaire égal à faux
+  définition dirigeant_du_dépositaire.information_du_commissaire_aux_comptes égal à faux
+  définition dirigeant_du_dépositaire.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition dirigeant_du_dépositaire.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition dirigeant_du_dépositaire.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion dirigeant_du_dépositaire.cessation_de_plein_droit_des_fonctions = vrai
+
+  # Cas d'essai synthétique : condamné qui n'est pas dirigeant : aucune conséquence.
+  définition autre_personne.date_d_application égal à |2007-06-01|
+  définition autre_personne.condamnation_definitive égal à vrai
+  définition autre_personne.qualité_du_condamné égal à AutrePersonne
+  définition autre_personne.fondement_de_la_condamnation égal à ArticleL231_3
+  définition autre_personne.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition autre_personne.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition autre_personne.demande_de_révocation_par_le_dépositaire égal à faux
+  définition autre_personne.information_du_commissaire_aux_comptes égal à faux
+  définition autre_personne.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition autre_personne.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition autre_personne.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion autre_personne.cessation_de_plein_droit_des_fonctions = faux
+  assertion autre_personne.incapacité_d_exercer_les_fonctions = faux
+
+  # Cas d'essai synthétique : fondement I de l'article L. 231-4 : cessation.
+  définition fondement_l231_4_i.date_d_application égal à |2007-06-01|
+  définition fondement_l231_4_i.condamnation_definitive égal à vrai
+  définition fondement_l231_4_i.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition fondement_l231_4_i.fondement_de_la_condamnation égal à ParagrapheI_DeL231_4
+  définition fondement_l231_4_i.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition fondement_l231_4_i.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition fondement_l231_4_i.demande_de_révocation_par_le_dépositaire égal à faux
+  définition fondement_l231_4_i.information_du_commissaire_aux_comptes égal à faux
+  définition fondement_l231_4_i.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition fondement_l231_4_i.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition fondement_l231_4_i.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion fondement_l231_4_i.cessation_de_plein_droit_des_fonctions = vrai
+
+  # Cas d'essai synthétique : fondement III de l'article L. 231-4 : cessation.
+  définition fondement_l231_4_iii.date_d_application égal à |2007-06-01|
+  définition fondement_l231_4_iii.condamnation_definitive égal à vrai
+  définition fondement_l231_4_iii.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition fondement_l231_4_iii.fondement_de_la_condamnation égal à ParagrapheIII_DeL231_4
+  définition fondement_l231_4_iii.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition fondement_l231_4_iii.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition fondement_l231_4_iii.demande_de_révocation_par_le_dépositaire égal à faux
+  définition fondement_l231_4_iii.information_du_commissaire_aux_comptes égal à faux
+  définition fondement_l231_4_iii.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition fondement_l231_4_iii.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition fondement_l231_4_iii.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion fondement_l231_4_iii.cessation_de_plein_droit_des_fonctions = vrai
+
+  # Cas d'essai synthétique : fondement article L. 231-5 : cessation.
+  définition fondement_l231_5.date_d_application égal à |2007-06-01|
+  définition fondement_l231_5.condamnation_definitive égal à vrai
+  définition fondement_l231_5.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition fondement_l231_5.fondement_de_la_condamnation égal à ArticleL231_5
+  définition fondement_l231_5.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition fondement_l231_5.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition fondement_l231_5.demande_de_révocation_par_le_dépositaire égal à faux
+  définition fondement_l231_5.information_du_commissaire_aux_comptes égal à faux
+  définition fondement_l231_5.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition fondement_l231_5.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition fondement_l231_5.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion fondement_l231_5.cessation_de_plein_droit_des_fonctions = vrai
+
+  # Cas d'essai synthétique : fondement article L. 231-7 : cessation.
+  définition fondement_l231_7.date_d_application égal à |2007-06-01|
+  définition fondement_l231_7.condamnation_definitive égal à vrai
+  définition fondement_l231_7.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition fondement_l231_7.fondement_de_la_condamnation égal à ArticleL231_7
+  définition fondement_l231_7.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition fondement_l231_7.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition fondement_l231_7.demande_de_révocation_par_le_dépositaire égal à faux
+  définition fondement_l231_7.information_du_commissaire_aux_comptes égal à faux
+  définition fondement_l231_7.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition fondement_l231_7.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition fondement_l231_7.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion fondement_l231_7.cessation_de_plein_droit_des_fonctions = vrai
+
+  # Cas d'essai synthétique : fondement non énuméré : aucune conséquence.
+  définition autre_fondement.date_d_application égal à |2007-06-01|
+  définition autre_fondement.condamnation_definitive égal à vrai
+  définition autre_fondement.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition autre_fondement.fondement_de_la_condamnation égal à AutreFondement
+  définition autre_fondement.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition autre_fondement.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition autre_fondement.demande_de_révocation_par_le_dépositaire égal à faux
+  définition autre_fondement.information_du_commissaire_aux_comptes égal à faux
+  définition autre_fondement.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition autre_fondement.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition autre_fondement.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion autre_fondement.cessation_de_plein_droit_des_fonctions = faux
+  assertion autre_fondement.administrateur_provisoire_à_nommer = faux
+
+  # Cas d'essai synthétique : sans condamnation, action en responsabilité engagée et demande d'un porteur
+  # visant un dirigeant de la société de gestion : révocation possible ; révocation prononcée,
+  # administrateur à nommer.
+  définition demande_d_un_porteur.date_d_application égal à |2007-06-01|
+  définition demande_d_un_porteur.condamnation_definitive égal à faux
+  définition demande_d_un_porteur.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition demande_d_un_porteur.fondement_de_la_condamnation égal à ArticleL231_3
+  définition demande_d_un_porteur.action_en_responsabilité_de_l_214_28_engagée égal à vrai
+  définition demande_d_un_porteur.demande_de_révocation_par_un_porteur_de_parts égal à vrai
+  définition demande_d_un_porteur.demande_de_révocation_par_le_dépositaire égal à faux
+  définition demande_d_un_porteur.information_du_commissaire_aux_comptes égal à faux
+  définition demande_d_un_porteur.révocation_prononcée_à_la_demande_d_un_porteur égal à vrai
+  définition demande_d_un_porteur.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition demande_d_un_porteur.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion demande_d_un_porteur.révocation_sur_demande_d_un_porteur_possible = vrai
+  assertion demande_d_un_porteur.cessation_de_plein_droit_des_fonctions = faux
+  assertion demande_d_un_porteur.administrateur_provisoire_à_nommer = vrai
+  assertion demande_d_un_porteur.fin_de_la_mission_de_l_administrateur = ÀLaDésignationDeNouveauxDirigeants
+
+  # Cas d'essai synthétique : demande d'un porteur sans action en responsabilité : pas de révocation.
+  définition demande_d_un_porteur_sans_action.date_d_application égal à |2007-06-01|
+  définition demande_d_un_porteur_sans_action.condamnation_definitive égal à faux
+  définition demande_d_un_porteur_sans_action.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition demande_d_un_porteur_sans_action.fondement_de_la_condamnation égal à ArticleL231_3
+  définition demande_d_un_porteur_sans_action.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition demande_d_un_porteur_sans_action.demande_de_révocation_par_un_porteur_de_parts égal à vrai
+  définition demande_d_un_porteur_sans_action.demande_de_révocation_par_le_dépositaire égal à faux
+  définition demande_d_un_porteur_sans_action.information_du_commissaire_aux_comptes égal à faux
+  définition demande_d_un_porteur_sans_action.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition demande_d_un_porteur_sans_action.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition demande_d_un_porteur_sans_action.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion demande_d_un_porteur_sans_action.révocation_sur_demande_d_un_porteur_possible = faux
+  assertion demande_d_un_porteur_sans_action.administrateur_provisoire_à_nommer = faux
+
+  # Cas d'essai synthétique : action engagée sans demande d'un porteur : pas de révocation.
+  définition action_sans_demande_d_un_porteur.date_d_application égal à |2007-06-01|
+  définition action_sans_demande_d_un_porteur.condamnation_definitive égal à faux
+  définition action_sans_demande_d_un_porteur.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition action_sans_demande_d_un_porteur.fondement_de_la_condamnation égal à ArticleL231_3
+  définition action_sans_demande_d_un_porteur.action_en_responsabilité_de_l_214_28_engagée égal à vrai
+  définition action_sans_demande_d_un_porteur.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition action_sans_demande_d_un_porteur.demande_de_révocation_par_le_dépositaire égal à faux
+  définition action_sans_demande_d_un_porteur.information_du_commissaire_aux_comptes égal à faux
+  définition action_sans_demande_d_un_porteur.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition action_sans_demande_d_un_porteur.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition action_sans_demande_d_un_porteur.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion action_sans_demande_d_un_porteur.révocation_sur_demande_d_un_porteur_possible = faux
+
+  # Cas d'essai synthétique : demande d'un porteur visant une personne qui n'est pas dirigeante.
+  définition demande_d_un_porteur_autre_personne.date_d_application égal à |2007-06-01|
+  définition demande_d_un_porteur_autre_personne.condamnation_definitive égal à faux
+  définition demande_d_un_porteur_autre_personne.qualité_du_condamné égal à AutrePersonne
+  définition demande_d_un_porteur_autre_personne.fondement_de_la_condamnation égal à ArticleL231_3
+  définition demande_d_un_porteur_autre_personne.action_en_responsabilité_de_l_214_28_engagée égal à vrai
+  définition demande_d_un_porteur_autre_personne.demande_de_révocation_par_un_porteur_de_parts égal à vrai
+  définition demande_d_un_porteur_autre_personne.demande_de_révocation_par_le_dépositaire égal à faux
+  définition demande_d_un_porteur_autre_personne.information_du_commissaire_aux_comptes égal à faux
+  définition demande_d_un_porteur_autre_personne.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition demande_d_un_porteur_autre_personne.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition demande_d_un_porteur_autre_personne.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion demande_d_un_porteur_autre_personne.révocation_sur_demande_d_un_porteur_possible = faux
+
+  # Cas d'essai synthétique : demande du dépositaire visant un dirigeant de la société de gestion,
+  # commissaire aux comptes informé, révocation prononcée : administrateur à nommer.
+  définition demande_du_dépositaire_informée.date_d_application égal à |2007-06-01|
+  définition demande_du_dépositaire_informée.condamnation_definitive égal à faux
+  définition demande_du_dépositaire_informée.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition demande_du_dépositaire_informée.fondement_de_la_condamnation égal à ArticleL231_3
+  définition demande_du_dépositaire_informée.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition demande_du_dépositaire_informée.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition demande_du_dépositaire_informée.demande_de_révocation_par_le_dépositaire égal à vrai
+  définition demande_du_dépositaire_informée.information_du_commissaire_aux_comptes égal à vrai
+  définition demande_du_dépositaire_informée.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition demande_du_dépositaire_informée.révocation_prononcée_à_la_demande_du_dépositaire égal à vrai
+  définition demande_du_dépositaire_informée.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion demande_du_dépositaire_informée.révocation_sur_demande_du_dépositaire_possible = vrai
+  assertion demande_du_dépositaire_informée.information_du_commissaire_aux_comptes_requise = vrai
+  assertion demande_du_dépositaire_informée.information_du_commissaire_aux_comptes_manquante = faux
+  assertion demande_du_dépositaire_informée.administrateur_provisoire_à_nommer = vrai
+
+  # Cas d'essai synthétique : demande du dépositaire sans information du commissaire aux comptes.
+  définition demande_du_dépositaire_sans_information.date_d_application égal à |2007-06-01|
+  définition demande_du_dépositaire_sans_information.condamnation_definitive égal à faux
+  définition demande_du_dépositaire_sans_information.qualité_du_condamné égal à DirigeantDeLaSociétéDeGestion
+  définition demande_du_dépositaire_sans_information.fondement_de_la_condamnation égal à ArticleL231_3
+  définition demande_du_dépositaire_sans_information.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition demande_du_dépositaire_sans_information.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition demande_du_dépositaire_sans_information.demande_de_révocation_par_le_dépositaire égal à vrai
+  définition demande_du_dépositaire_sans_information.information_du_commissaire_aux_comptes égal à faux
+  définition demande_du_dépositaire_sans_information.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition demande_du_dépositaire_sans_information.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition demande_du_dépositaire_sans_information.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion demande_du_dépositaire_sans_information.information_du_commissaire_aux_comptes_requise = vrai
+  assertion demande_du_dépositaire_sans_information.information_du_commissaire_aux_comptes_manquante = vrai
+  assertion demande_du_dépositaire_sans_information.administrateur_provisoire_à_nommer = faux
+
+  # Cas d'essai synthétique : demande du dépositaire visant ses propres dirigeants : non prévue.
+  définition demande_du_dépositaire_contre_ses_dirigeants.date_d_application égal à |2007-06-01|
+  définition demande_du_dépositaire_contre_ses_dirigeants.condamnation_definitive égal à faux
+  définition demande_du_dépositaire_contre_ses_dirigeants.qualité_du_condamné égal à DirigeantDuDépositaire
+  définition demande_du_dépositaire_contre_ses_dirigeants.fondement_de_la_condamnation égal à ArticleL231_3
+  définition demande_du_dépositaire_contre_ses_dirigeants.action_en_responsabilité_de_l_214_28_engagée égal à faux
+  définition demande_du_dépositaire_contre_ses_dirigeants.demande_de_révocation_par_un_porteur_de_parts égal à faux
+  définition demande_du_dépositaire_contre_ses_dirigeants.demande_de_révocation_par_le_dépositaire égal à vrai
+  définition demande_du_dépositaire_contre_ses_dirigeants.information_du_commissaire_aux_comptes égal à vrai
+  définition demande_du_dépositaire_contre_ses_dirigeants.révocation_prononcée_à_la_demande_d_un_porteur égal à faux
+  définition demande_du_dépositaire_contre_ses_dirigeants.révocation_prononcée_à_la_demande_du_dépositaire égal à faux
+  définition demande_du_dépositaire_contre_ses_dirigeants.appréciation_désignation_de_nouveaux_dirigeants_impossible égal à faux
+  assertion demande_du_dépositaire_contre_ses_dirigeants.révocation_sur_demande_du_dépositaire_possible = faux
 ```

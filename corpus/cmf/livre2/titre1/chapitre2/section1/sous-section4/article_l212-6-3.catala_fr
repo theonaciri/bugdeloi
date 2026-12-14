@@ -1,8 +1,9 @@
 #### Article L212-6-3|LEGIARTI000006647392
 
 Afin d'assurer l'égalité des porteurs de certificats d'investissement ou de certificats de droit de vote et la transparence du marché, le règlement général de l'Autorité des marchés financiers détermine : 1° Les conditions applicables aux procédures d'offre publique et de demande de retrait portant sur des certificats d'investissement ou des certificats de droit de vote admis aux négociations sur un marché réglementé ou qui ont cessé d'être négociés sur un marché réglementé, lorsque le ou les actionnaires majoritaires de la société émettrice de ces certificats détiennent seul ou de concert au sens des dispositions de l'article L. 233-10 du code de commerce une fraction déterminée du capital et des droits de vote ; 2° Les conditions dans lesquelles, à l'issue d'une procédure d'offre publique ou de demande de retrait, les certificats d'investissement ou les certificats de droit de vote non présentés par leurs porteurs, dès lors qu'ils ne représentent pas plus de 5 % du capital ou des droits de vote, sont transférés aux actionnaires majoritaires à leur demande, et les détenteurs indemnisés.
-
 Interface `TransfertDesCertificatsNonPrésentés@v1`. Version applicable à compter du 2004-06-26, sans date de fin connue.
+
+L'appelant fournit les parts du capital et des droits de vote, en pourcentage de 0 à 100, que représentent les certificats non présentés, l'achèvement de la procédure d'offre publique ou de demande de retrait, la demande des actionnaires majoritaires et le respect des autres conditions du règlement général de l'AMF, reçu comme un fait. La sortie dit si le seuil de 5 % (inclus) est respecté et si les certificats sont transférés ; le sens du « ou » de « 5 % du capital ou des droits de vote » n'est pas tranché par le texte (candidat AMBIGUITE de la fiche) : l'entrée `appréciation_lecture_du_seuil` porte la lecture et, tant qu'elle vaut `ÀQualifier`, le seuil et le transfert restent à qualifier. L'indemnisation relève de l'article L. 212-6-4.
 
 ```catala
 déclaration énumération LectureDuSeuil:
@@ -34,49 +35,200 @@ déclaration champ d'application TransfertDesCertificatsNonPrésentés:
   entrée autres_conditions_du_règlement_général_de_l_amf_remplies contenu booléen
   résultat seuil_de_5_pour_cent contenu SortSeuil
   résultat transfert contenu SortTransfert
-```
+  interne capital_au_plus_au_seuil contenu booléen
+  interne droits_de_vote_au_plus_au_seuil contenu booléen
 
-```catala
 champ d'application TransfertDesCertificatsNonPrésentés:
-  # LEGIARTI000006647392, début de validité de la version.
+  # LEGIARTI000006647392, version applicable à compter du 2004-06-26.
   assertion date_d_application >= |2004-06-26|
 
-  # Article L212-6-3, 2° : « ne représentent pas plus de 5 % » (5 % inclus)
-  définition seuil_de_5_pour_cent égal à
-    si appréciation_lecture_du_seuil = LectureDuSeuil.ÀQualifier alors SortSeuil.ÀQualifier
-    sinon si appréciation_lecture_du_seuil = LectureDuSeuil.ChaqueFractionSéparément alors
-      # Article L212-6-3, 2° : « ne représentent pas plus de 5 % »
-      si pourcentage_du_capital_non_présenté <=. 5.00 ou pourcentage_des_droits_de_vote_non_présentés <=. 5.00
-      alors SortSeuil.Respecté
-      sinon SortSeuil.Dépassé
-    sinon
-      # Article L212-6-3, 2° : « ne représentent pas plus de 5 % »
-      si pourcentage_du_capital_non_présenté <=. 5.00 et pourcentage_des_droits_de_vote_non_présentés <=. 5.00
-      alors SortSeuil.Respecté
-      sinon SortSeuil.Dépassé
+  # Article L212-6-3, 2° : « ne représentent pas plus de 5 % du capital », 5 % inclus.
+  définition capital_au_plus_au_seuil égal à pourcentage_du_capital_non_présenté <= 5,0
+  # Article L212-6-3, 2° : « ou des droits de vote », 5 % inclus.
+  définition droits_de_vote_au_plus_au_seuil égal à pourcentage_des_droits_de_vote_non_présentés <= 5,0
 
-  # Article L212-6-3, 2° : transfert aux actionnaires majoritaires à leur demande
-  définition transfert égal à
-    si non procédure_d_offre_publique_ou_de_retrait_achevée alors SortTransfert.HorsChamp
-    sinon si seuil_de_5_pour_cent = SortSeuil.ÀQualifier alors SortTransfert.ÀQualifier
-    sinon si seuil_de_5_pour_cent = SortSeuil.Dépassé alors SortTransfert.SeuilDépassé
-    sinon si non actionnaires_majoritaires_demandent_le_transfert
-      ou non autres_conditions_du_règlement_général_de_l_amf_remplies
-    alors SortTransfert.ConditionsNonRemplies
-    sinon SortTransfert.Transféré
+  # TODO juridique : candidat AMBIGUITE de la fiche, sens du « ou » du 2° ; l'appréciation porte la lecture.
+  # Article L212-6-3, 2°, lecture séparée : l'une des deux fractions au plus égale au seuil suffit.
+  définition seuil_de_5_pour_cent sous condition
+    appréciation_lecture_du_seuil = ChaqueFractionSéparément
+    et (capital_au_plus_au_seuil ou droits_de_vote_au_plus_au_seuil)
+  conséquence égal à Respecté
+  # Article L212-6-3, 2°, lecture séparée : les deux fractions dépassent le seuil.
+  définition seuil_de_5_pour_cent sous condition
+    appréciation_lecture_du_seuil = ChaqueFractionSéparément
+    et non (capital_au_plus_au_seuil ou droits_de_vote_au_plus_au_seuil)
+  conséquence égal à Dépassé
+  # Article L212-6-3, 2°, lecture cumulée : les deux fractions au plus égales au seuil.
+  définition seuil_de_5_pour_cent sous condition
+    appréciation_lecture_du_seuil = LesDeuxFractionsCumulativement
+    et (capital_au_plus_au_seuil et droits_de_vote_au_plus_au_seuil)
+  conséquence égal à Respecté
+  # Article L212-6-3, 2°, lecture cumulée : l'une des fractions dépasse le seuil.
+  définition seuil_de_5_pour_cent sous condition
+    appréciation_lecture_du_seuil = LesDeuxFractionsCumulativement
+    et non (capital_au_plus_au_seuil et droits_de_vote_au_plus_au_seuil)
+  conséquence égal à Dépassé
+  # Article L212-6-3, 2° : sans lecture reçue, le seuil reste à qualifier.
+  définition seuil_de_5_pour_cent sous condition
+    appréciation_lecture_du_seuil = LectureDuSeuil.ÀQualifier
+  conséquence égal à SortSeuil.ÀQualifier
+
+  # Article L212-6-3, 2° : « à l'issue d'une procédure d'offre publique ou de demande de retrait » ;
+  # avant, le 2° ne s'applique pas.
+  définition transfert sous condition non procédure_d_offre_publique_ou_de_retrait_achevée
+  conséquence égal à HorsChamp
+  # Article L212-6-3, 2° : seuil à qualifier, transfert à qualifier.
+  définition transfert sous condition
+    procédure_d_offre_publique_ou_de_retrait_achevée et seuil_de_5_pour_cent = SortSeuil.ÀQualifier
+  conséquence égal à SortTransfert.ÀQualifier
+  # Article L212-6-3, 2° : « dès lors qu'ils ne représentent pas plus de 5 % » ; au-delà, pas de transfert.
+  définition transfert sous condition
+    procédure_d_offre_publique_ou_de_retrait_achevée et seuil_de_5_pour_cent = Dépassé
+  conséquence égal à SeuilDépassé
+  # Article L212-6-3, 2° : transfert « à leur demande », dans les conditions du règlement général de l'AMF.
+  définition transfert sous condition
+    procédure_d_offre_publique_ou_de_retrait_achevée et seuil_de_5_pour_cent = Respecté
+    et non (actionnaires_majoritaires_demandent_le_transfert
+            et autres_conditions_du_règlement_général_de_l_amf_remplies)
+  conséquence égal à ConditionsNonRemplies
+  # Article L212-6-3, 2° : les certificats « sont transférés aux actionnaires majoritaires ».
+  définition transfert sous condition
+    procédure_d_offre_publique_ou_de_retrait_achevée et seuil_de_5_pour_cent = Respecté
+    et actionnaires_majoritaires_demandent_le_transfert
+    et autres_conditions_du_règlement_général_de_l_amf_remplies
+  conséquence égal à Transféré
 ```
 
 ```catala
 #[test]
-champ d'application TestTransfertCertificatsNonPresentes:
-  définition résultat_test égal à TransfertDesCertificatsNonPrésentés {
-    -- date_d_application: |2010-01-01|
-    -- pourcentage_du_capital_non_présenté: 4.00
-    -- pourcentage_des_droits_de_vote_non_présentés: 5.00
-    -- appréciation_lecture_du_seuil: LectureDuSeuil.ChaqueFractionSéparément
-    -- procédure_d_offre_publique_ou_de_retrait_achevée: vrai
-    -- actionnaires_majoritaires_demandent_le_transfert: vrai
-    -- autres_conditions_du_règlement_général_de_l_amf_remplies: vrai
-  }
-  assertion résultat_test.transfert = SortTransfert.Transféré
+déclaration champ d'application TestTransfertDesCertificatsNonPrésentés:
+  lecture_séparée champ d'application TransfertDesCertificatsNonPrésentés
+  lecture_cumulée champ d'application TransfertDesCertificatsNonPrésentés
+  lecture_à_qualifier champ d'application TransfertDesCertificatsNonPrésentés
+  procédure_non_achevée champ d'application TransfertDesCertificatsNonPrésentés
+  sans_demande champ d'application TransfertDesCertificatsNonPrésentés
+  autres_conditions_non_remplies champ d'application TransfertDesCertificatsNonPrésentés
+  cumulée_égal_au_seuil champ d'application TransfertDesCertificatsNonPrésentés
+  cumulée_juste_en_dessous champ d'application TransfertDesCertificatsNonPrésentés
+  cumulée_juste_au_dessus champ d'application TransfertDesCertificatsNonPrésentés
+  séparée_égal_au_seuil champ d'application TransfertDesCertificatsNonPrésentés
+  séparée_juste_au_dessus champ d'application TransfertDesCertificatsNonPrésentés
+
+champ d'application TestTransfertDesCertificatsNonPrésentés:
+  # Cas d'essai synthétique tiré de la fiche : valeurs choisies pour le test, absentes du texte ;
+  # 4 % du capital, 6 % des droits de vote, lecture séparée : 4 <= 5, seuil respecté, transfert.
+  définition lecture_séparée.date_d_application égal à |2004-06-26|
+  définition lecture_séparée.pourcentage_du_capital_non_présenté égal à 4,0
+  définition lecture_séparée.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition lecture_séparée.appréciation_lecture_du_seuil égal à ChaqueFractionSéparément
+  définition lecture_séparée.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition lecture_séparée.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition lecture_séparée.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion lecture_séparée.seuil_de_5_pour_cent = Respecté
+  assertion lecture_séparée.transfert = Transféré
+
+  # Même cas, lecture cumulée : 6 > 5, seuil dépassé.
+  définition lecture_cumulée.date_d_application égal à |2004-06-26|
+  définition lecture_cumulée.pourcentage_du_capital_non_présenté égal à 4,0
+  définition lecture_cumulée.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition lecture_cumulée.appréciation_lecture_du_seuil égal à LesDeuxFractionsCumulativement
+  définition lecture_cumulée.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition lecture_cumulée.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition lecture_cumulée.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion lecture_cumulée.seuil_de_5_pour_cent = Dépassé
+  assertion lecture_cumulée.transfert = SeuilDépassé
+
+  # Même cas, sans lecture reçue : seuil et transfert à qualifier.
+  définition lecture_à_qualifier.date_d_application égal à |2004-06-26|
+  définition lecture_à_qualifier.pourcentage_du_capital_non_présenté égal à 4,0
+  définition lecture_à_qualifier.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition lecture_à_qualifier.appréciation_lecture_du_seuil égal à LectureDuSeuil.ÀQualifier
+  définition lecture_à_qualifier.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition lecture_à_qualifier.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition lecture_à_qualifier.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion lecture_à_qualifier.seuil_de_5_pour_cent = SortSeuil.ÀQualifier
+  assertion lecture_à_qualifier.transfert = SortTransfert.ÀQualifier
+
+  # Cas d'essai synthétique : procédure non achevée ; hors champ, le seuil reste calculé.
+  définition procédure_non_achevée.date_d_application égal à |2004-06-26|
+  définition procédure_non_achevée.pourcentage_du_capital_non_présenté égal à 4,0
+  définition procédure_non_achevée.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition procédure_non_achevée.appréciation_lecture_du_seuil égal à ChaqueFractionSéparément
+  définition procédure_non_achevée.procédure_d_offre_publique_ou_de_retrait_achevée égal à faux
+  définition procédure_non_achevée.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition procédure_non_achevée.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion procédure_non_achevée.seuil_de_5_pour_cent = Respecté
+  assertion procédure_non_achevée.transfert = HorsChamp
+
+  # Cas d'essai synthétique : pas de demande des actionnaires majoritaires.
+  définition sans_demande.date_d_application égal à |2004-06-26|
+  définition sans_demande.pourcentage_du_capital_non_présenté égal à 4,0
+  définition sans_demande.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition sans_demande.appréciation_lecture_du_seuil égal à ChaqueFractionSéparément
+  définition sans_demande.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition sans_demande.actionnaires_majoritaires_demandent_le_transfert égal à faux
+  définition sans_demande.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion sans_demande.transfert = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : conditions du règlement général de l'AMF non réunies.
+  définition autres_conditions_non_remplies.date_d_application égal à |2004-06-26|
+  définition autres_conditions_non_remplies.pourcentage_du_capital_non_présenté égal à 4,0
+  définition autres_conditions_non_remplies.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition autres_conditions_non_remplies.appréciation_lecture_du_seuil égal à ChaqueFractionSéparément
+  définition autres_conditions_non_remplies.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition autres_conditions_non_remplies.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition autres_conditions_non_remplies.autres_conditions_du_règlement_général_de_l_amf_remplies égal à faux
+  assertion autres_conditions_non_remplies.transfert = ConditionsNonRemplies
+
+  # Cas d'essai synthétique : 5 % et 5 %, lecture cumulée ; 5 % inclus, seuil respecté.
+  définition cumulée_égal_au_seuil.date_d_application égal à |2004-06-26|
+  définition cumulée_égal_au_seuil.pourcentage_du_capital_non_présenté égal à 5,0
+  définition cumulée_égal_au_seuil.pourcentage_des_droits_de_vote_non_présentés égal à 5,0
+  définition cumulée_égal_au_seuil.appréciation_lecture_du_seuil égal à LesDeuxFractionsCumulativement
+  définition cumulée_égal_au_seuil.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition cumulée_égal_au_seuil.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition cumulée_égal_au_seuil.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion cumulée_égal_au_seuil.seuil_de_5_pour_cent = Respecté
+  assertion cumulée_égal_au_seuil.transfert = Transféré
+
+  # Cas d'essai synthétique : 4,99 % et 4,99 %, lecture cumulée ; seuil respecté.
+  définition cumulée_juste_en_dessous.date_d_application égal à |2004-06-26|
+  définition cumulée_juste_en_dessous.pourcentage_du_capital_non_présenté égal à 4,99
+  définition cumulée_juste_en_dessous.pourcentage_des_droits_de_vote_non_présentés égal à 4,99
+  définition cumulée_juste_en_dessous.appréciation_lecture_du_seuil égal à LesDeuxFractionsCumulativement
+  définition cumulée_juste_en_dessous.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition cumulée_juste_en_dessous.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition cumulée_juste_en_dessous.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion cumulée_juste_en_dessous.seuil_de_5_pour_cent = Respecté
+
+  # Cas d'essai synthétique : 5,01 % du capital et 4 % des droits de vote, lecture cumulée ; dépassé.
+  définition cumulée_juste_au_dessus.date_d_application égal à |2004-06-26|
+  définition cumulée_juste_au_dessus.pourcentage_du_capital_non_présenté égal à 5,01
+  définition cumulée_juste_au_dessus.pourcentage_des_droits_de_vote_non_présentés égal à 4,0
+  définition cumulée_juste_au_dessus.appréciation_lecture_du_seuil égal à LesDeuxFractionsCumulativement
+  définition cumulée_juste_au_dessus.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition cumulée_juste_au_dessus.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition cumulée_juste_au_dessus.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion cumulée_juste_au_dessus.seuil_de_5_pour_cent = Dépassé
+
+  # Cas d'essai synthétique : 5 % du capital et 6 % des droits de vote, lecture séparée ; respecté.
+  définition séparée_égal_au_seuil.date_d_application égal à |2004-06-26|
+  définition séparée_égal_au_seuil.pourcentage_du_capital_non_présenté égal à 5,0
+  définition séparée_égal_au_seuil.pourcentage_des_droits_de_vote_non_présentés égal à 6,0
+  définition séparée_égal_au_seuil.appréciation_lecture_du_seuil égal à ChaqueFractionSéparément
+  définition séparée_égal_au_seuil.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition séparée_égal_au_seuil.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition séparée_égal_au_seuil.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion séparée_égal_au_seuil.seuil_de_5_pour_cent = Respecté
+
+  # Cas d'essai synthétique : 5,01 % et 5,01 %, lecture séparée ; les deux dépassent, seuil dépassé.
+  définition séparée_juste_au_dessus.date_d_application égal à |2004-06-26|
+  définition séparée_juste_au_dessus.pourcentage_du_capital_non_présenté égal à 5,01
+  définition séparée_juste_au_dessus.pourcentage_des_droits_de_vote_non_présentés égal à 5,01
+  définition séparée_juste_au_dessus.appréciation_lecture_du_seuil égal à ChaqueFractionSéparément
+  définition séparée_juste_au_dessus.procédure_d_offre_publique_ou_de_retrait_achevée égal à vrai
+  définition séparée_juste_au_dessus.actionnaires_majoritaires_demandent_le_transfert égal à vrai
+  définition séparée_juste_au_dessus.autres_conditions_du_règlement_général_de_l_amf_remplies égal à vrai
+  assertion séparée_juste_au_dessus.seuil_de_5_pour_cent = Dépassé
+  assertion séparée_juste_au_dessus.transfert = SeuilDépassé
 ```

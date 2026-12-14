@@ -1,8 +1,9 @@
 #### Article L213-10|LEGIARTI000006647880
 
 Préalablement à l'émission d'obligations, l'association doit : 1. Etre immatriculée au registre du commerce et des sociétés dans des conditions et selon des modalités fixées par décret ; 2. Prévoir dans ses statuts les conditions dans lesquelles seront désignées les personnes chargées de la diriger, de la représenter et de l'engager vis-à-vis des tiers, ainsi que la constitution d'un organe collégial chargé de contrôler les actes de ces personnes. Si les statuts prévoient la nomination d'un conseil d'administration, l'association n'est pas tenue de constituer l'organe collégial mentionné ci-dessus. L'organe collégial ou le conseil d'administration sont composés de trois personnes au moins élues parmi les membres.
-
 Interface `ObligationsAssociationL213_10@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant fournit l'immatriculation, les mentions des statuts et la liste exhaustive des organes de contrôle effectivement constitués (rôle, effectif, élection de toutes leurs personnes parmi les membres), qui doit concorder avec les statuts. Les sorties disent quel organe porte le contrôle, si les statuts sont conformes, si la composition minimale de trois personnes élues parmi les membres est respectée et si les préalables à l'émission sont réunis. Les deux candidats AMBIGUITE de la fiche sont portés par des appréciations obligatoires : `appréciation_tous_les_organes_existants_sont_soumis_au_seuil` (conseil et organe collégial coexistants) et `appréciation_absence_de_tout_organe_fait_échouer_la_composition` (aucun organe constitué). Le décret d'immatriculation n'est pas traduit.
 
 ```catala
 déclaration énumération ObligationsAssociationL213_10Rôle:
@@ -36,83 +37,363 @@ déclaration champ d'application ObligationsAssociationL213_10:
   résultat statuts_conformes contenu booléen
   résultat composition_minimale_respectée contenu booléen
   résultat préalables_à_l_émission_réunis contenu booléen
+  interne organe_collégial_constitué contenu booléen
+  interne désignations_prévues contenu booléen
+  interne aucun_organe_constitué contenu booléen
+
+déclaration organe_composé_de_trois_membres_au_moins contenu booléen
+  dépend de organe contenu ObligationsAssociationL213_10Organe
+  égal à
+    # Article L213-10, dernière phrase : « composés de trois personnes au moins élues parmi les membres ».
+    organe.effectif >= 3 et organe.toutes_les_personnes_sont_élues_parmi_les_membres
+
+champ d'application ObligationsAssociationL213_10:
+  # LEGIARTI000006647880, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Cohérence des entrées (interface) : un conseil d'administration constitué est prévu par les statuts.
+  assertion (non conseil_d_administration_constitué) ou statuts_prévoient_conseil_d_administration
+  # Cohérence des entrées (interface) : au plus un organe par rôle.
+  assertion nombre de (liste de o parmi organes_de_contrôle_existants tel que
+    o.rôle = ObligationsAssociationL213_10Rôle.ConseilAdministration) <= 1
+  # Cohérence des entrées (interface) : au plus un organe par rôle.
+  assertion nombre de (liste de o parmi organes_de_contrôle_existants tel que
+    o.rôle = ObligationsAssociationL213_10Rôle.OrganeCollégial) <= 1
+
+  # Article L213-10, 2. : un conseil d'administration n'est constitué que s'il figure dans la liste.
+  définition conseil_d_administration_constitué égal à
+    existe o parmi organes_de_contrôle_existants tel que
+      o.rôle = ObligationsAssociationL213_10Rôle.ConseilAdministration
+  # Article L213-10, 2. : organe collégial effectivement constitué.
+  définition organe_collégial_constitué égal à
+    existe o parmi organes_de_contrôle_existants tel que
+      o.rôle = ObligationsAssociationL213_10Rôle.OrganeCollégial
+  # Article L213-10 (interface) : liste vide des organes constitués.
+  définition aucun_organe_constitué égal à nombre de organes_de_contrôle_existants = 0
+
+  # Article L213-10, 2., première phrase : constitution d'un organe collégial de contrôle.
+  étiquette collégial_requis
+  définition organe_collégial_requis égal à vrai
+  # Article L213-10, 2., deuxième phrase : « Si les statuts prévoient la nomination d'un conseil
+  # d'administration, l'association n'est pas tenue de constituer l'organe collégial ».
+  exception collégial_requis
+  définition organe_collégial_requis sous condition statuts_prévoient_conseil_d_administration
+  conséquence égal à faux
+
+  # Article L213-10, 2. (fiche) : le conseil constitué porte le contrôle.
+  définition organe_de_contrôle_exigé sous condition conseil_d_administration_constitué
+  conséquence égal à ObligationsAssociationL213_10OrganeDeContrôle.ConseilAdministration
+  # Article L213-10, 2. (fiche) : l'organe collégial requis, ou seul constitué, porte le contrôle.
+  définition organe_de_contrôle_exigé sous condition
+    non conseil_d_administration_constitué
+    et (organe_collégial_requis ou organe_collégial_constitué)
+  conséquence égal à ObligationsAssociationL213_10OrganeDeContrôle.OrganeCollégial
+  # Article L213-10, 2. (fiche) : aucun organe à désigner ; constat sans effet propre sur la composition.
+  définition organe_de_contrôle_exigé sous condition
+    non conseil_d_administration_constitué
+    et non organe_collégial_requis et non organe_collégial_constitué
+  conséquence égal à ObligationsAssociationL213_10OrganeDeContrôle.NonConforme
+
+  # Article L213-10, 2., première phrase : désignation des personnes chargées de diriger, de représenter
+  # et d'engager l'association vis-à-vis des tiers.
+  définition désignations_prévues égal à
+    statuts_prévoient_désignation_pour_diriger
+    et statuts_prévoient_désignation_pour_représenter
+    et statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers
+  # Article L213-10, 2., première phrase : les statuts prévoient aussi la constitution de l'organe collégial.
+  définition statuts_conformes sous condition organe_collégial_requis
+  conséquence égal à désignations_prévues et statuts_prévoient_organe_collégial_de_contrôle
+  # Article L213-10, 2., deuxième phrase : dispense d'organe collégial.
+  définition statuts_conformes sous condition non organe_collégial_requis
+  conséquence égal à désignations_prévues
+
+  # TODO juridique : second candidat AMBIGUITE de la fiche, aucun organe constitué ; l'appréciation porte
+  # la lecture. La fiche y range aussi le cas où l'organe collégial est requis mais non constitué.
+  définition composition_minimale_respectée sous condition aucun_organe_constitué
+  conséquence égal à non appréciation_absence_de_tout_organe_fait_échouer_la_composition
+  # TODO juridique : premier candidat AMBIGUITE de la fiche, lecture B : tout organe existant est soumis
+  # au seuil de l'article L213-10, dernière phrase.
+  définition composition_minimale_respectée sous condition
+    non aucun_organe_constitué
+    et appréciation_tous_les_organes_existants_sont_soumis_au_seuil
+  conséquence égal à
+    pour tout o parmi organes_de_contrôle_existants on a organe_composé_de_trois_membres_au_moins de o
+  # Article L213-10, dernière phrase, lecture A du premier candidat AMBIGUITE : seul l'organe de
+  # contrôle exigé est soumis au seuil.
+  définition composition_minimale_respectée sous condition
+    non aucun_organe_constitué
+    et non appréciation_tous_les_organes_existants_sont_soumis_au_seuil
+  conséquence égal à
+    pour tout o parmi organes_de_contrôle_existants on a
+      (non ((o.rôle = ObligationsAssociationL213_10Rôle.ConseilAdministration
+             et organe_de_contrôle_exigé
+               = ObligationsAssociationL213_10OrganeDeContrôle.ConseilAdministration)
+            ou (o.rôle = ObligationsAssociationL213_10Rôle.OrganeCollégial
+                et organe_de_contrôle_exigé
+                  = ObligationsAssociationL213_10OrganeDeContrôle.OrganeCollégial)))
+      ou organe_composé_de_trois_membres_au_moins de o
+
+  # Article L213-10, chapeau : « Préalablement à l'émission d'obligations, l'association doit » remplir
+  # les conditions 1. et 2.
+  définition préalables_à_l_émission_réunis égal à
+    immatriculée_au_registre_du_commerce_et_des_sociétés
+    et statuts_conformes
+    et composition_minimale_respectée
 ```
 
 ```catala
-# Article L213-10
-soit seuil_effectif_minimal contenu entier égal à 3
-
-champ d'application ObligationsAssociationL213_10 :
-  # LEGIARTI000006647880, début de validité de la version.
-  assertion date_d_application >= |2001-01-01|
-
-  # Article L213-10 : un organe de rôle ConseilAdministration implique la prévision statutaire correspondante
-  assertion
-    pour tout o dans organes_de_contrôle_existants,
-      o.rôle = ConseilAdministration ⇒ statuts_prévoient_conseil_d_administration
-
-  # Article L213-10 : au plus un organe par rôle (approximation, à vérifier à la compilation)
-  assertion
-    pour tout o1 dans organes_de_contrôle_existants,
-      pour tout o2 dans organes_de_contrôle_existants,
-        o1.rôle = o2.rôle ⇒ o1.effectif = o2.effectif
-
-  définition conseil_d_administration_constitué égal à
-    il existe o dans organes_de_contrôle_existants tel que o.rôle = ConseilAdministration
-
-  définition organe_collégial_requis égal à
-    non statuts_prévoient_conseil_d_administration
-
-  définition organe_de_contrôle_exigé égal à
-    si statuts_prévoient_conseil_d_administration alors ConseilAdministration
-    sinon si statuts_prévoient_organe_collégial_de_contrôle alors OrganeCollégial
-    sinon NonConforme
-
-  définition statuts_conformes égal à
-    statuts_prévoient_désignation_pour_diriger
-    ∧ statuts_prévoient_désignation_pour_représenter
-    ∧ statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers
-    ∧ (si organe_collégial_requis alors statuts_prévoient_organe_collégial_de_contrôle sinon vrai)
-
-  définition composition_minimale_respectée égal à
-    si (il existe o dans organes_de_contrôle_existants tel que o.rôle = OrganeCollégial)
-       ∧ conseil_d_administration_constitué
-    alors appréciation_tous_les_organes_existants_sont_soumis_au_seuil
-    sinon si non (il existe o dans organes_de_contrôle_existants tel que vrai)
-    alors non appréciation_absence_de_tout_organe_fait_échouer_la_composition
-    sinon pour tout o dans organes_de_contrôle_existants,
-      (o.effectif >= seuil_effectif_minimal
-       ∧ o.toutes_les_personnes_sont_élues_parmi_les_membres)
-
-  définition préalables_à_l_émission_réunis égal à
-    immatriculée_au_registre_du_commerce_et_des_sociétés
-    ∧ statuts_conformes
-    ∧ composition_minimale_respectée
-
 #[test]
-champ d'application TestConseilConforme:
-  soit r égal à ObligationsAssociationL213_10 avec {
-    date_d_application: |2026-12-13|,
-    immatriculée_au_registre_du_commerce_et_des_sociétés: vrai,
-    statuts_prévoient_désignation_pour_diriger: vrai,
-    statuts_prévoient_désignation_pour_représenter: vrai,
-    statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers: vrai,
-    statuts_prévoient_organe_collégial_de_contrôle: faux,
-    statuts_prévoient_conseil_d_administration: vrai,
-    organes_de_contrôle_existants: [
-      { rôle: ConseilAdministration, effectif: 3,
-        toutes_les_personnes_sont_élues_parmi_les_membres: vrai }
-    ],
-    appréciation_tous_les_organes_existants_sont_soumis_au_seuil: vrai,
-    appréciation_absence_de_tout_organe_fait_échouer_la_composition: vrai
-  }
-  assertion r.conseil_d_administration_constitué
-  assertion r.organe_collégial_requis = faux
-  assertion r.préalables_à_l_émission_réunis
+déclaration champ d'application TestObligationsAssociationL213_10:
+  conseil_conforme champ d'application ObligationsAssociationL213_10
+  collégial_conforme champ d'application ObligationsAssociationL213_10
+  collégial_requis_non_prévu champ d'application ObligationsAssociationL213_10
+  non_immatriculée champ d'application ObligationsAssociationL213_10
+  sans_désignation_pour_diriger champ d'application ObligationsAssociationL213_10
+  sans_désignation_pour_représenter champ d'application ObligationsAssociationL213_10
+  sans_désignation_pour_engager champ d'application ObligationsAssociationL213_10
+  conseil_de_deux champ d'application ObligationsAssociationL213_10
+  conseil_de_quatre champ d'application ObligationsAssociationL213_10
+  conseil_avec_non_membre champ d'application ObligationsAssociationL213_10
+  deux_organes_lecture_a champ d'application ObligationsAssociationL213_10
+  deux_organes_lecture_b champ d'application ObligationsAssociationL213_10
+  aucun_organe_lecture_a champ d'application ObligationsAssociationL213_10
+  aucun_organe_lecture_b champ d'application ObligationsAssociationL213_10
+  collégial_seul_malgré_conseil_prévu champ d'application ObligationsAssociationL213_10
+
+champ d'application TestObligationsAssociationL213_10:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conseil d'administration
+  # prévu et constitué de 3 membres élus : préalables réunis, organe collégial non requis.
+  définition conseil_conforme.date_d_application égal à |2001-01-01|
+  définition conseil_conforme.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition conseil_conforme.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition conseil_conforme.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition conseil_conforme.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition conseil_conforme.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition conseil_conforme.statuts_prévoient_conseil_d_administration égal à vrai
+  définition conseil_conforme.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition conseil_conforme.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition conseil_conforme.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion conseil_conforme.organe_collégial_requis = faux
+  assertion conseil_conforme.conseil_d_administration_constitué = vrai
+  assertion conseil_conforme.organe_de_contrôle_exigé = ObligationsAssociationL213_10OrganeDeContrôle.ConseilAdministration
+  assertion conseil_conforme.statuts_conformes = vrai
+  assertion conseil_conforme.composition_minimale_respectée = vrai
+  assertion conseil_conforme.préalables_à_l_émission_réunis = vrai
+
+  # Cas d'essai synthétique : sans conseil prévu, organe collégial prévu et constitué de 3 membres élus.
+  définition collégial_conforme.date_d_application égal à |2001-01-01|
+  définition collégial_conforme.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition collégial_conforme.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition collégial_conforme.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition collégial_conforme.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition collégial_conforme.statuts_prévoient_organe_collégial_de_contrôle égal à vrai
+  définition collégial_conforme.statuts_prévoient_conseil_d_administration égal à faux
+  définition collégial_conforme.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.OrganeCollégial -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition collégial_conforme.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition collégial_conforme.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion collégial_conforme.organe_collégial_requis = vrai
+  assertion collégial_conforme.conseil_d_administration_constitué = faux
+  assertion collégial_conforme.organe_de_contrôle_exigé = ObligationsAssociationL213_10OrganeDeContrôle.OrganeCollégial
+  assertion collégial_conforme.statuts_conformes = vrai
+  assertion collégial_conforme.préalables_à_l_émission_réunis = vrai
+
+  # Cas d'essai synthétique : sans conseil prévu, organe collégial non prévu par les statuts.
+  définition collégial_requis_non_prévu.date_d_application égal à |2001-01-01|
+  définition collégial_requis_non_prévu.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition collégial_requis_non_prévu.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition collégial_requis_non_prévu.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition collégial_requis_non_prévu.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition collégial_requis_non_prévu.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition collégial_requis_non_prévu.statuts_prévoient_conseil_d_administration égal à faux
+  définition collégial_requis_non_prévu.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.OrganeCollégial -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition collégial_requis_non_prévu.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition collégial_requis_non_prévu.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion collégial_requis_non_prévu.organe_collégial_requis = vrai
+  assertion collégial_requis_non_prévu.statuts_conformes = faux
+  assertion collégial_requis_non_prévu.préalables_à_l_émission_réunis = faux
+
+  # Cas d'essai synthétique : association non immatriculée : préalables non réunis.
+  définition non_immatriculée.date_d_application égal à |2001-01-01|
+  définition non_immatriculée.immatriculée_au_registre_du_commerce_et_des_sociétés égal à faux
+  définition non_immatriculée.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition non_immatriculée.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition non_immatriculée.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition non_immatriculée.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition non_immatriculée.statuts_prévoient_conseil_d_administration égal à vrai
+  définition non_immatriculée.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition non_immatriculée.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition non_immatriculée.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion non_immatriculée.statuts_conformes = vrai
+  assertion non_immatriculée.préalables_à_l_émission_réunis = faux
+
+  # Cas d'essai synthétique : statuts muets sur la désignation des dirigeants.
+  définition sans_désignation_pour_diriger.date_d_application égal à |2001-01-01|
+  définition sans_désignation_pour_diriger.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition sans_désignation_pour_diriger.statuts_prévoient_désignation_pour_diriger égal à faux
+  définition sans_désignation_pour_diriger.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition sans_désignation_pour_diriger.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition sans_désignation_pour_diriger.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition sans_désignation_pour_diriger.statuts_prévoient_conseil_d_administration égal à vrai
+  définition sans_désignation_pour_diriger.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition sans_désignation_pour_diriger.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition sans_désignation_pour_diriger.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion sans_désignation_pour_diriger.statuts_conformes = faux
+  assertion sans_désignation_pour_diriger.préalables_à_l_émission_réunis = faux
+
+  # Cas d'essai synthétique : statuts muets sur la représentation.
+  définition sans_désignation_pour_représenter.date_d_application égal à |2001-01-01|
+  définition sans_désignation_pour_représenter.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition sans_désignation_pour_représenter.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition sans_désignation_pour_représenter.statuts_prévoient_désignation_pour_représenter égal à faux
+  définition sans_désignation_pour_représenter.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition sans_désignation_pour_représenter.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition sans_désignation_pour_représenter.statuts_prévoient_conseil_d_administration égal à vrai
+  définition sans_désignation_pour_représenter.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition sans_désignation_pour_représenter.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition sans_désignation_pour_représenter.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion sans_désignation_pour_représenter.statuts_conformes = faux
+
+  # Cas d'essai synthétique : statuts muets sur l'engagement vis-à-vis des tiers.
+  définition sans_désignation_pour_engager.date_d_application égal à |2001-01-01|
+  définition sans_désignation_pour_engager.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition sans_désignation_pour_engager.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition sans_désignation_pour_engager.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition sans_désignation_pour_engager.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à faux
+  définition sans_désignation_pour_engager.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition sans_désignation_pour_engager.statuts_prévoient_conseil_d_administration égal à vrai
+  définition sans_désignation_pour_engager.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition sans_désignation_pour_engager.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition sans_désignation_pour_engager.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion sans_désignation_pour_engager.statuts_conformes = faux
+
+  # Cas d'essai synthétique : conseil de 2 personnes, juste sous le seuil de 3 : composition non respectée.
+  définition conseil_de_deux.date_d_application égal à |2001-01-01|
+  définition conseil_de_deux.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition conseil_de_deux.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition conseil_de_deux.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition conseil_de_deux.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition conseil_de_deux.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition conseil_de_deux.statuts_prévoient_conseil_d_administration égal à vrai
+  définition conseil_de_deux.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 2 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition conseil_de_deux.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition conseil_de_deux.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion conseil_de_deux.composition_minimale_respectée = faux
+  assertion conseil_de_deux.préalables_à_l_émission_réunis = faux
+
+  # Cas d'essai synthétique : conseil de 4 personnes, au-dessus du seuil : composition respectée.
+  définition conseil_de_quatre.date_d_application égal à |2001-01-01|
+  définition conseil_de_quatre.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition conseil_de_quatre.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition conseil_de_quatre.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition conseil_de_quatre.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition conseil_de_quatre.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition conseil_de_quatre.statuts_prévoient_conseil_d_administration égal à vrai
+  définition conseil_de_quatre.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 4 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition conseil_de_quatre.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition conseil_de_quatre.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion conseil_de_quatre.composition_minimale_respectée = vrai
+
+  # Cas d'essai synthétique : conseil de 5 personnes dont une non membre : composition non respectée.
+  définition conseil_avec_non_membre.date_d_application égal à |2001-01-01|
+  définition conseil_avec_non_membre.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition conseil_avec_non_membre.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition conseil_avec_non_membre.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition conseil_avec_non_membre.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition conseil_avec_non_membre.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition conseil_avec_non_membre.statuts_prévoient_conseil_d_administration égal à vrai
+  définition conseil_avec_non_membre.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 5 -- toutes_les_personnes_sont_élues_parmi_les_membres: faux }]
+  définition conseil_avec_non_membre.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition conseil_avec_non_membre.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion conseil_avec_non_membre.composition_minimale_respectée = faux
+
+  # Cas d'essai synthétique tiré du premier candidat AMBIGUITE : conseil de 3, organe collégial de 2,
+  # lecture A : seul le conseil est contrôlé, composition respectée.
+  définition deux_organes_lecture_a.date_d_application égal à |2001-01-01|
+  définition deux_organes_lecture_a.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition deux_organes_lecture_a.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition deux_organes_lecture_a.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition deux_organes_lecture_a.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition deux_organes_lecture_a.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition deux_organes_lecture_a.statuts_prévoient_conseil_d_administration égal à vrai
+  définition deux_organes_lecture_a.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai };
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.OrganeCollégial -- effectif: 2 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition deux_organes_lecture_a.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition deux_organes_lecture_a.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion deux_organes_lecture_a.organe_de_contrôle_exigé = ObligationsAssociationL213_10OrganeDeContrôle.ConseilAdministration
+  assertion deux_organes_lecture_a.composition_minimale_respectée = vrai
+
+  # Même cas, lecture B : tout organe existant est contrôlé, 2 < 3, composition non respectée.
+  définition deux_organes_lecture_b.date_d_application égal à |2001-01-01|
+  définition deux_organes_lecture_b.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition deux_organes_lecture_b.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition deux_organes_lecture_b.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition deux_organes_lecture_b.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition deux_organes_lecture_b.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition deux_organes_lecture_b.statuts_prévoient_conseil_d_administration égal à vrai
+  définition deux_organes_lecture_b.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.ConseilAdministration -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai };
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.OrganeCollégial -- effectif: 2 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition deux_organes_lecture_b.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à vrai
+  définition deux_organes_lecture_b.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion deux_organes_lecture_b.composition_minimale_respectée = faux
+
+  # Cas d'essai synthétique tiré du second candidat AMBIGUITE : conseil prévu, aucun organe constitué,
+  # lecture A : composition respectée, préalables réunis.
+  définition aucun_organe_lecture_a.date_d_application égal à |2001-01-01|
+  définition aucun_organe_lecture_a.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition aucun_organe_lecture_a.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition aucun_organe_lecture_a.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition aucun_organe_lecture_a.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition aucun_organe_lecture_a.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition aucun_organe_lecture_a.statuts_prévoient_conseil_d_administration égal à vrai
+  définition aucun_organe_lecture_a.organes_de_contrôle_existants égal à []
+  définition aucun_organe_lecture_a.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition aucun_organe_lecture_a.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à faux
+  assertion aucun_organe_lecture_a.conseil_d_administration_constitué = faux
+  assertion aucun_organe_lecture_a.organe_de_contrôle_exigé = ObligationsAssociationL213_10OrganeDeContrôle.NonConforme
+  assertion aucun_organe_lecture_a.composition_minimale_respectée = vrai
+  assertion aucun_organe_lecture_a.préalables_à_l_émission_réunis = vrai
+
+  # Même cas, lecture B : l'absence d'organe fait échouer la composition et les préalables.
+  définition aucun_organe_lecture_b.date_d_application égal à |2001-01-01|
+  définition aucun_organe_lecture_b.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition aucun_organe_lecture_b.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition aucun_organe_lecture_b.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition aucun_organe_lecture_b.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition aucun_organe_lecture_b.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition aucun_organe_lecture_b.statuts_prévoient_conseil_d_administration égal à vrai
+  définition aucun_organe_lecture_b.organes_de_contrôle_existants égal à []
+  définition aucun_organe_lecture_b.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition aucun_organe_lecture_b.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion aucun_organe_lecture_b.organe_de_contrôle_exigé = ObligationsAssociationL213_10OrganeDeContrôle.NonConforme
+  assertion aucun_organe_lecture_b.composition_minimale_respectée = faux
+  assertion aucun_organe_lecture_b.préalables_à_l_émission_réunis = faux
+
+  # Cas d'essai synthétique : conseil prévu non constitué, organe collégial de 3 constitué : il porte le
+  # contrôle.
+  définition collégial_seul_malgré_conseil_prévu.date_d_application égal à |2001-01-01|
+  définition collégial_seul_malgré_conseil_prévu.immatriculée_au_registre_du_commerce_et_des_sociétés égal à vrai
+  définition collégial_seul_malgré_conseil_prévu.statuts_prévoient_désignation_pour_diriger égal à vrai
+  définition collégial_seul_malgré_conseil_prévu.statuts_prévoient_désignation_pour_représenter égal à vrai
+  définition collégial_seul_malgré_conseil_prévu.statuts_prévoient_désignation_pour_engager_vis_à_vis_des_tiers égal à vrai
+  définition collégial_seul_malgré_conseil_prévu.statuts_prévoient_organe_collégial_de_contrôle égal à faux
+  définition collégial_seul_malgré_conseil_prévu.statuts_prévoient_conseil_d_administration égal à vrai
+  définition collégial_seul_malgré_conseil_prévu.organes_de_contrôle_existants égal à [
+    ObligationsAssociationL213_10Organe { -- rôle: ObligationsAssociationL213_10Rôle.OrganeCollégial -- effectif: 3 -- toutes_les_personnes_sont_élues_parmi_les_membres: vrai }]
+  définition collégial_seul_malgré_conseil_prévu.appréciation_tous_les_organes_existants_sont_soumis_au_seuil égal à faux
+  définition collégial_seul_malgré_conseil_prévu.appréciation_absence_de_tout_organe_fait_échouer_la_composition égal à vrai
+  assertion collégial_seul_malgré_conseil_prévu.organe_collégial_requis = faux
+  assertion collégial_seul_malgré_conseil_prévu.organe_de_contrôle_exigé = ObligationsAssociationL213_10OrganeDeContrôle.OrganeCollégial
+  assertion collégial_seul_malgré_conseil_prévu.composition_minimale_respectée = vrai
 ```
-
-Points à vérifier avant livraison au guichet :
-
-- La fiche N1 est tronquée (« s'il es… ») et les deux candidats AMBIGUITE ne sont pas fournis. J'ai donc retenu l'interprétation suivante : la première appréciation ne sert que lorsque les deux organes coexistent, la seconde ne sert que lorsque la liste est vide, et sinon le seuil (effectif ≥ 3 et élection parmi les membres) est calculé à partir des données.
-- L'assertion « au plus un organe par rôle » est une approximation : elle ne détecte pas deux organes identiques du même rôle. Une vérification exacte demande un compteur.
-- Je n'ai pas pu compiler : la syntaxe (en particulier `soit`, les appels de champ d'application dans le test, `il existe` et les `assertion` de liste) est à valider avec le compilateur Catala 1.3.2.

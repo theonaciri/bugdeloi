@@ -1,8 +1,9 @@
 #### Article L148-3|LEGIARTI000006646549
 
 Les dispositions de l'article précédent s'appliquent aux économats annexés aux établissements industriels dépendant de sociétés dont le capital appartient en majorité aux salariés en activité ou en retraite et dont les assemblées générales sont statutairement composées en majorité des mêmes personnes.
-
 Interface `ExtensionÉconomatsSociétésSalariés@v1`. Version applicable à compter du 1973-11-23, sans date de fin connue.
+
+L'appelant indique si l'économat est annexé à un établissement industriel dépendant de la société et fournit, en fraction de 0 à 1, la part du capital détenue par les salariés en activité ou en retraite et la part que les statuts leur attribuent dans les assemblées générales. Les sorties disent si chaque majorité est atteinte (strictement plus de la moitié, selon la fiche) et si les dispositions de l'article L. 148-2 du code du travail s'étendent à cet économat ; leur application matérielle reste à l'article L. 148-2.
 
 ```catala
 déclaration champ d'application ExtensionÉconomatsSociétésSalariés:
@@ -13,21 +14,22 @@ déclaration champ d'application ExtensionÉconomatsSociétésSalariés:
   résultat capital_majoritairement_detenu_par_les_salaries contenu booléen
   résultat assemblees_generales_majoritairement_composees_des_memes_personnes contenu booléen
   résultat exception_de_l_article_precedent_etendue contenu booléen
-```
 
-```catala
 champ d'application ExtensionÉconomatsSociétésSalariés:
-  # LEGIARTI000006646549, début de validité de la version.
+  # LEGIARTI000006646549, version applicable à compter du 1973-11-23.
   assertion date_d_application >= |1973-11-23|
 
-  # Article L148-3 : « en majorité » = strictement plus de la moitié
+  # Article L148-3 : capital appartenant « en majorité » aux salariés, plus de la moitié (fiche).
   définition capital_majoritairement_detenu_par_les_salaries égal à
-    part_du_capital_detenue_par_les_salaries_actifs_ou_retraites >. 0.5
+    part_du_capital_detenue_par_les_salaries_actifs_ou_retraites > 0,5
 
-  # Article L148-3 : « en majorité » = strictement plus de la moitié
+  # Article L148-3 : assemblées générales « statutairement composées en majorité des mêmes personnes »,
+  # plus de la moitié (fiche).
   définition assemblees_generales_majoritairement_composees_des_memes_personnes égal à
-    part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes >. 0.5
+    part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes > 0,5
 
+  # Article L148-3 : les dispositions de l'article précédent s'appliquent aux économats annexés aux
+  # établissements industriels de ces sociétés.
   définition exception_de_l_article_precedent_etendue égal à
     economat_annexe_a_un_etablissement_industriel_de_la_societe
     et capital_majoritairement_detenu_par_les_salaries
@@ -36,13 +38,75 @@ champ d'application ExtensionÉconomatsSociétésSalariés:
 
 ```catala
 #[test]
-champ d'application TestExtensionÉconomatsSociétésSalariés:
-  # Article L148-3 : une part égale à 0.5 ne suffit pas
-  définition ExtensionÉconomatsSociétésSalariés.date_d_application égal à |1980-01-01|
-  définition ExtensionÉconomatsSociétésSalariés.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
-  définition ExtensionÉconomatsSociétésSalariés.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0.5
-  définition ExtensionÉconomatsSociétésSalariés.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0.8
+déclaration champ d'application TestExtensionÉconomatsSociétésSalariés:
+  extension champ d'application ExtensionÉconomatsSociétésSalariés
+  économat_non_annexé champ d'application ExtensionÉconomatsSociétésSalariés
+  capital_à_la_moitié champ d'application ExtensionÉconomatsSociétésSalariés
+  capital_juste_au_dessus champ d'application ExtensionÉconomatsSociétésSalariés
+  capital_juste_en_dessous champ d'application ExtensionÉconomatsSociétésSalariés
+  assemblées_à_la_moitié champ d'application ExtensionÉconomatsSociétésSalariés
+  assemblées_juste_au_dessus champ d'application ExtensionÉconomatsSociétésSalariés
+  assemblées_juste_en_dessous champ d'application ExtensionÉconomatsSociétésSalariés
 
-  assertion non ExtensionÉconomatsSociétésSalariés.capital_majoritairement_detenu_par_les_salaries
-  assertion non ExtensionÉconomatsSociétésSalariés.exception_de_l_article_precedent_etendue
+champ d'application TestExtensionÉconomatsSociétésSalariés:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; économat annexé, 60 % du
+  # capital et 70 % des assemblées : extension.
+  définition extension.date_d_application égal à |1973-11-23|
+  définition extension.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition extension.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,6
+  définition extension.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,7
+  assertion extension.capital_majoritairement_detenu_par_les_salaries = vrai
+  assertion extension.assemblees_generales_majoritairement_composees_des_memes_personnes = vrai
+  assertion extension.exception_de_l_article_precedent_etendue = vrai
+
+  # Cas d'essai synthétique : économat non annexé à un établissement industriel : pas d'extension.
+  définition économat_non_annexé.date_d_application égal à |1973-11-23|
+  définition économat_non_annexé.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à faux
+  définition économat_non_annexé.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,6
+  définition économat_non_annexé.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,7
+  assertion économat_non_annexé.exception_de_l_article_precedent_etendue = faux
+
+  # Cas d'essai synthétique : capital détenu à 50 % exactement : pas de majorité.
+  définition capital_à_la_moitié.date_d_application égal à |1973-11-23|
+  définition capital_à_la_moitié.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition capital_à_la_moitié.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,5
+  définition capital_à_la_moitié.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,7
+  assertion capital_à_la_moitié.capital_majoritairement_detenu_par_les_salaries = faux
+  assertion capital_à_la_moitié.exception_de_l_article_precedent_etendue = faux
+
+  # Cas d'essai synthétique : 50,01 % du capital : majorité.
+  définition capital_juste_au_dessus.date_d_application égal à |1973-11-23|
+  définition capital_juste_au_dessus.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition capital_juste_au_dessus.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,5001
+  définition capital_juste_au_dessus.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,7
+  assertion capital_juste_au_dessus.capital_majoritairement_detenu_par_les_salaries = vrai
+
+  # Cas d'essai synthétique : 49,99 % du capital : pas de majorité.
+  définition capital_juste_en_dessous.date_d_application égal à |1973-11-23|
+  définition capital_juste_en_dessous.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition capital_juste_en_dessous.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,4999
+  définition capital_juste_en_dessous.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,7
+  assertion capital_juste_en_dessous.capital_majoritairement_detenu_par_les_salaries = faux
+
+  # Cas d'essai synthétique : assemblées composées à 50 % : pas de majorité.
+  définition assemblées_à_la_moitié.date_d_application égal à |1973-11-23|
+  définition assemblées_à_la_moitié.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition assemblées_à_la_moitié.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,6
+  définition assemblées_à_la_moitié.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,5
+  assertion assemblées_à_la_moitié.assemblees_generales_majoritairement_composees_des_memes_personnes = faux
+  assertion assemblées_à_la_moitié.exception_de_l_article_precedent_etendue = faux
+
+  # Cas d'essai synthétique : 50,01 % des assemblées : majorité.
+  définition assemblées_juste_au_dessus.date_d_application égal à |1973-11-23|
+  définition assemblées_juste_au_dessus.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition assemblées_juste_au_dessus.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,6
+  définition assemblées_juste_au_dessus.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,5001
+  assertion assemblées_juste_au_dessus.assemblees_generales_majoritairement_composees_des_memes_personnes = vrai
+
+  # Cas d'essai synthétique : 49,99 % des assemblées : pas de majorité.
+  définition assemblées_juste_en_dessous.date_d_application égal à |1973-11-23|
+  définition assemblées_juste_en_dessous.economat_annexe_a_un_etablissement_industriel_de_la_societe égal à vrai
+  définition assemblées_juste_en_dessous.part_du_capital_detenue_par_les_salaries_actifs_ou_retraites égal à 0,6
+  définition assemblées_juste_en_dessous.part_statutaire_des_assemblees_generales_detenue_par_les_memes_personnes égal à 0,4999
+  assertion assemblées_juste_en_dessous.assemblees_generales_majoritairement_composees_des_memes_personnes = faux
 ```
