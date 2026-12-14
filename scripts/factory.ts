@@ -448,7 +448,7 @@ export interface Runner {
   server: string | null
 }
 
-/** Exécute un prompt par le transport natif disponible (T3 en priorité). */
+/** Le transport T3 qui crée un fil par article exige une sélection explicite. */
 export async function runModel(
   runner: Runner,
   spec: ModelSpec,
