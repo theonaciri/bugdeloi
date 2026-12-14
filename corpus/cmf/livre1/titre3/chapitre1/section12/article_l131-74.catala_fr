@@ -4,6 +4,8 @@ Tout versement effectué par le tireur sur le compte duquel a été émis le ch�
 
 Interface `AffectationVersementChèqueImpayé@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit le montant du versement du tireur, la somme du chèque impayé et la provision déjà disponible pour ce chèque. La sortie donne la part du versement affectée en priorité à la provision, dans la limite de ce qui manque pour le paiement intégral, la provision qui en résulte, le reliquat laissé aux autres usages du compte et si le chèque est désormais intégralement provisionné ; un seul chèque impayé est traité, la répartition entre plusieurs chèques étant hors périmètre.
+
 ```catala
 déclaration champ d'application AffectationVersementChèqueImpayé:
   entrée date_d_application contenu date
@@ -14,55 +16,115 @@ déclaration champ d'application AffectationVersementChèqueImpayé:
   résultat provision_après_affectation contenu argent
   résultat reliquat_du_versement contenu argent
   résultat chèque_intégralement_provisionné contenu booléen
-```
+  interne besoin_de_provision contenu argent
 
-```catala
-# LEGIARTI000006645478
 champ d'application AffectationVersementChèqueImpayé:
+  # LEGIARTI000006645478, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
+  # Article L131-74, alinéa unique : la provision est constituée « pour paiement intégral » ; ce qui
+  # manque encore, ramené à zéro quand la provision disponible couvre déjà le chèque.
+  définition besoin_de_provision égal à
+    Argent.positif de (somme_du_chèque_impayé - provision_déjà_disponible_pour_ce_chèque)
+
+  # Article L131-74, alinéa unique : le versement est affecté en priorité à cette provision, dans la
+  # limite du paiement intégral.
   définition montant_affecté_à_la_provision égal à
-    soit besoin égal à
-      # Article L131-74 : affectation prioritaire à la provision ; le besoin restant ne peut être négatif.
-      si somme_du_chèque_impayé -$ provision_déjà_disponible_pour_ce_chèque <$ 0 € alors 0 €
-      sinon somme_du_chèque_impayé -$ provision_déjà_disponible_pour_ce_chèque
-    dans
-    si montant_du_versement <=$ besoin alors montant_du_versement sinon besoin
+    Argent.min de montant_du_versement, besoin_de_provision
 
+  # Article L131-74, alinéa unique : la provision s'accroît du montant affecté.
   définition provision_après_affectation égal à
-    provision_déjà_disponible_pour_ce_chèque +$ montant_affecté_à_la_provision
+    provision_déjà_disponible_pour_ce_chèque + montant_affecté_à_la_provision
 
+  # Article L131-74, alinéa unique : l'excédent du versement reste disponible.
   définition reliquat_du_versement égal à
-    montant_du_versement -$ montant_affecté_à_la_provision
+    montant_du_versement - montant_affecté_à_la_provision
 
+  # Article L131-74, alinéa unique : paiement intégral du chèque.
   définition chèque_intégralement_provisionné égal à
-    provision_après_affectation >=$ somme_du_chèque_impayé
+    provision_après_affectation >= somme_du_chèque_impayé
 ```
 
 ```catala
 #[test]
-champ d'application TestChèquePartiellementCouvert:
-  résultat sortie contenu AffectationVersementChèqueImpayé
-  définition sortie.date_d_application égal à |2026-01-01|
-  définition sortie.montant_du_versement égal à 300 €
-  définition sortie.somme_du_chèque_impayé égal à 500 €
-  définition sortie.provision_déjà_disponible_pour_ce_chèque égal à 400 €
-  assertion sortie.montant_affecté_à_la_provision =$ 100 €
-  assertion sortie.provision_après_affectation =$ 500 €
-  assertion sortie.reliquat_du_versement =$ 200 €
-  assertion sortie.chèque_intégralement_provisionné = vrai
-```
+déclaration champ d'application TestAffectationVersementChèqueImpayé:
+  versement_insuffisant champ d'application AffectationVersementChèqueImpayé
+  versement_égal_au_besoin champ d'application AffectationVersementChèqueImpayé
+  versement_juste_au_dessus champ d'application AffectationVersementChèqueImpayé
+  versement_juste_en_dessous champ d'application AffectationVersementChèqueImpayé
+  provision_égale_au_chèque champ d'application AffectationVersementChèqueImpayé
+  provision_supérieure_au_chèque champ d'application AffectationVersementChèqueImpayé
+  sans_provision champ d'application AffectationVersementChèqueImpayé
 
-```catala
-#[test]
-champ d'application TestProvisionSupérieureAuChèque:
-  résultat sortie contenu AffectationVersementChèqueImpayé
-  définition sortie.date_d_application égal à |2026-01-01|
-  définition sortie.montant_du_versement égal à 300 €
-  définition sortie.somme_du_chèque_impayé égal à 500 €
-  définition sortie.provision_déjà_disponible_pour_ce_chèque égal à 600 €
-  assertion sortie.montant_affecté_à_la_provision =$ 0 €
-  assertion sortie.provision_après_affectation =$ 600 €
-  assertion sortie.reliquat_du_versement =$ 300 €
-  assertion sortie.chèque_intégralement_provisionné = vrai
+champ d'application TestAffectationVersementChèqueImpayé:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin 500 € − 100 € = 400 €,
+  # versement 300 € entièrement affecté, provision 400 €, chèque non couvert.
+  définition versement_insuffisant.date_d_application égal à |2005-12-31|
+  définition versement_insuffisant.montant_du_versement égal à 300 €
+  définition versement_insuffisant.somme_du_chèque_impayé égal à 500 €
+  définition versement_insuffisant.provision_déjà_disponible_pour_ce_chèque égal à 100 €
+  assertion versement_insuffisant.montant_affecté_à_la_provision = 300 €
+  assertion versement_insuffisant.provision_après_affectation = 400 €
+  assertion versement_insuffisant.reliquat_du_versement = 0 €
+  assertion versement_insuffisant.chèque_intégralement_provisionné = faux
+
+  # Cas d'essai synthétique : versement de 400 €, égal au besoin ; provision 500 €, reliquat nul.
+  définition versement_égal_au_besoin.date_d_application égal à |2005-12-31|
+  définition versement_égal_au_besoin.montant_du_versement égal à 400 €
+  définition versement_égal_au_besoin.somme_du_chèque_impayé égal à 500 €
+  définition versement_égal_au_besoin.provision_déjà_disponible_pour_ce_chèque égal à 100 €
+  assertion versement_égal_au_besoin.montant_affecté_à_la_provision = 400 €
+  assertion versement_égal_au_besoin.provision_après_affectation = 500 €
+  assertion versement_égal_au_besoin.reliquat_du_versement = 0 €
+  assertion versement_égal_au_besoin.chèque_intégralement_provisionné = vrai
+
+  # Cas d'essai synthétique : versement de 400,01 € ; 400 € affectés, reliquat 0,01 €.
+  définition versement_juste_au_dessus.date_d_application égal à |2005-12-31|
+  définition versement_juste_au_dessus.montant_du_versement égal à 400,01 €
+  définition versement_juste_au_dessus.somme_du_chèque_impayé égal à 500 €
+  définition versement_juste_au_dessus.provision_déjà_disponible_pour_ce_chèque égal à 100 €
+  assertion versement_juste_au_dessus.montant_affecté_à_la_provision = 400 €
+  assertion versement_juste_au_dessus.provision_après_affectation = 500 €
+  assertion versement_juste_au_dessus.reliquat_du_versement = 0,01 €
+  assertion versement_juste_au_dessus.chèque_intégralement_provisionné = vrai
+
+  # Cas d'essai synthétique : versement de 399,99 € ; tout est affecté, il manque 0,01 €.
+  définition versement_juste_en_dessous.date_d_application égal à |2005-12-31|
+  définition versement_juste_en_dessous.montant_du_versement égal à 399,99 €
+  définition versement_juste_en_dessous.somme_du_chèque_impayé égal à 500 €
+  définition versement_juste_en_dessous.provision_déjà_disponible_pour_ce_chèque égal à 100 €
+  assertion versement_juste_en_dessous.montant_affecté_à_la_provision = 399,99 €
+  assertion versement_juste_en_dessous.provision_après_affectation = 499,99 €
+  assertion versement_juste_en_dessous.reliquat_du_versement = 0 €
+  assertion versement_juste_en_dessous.chèque_intégralement_provisionné = faux
+
+  # Cas d'essai synthétique : provision de 500 € pour un chèque de 500 € ; besoin nul, rien n'est affecté.
+  définition provision_égale_au_chèque.date_d_application égal à |2005-12-31|
+  définition provision_égale_au_chèque.montant_du_versement égal à 300 €
+  définition provision_égale_au_chèque.somme_du_chèque_impayé égal à 500 €
+  définition provision_égale_au_chèque.provision_déjà_disponible_pour_ce_chèque égal à 500 €
+  assertion provision_égale_au_chèque.montant_affecté_à_la_provision = 0 €
+  assertion provision_égale_au_chèque.provision_après_affectation = 500 €
+  assertion provision_égale_au_chèque.reliquat_du_versement = 300 €
+  assertion provision_égale_au_chèque.chèque_intégralement_provisionné = vrai
+
+  # Cas d'essai synthétique : provision de 600 € pour un chèque de 500 € ; le versement ne la diminue pas.
+  définition provision_supérieure_au_chèque.date_d_application égal à |2005-12-31|
+  définition provision_supérieure_au_chèque.montant_du_versement égal à 300 €
+  définition provision_supérieure_au_chèque.somme_du_chèque_impayé égal à 500 €
+  définition provision_supérieure_au_chèque.provision_déjà_disponible_pour_ce_chèque égal à 600 €
+  assertion provision_supérieure_au_chèque.montant_affecté_à_la_provision = 0 €
+  assertion provision_supérieure_au_chèque.provision_après_affectation = 600 €
+  assertion provision_supérieure_au_chèque.reliquat_du_versement = 300 €
+  assertion provision_supérieure_au_chèque.chèque_intégralement_provisionné = vrai
+
+  # Cas d'essai synthétique : aucune provision, versement de 800 € ; 500 € affectés, reliquat 300 €.
+  définition sans_provision.date_d_application égal à |2005-12-31|
+  définition sans_provision.montant_du_versement égal à 800 €
+  définition sans_provision.somme_du_chèque_impayé égal à 500 €
+  définition sans_provision.provision_déjà_disponible_pour_ce_chèque égal à 0 €
+  assertion sans_provision.montant_affecté_à_la_provision = 500 €
+  assertion sans_provision.provision_après_affectation = 500 €
+  assertion sans_provision.reliquat_du_versement = 300 €
+  assertion sans_provision.chèque_intégralement_provisionné = vrai
 ```

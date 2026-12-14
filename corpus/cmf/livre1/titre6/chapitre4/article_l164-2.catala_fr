@@ -4,8 +4,9 @@ Est puni des peines prévues à l'article 226-13 du code pénal, le fait, pour t
 
 Interface `SecretProfessionnelBanqueDeFrance@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique si l'auteur est un agent de la Banque de France, s'il a violé le secret professionnel de l'article L. 142-9 et si une dérogation de l'article 226-14 du code pénal s'applique, ces qualifications venant d'articles non traduits. La sortie dit si l'infraction est constituée ; la peine de l'article 226-13 du code pénal n'est pas calculée.
+
 ```catala
-# LEGIARTI000006646359
 déclaration champ d'application SecretProfessionnelBanqueDeFrance:
   entrée date_d_application contenu date
   entrée agent_de_la_banque_de_france contenu booléen
@@ -14,31 +15,64 @@ déclaration champ d'application SecretProfessionnelBanqueDeFrance:
   résultat infraction_constituee contenu booléen
 
 champ d'application SecretProfessionnelBanqueDeFrance:
-  # LEGIARTI000006646359
+  # LEGIARTI000006646359, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  # Article 226-13 du code pénal : la peine n'est pas calculée ici (quantum hors périmètre)
-  # Article L. 142-9 (premier alinéa) : qualification reçue en entrée (violation_du_secret_professionnel)
-  # Article 226-14 du code pénal : qualification reçue en entrée (derogation_de_l_article_226_14)
-  # LEGIARTI000006646359
-  définition infraction_constituee égal à
-    agent_de_la_banque_de_france
-    et violation_du_secret_professionnel
-    et non derogation_de_l_article_226_14
+  # Article L164-2, alinéa unique : un agent de la Banque de France viole le secret professionnel de
+  # l'article L. 142-9.
+  étiquette violation_du_secret
+  définition infraction_constituee sous condition
+    agent_de_la_banque_de_france et violation_du_secret_professionnel
+  conséquence égal à vrai
+
+  # Article L164-2, alinéa unique : « sous réserve des dérogations prévues à l'article 226-14 du code
+  # pénal ».
+  exception violation_du_secret
+  définition infraction_constituee sous condition
+    agent_de_la_banque_de_france et violation_du_secret_professionnel et derogation_de_l_article_226_14
+  conséquence égal à faux
+
+  # Article L164-2, alinéa unique : hors de ce cas.
+  définition infraction_constituee sous condition
+    non (agent_de_la_banque_de_france et violation_du_secret_professionnel)
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestInfractionConstituee:
-  résultat resultat_nominal contenu booléen
-  résultat resultat_derogation contenu booléen
+déclaration champ d'application TestSecretProfessionnelBanqueDeFrance:
+  violation_par_un_agent champ d'application SecretProfessionnelBanqueDeFrance
+  pas_un_agent champ d'application SecretProfessionnelBanqueDeFrance
+  pas_de_violation champ d'application SecretProfessionnelBanqueDeFrance
+  dérogation champ d'application SecretProfessionnelBanqueDeFrance
 
-champ d'application TestInfractionConstituee:
-  # LEGIARTI000006646359
-  définition resultat_nominal égal à vrai et vrai et non faux
-  # Article 226-14 du code pénal : une dérogation écarte l'infraction
-  définition resultat_derogation égal à vrai et vrai et non vrai
+champ d'application TestSecretProfessionnelBanqueDeFrance:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent qui viole le
+  # secret sans dérogation : infraction.
+  définition violation_par_un_agent.date_d_application égal à |2001-01-01|
+  définition violation_par_un_agent.agent_de_la_banque_de_france égal à vrai
+  définition violation_par_un_agent.violation_du_secret_professionnel égal à vrai
+  définition violation_par_un_agent.derogation_de_l_article_226_14 égal à faux
+  assertion violation_par_un_agent.infraction_constituee = vrai
 
-  assertion resultat_nominal
-  assertion non resultat_derogation
+  # Cas d'essai synthétique : l'auteur n'est pas un agent de la Banque de France.
+  définition pas_un_agent.date_d_application égal à |2001-01-01|
+  définition pas_un_agent.agent_de_la_banque_de_france égal à faux
+  définition pas_un_agent.violation_du_secret_professionnel égal à vrai
+  définition pas_un_agent.derogation_de_l_article_226_14 égal à faux
+  assertion pas_un_agent.infraction_constituee = faux
+
+  # Cas d'essai synthétique : aucune violation du secret.
+  définition pas_de_violation.date_d_application égal à |2001-01-01|
+  définition pas_de_violation.agent_de_la_banque_de_france égal à vrai
+  définition pas_de_violation.violation_du_secret_professionnel égal à faux
+  définition pas_de_violation.derogation_de_l_article_226_14 égal à faux
+  assertion pas_de_violation.infraction_constituee = faux
+
+  # Cas d'essai synthétique : une dérogation de l'article 226-14 s'applique.
+  définition dérogation.date_d_application égal à |2001-01-01|
+  définition dérogation.agent_de_la_banque_de_france égal à vrai
+  définition dérogation.violation_du_secret_professionnel égal à vrai
+  définition dérogation.derogation_de_l_article_226_14 égal à vrai
+  assertion dérogation.infraction_constituee = faux
 ```

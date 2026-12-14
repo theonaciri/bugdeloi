@@ -4,6 +4,8 @@ Le tireur qui émet un chèque ne portant pas l'indication du lieu de l'émissio
 
 Interface `AmendeChèqueIrrégulier@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit la somme pour laquelle le chèque est tiré, chacun des quatre faits punis et, s'il en retient une, la lecture qui règle la contradiction entre le plafond de 6 % et le plancher de 0,75 €. La sortie dit si l'amende est encourue et donne l'amende maximale ; pour une somme inférieure à 12,50 €, où 6 % passent sous 0,75 €, elle reste à qualifier sans appréciation (candidat AMBIGUITE de la fiche). La comparaison des deux bornes se fait sur 6 % de la somme avant arrondi au centime ; le montant de l'amende effectivement prononcée, laissé au juge, n'est pas calculé.
+
 ```catala
 déclaration énumération AmendeChèqueIrrégulierMontant:
   -- AucuneAmende
@@ -24,47 +26,186 @@ déclaration champ d'application AmendeChèqueIrrégulier:
   entrée appréciation_priorité_entre_le_plancher_et_le_plafond contenu optionnel de AmendeChèqueIrrégulierLectureBornes
   résultat amende_encourue contenu booléen
   résultat amende_maximale contenu AmendeChèqueIrrégulierMontant
+  interne plafond contenu argent
+  interne plancher contenu argent
+  interne plafond_atteint_le_plancher contenu booléen
 
 champ d'application AmendeChèqueIrrégulier:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645364
+  # LEGIARTI000006645364, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006645364
+  # Article L131-69, alinéa unique : quatre comportements du tireur sont punis.
   définition amende_encourue égal à
     chèque_émis_sans_lieu_d_émission
     ou chèque_émis_sans_date
     ou chèque_revêtu_d_une_fausse_date
     ou chèque_tiré_sur_une_personne_autre_qu_un_banquier
 
-  # LEGIARTI000006645364
-  # TODO juridique : arrondi au centime retenu pour le produit de 6 %
-  définition amende_maximale égal à
-    si non amende_encourue alors AucuneAmende
-    sinon
-      # Article L131-69 : amende maximale de 6 % de la somme pour laquelle le chèque est tiré.
-      soit plafond égal à somme_pour_laquelle_le_chèque_est_tiré *$ 0.06 dans
-      # LEGIARTI000006645364 : plancher de 0,75 € (seuil d'égalité à 12,50 €)
-      si plafond >=$ 0.75 € alors AmendeMaximale plafond
-      sinon selon appréciation_priorité_entre_le_plancher_et_le_plafond sous forme
-        -- Présent lecture :
-          selon lecture sous forme
-            # Article L131-69 : amende qui ne peut être inférieure à 0,75 euro.
-            -- PlancherPrioritaire : AmendeMaximale 0.75 €
-            -- PlafondPrioritaire : AmendeMaximale plafond
-        -- Absent : AmendeMaximaleÀQualifier
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  # Article L131-69, alinéa unique : amende maximale de 6 % de la somme pour laquelle le chèque est tiré.
+  définition plafond égal à somme_pour_laquelle_le_chèque_est_tiré * 6 %
+  # Article L131-69, alinéa unique : l'amende ne peut être inférieure à 0,75 euro.
+  définition plancher égal à 0,75 €
+  # Article L131-69, alinéa unique : comparaison des deux bornes sur 6 % de la somme, avant arrondi.
+  définition plafond_atteint_le_plancher égal à
+    (décimal de somme_pour_laquelle_le_chèque_est_tiré) * 6 % >= décimal de plancher
 
-#[test]
-champ d'application TestChèqueDixEuros:
-  définition résultat égal à AmendeChèqueIrrégulier {
-    -- date_d_application : |2026-01-01|
-    -- somme_pour_laquelle_le_chèque_est_tiré : 10.00 €
-    -- chèque_émis_sans_lieu_d_émission : vrai
-    -- chèque_émis_sans_date : faux
-    -- chèque_revêtu_d_une_fausse_date : faux
-    -- chèque_tiré_sur_une_personne_autre_qu_un_banquier : faux
-    -- appréciation_priorité_entre_le_plancher_et_le_plafond : Présent PlancherPrioritaire
-  }.amende_maximale
-  assertion résultat = AmendeMaximale 0.75 €
+  # Article L131-69, alinéa unique : aucun des faits punis, aucune amende.
+  définition amende_maximale sous condition non amende_encourue
+  conséquence égal à AucuneAmende
+
+  # Article L131-69, alinéa unique : le plafond de 6 % atteint le plancher, les deux bornes concordent.
+  définition amende_maximale sous condition amende_encourue et plafond_atteint_le_plancher
+  conséquence égal à AmendeMaximale contenu plafond
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. Sous 12,50 €, 6 % de la somme passent sous le
+  # plancher de 0,75 € ; l'appréciation dit quelle borne l'emporte, sans elle le montant est à qualifier.
+  # Article L131-69, alinéa unique : plafond de 6 % et plancher de 0,75 euro.
+  définition amende_maximale sous condition amende_encourue et non plafond_atteint_le_plancher
+  conséquence égal à
+    selon appréciation_priorité_entre_le_plancher_et_le_plafond sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- PlancherPrioritaire : AmendeMaximale contenu plancher
+       -- PlafondPrioritaire : AmendeMaximale contenu plafond)
+    -- Absent : AmendeMaximaleÀQualifier
 ```
 
-Code non compilé : aucun outil n'a été lancé. La syntaxe des tests (appel de scope avec `{ -- ... }`) et le `selon ... sous forme` imbriqué sont à vérifier avec `catala` 1.3.2.
+```catala
+#[test]
+déclaration champ d'application TestAmendeChèqueIrrégulier:
+  sans_lieu champ d'application AmendeChèqueIrrégulier
+  sans_date champ d'application AmendeChèqueIrrégulier
+  fausse_date champ d'application AmendeChèqueIrrégulier
+  tiré_hors_banquier champ d'application AmendeChèqueIrrégulier
+  aucun_fait champ d'application AmendeChèqueIrrégulier
+  seuil_égal champ d'application AmendeChèqueIrrégulier
+  seuil_juste_au_dessus champ d'application AmendeChèqueIrrégulier
+  seuil_juste_en_dessous champ d'application AmendeChèqueIrrégulier
+  dix_euros_à_qualifier champ d'application AmendeChèqueIrrégulier
+  dix_euros_plancher champ d'application AmendeChèqueIrrégulier
+  dix_euros_plafond champ d'application AmendeChèqueIrrégulier
+
+champ d'application TestAmendeChèqueIrrégulier:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèque de 1 000 € sans
+  # lieu d'émission, 6 % donnent 60 €.
+  définition sans_lieu.date_d_application égal à |2005-12-31|
+  définition sans_lieu.somme_pour_laquelle_le_chèque_est_tiré égal à 1 000 €
+  définition sans_lieu.chèque_émis_sans_lieu_d_émission égal à vrai
+  définition sans_lieu.chèque_émis_sans_date égal à faux
+  définition sans_lieu.chèque_revêtu_d_une_fausse_date égal à faux
+  définition sans_lieu.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition sans_lieu.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion sans_lieu.amende_encourue = vrai
+  assertion sans_lieu.amende_maximale = AmendeMaximale contenu 60 €
+
+  # Cas d'essai synthétique : chèque de 200 € sans date ; 6 % donnent 12 €.
+  définition sans_date.date_d_application égal à |2005-12-31|
+  définition sans_date.somme_pour_laquelle_le_chèque_est_tiré égal à 200 €
+  définition sans_date.chèque_émis_sans_lieu_d_émission égal à faux
+  définition sans_date.chèque_émis_sans_date égal à vrai
+  définition sans_date.chèque_revêtu_d_une_fausse_date égal à faux
+  définition sans_date.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition sans_date.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion sans_date.amende_encourue = vrai
+  assertion sans_date.amende_maximale = AmendeMaximale contenu 12 €
+
+  # Cas d'essai synthétique : chèque de 50 € revêtu d'une fausse date ; 6 % donnent 3 €.
+  définition fausse_date.date_d_application égal à |2005-12-31|
+  définition fausse_date.somme_pour_laquelle_le_chèque_est_tiré égal à 50 €
+  définition fausse_date.chèque_émis_sans_lieu_d_émission égal à faux
+  définition fausse_date.chèque_émis_sans_date égal à faux
+  définition fausse_date.chèque_revêtu_d_une_fausse_date égal à vrai
+  définition fausse_date.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition fausse_date.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion fausse_date.amende_encourue = vrai
+  assertion fausse_date.amende_maximale = AmendeMaximale contenu 3 €
+
+  # Cas d'essai synthétique : chèque de 333,33 € tiré sur une personne autre qu'un banquier ;
+  # 6 % donnent 19,9998 €, arrondis à 20 €.
+  définition tiré_hors_banquier.date_d_application égal à |2005-12-31|
+  définition tiré_hors_banquier.somme_pour_laquelle_le_chèque_est_tiré égal à 333,33 €
+  définition tiré_hors_banquier.chèque_émis_sans_lieu_d_émission égal à faux
+  définition tiré_hors_banquier.chèque_émis_sans_date égal à faux
+  définition tiré_hors_banquier.chèque_revêtu_d_une_fausse_date égal à faux
+  définition tiré_hors_banquier.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à vrai
+  définition tiré_hors_banquier.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion tiré_hors_banquier.amende_encourue = vrai
+  assertion tiré_hors_banquier.amende_maximale = AmendeMaximale contenu 20 €
+
+  # Cas d'essai synthétique : aucun des quatre faits ; aucune amende.
+  définition aucun_fait.date_d_application égal à |2005-12-31|
+  définition aucun_fait.somme_pour_laquelle_le_chèque_est_tiré égal à 1 000 €
+  définition aucun_fait.chèque_émis_sans_lieu_d_émission égal à faux
+  définition aucun_fait.chèque_émis_sans_date égal à faux
+  définition aucun_fait.chèque_revêtu_d_une_fausse_date égal à faux
+  définition aucun_fait.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition aucun_fait.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion aucun_fait.amende_encourue = faux
+  assertion aucun_fait.amende_maximale = AucuneAmende
+
+  # Cas d'essai synthétique : chèque de 12,50 € sans date ; 6 % valent exactement 0,75 €.
+  définition seuil_égal.date_d_application égal à |2005-12-31|
+  définition seuil_égal.somme_pour_laquelle_le_chèque_est_tiré égal à 12,50 €
+  définition seuil_égal.chèque_émis_sans_lieu_d_émission égal à faux
+  définition seuil_égal.chèque_émis_sans_date égal à vrai
+  définition seuil_égal.chèque_revêtu_d_une_fausse_date égal à faux
+  définition seuil_égal.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition seuil_égal.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion seuil_égal.amende_maximale = AmendeMaximale contenu 0,75 €
+
+  # Cas d'essai synthétique : chèque de 12,51 € ; 6 % valent 0,7506 €, arrondis à 0,75 €.
+  définition seuil_juste_au_dessus.date_d_application égal à |2005-12-31|
+  définition seuil_juste_au_dessus.somme_pour_laquelle_le_chèque_est_tiré égal à 12,51 €
+  définition seuil_juste_au_dessus.chèque_émis_sans_lieu_d_émission égal à faux
+  définition seuil_juste_au_dessus.chèque_émis_sans_date égal à vrai
+  définition seuil_juste_au_dessus.chèque_revêtu_d_une_fausse_date égal à faux
+  définition seuil_juste_au_dessus.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition seuil_juste_au_dessus.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion seuil_juste_au_dessus.amende_maximale = AmendeMaximale contenu 0,75 €
+
+  # Cas d'essai synthétique : chèque de 12,49 € ; 6 % valent 0,7494 €, sous le plancher ; sans
+  # appréciation, le montant est à qualifier.
+  définition seuil_juste_en_dessous.date_d_application égal à |2005-12-31|
+  définition seuil_juste_en_dessous.somme_pour_laquelle_le_chèque_est_tiré égal à 12,49 €
+  définition seuil_juste_en_dessous.chèque_émis_sans_lieu_d_émission égal à faux
+  définition seuil_juste_en_dessous.chèque_émis_sans_date égal à vrai
+  définition seuil_juste_en_dessous.chèque_revêtu_d_une_fausse_date égal à faux
+  définition seuil_juste_en_dessous.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition seuil_juste_en_dessous.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion seuil_juste_en_dessous.amende_maximale = AmendeMaximaleÀQualifier
+
+  # Cas d'essai synthétique tiré de la fiche : chèque de 10 €, 6 % donnent 0,60 € ; sans appréciation,
+  # à qualifier.
+  définition dix_euros_à_qualifier.date_d_application égal à |2005-12-31|
+  définition dix_euros_à_qualifier.somme_pour_laquelle_le_chèque_est_tiré égal à 10 €
+  définition dix_euros_à_qualifier.chèque_émis_sans_lieu_d_émission égal à vrai
+  définition dix_euros_à_qualifier.chèque_émis_sans_date égal à faux
+  définition dix_euros_à_qualifier.chèque_revêtu_d_une_fausse_date égal à faux
+  définition dix_euros_à_qualifier.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition dix_euros_à_qualifier.appréciation_priorité_entre_le_plancher_et_le_plafond égal à Absent
+  assertion dix_euros_à_qualifier.amende_encourue = vrai
+  assertion dix_euros_à_qualifier.amende_maximale = AmendeMaximaleÀQualifier
+
+  # Même cas, lecture A (plancher prioritaire) : 0,75 €.
+  définition dix_euros_plancher.date_d_application égal à |2005-12-31|
+  définition dix_euros_plancher.somme_pour_laquelle_le_chèque_est_tiré égal à 10 €
+  définition dix_euros_plancher.chèque_émis_sans_lieu_d_émission égal à vrai
+  définition dix_euros_plancher.chèque_émis_sans_date égal à faux
+  définition dix_euros_plancher.chèque_revêtu_d_une_fausse_date égal à faux
+  définition dix_euros_plancher.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition dix_euros_plancher.appréciation_priorité_entre_le_plancher_et_le_plafond égal à
+    Présent contenu PlancherPrioritaire
+  assertion dix_euros_plancher.amende_maximale = AmendeMaximale contenu 0,75 €
+
+  # Même cas, lecture B (plafond prioritaire) : 0,60 €.
+  définition dix_euros_plafond.date_d_application égal à |2005-12-31|
+  définition dix_euros_plafond.somme_pour_laquelle_le_chèque_est_tiré égal à 10 €
+  définition dix_euros_plafond.chèque_émis_sans_lieu_d_émission égal à vrai
+  définition dix_euros_plafond.chèque_émis_sans_date égal à faux
+  définition dix_euros_plafond.chèque_revêtu_d_une_fausse_date égal à faux
+  définition dix_euros_plafond.chèque_tiré_sur_une_personne_autre_qu_un_banquier égal à faux
+  définition dix_euros_plafond.appréciation_priorité_entre_le_plancher_et_le_plafond égal à
+    Présent contenu PlafondPrioritaire
+  assertion dix_euros_plafond.amende_maximale = AmendeMaximale contenu 0,60 €
+```

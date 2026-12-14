@@ -4,6 +4,8 @@ Est puni d'une amende de 12 000 euros le fait, pour le tiré : 1. D'indiquer une
 
 Interface `InfractionTireL163_10@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
 
+L'appelant indique si l'auteur est le tiré et lesquels des quatre faits sont constitués ; pour le 2, il distingue le rejet, l'émission du chèque au mépris d'une injonction ou d'une interdiction et l'omission de l'indication. La sortie dit quels faits sont établis et donne l'amende de 12 000 € attachée à un fait établi ; le texte ne dit pas si l'amende se cumule pour plusieurs faits, ce que `cumul_des_amendes_a_qualifier` signale sans calculer de total.
+
 ```catala
 déclaration champ d'application InfractionTireL163_10:
   entrée date_d_application contenu date
@@ -20,68 +22,242 @@ déclaration champ d'application InfractionTireL163_10:
   résultat infraction_4 contenu booléen
   résultat amende_unitaire_par_fait_etabli contenu argent
   résultat cumul_des_amendes_a_qualifier contenu booléen
-```
+  interne nombre_de_faits_établis contenu entier
 
-```catala
 champ d'application InfractionTireL163_10:
-  # Début de version LEGI 2002-01-01 · LEGIARTI000006646253
+  # LEGIARTI000006646253, version applicable à compter du 2002-01-01.
   assertion date_d_application >= |2002-01-01|
 
-  # Article L163-10 : fait 1
+  # Article L163-10, 1 : le tiré indique une provision inférieure à la provision existante et
+  # disponible.
   définition infraction_1 égal à
-    si auteur_est_tire
-    alors provision_indiquee_inferieure_a_la_provision_existante_et_disponible
-    sinon faux
+    auteur_est_tire et provision_indiquee_inferieure_a_la_provision_existante_et_disponible
 
-  # Article L163-10 : fait 2 (rejet sans indication due, avec ses deux circonstances)
+  # Article L163-10, 2 : rejet pour insuffisance ou indisponibilité sans l'indication due « lorsque
+  # tel est le cas ».
   définition infraction_2 égal à
-    si auteur_est_tire
-    alors cheque_rejete_pour_insuffisance_ou_indisponibilite
-      et cheque_emis_malgre_injonction_ou_interdiction
-      et indication_injonction_ou_interdiction_omise
-    sinon faux
+    auteur_est_tire
+    et cheque_rejete_pour_insuffisance_ou_indisponibilite
+    et cheque_emis_malgre_injonction_ou_interdiction
+    et indication_injonction_ou_interdiction_omise
 
-  # Article L163-10 : fait 3
-  définition infraction_3 égal à
-    si auteur_est_tire
-    alors incidents_ou_infractions_non_declares
-    sinon faux
+  # Article L163-10, 3 : défaut de déclaration des incidents et infractions.
+  définition infraction_3 égal à auteur_est_tire et incidents_ou_infractions_non_declares
 
-  # Article L163-10 : fait 4
-  définition infraction_4 égal à
-    si auteur_est_tire
-    alors manquement_l131_72_l131_73_ou_l163_6_alinea_3
-    sinon faux
+  # Article L163-10, 4 : manquement aux articles L. 131-72, L. 131-73 et L. 163-6, troisième alinéa.
+  définition infraction_4 égal à auteur_est_tire et manquement_l131_72_l131_73_ou_l163_6_alinea_3
 
-  # Article L163-10 : montant unitaire de l'amende par fait (12 000 euros)
-  # TODO juridique : le texte ne tranche pas le cumul entre plusieurs faits ; aucun total n'est calculé.
-  définition amende_unitaire_par_fait_etabli égal à
-    si infraction_1 ou infraction_2 ou infraction_3 ou infraction_4
-    # Article L163-10 : amende de 12 000 euros par fait établi.
-    alors 12000 €
-    # Article L163-10 : aucun fait établi, aucune amende.
-    sinon 0 €
+  # Article L163-10 : nombre de faits établis parmi les quatre.
+  définition nombre_de_faits_établis égal à
+    nombre de (liste de fait parmi [infraction_1; infraction_2; infraction_3; infraction_4] tel que fait)
 
-  # Signalement : vrai si au moins deux faits sont établis ; le cumul reste à qualifier.
-  définition cumul_des_amendes_a_qualifier égal à
-    (infraction_1 et (infraction_2 ou infraction_3 ou infraction_4))
-    ou (infraction_2 et (infraction_3 ou infraction_4))
-    ou (infraction_3 et infraction_4)
+  # Article L163-10, alinéa unique : amende de 12 000 euros attachée à un fait établi.
+  définition amende_unitaire_par_fait_etabli sous condition nombre_de_faits_établis >= 1
+  conséquence égal à 12 000 €
+  # Interface InfractionTireL163_10 (Article L163-10) : zéro sans fait établi.
+  définition amende_unitaire_par_fait_etabli sous condition nombre_de_faits_établis = 0
+  conséquence égal à 0 €
+
+  # TODO juridique : le texte ne dit pas si l'amende se cumule quand plusieurs faits sont établis ;
+  # l'interface signale le cas sans calculer de total.
+  # Interface InfractionTireL163_10 (Article L163-10) : au moins deux faits établis.
+  définition cumul_des_amendes_a_qualifier égal à nombre_de_faits_établis >= 2
 ```
 
 ```catala
 #[test]
-champ d'application TestInfractionTireFait1Etabli:
-  appel tire champ d'application InfractionTireL163_10
-  définition tire.date_d_application égal à |2002-01-01|
-  définition tire.auteur_est_tire égal à vrai
-  définition tire.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à vrai
-  définition tire.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
-  définition tire.indication_injonction_ou_interdiction_omise égal à faux
-  définition tire.cheque_emis_malgre_injonction_ou_interdiction égal à faux
-  définition tire.incidents_ou_infractions_non_declares égal à faux
-  définition tire.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
-  assertion tire.infraction_1
-  assertion tire.amende_unitaire_par_fait_etabli = 12000 €
-  assertion non tire.cumul_des_amendes_a_qualifier
+déclaration champ d'application TestInfractionTireL163_10:
+  fait_1 champ d'application InfractionTireL163_10
+  fait_2 champ d'application InfractionTireL163_10
+  rejet_sans_injonction champ d'application InfractionTireL163_10
+  indication_portée champ d'application InfractionTireL163_10
+  pas_de_rejet champ d'application InfractionTireL163_10
+  fait_3 champ d'application InfractionTireL163_10
+  fait_4 champ d'application InfractionTireL163_10
+  aucun_fait champ d'application InfractionTireL163_10
+  deux_faits champ d'application InfractionTireL163_10
+  quatre_faits_hors_tiré champ d'application InfractionTireL163_10
+  quatre_faits champ d'application InfractionTireL163_10
+
+champ d'application TestInfractionTireL163_10:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; provision indiquée
+  # inférieure : fait 1, 12 000 €.
+  définition fait_1.date_d_application égal à |2002-01-01|
+  définition fait_1.auteur_est_tire égal à vrai
+  définition fait_1.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à vrai
+  définition fait_1.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition fait_1.indication_injonction_ou_interdiction_omise égal à faux
+  définition fait_1.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition fait_1.incidents_ou_infractions_non_declares égal à faux
+  définition fait_1.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion fait_1.infraction_1 = vrai
+  assertion fait_1.infraction_2 = faux
+  assertion fait_1.infraction_3 = faux
+  assertion fait_1.infraction_4 = faux
+  assertion fait_1.amende_unitaire_par_fait_etabli = 12 000 €
+  assertion fait_1.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : rejet d'un chèque émis malgré une injonction, indication omise : fait 2.
+  définition fait_2.date_d_application égal à |2002-01-01|
+  définition fait_2.auteur_est_tire égal à vrai
+  définition fait_2.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à faux
+  définition fait_2.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à vrai
+  définition fait_2.indication_injonction_ou_interdiction_omise égal à vrai
+  définition fait_2.cheque_emis_malgre_injonction_ou_interdiction égal à vrai
+  définition fait_2.incidents_ou_infractions_non_declares égal à faux
+  définition fait_2.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion fait_2.infraction_1 = faux
+  assertion fait_2.infraction_2 = vrai
+  assertion fait_2.infraction_3 = faux
+  assertion fait_2.infraction_4 = faux
+  assertion fait_2.amende_unitaire_par_fait_etabli = 12 000 €
+  assertion fait_2.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : rejet, indication absente, chèque émis sans injonction ni interdiction :
+  # l'indication n'était pas due.
+  définition rejet_sans_injonction.date_d_application égal à |2002-01-01|
+  définition rejet_sans_injonction.auteur_est_tire égal à vrai
+  définition rejet_sans_injonction.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à
+    faux
+  définition rejet_sans_injonction.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à vrai
+  définition rejet_sans_injonction.indication_injonction_ou_interdiction_omise égal à vrai
+  définition rejet_sans_injonction.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition rejet_sans_injonction.incidents_ou_infractions_non_declares égal à faux
+  définition rejet_sans_injonction.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion rejet_sans_injonction.infraction_1 = faux
+  assertion rejet_sans_injonction.infraction_2 = faux
+  assertion rejet_sans_injonction.infraction_3 = faux
+  assertion rejet_sans_injonction.infraction_4 = faux
+  assertion rejet_sans_injonction.amende_unitaire_par_fait_etabli = 0 €
+  assertion rejet_sans_injonction.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : rejet d'un chèque émis malgré une injonction, indication portée.
+  définition indication_portée.date_d_application égal à |2002-01-01|
+  définition indication_portée.auteur_est_tire égal à vrai
+  définition indication_portée.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à
+    faux
+  définition indication_portée.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à vrai
+  définition indication_portée.indication_injonction_ou_interdiction_omise égal à faux
+  définition indication_portée.cheque_emis_malgre_injonction_ou_interdiction égal à vrai
+  définition indication_portée.incidents_ou_infractions_non_declares égal à faux
+  définition indication_portée.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion indication_portée.infraction_1 = faux
+  assertion indication_portée.infraction_2 = faux
+  assertion indication_portée.infraction_3 = faux
+  assertion indication_portée.infraction_4 = faux
+  assertion indication_portée.amende_unitaire_par_fait_etabli = 0 €
+  assertion indication_portée.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : chèque émis malgré une injonction, indication absente, mais non rejeté.
+  définition pas_de_rejet.date_d_application égal à |2002-01-01|
+  définition pas_de_rejet.auteur_est_tire égal à vrai
+  définition pas_de_rejet.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à faux
+  définition pas_de_rejet.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition pas_de_rejet.indication_injonction_ou_interdiction_omise égal à vrai
+  définition pas_de_rejet.cheque_emis_malgre_injonction_ou_interdiction égal à vrai
+  définition pas_de_rejet.incidents_ou_infractions_non_declares égal à faux
+  définition pas_de_rejet.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion pas_de_rejet.infraction_1 = faux
+  assertion pas_de_rejet.infraction_2 = faux
+  assertion pas_de_rejet.infraction_3 = faux
+  assertion pas_de_rejet.infraction_4 = faux
+  assertion pas_de_rejet.amende_unitaire_par_fait_etabli = 0 €
+  assertion pas_de_rejet.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : défaut de déclaration : fait 3.
+  définition fait_3.date_d_application égal à |2002-01-01|
+  définition fait_3.auteur_est_tire égal à vrai
+  définition fait_3.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à faux
+  définition fait_3.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition fait_3.indication_injonction_ou_interdiction_omise égal à faux
+  définition fait_3.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition fait_3.incidents_ou_infractions_non_declares égal à vrai
+  définition fait_3.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion fait_3.infraction_1 = faux
+  assertion fait_3.infraction_2 = faux
+  assertion fait_3.infraction_3 = vrai
+  assertion fait_3.infraction_4 = faux
+  assertion fait_3.amende_unitaire_par_fait_etabli = 12 000 €
+  assertion fait_3.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : manquement aux articles cités : fait 4.
+  définition fait_4.date_d_application égal à |2002-01-01|
+  définition fait_4.auteur_est_tire égal à vrai
+  définition fait_4.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à faux
+  définition fait_4.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition fait_4.indication_injonction_ou_interdiction_omise égal à faux
+  définition fait_4.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition fait_4.incidents_ou_infractions_non_declares égal à faux
+  définition fait_4.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à vrai
+  assertion fait_4.infraction_1 = faux
+  assertion fait_4.infraction_2 = faux
+  assertion fait_4.infraction_3 = faux
+  assertion fait_4.infraction_4 = vrai
+  assertion fait_4.amende_unitaire_par_fait_etabli = 12 000 €
+  assertion fait_4.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : aucun fait : aucune amende.
+  définition aucun_fait.date_d_application égal à |2002-01-01|
+  définition aucun_fait.auteur_est_tire égal à vrai
+  définition aucun_fait.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à faux
+  définition aucun_fait.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition aucun_fait.indication_injonction_ou_interdiction_omise égal à faux
+  définition aucun_fait.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition aucun_fait.incidents_ou_infractions_non_declares égal à faux
+  définition aucun_fait.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion aucun_fait.infraction_1 = faux
+  assertion aucun_fait.infraction_2 = faux
+  assertion aucun_fait.infraction_3 = faux
+  assertion aucun_fait.infraction_4 = faux
+  assertion aucun_fait.amende_unitaire_par_fait_etabli = 0 €
+  assertion aucun_fait.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : faits 1 et 3 : amende unitaire de 12 000 €, cumul à qualifier.
+  définition deux_faits.date_d_application égal à |2002-01-01|
+  définition deux_faits.auteur_est_tire égal à vrai
+  définition deux_faits.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à vrai
+  définition deux_faits.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à faux
+  définition deux_faits.indication_injonction_ou_interdiction_omise égal à faux
+  définition deux_faits.cheque_emis_malgre_injonction_ou_interdiction égal à faux
+  définition deux_faits.incidents_ou_infractions_non_declares égal à vrai
+  définition deux_faits.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à faux
+  assertion deux_faits.infraction_1 = vrai
+  assertion deux_faits.infraction_2 = faux
+  assertion deux_faits.infraction_3 = vrai
+  assertion deux_faits.infraction_4 = faux
+  assertion deux_faits.amende_unitaire_par_fait_etabli = 12 000 €
+  assertion deux_faits.cumul_des_amendes_a_qualifier = vrai
+
+  # Cas d'essai synthétique : les quatre faits, commis par un autre que le tiré : aucune infraction.
+  définition quatre_faits_hors_tiré.date_d_application égal à |2002-01-01|
+  définition quatre_faits_hors_tiré.auteur_est_tire égal à faux
+  définition quatre_faits_hors_tiré.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à
+    vrai
+  définition quatre_faits_hors_tiré.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à vrai
+  définition quatre_faits_hors_tiré.indication_injonction_ou_interdiction_omise égal à vrai
+  définition quatre_faits_hors_tiré.cheque_emis_malgre_injonction_ou_interdiction égal à vrai
+  définition quatre_faits_hors_tiré.incidents_ou_infractions_non_declares égal à vrai
+  définition quatre_faits_hors_tiré.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à vrai
+  assertion quatre_faits_hors_tiré.infraction_1 = faux
+  assertion quatre_faits_hors_tiré.infraction_2 = faux
+  assertion quatre_faits_hors_tiré.infraction_3 = faux
+  assertion quatre_faits_hors_tiré.infraction_4 = faux
+  assertion quatre_faits_hors_tiré.amende_unitaire_par_fait_etabli = 0 €
+  assertion quatre_faits_hors_tiré.cumul_des_amendes_a_qualifier = faux
+
+  # Cas d'essai synthétique : les quatre faits commis par le tiré.
+  définition quatre_faits.date_d_application égal à |2002-01-01|
+  définition quatre_faits.auteur_est_tire égal à vrai
+  définition quatre_faits.provision_indiquee_inferieure_a_la_provision_existante_et_disponible égal à vrai
+  définition quatre_faits.cheque_rejete_pour_insuffisance_ou_indisponibilite égal à vrai
+  définition quatre_faits.indication_injonction_ou_interdiction_omise égal à vrai
+  définition quatre_faits.cheque_emis_malgre_injonction_ou_interdiction égal à vrai
+  définition quatre_faits.incidents_ou_infractions_non_declares égal à vrai
+  définition quatre_faits.manquement_l131_72_l131_73_ou_l163_6_alinea_3 égal à vrai
+  assertion quatre_faits.infraction_1 = vrai
+  assertion quatre_faits.infraction_2 = vrai
+  assertion quatre_faits.infraction_3 = vrai
+  assertion quatre_faits.infraction_4 = vrai
+  assertion quatre_faits.amende_unitaire_par_fait_etabli = 12 000 €
+  assertion quatre_faits.cumul_des_amendes_a_qualifier = vrai
 ```

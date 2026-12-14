@@ -4,6 +4,8 @@ Dans tous les cas prévus aux articles L. 163-2 à L. 163-4-1 et L. 163-7, le tr
 
 Interface `InterdictionChequesL163_6@v1`. Version applicable à compter du 2001-11-16, sans date de fin connue.
 
+L'appelant indique si l'un des cas des articles L. 163-2 à L. 163-4-1 et L. 163-7 est établi (renvois non traduits), si le tribunal a prononcé l'interdiction d'émettre des chèques et l'a déclarée exécutoire par provision, la durée en années, entière et positive ou nulle, demandée pour l'interdiction d'activité, l'information du banquier par la Banque de France et la nature de la formule demandée. La sortie dit quelles interdictions le tribunal peut prononcer, la durée de l'interdiction d'émettre des chèques, son exécution provisoire, l'injonction de restitution et l'obligation d'abstention du banquier ; l'interdiction des droits civiques et la publication, laissées au tribunal, sont hors périmètre.
+
 ```catala
 déclaration champ d'application InterdictionChequesL163_6:
   entrée date_d_application contenu date
@@ -20,55 +22,175 @@ déclaration champ d'application InterdictionChequesL163_6:
   résultat banquier_doit_s_abstenir contenu booléen
   résultat restitution_formules_imposee contenu booléen
 
-# Article L163-6 (LEGIARTI000006646194) : durée maximale de cinq ans
-déclaration constante duree_maximale_ans contenu entier égal à 5
-
 champ d'application InterdictionChequesL163_6:
-  # Début de version LEGI 2001-11-16 · LEGIARTI000006646194
+  # LEGIARTI000006646194, version applicable à compter du 2001-11-16.
   assertion date_d_application >= |2001-11-16|
 
-  définition interdiction_activite_prononcable égal à
-    infraction_l163_2_a_l163_4_1_ou_l163_7_etablie
-    et (duree_interdiction_activite_ans <= duree_maximale_ans)
+  # Article L163-6, première phrase : interdiction d'exercer une activité professionnelle ou sociale
+  # « pour une durée de cinq ans au plus », dans les cas prévus.
+  définition interdiction_activite_prononcable sous condition
+    infraction_l163_2_a_l163_4_1_ou_l163_7_etablie et duree_interdiction_activite_ans <= 5
+  conséquence égal à vrai
+  # Article L163-6, première phrase : hors des cas prévus ou au-delà de cinq ans.
+  définition interdiction_activite_prononcable sous condition
+    non (infraction_l163_2_a_l163_4_1_ou_l163_7_etablie et duree_interdiction_activite_ans <= 5)
+  conséquence égal à faux
 
+  # Article L163-6, deuxième phrase : « dans les mêmes cas », le tribunal peut interdire d'émettre des
+  # chèques.
   définition interdiction_emettre_cheques_prononcable égal à
     infraction_l163_2_a_l163_4_1_ou_l163_7_etablie
 
-  définition duree_interdiction_cheques_ans égal à
-    si interdiction_emettre_cheques_prononcee
-    alors duree_maximale_ans
-    # Article L163-6 : aucune interdiction prononcée, durée nulle.
-    sinon 0
+  # Article L163-6, deuxième phrase : interdiction « pour une durée de cinq ans ».
+  définition duree_interdiction_cheques_ans sous condition interdiction_emettre_cheques_prononcee
+  conséquence égal à 5
+  # Interface InterdictionChequesL163_6 (Article L163-6) : zéro sans interdiction prononcée.
+  définition duree_interdiction_cheques_ans sous condition non interdiction_emettre_cheques_prononcee
+  conséquence égal à 0
 
-  # Article L163-6 (LEGIARTI000006646194) : exécution provisoire, sans objet si non prononcée
-  définition interdiction_executoire_par_provision égal à
-    interdiction_emettre_cheques_prononcee
-    et appréciation_exécution_provisoire
+  # Article L163-6, troisième phrase : l'interdiction peut être déclarée exécutoire par provision.
+  définition interdiction_executoire_par_provision sous condition
+    interdiction_emettre_cheques_prononcee et appréciation_exécution_provisoire
+  conséquence égal à vrai
+  # Article L163-6, troisième phrase : sans interdiction prononcée, ou sans cette décision.
+  définition interdiction_executoire_par_provision sous condition
+    non (interdiction_emettre_cheques_prononcee et appréciation_exécution_provisoire)
+  conséquence égal à faux
 
-  définition banquier_doit_s_abstenir égal à
+  # Article L163-6, quatrième phrase : l'interdiction est assortie d'une injonction de restituer les
+  # formules.
+  définition restitution_formules_imposee égal à interdiction_emettre_cheques_prononcee
+
+  # Article L163-6, dernière phrase : le banquier informé par la Banque de France s'abstient de
+  # délivrer des formules autres que celles de retrait exclusif ou certifiées.
+  définition banquier_doit_s_abstenir sous condition
     interdiction_emettre_cheques_prononcee
     et banquier_informe_par_banque_de_france
     et non formule_demandee_certifiee_ou_retrait_especes
-
-  définition restitution_formules_imposee égal à
-    interdiction_emettre_cheques_prononcee
+  conséquence égal à vrai
+  # Article L163-6, dernière phrase : hors de ces conditions.
+  définition banquier_doit_s_abstenir sous condition
+    non (interdiction_emettre_cheques_prononcee
+    et banquier_informe_par_banque_de_france
+    et non formule_demandee_certifiee_ou_retrait_especes)
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-champ d'application TestInterdictionPrononcee:
-  définition InterdictionChequesL163_6.date_d_application égal à |2026-12-13|
-  définition InterdictionChequesL163_6.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
-  définition InterdictionChequesL163_6.interdiction_emettre_cheques_prononcee égal à vrai
-  définition InterdictionChequesL163_6.appréciation_exécution_provisoire égal à vrai
-  définition InterdictionChequesL163_6.duree_interdiction_activite_ans égal à 5
-  définition InterdictionChequesL163_6.banquier_informe_par_banque_de_france égal à vrai
-  définition InterdictionChequesL163_6.formule_demandee_certifiee_ou_retrait_especes égal à faux
-  assertion InterdictionChequesL163_6.interdiction_activite_prononcable
-  assertion InterdictionChequesL163_6.banquier_doit_s_abstenir
-```
+déclaration champ d'application TestInterdictionChequesL163_6:
+  cas_complet champ d'application InterdictionChequesL163_6
+  activité_cinq_ans champ d'application InterdictionChequesL163_6
+  activité_quatre_ans champ d'application InterdictionChequesL163_6
+  activité_six_ans champ d'application InterdictionChequesL163_6
+  sans_infraction champ d'application InterdictionChequesL163_6
+  interdiction_non_prononcée champ d'application InterdictionChequesL163_6
+  sans_exécution_provisoire champ d'application InterdictionChequesL163_6
+  banquier_non_informé champ d'application InterdictionChequesL163_6
+  formule_certifiée champ d'application InterdictionChequesL163_6
 
-Points à vérifier avant livraison :
-- La fiche N1 est tronquée après `résultat inte`. J'ai complété les sorties restantes à partir de la section « Sorties » de la fiche, mais la déclaration n'est pas recopiée à l'identique au-delà de cette coupure. Il faut vérifier le texte complet de la fiche.
-- Je n'ai pas compilé ce code. La syntaxe des constantes de niveau supérieur, des champs de test et de la comparaison de dates doit être validée avec `catala` 1.3.2.
-- Les commentaires de citation sont en `#`, comme demandé. Vérifier qu'ils ne sont pas interprétés comme des titres Markdown par le compilateur.
+champ d'application TestInterdictionChequesL163_6:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction établie,
+  # interdiction prononcée et exécutoire, activité interdite trois ans.
+  définition cas_complet.date_d_application égal à |2001-11-16|
+  définition cas_complet.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition cas_complet.interdiction_emettre_cheques_prononcee égal à vrai
+  définition cas_complet.appréciation_exécution_provisoire égal à vrai
+  définition cas_complet.duree_interdiction_activite_ans égal à 3
+  définition cas_complet.banquier_informe_par_banque_de_france égal à vrai
+  définition cas_complet.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion cas_complet.interdiction_activite_prononcable = vrai
+  assertion cas_complet.interdiction_emettre_cheques_prononcable = vrai
+  assertion cas_complet.duree_interdiction_cheques_ans = 5
+  assertion cas_complet.interdiction_executoire_par_provision = vrai
+  assertion cas_complet.banquier_doit_s_abstenir = vrai
+  assertion cas_complet.restitution_formules_imposee = vrai
+
+  # Cas d'essai synthétique : durée d'activité de cinq ans, égale au maximum.
+  définition activité_cinq_ans.date_d_application égal à |2001-11-16|
+  définition activité_cinq_ans.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition activité_cinq_ans.interdiction_emettre_cheques_prononcee égal à vrai
+  définition activité_cinq_ans.appréciation_exécution_provisoire égal à vrai
+  définition activité_cinq_ans.duree_interdiction_activite_ans égal à 5
+  définition activité_cinq_ans.banquier_informe_par_banque_de_france égal à vrai
+  définition activité_cinq_ans.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion activité_cinq_ans.interdiction_activite_prononcable = vrai
+
+  # Cas d'essai synthétique : durée de quatre ans, juste en dessous.
+  définition activité_quatre_ans.date_d_application égal à |2001-11-16|
+  définition activité_quatre_ans.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition activité_quatre_ans.interdiction_emettre_cheques_prononcee égal à vrai
+  définition activité_quatre_ans.appréciation_exécution_provisoire égal à vrai
+  définition activité_quatre_ans.duree_interdiction_activite_ans égal à 4
+  définition activité_quatre_ans.banquier_informe_par_banque_de_france égal à vrai
+  définition activité_quatre_ans.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion activité_quatre_ans.interdiction_activite_prononcable = vrai
+
+  # Cas d'essai synthétique : durée de six ans, juste au-dessus : non prononçable.
+  définition activité_six_ans.date_d_application égal à |2001-11-16|
+  définition activité_six_ans.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition activité_six_ans.interdiction_emettre_cheques_prononcee égal à vrai
+  définition activité_six_ans.appréciation_exécution_provisoire égal à vrai
+  définition activité_six_ans.duree_interdiction_activite_ans égal à 6
+  définition activité_six_ans.banquier_informe_par_banque_de_france égal à vrai
+  définition activité_six_ans.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion activité_six_ans.interdiction_activite_prononcable = faux
+
+  # Cas d'essai synthétique : aucun des cas prévus n'est établi.
+  définition sans_infraction.date_d_application égal à |2001-11-16|
+  définition sans_infraction.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à faux
+  définition sans_infraction.interdiction_emettre_cheques_prononcee égal à vrai
+  définition sans_infraction.appréciation_exécution_provisoire égal à vrai
+  définition sans_infraction.duree_interdiction_activite_ans égal à 3
+  définition sans_infraction.banquier_informe_par_banque_de_france égal à vrai
+  définition sans_infraction.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion sans_infraction.interdiction_activite_prononcable = faux
+  assertion sans_infraction.interdiction_emettre_cheques_prononcable = faux
+
+  # Cas d'essai synthétique : interdiction d'émettre non prononcée ; l'appréciation d'exécution
+  # provisoire est sans objet.
+  définition interdiction_non_prononcée.date_d_application égal à |2001-11-16|
+  définition interdiction_non_prononcée.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition interdiction_non_prononcée.interdiction_emettre_cheques_prononcee égal à faux
+  définition interdiction_non_prononcée.appréciation_exécution_provisoire égal à vrai
+  définition interdiction_non_prononcée.duree_interdiction_activite_ans égal à 3
+  définition interdiction_non_prononcée.banquier_informe_par_banque_de_france égal à vrai
+  définition interdiction_non_prononcée.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion interdiction_non_prononcée.interdiction_emettre_cheques_prononcable = vrai
+  assertion interdiction_non_prononcée.duree_interdiction_cheques_ans = 0
+  assertion interdiction_non_prononcée.interdiction_executoire_par_provision = faux
+  assertion interdiction_non_prononcée.banquier_doit_s_abstenir = faux
+  assertion interdiction_non_prononcée.restitution_formules_imposee = faux
+
+  # Cas d'essai synthétique : interdiction prononcée sans exécution provisoire.
+  définition sans_exécution_provisoire.date_d_application égal à |2001-11-16|
+  définition sans_exécution_provisoire.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition sans_exécution_provisoire.interdiction_emettre_cheques_prononcee égal à vrai
+  définition sans_exécution_provisoire.appréciation_exécution_provisoire égal à faux
+  définition sans_exécution_provisoire.duree_interdiction_activite_ans égal à 3
+  définition sans_exécution_provisoire.banquier_informe_par_banque_de_france égal à vrai
+  définition sans_exécution_provisoire.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion sans_exécution_provisoire.duree_interdiction_cheques_ans = 5
+  assertion sans_exécution_provisoire.interdiction_executoire_par_provision = faux
+  assertion sans_exécution_provisoire.restitution_formules_imposee = vrai
+
+  # Cas d'essai synthétique : banquier non informé par la Banque de France.
+  définition banquier_non_informé.date_d_application égal à |2001-11-16|
+  définition banquier_non_informé.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition banquier_non_informé.interdiction_emettre_cheques_prononcee égal à vrai
+  définition banquier_non_informé.appréciation_exécution_provisoire égal à vrai
+  définition banquier_non_informé.duree_interdiction_activite_ans égal à 3
+  définition banquier_non_informé.banquier_informe_par_banque_de_france égal à faux
+  définition banquier_non_informé.formule_demandee_certifiee_ou_retrait_especes égal à faux
+  assertion banquier_non_informé.banquier_doit_s_abstenir = faux
+
+  # Cas d'essai synthétique : formule certifiée ou de retrait exclusif demandée.
+  définition formule_certifiée.date_d_application égal à |2001-11-16|
+  définition formule_certifiée.infraction_l163_2_a_l163_4_1_ou_l163_7_etablie égal à vrai
+  définition formule_certifiée.interdiction_emettre_cheques_prononcee égal à vrai
+  définition formule_certifiée.appréciation_exécution_provisoire égal à vrai
+  définition formule_certifiée.duree_interdiction_activite_ans égal à 3
+  définition formule_certifiée.banquier_informe_par_banque_de_france égal à vrai
+  définition formule_certifiée.formule_demandee_certifiee_ou_retrait_especes égal à vrai
+  assertion formule_certifiée.banquier_doit_s_abstenir = faux
+```

@@ -4,10 +4,9 @@ Indépendamment des formalités prescrites pour l'exercice de l'action en garant
 
 Interface `SaisieConservatoireChèqueProtêt@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
-```catala
-# LEGIARTI LEGIARTI000006645321
-définition date_debut_version égal à |2005-12-31|
+L'appelant indique si le demandeur est le porteur, si le chèque est protesté, si le juge a donné sa permission et si les effets mobiliers visés appartiennent aux endosseurs. La sortie dit si la saisie conservatoire est une faculté ouverte ; les formalités de l'action en garantie n'y jouent pas, le texte les écartant (« indépendamment »), et l'exercice de la faculté comme la décision du juge restent hors périmètre.
 
+```catala
 déclaration champ d'application SaisieConservatoireChèqueProtêt:
   entrée date_d_application contenu date
   entrée demandeur_est_le_porteur_du_chèque contenu booléen
@@ -17,25 +16,76 @@ déclaration champ d'application SaisieConservatoireChèqueProtêt:
   résultat saisie_conservatoire_permise contenu booléen
 
 champ d'application SaisieConservatoireChèqueProtêt:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645321
+  # LEGIARTI000006645321, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI LEGIARTI000006645321
-  définition saisie_conservatoire_permise égal à
+  # Article L131-68, alinéa unique : le porteur d'un chèque protesté peut, avec la permission du juge,
+  # saisir conservatoirement les effets mobiliers des endosseurs.
+  définition saisie_conservatoire_permise sous condition
     demandeur_est_le_porteur_du_chèque
     et chèque_protesté
     et permission_du_juge_obtenue
     et effets_mobiliers_appartiennent_aux_endosseurs
+  conséquence égal à vrai
+
+  # Article L131-68, alinéa unique : hors de ces quatre conditions, la faculté n'est pas ouverte.
+  définition saisie_conservatoire_permise sous condition
+    non (demandeur_est_le_porteur_du_chèque
+    et chèque_protesté
+    et permission_du_juge_obtenue
+    et effets_mobiliers_appartiennent_aux_endosseurs)
+  conséquence égal à faux
 ```
 
 ```catala
-# LEGIARTI LEGIARTI000006645321
 #[test]
-champ d'application TestSaisieConservatoireFaculteOuverte:
-  définition SaisieConservatoireChèqueProtêt.date_d_application égal à |2006-01-15|
-  définition SaisieConservatoireChèqueProtêt.demandeur_est_le_porteur_du_chèque égal à vrai
-  définition SaisieConservatoireChèqueProtêt.chèque_protesté égal à vrai
-  définition SaisieConservatoireChèqueProtêt.permission_du_juge_obtenue égal à vrai
-  définition SaisieConservatoireChèqueProtêt.effets_mobiliers_appartiennent_aux_endosseurs égal à vrai
-  assertion SaisieConservatoireChèqueProtêt.saisie_conservatoire_permise
+déclaration champ d'application TestSaisieConservatoireChèqueProtêt:
+  faculté_ouverte champ d'application SaisieConservatoireChèqueProtêt
+  demandeur_non_porteur champ d'application SaisieConservatoireChèqueProtêt
+  chèque_non_protesté champ d'application SaisieConservatoireChèqueProtêt
+  sans_permission champ d'application SaisieConservatoireChèqueProtêt
+  effets_d_un_tiers champ d'application SaisieConservatoireChèqueProtêt
+
+champ d'application TestSaisieConservatoireChèqueProtêt:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre conditions
+  # sont réunies, la saisie est permise.
+  définition faculté_ouverte.date_d_application égal à |2005-12-31|
+  définition faculté_ouverte.demandeur_est_le_porteur_du_chèque égal à vrai
+  définition faculté_ouverte.chèque_protesté égal à vrai
+  définition faculté_ouverte.permission_du_juge_obtenue égal à vrai
+  définition faculté_ouverte.effets_mobiliers_appartiennent_aux_endosseurs égal à vrai
+  assertion faculté_ouverte.saisie_conservatoire_permise = vrai
+
+  # Cas d'essai synthétique : le demandeur n'est pas le porteur ; la saisie n'est pas permise.
+  définition demandeur_non_porteur.date_d_application égal à |2005-12-31|
+  définition demandeur_non_porteur.demandeur_est_le_porteur_du_chèque égal à faux
+  définition demandeur_non_porteur.chèque_protesté égal à vrai
+  définition demandeur_non_porteur.permission_du_juge_obtenue égal à vrai
+  définition demandeur_non_porteur.effets_mobiliers_appartiennent_aux_endosseurs égal à vrai
+  assertion demandeur_non_porteur.saisie_conservatoire_permise = faux
+
+  # Cas d'essai synthétique : le chèque n'est pas protesté ; la saisie n'est pas permise.
+  définition chèque_non_protesté.date_d_application égal à |2005-12-31|
+  définition chèque_non_protesté.demandeur_est_le_porteur_du_chèque égal à vrai
+  définition chèque_non_protesté.chèque_protesté égal à faux
+  définition chèque_non_protesté.permission_du_juge_obtenue égal à vrai
+  définition chèque_non_protesté.effets_mobiliers_appartiennent_aux_endosseurs égal à vrai
+  assertion chèque_non_protesté.saisie_conservatoire_permise = faux
+
+  # Cas d'essai synthétique : le juge n'a pas donné sa permission ; la saisie n'est pas permise.
+  définition sans_permission.date_d_application égal à |2005-12-31|
+  définition sans_permission.demandeur_est_le_porteur_du_chèque égal à vrai
+  définition sans_permission.chèque_protesté égal à vrai
+  définition sans_permission.permission_du_juge_obtenue égal à faux
+  définition sans_permission.effets_mobiliers_appartiennent_aux_endosseurs égal à vrai
+  assertion sans_permission.saisie_conservatoire_permise = faux
+
+  # Cas d'essai synthétique : les effets visés n'appartiennent pas aux endosseurs ; la saisie n'est pas
+  # permise.
+  définition effets_d_un_tiers.date_d_application égal à |2005-12-31|
+  définition effets_d_un_tiers.demandeur_est_le_porteur_du_chèque égal à vrai
+  définition effets_d_un_tiers.chèque_protesté égal à vrai
+  définition effets_d_un_tiers.permission_du_juge_obtenue égal à vrai
+  définition effets_d_un_tiers.effets_mobiliers_appartiennent_aux_endosseurs égal à faux
+  assertion effets_d_un_tiers.saisie_conservatoire_permise = faux
 ```

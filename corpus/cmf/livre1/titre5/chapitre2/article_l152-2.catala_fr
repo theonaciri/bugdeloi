@@ -4,6 +4,8 @@ Les personnes physiques, les associations, les sociétés n'ayant pas la forme c
 
 Interface `AssujettissementComptesÉtranger152_2@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique la catégorie de la personne (une société de forme commerciale relève de `AutrePersonne`) et si elle est domiciliée ou établie en France. La sortie dit si la personne entre dans le champ du renvoi au deuxième alinéa de l'article 1649 A du code général des impôts, dont le contenu n'est pas traduit ici.
+
 ```catala
 déclaration énumération AssujettissementComptesÉtranger152_2CatégorieDePersonne:
   -- PersonnePhysique
@@ -17,30 +19,77 @@ déclaration champ d'application AssujettissementComptesÉtranger152_2:
   entrée domiciliée_en_France contenu booléen
   entrée établie_en_France contenu booléen
   résultat soumise_au_deuxième_alinéa_de_1649_A contenu booléen
-
-# LEGIARTI000006645779
-règle DATE_DEBUT_VERSION contenu date égal à |2001-01-01|
+  interne catégorie_visée contenu booléen
+  interne rattachée_à_la_France contenu booléen
 
 champ d'application AssujettissementComptesÉtranger152_2:
-  # Début de version LEGI 2001-01-01 · LEGIARTI000006645779
+  # LEGIARTI000006645779, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
-  définition soumise_au_deuxième_alinéa_de_1649_A égal à
-    (catégorie_de_personne ≠ AutrePersonne)
-    et (domiciliée_en_France ou établie_en_France)
+
+  # Article L152-2, alinéa unique : personnes physiques, associations, sociétés n'ayant pas la forme
+  # commerciale.
+  définition catégorie_visée égal à
+    selon catégorie_de_personne sous forme
+    -- AutrePersonne : faux
+    -- n'importe quel : vrai
+
+  # Article L152-2, alinéa unique : « domiciliées ou établies en France ».
+  définition rattachée_à_la_France égal à domiciliée_en_France ou établie_en_France
+
+  # Article L152-2, alinéa unique : ces personnes sont soumises au deuxième alinéa de l'article 1649 A
+  # du code général des impôts.
+  définition soumise_au_deuxième_alinéa_de_1649_A sous condition
+    catégorie_visée et rattachée_à_la_France
+  conséquence égal à vrai
+  # Article L152-2, alinéa unique : hors de ces catégories ou sans rattachement à la France.
+  définition soumise_au_deuxième_alinéa_de_1649_A sous condition
+    non (catégorie_visée et rattachée_à_la_France)
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestPersonnePhysiqueDomiciliée:
-  résultat ok contenu booléen
+déclaration champ d'application TestAssujettissementComptesÉtranger152_2:
+  personne_physique_domiciliée champ d'application AssujettissementComptesÉtranger152_2
+  association_établie champ d'application AssujettissementComptesÉtranger152_2
+  société_civile champ d'application AssujettissementComptesÉtranger152_2
+  société_commerciale champ d'application AssujettissementComptesÉtranger152_2
+  hors_de_France champ d'application AssujettissementComptesÉtranger152_2
 
-champ d'application TestPersonnePhysiqueDomiciliée:
-  définition ok égal à
-    AssujettissementComptesÉtranger152_2 {
-      -- date_d_application: |2020-01-01|
-      -- catégorie_de_personne: PersonnePhysique
-      -- domiciliée_en_France: vrai
-      -- établie_en_France: faux
-    }.soumise_au_deuxième_alinéa_de_1649_A
-  assertion ok
+champ d'application TestAssujettissementComptesÉtranger152_2:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne physique
+  # domiciliée en France : soumise.
+  définition personne_physique_domiciliée.date_d_application égal à |2001-01-01|
+  définition personne_physique_domiciliée.catégorie_de_personne égal à PersonnePhysique
+  définition personne_physique_domiciliée.domiciliée_en_France égal à vrai
+  définition personne_physique_domiciliée.établie_en_France égal à faux
+  assertion personne_physique_domiciliée.soumise_au_deuxième_alinéa_de_1649_A = vrai
+
+  # Cas d'essai synthétique : association établie, non domiciliée, en France : soumise.
+  définition association_établie.date_d_application égal à |2001-01-01|
+  définition association_établie.catégorie_de_personne égal à Association
+  définition association_établie.domiciliée_en_France égal à faux
+  définition association_établie.établie_en_France égal à vrai
+  assertion association_établie.soumise_au_deuxième_alinéa_de_1649_A = vrai
+
+  # Cas d'essai synthétique : société sans forme commerciale domiciliée en France : soumise.
+  définition société_civile.date_d_application égal à |2001-01-01|
+  définition société_civile.catégorie_de_personne égal à SociétéSansFormeCommerciale
+  définition société_civile.domiciliée_en_France égal à vrai
+  définition société_civile.établie_en_France égal à faux
+  assertion société_civile.soumise_au_deuxième_alinéa_de_1649_A = vrai
+
+  # Cas d'essai synthétique : autre personne, telle une société commerciale : non soumise.
+  définition société_commerciale.date_d_application égal à |2001-01-01|
+  définition société_commerciale.catégorie_de_personne égal à AutrePersonne
+  définition société_commerciale.domiciliée_en_France égal à vrai
+  définition société_commerciale.établie_en_France égal à faux
+  assertion société_commerciale.soumise_au_deuxième_alinéa_de_1649_A = faux
+
+  # Cas d'essai synthétique : personne physique ni domiciliée ni établie en France : non soumise.
+  définition hors_de_France.date_d_application égal à |2001-01-01|
+  définition hors_de_France.catégorie_de_personne égal à PersonnePhysique
+  définition hors_de_France.domiciliée_en_France égal à faux
+  définition hors_de_France.établie_en_France égal à faux
+  assertion hors_de_France.soumise_au_deuxième_alinéa_de_1649_A = faux
 ```

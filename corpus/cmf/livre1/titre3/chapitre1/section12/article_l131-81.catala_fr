@@ -4,7 +4,7 @@ I. - Le tiré doit payer, nonobstant l'absence, l'insuffisance ou l'indisponibil
 
 Interface `ObligationDePaiementTiré@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
-# LEGIARTI000006645617 — enums d'interface
+L'appelant décrit la formule (non restituée, délivrée en violation des articles L. 131-72 et L. 163-6, délivrée à un nouveau client condamné ou interdit et inscrit au fichier), l'appréciation sur les diligences du tiré, le refus éventuel et le montant du chèque ; le contenu des articles cités n'est pas traduit. La sortie dit si la formule relève du I, si le tiré doit payer malgré le défaut de provision, s'il est solidairement tenu après un refus (montant du chèque, dommages-intérêts laissés au juge) et si une justification est due. Suivant la fiche, une formule non restituée reste « mentionnée au I » pour le II même quand le tiré justifie de ses diligences, ce que le texte ne tranche pas expressément.
 
 ```catala
 déclaration énumération ObligationDePaiementTiréMontant:
@@ -14,11 +14,7 @@ déclaration énumération ObligationDePaiementTiréMontant:
 déclaration énumération ObligationDePaiementTiréDommages:
   -- AucunDommage
   -- DommagesÀÉvaluer
-```
 
-# LEGIARTI000006645617 — déclaration du champ d'application (recopie figée)
-
-```catala
 déclaration champ d'application ObligationDePaiementTiré:
   entrée date_d_application contenu date
   entrée formule_non_restituée_selon_L131_73 contenu booléen
@@ -37,78 +33,339 @@ déclaration champ d'application ObligationDePaiementTiré:
   résultat montant_dû_au_titre_du_chèque contenu ObligationDePaiementTiréMontant
   résultat dommages_intérêts_au_porteur contenu ObligationDePaiementTiréDommages
   résultat justification_requise contenu booléen
-```
+  interne formule_du_1 contenu booléen
+  interne formule_du_2 contenu booléen
 
-# LEGIARTI000006645617 — I, 1 et 2 : formule mentionnée au I
-
-```catala
 champ d'application ObligationDePaiementTiré:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645617
+  # LEGIARTI000006645617, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  définition formule_mentionnée_au_I égal à
-    formule_non_restituée_selon_L131_73
-    ou (formule_délivrée_en_violation_de_L131_72
-        et formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6)
+  # Article L131-81, I, 1 : formule dont le tiré n'a pas obtenu la restitution.
+  définition formule_du_1 égal à formule_non_restituée_selon_L131_73
+
+  # Article L131-81, I, 2 : violation de L. 131-72 et du troisième alinéa de L. 163-6, ou formule
+  # délivrée à un nouveau client condamné ou interdit et inscrit pour ces motifs au fichier.
+  définition formule_du_2 égal à
+    (formule_délivrée_en_violation_de_L131_72
+      et formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6)
     ou (client_est_nouveau
-        et (client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6
-             ou client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73)
-        et nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs)
-```
+      et (client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6
+        ou client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73)
+      et nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs)
 
-# LEGIARTI000006645617 — I : obligation de payer nonobstant la provision
+  # TODO juridique : la fiche range la formule non restituée parmi les « formules mentionnées au I »
+  # même quand le tiré justifie de ses diligences ; le texte ne dit pas si l'exception du 1 la retire
+  # aussi du II, et l'interface n'a pas d'entrée pour cette lecture.
+  # Article L131-81, I : formules mentionnées au 1 et au 2.
+  définition formule_mentionnée_au_I égal à formule_du_1 ou formule_du_2
 
-```catala
-  définition obligation_de_payer égal à
-    (formule_non_restituée_selon_L131_73
-       et non appréciation_tiré_justifie_des_diligences_de_L131_73)
-    ou (formule_délivrée_en_violation_de_L131_72
-        et formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6)
-    ou (client_est_nouveau
-        et (client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6
-             ou client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73)
-        et nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs)
-```
+  # Article L131-81, I : le tiré doit payer, nonobstant l'état de la provision.
+  étiquette obligation_du_I
+  définition obligation_de_payer sous condition formule_du_1 ou formule_du_2
+  conséquence égal à vrai
 
-# LEGIARTI000006645617 — II : responsabilité solidaire, montant et dommages
+  # Article L131-81, I, 1 : « sauf s'il justifie qu'il a mis en oeuvre les diligences » ; l'exception
+  # ne vaut que pour le 1.
+  exception obligation_du_I
+  définition obligation_de_payer sous condition
+    formule_du_1 et appréciation_tiré_justifie_des_diligences_de_L131_73 et non formule_du_2
+  conséquence égal à faux
 
-```catala
-  définition responsabilité_solidaire_du_tiré égal à
+  # Article L131-81, I : formule qui ne relève ni du 1 ni du 2.
+  définition obligation_de_payer sous condition non (formule_du_1 ou formule_du_2)
+  conséquence égal à faux
+
+  # Article L131-81, II, première phrase : refus de payer un chèque émis au moyen d'une formule
+  # mentionnée au I.
+  définition responsabilité_solidaire_du_tiré sous condition
     tiré_a_refusé_le_paiement et formule_mentionnée_au_I
+  conséquence égal à vrai
+  # Article L131-81, II, première phrase : hors de ce cas.
+  définition responsabilité_solidaire_du_tiré sous condition
+    non (tiré_a_refusé_le_paiement et formule_mentionnée_au_I)
+  conséquence égal à faux
 
-  définition montant_dû_au_titre_du_chèque égal à
-    si responsabilité_solidaire_du_tiré
-    alors MontantDû montant_du_chèque
-    sinon AucunMontantDû
+  # Article L131-81, II, première phrase : une somme égale au montant du chèque.
+  définition montant_dû_au_titre_du_chèque sous condition responsabilité_solidaire_du_tiré
+  conséquence égal à MontantDû contenu montant_du_chèque
+  # Article L131-81, II, première phrase : hors de ce cas.
+  définition montant_dû_au_titre_du_chèque sous condition non responsabilité_solidaire_du_tiré
+  conséquence égal à AucunMontantDû
 
-  définition dommages_intérêts_au_porteur égal à
-    si responsabilité_solidaire_du_tiré
-    alors DommagesÀÉvaluer
-    sinon AucunDommage
+  # Article L131-81, II, première phrase : dommages-intérêts accordés au porteur, laissés au juge.
+  définition dommages_intérêts_au_porteur sous condition responsabilité_solidaire_du_tiré
+  conséquence égal à DommagesÀÉvaluer
+  # Article L131-81, II, première phrase : hors de ce cas.
+  définition dommages_intérêts_au_porteur sous condition non responsabilité_solidaire_du_tiré
+  conséquence égal à AucunDommage
 
-  définition justification_requise égal à
-    tiré_a_refusé_le_paiement
+  # Article L131-81, II, seconde phrase : la justification est due dès le refus de paiement.
+  définition justification_requise égal à tiré_a_refusé_le_paiement
 ```
-
-# LEGIARTI000006645617 — test : diligences de L. 131-73 justifiées
 
 ```catala
 #[test]
-champ d'application TestDiligencesL131_73:
-  assertion
-    ObligationDePaiementTiré {
-      -- date_d_application : |2006-01-15|
-      -- formule_non_restituée_selon_L131_73 : vrai
-      -- appréciation_tiré_justifie_des_diligences_de_L131_73 : vrai
-      -- formule_délivrée_en_violation_de_L131_72 : faux
-      -- formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 : faux
-      -- client_est_nouveau : faux
-      -- client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 : faux
-      -- client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 : faux
-      -- nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs : faux
-      -- tiré_a_refusé_le_paiement : vrai
-      -- montant_du_chèque : 100,00 €
-    }.obligation_de_payer = faux
-```
+déclaration champ d'application TestObligationDePaiementTiré:
+  non_restituée_refusée champ d'application ObligationDePaiementTiré
+  diligences_justifiées champ d'application ObligationDePaiementTiré
+  diligences_et_formule_du_2 champ d'application ObligationDePaiementTiré
+  double_violation champ d'application ObligationDePaiementTiré
+  violation_L131_72_seule champ d'application ObligationDePaiementTiré
+  violation_L163_6_seule champ d'application ObligationDePaiementTiré
+  nouveau_client_condamné champ d'application ObligationDePaiementTiré
+  nouveau_client_interdit champ d'application ObligationDePaiementTiré
+  client_ancien champ d'application ObligationDePaiementTiré
+  client_non_inscrit champ d'application ObligationDePaiementTiré
+  client_ni_condamné_ni_interdit champ d'application ObligationDePaiementTiré
+  paiement_non_refusé champ d'application ObligationDePaiementTiré
 
-Remarque : ce fichier n'a pas été compilé (aucun outil autorisé). La syntaxe des appels de champ d'application dans le bloc `#[test]` et les littéraux monétaires est à valider avec `catala` 1.3.2 avant intégration.
+champ d'application TestObligationDePaiementTiré:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formule non restituée,
+  # paiement refusé d'un chèque de 100 € : le tiré doit payer et répond de 100 € et des dommages.
+  définition non_restituée_refusée.date_d_application égal à |2005-12-31|
+  définition non_restituée_refusée.formule_non_restituée_selon_L131_73 égal à vrai
+  définition non_restituée_refusée.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition non_restituée_refusée.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition non_restituée_refusée.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition non_restituée_refusée.client_est_nouveau égal à faux
+  définition non_restituée_refusée.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition non_restituée_refusée.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition non_restituée_refusée.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition non_restituée_refusée.tiré_a_refusé_le_paiement égal à vrai
+  définition non_restituée_refusée.montant_du_chèque égal à 100 €
+  assertion non_restituée_refusée.formule_mentionnée_au_I = vrai
+  assertion non_restituée_refusée.obligation_de_payer = vrai
+  assertion non_restituée_refusée.responsabilité_solidaire_du_tiré = vrai
+  assertion non_restituée_refusée.montant_dû_au_titre_du_chèque = MontantDû contenu 100 €
+  assertion non_restituée_refusée.dommages_intérêts_au_porteur = DommagesÀÉvaluer
+  assertion non_restituée_refusée.justification_requise = vrai
+
+  # Cas d'essai synthétique : formule non restituée, diligences justifiées : pas d'obligation de payer ;
+  # la formule reste mentionnée au I selon la fiche, d'où la responsabilité après refus.
+  définition diligences_justifiées.date_d_application égal à |2005-12-31|
+  définition diligences_justifiées.formule_non_restituée_selon_L131_73 égal à vrai
+  définition diligences_justifiées.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à vrai
+  définition diligences_justifiées.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition diligences_justifiées.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition diligences_justifiées.client_est_nouveau égal à faux
+  définition diligences_justifiées.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition diligences_justifiées.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition diligences_justifiées.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition diligences_justifiées.tiré_a_refusé_le_paiement égal à vrai
+  définition diligences_justifiées.montant_du_chèque égal à 100 €
+  assertion diligences_justifiées.formule_mentionnée_au_I = vrai
+  assertion diligences_justifiées.obligation_de_payer = faux
+  assertion diligences_justifiées.responsabilité_solidaire_du_tiré = vrai
+  assertion diligences_justifiées.montant_dû_au_titre_du_chèque = MontantDû contenu 100 €
+  assertion diligences_justifiées.dommages_intérêts_au_porteur = DommagesÀÉvaluer
+  assertion diligences_justifiées.justification_requise = vrai
+
+  # Cas d'essai synthétique : diligences justifiées pour le 1, mais violation des deux textes du 2 :
+  # le tiré doit payer.
+  définition diligences_et_formule_du_2.date_d_application égal à |2005-12-31|
+  définition diligences_et_formule_du_2.formule_non_restituée_selon_L131_73 égal à vrai
+  définition diligences_et_formule_du_2.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à vrai
+  définition diligences_et_formule_du_2.formule_délivrée_en_violation_de_L131_72 égal à vrai
+  définition diligences_et_formule_du_2.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à
+    vrai
+  définition diligences_et_formule_du_2.client_est_nouveau égal à faux
+  définition diligences_et_formule_du_2.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à
+    faux
+  définition diligences_et_formule_du_2.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à
+    faux
+  définition diligences_et_formule_du_2.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition diligences_et_formule_du_2.tiré_a_refusé_le_paiement égal à vrai
+  définition diligences_et_formule_du_2.montant_du_chèque égal à 100 €
+  assertion diligences_et_formule_du_2.formule_mentionnée_au_I = vrai
+  assertion diligences_et_formule_du_2.obligation_de_payer = vrai
+  assertion diligences_et_formule_du_2.responsabilité_solidaire_du_tiré = vrai
+  assertion diligences_et_formule_du_2.montant_dû_au_titre_du_chèque = MontantDû contenu 100 €
+  assertion diligences_et_formule_du_2.dommages_intérêts_au_porteur = DommagesÀÉvaluer
+  assertion diligences_et_formule_du_2.justification_requise = vrai
+
+  # Cas d'essai synthétique : formule restituée, délivrée en violation de L. 131-72 et de L. 163-6.
+  définition double_violation.date_d_application égal à |2005-12-31|
+  définition double_violation.formule_non_restituée_selon_L131_73 égal à faux
+  définition double_violation.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition double_violation.formule_délivrée_en_violation_de_L131_72 égal à vrai
+  définition double_violation.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à vrai
+  définition double_violation.client_est_nouveau égal à faux
+  définition double_violation.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition double_violation.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition double_violation.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition double_violation.tiré_a_refusé_le_paiement égal à vrai
+  définition double_violation.montant_du_chèque égal à 100 €
+  assertion double_violation.formule_mentionnée_au_I = vrai
+  assertion double_violation.obligation_de_payer = vrai
+  assertion double_violation.responsabilité_solidaire_du_tiré = vrai
+  assertion double_violation.montant_dû_au_titre_du_chèque = MontantDû contenu 100 €
+  assertion double_violation.dommages_intérêts_au_porteur = DommagesÀÉvaluer
+  assertion double_violation.justification_requise = vrai
+
+  # Cas d'essai synthétique : violation de L. 131-72 seule ; la formule ne relève pas du I.
+  définition violation_L131_72_seule.date_d_application égal à |2005-12-31|
+  définition violation_L131_72_seule.formule_non_restituée_selon_L131_73 égal à faux
+  définition violation_L131_72_seule.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition violation_L131_72_seule.formule_délivrée_en_violation_de_L131_72 égal à vrai
+  définition violation_L131_72_seule.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition violation_L131_72_seule.client_est_nouveau égal à faux
+  définition violation_L131_72_seule.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition violation_L131_72_seule.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition violation_L131_72_seule.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition violation_L131_72_seule.tiré_a_refusé_le_paiement égal à vrai
+  définition violation_L131_72_seule.montant_du_chèque égal à 100 €
+  assertion violation_L131_72_seule.formule_mentionnée_au_I = faux
+  assertion violation_L131_72_seule.obligation_de_payer = faux
+  assertion violation_L131_72_seule.responsabilité_solidaire_du_tiré = faux
+  assertion violation_L131_72_seule.montant_dû_au_titre_du_chèque = AucunMontantDû
+  assertion violation_L131_72_seule.dommages_intérêts_au_porteur = AucunDommage
+  assertion violation_L131_72_seule.justification_requise = vrai
+
+  # Cas d'essai synthétique : violation du troisième alinéa de L. 163-6 seule ; hors du I.
+  définition violation_L163_6_seule.date_d_application égal à |2005-12-31|
+  définition violation_L163_6_seule.formule_non_restituée_selon_L131_73 égal à faux
+  définition violation_L163_6_seule.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition violation_L163_6_seule.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition violation_L163_6_seule.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à vrai
+  définition violation_L163_6_seule.client_est_nouveau égal à faux
+  définition violation_L163_6_seule.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition violation_L163_6_seule.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition violation_L163_6_seule.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition violation_L163_6_seule.tiré_a_refusé_le_paiement égal à vrai
+  définition violation_L163_6_seule.montant_du_chèque égal à 100 €
+  assertion violation_L163_6_seule.formule_mentionnée_au_I = faux
+  assertion violation_L163_6_seule.obligation_de_payer = faux
+  assertion violation_L163_6_seule.responsabilité_solidaire_du_tiré = faux
+  assertion violation_L163_6_seule.montant_dû_au_titre_du_chèque = AucunMontantDû
+  assertion violation_L163_6_seule.dommages_intérêts_au_porteur = AucunDommage
+  assertion violation_L163_6_seule.justification_requise = vrai
+
+  # Cas d'essai synthétique : nouveau client condamné et inscrit au fichier.
+  définition nouveau_client_condamné.date_d_application égal à |2005-12-31|
+  définition nouveau_client_condamné.formule_non_restituée_selon_L131_73 égal à faux
+  définition nouveau_client_condamné.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition nouveau_client_condamné.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition nouveau_client_condamné.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition nouveau_client_condamné.client_est_nouveau égal à vrai
+  définition nouveau_client_condamné.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à vrai
+  définition nouveau_client_condamné.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition nouveau_client_condamné.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    vrai
+  définition nouveau_client_condamné.tiré_a_refusé_le_paiement égal à vrai
+  définition nouveau_client_condamné.montant_du_chèque égal à 100 €
+  assertion nouveau_client_condamné.formule_mentionnée_au_I = vrai
+  assertion nouveau_client_condamné.obligation_de_payer = vrai
+  assertion nouveau_client_condamné.responsabilité_solidaire_du_tiré = vrai
+  assertion nouveau_client_condamné.montant_dû_au_titre_du_chèque = MontantDû contenu 100 €
+  assertion nouveau_client_condamné.dommages_intérêts_au_porteur = DommagesÀÉvaluer
+  assertion nouveau_client_condamné.justification_requise = vrai
+
+  # Cas d'essai synthétique : nouveau client interdit et inscrit au fichier.
+  définition nouveau_client_interdit.date_d_application égal à |2005-12-31|
+  définition nouveau_client_interdit.formule_non_restituée_selon_L131_73 égal à faux
+  définition nouveau_client_interdit.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition nouveau_client_interdit.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition nouveau_client_interdit.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition nouveau_client_interdit.client_est_nouveau égal à vrai
+  définition nouveau_client_interdit.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition nouveau_client_interdit.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à vrai
+  définition nouveau_client_interdit.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    vrai
+  définition nouveau_client_interdit.tiré_a_refusé_le_paiement égal à vrai
+  définition nouveau_client_interdit.montant_du_chèque égal à 100 €
+  assertion nouveau_client_interdit.formule_mentionnée_au_I = vrai
+  assertion nouveau_client_interdit.obligation_de_payer = vrai
+  assertion nouveau_client_interdit.responsabilité_solidaire_du_tiré = vrai
+  assertion nouveau_client_interdit.montant_dû_au_titre_du_chèque = MontantDû contenu 100 €
+  assertion nouveau_client_interdit.dommages_intérêts_au_porteur = DommagesÀÉvaluer
+  assertion nouveau_client_interdit.justification_requise = vrai
+
+  # Cas d'essai synthétique : client condamné et inscrit, mais qui n'est pas nouveau ; hors du I.
+  définition client_ancien.date_d_application égal à |2005-12-31|
+  définition client_ancien.formule_non_restituée_selon_L131_73 égal à faux
+  définition client_ancien.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition client_ancien.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition client_ancien.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition client_ancien.client_est_nouveau égal à faux
+  définition client_ancien.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à vrai
+  définition client_ancien.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition client_ancien.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    vrai
+  définition client_ancien.tiré_a_refusé_le_paiement égal à vrai
+  définition client_ancien.montant_du_chèque égal à 100 €
+  assertion client_ancien.formule_mentionnée_au_I = faux
+  assertion client_ancien.obligation_de_payer = faux
+  assertion client_ancien.responsabilité_solidaire_du_tiré = faux
+  assertion client_ancien.montant_dû_au_titre_du_chèque = AucunMontantDû
+  assertion client_ancien.dommages_intérêts_au_porteur = AucunDommage
+  assertion client_ancien.justification_requise = vrai
+
+  # Cas d'essai synthétique : nouveau client condamné, non inscrit au fichier ; hors du I.
+  définition client_non_inscrit.date_d_application égal à |2005-12-31|
+  définition client_non_inscrit.formule_non_restituée_selon_L131_73 égal à faux
+  définition client_non_inscrit.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition client_non_inscrit.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition client_non_inscrit.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition client_non_inscrit.client_est_nouveau égal à vrai
+  définition client_non_inscrit.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à vrai
+  définition client_non_inscrit.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition client_non_inscrit.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition client_non_inscrit.tiré_a_refusé_le_paiement égal à vrai
+  définition client_non_inscrit.montant_du_chèque égal à 100 €
+  assertion client_non_inscrit.formule_mentionnée_au_I = faux
+  assertion client_non_inscrit.obligation_de_payer = faux
+  assertion client_non_inscrit.responsabilité_solidaire_du_tiré = faux
+  assertion client_non_inscrit.montant_dû_au_titre_du_chèque = AucunMontantDû
+  assertion client_non_inscrit.dommages_intérêts_au_porteur = AucunDommage
+  assertion client_non_inscrit.justification_requise = vrai
+
+  # Cas d'essai synthétique : nouveau client inscrit, ni condamné ni interdit ; hors du I.
+  définition client_ni_condamné_ni_interdit.date_d_application égal à |2005-12-31|
+  définition client_ni_condamné_ni_interdit.formule_non_restituée_selon_L131_73 égal à faux
+  définition client_ni_condamné_ni_interdit.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition client_ni_condamné_ni_interdit.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition client_ni_condamné_ni_interdit.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à
+    faux
+  définition client_ni_condamné_ni_interdit.client_est_nouveau égal à vrai
+  définition client_ni_condamné_ni_interdit.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à
+    faux
+  définition client_ni_condamné_ni_interdit.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à
+    faux
+  définition client_ni_condamné_ni_interdit.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    vrai
+  définition client_ni_condamné_ni_interdit.tiré_a_refusé_le_paiement égal à vrai
+  définition client_ni_condamné_ni_interdit.montant_du_chèque égal à 100 €
+  assertion client_ni_condamné_ni_interdit.formule_mentionnée_au_I = faux
+  assertion client_ni_condamné_ni_interdit.obligation_de_payer = faux
+  assertion client_ni_condamné_ni_interdit.responsabilité_solidaire_du_tiré = faux
+  assertion client_ni_condamné_ni_interdit.montant_dû_au_titre_du_chèque = AucunMontantDû
+  assertion client_ni_condamné_ni_interdit.dommages_intérêts_au_porteur = AucunDommage
+  assertion client_ni_condamné_ni_interdit.justification_requise = vrai
+
+  # Cas d'essai synthétique : formule non restituée, chèque payé : ni responsabilité ni justification.
+  définition paiement_non_refusé.date_d_application égal à |2005-12-31|
+  définition paiement_non_refusé.formule_non_restituée_selon_L131_73 égal à vrai
+  définition paiement_non_refusé.appréciation_tiré_justifie_des_diligences_de_L131_73 égal à faux
+  définition paiement_non_refusé.formule_délivrée_en_violation_de_L131_72 égal à faux
+  définition paiement_non_refusé.formule_délivrée_en_violation_du_troisième_alinéa_de_L163_6 égal à faux
+  définition paiement_non_refusé.client_est_nouveau égal à faux
+  définition paiement_non_refusé.client_condamné_sur_le_fondement_du_deuxième_alinéa_de_L163_6 égal à faux
+  définition paiement_non_refusé.client_interdit_sur_le_fondement_du_premier_alinéa_de_L131_73 égal à faux
+  définition paiement_non_refusé.nom_du_client_figurait_sur_le_fichier_de_la_Banque_de_France_pour_ces_motifs égal à
+    faux
+  définition paiement_non_refusé.tiré_a_refusé_le_paiement égal à faux
+  définition paiement_non_refusé.montant_du_chèque égal à 100 €
+  assertion paiement_non_refusé.formule_mentionnée_au_I = vrai
+  assertion paiement_non_refusé.obligation_de_payer = vrai
+  assertion paiement_non_refusé.responsabilité_solidaire_du_tiré = faux
+  assertion paiement_non_refusé.montant_dû_au_titre_du_chèque = AucunMontantDû
+  assertion paiement_non_refusé.dommages_intérêts_au_porteur = AucunDommage
+  assertion paiement_non_refusé.justification_requise = faux
+```

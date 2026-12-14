@@ -4,6 +4,8 @@ Il est interdit à la Banque de France d'autoriser des découverts ou d'accorder
 
 Interface `OperationsBdfTresorPublic@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant indique la nature de l'opération de la Banque de France, si elle bénéficie au Trésor public ou à un autre organisme ou entreprise publics, si ce bénéficiaire est un établissement de crédit public et s'il reçoit, pour la mise à disposition de liquidités, le même traitement que les établissements privés. La sortie dit si l'opération est interdite et si l'exception du dernier alinéa joue ; comme le fait la fiche, cette exception ne vise que l'interdiction des découverts et crédits (le « premier alinéa »), non l'acquisition directe de titres, et les conventions sur les avances antérieures au 1er janvier 1994 sont hors périmètre.
+
 ```catala
 déclaration énumération NatureOperation:
   -- DecouvertOuCredit
@@ -18,46 +20,147 @@ déclaration champ d'application OperationsBdfTresorPublic:
   entrée beneficie_meme_traitement_que_etablissements_prives contenu booléen
   résultat operation_interdite contenu booléen
   résultat exception_etablissements_credit_public contenu booléen
+  interne découvert_ou_crédit_à_un_organisme_public contenu booléen
+  interne acquisition_de_titres_d_un_organisme_public contenu booléen
 
 champ d'application OperationsBdfTresorPublic:
-  # Début de version LEGI 2001-01-01 · LEGIARTI000006645647
+  # LEGIARTI000006645647, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  # Article L141-3, alinéa 4
+  # Article L141-3, premier alinéa : découvert ou autre crédit au Trésor public ou à un autre
+  # organisme ou entreprise publics.
+  définition découvert_ou_crédit_à_un_organisme_public égal à
+    nature_operation sous forme DecouvertOuCredit et beneficiaire_organisme_public
+
+  # Article L141-3, deuxième alinéa : acquisition directe de titres de leur dette.
+  définition acquisition_de_titres_d_un_organisme_public égal à
+    nature_operation sous forme AcquisitionDirecteTitresDette et beneficiaire_organisme_public
+
+  # Article L141-3, dernier alinéa : les dispositions du premier alinéa ne s'appliquent pas aux
+  # établissements de crédit publics traités comme les établissements privés.
   définition exception_etablissements_credit_public égal à
-    nature_operation = NatureOperation.DecouvertOuCredit
+    découvert_ou_crédit_à_un_organisme_public
     et beneficiaire_etablissement_credit_public
     et beneficie_meme_traitement_que_etablissements_prives
 
-  # Article L141-3, alinéa 1 (découverts et crédits) et alinéa 2 (acquisition directe de titres de dette)
-  définition operation_interdite égal à
-    beneficiaire_organisme_public
-    et (
-      (nature_operation = NatureOperation.DecouvertOuCredit
-        et non exception_etablissements_credit_public)
-      ou nature_operation = NatureOperation.AcquisitionDirecteTitresDette
-    )
+  # Article L141-3, premier alinéa : interdiction des découverts et crédits.
+  étiquette interdiction_des_crédits
+  définition operation_interdite sous condition découvert_ou_crédit_à_un_organisme_public
+  conséquence égal à vrai
+
+  # Article L141-3, dernier alinéa : exception au premier alinéa.
+  exception interdiction_des_crédits
+  définition operation_interdite sous condition exception_etablissements_credit_public
+  conséquence égal à faux
+
+  # Article L141-3, deuxième alinéa : interdiction de l'acquisition directe, que le dernier alinéa ne
+  # vise pas.
+  définition operation_interdite sous condition acquisition_de_titres_d_un_organisme_public
+  conséquence égal à vrai
+
+  # Article L141-3 : opération que ni le premier ni le deuxième alinéa n'interdisent.
+  définition operation_interdite sous condition
+    non découvert_ou_crédit_à_un_organisme_public et non acquisition_de_titres_d_un_organisme_public
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestDecouvertTresorPublic:
-  résultat interdit contenu booléen
+déclaration champ d'application TestOperationsBdfTresorPublic:
+  crédit_au_trésor champ d'application OperationsBdfTresorPublic
+  établissement_traité_comme_privé champ d'application OperationsBdfTresorPublic
+  établissement_traité_autrement champ d'application OperationsBdfTresorPublic
+  même_traitement_sans_établissement champ d'application OperationsBdfTresorPublic
+  acquisition_de_titres champ d'application OperationsBdfTresorPublic
+  acquisition_hors_exception champ d'application OperationsBdfTresorPublic
+  autre_opération champ d'application OperationsBdfTresorPublic
+  crédit_à_un_privé champ d'application OperationsBdfTresorPublic
+  acquisition_auprès_d_un_privé champ d'application OperationsBdfTresorPublic
 
-champ d'application TestDecouvertTresorPublic:
-  définition interdit égal à
-    OperationsBdfTresorPublic {
-      -- date_d_application: |2002-01-01|
-      -- nature_operation: NatureOperation.DecouvertOuCredit
-      -- beneficiaire_organisme_public: vrai
-      -- beneficiaire_etablissement_credit_public: faux
-      -- beneficie_meme_traitement_que_etablissements_prives: faux
-    }.operation_interdite
+champ d'application TestOperationsBdfTresorPublic:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; crédit à un organisme
+  # public : interdit.
+  définition crédit_au_trésor.date_d_application égal à |2001-01-01|
+  définition crédit_au_trésor.nature_operation égal à DecouvertOuCredit
+  définition crédit_au_trésor.beneficiaire_organisme_public égal à vrai
+  définition crédit_au_trésor.beneficiaire_etablissement_credit_public égal à faux
+  définition crédit_au_trésor.beneficie_meme_traitement_que_etablissements_prives égal à faux
+  assertion crédit_au_trésor.operation_interdite = vrai
+  assertion crédit_au_trésor.exception_etablissements_credit_public = faux
 
-  assertion interdit
+  # Cas d'essai synthétique : crédit à un établissement de crédit public traité comme les privés :
+  # exception, autorisé.
+  définition établissement_traité_comme_privé.date_d_application égal à |2001-01-01|
+  définition établissement_traité_comme_privé.nature_operation égal à DecouvertOuCredit
+  définition établissement_traité_comme_privé.beneficiaire_organisme_public égal à vrai
+  définition établissement_traité_comme_privé.beneficiaire_etablissement_credit_public égal à vrai
+  définition établissement_traité_comme_privé.beneficie_meme_traitement_que_etablissements_prives égal à vrai
+  assertion établissement_traité_comme_privé.operation_interdite = faux
+  assertion établissement_traité_comme_privé.exception_etablissements_credit_public = vrai
+
+  # Cas d'essai synthétique : établissement de crédit public sans le même traitement : interdit.
+  définition établissement_traité_autrement.date_d_application égal à |2001-01-01|
+  définition établissement_traité_autrement.nature_operation égal à DecouvertOuCredit
+  définition établissement_traité_autrement.beneficiaire_organisme_public égal à vrai
+  définition établissement_traité_autrement.beneficiaire_etablissement_credit_public égal à vrai
+  définition établissement_traité_autrement.beneficie_meme_traitement_que_etablissements_prives égal à faux
+  assertion établissement_traité_autrement.operation_interdite = vrai
+  assertion établissement_traité_autrement.exception_etablissements_credit_public = faux
+
+  # Cas d'essai synthétique : même traitement, mais le bénéficiaire n'est pas un établissement de crédit
+  # public : interdit.
+  définition même_traitement_sans_établissement.date_d_application égal à |2001-01-01|
+  définition même_traitement_sans_établissement.nature_operation égal à DecouvertOuCredit
+  définition même_traitement_sans_établissement.beneficiaire_organisme_public égal à vrai
+  définition même_traitement_sans_établissement.beneficiaire_etablissement_credit_public égal à faux
+  définition même_traitement_sans_établissement.beneficie_meme_traitement_que_etablissements_prives égal à
+    vrai
+  assertion même_traitement_sans_établissement.operation_interdite = vrai
+  assertion même_traitement_sans_établissement.exception_etablissements_credit_public = faux
+
+  # Cas d'essai synthétique : acquisition directe de titres d'un organisme public : interdite.
+  définition acquisition_de_titres.date_d_application égal à |2001-01-01|
+  définition acquisition_de_titres.nature_operation égal à AcquisitionDirecteTitresDette
+  définition acquisition_de_titres.beneficiaire_organisme_public égal à vrai
+  définition acquisition_de_titres.beneficiaire_etablissement_credit_public égal à faux
+  définition acquisition_de_titres.beneficie_meme_traitement_que_etablissements_prives égal à faux
+  assertion acquisition_de_titres.operation_interdite = vrai
+  assertion acquisition_de_titres.exception_etablissements_credit_public = faux
+
+  # Cas d'essai synthétique : acquisition directe auprès d'un établissement de crédit public traité
+  # comme les privés : l'exception ne vise que le premier alinéa, interdite.
+  définition acquisition_hors_exception.date_d_application égal à |2001-01-01|
+  définition acquisition_hors_exception.nature_operation égal à AcquisitionDirecteTitresDette
+  définition acquisition_hors_exception.beneficiaire_organisme_public égal à vrai
+  définition acquisition_hors_exception.beneficiaire_etablissement_credit_public égal à vrai
+  définition acquisition_hors_exception.beneficie_meme_traitement_que_etablissements_prives égal à vrai
+  assertion acquisition_hors_exception.operation_interdite = vrai
+  assertion acquisition_hors_exception.exception_etablissements_credit_public = faux
+
+  # Cas d'essai synthétique : autre opération au profit d'un organisme public : non interdite.
+  définition autre_opération.date_d_application égal à |2001-01-01|
+  définition autre_opération.nature_operation égal à AutreOperation
+  définition autre_opération.beneficiaire_organisme_public égal à vrai
+  définition autre_opération.beneficiaire_etablissement_credit_public égal à faux
+  définition autre_opération.beneficie_meme_traitement_que_etablissements_prives égal à faux
+  assertion autre_opération.operation_interdite = faux
+  assertion autre_opération.exception_etablissements_credit_public = faux
+
+  # Cas d'essai synthétique : crédit à un bénéficiaire qui n'est pas public : non interdit.
+  définition crédit_à_un_privé.date_d_application égal à |2001-01-01|
+  définition crédit_à_un_privé.nature_operation égal à DecouvertOuCredit
+  définition crédit_à_un_privé.beneficiaire_organisme_public égal à faux
+  définition crédit_à_un_privé.beneficiaire_etablissement_credit_public égal à faux
+  définition crédit_à_un_privé.beneficie_meme_traitement_que_etablissements_prives égal à faux
+  assertion crédit_à_un_privé.operation_interdite = faux
+  assertion crédit_à_un_privé.exception_etablissements_credit_public = faux
+
+  # Cas d'essai synthétique : acquisition de titres d'un émetteur qui n'est pas public : non interdite.
+  définition acquisition_auprès_d_un_privé.date_d_application égal à |2001-01-01|
+  définition acquisition_auprès_d_un_privé.nature_operation égal à AcquisitionDirecteTitresDette
+  définition acquisition_auprès_d_un_privé.beneficiaire_organisme_public égal à faux
+  définition acquisition_auprès_d_un_privé.beneficiaire_etablissement_credit_public égal à faux
+  définition acquisition_auprès_d_un_privé.beneficie_meme_traitement_que_etablissements_prives égal à faux
+  assertion acquisition_auprès_d_un_privé.operation_interdite = faux
+  assertion acquisition_auprès_d_un_privé.exception_etablissements_credit_public = faux
 ```
-
-Points à vérifier avant livraison (je n'ai pas pu compiler, aucun outil n'a été lancé) :
-- La syntaxe française exacte de `définition`, des appels de sous-champ d'application (`{ -- ... }.sortie`) et de `assertion` doit être confirmée avec `catala` 1.3.2.
-- Le test ne couvre qu'un cas positif ; des cas d'exception et d'alinéa 2 devraient être ajoutés.
-- L'alinéa 3 (conventions avant le 1er janvier 1994) est hors périmètre, conformément à la fiche : aucune constante ni règle de calcul n'est donc définie pour lui.
