@@ -47,13 +47,23 @@ export interface PullState {
   changedFiles: number
   contribution?: { author: string; messages: string[] | null }
   reviews: {
-    localFamily?: string
     peerFamily?: string
     author: string
     bot: boolean
     state: string
     commit: string | null
     submittedAt: string
+  }[]
+  /**
+   * Statuts du contexte `bugdeloi/local-review` posés sur le commit jugé, dans un ordre quelconque. Absent : aucun
+   * statut lu.
+   */
+  localStatuses?: {
+    state: string
+    description: string | null
+    author: string
+    bot: boolean
+    createdAt: string
   }[]
   threads: { openedBy: string; resolved: boolean; resolvedBy: string | null }[]
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
@@ -136,25 +146,101 @@ export function requiresCodeRabbit(pull: PullState): boolean {
 // Ajouter un relecteur exige la revue des garde-fous sur main.
 const TRUSTED = new Set(['theonaciri'])
 const FAMILY = /^(anthropic|openai|google|mistral|meta|deepseek|qwen|local-autre|humain)$/
+/**
+ * Familles qui peuvent consigner la revue locale d'une PR du corpus qu'elles ont seulement corrigée
+ * (décision du mainteneur du 14/12/2026). La garde tourne depuis main : une PR ne peut pas étendre
+ * cette liste pour elle-même, et la changer passe par la revue « garde-fous approuvés » et CodeRabbit.
+ */
+export const SELF_CORRECTION_FAMILIES: readonly string[] = ['anthropic']
+const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
+
+/**
+ * Statut de commit par lequel une revue locale se consigne, sans message dans la conversation de la PR. C'est la
+ * seule forme admise (décision du mainteneur du 14/12/2026) : une revue GitHub qui porte la même ligne ne vaut
+ * rien.
+ */
+export const LOCAL_REVIEW_CONTEXT = 'bugdeloi/local-review'
+
+/** Décision retenue par la garde ; « localFamily » ne vient que d'un statut `bugdeloi/local-review`. */
+type Decision = PullState['reviews'][number] & { localFamily?: string }
+
+/**
+ * Revue locale consignée par un statut de commit du contexte `bugdeloi/local-review`. Seul compte le plus récent
+ * statut de ce contexte : un statut posé après, quel que soit son état, retire le précédent, et deux statuts du
+ * même instant ne valent rien. Il doit réussir, venir d'un compte de personne et porter pour toute description
+ * `BugDeLoi-Local-Review: <famille>`. Il vaut alors une décision de son auteur sur le commit jugé, et les
+ * autres conditions de la garde (auteur de confiance, règles de famille, correctifs seuls, fils clos)
+ * s'appliquent comme aux revues. Un statut ne se modifie pas : il n'a pas d'historique à contrôler.
+ */
+export function localStatusReview(pull: PullState): Decision | undefined {
+  const [last, previous] = [...(pull.localStatuses ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )
+  const status = previous?.createdAt === last?.createdAt ? undefined : last
+  if (status?.state !== 'success' || status.bot || !status.author) return undefined
+  const family = /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(status.description ?? '')?.[1]
+  if (!family) return undefined
+  return {
+    localFamily: family,
+    author: status.author,
+    bot: false,
+    state: 'COMMENTED',
+    commit: pull.head,
+    submittedAt: status.createdAt,
+  }
+}
+
+/** Famille déclarée par un message de commit, ou null si la ligne manque, est répétée ou inconnue. */
+function declaredFamily(message: string): string | null {
+  const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
+  const family = lines[0]?.slice('BugDeLoi-Family:'.length).trim()
+  return lines.length === 1 && family && FAMILY.test(family) ? family : null
+}
+
+/**
+ * Vrai si la famille du relecteur n'a fait que corriger une PR du corpus écrite par une autre famille :
+ * chacun de ses commits porte « BugDeLoi-Role: correction », au moins un commit vient d'une autre famille
+ * et tous les fichiers, anciens chemins compris, sont sous `corpus/`.
+ */
+function correctedOnly(pull: PullState, messages: string[], reviewer: string): boolean {
+  if (!SELF_CORRECTION_FAMILIES.includes(reviewer)) return false
+  const inCorpus = (path: string) => path.startsWith('corpus/')
+  const moved = (f: PullState['files'][number]) => f.previousPath !== undefined && !inCorpus(f.previousPath)
+  if (!pull.files.every((f) => inCorpus(f.path) && !moved(f))) return false
+  let author = false
+  for (const message of messages) {
+    if (declaredFamily(message) !== reviewer) author = true
+    else if (!CORRECTION_ROLE.test(message)) return false
+  }
+  return author
+}
 
 function peerApproved(pull: PullState): boolean {
   const info = pull.contribution
   if (!info?.author || !info.messages?.length || pull.threads.some((t) => !t.resolved)) return false
+  const messages = info.messages
   const families = new Set<string>()
-  for (const message of info.messages) {
-    const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
-    const family = lines[0]?.slice('BugDeLoi-Family:'.length).trim()
-    if (lines.length !== 1 || !family || !FAMILY.test(family)) return false
+  for (const message of messages) {
+    const family = declaredFamily(message)
+    if (!family) return false
     families.add(family)
   }
-  const decisions = pull.reviews.filter(
-    (r) =>
-      !r.bot &&
-      TRUSTED.has(r.author.toLowerCase()) &&
-      r.commit === pull.head &&
-      (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state) ||
-        (r.state === 'COMMENTED' && r.localFamily)),
-  )
+  const trusted = (r: Decision) => !r.bot && TRUSTED.has(r.author.toLowerCase()) && r.commit === pull.head
+  // Les revues GitHub ne portent jamais de revue locale : seul le statut `bugdeloi/local-review` en consigne une.
+  const status = localStatusReview(pull)
+  const decisions: Decision[] = [
+    ...pull.reviews
+      .filter((r) => trusted(r) && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
+      .map(({ peerFamily, author, bot, state, commit, submittedAt }) => ({
+        peerFamily,
+        author,
+        bot,
+        state,
+        commit,
+        submittedAt,
+      })),
+    ...(status && trusted(status) ? [status] : []),
+  ]
   if (
     decisions.some(
       (r) =>
@@ -181,7 +267,7 @@ function peerApproved(pull: PullState): boolean {
         !!r.localFamily &&
         r.localFamily !== 'humain' &&
         FAMILY.test(r.localFamily) &&
-        !families.has(r.localFamily)
+        (!families.has(r.localFamily) || correctedOnly(pull, messages, r.localFamily))
       )
     }
     return (
@@ -636,6 +722,14 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     `state submittedAt commit{oid} ${written.replace('author{login}', 'author{login __typename}')}`,
   )
   const comments = await all<Written>(number, 'comments()', written)
+  // Statuts du commit jugé lui-même, lus par SHA. L'auteur vient de GitHub ; un robot n'est jamais retenu.
+  const statuses = await pages<{
+    context: string
+    state: string
+    description: string | null
+    created_at: string
+    creator: { login: string; type: string } | null
+  }>(`/repos/${repository}/commits/${pr.headRefOid}/statuses`)
   const threads = await all<{
     id: string
     isResolved: boolean
@@ -710,10 +804,6 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     })),
     changedFiles: pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
-      localFamily:
-        r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
-          ? /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
-          : undefined,
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
           ? /^BugDeLoi-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
@@ -724,6 +814,15 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       commit: r.commit?.oid ?? null,
       submittedAt: r.submittedAt,
     })),
+    localStatuses: statuses.nodes
+      .filter((s) => s.context === LOCAL_REVIEW_CONTEXT)
+      .map((s) => ({
+        state: s.state,
+        description: s.description,
+        author: s.creator?.login ?? '',
+        bot: s.creator?.type !== 'User',
+        createdAt: s.created_at,
+      })),
     threads: threads.nodes.map((t) => ({
       openedBy: t.comments.nodes[0]?.author?.login ?? '',
       resolved: t.isResolved,
@@ -740,6 +839,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     truncated:
       reviews.truncated ||
       comments.truncated ||
+      statuses.truncated ||
       threads.truncated ||
       events.truncated ||
       threads.nodes.some((t) => t.comments.pageInfo.hasNextPage) ||
