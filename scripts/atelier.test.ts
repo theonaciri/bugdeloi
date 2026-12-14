@@ -9,6 +9,7 @@ import {
   chunks,
   commonDeclarations,
   overlaps,
+  renewalDue,
   renewedIds,
   submittedIds,
   vmStatAvailable,
@@ -64,6 +65,16 @@ test('plafond mémoire, sans plafond CPU, arrêt si la réserve est atteinte', (
 test('le dépôt découpe le lot en tranches de 30 tâches au plus', () => {
   expect(chunks([1, 2, 3, 4], 3)).toEqual([[1, 2, 3], [4]])
   expect(chunks(Array.from({ length: 61 }, (_, i) => i)).map((c) => c.length)).toEqual([30, 30, 1])
+})
+
+test('le renouvellement suit la plus vieille confirmation', () => {
+  expect(renewalDue(null, 1000)).toBe(false)
+  // Jamais confirmé : battement immédiat, même tout juste réservé.
+  expect(renewalDue(0, 1000)).toBe(true)
+  expect(renewalDue(1000, 1000 + 479999)).toBe(false)
+  expect(renewalDue(1000, 1000 + 480000)).toBe(true)
+  // Échec récent : pas de nouvel essai avant une minute.
+  expect(renewalDue(1000, 1000 + 480000, 2000000)).toBe(false)
 })
 
 test('la file sépare les agents tout juste lancés de ceux dont la mémoire est déjà prise', () => {

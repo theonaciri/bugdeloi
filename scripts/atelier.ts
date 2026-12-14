@@ -37,6 +37,13 @@ function gitOutput(args: string[]) {
   if (result.exitCode !== 0) throw Error(`git ${args[0]} impossible`)
   return result.stdout.toString().trim()
 }
+/** Intervalle de renouvellement d'un bail (le bail vit 20 min après son dernier battement). */
+export const RENEW_MS = 480000
+/** Renouvellement piloté par la plus vieille confirmation : immédiat pour un bail jamais confirmé,
+ *  différé d'une minute après un échec pour ne pas marteler le guichet. */
+export function renewalDue(oldest: number | null, now: number, retryAt = 0, interval = RENEW_MS) {
+  return oldest !== null && now >= retryAt && (oldest === 0 || now >= oldest + interval)
+}
 /** Sous macOS, freemem() ignore les pages inactives, pourtant récupérables. */
 export function vmStatAvailable(raw: string) {
   const size = Number(/page size of (\d+) bytes/.exec(raw)?.[1])
@@ -118,6 +125,17 @@ export function board(root = '.bdl') {
     const row = db.query<{ at: number }, [string]>('SELECT at FROM beats WHERE key=?').get(t.key)
     return !!row && Date.now() - row.at < 600000
   }
+  /** Plus vieille confirmation des baux actuels : 0 si un bail n'a jamais été confirmé, null sans bail.
+   * Le renouvellement s'y accroche, donc un bail ajouté entre deux cycles est confirmé sans attendre. */
+  function oldest(tasks: Task[]) {
+    let at: number | null = null
+    for (const t of tasks) {
+      const row = db.query<{ at: number }, [string]>('SELECT at FROM beats WHERE key=?').get(t.key)
+      const value = row?.at ?? 0
+      at = at === null ? value : Math.min(at, value)
+    }
+    return at
+  }
   function requireWatch(tasks: Task[]) {
     const stale = tasks.filter((t) => !watched(t)).map((t) => t.id)
     if (stale.length)
@@ -170,6 +188,7 @@ export function board(root = '.bdl') {
   return {
     state,
     load,
+    oldest,
     take: take.immediate,
     finish: finish.immediate,
     confirmed,
@@ -455,20 +474,21 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       return
     }
     if (cmd === 'status' || cmd === 'watch' || cmd === 'start') {
-      let beat = cmd === 'start' ? started : 0
-      let next = beat + 480000
+      let retryAt = 0
+      let lastBeat = cmd === 'start' ? started : 0
       let alert = ''
       let shown = ''
-      if (cmd === 'start') b.confirmed(tasks, beat)
       let last = cpuSample()
       for (;;) {
-        if (cmd !== 'status' && Date.now() >= next) {
-          const current = leases()
+        const current = cmd === 'status' ? [] : leases()
+        if (renewalDue(b.oldest(current), Date.now(), retryAt)) {
           const sent = Date.now()
           const ids = renew()
-          const renewed = current.filter((t) => ids.has(t.id))
-          b.confirmed(renewed, sent)
-          if (renewed.length) beat = sent
+          b.confirmed(
+            current.filter((t) => ids.has(t.id)),
+            sent,
+          )
+          lastBeat = sent
           const left = new Set(leases().map((t) => t.key))
           const closed = current.filter((t) => !left.has(t.key)).map((t) => t.id)
           const pending = current.filter((t) => left.has(t.key) && !ids.has(t.id)).map((t) => t.id)
@@ -480,7 +500,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
           ]
             .filter(Boolean)
             .join('\n')
-          next = sent + (pending.length ? 60000 : 480000)
+          retryAt = pending.length ? sent + 60000 : 0
         }
         await Bun.sleep(300)
         const now = cpuSample(),
@@ -515,7 +535,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         if (cmd !== 'status')
           console.log(
             'Dernier contact guichet',
-            beat ? new Date(beat).toLocaleTimeString() : 'aucun',
+            lastBeat ? new Date(lastBeat).toLocaleTimeString() : 'aucun',
             '· Ctrl+C arrête les renouvellements',
           )
         // L'écran effacé demande de réafficher l'alerte. Dans un journal, une fois suffit.
