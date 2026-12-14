@@ -144,6 +144,17 @@ const FAMILY = /^(anthropic|openai|google|mistral|meta|deepseek|qwen|local-autre
 export const SELF_CORRECTION_FAMILIES: readonly string[] = ['anthropic']
 const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
 
+/**
+ * Famille d'une revue locale consignée, lue sur la seule première ligne du corps, qui doit valoir exactement
+ * `BugDeLoi-Local-Review: <famille>`. La suite du corps n'est pas lue : certains outils de publication y
+ * ajoutent un pied de page que le relecteur ne peut pas retirer. Le reste de la garde est inchangé (auteur de
+ * confiance, revue jamais modifiée, commit jugé, règles de famille).
+ */
+export function localReviewFamily(body: string): string | undefined {
+  const first = body.trim().split(/\r?\n/, 1)[0] ?? ''
+  return /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(first)?.[1]
+}
+
 /** Famille déclarée par un message de commit, ou null si la ligne manque, est répétée ou inconnue. */
 function declaredFamily(message: string): string | null {
   const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
@@ -744,7 +755,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     reviews: reviews.nodes.map((r) => ({
       localFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
-          ? /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
+          ? localReviewFamily(r.body)
           : undefined,
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0

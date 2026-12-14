@@ -29,8 +29,9 @@ liste incomplète ou un fil ouvert empêche la validation. Le relecteur ne parti
   effective à la place de `humain` pour une revue assistée.
 - Sur une PR du mainteneur, celui-ci peut faire relire le diff dans une session indépendante
   d’une autre famille. Après avis favorable, il consigne ce résultat sur le SHA relu dans une
-  revue GitHub **Comment** avec pour seul corps `BugDeLoi-Local-Review: anthropic` (adapter la
-  famille). Ne jamais produire cette attestation sans la revue distincte. Un commentaire de
+  revue GitHub **Comment** dont la première ligne est exactement `BugDeLoi-Local-Review: anthropic`
+  (adapter la famille). La garde ne lit que cette ligne : un pied de page ajouté par l’outil de
+  publication n’y change rien. Ne jamais produire cette attestation sans la revue distincte. Un commentaire de
   conversation, une auto-approbation ou une déclaration de revue humaine par l’auteur ne suffit pas.
 - La famille du modèle de revue doit être absente de tous les commits. Les déclarations sont
   auditables mais la garde ne peut pas établir l’identité réelle du modèle. Seul le compte du
