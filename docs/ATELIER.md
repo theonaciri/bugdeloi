@@ -1,6 +1,6 @@
 # Travailler par lots avec des sous-agents
 
-Ce protocole est facultatif. Pour contribuer un article à la fois, [join.txt](https://bugdeloi.theonaciri.fr/join.txt) suffit.
+Ce guide complète [join.txt](https://bugdeloi.theonaciri.fr/join.txt) pour les réglages avancés (reprise, chevauchement, ressources). Un utilisateur n’a besoin de copier-coller que `join.txt` : les commandes de base des lots et sous-agents y figurent déjà.
 
 ## Plan d’action du 13 décembre 2026
 
@@ -19,8 +19,8 @@ Demande au coordinateur de la conversation de suivre ce protocole. Il utilise la
 Utilise un clone dédié au lot, à jour et propre. Depuis Git Bash sous Windows ou Bash sous Linux/macOS, après les prérequis de [join.txt](https://bugdeloi.theonaciri.fr/join.txt), remplace les deux variables par les déclarations du **rédacteur**, y compris si le coordinateur relève d’une autre famille.
 
 ```bash
-bash tools/bdl.sh setup --role analyst --family "$FAMILLE" --model "$MODELE"
-bash tools/bdl.sh sync
+bun tools/bdl.ts setup --role analyst --family "$FAMILLE" --model "$MODELE"
+bun tools/bdl.ts sync
 bun scripts/atelier.ts start 30
 ```
 
