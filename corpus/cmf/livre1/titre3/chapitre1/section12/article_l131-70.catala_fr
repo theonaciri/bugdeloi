@@ -1,0 +1,214 @@
+#### Article L131-70|LEGIARTI000006645386
+
+Tout banquier qui délivre à son créancier des formules de chèques en blanc, payables à sa caisse, doit, sous peine d'une amende de 7,5 euros par infraction, mentionner sur chaque formule le nom de la personne à laquelle cette formule est délivrée. Tout banquier qui, ayant provision et en l'absence de toute opposition, refuse de payer un chèque régulièrement assigné sur ses caisses est tenu responsable du dommage résultant, pour le tireur, tant de l'inexécution de son ordre que de l'atteinte portée à son crédit.
+
+Interface `AmendeEtResponsabilitéBanquier@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant décrit la délivrance des formules (en blanc et payables à la caisse du banquier, à son créancier), le nombre de formules délivrées ainsi et, parmi elles, celles qui ne portent pas le nom du destinataire ; il décrit aussi la provision, l'opposition, l'assignation régulière et le refus de paiement. La sortie donne l'amende encourue, 7,5 € par formule sans mention, et dit si la responsabilité du banquier est engagée ; le montant des dommages-intérêts, laissé au juge, est seulement signalé « à évaluer ».
+
+```catala
+déclaration énumération AmendeEtResponsabilitéBanquierRéparation:
+  -- AucuneRéparation
+  -- DommagesÀÉvaluer
+
+déclaration champ d'application AmendeEtResponsabilitéBanquier:
+  entrée date_d_application contenu date
+  entrée formules_délivrées_en_blanc_et_payables_à_sa_caisse contenu booléen
+  entrée formules_délivrées_à_son_créancier contenu booléen
+  entrée nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa contenu entier
+  entrée nombre_de_formules_sans_mention_du_nom_du_destinataire contenu entier
+  entrée banquier_avait_provision contenu booléen
+  entrée opposition_formée contenu booléen
+  entrée chèque_régulièrement_assigné_sur_ses_caisses contenu booléen
+  entrée banquier_a_refusé_le_paiement contenu booléen
+  résultat amende_encourue contenu argent
+  résultat responsabilité_du_banquier_engagée contenu booléen
+  résultat réparation_due_au_tireur contenu AmendeEtResponsabilitéBanquierRéparation
+  interne délivrance_visée contenu booléen
+
+champ d'application AmendeEtResponsabilitéBanquier:
+  # LEGIARTI000006645386, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Cohérence des entrées (fiche d'analyse de l'article L131-70) : le total est positif ou nul.
+  assertion nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa >= 0
+  # Cohérence des entrées (fiche d'analyse de l'article L131-70) : les formules sans mention sont
+  # comptées parmi les formules délivrées.
+  assertion nombre_de_formules_sans_mention_du_nom_du_destinataire >= 0
+    et nombre_de_formules_sans_mention_du_nom_du_destinataire
+      <= nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa
+
+  # Article L131-70, première phrase : formules de chèques en blanc, payables à sa caisse, délivrées
+  # par le banquier à son créancier.
+  définition délivrance_visée égal à
+    formules_délivrées_en_blanc_et_payables_à_sa_caisse et formules_délivrées_à_son_créancier
+
+  # Article L131-70, première phrase : amende de 7,5 euros par infraction, une infraction par formule
+  # dépourvue du nom de la personne à laquelle elle est délivrée.
+  définition amende_encourue sous condition délivrance_visée
+  conséquence égal à
+    # Article L131-70, première phrase : 7,5 euros par formule sans mention.
+    7,5 € * (décimal de nombre_de_formules_sans_mention_du_nom_du_destinataire)
+
+  # Article L131-70, première phrase : hors de cette délivrance, l'amende n'est pas encourue (0 €).
+  définition amende_encourue sous condition non délivrance_visée
+  conséquence égal à 0 €
+
+  # Article L131-70, seconde phrase : provision, absence d'opposition, chèque régulièrement assigné
+  # sur ses caisses et refus de payer engagent la responsabilité du banquier.
+  définition responsabilité_du_banquier_engagée sous condition
+    banquier_avait_provision
+    et non opposition_formée
+    et chèque_régulièrement_assigné_sur_ses_caisses
+    et banquier_a_refusé_le_paiement
+  conséquence égal à vrai
+
+  # Article L131-70, seconde phrase : l'une des quatre conditions manque.
+  définition responsabilité_du_banquier_engagée sous condition
+    non (banquier_avait_provision
+    et non opposition_formée
+    et chèque_régulièrement_assigné_sur_ses_caisses
+    et banquier_a_refusé_le_paiement)
+  conséquence égal à faux
+
+  # Article L131-70, seconde phrase : le banquier répond du dommage du tireur ; le montant est laissé
+  # à l'appréciation du juge.
+  définition réparation_due_au_tireur sous condition responsabilité_du_banquier_engagée
+  conséquence égal à DommagesÀÉvaluer
+  # Article L131-70, seconde phrase : responsabilité non engagée, aucune réparation au titre du texte.
+  définition réparation_due_au_tireur sous condition non responsabilité_du_banquier_engagée
+  conséquence égal à AucuneRéparation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAmendeEtResponsabilitéBanquier:
+  cas_complet champ d'application AmendeEtResponsabilitéBanquier
+  formules_non_en_blanc champ d'application AmendeEtResponsabilitéBanquier
+  délivrées_à_un_autre champ d'application AmendeEtResponsabilitéBanquier
+  toutes_mentionnées champ d'application AmendeEtResponsabilitéBanquier
+  aucune_mentionnée champ d'application AmendeEtResponsabilitéBanquier
+  sans_provision champ d'application AmendeEtResponsabilitéBanquier
+  avec_opposition champ d'application AmendeEtResponsabilitéBanquier
+  assignation_irrégulière champ d'application AmendeEtResponsabilitéBanquier
+  paiement_effectué champ d'application AmendeEtResponsabilitéBanquier
+
+champ d'application TestAmendeEtResponsabilitéBanquier:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 formules sans mention
+  # sur 5 : 3 × 7,5 € = 22,50 € ; les quatre conditions de la seconde phrase sont réunies.
+  définition cas_complet.date_d_application égal à |2005-12-31|
+  définition cas_complet.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition cas_complet.formules_délivrées_à_son_créancier égal à vrai
+  définition cas_complet.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition cas_complet.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition cas_complet.banquier_avait_provision égal à vrai
+  définition cas_complet.opposition_formée égal à faux
+  définition cas_complet.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition cas_complet.banquier_a_refusé_le_paiement égal à vrai
+  assertion cas_complet.amende_encourue = 22,50 €
+  assertion cas_complet.responsabilité_du_banquier_engagée = vrai
+  assertion cas_complet.réparation_due_au_tireur = DommagesÀÉvaluer
+
+  # Cas d'essai synthétique : formules qui ne sont pas en blanc payables à la caisse ; aucune amende.
+  définition formules_non_en_blanc.date_d_application égal à |2005-12-31|
+  définition formules_non_en_blanc.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à faux
+  définition formules_non_en_blanc.formules_délivrées_à_son_créancier égal à vrai
+  définition formules_non_en_blanc.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition formules_non_en_blanc.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition formules_non_en_blanc.banquier_avait_provision égal à vrai
+  définition formules_non_en_blanc.opposition_formée égal à faux
+  définition formules_non_en_blanc.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition formules_non_en_blanc.banquier_a_refusé_le_paiement égal à vrai
+  assertion formules_non_en_blanc.amende_encourue = 0 €
+  assertion formules_non_en_blanc.responsabilité_du_banquier_engagée = vrai
+  assertion formules_non_en_blanc.réparation_due_au_tireur = DommagesÀÉvaluer
+
+  # Cas d'essai synthétique : formules délivrées à une autre personne que le créancier ; aucune amende.
+  définition délivrées_à_un_autre.date_d_application égal à |2005-12-31|
+  définition délivrées_à_un_autre.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition délivrées_à_un_autre.formules_délivrées_à_son_créancier égal à faux
+  définition délivrées_à_un_autre.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition délivrées_à_un_autre.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition délivrées_à_un_autre.banquier_avait_provision égal à vrai
+  définition délivrées_à_un_autre.opposition_formée égal à faux
+  définition délivrées_à_un_autre.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition délivrées_à_un_autre.banquier_a_refusé_le_paiement égal à vrai
+  assertion délivrées_à_un_autre.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : les 5 formules portent le nom ; 0 × 7,5 € = 0 €.
+  définition toutes_mentionnées.date_d_application égal à |2005-12-31|
+  définition toutes_mentionnées.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition toutes_mentionnées.formules_délivrées_à_son_créancier égal à vrai
+  définition toutes_mentionnées.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition toutes_mentionnées.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 0
+  définition toutes_mentionnées.banquier_avait_provision égal à vrai
+  définition toutes_mentionnées.opposition_formée égal à faux
+  définition toutes_mentionnées.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition toutes_mentionnées.banquier_a_refusé_le_paiement égal à vrai
+  assertion toutes_mentionnées.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : aucune des 5 formules ne porte le nom ; 5 × 7,5 € = 37,50 €.
+  définition aucune_mentionnée.date_d_application égal à |2005-12-31|
+  définition aucune_mentionnée.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition aucune_mentionnée.formules_délivrées_à_son_créancier égal à vrai
+  définition aucune_mentionnée.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition aucune_mentionnée.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 5
+  définition aucune_mentionnée.banquier_avait_provision égal à vrai
+  définition aucune_mentionnée.opposition_formée égal à faux
+  définition aucune_mentionnée.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition aucune_mentionnée.banquier_a_refusé_le_paiement égal à vrai
+  assertion aucune_mentionnée.amende_encourue = 37,50 €
+
+  # Cas d'essai synthétique : le banquier n'avait pas provision ; responsabilité non engagée.
+  définition sans_provision.date_d_application égal à |2005-12-31|
+  définition sans_provision.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition sans_provision.formules_délivrées_à_son_créancier égal à vrai
+  définition sans_provision.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition sans_provision.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition sans_provision.banquier_avait_provision égal à faux
+  définition sans_provision.opposition_formée égal à faux
+  définition sans_provision.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition sans_provision.banquier_a_refusé_le_paiement égal à vrai
+  assertion sans_provision.responsabilité_du_banquier_engagée = faux
+  assertion sans_provision.réparation_due_au_tireur = AucuneRéparation
+
+  # Cas d'essai synthétique : une opposition était formée ; responsabilité non engagée.
+  définition avec_opposition.date_d_application égal à |2005-12-31|
+  définition avec_opposition.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition avec_opposition.formules_délivrées_à_son_créancier égal à vrai
+  définition avec_opposition.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition avec_opposition.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition avec_opposition.banquier_avait_provision égal à vrai
+  définition avec_opposition.opposition_formée égal à vrai
+  définition avec_opposition.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition avec_opposition.banquier_a_refusé_le_paiement égal à vrai
+  assertion avec_opposition.responsabilité_du_banquier_engagée = faux
+  assertion avec_opposition.réparation_due_au_tireur = AucuneRéparation
+
+  # Cas d'essai synthétique : chèque non régulièrement assigné ; responsabilité non engagée.
+  définition assignation_irrégulière.date_d_application égal à |2005-12-31|
+  définition assignation_irrégulière.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition assignation_irrégulière.formules_délivrées_à_son_créancier égal à vrai
+  définition assignation_irrégulière.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à
+    5
+  définition assignation_irrégulière.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition assignation_irrégulière.banquier_avait_provision égal à vrai
+  définition assignation_irrégulière.opposition_formée égal à faux
+  définition assignation_irrégulière.chèque_régulièrement_assigné_sur_ses_caisses égal à faux
+  définition assignation_irrégulière.banquier_a_refusé_le_paiement égal à vrai
+  assertion assignation_irrégulière.responsabilité_du_banquier_engagée = faux
+  assertion assignation_irrégulière.réparation_due_au_tireur = AucuneRéparation
+
+  # Cas d'essai synthétique : le banquier n'a pas refusé de payer ; responsabilité non engagée.
+  définition paiement_effectué.date_d_application égal à |2005-12-31|
+  définition paiement_effectué.formules_délivrées_en_blanc_et_payables_à_sa_caisse égal à vrai
+  définition paiement_effectué.formules_délivrées_à_son_créancier égal à vrai
+  définition paiement_effectué.nombre_de_formules_délivrées_dans_les_conditions_du_premier_alinéa égal à 5
+  définition paiement_effectué.nombre_de_formules_sans_mention_du_nom_du_destinataire égal à 3
+  définition paiement_effectué.banquier_avait_provision égal à vrai
+  définition paiement_effectué.opposition_formée égal à faux
+  définition paiement_effectué.chèque_régulièrement_assigné_sur_ses_caisses égal à vrai
+  définition paiement_effectué.banquier_a_refusé_le_paiement égal à faux
+  assertion paiement_effectué.responsabilité_du_banquier_engagée = faux
+  assertion paiement_effectué.réparation_due_au_tireur = AucuneRéparation
+```

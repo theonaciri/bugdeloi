@@ -1,0 +1,96 @@
+#### Article L144-2-1|LEGIARTI000006645688
+
+Les biens immobiliers appartenant à la Banque de France sont soumis aux dispositions du code général de la propriété des personnes publiques applicables aux établissements publics de l'Etat. Les biens mobiliers appartenant à la Banque de France sont insaisissables.
+
+Interface `InsaisissabilitéBiensBanqueDeFrance144_2_1@v1`. Version applicable à compter du 2006-07-01, sans date de fin connue.
+
+L'appelant indique la nature du bien, mobilier ou immobilier, et son propriétaire. La sortie dit si l'article déclare le bien insaisissable (faux ne veut pas dire saisissable) et nomme le régime auquel le texte le rattache : insaisissabilité, renvoi au code général de la propriété des personnes publiques, dont le contenu n'est pas traduit, ou aucune disposition de cet article pour le bien d'un tiers.
+
+```catala
+déclaration énumération InsaisissabilitéBiensBanqueDeFrance144_2_1NatureDuBien:
+  -- Mobilier
+  -- Immobilier
+
+déclaration énumération InsaisissabilitéBiensBanqueDeFrance144_2_1PropriétaireDuBien:
+  -- BanqueDeFrance
+  -- Tiers
+
+déclaration énumération InsaisissabilitéBiensBanqueDeFrance144_2_1Régime:
+  -- Insaisissable
+  -- SoumisAuCGPPP
+  -- SansDispositionDansCetArticle
+
+déclaration champ d'application InsaisissabilitéBiensBanqueDeFrance144_2_1:
+  entrée date_d_application contenu date
+  entrée nature_du_bien contenu InsaisissabilitéBiensBanqueDeFrance144_2_1NatureDuBien
+  entrée propriétaire_du_bien contenu InsaisissabilitéBiensBanqueDeFrance144_2_1PropriétaireDuBien
+  résultat insaisissable contenu booléen
+  résultat régime_du_bien contenu InsaisissabilitéBiensBanqueDeFrance144_2_1Régime
+  interne bien_de_la_banque_de_france contenu booléen
+  interne bien_mobilier contenu booléen
+
+champ d'application InsaisissabilitéBiensBanqueDeFrance144_2_1:
+  # LEGIARTI000006645688, version applicable à compter du 2006-07-01.
+  assertion date_d_application >= |2006-07-01|
+
+  # Article L144-2-1 : les deux phrases visent les biens appartenant à la Banque de France.
+  définition bien_de_la_banque_de_france égal à propriétaire_du_bien sous forme BanqueDeFrance
+  # Article L144-2-1 : biens mobiliers (deuxième phrase) ou immobiliers (première phrase).
+  définition bien_mobilier égal à nature_du_bien sous forme Mobilier
+
+  # Article L144-2-1, deuxième phrase : les biens mobiliers de la Banque de France sont insaisissables.
+  définition insaisissable sous condition bien_de_la_banque_de_france et bien_mobilier
+  conséquence égal à vrai
+  # Article L144-2-1, deuxième phrase : tout autre bien n'est pas déclaré insaisissable par l'article.
+  définition insaisissable sous condition non (bien_de_la_banque_de_france et bien_mobilier)
+  conséquence égal à faux
+
+  # Article L144-2-1, deuxième phrase : insaisissabilité.
+  définition régime_du_bien sous condition bien_de_la_banque_de_france et bien_mobilier
+  conséquence égal à Insaisissable
+  # Article L144-2-1, première phrase : renvoi au code général de la propriété des personnes publiques.
+  définition régime_du_bien sous condition bien_de_la_banque_de_france et non bien_mobilier
+  conséquence égal à SoumisAuCGPPP
+  # Article L144-2-1 : le texte ne dit rien des biens d'un tiers.
+  définition régime_du_bien sous condition non bien_de_la_banque_de_france
+  conséquence égal à SansDispositionDansCetArticle
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInsaisissabilitéBiensBanqueDeFrance144_2_1:
+  mobilier_de_la_banque champ d'application InsaisissabilitéBiensBanqueDeFrance144_2_1
+  immobilier_de_la_banque champ d'application InsaisissabilitéBiensBanqueDeFrance144_2_1
+  mobilier_d_un_tiers champ d'application InsaisissabilitéBiensBanqueDeFrance144_2_1
+  immobilier_d_un_tiers champ d'application InsaisissabilitéBiensBanqueDeFrance144_2_1
+
+champ d'application TestInsaisissabilitéBiensBanqueDeFrance144_2_1:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien mobilier de la
+  # Banque de France : insaisissable.
+  définition mobilier_de_la_banque.date_d_application égal à |2006-07-01|
+  définition mobilier_de_la_banque.nature_du_bien égal à Mobilier
+  définition mobilier_de_la_banque.propriétaire_du_bien égal à BanqueDeFrance
+  assertion mobilier_de_la_banque.insaisissable = vrai
+  assertion mobilier_de_la_banque.régime_du_bien = Insaisissable
+
+  # Cas d'essai synthétique : bien immobilier de la Banque de France : renvoi au CGPPP.
+  définition immobilier_de_la_banque.date_d_application égal à |2006-07-01|
+  définition immobilier_de_la_banque.nature_du_bien égal à Immobilier
+  définition immobilier_de_la_banque.propriétaire_du_bien égal à BanqueDeFrance
+  assertion immobilier_de_la_banque.insaisissable = faux
+  assertion immobilier_de_la_banque.régime_du_bien = SoumisAuCGPPP
+
+  # Cas d'essai synthétique : bien mobilier d'un tiers : aucune disposition de l'article.
+  définition mobilier_d_un_tiers.date_d_application égal à |2006-07-01|
+  définition mobilier_d_un_tiers.nature_du_bien égal à Mobilier
+  définition mobilier_d_un_tiers.propriétaire_du_bien égal à Tiers
+  assertion mobilier_d_un_tiers.insaisissable = faux
+  assertion mobilier_d_un_tiers.régime_du_bien = SansDispositionDansCetArticle
+
+  # Cas d'essai synthétique : bien immobilier d'un tiers : aucune disposition de l'article.
+  définition immobilier_d_un_tiers.date_d_application égal à |2006-07-01|
+  définition immobilier_d_un_tiers.nature_du_bien égal à Immobilier
+  définition immobilier_d_un_tiers.propriétaire_du_bien égal à Tiers
+  assertion immobilier_d_un_tiers.insaisissable = faux
+  assertion immobilier_d_un_tiers.régime_du_bien = SansDispositionDansCetArticle
+```

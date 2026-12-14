@@ -1,0 +1,317 @@
+#### Article L131-80|LEGIARTI000006645590
+
+Lorsque l'incident de paiement est le fait de l'un quelconque des titulaires d'un compte collectif, avec ou sans solidarité, les dispositions des articles L. 131-72 et L. 131-73 sont de plein droit applicables à celui des titulaires qui aura été désigné à cet effet d'un commun accord, tant en ce qui concerne ce compte qu'en ce qui concerne les autres comptes dont il pourrait être individuellement titulaire. Elles sont aussi applicables aux autres titulaires en ce qui concerne ce compte. Si, lors du rejet d'un chèque pour défaut de provision suffisante, le tiré constate qu'aucun titulaire du compte n'est désigné dans les conditions définies à l'alinéa précédent, les dispositions des articles L. 131-72 et L. 131-73 sont de plein droit applicables à tous les titulaires du compte en ce qui concerne ce compte et les autres comptes dont ils pourraient être individuellement titulaires.
+
+Interface `ApplicabilitéMesuresCompteCollectif@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant décrit un titulaire et un compte : l'appartenance du titulaire au compte collectif, la nature du compte examiné (le compte collectif, ou un compte individuel de ce titulaire), le fait de l'incident, le rejet pour défaut de provision suffisante et la désignation constatée au moment du rejet. La sortie dit si les mesures des articles L. 131-72 et L. 131-73, dont le contenu n'est pas traduit ici, s'appliquent à ce titulaire pour ce compte, dans l'ordre d'examen fixé par la fiche ; une désignation inconnue laisse l'applicabilité à qualifier, et un compte donné à la fois comme collectif et individuel est traité comme le compte collectif.
+
+```catala
+déclaration énumération ApplicabilitéMesuresCompteCollectifDésignation:
+  -- TitulaireConcernéDésigné
+  -- AutreTitulaireDésigné
+  -- AucunTitulaireDésigné
+  -- DésignationInconnue
+
+déclaration énumération ApplicabilitéMesuresCompteCollectifSortie:
+  -- TitulaireÉtrangerAuCompteCollectif
+  -- MesuresApplicables
+  -- MesuresNonApplicables
+  -- ApplicabilitéÀQualifier
+
+déclaration champ d'application ApplicabilitéMesuresCompteCollectif:
+  entrée date_d_application contenu date
+  entrée titulaire_concerné_est_titulaire_du_compte_collectif contenu booléen
+  entrée incident_de_paiement_fait_d_un_titulaire_du_compte_collectif contenu booléen
+  entrée compte_concerné_est_le_compte_collectif contenu booléen
+  entrée compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné contenu booléen
+  entrée rejet_de_chèque_pour_défaut_de_provision_suffisante contenu booléen
+  entrée désignation_au_moment_du_rejet contenu ApplicabilitéMesuresCompteCollectifDésignation
+  résultat mesures_L131_72_et_L131_73_applicables contenu ApplicabilitéMesuresCompteCollectifSortie
+  interne rejet_sans_titulaire_désigné_connu contenu booléen
+  interne compte_collectif_ou_individuel contenu booléen
+
+champ d'application ApplicabilitéMesuresCompteCollectif:
+  # LEGIARTI000006645590, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-80, troisième phrase : rejet d'un chèque pour défaut de provision suffisante sans
+  # titulaire désigné ; la fiche y joint la désignation inconnue, qui reste à qualifier.
+  définition rejet_sans_titulaire_désigné_connu égal à
+    rejet_de_chèque_pour_défaut_de_provision_suffisante
+    et (désignation_au_moment_du_rejet sous forme AucunTitulaireDésigné
+      ou désignation_au_moment_du_rejet sous forme DésignationInconnue)
+
+  # Article L131-80, première et troisième phrases : « ce compte » et « les autres comptes dont il
+  # pourrait être individuellement titulaire ».
+  définition compte_collectif_ou_individuel égal à
+    compte_concerné_est_le_compte_collectif
+    ou compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné
+
+  # Article L131-80 : le texte ne vise que les titulaires du compte collectif.
+  définition mesures_L131_72_et_L131_73_applicables sous condition
+    non titulaire_concerné_est_titulaire_du_compte_collectif
+  conséquence égal à TitulaireÉtrangerAuCompteCollectif
+
+  # Article L131-80, troisième phrase : sans titulaire désigné lors du rejet, tous les titulaires, pour
+  # ce compte et pour les comptes dont ils sont individuellement titulaires ; désignation inconnue, à
+  # qualifier (fiche, ordre des conditions, point 2).
+  définition mesures_L131_72_et_L131_73_applicables sous condition
+    titulaire_concerné_est_titulaire_du_compte_collectif
+    et rejet_sans_titulaire_désigné_connu
+  conséquence égal à
+    selon désignation_au_moment_du_rejet sous forme
+    -- DésignationInconnue : ApplicabilitéÀQualifier
+    -- n'importe quel :
+      si compte_collectif_ou_individuel alors MesuresApplicables sinon MesuresNonApplicables
+
+  # Article L131-80, première et deuxième phrases : incident fait d'un titulaire ; le titulaire désigné
+  # pour ce compte et ses comptes individuels, les autres titulaires pour ce compte seulement ;
+  # désignation inconnue, à qualifier (fiche, ordre des conditions, point 3).
+  définition mesures_L131_72_et_L131_73_applicables sous condition
+    titulaire_concerné_est_titulaire_du_compte_collectif
+    et non rejet_sans_titulaire_désigné_connu
+    et incident_de_paiement_fait_d_un_titulaire_du_compte_collectif
+  conséquence égal à
+    selon désignation_au_moment_du_rejet sous forme
+    -- DésignationInconnue : ApplicabilitéÀQualifier
+    -- TitulaireConcernéDésigné :
+      si compte_collectif_ou_individuel alors MesuresApplicables sinon MesuresNonApplicables
+    -- n'importe quel :
+      si compte_concerné_est_le_compte_collectif alors MesuresApplicables sinon MesuresNonApplicables
+
+  # Article L131-80 : ni incident fait d'un titulaire, ni rejet sans titulaire désigné ; le texte ne
+  # rend pas les mesures applicables (fiche, ordre des conditions, point 4).
+  définition mesures_L131_72_et_L131_73_applicables sous condition
+    titulaire_concerné_est_titulaire_du_compte_collectif
+    et non rejet_sans_titulaire_désigné_connu
+    et non incident_de_paiement_fait_d_un_titulaire_du_compte_collectif
+  conséquence égal à MesuresNonApplicables
+```
+
+```catala
+#[test]
+déclaration champ d'application TestApplicabilitéMesuresCompteCollectif:
+  désigné_compte_collectif champ d'application ApplicabilitéMesuresCompteCollectif
+  désigné_compte_individuel champ d'application ApplicabilitéMesuresCompteCollectif
+  désigné_autre_compte champ d'application ApplicabilitéMesuresCompteCollectif
+  non_désigné_compte_collectif champ d'application ApplicabilitéMesuresCompteCollectif
+  non_désigné_compte_individuel champ d'application ApplicabilitéMesuresCompteCollectif
+  incident_sans_désignation_sans_rejet champ d'application ApplicabilitéMesuresCompteCollectif
+  incident_sans_désignation_compte_collectif champ d'application ApplicabilitéMesuresCompteCollectif
+  incident_désignation_inconnue champ d'application ApplicabilitéMesuresCompteCollectif
+  rejet_sans_désignation_compte_individuel champ d'application ApplicabilitéMesuresCompteCollectif
+  rejet_sans_désignation_compte_collectif champ d'application ApplicabilitéMesuresCompteCollectif
+  rejet_sans_désignation_autre_compte champ d'application ApplicabilitéMesuresCompteCollectif
+  rejet_désignation_inconnue champ d'application ApplicabilitéMesuresCompteCollectif
+  rejet_avec_autre_désigné champ d'application ApplicabilitéMesuresCompteCollectif
+  ni_incident_ni_rejet champ d'application ApplicabilitéMesuresCompteCollectif
+  titulaire_étranger champ d'application ApplicabilitéMesuresCompteCollectif
+  compte_collectif_et_individuel champ d'application ApplicabilitéMesuresCompteCollectif
+
+champ d'application TestApplicabilitéMesuresCompteCollectif:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incident, titulaire
+  # concerné désigné, compte collectif : mesures applicables.
+  définition désigné_compte_collectif.date_d_application égal à |2005-12-31|
+  définition désigné_compte_collectif.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition désigné_compte_collectif.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à vrai
+  définition désigné_compte_collectif.compte_concerné_est_le_compte_collectif égal à vrai
+  définition désigné_compte_collectif.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition désigné_compte_collectif.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition désigné_compte_collectif.désignation_au_moment_du_rejet égal à TitulaireConcernéDésigné
+  assertion désigné_compte_collectif.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+
+  # Cas d'essai synthétique : titulaire désigné, compte individuel de ce titulaire : mesures applicables.
+  définition désigné_compte_individuel.date_d_application égal à |2005-12-31|
+  définition désigné_compte_individuel.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition désigné_compte_individuel.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition désigné_compte_individuel.compte_concerné_est_le_compte_collectif égal à faux
+  définition désigné_compte_individuel.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    vrai
+  définition désigné_compte_individuel.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition désigné_compte_individuel.désignation_au_moment_du_rejet égal à TitulaireConcernéDésigné
+  assertion désigné_compte_individuel.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+
+  # Cas d'essai synthétique : titulaire désigné, compte qui n'est ni collectif ni à lui : non applicables.
+  définition désigné_autre_compte.date_d_application égal à |2005-12-31|
+  définition désigné_autre_compte.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition désigné_autre_compte.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à vrai
+  définition désigné_autre_compte.compte_concerné_est_le_compte_collectif égal à faux
+  définition désigné_autre_compte.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition désigné_autre_compte.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition désigné_autre_compte.désignation_au_moment_du_rejet égal à TitulaireConcernéDésigné
+  assertion désigné_autre_compte.mesures_L131_72_et_L131_73_applicables = MesuresNonApplicables
+
+  # Cas d'essai synthétique : un autre titulaire est désigné, compte collectif : mesures applicables.
+  définition non_désigné_compte_collectif.date_d_application égal à |2005-12-31|
+  définition non_désigné_compte_collectif.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition non_désigné_compte_collectif.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition non_désigné_compte_collectif.compte_concerné_est_le_compte_collectif égal à vrai
+  définition non_désigné_compte_collectif.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition non_désigné_compte_collectif.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition non_désigné_compte_collectif.désignation_au_moment_du_rejet égal à AutreTitulaireDésigné
+  assertion non_désigné_compte_collectif.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+
+  # Cas d'essai synthétique : un autre titulaire est désigné, compte individuel du titulaire concerné :
+  # non applicables.
+  définition non_désigné_compte_individuel.date_d_application égal à |2005-12-31|
+  définition non_désigné_compte_individuel.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition non_désigné_compte_individuel.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition non_désigné_compte_individuel.compte_concerné_est_le_compte_collectif égal à faux
+  définition non_désigné_compte_individuel.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    vrai
+  définition non_désigné_compte_individuel.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition non_désigné_compte_individuel.désignation_au_moment_du_rejet égal à AutreTitulaireDésigné
+  assertion non_désigné_compte_individuel.mesures_L131_72_et_L131_73_applicables = MesuresNonApplicables
+
+  # Cas d'essai synthétique : incident sans rejet, aucun titulaire désigné, compte individuel : seul le
+  # compte collectif est visé, non applicables.
+  définition incident_sans_désignation_sans_rejet.date_d_application égal à |2005-12-31|
+  définition incident_sans_désignation_sans_rejet.titulaire_concerné_est_titulaire_du_compte_collectif égal à
+    vrai
+  définition incident_sans_désignation_sans_rejet.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition incident_sans_désignation_sans_rejet.compte_concerné_est_le_compte_collectif égal à faux
+  définition incident_sans_désignation_sans_rejet.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    vrai
+  définition incident_sans_désignation_sans_rejet.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à
+    faux
+  définition incident_sans_désignation_sans_rejet.désignation_au_moment_du_rejet égal à AucunTitulaireDésigné
+  assertion incident_sans_désignation_sans_rejet.mesures_L131_72_et_L131_73_applicables = MesuresNonApplicables
+
+  # Cas d'essai synthétique : incident sans rejet, aucun titulaire désigné, compte collectif : applicables.
+  définition incident_sans_désignation_compte_collectif.date_d_application égal à |2005-12-31|
+  définition incident_sans_désignation_compte_collectif.titulaire_concerné_est_titulaire_du_compte_collectif égal à
+    vrai
+  définition incident_sans_désignation_compte_collectif.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition incident_sans_désignation_compte_collectif.compte_concerné_est_le_compte_collectif égal à vrai
+  définition incident_sans_désignation_compte_collectif.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition incident_sans_désignation_compte_collectif.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à
+    faux
+  définition incident_sans_désignation_compte_collectif.désignation_au_moment_du_rejet égal à
+    AucunTitulaireDésigné
+  assertion incident_sans_désignation_compte_collectif.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+
+  # Cas d'essai synthétique : incident sans rejet, désignation inconnue : à qualifier.
+  définition incident_désignation_inconnue.date_d_application égal à |2005-12-31|
+  définition incident_désignation_inconnue.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition incident_désignation_inconnue.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition incident_désignation_inconnue.compte_concerné_est_le_compte_collectif égal à vrai
+  définition incident_désignation_inconnue.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition incident_désignation_inconnue.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition incident_désignation_inconnue.désignation_au_moment_du_rejet égal à DésignationInconnue
+  assertion incident_désignation_inconnue.mesures_L131_72_et_L131_73_applicables = ApplicabilitéÀQualifier
+
+  # Cas d'essai synthétique : rejet sans titulaire désigné, compte individuel du titulaire : applicables.
+  définition rejet_sans_désignation_compte_individuel.date_d_application égal à |2005-12-31|
+  définition rejet_sans_désignation_compte_individuel.titulaire_concerné_est_titulaire_du_compte_collectif égal à
+    vrai
+  définition rejet_sans_désignation_compte_individuel.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    faux
+  définition rejet_sans_désignation_compte_individuel.compte_concerné_est_le_compte_collectif égal à faux
+  définition rejet_sans_désignation_compte_individuel.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    vrai
+  définition rejet_sans_désignation_compte_individuel.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à
+    vrai
+  définition rejet_sans_désignation_compte_individuel.désignation_au_moment_du_rejet égal à
+    AucunTitulaireDésigné
+  assertion rejet_sans_désignation_compte_individuel.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+
+  # Cas d'essai synthétique : rejet sans titulaire désigné, compte collectif : applicables.
+  définition rejet_sans_désignation_compte_collectif.date_d_application égal à |2005-12-31|
+  définition rejet_sans_désignation_compte_collectif.titulaire_concerné_est_titulaire_du_compte_collectif égal à
+    vrai
+  définition rejet_sans_désignation_compte_collectif.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition rejet_sans_désignation_compte_collectif.compte_concerné_est_le_compte_collectif égal à vrai
+  définition rejet_sans_désignation_compte_collectif.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition rejet_sans_désignation_compte_collectif.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à
+    vrai
+  définition rejet_sans_désignation_compte_collectif.désignation_au_moment_du_rejet égal à
+    AucunTitulaireDésigné
+  assertion rejet_sans_désignation_compte_collectif.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+
+  # Cas d'essai synthétique : rejet sans titulaire désigné, compte étranger au titulaire : non applicables.
+  définition rejet_sans_désignation_autre_compte.date_d_application égal à |2005-12-31|
+  définition rejet_sans_désignation_autre_compte.titulaire_concerné_est_titulaire_du_compte_collectif égal à
+    vrai
+  définition rejet_sans_désignation_autre_compte.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition rejet_sans_désignation_autre_compte.compte_concerné_est_le_compte_collectif égal à faux
+  définition rejet_sans_désignation_autre_compte.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition rejet_sans_désignation_autre_compte.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à
+    vrai
+  définition rejet_sans_désignation_autre_compte.désignation_au_moment_du_rejet égal à AucunTitulaireDésigné
+  assertion rejet_sans_désignation_autre_compte.mesures_L131_72_et_L131_73_applicables = MesuresNonApplicables
+
+  # Cas d'essai synthétique : rejet, désignation inconnue, sans incident renseigné : à qualifier.
+  définition rejet_désignation_inconnue.date_d_application égal à |2005-12-31|
+  définition rejet_désignation_inconnue.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition rejet_désignation_inconnue.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    faux
+  définition rejet_désignation_inconnue.compte_concerné_est_le_compte_collectif égal à vrai
+  définition rejet_désignation_inconnue.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition rejet_désignation_inconnue.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à vrai
+  définition rejet_désignation_inconnue.désignation_au_moment_du_rejet égal à DésignationInconnue
+  assertion rejet_désignation_inconnue.mesures_L131_72_et_L131_73_applicables = ApplicabilitéÀQualifier
+
+  # Cas d'essai synthétique : rejet et incident, un autre titulaire désigné, compte individuel : seul le
+  # compte collectif est visé, non applicables.
+  définition rejet_avec_autre_désigné.date_d_application égal à |2005-12-31|
+  définition rejet_avec_autre_désigné.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition rejet_avec_autre_désigné.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à vrai
+  définition rejet_avec_autre_désigné.compte_concerné_est_le_compte_collectif égal à faux
+  définition rejet_avec_autre_désigné.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    vrai
+  définition rejet_avec_autre_désigné.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à vrai
+  définition rejet_avec_autre_désigné.désignation_au_moment_du_rejet égal à AutreTitulaireDésigné
+  assertion rejet_avec_autre_désigné.mesures_L131_72_et_L131_73_applicables = MesuresNonApplicables
+
+  # Cas d'essai synthétique : ni incident fait d'un titulaire ni rejet : non applicables.
+  définition ni_incident_ni_rejet.date_d_application égal à |2005-12-31|
+  définition ni_incident_ni_rejet.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition ni_incident_ni_rejet.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à faux
+  définition ni_incident_ni_rejet.compte_concerné_est_le_compte_collectif égal à vrai
+  définition ni_incident_ni_rejet.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition ni_incident_ni_rejet.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition ni_incident_ni_rejet.désignation_au_moment_du_rejet égal à TitulaireConcernéDésigné
+  assertion ni_incident_ni_rejet.mesures_L131_72_et_L131_73_applicables = MesuresNonApplicables
+
+  # Cas d'essai synthétique : le titulaire concerné n'est pas titulaire du compte collectif.
+  définition titulaire_étranger.date_d_application égal à |2005-12-31|
+  définition titulaire_étranger.titulaire_concerné_est_titulaire_du_compte_collectif égal à faux
+  définition titulaire_étranger.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à vrai
+  définition titulaire_étranger.compte_concerné_est_le_compte_collectif égal à vrai
+  définition titulaire_étranger.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    faux
+  définition titulaire_étranger.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition titulaire_étranger.désignation_au_moment_du_rejet égal à TitulaireConcernéDésigné
+  assertion titulaire_étranger.mesures_L131_72_et_L131_73_applicables = TitulaireÉtrangerAuCompteCollectif
+
+  # Cas d'essai synthétique : compte donné à la fois collectif et individuel, autre titulaire désigné :
+  # traité comme le compte collectif, applicables.
+  définition compte_collectif_et_individuel.date_d_application égal à |2005-12-31|
+  définition compte_collectif_et_individuel.titulaire_concerné_est_titulaire_du_compte_collectif égal à vrai
+  définition compte_collectif_et_individuel.incident_de_paiement_fait_d_un_titulaire_du_compte_collectif égal à
+    vrai
+  définition compte_collectif_et_individuel.compte_concerné_est_le_compte_collectif égal à vrai
+  définition compte_collectif_et_individuel.compte_concerné_est_détenu_individuellement_par_le_titulaire_concerné égal à
+    vrai
+  définition compte_collectif_et_individuel.rejet_de_chèque_pour_défaut_de_provision_suffisante égal à faux
+  définition compte_collectif_et_individuel.désignation_au_moment_du_rejet égal à AutreTitulaireDésigné
+  assertion compte_collectif_et_individuel.mesures_L131_72_et_L131_73_applicables = MesuresApplicables
+```

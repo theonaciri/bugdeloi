@@ -1,0 +1,233 @@
+#### Article L131-83|LEGIARTI000006645622
+
+Le tiré qui a payé un chèque en dépit de l'absence, de l'insuffisance ou de l'indisponibilité de la provision est, sauf dans le cas prévu au premier alinéa du II de l'article L. 131-81, subrogé dans les droits du porteur à concurrence de la somme dont il a fait l'avance ; il peut, à cet effet, faire constater l'absence ou l'insuffisance de la provision disponible par acte dressé en la forme du protêt. Il peut, à défaut de prélèvement d'office sur le compte et sans préjudice de toute autre voie de droit, faire une mise en demeure par huissier de justice au titulaire du compte d'avoir à payer la somme qui lui est due en application de l'alinéa précédent.
+
+Interface `SubrogationTirePaiementCheque@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique si le tiré a payé, si la provision était suffisante et disponible, si le paiement relève du premier alinéa du II de l'article L. 131-81 (non traduit), la somme avancée, les droits du porteur, le prélèvement d'office éventuel et la lecture retenue du plafond. La sortie dit si le tiré est subrogé, pour quel montant, s'il peut faire constater la provision en la forme du protêt ou mettre le titulaire en demeure, et la somme qui lui est due. « À concurrence de la somme dont il a fait l'avance » peut ou non être plafonné par les droits du porteur (candidat AMBIGUITE de la fiche) : l'entrée `appréciation_plafond_par_droits_du_porteur` porte cette lecture, et l'interface, booléenne, ne prévoit pas d'état « à qualifier ».
+
+```catala
+déclaration champ d'application SubrogationTirePaiementCheque:
+  entrée date_d_application contenu date
+  entrée paiement_effectue contenu booléen
+  entrée provision_suffisante_et_disponible contenu booléen
+  entrée cas_exception_l131_81_ii_premier_alinea contenu booléen
+  entrée somme_avancee contenu argent
+  entrée droits_du_porteur contenu argent
+  entrée appréciation_plafond_par_droits_du_porteur contenu booléen
+  entrée prelevement_d_office_sur_le_compte contenu booléen
+  résultat subrogation_acquise contenu booléen
+  résultat montant_de_la_subrogation contenu argent
+  résultat constatation_protet_possible contenu booléen
+  résultat mise_en_demeure_possible contenu booléen
+  résultat somme_due_au_tire contenu argent
+  interne conditions_de_la_subrogation contenu booléen
+
+champ d'application SubrogationTirePaiementCheque:
+  # LEGIARTI000006645622, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-83, premier alinéa : paiement en dépit de l'absence, de l'insuffisance ou de
+  # l'indisponibilité de la provision.
+  définition conditions_de_la_subrogation égal à
+    paiement_effectue et non provision_suffisante_et_disponible
+
+  # Article L131-83, premier alinéa : le tiré est subrogé dans les droits du porteur.
+  étiquette subrogation
+  définition subrogation_acquise sous condition conditions_de_la_subrogation
+  conséquence égal à vrai
+
+  # Article L131-83, premier alinéa : « sauf dans le cas prévu au premier alinéa du II de l'article
+  # L. 131-81 ».
+  exception subrogation
+  définition subrogation_acquise sous condition
+    conditions_de_la_subrogation et cas_exception_l131_81_ii_premier_alinea
+  conséquence égal à faux
+
+  # Article L131-83, premier alinéa : sans paiement en dépit d'un défaut de provision, pas de
+  # subrogation.
+  définition subrogation_acquise sous condition non conditions_de_la_subrogation
+  conséquence égal à faux
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. « À concurrence de la somme dont il a fait
+  # l'avance » : l'avance seule, ou l'avance sans excéder les droits du porteur ; l'appréciation porte
+  # la lecture. Article L131-83, premier alinéa.
+  définition montant_de_la_subrogation sous condition subrogation_acquise
+  conséquence égal à
+    si appréciation_plafond_par_droits_du_porteur
+    alors Argent.min de somme_avancee, droits_du_porteur
+    sinon somme_avancee
+  # Article L131-83, premier alinéa : sans subrogation, aucun montant (zéro selon l'interface).
+  définition montant_de_la_subrogation sous condition non subrogation_acquise
+  conséquence égal à 0 €
+
+  # Article L131-83, premier alinéa, seconde proposition : la constatation en la forme du protêt est
+  # ouverte au tiré subrogé, « à cet effet ».
+  définition constatation_protet_possible égal à subrogation_acquise
+
+  # Article L131-83, second alinéa : mise en demeure à défaut de prélèvement d'office, pour la somme
+  # due en application de l'alinéa précédent.
+  définition mise_en_demeure_possible sous condition
+    subrogation_acquise et non prelevement_d_office_sur_le_compte
+  conséquence égal à vrai
+  # Article L131-83, second alinéa : sans subrogation ou après prélèvement d'office.
+  définition mise_en_demeure_possible sous condition
+    non (subrogation_acquise et non prelevement_d_office_sur_le_compte)
+  conséquence égal à faux
+
+  # Article L131-83, second alinéa : la somme due est celle de la subrogation.
+  définition somme_due_au_tire égal à montant_de_la_subrogation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSubrogationTirePaiementCheque:
+  avance_seule champ d'application SubrogationTirePaiementCheque
+  avance_plafonnée champ d'application SubrogationTirePaiementCheque
+  cas_b_avance_seule champ d'application SubrogationTirePaiementCheque
+  cas_b_plafonnée champ d'application SubrogationTirePaiementCheque
+  avance_égale_aux_droits champ d'application SubrogationTirePaiementCheque
+  chèque_non_payé champ d'application SubrogationTirePaiementCheque
+  provision_suffisante champ d'application SubrogationTirePaiementCheque
+  cas_de_l_article_L131_81 champ d'application SubrogationTirePaiementCheque
+  prélèvement_d_office champ d'application SubrogationTirePaiementCheque
+
+champ d'application TestSubrogationTirePaiementCheque:
+  # Cas d'essai synthétique tiré de la fiche (cas A) : avance 150 €, droits 100 €, lecture « avance
+  # seule » : subrogation pour 150 €.
+  définition avance_seule.date_d_application égal à |2005-12-31|
+  définition avance_seule.paiement_effectue égal à vrai
+  définition avance_seule.provision_suffisante_et_disponible égal à faux
+  définition avance_seule.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition avance_seule.somme_avancee égal à 150 €
+  définition avance_seule.droits_du_porteur égal à 100 €
+  définition avance_seule.appréciation_plafond_par_droits_du_porteur égal à faux
+  définition avance_seule.prelevement_d_office_sur_le_compte égal à faux
+  assertion avance_seule.subrogation_acquise = vrai
+  assertion avance_seule.montant_de_la_subrogation = 150 €
+  assertion avance_seule.constatation_protet_possible = vrai
+  assertion avance_seule.mise_en_demeure_possible = vrai
+  assertion avance_seule.somme_due_au_tire = 150 €
+
+  # Même cas A, lecture « plafonnée par les droits » : 100 €.
+  définition avance_plafonnée.date_d_application égal à |2005-12-31|
+  définition avance_plafonnée.paiement_effectue égal à vrai
+  définition avance_plafonnée.provision_suffisante_et_disponible égal à faux
+  définition avance_plafonnée.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition avance_plafonnée.somme_avancee égal à 150 €
+  définition avance_plafonnée.droits_du_porteur égal à 100 €
+  définition avance_plafonnée.appréciation_plafond_par_droits_du_porteur égal à vrai
+  définition avance_plafonnée.prelevement_d_office_sur_le_compte égal à faux
+  assertion avance_plafonnée.subrogation_acquise = vrai
+  assertion avance_plafonnée.montant_de_la_subrogation = 100 €
+  assertion avance_plafonnée.constatation_protet_possible = vrai
+  assertion avance_plafonnée.mise_en_demeure_possible = vrai
+  assertion avance_plafonnée.somme_due_au_tire = 100 €
+
+  # Cas d'essai synthétique tiré de la fiche (cas B) : avance 100 €, droits 150 € ; 100 € avec la
+  # lecture « avance seule ».
+  définition cas_b_avance_seule.date_d_application égal à |2005-12-31|
+  définition cas_b_avance_seule.paiement_effectue égal à vrai
+  définition cas_b_avance_seule.provision_suffisante_et_disponible égal à faux
+  définition cas_b_avance_seule.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition cas_b_avance_seule.somme_avancee égal à 100 €
+  définition cas_b_avance_seule.droits_du_porteur égal à 150 €
+  définition cas_b_avance_seule.appréciation_plafond_par_droits_du_porteur égal à faux
+  définition cas_b_avance_seule.prelevement_d_office_sur_le_compte égal à faux
+  assertion cas_b_avance_seule.subrogation_acquise = vrai
+  assertion cas_b_avance_seule.montant_de_la_subrogation = 100 €
+  assertion cas_b_avance_seule.constatation_protet_possible = vrai
+  assertion cas_b_avance_seule.mise_en_demeure_possible = vrai
+  assertion cas_b_avance_seule.somme_due_au_tire = 100 €
+
+  # Même cas B, lecture plafonnée : 100 €.
+  définition cas_b_plafonnée.date_d_application égal à |2005-12-31|
+  définition cas_b_plafonnée.paiement_effectue égal à vrai
+  définition cas_b_plafonnée.provision_suffisante_et_disponible égal à faux
+  définition cas_b_plafonnée.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition cas_b_plafonnée.somme_avancee égal à 100 €
+  définition cas_b_plafonnée.droits_du_porteur égal à 150 €
+  définition cas_b_plafonnée.appréciation_plafond_par_droits_du_porteur égal à vrai
+  définition cas_b_plafonnée.prelevement_d_office_sur_le_compte égal à faux
+  assertion cas_b_plafonnée.subrogation_acquise = vrai
+  assertion cas_b_plafonnée.montant_de_la_subrogation = 100 €
+  assertion cas_b_plafonnée.constatation_protet_possible = vrai
+  assertion cas_b_plafonnée.mise_en_demeure_possible = vrai
+  assertion cas_b_plafonnée.somme_due_au_tire = 100 €
+
+  # Cas d'essai synthétique : avance et droits de 120 €, lecture plafonnée : 120 €.
+  définition avance_égale_aux_droits.date_d_application égal à |2005-12-31|
+  définition avance_égale_aux_droits.paiement_effectue égal à vrai
+  définition avance_égale_aux_droits.provision_suffisante_et_disponible égal à faux
+  définition avance_égale_aux_droits.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition avance_égale_aux_droits.somme_avancee égal à 120 €
+  définition avance_égale_aux_droits.droits_du_porteur égal à 120 €
+  définition avance_égale_aux_droits.appréciation_plafond_par_droits_du_porteur égal à vrai
+  définition avance_égale_aux_droits.prelevement_d_office_sur_le_compte égal à faux
+  assertion avance_égale_aux_droits.subrogation_acquise = vrai
+  assertion avance_égale_aux_droits.montant_de_la_subrogation = 120 €
+  assertion avance_égale_aux_droits.constatation_protet_possible = vrai
+  assertion avance_égale_aux_droits.mise_en_demeure_possible = vrai
+  assertion avance_égale_aux_droits.somme_due_au_tire = 120 €
+
+  # Cas d'essai synthétique : le tiré n'a pas payé ; pas de subrogation.
+  définition chèque_non_payé.date_d_application égal à |2005-12-31|
+  définition chèque_non_payé.paiement_effectue égal à faux
+  définition chèque_non_payé.provision_suffisante_et_disponible égal à faux
+  définition chèque_non_payé.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition chèque_non_payé.somme_avancee égal à 150 €
+  définition chèque_non_payé.droits_du_porteur égal à 100 €
+  définition chèque_non_payé.appréciation_plafond_par_droits_du_porteur égal à faux
+  définition chèque_non_payé.prelevement_d_office_sur_le_compte égal à faux
+  assertion chèque_non_payé.subrogation_acquise = faux
+  assertion chèque_non_payé.montant_de_la_subrogation = 0 €
+  assertion chèque_non_payé.constatation_protet_possible = faux
+  assertion chèque_non_payé.mise_en_demeure_possible = faux
+  assertion chèque_non_payé.somme_due_au_tire = 0 €
+
+  # Cas d'essai synthétique : la provision était suffisante et disponible ; pas de subrogation.
+  définition provision_suffisante.date_d_application égal à |2005-12-31|
+  définition provision_suffisante.paiement_effectue égal à vrai
+  définition provision_suffisante.provision_suffisante_et_disponible égal à vrai
+  définition provision_suffisante.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition provision_suffisante.somme_avancee égal à 150 €
+  définition provision_suffisante.droits_du_porteur égal à 100 €
+  définition provision_suffisante.appréciation_plafond_par_droits_du_porteur égal à faux
+  définition provision_suffisante.prelevement_d_office_sur_le_compte égal à faux
+  assertion provision_suffisante.subrogation_acquise = faux
+  assertion provision_suffisante.montant_de_la_subrogation = 0 €
+  assertion provision_suffisante.constatation_protet_possible = faux
+  assertion provision_suffisante.mise_en_demeure_possible = faux
+  assertion provision_suffisante.somme_due_au_tire = 0 €
+
+  # Cas d'essai synthétique : paiement relevant du premier alinéa du II de L. 131-81 ; pas de
+  # subrogation.
+  définition cas_de_l_article_L131_81.date_d_application égal à |2005-12-31|
+  définition cas_de_l_article_L131_81.paiement_effectue égal à vrai
+  définition cas_de_l_article_L131_81.provision_suffisante_et_disponible égal à faux
+  définition cas_de_l_article_L131_81.cas_exception_l131_81_ii_premier_alinea égal à vrai
+  définition cas_de_l_article_L131_81.somme_avancee égal à 150 €
+  définition cas_de_l_article_L131_81.droits_du_porteur égal à 100 €
+  définition cas_de_l_article_L131_81.appréciation_plafond_par_droits_du_porteur égal à faux
+  définition cas_de_l_article_L131_81.prelevement_d_office_sur_le_compte égal à faux
+  assertion cas_de_l_article_L131_81.subrogation_acquise = faux
+  assertion cas_de_l_article_L131_81.montant_de_la_subrogation = 0 €
+  assertion cas_de_l_article_L131_81.constatation_protet_possible = faux
+  assertion cas_de_l_article_L131_81.mise_en_demeure_possible = faux
+  assertion cas_de_l_article_L131_81.somme_due_au_tire = 0 €
+
+  # Cas d'essai synthétique : prélèvement d'office opéré ; subrogation acquise, pas de mise en demeure.
+  définition prélèvement_d_office.date_d_application égal à |2005-12-31|
+  définition prélèvement_d_office.paiement_effectue égal à vrai
+  définition prélèvement_d_office.provision_suffisante_et_disponible égal à faux
+  définition prélèvement_d_office.cas_exception_l131_81_ii_premier_alinea égal à faux
+  définition prélèvement_d_office.somme_avancee égal à 150 €
+  définition prélèvement_d_office.droits_du_porteur égal à 100 €
+  définition prélèvement_d_office.appréciation_plafond_par_droits_du_porteur égal à faux
+  définition prélèvement_d_office.prelevement_d_office_sur_le_compte égal à vrai
+  assertion prélèvement_d_office.subrogation_acquise = vrai
+  assertion prélèvement_d_office.montant_de_la_subrogation = 150 €
+  assertion prélèvement_d_office.constatation_protet_possible = vrai
+  assertion prélèvement_d_office.mise_en_demeure_possible = faux
+  assertion prélèvement_d_office.somme_due_au_tire = 150 €
+```

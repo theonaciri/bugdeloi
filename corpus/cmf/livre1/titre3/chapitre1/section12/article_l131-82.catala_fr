@@ -1,0 +1,448 @@
+#### Article L131-82|LEGIARTI000006645620
+
+Le tiré doit payer, nonobstant l'absence, l'insuffisance ou l'indisponibilité de provision, tout chèque établi sur une formule délivrée par lui d'un montant égal ou inférieur à 15 euros, le titulaire du compte et le tiré étant en ce cas réputés légalement avoir conclu lors de la délivrance de la formule une convention portant ouverture de crédit irrévocable. L'obligation du tiré résultant des dispositions du présent article n'est pas soumise à la prescription de l'article L. 131-59 ; elle prend fin un mois après la date d'émission du chèque. Elle ne s'impose pas au tiré si celui-ci ne doit ou ne peut payer un chèque pour tout motif autre que l'absence ou l'insuffisance de provision. Les dispositions du présent article sont d'ordre public.
+
+Interface `ObligationDePaiementChèquePetitMontant@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique si la formule a été délivrée par le tiré, le montant du chèque, sa date d'émission si elle est connue, la date d'observation, la qualification d'un éventuel autre motif de non-paiement (l'indisponibilité de la provision y comprise) et, s'il en retient une, la règle d'ajout d'un mois. La sortie dit si la convention de crédit irrévocable est réputée conclue et donne l'état de l'obligation du tiré à la date d'observation. Le texte ne dit ni comment ajouter un mois (quantième écrêté sur la fin de mois, dernier jour du mois suivant ou trentième jour), ni si l'obligation vit encore le jour même de sa fin : sans règle qualifiée, l'état reste à qualifier entre la plus tôt et la plus tardive des trois fins, et le jour de fin unique est signalé à part (candidat AMBIGUITE de la fiche).
+
+```catala
+déclaration énumération ObligationDePaiementChèquePetitMontantMotif:
+  -- AucunAutreMotif
+  -- AutreMotifÉtabli
+  -- AutreMotifInconnu
+
+déclaration énumération ObligationDePaiementChèquePetitMontantDateDÉmission:
+  -- DateDÉmissionConnue contenu date
+  -- DateDÉmissionInconnue
+
+déclaration énumération ObligationDePaiementChèquePetitMontantRègleAjoutMois:
+  -- AjoutMoisNonQualifié
+  -- QuantièmeÉcrêtéSurFinDeMois
+  -- DernierJourDuMoisSuivant
+  -- TrentièmeJour
+
+déclaration énumération ObligationDePaiementChèquePetitMontantObligation:
+  -- HorsChampFormuleOuMontant
+  -- ObligationActive
+  -- ObligationÉteinte
+  -- ExonéréeParAutreMotif
+  -- ÀQualifierMotif
+  -- ÀQualifierDateDÉmission
+  -- ÀQualifierDateDeFin
+  -- ÀQualifierBorneDeFin
+
+déclaration champ d'application ObligationDePaiementChèquePetitMontant:
+  entrée date_d_application contenu date
+  entrée formule_délivrée_par_le_tiré contenu booléen
+  entrée montant_du_chèque contenu argent
+  entrée date_d_émission_du_chèque contenu ObligationDePaiementChèquePetitMontantDateDÉmission
+  entrée date_d_observation contenu date
+  entrée motif_autre_que_l_absence_ou_l_insuffisance_de_provision contenu ObligationDePaiementChèquePetitMontantMotif
+  entrée appréciation_règle_d_ajout_d_un_mois contenu ObligationDePaiementChèquePetitMontantRègleAjoutMois
+  résultat convention_de_crédit_irrévocable_réputée contenu booléen
+  résultat obligation_de_payer contenu ObligationDePaiementChèquePetitMontantObligation
+  interne dans_le_champ contenu booléen
+  interne autre_motif_établi contenu booléen
+  interne date_d_émission_inconnue contenu booléen
+  interne observation_après_la_fin_la_plus_tardive contenu booléen
+  interne observation_avant_la_fin_la_plus_tôt contenu booléen
+  interne fins_confondues contenu booléen
+
+# Article L131-82, deuxième phrase : « un mois après la date d'émission », selon chacune des trois
+# lectures de la fiche d'analyse (candidat AMBIGUITE).
+déclaration fin_par_quantième_écrêté_L131_82 contenu date
+  dépend de émission contenu date
+  # Article L131-82, deuxième phrase : un mois, quantième ramené au dernier jour du mois au besoin.
+  égal à Date.ajout_arrondi_inférieur de émission, 1 mois
+
+déclaration fin_au_dernier_jour_du_mois_suivant_L131_82 contenu date
+  dépend de émission contenu date
+  # Article L131-82, deuxième phrase : un mois, lu comme le dernier jour du mois suivant.
+  égal à Date.dernier_jour_du_mois de
+    (Date.ajout_arrondi_inférieur de (Date.premier_jour_du_mois de émission), 1 mois)
+
+déclaration fin_au_trentième_jour_L131_82 contenu date
+  dépend de émission contenu date
+  # Article L131-82, deuxième phrase : un mois, lu comme le trentième jour après l'émission.
+  égal à émission + 30 jour
+
+déclaration fin_la_plus_tôt_L131_82 contenu date
+  dépend de émission contenu date,
+    lecture_retenue contenu ObligationDePaiementChèquePetitMontantRègleAjoutMois
+  égal à
+    selon lecture_retenue sous forme
+    -- QuantièmeÉcrêtéSurFinDeMois : fin_par_quantième_écrêté_L131_82 de émission
+    -- DernierJourDuMoisSuivant : fin_au_dernier_jour_du_mois_suivant_L131_82 de émission
+    -- TrentièmeJour : fin_au_trentième_jour_L131_82 de émission
+    -- AjoutMoisNonQualifié :
+      Date.min de (Date.min de (fin_par_quantième_écrêté_L131_82 de émission),
+          (fin_au_dernier_jour_du_mois_suivant_L131_82 de émission)),
+        (fin_au_trentième_jour_L131_82 de émission)
+
+déclaration fin_la_plus_tardive_L131_82 contenu date
+  dépend de émission contenu date,
+    lecture_retenue contenu ObligationDePaiementChèquePetitMontantRègleAjoutMois
+  égal à
+    selon lecture_retenue sous forme
+    -- QuantièmeÉcrêtéSurFinDeMois : fin_par_quantième_écrêté_L131_82 de émission
+    -- DernierJourDuMoisSuivant : fin_au_dernier_jour_du_mois_suivant_L131_82 de émission
+    -- TrentièmeJour : fin_au_trentième_jour_L131_82 de émission
+    -- AjoutMoisNonQualifié :
+      Date.max de (Date.max de (fin_par_quantième_écrêté_L131_82 de émission),
+          (fin_au_dernier_jour_du_mois_suivant_L131_82 de émission)),
+        (fin_au_trentième_jour_L131_82 de émission)
+
+champ d'application ObligationDePaiementChèquePetitMontant:
+  # LEGIARTI000006645620, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-82, première phrase : formule délivrée par le tiré, montant égal ou inférieur à
+  # 15 euros.
+  définition dans_le_champ égal à
+    formule_délivrée_par_le_tiré et montant_du_chèque <= 15 €
+
+  # Article L131-82, troisième phrase : motif autre que l'absence ou l'insuffisance de provision.
+  définition autre_motif_établi égal à
+    motif_autre_que_l_absence_ou_l_insuffisance_de_provision sous forme AutreMotifÉtabli
+
+  # Article L131-82, deuxième phrase : sans date d'émission, la fin de l'obligation n'est pas datée.
+  définition date_d_émission_inconnue égal à
+    date_d_émission_du_chèque sous forme DateDÉmissionInconnue
+
+  # Article L131-82, deuxième phrase : position de la date d'observation par rapport aux fins
+  # possibles (fiche, ordre des conditions, point 4) ; sans date d'émission, ces positions ne servent
+  # pas.
+  définition observation_après_la_fin_la_plus_tardive égal à
+    selon date_d_émission_du_chèque sous forme
+    -- DateDÉmissionConnue contenu émission :
+      date_d_observation > fin_la_plus_tardive_L131_82 de émission, appréciation_règle_d_ajout_d_un_mois
+    -- DateDÉmissionInconnue : faux
+  # Article L131-82, deuxième phrase : observation avant la plus tôt des fins possibles.
+  définition observation_avant_la_fin_la_plus_tôt égal à
+    selon date_d_émission_du_chèque sous forme
+    -- DateDÉmissionConnue contenu émission :
+      date_d_observation < fin_la_plus_tôt_L131_82 de émission, appréciation_règle_d_ajout_d_un_mois
+    -- DateDÉmissionInconnue : faux
+  # Article L131-82, deuxième phrase : une seule date de fin possible.
+  définition fins_confondues égal à
+    selon date_d_émission_du_chèque sous forme
+    -- DateDÉmissionConnue contenu émission :
+      fin_la_plus_tôt_L131_82 de émission, appréciation_règle_d_ajout_d_un_mois
+      = fin_la_plus_tardive_L131_82 de émission, appréciation_règle_d_ajout_d_un_mois
+    -- DateDÉmissionInconnue : faux
+
+  # Article L131-82, première phrase : la convention de crédit irrévocable est réputée conclue dans le
+  # champ de l'article.
+  définition convention_de_crédit_irrévocable_réputée sous condition dans_le_champ
+  conséquence égal à vrai
+  # Article L131-82, première phrase : hors du champ.
+  définition convention_de_crédit_irrévocable_réputée sous condition non dans_le_champ
+  conséquence égal à faux
+
+  # Article L131-82, première phrase : formule non délivrée par le tiré ou montant supérieur à 15 euros.
+  définition obligation_de_payer sous condition non dans_le_champ
+  conséquence égal à HorsChampFormuleOuMontant
+
+  # Article L131-82, troisième phrase : l'obligation ne s'impose pas pour un autre motif.
+  définition obligation_de_payer sous condition dans_le_champ et autre_motif_établi
+  conséquence égal à ExonéréeParAutreMotif
+
+  # Article L131-82, deuxième phrase : date d'émission inconnue (fiche, ordre des conditions, point 3).
+  définition obligation_de_payer sous condition
+    dans_le_champ et non autre_motif_établi et date_d_émission_inconnue
+  conséquence égal à ÀQualifierDateDÉmission
+
+  # Article L131-82, deuxième phrase : l'obligation prend fin un mois après l'émission ; observation
+  # postérieure à toutes les fins possibles.
+  définition obligation_de_payer sous condition
+    dans_le_champ et non autre_motif_établi et non date_d_émission_inconnue
+    et observation_après_la_fin_la_plus_tardive
+  conséquence égal à ObligationÉteinte
+
+  # Article L131-82, première phrase : le tiré doit payer ; observation antérieure à toutes les fins
+  # possibles, motif inconnu laissé à qualifier (troisième phrase).
+  définition obligation_de_payer sous condition
+    dans_le_champ et non autre_motif_établi et non date_d_émission_inconnue
+    et observation_avant_la_fin_la_plus_tôt
+  conséquence égal à
+    selon motif_autre_que_l_absence_ou_l_insuffisance_de_provision sous forme
+    -- AutreMotifInconnu : ÀQualifierMotif
+    -- n'importe quel : ObligationActive
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. L'observation tombe entre la plus tôt et la plus
+  # tardive des fins possibles ; l'état dépend de la manière d'ajouter un mois et du sort du jour de
+  # fin. Article L131-82, deuxième phrase.
+  définition obligation_de_payer sous condition
+    dans_le_champ et non autre_motif_établi et non date_d_émission_inconnue
+    et non observation_après_la_fin_la_plus_tardive et non observation_avant_la_fin_la_plus_tôt
+  conséquence égal à
+    si fins_confondues alors ÀQualifierBorneDeFin sinon ÀQualifierDateDeFin
+```
+
+```catala
+#[test]
+déclaration champ d'application TestObligationDePaiementChèquePetitMontant:
+  obligation_active champ d'application ObligationDePaiementChèquePetitMontant
+  montant_égal_au_seuil champ d'application ObligationDePaiementChèquePetitMontant
+  montant_juste_en_dessous champ d'application ObligationDePaiementChèquePetitMontant
+  montant_juste_au_dessus champ d'application ObligationDePaiementChèquePetitMontant
+  formule_d_un_autre champ d'application ObligationDePaiementChèquePetitMontant
+  autre_motif_établi champ d'application ObligationDePaiementChèquePetitMontant
+  motif_inconnu champ d'application ObligationDePaiementChèquePetitMontant
+  émission_inconnue champ d'application ObligationDePaiementChèquePetitMontant
+  après_toutes_les_fins champ d'application ObligationDePaiementChèquePetitMontant
+  éteinte_motif_inconnu champ d'application ObligationDePaiementChèquePetitMontant
+  entre_les_fins champ d'application ObligationDePaiementChèquePetitMontant
+  fiche_non_qualifiée champ d'application ObligationDePaiementChèquePetitMontant
+  fiche_quantième_écrêté champ d'application ObligationDePaiementChèquePetitMontant
+  fiche_dernier_jour champ d'application ObligationDePaiementChèquePetitMontant
+  fiche_trentième_jour champ d'application ObligationDePaiementChèquePetitMontant
+  bissextile_quantième champ d'application ObligationDePaiementChèquePetitMontant
+  bissextile_trentième champ d'application ObligationDePaiementChèquePetitMontant
+  veille_de_la_fin champ d'application ObligationDePaiementChèquePetitMontant
+  jour_de_la_fin champ d'application ObligationDePaiementChèquePetitMontant
+  lendemain_de_la_fin champ d'application ObligationDePaiementChèquePetitMontant
+  trois_lectures_confondues champ d'application ObligationDePaiementChèquePetitMontant
+
+champ d'application TestObligationDePaiementChèquePetitMontant:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèque de 12 € émis le
+  # 2026-01-10, observé le 2026-01-20 : les fins possibles sont 2026-02-09, 2026-02-10 et 2026-02-28,
+  # l'obligation est active.
+  définition obligation_active.date_d_application égal à |2005-12-31|
+  définition obligation_active.formule_délivrée_par_le_tiré égal à vrai
+  définition obligation_active.montant_du_chèque égal à 12 €
+  définition obligation_active.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition obligation_active.date_d_observation égal à |2026-01-20|
+  définition obligation_active.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à AucunAutreMotif
+  définition obligation_active.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion obligation_active.convention_de_crédit_irrévocable_réputée = vrai
+  assertion obligation_active.obligation_de_payer = ObligationActive
+
+  # Cas d'essai synthétique : montant de 15 €, égal au seuil ; obligation active.
+  définition montant_égal_au_seuil.date_d_application égal à |2005-12-31|
+  définition montant_égal_au_seuil.formule_délivrée_par_le_tiré égal à vrai
+  définition montant_égal_au_seuil.montant_du_chèque égal à 15 €
+  définition montant_égal_au_seuil.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition montant_égal_au_seuil.date_d_observation égal à |2026-01-20|
+  définition montant_égal_au_seuil.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition montant_égal_au_seuil.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion montant_égal_au_seuil.convention_de_crédit_irrévocable_réputée = vrai
+  assertion montant_égal_au_seuil.obligation_de_payer = ObligationActive
+
+  # Cas d'essai synthétique : montant de 14,99 € ; obligation active.
+  définition montant_juste_en_dessous.date_d_application égal à |2005-12-31|
+  définition montant_juste_en_dessous.formule_délivrée_par_le_tiré égal à vrai
+  définition montant_juste_en_dessous.montant_du_chèque égal à 14,99 €
+  définition montant_juste_en_dessous.date_d_émission_du_chèque égal à
+    DateDÉmissionConnue contenu |2026-01-10|
+  définition montant_juste_en_dessous.date_d_observation égal à |2026-01-20|
+  définition montant_juste_en_dessous.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition montant_juste_en_dessous.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion montant_juste_en_dessous.convention_de_crédit_irrévocable_réputée = vrai
+  assertion montant_juste_en_dessous.obligation_de_payer = ObligationActive
+
+  # Cas d'essai synthétique : montant de 15,01 € ; hors champ, pas de convention réputée.
+  définition montant_juste_au_dessus.date_d_application égal à |2005-12-31|
+  définition montant_juste_au_dessus.formule_délivrée_par_le_tiré égal à vrai
+  définition montant_juste_au_dessus.montant_du_chèque égal à 15,01 €
+  définition montant_juste_au_dessus.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition montant_juste_au_dessus.date_d_observation égal à |2026-01-20|
+  définition montant_juste_au_dessus.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition montant_juste_au_dessus.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion montant_juste_au_dessus.convention_de_crédit_irrévocable_réputée = faux
+  assertion montant_juste_au_dessus.obligation_de_payer = HorsChampFormuleOuMontant
+
+  # Cas d'essai synthétique : formule non délivrée par le tiré ; hors champ.
+  définition formule_d_un_autre.date_d_application égal à |2005-12-31|
+  définition formule_d_un_autre.formule_délivrée_par_le_tiré égal à faux
+  définition formule_d_un_autre.montant_du_chèque égal à 12 €
+  définition formule_d_un_autre.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition formule_d_un_autre.date_d_observation égal à |2026-01-20|
+  définition formule_d_un_autre.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition formule_d_un_autre.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion formule_d_un_autre.convention_de_crédit_irrévocable_réputée = faux
+  assertion formule_d_un_autre.obligation_de_payer = HorsChampFormuleOuMontant
+
+  # Cas d'essai synthétique : autre motif établi ; exonération, convention réputée.
+  définition autre_motif_établi.date_d_application égal à |2005-12-31|
+  définition autre_motif_établi.formule_délivrée_par_le_tiré égal à vrai
+  définition autre_motif_établi.montant_du_chèque égal à 12 €
+  définition autre_motif_établi.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition autre_motif_établi.date_d_observation égal à |2026-01-20|
+  définition autre_motif_établi.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AutreMotifÉtabli
+  définition autre_motif_établi.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion autre_motif_établi.convention_de_crédit_irrévocable_réputée = vrai
+  assertion autre_motif_établi.obligation_de_payer = ExonéréeParAutreMotif
+
+  # Cas d'essai synthétique : motif inconnu, avant toute fin possible ; à qualifier.
+  définition motif_inconnu.date_d_application égal à |2005-12-31|
+  définition motif_inconnu.formule_délivrée_par_le_tiré égal à vrai
+  définition motif_inconnu.montant_du_chèque égal à 12 €
+  définition motif_inconnu.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition motif_inconnu.date_d_observation égal à |2026-01-20|
+  définition motif_inconnu.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à AutreMotifInconnu
+  définition motif_inconnu.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion motif_inconnu.obligation_de_payer = ÀQualifierMotif
+
+  # Cas d'essai synthétique : date d'émission inconnue ; à qualifier.
+  définition émission_inconnue.date_d_application égal à |2005-12-31|
+  définition émission_inconnue.formule_délivrée_par_le_tiré égal à vrai
+  définition émission_inconnue.montant_du_chèque égal à 12 €
+  définition émission_inconnue.date_d_émission_du_chèque égal à DateDÉmissionInconnue
+  définition émission_inconnue.date_d_observation égal à |2026-01-20|
+  définition émission_inconnue.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à AucunAutreMotif
+  définition émission_inconnue.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion émission_inconnue.convention_de_crédit_irrévocable_réputée = vrai
+  assertion émission_inconnue.obligation_de_payer = ÀQualifierDateDÉmission
+
+  # Cas d'essai synthétique : observation le 2026-03-01, après la plus tardive des fins (2026-02-28) ;
+  # obligation éteinte.
+  définition après_toutes_les_fins.date_d_application égal à |2005-12-31|
+  définition après_toutes_les_fins.formule_délivrée_par_le_tiré égal à vrai
+  définition après_toutes_les_fins.montant_du_chèque égal à 12 €
+  définition après_toutes_les_fins.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition après_toutes_les_fins.date_d_observation égal à |2026-03-01|
+  définition après_toutes_les_fins.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition après_toutes_les_fins.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion après_toutes_les_fins.obligation_de_payer = ObligationÉteinte
+
+  # Cas d'essai synthétique : même date, motif inconnu ; obligation éteinte quand même.
+  définition éteinte_motif_inconnu.date_d_application égal à |2005-12-31|
+  définition éteinte_motif_inconnu.formule_délivrée_par_le_tiré égal à vrai
+  définition éteinte_motif_inconnu.montant_du_chèque égal à 12 €
+  définition éteinte_motif_inconnu.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition éteinte_motif_inconnu.date_d_observation égal à |2026-03-01|
+  définition éteinte_motif_inconnu.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AutreMotifInconnu
+  définition éteinte_motif_inconnu.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion éteinte_motif_inconnu.obligation_de_payer = ObligationÉteinte
+
+  # Cas d'essai synthétique : observation le 2026-02-15, entre 2026-02-09 et 2026-02-28 ; à qualifier.
+  définition entre_les_fins.date_d_application égal à |2005-12-31|
+  définition entre_les_fins.formule_délivrée_par_le_tiré égal à vrai
+  définition entre_les_fins.montant_du_chèque égal à 12 €
+  définition entre_les_fins.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition entre_les_fins.date_d_observation égal à |2026-02-15|
+  définition entre_les_fins.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à AucunAutreMotif
+  définition entre_les_fins.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion entre_les_fins.obligation_de_payer = ÀQualifierDateDeFin
+
+  # Cas d'essai synthétique tiré de la fiche : émission 2026-01-31, observation 2026-03-01 ; fins
+  # 2026-02-28 et 2026-03-02, l'état est à qualifier.
+  définition fiche_non_qualifiée.date_d_application égal à |2005-12-31|
+  définition fiche_non_qualifiée.formule_délivrée_par_le_tiré égal à vrai
+  définition fiche_non_qualifiée.montant_du_chèque égal à 12 €
+  définition fiche_non_qualifiée.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-31|
+  définition fiche_non_qualifiée.date_d_observation égal à |2026-03-01|
+  définition fiche_non_qualifiée.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition fiche_non_qualifiée.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion fiche_non_qualifiée.obligation_de_payer = ÀQualifierDateDeFin
+
+  # Même cas, quantième écrêté : fin le 2026-02-28, obligation éteinte.
+  définition fiche_quantième_écrêté.date_d_application égal à |2005-12-31|
+  définition fiche_quantième_écrêté.formule_délivrée_par_le_tiré égal à vrai
+  définition fiche_quantième_écrêté.montant_du_chèque égal à 12 €
+  définition fiche_quantième_écrêté.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-31|
+  définition fiche_quantième_écrêté.date_d_observation égal à |2026-03-01|
+  définition fiche_quantième_écrêté.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition fiche_quantième_écrêté.appréciation_règle_d_ajout_d_un_mois égal à QuantièmeÉcrêtéSurFinDeMois
+  assertion fiche_quantième_écrêté.obligation_de_payer = ObligationÉteinte
+
+  # Même cas, dernier jour du mois suivant : fin le 2026-02-28, obligation éteinte.
+  définition fiche_dernier_jour.date_d_application égal à |2005-12-31|
+  définition fiche_dernier_jour.formule_délivrée_par_le_tiré égal à vrai
+  définition fiche_dernier_jour.montant_du_chèque égal à 12 €
+  définition fiche_dernier_jour.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-31|
+  définition fiche_dernier_jour.date_d_observation égal à |2026-03-01|
+  définition fiche_dernier_jour.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition fiche_dernier_jour.appréciation_règle_d_ajout_d_un_mois égal à DernierJourDuMoisSuivant
+  assertion fiche_dernier_jour.obligation_de_payer = ObligationÉteinte
+
+  # Même cas, trentième jour : fin le 2026-03-02, obligation active.
+  définition fiche_trentième_jour.date_d_application égal à |2005-12-31|
+  définition fiche_trentième_jour.formule_délivrée_par_le_tiré égal à vrai
+  définition fiche_trentième_jour.montant_du_chèque égal à 12 €
+  définition fiche_trentième_jour.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-31|
+  définition fiche_trentième_jour.date_d_observation égal à |2026-03-01|
+  définition fiche_trentième_jour.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition fiche_trentième_jour.appréciation_règle_d_ajout_d_un_mois égal à TrentièmeJour
+  assertion fiche_trentième_jour.obligation_de_payer = ObligationActive
+
+  # Cas d'essai synthétique tiré de la fiche : émission 2024-01-31, observation 2024-02-29, quantième
+  # écrêté : fin le 2024-02-29, jour même de la fin, à qualifier.
+  définition bissextile_quantième.date_d_application égal à |2005-12-31|
+  définition bissextile_quantième.formule_délivrée_par_le_tiré égal à vrai
+  définition bissextile_quantième.montant_du_chèque égal à 12 €
+  définition bissextile_quantième.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2024-01-31|
+  définition bissextile_quantième.date_d_observation égal à |2024-02-29|
+  définition bissextile_quantième.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition bissextile_quantième.appréciation_règle_d_ajout_d_un_mois égal à QuantièmeÉcrêtéSurFinDeMois
+  assertion bissextile_quantième.obligation_de_payer = ÀQualifierBorneDeFin
+
+  # Même cas, trentième jour : fin le 2024-03-01, obligation active.
+  définition bissextile_trentième.date_d_application égal à |2005-12-31|
+  définition bissextile_trentième.formule_délivrée_par_le_tiré égal à vrai
+  définition bissextile_trentième.montant_du_chèque égal à 12 €
+  définition bissextile_trentième.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2024-01-31|
+  définition bissextile_trentième.date_d_observation égal à |2024-02-29|
+  définition bissextile_trentième.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition bissextile_trentième.appréciation_règle_d_ajout_d_un_mois égal à TrentièmeJour
+  assertion bissextile_trentième.obligation_de_payer = ObligationActive
+
+  # Cas d'essai synthétique : émission 2026-01-10, quantième écrêté (fin 2026-02-10), observation la veille.
+  définition veille_de_la_fin.date_d_application égal à |2005-12-31|
+  définition veille_de_la_fin.formule_délivrée_par_le_tiré égal à vrai
+  définition veille_de_la_fin.montant_du_chèque égal à 12 €
+  définition veille_de_la_fin.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition veille_de_la_fin.date_d_observation égal à |2026-02-09|
+  définition veille_de_la_fin.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à AucunAutreMotif
+  définition veille_de_la_fin.appréciation_règle_d_ajout_d_un_mois égal à QuantièmeÉcrêtéSurFinDeMois
+  assertion veille_de_la_fin.obligation_de_payer = ObligationActive
+
+  # Même cas, observation le 2026-02-10, jour même de la fin : à qualifier.
+  définition jour_de_la_fin.date_d_application égal à |2005-12-31|
+  définition jour_de_la_fin.formule_délivrée_par_le_tiré égal à vrai
+  définition jour_de_la_fin.montant_du_chèque égal à 12 €
+  définition jour_de_la_fin.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition jour_de_la_fin.date_d_observation égal à |2026-02-10|
+  définition jour_de_la_fin.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à AucunAutreMotif
+  définition jour_de_la_fin.appréciation_règle_d_ajout_d_un_mois égal à QuantièmeÉcrêtéSurFinDeMois
+  assertion jour_de_la_fin.obligation_de_payer = ÀQualifierBorneDeFin
+
+  # Même cas, observation le lendemain : obligation éteinte.
+  définition lendemain_de_la_fin.date_d_application égal à |2005-12-31|
+  définition lendemain_de_la_fin.formule_délivrée_par_le_tiré égal à vrai
+  définition lendemain_de_la_fin.montant_du_chèque égal à 12 €
+  définition lendemain_de_la_fin.date_d_émission_du_chèque égal à DateDÉmissionConnue contenu |2026-01-10|
+  définition lendemain_de_la_fin.date_d_observation égal à |2026-02-11|
+  définition lendemain_de_la_fin.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition lendemain_de_la_fin.appréciation_règle_d_ajout_d_un_mois égal à QuantièmeÉcrêtéSurFinDeMois
+  assertion lendemain_de_la_fin.obligation_de_payer = ObligationÉteinte
+
+  # Cas d'essai synthétique : émission 2026-03-31, les trois lectures donnent 2026-04-30 ; observation ce
+  # jour-là, sans règle qualifiée : jour de fin à qualifier.
+  définition trois_lectures_confondues.date_d_application égal à |2005-12-31|
+  définition trois_lectures_confondues.formule_délivrée_par_le_tiré égal à vrai
+  définition trois_lectures_confondues.montant_du_chèque égal à 12 €
+  définition trois_lectures_confondues.date_d_émission_du_chèque égal à
+    DateDÉmissionConnue contenu |2026-03-31|
+  définition trois_lectures_confondues.date_d_observation égal à |2026-04-30|
+  définition trois_lectures_confondues.motif_autre_que_l_absence_ou_l_insuffisance_de_provision égal à
+    AucunAutreMotif
+  définition trois_lectures_confondues.appréciation_règle_d_ajout_d_un_mois égal à AjoutMoisNonQualifié
+  assertion trois_lectures_confondues.obligation_de_payer = ÀQualifierBorneDeFin
+```

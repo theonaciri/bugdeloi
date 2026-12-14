@@ -1,0 +1,89 @@
+#### Article L163-1|LEGIARTI000006646041
+
+Est puni d'une amende de 6 000 euros le fait, pour le tiré, de refuser le paiement d'un chèque hors les cas mentionnés au deuxième alinéa de l'article L. 131-35, au motif que le tireur y a fait opposition.
+
+Interface `AmendeRefusChèque163_1@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant indique si la personne est le tiré, s'il a refusé le paiement, si le refus relève d'un cas du deuxième alinéa de l'article L. 131-35 (non traduit) et si le motif du refus est l'opposition du tireur. La sortie donne l'amende encourue, 6 000 €, ou `Absent` quand l'une des conditions manque ; le montant prononcé par le juge n'est pas calculé.
+
+```catala
+déclaration champ d'application AmendeRefusChèque163_1:
+  entrée date_d_application contenu date
+  entrée est_le_tiré contenu booléen
+  entrée a_refusé_le_paiement_du_chèque contenu booléen
+  entrée refus_dans_un_cas_du_deuxième_alinéa_de_L131_35 contenu booléen
+  entrée motif_du_refus_est_l_opposition_du_tireur contenu booléen
+  résultat amende_encourue contenu optionnel de argent
+  interne infraction_constituée contenu booléen
+
+champ d'application AmendeRefusChèque163_1:
+  # LEGIARTI000006646041, version applicable à compter du 2002-01-01.
+  assertion date_d_application >= |2002-01-01|
+
+  # Article L163-1, alinéa unique : le tiré refuse le paiement au motif de l'opposition du tireur,
+  # hors les cas du deuxième alinéa de l'article L. 131-35.
+  définition infraction_constituée égal à
+    est_le_tiré
+    et a_refusé_le_paiement_du_chèque
+    et non refus_dans_un_cas_du_deuxième_alinéa_de_L131_35
+    et motif_du_refus_est_l_opposition_du_tireur
+
+  # Article L163-1, alinéa unique : amende de 6 000 euros.
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à Présent contenu 6 000 €
+  # Article L163-1, alinéa unique : sans infraction, aucune amende.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAmendeRefusChèque163_1:
+  refus_sur_opposition champ d'application AmendeRefusChèque163_1
+  pas_le_tiré champ d'application AmendeRefusChèque163_1
+  paiement_non_refusé champ d'application AmendeRefusChèque163_1
+  cas_de_L131_35 champ d'application AmendeRefusChèque163_1
+  autre_motif champ d'application AmendeRefusChèque163_1
+
+champ d'application TestAmendeRefusChèque163_1:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre conditions
+  # sont réunies : 6 000 €.
+  définition refus_sur_opposition.date_d_application égal à |2002-01-01|
+  définition refus_sur_opposition.est_le_tiré égal à vrai
+  définition refus_sur_opposition.a_refusé_le_paiement_du_chèque égal à vrai
+  définition refus_sur_opposition.refus_dans_un_cas_du_deuxième_alinéa_de_L131_35 égal à faux
+  définition refus_sur_opposition.motif_du_refus_est_l_opposition_du_tireur égal à vrai
+  assertion refus_sur_opposition.amende_encourue = Présent contenu 6 000 €
+
+  # Cas d'essai synthétique : la personne n'est pas le tiré : aucune amende.
+  définition pas_le_tiré.date_d_application égal à |2002-01-01|
+  définition pas_le_tiré.est_le_tiré égal à faux
+  définition pas_le_tiré.a_refusé_le_paiement_du_chèque égal à vrai
+  définition pas_le_tiré.refus_dans_un_cas_du_deuxième_alinéa_de_L131_35 égal à faux
+  définition pas_le_tiré.motif_du_refus_est_l_opposition_du_tireur égal à vrai
+  assertion pas_le_tiré.amende_encourue = Absent
+
+  # Cas d'essai synthétique : le paiement n'a pas été refusé : aucune amende.
+  définition paiement_non_refusé.date_d_application égal à |2002-01-01|
+  définition paiement_non_refusé.est_le_tiré égal à vrai
+  définition paiement_non_refusé.a_refusé_le_paiement_du_chèque égal à faux
+  définition paiement_non_refusé.refus_dans_un_cas_du_deuxième_alinéa_de_L131_35 égal à faux
+  définition paiement_non_refusé.motif_du_refus_est_l_opposition_du_tireur égal à vrai
+  assertion paiement_non_refusé.amende_encourue = Absent
+
+  # Cas d'essai synthétique : refus dans un cas du deuxième alinéa de L. 131-35 : aucune amende.
+  définition cas_de_L131_35.date_d_application égal à |2002-01-01|
+  définition cas_de_L131_35.est_le_tiré égal à vrai
+  définition cas_de_L131_35.a_refusé_le_paiement_du_chèque égal à vrai
+  définition cas_de_L131_35.refus_dans_un_cas_du_deuxième_alinéa_de_L131_35 égal à vrai
+  définition cas_de_L131_35.motif_du_refus_est_l_opposition_du_tireur égal à vrai
+  assertion cas_de_L131_35.amende_encourue = Absent
+
+  # Cas d'essai synthétique : refus pour un autre motif que l'opposition : aucune amende.
+  définition autre_motif.date_d_application égal à |2002-01-01|
+  définition autre_motif.est_le_tiré égal à vrai
+  définition autre_motif.a_refusé_le_paiement_du_chèque égal à vrai
+  définition autre_motif.refus_dans_un_cas_du_deuxième_alinéa_de_L131_35 égal à faux
+  définition autre_motif.motif_du_refus_est_l_opposition_du_tireur égal à faux
+  assertion autre_motif.amende_encourue = Absent
+```

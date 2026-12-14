@@ -1,0 +1,276 @@
+#### Article L163-9|LEGIARTI000006646242
+
+A l'occasion des poursuites pénales exercées contre le tireur, le porteur qui s'est constitué partie civile est recevable à demander devant les juges de la juridiction pénale une somme égale au montant du chèque, sans préjudice, le cas échéant, de tous dommages-intérêts. Il peut, néanmoins, s'il le préfère, agir en paiement de sa créance devant la juridiction civile ou commerciale. En l'absence de constitution de partie civile et si la preuve du paiement du chèque ne résulte pas des éléments de la procédure, les juges de la juridiction pénale peuvent, même d'office, condamner le tireur à payer au bénéficiaire, outre les frais d'exécution de la décision, une somme égale au montant du chèque, majorée, le cas échéant, des intérêts à partir du jour de la présentation conformément à l'article L. 131-52 et des frais résultant du non-paiement, lorsque le chèque n'a pas été endossé si ce n'est aux fins de recouvrement et qu'il figure en original au dossier de la procédure. Lorsqu'il est fait application des dispositions du présent alinéa, le bénéficiaire peut se faire délivrer une expédition de la décision en forme exécutoire dans les mêmes conditions qu'une partie civile régulièrement constituée.
+
+Interface `RecouvrementChequePorteur@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant décrit les poursuites contre le tireur, la constitution de partie civile, le montant du chèque, la preuve du paiement, l'endossement, la présence de l'original au dossier, les intérêts de l'article L. 131-52 et les frais (calculés ailleurs), ainsi que deux appréciations : les dommages-intérêts évalués par les juges, repris sans calcul, et la lecture de la dernière phrase. La sortie dit si la demande de la partie civile est recevable et pour quelle somme, si une condamnation d'office est possible et pour quelle somme, et si une expédition exécutoire peut être délivrée ; son ouverture au porteur constitué partie civile n'est pas dite par le texte et suit l'appréciation (candidat AMBIGUITE de la fiche). L'action devant la juridiction civile ou commerciale est hors périmètre.
+
+```catala
+déclaration champ d'application RecouvrementChequePorteur:
+  entrée date_d_application contenu date
+  entrée poursuites_penales_contre_tireur contenu booléen
+  entrée porteur_partie_civile contenu booléen
+  entrée montant_du_cheque contenu argent
+  entrée appréciation_dommages_interets contenu argent
+  entrée preuve_paiement_au_dossier contenu booléen
+  entrée cheque_endosse_hors_recouvrement contenu booléen
+  entrée cheque_original_au_dossier contenu booléen
+  entrée interets_depuis_presentation contenu argent
+  entrée frais_non_paiement contenu argent
+  entrée frais_execution_decision contenu argent
+  entrée appréciation_expedition_executoire_partie_civile contenu booléen
+  résultat demande_partie_civile_recevable contenu booléen
+  résultat somme_demandee_partie_civile contenu argent
+  résultat dommages_interets_alloues contenu argent
+  résultat condamnation_office_possible contenu booléen
+  résultat somme_condamnable_office contenu argent
+  résultat expedition_executoire_possible contenu booléen
+  résultat expedition_executoire_partie_civile contenu booléen
+
+champ d'application RecouvrementChequePorteur:
+  # LEGIARTI000006646242, version applicable à compter du 2001-01-01.
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L163-9, première phrase : poursuites pénales contre le tireur et porteur constitué partie
+  # civile.
+  définition demande_partie_civile_recevable égal à
+    poursuites_penales_contre_tireur et porteur_partie_civile
+
+  # Article L163-9, première phrase : une somme égale au montant du chèque.
+  définition somme_demandee_partie_civile sous condition demande_partie_civile_recevable
+  conséquence égal à montant_du_cheque
+  # Interface RecouvrementChequePorteur (Article L163-9) : zéro sans demande recevable.
+  définition somme_demandee_partie_civile sous condition non demande_partie_civile_recevable
+  conséquence égal à 0 €
+
+  # Article L163-9, première phrase : « sans préjudice, le cas échéant, de tous dommages-intérêts »,
+  # évalués par les juges.
+  définition dommages_interets_alloues sous condition demande_partie_civile_recevable
+  conséquence égal à appréciation_dommages_interets
+  # Interface RecouvrementChequePorteur (Article L163-9) : zéro sans demande recevable.
+  définition dommages_interets_alloues sous condition non demande_partie_civile_recevable
+  conséquence égal à 0 €
+
+  # Article L163-9, troisième phrase : poursuites pénales, absence de partie civile, preuve du paiement
+  # absente, chèque endossé seulement aux fins de recouvrement et original au dossier.
+  définition condamnation_office_possible égal à
+    poursuites_penales_contre_tireur
+    et non porteur_partie_civile
+    et non preuve_paiement_au_dossier
+    et non cheque_endosse_hors_recouvrement
+    et cheque_original_au_dossier
+
+  # Article L163-9, troisième phrase : montant du chèque majoré des intérêts et des frais de
+  # non-paiement, outre les frais d'exécution.
+  définition somme_condamnable_office sous condition condamnation_office_possible
+  conséquence égal à
+    montant_du_cheque + interets_depuis_presentation + frais_non_paiement + frais_execution_decision
+  # Interface RecouvrementChequePorteur (Article L163-9) : zéro sans condamnation d'office possible.
+  définition somme_condamnable_office sous condition non condamnation_office_possible
+  conséquence égal à 0 €
+
+  # Article L163-9, dernière phrase : « lorsqu'il est fait application des dispositions du présent
+  # alinéa ».
+  définition expedition_executoire_possible égal à condamnation_office_possible
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. La dernière phrase ne dit pas si l'expédition
+  # exécutoire est aussi ouverte au porteur constitué partie civile ; l'appréciation porte la lecture.
+  # Article L163-9, dernière phrase.
+  définition expedition_executoire_partie_civile égal à
+    demande_partie_civile_recevable et appréciation_expedition_executoire_partie_civile
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRecouvrementChequePorteur:
+  partie_civile_lecture_littérale champ d'application RecouvrementChequePorteur
+  partie_civile_lecture_extensive champ d'application RecouvrementChequePorteur
+  condamnation_d_office champ d'application RecouvrementChequePorteur
+  condamnation_d_office_lecture_extensive champ d'application RecouvrementChequePorteur
+  sans_poursuites champ d'application RecouvrementChequePorteur
+  sans_poursuites_ni_partie_civile champ d'application RecouvrementChequePorteur
+  paiement_prouvé champ d'application RecouvrementChequePorteur
+  endossé_hors_recouvrement champ d'application RecouvrementChequePorteur
+  original_absent champ d'application RecouvrementChequePorteur
+
+champ d'application TestRecouvrementChequePorteur:
+  # Cas d'essai synthétique tiré de la fiche (cas 1) : valeurs choisies pour le test, absentes du texte ;
+  # partie civile, chèque de 1 000 €, dommages appréciés à 200 €, lecture littérale.
+  définition partie_civile_lecture_littérale.date_d_application égal à |2001-01-01|
+  définition partie_civile_lecture_littérale.poursuites_penales_contre_tireur égal à vrai
+  définition partie_civile_lecture_littérale.porteur_partie_civile égal à vrai
+  définition partie_civile_lecture_littérale.montant_du_cheque égal à 1 000 €
+  définition partie_civile_lecture_littérale.appréciation_dommages_interets égal à 200 €
+  définition partie_civile_lecture_littérale.preuve_paiement_au_dossier égal à faux
+  définition partie_civile_lecture_littérale.cheque_endosse_hors_recouvrement égal à faux
+  définition partie_civile_lecture_littérale.cheque_original_au_dossier égal à vrai
+  définition partie_civile_lecture_littérale.interets_depuis_presentation égal à 30 €
+  définition partie_civile_lecture_littérale.frais_non_paiement égal à 15 €
+  définition partie_civile_lecture_littérale.frais_execution_decision égal à 50 €
+  définition partie_civile_lecture_littérale.appréciation_expedition_executoire_partie_civile égal à faux
+  assertion partie_civile_lecture_littérale.demande_partie_civile_recevable = vrai
+  assertion partie_civile_lecture_littérale.somme_demandee_partie_civile = 1 000 €
+  assertion partie_civile_lecture_littérale.dommages_interets_alloues = 200 €
+  assertion partie_civile_lecture_littérale.condamnation_office_possible = faux
+  assertion partie_civile_lecture_littérale.somme_condamnable_office = 0 €
+  assertion partie_civile_lecture_littérale.expedition_executoire_possible = faux
+  assertion partie_civile_lecture_littérale.expedition_executoire_partie_civile = faux
+
+  # Même cas, lecture extensive (cas 2) : expédition exécutoire ouverte à la partie civile.
+  définition partie_civile_lecture_extensive.date_d_application égal à |2001-01-01|
+  définition partie_civile_lecture_extensive.poursuites_penales_contre_tireur égal à vrai
+  définition partie_civile_lecture_extensive.porteur_partie_civile égal à vrai
+  définition partie_civile_lecture_extensive.montant_du_cheque égal à 1 000 €
+  définition partie_civile_lecture_extensive.appréciation_dommages_interets égal à 200 €
+  définition partie_civile_lecture_extensive.preuve_paiement_au_dossier égal à faux
+  définition partie_civile_lecture_extensive.cheque_endosse_hors_recouvrement égal à faux
+  définition partie_civile_lecture_extensive.cheque_original_au_dossier égal à vrai
+  définition partie_civile_lecture_extensive.interets_depuis_presentation égal à 30 €
+  définition partie_civile_lecture_extensive.frais_non_paiement égal à 15 €
+  définition partie_civile_lecture_extensive.frais_execution_decision égal à 50 €
+  définition partie_civile_lecture_extensive.appréciation_expedition_executoire_partie_civile égal à vrai
+  assertion partie_civile_lecture_extensive.demande_partie_civile_recevable = vrai
+  assertion partie_civile_lecture_extensive.somme_demandee_partie_civile = 1 000 €
+  assertion partie_civile_lecture_extensive.dommages_interets_alloues = 200 €
+  assertion partie_civile_lecture_extensive.condamnation_office_possible = faux
+  assertion partie_civile_lecture_extensive.somme_condamnable_office = 0 €
+  assertion partie_civile_lecture_extensive.expedition_executoire_possible = faux
+  assertion partie_civile_lecture_extensive.expedition_executoire_partie_civile = vrai
+
+  # Cas d'essai synthétique tiré de la fiche (cas 3) : pas de partie civile ; 1 000 € + 30 € + 15 € +
+  # 50 € = 1 095 €.
+  définition condamnation_d_office.date_d_application égal à |2001-01-01|
+  définition condamnation_d_office.poursuites_penales_contre_tireur égal à vrai
+  définition condamnation_d_office.porteur_partie_civile égal à faux
+  définition condamnation_d_office.montant_du_cheque égal à 1 000 €
+  définition condamnation_d_office.appréciation_dommages_interets égal à 200 €
+  définition condamnation_d_office.preuve_paiement_au_dossier égal à faux
+  définition condamnation_d_office.cheque_endosse_hors_recouvrement égal à faux
+  définition condamnation_d_office.cheque_original_au_dossier égal à vrai
+  définition condamnation_d_office.interets_depuis_presentation égal à 30 €
+  définition condamnation_d_office.frais_non_paiement égal à 15 €
+  définition condamnation_d_office.frais_execution_decision égal à 50 €
+  définition condamnation_d_office.appréciation_expedition_executoire_partie_civile égal à faux
+  assertion condamnation_d_office.demande_partie_civile_recevable = faux
+  assertion condamnation_d_office.somme_demandee_partie_civile = 0 €
+  assertion condamnation_d_office.dommages_interets_alloues = 0 €
+  assertion condamnation_d_office.condamnation_office_possible = vrai
+  assertion condamnation_d_office.somme_condamnable_office = 1 095 €
+  assertion condamnation_d_office.expedition_executoire_possible = vrai
+  assertion condamnation_d_office.expedition_executoire_partie_civile = faux
+
+  # Même cas 3, lecture extensive : rien ne change.
+  définition condamnation_d_office_lecture_extensive.date_d_application égal à |2001-01-01|
+  définition condamnation_d_office_lecture_extensive.poursuites_penales_contre_tireur égal à vrai
+  définition condamnation_d_office_lecture_extensive.porteur_partie_civile égal à faux
+  définition condamnation_d_office_lecture_extensive.montant_du_cheque égal à 1 000 €
+  définition condamnation_d_office_lecture_extensive.appréciation_dommages_interets égal à 200 €
+  définition condamnation_d_office_lecture_extensive.preuve_paiement_au_dossier égal à faux
+  définition condamnation_d_office_lecture_extensive.cheque_endosse_hors_recouvrement égal à faux
+  définition condamnation_d_office_lecture_extensive.cheque_original_au_dossier égal à vrai
+  définition condamnation_d_office_lecture_extensive.interets_depuis_presentation égal à 30 €
+  définition condamnation_d_office_lecture_extensive.frais_non_paiement égal à 15 €
+  définition condamnation_d_office_lecture_extensive.frais_execution_decision égal à 50 €
+  définition condamnation_d_office_lecture_extensive.appréciation_expedition_executoire_partie_civile égal à
+    vrai
+  assertion condamnation_d_office_lecture_extensive.demande_partie_civile_recevable = faux
+  assertion condamnation_d_office_lecture_extensive.somme_demandee_partie_civile = 0 €
+  assertion condamnation_d_office_lecture_extensive.dommages_interets_alloues = 0 €
+  assertion condamnation_d_office_lecture_extensive.condamnation_office_possible = vrai
+  assertion condamnation_d_office_lecture_extensive.somme_condamnable_office = 1 095 €
+  assertion condamnation_d_office_lecture_extensive.expedition_executoire_possible = vrai
+  assertion condamnation_d_office_lecture_extensive.expedition_executoire_partie_civile = faux
+
+  # Cas d'essai synthétique : aucune poursuite pénale contre le tireur, partie civile, lecture extensive.
+  définition sans_poursuites.date_d_application égal à |2001-01-01|
+  définition sans_poursuites.poursuites_penales_contre_tireur égal à faux
+  définition sans_poursuites.porteur_partie_civile égal à vrai
+  définition sans_poursuites.montant_du_cheque égal à 1 000 €
+  définition sans_poursuites.appréciation_dommages_interets égal à 200 €
+  définition sans_poursuites.preuve_paiement_au_dossier égal à faux
+  définition sans_poursuites.cheque_endosse_hors_recouvrement égal à faux
+  définition sans_poursuites.cheque_original_au_dossier égal à vrai
+  définition sans_poursuites.interets_depuis_presentation égal à 30 €
+  définition sans_poursuites.frais_non_paiement égal à 15 €
+  définition sans_poursuites.frais_execution_decision égal à 50 €
+  définition sans_poursuites.appréciation_expedition_executoire_partie_civile égal à vrai
+  assertion sans_poursuites.demande_partie_civile_recevable = faux
+  assertion sans_poursuites.somme_demandee_partie_civile = 0 €
+  assertion sans_poursuites.dommages_interets_alloues = 0 €
+  assertion sans_poursuites.condamnation_office_possible = faux
+  assertion sans_poursuites.somme_condamnable_office = 0 €
+  assertion sans_poursuites.expedition_executoire_possible = faux
+  assertion sans_poursuites.expedition_executoire_partie_civile = faux
+
+  # Cas d'essai synthétique : ni poursuites ni partie civile : pas de condamnation d'office.
+  définition sans_poursuites_ni_partie_civile.date_d_application égal à |2001-01-01|
+  définition sans_poursuites_ni_partie_civile.poursuites_penales_contre_tireur égal à faux
+  définition sans_poursuites_ni_partie_civile.porteur_partie_civile égal à faux
+  définition sans_poursuites_ni_partie_civile.montant_du_cheque égal à 1 000 €
+  définition sans_poursuites_ni_partie_civile.appréciation_dommages_interets égal à 200 €
+  définition sans_poursuites_ni_partie_civile.preuve_paiement_au_dossier égal à faux
+  définition sans_poursuites_ni_partie_civile.cheque_endosse_hors_recouvrement égal à faux
+  définition sans_poursuites_ni_partie_civile.cheque_original_au_dossier égal à vrai
+  définition sans_poursuites_ni_partie_civile.interets_depuis_presentation égal à 30 €
+  définition sans_poursuites_ni_partie_civile.frais_non_paiement égal à 15 €
+  définition sans_poursuites_ni_partie_civile.frais_execution_decision égal à 50 €
+  définition sans_poursuites_ni_partie_civile.appréciation_expedition_executoire_partie_civile égal à faux
+  assertion sans_poursuites_ni_partie_civile.demande_partie_civile_recevable = faux
+  assertion sans_poursuites_ni_partie_civile.somme_demandee_partie_civile = 0 €
+  assertion sans_poursuites_ni_partie_civile.dommages_interets_alloues = 0 €
+  assertion sans_poursuites_ni_partie_civile.condamnation_office_possible = faux
+  assertion sans_poursuites_ni_partie_civile.somme_condamnable_office = 0 €
+  assertion sans_poursuites_ni_partie_civile.expedition_executoire_possible = faux
+
+  # Cas d'essai synthétique : pas de partie civile, preuve du paiement au dossier.
+  définition paiement_prouvé.date_d_application égal à |2001-01-01|
+  définition paiement_prouvé.poursuites_penales_contre_tireur égal à vrai
+  définition paiement_prouvé.porteur_partie_civile égal à faux
+  définition paiement_prouvé.montant_du_cheque égal à 1 000 €
+  définition paiement_prouvé.appréciation_dommages_interets égal à 200 €
+  définition paiement_prouvé.preuve_paiement_au_dossier égal à vrai
+  définition paiement_prouvé.cheque_endosse_hors_recouvrement égal à faux
+  définition paiement_prouvé.cheque_original_au_dossier égal à vrai
+  définition paiement_prouvé.interets_depuis_presentation égal à 30 €
+  définition paiement_prouvé.frais_non_paiement égal à 15 €
+  définition paiement_prouvé.frais_execution_decision égal à 50 €
+  définition paiement_prouvé.appréciation_expedition_executoire_partie_civile égal à faux
+  assertion paiement_prouvé.condamnation_office_possible = faux
+  assertion paiement_prouvé.somme_condamnable_office = 0 €
+  assertion paiement_prouvé.expedition_executoire_possible = faux
+
+  # Cas d'essai synthétique : pas de partie civile, chèque endossé à d'autres fins que le recouvrement.
+  définition endossé_hors_recouvrement.date_d_application égal à |2001-01-01|
+  définition endossé_hors_recouvrement.poursuites_penales_contre_tireur égal à vrai
+  définition endossé_hors_recouvrement.porteur_partie_civile égal à faux
+  définition endossé_hors_recouvrement.montant_du_cheque égal à 1 000 €
+  définition endossé_hors_recouvrement.appréciation_dommages_interets égal à 200 €
+  définition endossé_hors_recouvrement.preuve_paiement_au_dossier égal à faux
+  définition endossé_hors_recouvrement.cheque_endosse_hors_recouvrement égal à vrai
+  définition endossé_hors_recouvrement.cheque_original_au_dossier égal à vrai
+  définition endossé_hors_recouvrement.interets_depuis_presentation égal à 30 €
+  définition endossé_hors_recouvrement.frais_non_paiement égal à 15 €
+  définition endossé_hors_recouvrement.frais_execution_decision égal à 50 €
+  définition endossé_hors_recouvrement.appréciation_expedition_executoire_partie_civile égal à faux
+  assertion endossé_hors_recouvrement.condamnation_office_possible = faux
+  assertion endossé_hors_recouvrement.somme_condamnable_office = 0 €
+  assertion endossé_hors_recouvrement.expedition_executoire_possible = faux
+
+  # Cas d'essai synthétique : pas de partie civile, original absent du dossier.
+  définition original_absent.date_d_application égal à |2001-01-01|
+  définition original_absent.poursuites_penales_contre_tireur égal à vrai
+  définition original_absent.porteur_partie_civile égal à faux
+  définition original_absent.montant_du_cheque égal à 1 000 €
+  définition original_absent.appréciation_dommages_interets égal à 200 €
+  définition original_absent.preuve_paiement_au_dossier égal à faux
+  définition original_absent.cheque_endosse_hors_recouvrement égal à faux
+  définition original_absent.cheque_original_au_dossier égal à faux
+  définition original_absent.interets_depuis_presentation égal à 30 €
+  définition original_absent.frais_non_paiement égal à 15 €
+  définition original_absent.frais_execution_decision égal à 50 €
+  définition original_absent.appréciation_expedition_executoire_partie_civile égal à faux
+  assertion original_absent.condamnation_office_possible = faux
+  assertion original_absent.somme_condamnable_office = 0 €
+  assertion original_absent.expedition_executoire_possible = faux
+```

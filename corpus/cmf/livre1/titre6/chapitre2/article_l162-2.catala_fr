@@ -1,0 +1,145 @@
+#### Article L162-2|LEGIARTI000006646021
+
+Toute personne qui a reçu des signes monétaires contrefaisants ou falsifiés a l'obligation de les remettre ou de les faire remettre à la Banque de France ou à la Monnaie de Paris, selon qu'il s'agit de billets de banque ou de monnaies métalliques. La Banque de France et la Monnaie de Paris sont habilitées à retenir et éventuellement à détruire les signes monétaires qu'elles reconnaissent comme contrefaisants ou falsifiés.
+
+Interface `RemiseSignesContrefaits162_2@v1`. Version applicable à compter du 2007-10-30, sans date de fin connue.
+
+L'appelant fournit la liste des signes monétaires reçus, chacun avec son type et son caractère ; une liste vide signifie qu'aucun signe n'a été reçu. La sortie dit si une remise est due et donne, pour chaque signe, l'obligation et sa destination : la Banque de France pour les billets, la Monnaie de Paris pour les monnaies métalliques, « à qualifier » pour un autre signe dont le texte ne fixe pas la destination, aucune pour un signe authentique. La faculté de retenir et de détruire, laissée aux deux institutions par la seconde phrase, est hors périmètre.
+
+```catala
+déclaration énumération RemiseSignesContrefaits162_2TypeDeSigne:
+  -- BilletsDeBanque
+  -- MonnaiesMétalliques
+  -- AutreSigneMonétaire
+
+déclaration énumération RemiseSignesContrefaits162_2Caractère:
+  -- Contrefaisant
+  -- Falsifié
+  -- Authentique
+
+déclaration énumération RemiseSignesContrefaits162_2Destination:
+  -- BanqueDeFrance
+  -- MonnaieDeParis
+  -- ÀQualifier
+  -- Aucune
+
+déclaration structure RemiseSignesContrefaits162_2SigneReçu:
+  donnée type_de_signe contenu RemiseSignesContrefaits162_2TypeDeSigne
+  donnée caractère contenu RemiseSignesContrefaits162_2Caractère
+
+déclaration structure RemiseSignesContrefaits162_2RemiseParSigne:
+  donnée type_de_signe contenu RemiseSignesContrefaits162_2TypeDeSigne
+  donnée caractère contenu RemiseSignesContrefaits162_2Caractère
+  donnée obligation contenu booléen
+  donnée destination contenu RemiseSignesContrefaits162_2Destination
+
+déclaration champ d'application RemiseSignesContrefaits162_2:
+  entrée date_d_application contenu date
+  entrée signes_reçus contenu liste de RemiseSignesContrefaits162_2SigneReçu
+  résultat obligation_de_remise contenu booléen
+  résultat remises_par_signe contenu liste de RemiseSignesContrefaits162_2RemiseParSigne
+
+# Article L162-2, première phrase : seul un signe contrefaisant ou falsifié doit être remis.
+déclaration signe_à_remettre_L162_2 contenu booléen
+  dépend de signe_reçu contenu RemiseSignesContrefaits162_2SigneReçu
+  égal à
+    selon signe_reçu.caractère sous forme
+    -- Authentique : faux
+    -- n'importe quel : vrai
+
+# Article L162-2, première phrase : à la Banque de France ou à la Monnaie de Paris, « selon qu'il
+# s'agit de billets de banque ou de monnaies métalliques » ; le texte ne fixe pas de destination pour
+# un autre signe monétaire (à qualifier), et un signe authentique n'est pas remis.
+déclaration remise_du_signe_L162_2 contenu RemiseSignesContrefaits162_2RemiseParSigne
+  dépend de signe_reçu contenu RemiseSignesContrefaits162_2SigneReçu
+  égal à
+    RemiseSignesContrefaits162_2RemiseParSigne {
+      -- type_de_signe: signe_reçu.type_de_signe
+      -- caractère: signe_reçu.caractère
+      -- obligation: signe_à_remettre_L162_2 de signe_reçu
+      -- destination:
+        si non (signe_à_remettre_L162_2 de signe_reçu) alors Aucune
+        sinon
+          (selon signe_reçu.type_de_signe sous forme
+           -- BilletsDeBanque : BanqueDeFrance
+           -- MonnaiesMétalliques : MonnaieDeParis
+           -- AutreSigneMonétaire : ÀQualifier)
+    }
+
+champ d'application RemiseSignesContrefaits162_2:
+  # LEGIARTI000006646021, version applicable à compter du 2007-10-30.
+  assertion date_d_application >= |2007-10-30|
+
+  # Article L162-2, première phrase : la personne qui a reçu des signes contrefaisants ou falsifiés a
+  # l'obligation de les remettre ou de les faire remettre.
+  définition obligation_de_remise égal à
+    existe signe_reçu parmi signes_reçus tel que signe_à_remettre_L162_2 de signe_reçu
+
+  # Article L162-2, première phrase : obligation et destination, signe par signe.
+  définition remises_par_signe égal à
+    transforme chaque signe_reçu parmi signes_reçus en remise_du_signe_L162_2 de signe_reçu
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemiseSignesContrefaits162_2:
+  aucun_signe champ d'application RemiseSignesContrefaits162_2
+  billet_contrefaisant champ d'application RemiseSignesContrefaits162_2
+  monnaie_falsifiée champ d'application RemiseSignesContrefaits162_2
+  autre_signe_contrefaisant champ d'application RemiseSignesContrefaits162_2
+  billet_authentique champ d'application RemiseSignesContrefaits162_2
+  signes_mêlés champ d'application RemiseSignesContrefaits162_2
+
+champ d'application TestRemiseSignesContrefaits162_2:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun signe reçu :
+  # aucune remise.
+  définition aucun_signe.date_d_application égal à |2007-10-30|
+  définition aucun_signe.signes_reçus égal à []
+  assertion aucun_signe.obligation_de_remise = faux
+  assertion aucun_signe.remises_par_signe = []
+
+  # Cas d'essai synthétique : un billet contrefaisant : remise à la Banque de France.
+  définition billet_contrefaisant.date_d_application égal à |2007-10-30|
+  définition billet_contrefaisant.signes_reçus égal à [
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: BilletsDeBanque -- caractère: Contrefaisant }]
+  assertion billet_contrefaisant.obligation_de_remise = vrai
+  assertion billet_contrefaisant.remises_par_signe = [
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: BilletsDeBanque -- caractère: Contrefaisant -- obligation: vrai -- destination: BanqueDeFrance }]
+
+  # Cas d'essai synthétique : une monnaie métallique falsifiée : remise à la Monnaie de Paris.
+  définition monnaie_falsifiée.date_d_application égal à |2007-10-30|
+  définition monnaie_falsifiée.signes_reçus égal à [
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: MonnaiesMétalliques -- caractère: Falsifié }]
+  assertion monnaie_falsifiée.obligation_de_remise = vrai
+  assertion monnaie_falsifiée.remises_par_signe = [
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: MonnaiesMétalliques -- caractère: Falsifié -- obligation: vrai -- destination: MonnaieDeParis }]
+
+  # Cas d'essai synthétique : un autre signe monétaire contrefaisant : destination à qualifier.
+  définition autre_signe_contrefaisant.date_d_application égal à |2007-10-30|
+  définition autre_signe_contrefaisant.signes_reçus égal à [
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: AutreSigneMonétaire -- caractère: Contrefaisant }]
+  assertion autre_signe_contrefaisant.obligation_de_remise = vrai
+  assertion autre_signe_contrefaisant.remises_par_signe = [
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: AutreSigneMonétaire -- caractère: Contrefaisant -- obligation: vrai -- destination: ÀQualifier }]
+
+  # Cas d'essai synthétique : un billet authentique : aucune remise.
+  définition billet_authentique.date_d_application égal à |2007-10-30|
+  définition billet_authentique.signes_reçus égal à [
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: BilletsDeBanque -- caractère: Authentique }]
+  assertion billet_authentique.obligation_de_remise = faux
+  assertion billet_authentique.remises_par_signe = [
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: BilletsDeBanque -- caractère: Authentique -- obligation: faux -- destination: Aucune }]
+
+  # Cas d'essai synthétique : un billet contrefaisant, une monnaie falsifiée et une monnaie authentique :
+  # deux remises, vers deux destinations.
+  définition signes_mêlés.date_d_application égal à |2007-10-30|
+  définition signes_mêlés.signes_reçus égal à [
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: BilletsDeBanque -- caractère: Contrefaisant };
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: MonnaiesMétalliques -- caractère: Falsifié };
+    RemiseSignesContrefaits162_2SigneReçu { -- type_de_signe: MonnaiesMétalliques -- caractère: Authentique }]
+  assertion signes_mêlés.obligation_de_remise = vrai
+  assertion signes_mêlés.remises_par_signe = [
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: BilletsDeBanque -- caractère: Contrefaisant -- obligation: vrai -- destination: BanqueDeFrance };
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: MonnaiesMétalliques -- caractère: Falsifié -- obligation: vrai -- destination: MonnaieDeParis };
+    RemiseSignesContrefaits162_2RemiseParSigne { -- type_de_signe: MonnaiesMétalliques -- caractère: Authentique -- obligation: faux -- destination: Aucune }]
+```
