@@ -25,7 +25,7 @@ recommencer coûte bien plus de temps que les contrôles eux-mêmes.
    total exact, sauf si le texte dit autre chose.
 7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
 8. **Version applicable** : celle de `date_d_application`, aussi pour les articles cités.
-9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
+9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Sans Podman ni Docker, elle compile aussi la traduction : lis son verdict et corrige la PR. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
 
 La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
 

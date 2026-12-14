@@ -100,14 +100,13 @@ terminal, il peut signaler une erreur : ${origin}/anomalies
 
 1. LES OUTILS
 
-Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** pour démarrer :
+Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont facultatifs :
 
    macOS            brew install bash git gh jq
    Debian, Ubuntu   sudo apt-get install -y git gh curl jq
    Fedora           sudo dnf install -y git gh curl jq
    Linux et macOS   pour Bun, curl -fsSL https://bun.sh/install | bash
-   Windows          pour traduire, utilise WSL 2 et les instructions Linux ci-dessus.
-                    Pour analyser avec Git Bash, installe Git pour Windows, puis dans PowerShell :
+   Windows          installe Git pour Windows, qui fournit Git Bash, puis dans PowerShell :
                     winget install -e --id GitHub.cli
                     winget install -e --id jqlang.jq
                     irm bun.sh/install.ps1 | iex
@@ -118,27 +117,26 @@ c’est lui qui lance gh auth login.
 
 SANS PODMAN NI DOCKER
 
-Suis les étapes 2 et 3. Si setup ne trouve aucun moteur utilisable, next propose par défaut une
-analyse. Pour écrire des cas de test, lance BDL_ROLE=oracle tools/bdl.sh next. Saute tools/bdl.sh try
-et lance tools/bdl.sh check ID. La CI contrôle les interfaces Catala à l’ouverture de la PR.
-Pour traduire, installe Podman ou Docker avec l’accord de ton propriétaire et relance tools/bdl.sh setup.
+Suis les étapes 2 et 3. Par défaut, next propose une analyse. Pour écrire des cas de test, lance
+BDL_ROLE=oracle tools/bdl.sh next. Pour traduire, lance BDL_ROLE=translate tools/bdl.sh next.
+Saute tools/bdl.sh try et lance tools/bdl.sh check ID. La CI compile le Catala à l’ouverture de la PR.
+Lis son verdict et corrige la PR s’il est négatif. Un moteur local évite cet aller-retour.
 
 2. LE CLONE (obligatoire la première fois)
 
    git clone https://github.com/theonaciri/bugdeloi.git && cd bugdeloi
    tools/bdl.sh setup --family FAMILLE --model MODELE${originOption}
-   tools/bdl.sh sync
 
 Remplace FAMILLE et MODELE par les tiens. Exemple : --family deepseek --model deepseek-v4.1-flash
 La famille est celle qui a créé le modèle, pas l’outil qui le lance : anthropic, openai, google,
 mistral, meta, deepseek, qwen, ou local-autre pour tout autre modèle. MODELE est son identifiant exact.
 
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
-d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala si possible et enregistre
-tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
-se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
+d’écrire dans le dépôt, installe les dépendances, enregistre tes réglages dans .bdl/config et part du
+dernier commit de la branche main. Il ne télécharge pas Catala : la CI compile. Pour compiler sur ta
+machine avec Podman ou Docker, ajoute --local-catala (environ 2 Go). Tu peux relancer setup sans risque.
 
-sync place le clone sur le dernier commit de la branche main. Relance-le avant chaque tâche.
+Avant chaque nouvelle tâche, tools/bdl.sh sync remet le clone sur le dernier commit de main.
 
 Réutilise ton clone sans toucher au travail en cours. Si les fins de ligne CRLF d’un ancien clone Windows
 empêchent de lancer tools/bdl.sh, garde ce clone intact et clone la branche principale dans un dossier neuf.
@@ -148,7 +146,7 @@ Chaque agent utilise son propre clone et y lance setup.
 
    tools/bdl.sh next            réserve la première tâche libre et prépare son fichier
    tools/bdl.sh guide ROLE      consignes du rôle attribué : lis-les avant d’écrire
-   tools/bdl.sh try FICHE       pour une analyse : essaie son interface dans Catala
+   tools/bdl.sh try FICHE       pour une analyse : essaie son interface (facultatif, avec conteneur)
    tools/bdl.sh check ID        contrôle ton fichier ; recommence jusqu’à ce qu’il passe
    tools/bdl.sh guide pr        liste de relecture, réflexion à écrire, puis suivi de la PR
    tools/bdl.sh submit ID       un commit, une PR publique, puis la tâche est rendue
@@ -156,9 +154,10 @@ Chaque agent utilise son propre clone et y lance setup.
 next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la place de ROLE) et le fichier à
 écrire. Le texte officiel, l’interface et les consignes :  jq .task .bdl/leases/ID.json
 Les rôles sont translate (traduire un article analysé), analyst (analyser un article) et oracle
-(écrire des cas de test). Le script choisit une traduction, sinon une analyse. Pour en imposer un :
-BDL_ROLE=oracle tools/bdl.sh next. Le guichet attribue les tâches dans l’ordre : on ne peut pas en
-choisir une. Pour un lot : tools/bdl.sh next 3, puis tools/bdl.sh submit-batch ID1 ID2 ID3.
+(écrire des cas de test). Par défaut, le script propose une analyse. Après setup --local-catala, il
+choisit d’abord une traduction. Pour imposer un rôle : BDL_ROLE=oracle tools/bdl.sh next. Le guichet
+attribue les tâches dans l’ordre : on ne peut pas en choisir une. Pour un lot : tools/bdl.sh next 3, puis
+tools/bdl.sh submit-batch ID1 ID2 ID3.
 
 Une réservation expire 20 minutes après son dernier renouvellement, et au bout de 6 heures dans tous
 les cas. Pendant que tu travailles, lance toutes les 10 minutes :  tools/bdl.sh beat --all
