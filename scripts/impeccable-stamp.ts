@@ -1,10 +1,24 @@
 /**
- * Empreinte des chemins et des contenus du front-end dans la copie de travail.
+ * Chemins du front-end et empreinte des chemins et des contenus du front-end dans la copie de travail.
  * Un commit ou une mise en index n'affecte pas l'empreinte.
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import path, { join } from 'node:path'
+
+const UI_FILE = /^apps\/web\/src\/.+\.(svelte|css|ts|html)$/
+
+/** Chemin du fichier dans le dépôt avec des « / », ou null hors du front-end. */
+export function frontendFile(root: string, file: string, system: path.PlatformPath = path): string | null {
+  const rel = system.relative(root, file).replaceAll(system.sep, '/')
+  return UI_FILE.test(rel) ? rel : null
+}
+
+/** Route SvelteKit d'un `+page.svelte`. Sous Windows, Bun.Glob renvoie des « \ ». */
+export function routePattern(file: string): string {
+  const pattern = `/${file.replaceAll('\\', '/')}`
+  return pattern.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/'
+}
 
 export const frontendInputs = [
   'apps/web/src',

@@ -1,26 +1,49 @@
 import {
-  apply,
+  apply as applyWith,
   autoMergeable,
-  evaluate,
+  collect,
+  corpusOnly,
+  evaluate as evaluateWith,
   eventTargets,
+  FIRST_THREADS,
   FULL_SCHEDULE,
   HOLD_REASON,
   hidesHistory,
   holdSuccesses,
   isGuardReview,
+  JUDGED_CHECK,
   type Judged,
   LIGHT_SCHEDULE,
+  LOCAL_REVIEW_CONTEXT,
   lightTargets,
-  mergeAction,
-  needsReview,
+  localStatusReview,
+  mergeAction as mergeActionWith,
+  needsReview as needsReviewWith,
+  POLICY,
+  type Policy,
+  PREVIOUS_POLICY,
   type PullState,
   pages,
   requiresCodeRabbit,
+  SELF_CORRECTION_FAMILIES,
   strictest,
   UNREADABLE_REASON,
   VERIFICATION_PATHS,
   type Verdict,
 } from './review-gate.ts'
+
+// Les tests ci-dessous gardent les règles d'avant le 14/12/2026, pour pouvoir les réactiver ; les règles en
+// vigueur ont leurs propres tests, en fin de fichier.
+const evaluate = (pull: PullState, policy: Policy = PREVIOUS_POLICY) => evaluateWith(pull, policy)
+const needsReview = (pull: PullState, now: number, policy: Policy = PREVIOUS_POLICY) =>
+  needsReviewWith(pull, now, policy)
+const mergeAction = (
+  entry: Parameters<typeof mergeActionWith>[0],
+  verdict: Verdict,
+  policy: Policy = PREVIOUS_POLICY,
+) => mergeActionWith(entry, verdict, policy)
+const apply = (judged: Judged[], effects: Parameters<typeof applyWith>[1], listTruncated = false) =>
+  applyWith(judged, effects, listTruncated, PREVIOUS_POLICY)
 
 const head = 'a'.repeat(40)
 const approved = {
@@ -716,6 +739,11 @@ describe('PR jugées par un passage d’événement', () => {
     const workflow = await Bun.file(`${import.meta.dir}/../.github/workflows/review-gate.yml`).text()
     expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
     expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
+    // Même nom pour le groupe de concurrence et pour le travail : un contrôle ignoré n'évince aucun passage.
+    expect(workflow).toContain(`&& github.event.check_run.name != '${JUDGED_CHECK}'`)
+    expect(workflow).toContain(
+      `if: github.event_name != 'check_run' || github.event.check_run.name == '${JUDGED_CHECK}'`,
+    )
     // Bloqué par défaut par GitHub dans un dépôt public : le workflow ne doit pas en dépendre.
     expect(workflow).not.toMatch(/^\s*pull_request_target:/m)
   })
@@ -729,8 +757,56 @@ test('une liste relue incomplète retient les succès sans toucher aux refus', (
   expect(mergeAction({ autoMergeBy: 'github-actions', pull: null }, held.verdict)).toBe('disarm')
 })
 
+describe('Coût de lecture des fils de revue', () => {
+  // Facturation GraphQL de GitHub pour une page de fils : la liste, puis 50 commentaires par fil et leur historique.
+  const points = (size: number) => Math.max(1, Math.round((1 + size + size * 50) / 100))
+  const readThreads = async (total: number) => {
+    const sizes: number[] = []
+    const result = await collect<number>(async (size, after) => {
+      sizes.push(size)
+      const start = Number(after ?? 0)
+      const nodes = Array.from({ length: Math.min(size, total - start) }, (_, i) => start + i)
+      const end = start + nodes.length
+      return { totalCount: total, nodes, pageInfo: { hasNextPage: end < total, endCursor: String(end) } }
+    }, FIRST_THREADS)
+    return { ...result, sizes, cost: sizes.reduce((sum, size) => sum + points(size), 0) }
+  }
+
+  test('la formule reproduit les coûts mesurés sur l’API', () => {
+    expect([1, 5, 10, 20, 95, 100].map(points)).toEqual([1, 3, 5, 10, 48, 51])
+  })
+
+  test('une PR sans fil ou de quelques fils coûte quelques points', async () => {
+    expect(await readThreads(0)).toMatchObject({ sizes: [5], cost: 3, truncated: false })
+    const six = await readThreads(6)
+    expect(six).toMatchObject({ sizes: [5, 5], cost: 6, truncated: false })
+    expect(six.nodes).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  test('une PR de 1 800 fils reste lisible dans le quota horaire de 1 000 points', async () => {
+    const large = await readThreads(1800)
+    expect(large.nodes).toEqual(Array.from({ length: 1800 }, (_, i) => i))
+    expect(large).toMatchObject({ truncated: false, cost: 918 })
+  })
+
+  test('le plafond reste de 2 000 entrées, et une liste plus longue est signalée', async () => {
+    expect(await readThreads(2000)).toMatchObject({ truncated: false })
+    const over = await readThreads(2001)
+    expect(over.truncated).toBe(true)
+    expect(over.nodes).toHaveLength(2000)
+  })
+})
+
 describe('Relecture indépendante hors vérification', () => {
   const review = { ...approved, author: 'theonaciri', bot: false, peerFamily: 'google' }
+  const localStatus = (family = 'anthropic', over = {}) => ({
+    state: 'success',
+    description: `BugDeLoi-Local-Review: ${family}`,
+    author: 'theonaciri',
+    bot: false,
+    createdAt: '2026-11-30T10:00:00Z',
+    ...over,
+  })
   const task = (over: Partial<PullState> = {}) =>
     pull({
       contribution: { author: 'alice', messages: ['titre\n\nBugDeLoi-Family: openai'] },
@@ -809,26 +885,142 @@ describe('Relecture indépendante hors vérification', () => {
         messages: ['BugDeLoi-Family: openai', 'BugDeLoi-Family: google'],
       },
     })
-    const local = { ...review, peerFamily: undefined, state: 'COMMENTED', localFamily: 'anthropic' }
-    expect(evaluate({ ...pr, reviews: [local] }).state).toBe('success')
-    for (const r of [
-      { ...local, commit: 'autre' },
-      { ...local, localFamily: 'humain' },
-      { ...local, localFamily: 'google' },
-      { ...local, localFamily: 'openai' },
-      { ...local, author: 'alice' },
-      { ...local, bot: true },
+    expect(evaluate({ ...pr, reviews: [], localStatuses: [localStatus()] }).state).toBe('success')
+    for (const s of [
+      localStatus('humain'),
+      localStatus('google'),
+      localStatus('openai'),
+      localStatus('anthropic', { author: 'alice' }),
+      localStatus('anthropic', { bot: true }),
     ]) {
-      expect(evaluate({ ...pr, reviews: [r] }).state).toBe('pending')
+      expect(evaluate({ ...pr, reviews: [], localStatuses: [s] }).state).toBe('pending')
     }
     const mixed = {
       ...pr,
       files: [...pr.files, { path: 'packages/runner/src/index.ts', status: 'modified' }],
       changedFiles: 2,
     }
-    expect(evaluate({ ...mixed, reviews: [local] }).state).toBe('pending')
+    expect(evaluate({ ...mixed, reviews: [], localStatuses: [localStatus()] }).state).toBe('pending')
     expect(evaluate({ ...mixed, reviews: [approved] }).state).toBe('success')
   })
+  test('une famille admise consigne la revue d’une PR du corpus qu’elle a seulement corrigée', () => {
+    const fiche = { path: 'corpus/analyses/LEGIARTI000006304211.md', status: 'added' }
+    const correction = 'Corriger la fiche\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: anthropic'
+    const pr = task({
+      files: [fiche],
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', correction] },
+    })
+    const local = { reviews: [], localStatuses: [localStatus()] }
+    expect(SELF_CORRECTION_FAMILIES).toEqual(['anthropic'])
+    expect(evaluate({ ...pr, ...local }).state).toBe('success')
+    for (const over of [
+      // Commit de la famille du relecteur sans rôle de correction.
+      {
+        contribution: {
+          author: 'theonaciri',
+          messages: ['BugDeLoi-Family: local-autre', 'BugDeLoi-Family: anthropic'],
+        },
+      },
+      // Aucun commit d’une autre famille : le relecteur serait l’auteur.
+      { contribution: { author: 'theonaciri', messages: [correction] } },
+      // Fichier hors du corpus, même non soumis à CodeRabbit.
+      { files: [fiche, { path: 'apps/web/src/routes/+page.svelte', status: 'modified' }], changedFiles: 2 },
+      // Renommage depuis l’extérieur du corpus.
+      { files: [{ ...fiche, status: 'renamed', previousPath: 'docs/STATUS.md' }] },
+    ])
+      expect(evaluate({ ...pr, ...over, ...local }).state).toBe('pending')
+    // Une famille hors de la liste ne relit jamais ses propres correctifs.
+    const google = 'Corriger\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: google'
+    const other = {
+      ...pr,
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', google] },
+    }
+    expect(evaluate({ ...other, reviews: [], localStatuses: [localStatus('google')] }).state).toBe('pending')
+    // Le reste de la garde s’applique toujours : fils clos.
+    const open = [{ openedBy: 'bob', resolved: false, resolvedBy: null }]
+    expect(evaluate({ ...pr, ...local, threads: open }).state).toBe('pending')
+  })
+  test('une revue GitHub qui porte la ligne de revue locale ne vaut rien', () => {
+    const fiche = { path: 'corpus/analyses/LEGIARTI000006304211.md', status: 'added' }
+    const correction = 'Corriger la fiche\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: anthropic'
+    const pr = task({
+      files: [fiche],
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', correction] },
+    })
+    // Ancienne forme : revue « Comment » du mainteneur, même avec la famille déjà lue.
+    const old = { ...review, peerFamily: undefined, state: 'COMMENTED', localFamily: 'anthropic' }
+    expect(evaluate({ ...pr, reviews: [old] }).state).toBe('pending')
+    expect(evaluate({ ...pr, reviews: [{ ...old, state: 'APPROVED' }] }).state).toBe('pending')
+  })
+  test('un statut de commit consigne la revue locale sans message dans la PR', () => {
+    const fiche = { path: 'corpus/analyses/LEGIARTI000006304211.md', status: 'added' }
+    const correction = 'Corriger la fiche\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: anthropic'
+    const status = {
+      state: 'success',
+      description: 'BugDeLoi-Local-Review: anthropic',
+      author: 'theonaciri',
+      bot: false,
+      createdAt: '2026-11-30T10:00:00Z',
+    }
+    const pr = task({
+      files: [fiche],
+      reviews: [],
+      contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: local-autre', correction] },
+    })
+    expect(LOCAL_REVIEW_CONTEXT).toBe('bugdeloi/local-review')
+    expect(evaluate({ ...pr, localStatuses: [status] }).state).toBe('success')
+    expect(localStatusReview({ ...pr, localStatuses: [status] })).toMatchObject({
+      localFamily: 'anthropic',
+      commit: head,
+      state: 'COMMENTED',
+    })
+    // Sans statut, ou avec un statut qui ne vaut pas revue, rien n'est consigné.
+    for (const statuses of [
+      undefined,
+      [],
+      [{ ...status, state: 'pending' }],
+      [{ ...status, state: 'failure' }],
+      [{ ...status, author: 'alice' }],
+      [{ ...status, author: '' }],
+      [{ ...status, bot: true }],
+      [{ ...status, description: null }],
+      [{ ...status, description: 'BugDeLoi-Local-Review: anthropic, relu' }],
+      [{ ...status, description: ' BugDeLoi-Local-Review: anthropic' }],
+      [{ ...status, description: 'bugdeloi-local-review: anthropic' }],
+      // Famille présente dans un commit d'auteur.
+      [{ ...status, description: 'BugDeLoi-Local-Review: local-autre' }],
+      [{ ...status, description: 'BugDeLoi-Local-Review: humain' }],
+      // Un statut plus récent retire le précédent, quel que soit son état.
+      [status, { ...status, state: 'failure', createdAt: '2026-11-30T11:00:00Z' }],
+      [{ ...status, state: 'error', createdAt: '2026-11-30T11:00:00Z' }, status],
+      // Deux statuts du même instant ne valent rien.
+      [status, { ...status, state: 'failure' }],
+    ])
+      expect(evaluate({ ...pr, localStatuses: statuses }).state).toBe('pending')
+    // Le plus récent compte, dans n'importe quel ordre de lecture.
+    const withdrawn = { ...status, state: 'failure', createdAt: '2026-11-30T09:00:00Z' }
+    expect(evaluate({ ...pr, localStatuses: [status, withdrawn] }).state).toBe('success')
+    expect(evaluate({ ...pr, localStatuses: [withdrawn, status] }).state).toBe('success')
+    // Le reste de la garde s'applique : correctifs seuls, fils clos, demande de changements, liste complète.
+    const own = {
+      contribution: {
+        author: 'theonaciri',
+        messages: ['BugDeLoi-Family: local-autre', 'BugDeLoi-Family: anthropic'],
+      },
+    }
+    expect(evaluate({ ...pr, ...own, localStatuses: [status] }).state).toBe('pending')
+    const open = [{ openedBy: 'bob', resolved: false, resolvedBy: null }]
+    expect(evaluate({ ...pr, threads: open, localStatuses: [status] }).state).toBe('pending')
+    const asked = {
+      ...review,
+      peerFamily: undefined,
+      state: 'CHANGES_REQUESTED',
+      submittedAt: '2026-11-30T09:00:00Z',
+    }
+    expect(evaluate({ ...pr, reviews: [asked], localStatuses: [status] }).state).toBe('pending')
+    expect(evaluate({ ...pr, truncated: true, localStatuses: [status] }).state).toBe('failure')
+  })
+
   test('classe aussi le chemin avant renommage et refuse les données incomplètes', () => {
     const path = 'apps/web/static/test.png'
     const pr = task({ files: [{ path, status: 'renamed', previousPath: 'scripts/check-n4.ts' }] })
@@ -844,5 +1036,66 @@ describe('Relecture indépendante hors vérification', () => {
     expect(config.reviews.path_filters).toEqual(VERIFICATION_PATHS)
     expect(config.reviews.auto_review.enabled).toBe(false)
     expect(config.reviews.auto_review.auto_incremental_review).toBe(false)
+  })
+})
+
+describe('règles en vigueur depuis le 14/12/2026', () => {
+  const fiche = { path: 'corpus/analyses/LEGIARTI000006304211.md', status: 'added' }
+  const corpus = (over: Partial<PullState> = {}) => pull({ files: [fiche], reviews: [], ...over })
+  const now = Date.parse('2026-11-30T12:00:00Z')
+
+  test('CodeRabbit est en pause et le robot n’arme plus de fusion', () => {
+    expect(POLICY).toEqual({ coderabbit: false, corpusReview: false, autoMergeCorpus: false })
+  })
+
+  test('une PR du corpus seul passe la garde sans revue, vers main seulement', () => {
+    expect(corpusOnly(corpus())).toBe(true)
+    expect(evaluateWith(corpus(), POLICY).state).toBe('success')
+    const modified = corpus({ files: [{ ...fiche, status: 'modified' }] })
+    expect(evaluateWith(modified, POLICY).state).toBe('success')
+    expect(evaluateWith(corpus({ base: 'relecture-pieges' }), POLICY).state).toBe('pending')
+    expect(evaluateWith(corpus({ isDraft: true }), POLICY).state).toBe('pending')
+  })
+
+  test('les refus de la garde valent toujours pour le corpus', () => {
+    expect(evaluateWith(corpus({ truncated: true }), POLICY).state).toBe('failure')
+    expect(evaluateWith(corpus({ deletedComments: [{ author: 'bob' }] }), POLICY).state).toBe('failure')
+    const override = [comment('bob', '@coderabbitai approve')]
+    expect(evaluateWith(corpus({ comments: override }), POLICY).state).toBe('failure')
+  })
+
+  test('le corpus de contrôle, une PR mixte ou un renommage depuis l’extérieur ne sont pas du corpus seul', () => {
+    for (const files of [
+      [{ path: 'corpus/README.md', status: 'modified' }],
+      [{ path: 'corpus/interfaces/article_x.catala_fr', status: 'added' }],
+      [fiche, { path: 'apps/web/src/app.html', status: 'modified' }],
+      [{ ...fiche, status: 'renamed', previousPath: 'docs/x.md' }],
+    ]) {
+      expect(corpusOnly(corpus({ files }))).toBe(false)
+    }
+    const mixed = corpus({
+      files: [fiche, { path: 'apps/web/src/app.html', status: 'modified' }],
+      changedFiles: 2,
+    })
+    expect(evaluateWith(mixed, POLICY).state).toBe('pending')
+  })
+
+  test('une PR de contrôle attend la revue « garde-fous approuvés », pas CodeRabbit', () => {
+    expect(evaluateWith(verification(), POLICY).state).toBe('pending')
+    const validation = { admin: true, commit: head, edited: false }
+    expect(evaluateWith(verification({ guardApprovals: [validation] }), POLICY).state).toBe('success')
+    const stale = { ...validation, commit: 'b'.repeat(40) }
+    expect(evaluateWith(verification({ guardApprovals: [stale] }), POLICY).state).toBe('pending')
+    expect(
+      evaluateWith(verification({ guardApprovals: [{ ...validation, admin: false }] }), POLICY).state,
+    ).toBe('pending')
+    expect(needsReviewWith(verification({ reviews: [], check: null }), now, POLICY)).toBe(false)
+  })
+
+  test('le robot n’arme aucune fusion et retire celle qu’il avait armée', () => {
+    const ok: Verdict = { state: 'success', reason: '' }
+    expect(mergeActionWith({ autoMergeBy: null, pull: corpus() }, ok, POLICY)).toBe('none')
+    expect(mergeActionWith({ autoMergeBy: 'github-actions[bot]', pull: corpus() }, ok, POLICY)).toBe('disarm')
+    expect(mergeActionWith({ autoMergeBy: 'theonaciri', pull: corpus() }, ok, POLICY)).toBe('none')
   })
 })

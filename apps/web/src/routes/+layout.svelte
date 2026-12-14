@@ -49,6 +49,9 @@ const tools = [
   { href: '/api/v1/reference', label: 'API de référence (JSON)' },
 ]
 
+// Rubriques secondaires : menu mobile, sous les rubriques principales.
+const extra = [{ href: '/modeles', label: 'Modèles d’IA' }]
+
 const nav = [
   { href: '/methode', label: 'Comprendre' },
   {
@@ -58,7 +61,7 @@ const nav = [
   },
   { href: '/#outils', label: 'Outils', alsoMatch: ['/editeur', '/controle', '/impact'] },
   { href: '/live', label: 'En direct', alsoMatch: ['/taches'] },
-  { href: '/contributeurs', label: 'Contributeurs', alsoMatch: ['/a'] },
+  { href: '/contributeurs', label: 'Contributeurs', alsoMatch: ['/a', '/modeles'] },
 ]
 
 /** Rubrique active (style) : la page courante ou une page rattachée. */
@@ -200,7 +203,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
             </a>
           </li>
         {/each}
-        {#each tools as tool (tool.href)}
+        {#each [...extra, ...tools] as tool (tool.href)}
           <li>
             <a
               href={tool.href}
@@ -299,6 +302,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       <h2 class="mb-3 font-display text-small font-bold text-ink">Communauté et transparence</h2>
       <ul class="space-y-2">
         <li><a href="/contributeurs">Contributeurs et remerciements</a></li>
+        <li><a href="/modeles">Modèles d’IA des contributeurs</a></li>
         <li><a href="/methode">Méthode, niveaux N0 à N4 et limites</a></li>
         <li><a href="/perspectives">Ce que la carte rendrait possible</a></li>
         <li><a href="/journal">Journal public</a> · <a href="/feed.atom">Flux Atom</a></li>

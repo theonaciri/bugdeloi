@@ -30,20 +30,25 @@ import {
 } from '../packages/core/src/oracles.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { runN4Checks } from './check-n4.ts'
-import { boundsVersion, citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
+import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
+
+// Même lecture pour les fiches, les traductions et les déclarations utilisées par les oracles.
+function readCorpusText(path: string): string {
+  return readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+}
 
 /** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
-function latestAnalysisPath(legiarti: string): string | null {
-  const dir = join(workdir, 'analyses')
-  if (!existsSync(dir)) return null
-  let best: { path: string; version: number } | null = null
+function indexAnalyses(dir: string) {
+  const index = new Map<string, { path: string; version: number }>()
+  if (!existsSync(dir)) return index
   for (const name of readdirSync(dir)) {
     const match = /^(LEGIARTI\d{12})(?:\.v(\d+))?\.md$/.exec(name)
-    if (match?.[1] !== legiarti) continue
+    if (!match?.[1]) continue
     const version = match[2] ? Number(match[2]) : 1
-    if (!best || version > best.version) best = { path: join(dir, name), version }
+    const best = index.get(match[1])
+    if (!best || version > best.version) index.set(match[1], { path: join(dir, name), version })
   }
-  return best?.path ?? null
+  return index
 }
 
 /**
@@ -88,12 +93,12 @@ function frozenAnalysis(path: string): {
   file: string
   declared: Map<string, string> | null
 } | null {
-  const fiche = readFileSync(path, 'utf8')
+  const fiche = readCorpusText(path)
   const text = citedText(fiche)
   if (text === null) return null
   const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  const block = /```catala\n([\s\S]*?)```/.exec(section)?.[1]
-  const prose = section.replace(/```catala\n[\s\S]*?```/g, ' ')
+  const block = interfaceBlock(fiche)
+  const prose = section.replace(/```catala[ \t]*\n[\s\S]*?```/g, ' ')
   const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(prose)
   return {
     text,
@@ -156,7 +161,10 @@ const WITHOUT_SHEET = new Map([
 ])
 
 const workdir = 'corpus'
-const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
+const analyses = indexAnalyses(join(workdir, 'analyses'))
+const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .sort()
 
 if (files.length === 0) {
   console.error('[ECHEC] Aucun fichier .catala_fr trouvé dans corpus/.')
@@ -206,13 +214,21 @@ function uncitedConstants(raw: string): { line: number; text: string }[] {
   return found
 }
 
+// Regrouper les diagnostics indépendants du lot, puis refuser avant les étapes suivantes.
+let errors = 0
+function report(message: string) {
+  errors++
+  console.error(message)
+}
+
 for (const file of files) {
-  const raw = readFileSync(join(workdir, file), 'utf8')
+  const raw = readCorpusText(join(workdir, file))
   const isInterface = file.startsWith('interfaces/')
-  const headings = [...raw.matchAll(/^#{1,6}\s+.*\|(LEGIARTI\d+)\s*$/gm)].map((m) => m[1]).filter(Boolean)
+  const headings = [...raw.matchAll(/^#{1,6}\s+.*\|(LEGIARTI\d+)\s*$/gm)]
+    .map((m) => m[1])
+    .filter((id) => id !== undefined)
   if (!isInterface && headings.length === 0) {
-    console.error(`[N1 ECHEC] En-tête LEGIARTI introuvable dans ${file}`)
-    process.exit(1)
+    report(`[N1 ECHEC] En-tête LEGIARTI introuvable dans ${file}`)
   }
 
   const codeBlocks = [...raw.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
@@ -220,8 +236,7 @@ for (const file of files) {
     /\b(déclaration|champ d'application|définition|règle|assertion)\b/.test(b),
   )
   if (!hasCatalaCode) {
-    console.error(`[N1 ECHEC] Aucun bloc Catala formalisé dans ${file}`)
-    process.exit(1)
+    report(`[N1 ECHEC] Aucun bloc Catala formalisé dans ${file}`)
   }
 
   // AGENTS.md §8 : toute traduction hors interfaces/ inclut au moins un bloc #[test] avec assertion.
@@ -230,10 +245,9 @@ for (const file of files) {
     const hasTestAttr = /^\s*#\[test\]/m.test(joinedCode)
     const hasAssertion = /^\s*assertion\s+/m.test(joinedCode)
     if (!hasTestAttr || !hasAssertion) {
-      console.error(
+      report(
         `[N2 ECHEC] ${file} : au moins un champ d'application #[test] avec une « assertion » est requis (AGENTS.md §8).`,
       )
-      process.exit(1)
     }
   }
 
@@ -241,29 +255,26 @@ for (const file of files) {
   if (!isInterface) {
     const empty = testsWithoutAssertion(codeBlocks.join('\n'))
     if (empty.length) {
-      console.error(
+      report(
         `[N2 ECHEC] ${file} : champ d'application #[test] sans « assertion » : ${empty.join(', ')} (AGENTS.md §8).`,
       )
-      process.exit(1)
     }
   }
 
   const uncited = uncitedConstants(raw)
   if (!isInterface && uncited.length) {
-    console.error(
+    report(
       `[N2 ECHEC] ${file} : constante sans citation dans les trois lignes au-dessus (AGENTS.md §8). Place un commentaire « # CGI, article …, alinéa … : … » juste avant :\n${uncited.map((u) => `  ligne ${u.line} : ${u.text}`).join('\n')}`,
     )
-    process.exit(1)
   }
 
   for (const block of codeBlocks) {
     for (const match of block.matchAll(fieldRe)) {
       const name = match[2]
       if (name && RESERVED.has(name)) {
-        console.error(
+        report(
           `[N2 ECHEC] ${file} : « ${name} » est un mot réservé de Catala et ne peut pas servir de nom (ligne « ${match[1]} ${name} contenu … » ; préfère « ${name}_du_… »). Voir corpus/CATALA.md, « Mots réservés ».`,
         )
-        process.exit(1)
       }
     }
     for (const match of block.matchAll(declRe)) {
@@ -273,8 +284,7 @@ for (const file of files) {
       const key = `${kind} ${name}`
       const prev = seenSymbols.get(key)
       if (prev && prev !== file) {
-        console.error(`[N1 DOUBLON] "${key}" est déjà défini dans ${prev} et redéfini dans ${file}.`)
-        process.exit(1)
+        report(`[N1 DOUBLON] "${key}" est déjà défini dans ${prev} et redéfini dans ${file}.`)
       }
       seenSymbols.set(key, file)
     }
@@ -283,10 +293,9 @@ for (const file of files) {
   const prose = normalizeLegalText(raw.replace(/```catala[\s\S]*?```/g, ' '))
   const pinned = WITHOUT_SHEET.get(file)
   if (pinned && new Bun.CryptoHasher('sha256').update(prose).digest('hex') !== pinned) {
-    console.error(
+    report(
       `[N2 ECHEC] ${file} : le texte hors blocs Catala diffère de l'empreinte épinglée (traduction sans fiche).`,
     )
-    process.exit(1)
   }
   const declaredScopes = new Set(
     codeBlocks.flatMap((b) =>
@@ -294,40 +303,34 @@ for (const file of files) {
     ),
   )
   for (const legiarti of headings) {
-    const sheet = legiarti && !isInterface ? latestAnalysisPath(legiarti) : null
+    const sheet = legiarti && !isInterface ? (analyses.get(legiarti)?.path ?? null) : null
     if (legiarti && !isInterface && !sheet && !WITHOUT_SHEET.has(file)) {
-      console.error(
+      report(
         `[N2 ECHEC] ${file} : aucune fiche d'analyse corpus/analyses/${legiarti}.md. Une traduction suit une fiche fusionnée.`,
       )
-      process.exit(1)
     }
     const frozen = sheet ? frozenAnalysis(sheet) : null
     if (sheet && !frozen) {
-      console.error(
+      report(
         `[N2 ECHEC] ${file} : ${sheet} n'a pas de citation en \`>\` dont l'empreinte égale son SHA-256 (sans bloc de code autour du texte). Le texte et l'interface ne peuvent pas être contrôlés.`,
       )
-      process.exit(1)
     }
     const joined = codeBlocks.join('\n')
     if (frozen && /^\s*entrée\s+date_d_application\s/m.test(joined)) {
       if (!frozen.date) {
-        console.error(
+        report(
           `[N2 ECHEC] ${file} : l'en-tête de ${frozen.file} ne dit pas « version du AAAA-MM-JJ », la borne de date ne peut pas être contrôlée.`,
         )
-        process.exit(1)
-      }
-      if (!boundsVersion(joined, frozen.date)) {
-        console.error(
+      } else if (!boundsVersion(joined, frozen.date)) {
+        report(
           `[N2 ECHEC] ${file} : « assertion date_d_application >= |${frozen.date}| » attendue, date de version de ${frozen.file}.`,
         )
-        process.exit(1)
       }
     }
     if (frozen && !prose.includes(normalizeLegalText(frozen.text))) {
-      console.error(
+      report(
         `[N2 ECHEC] ${file} : le texte de ${legiarti} diffère de celui de corpus/analyses/${legiarti}.md (texte LEGI). Recopie-le à l'identique.`,
       )
-      process.exit(1)
     }
     if (frozen?.declared) {
       // Interface figée par un bloc de déclaration (fiche v2 et suivantes) : la traduction la déclare à
@@ -336,39 +339,40 @@ for (const file of files) {
       for (const [head, body] of frozen.declared) {
         const mine = own.get(head)
         if (mine === undefined || mine !== body) {
-          console.error(
+          report(
             `[N2 ECHEC] ${file} : « ${head} » ${mine === undefined ? 'manque' : 'diffère de la déclaration figée'} (${frozen.file}). Recopie la déclaration de la fiche à l'identique ; seules les variables interne s'y ajoutent.`,
           )
-          process.exit(1)
         }
       }
       const cited = /Interface `([^`]+@v\d+)`/.exec(prose)?.[1] ?? null
       if (frozen.version && cited !== frozen.version) {
-        console.error(
-          `[N2 ECHEC] ${file} : le fichier cite l'interface ${cited ?? '(aucune)'} alors que l'interface figée est ${frozen.version} (${frozen.file}).`,
+        report(
+          `[N2 ECHEC] ${file} : le fichier cite l'interface ${cited ?? '(aucune)'} alors que l'interface figée est ${frozen.version} (${frozen.file}). Cite Interface \`Nom@vN\` dans la prose hors bloc Catala.`,
         )
-        process.exit(1)
       }
     }
     if (frozen?.scope && !declaredScopes.has(frozen.scope)) {
-      console.error(
+      report(
         `[N2 ECHEC] ${file} : aucun « déclaration champ d'application ${frozen.scope} » alors que l'interface figée de ${legiarti} est ${frozen.scope}.`,
       )
-      process.exit(1)
     }
     const prev = seenLegiarti.get(legiarti)
     if (prev && prev !== file) {
-      console.error(`[N1 DOUBLON] ${legiarti} est déjà formalisé dans ${prev} et redéfini dans ${file}.`)
-      process.exit(1)
+      report(`[N1 DOUBLON] ${legiarti} est déjà formalisé dans ${prev} et redéfini dans ${file}.`)
     }
     seenLegiarti.set(legiarti, file)
   }
 }
 
+if (errors) {
+  console.error(`[ECHEC] ${errors} diagnostic(s) sur ${files.length} fichiers Catala examinés.`)
+  process.exit(1)
+}
+
 // Contrôle liste blanche §8 : aucun script exécutable imprévu dans corpus/ (hors outils corpus/doctrine/*.ts)
-const forbiddenScripts = Array.from(
-  new Bun.Glob('**/*.{sh,py,js,mjs,cjs,ts}').scanSync({ cwd: workdir }),
-).filter((f) => !f.startsWith('doctrine/'))
+const forbiddenScripts = Array.from(new Bun.Glob('**/*.{sh,py,js,mjs,cjs,ts}').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .filter((f) => !f.startsWith('doctrine/'))
 if (forbiddenScripts.length > 0) {
   console.error(
     `[§8 ECHEC] Fichiers exécutables/scripts interdits dans corpus/ : ${forbiddenScripts.join(', ')}`,
@@ -377,17 +381,18 @@ if (forbiddenScripts.length > 0) {
 }
 
 // Contrôle des fiches d'analyse v2+ : empreinte LEGI, bloc Catala figé et absence de mots réservés
-const v2Analyses = Array.from(new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir })).sort()
+const v2Analyses = Array.from(new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .sort()
 for (const file of v2Analyses) {
-  const fiche = readFileSync(join(workdir, file), 'utf8')
+  const fiche = readCorpusText(join(workdir, file))
   if (citedText(fiche) === null) {
     console.error(
       `[N1 ECHEC] ${file} : empreinte SHA-256 absente ou incohérente avec le texte cité en \`>\`.`,
     )
     process.exit(1)
   }
-  const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  const block = /```catala\n([\s\S]*?)```/.exec(section)?.[1]
+  const block = interfaceBlock(fiche)
   if (!block) {
     console.error(`[N1 ECHEC] ${file} : une fiche v2+ doit déclarer son interface dans un bloc \`\`\`catala.`)
     process.exit(1)
@@ -403,7 +408,9 @@ for (const file of v2Analyses) {
   }
 }
 
-const oracleFiles = Array.from(new Bun.Glob('oracles/**/*.yaml').scanSync({ cwd: workdir })).sort()
+const oracleFiles = Array.from(new Bun.Glob('oracles/**/*.yaml').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .sort()
 let oracleCasesCount = 0
 const byModuleScope = new Map<string, ScopeSchema>()
 const byScope = new Map<string, ScopeSchema[]>()
@@ -411,7 +418,7 @@ if (oracleFiles.length > 0) {
   const rawByFile = new Map<string, string>()
   const moduleTypes = new Map<string, ModuleTypes>()
   for (const file of files) {
-    const raw = readFileSync(join(workdir, file), 'utf8')
+    const raw = readCorpusText(join(workdir, file))
     rawByFile.set(file, raw)
     const types = extractModuleTypes(raw)
     if (types.moduleName) moduleTypes.set(types.moduleName, types)

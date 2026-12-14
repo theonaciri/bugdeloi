@@ -31,6 +31,7 @@ const ROUTES = [
   '/experiences',
   '/experiences/impot-revenu',
   '/contributeurs',
+  '/modeles',
   '/join',
   '/join.txt',
   '/api/status.json',

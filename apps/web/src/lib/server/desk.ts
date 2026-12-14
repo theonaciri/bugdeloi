@@ -189,26 +189,114 @@ export async function claimTask(db: Db, assignment: Assignment): Promise<Claimed
   return db.transaction((tx) => claimOneInTx(tx, assignment), readWrite)
 }
 
+/** Baux actifs au plus par pseudo (proposition à ajuster). `anonymous` en est exempté : ce pseudo par défaut
+ *  est partagé par tous ; il reste borné par le budget de tâches par adresse (`DESK_TASKS_PER_HOUR`). */
+export const MAX_ACTIVE_LEASES_PER_HANDLE = 1000
+/** Tâches réservées par transaction : une grosse demande devient une suite de transactions courtes, qui ne
+ *  tiennent pas les verrous du catalogue le temps de 1 000 réservations. */
+export const CLAIM_CHUNK = 50
+
+async function activeLeases(tx: Tx, handle: string) {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(deskTask)
+    .where(
+      and(eq(deskTask.leaseHandle, handle), isNull(deskTask.completedAt), gt(deskTask.leaseExpiresAt, time)),
+    )
+  return row?.count ?? 0
+}
+
 /**
- * Calcule et attribue à la volée jusqu'à `limit` tâches (défaut 20).
+ * Calcule et attribue à la volée jusqu'à `limit` tâches (défaut 20), par transactions d'au plus `chunk` tâches.
  * Si `role` est omis, attribue d'abord des tâches `analyst`, puis complète avec `translate` s'il n'y en a plus.
+ * Un pseudo ne dépasse pas `maxActive` baux actifs : le compte se fait sous un verrou consultatif propre au
+ * pseudo, si bien que deux demandes simultanées du même pseudo ne le franchissent pas ensemble.
+ * Si une tranche échoue après d'autres, les baux déjà attribués sont rendus au client plutôt que perdus.
  */
 export async function claimTasks(
   db: Db,
   { handle, role, family, limit }: BatchAssignment,
+  { maxActive = MAX_ACTIVE_LEASES_PER_HANDLE, chunk = CLAIM_CHUNK } = {},
 ): Promise<ClaimedTask[]> {
-  return db.transaction(async (tx) => {
-    const claimed: ClaimedTask[] = []
-    const rolesToTry: TaskRow['role'][] = role ? [role] : ['analyst', 'translate', 'oracle']
-    for (const currentRole of rolesToTry) {
-      while (claimed.length < limit) {
-        const next = await claimOneInTx(tx, { handle, role: currentRole, family })
-        if (!next) break
-        claimed.push(next)
-      }
-      if (claimed.length >= limit) break
+  const owner = handle.toLowerCase()
+  const capped = owner !== 'anonymous'
+  const claimed: ClaimedTask[] = []
+  const rolesToTry: TaskRow['role'][] = role ? [role] : ['analyst', 'translate', 'oracle']
+  let roleIndex = 0
+  while (claimed.length < limit && roleIndex < rolesToTry.length) {
+    let batch: { tasks: ClaimedTask[]; exhausted: boolean; full: boolean }
+    try {
+      batch = await db.transaction(async (tx) => {
+        let room = Math.min(chunk, limit - claimed.length)
+        if (capped) {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`desk:${owner}`}, 0))`)
+          room = Math.min(room, maxActive - (await activeLeases(tx, owner)))
+          if (room <= 0) return { tasks: [], exhausted: false, full: true }
+        }
+        const tasks: ClaimedTask[] = []
+        while (tasks.length < room) {
+          const next = await claimOneInTx(tx, {
+            handle,
+            role: rolesToTry[roleIndex] as TaskRow['role'],
+            family,
+          })
+          if (!next) return { tasks, exhausted: true, full: false }
+          tasks.push(next)
+        }
+        return { tasks, exhausted: false, full: false }
+      }, readWrite)
+    } catch (error) {
+      if (!claimed.length) throw error
+      console.error('Réservation interrompue après', claimed.length, 'tâches :', error)
+      break
     }
-    return claimed
+    claimed.push(...batch.tasks)
+    if (batch.full) break
+    if (batch.exhausted) roleIndex++
+  }
+  return claimed
+}
+
+const renewal = sql`least(${heartbeatExpiry}, ${deskTask.leaseStartedAt} + interval '6 hours')`
+
+export function beatResults(leases: string[], renewed: Map<string, Date>) {
+  return leases.map((lease) => {
+    const expiry = renewed.get(sha256Hex(lease))
+    return expiry ? { lease, status: 200, expires_at: expiry.toISOString() } : { lease, status: 410 }
+  })
+}
+
+export async function renewLeases(db: Db, leases: string[]) {
+  const matches = inArray(
+    deskTask.leaseDigest,
+    leases.map((value) => sha256Hex(value)),
+  )
+  return db.transaction(async (tx) => {
+    // Ordre stable pour les lots qui se chevauchent. Lire l'heure après l'attente des verrous.
+    const locked = await tx
+      .select({ id: deskTask.id })
+      .from(deskTask)
+      .where(matches)
+      .orderBy(deskTask.id)
+      .for('update')
+    const renewed = new Map<string, Date>()
+    if (locked.length) {
+      const rows = await tx
+        .update(deskTask)
+        .set({ leaseExpiresAt: renewal })
+        .where(
+          and(
+            inArray(
+              deskTask.id,
+              locked.map((row) => row.id),
+            ),
+            gt(deskTask.leaseExpiresAt, time),
+          ),
+        )
+        .returning({ digest: deskTask.leaseDigest, expiry: deskTask.leaseExpiresAt })
+      for (const { digest, expiry } of rows) if (digest && expiry) renewed.set(digest, expiry)
+    }
+    return beatResults(leases, renewed)
   }, readWrite)
 }
 
@@ -250,7 +338,7 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
               submittedLeaseDigest: reason === 'submitted' ? sha256Hex(lease) : null,
             }
           : {
-              leaseExpiresAt: sql`least(${heartbeatExpiry}, ${deskTask.leaseStartedAt} + interval '6 hours')`,
+              leaseExpiresAt: renewal,
             },
       )
       .where(and(eq(deskTask.id, current.id), gt(deskTask.leaseExpiresAt, time)))

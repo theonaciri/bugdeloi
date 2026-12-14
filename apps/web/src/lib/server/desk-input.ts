@@ -34,7 +34,7 @@ const ALLOWED_NEXT_KEYS = new Set(['handle', 'role', 'family', 'limit'])
 /**
  * Parse les paramètres de `GET /desk/next`.
  * Tous les paramètres sont optionnels :
- * - `limit` : nombre de tâches souhaitées (1..100, défaut 20)
+ * - `limit` : nombre de tâches souhaitées (1..1000, défaut 20)
  * - `role` : rôle demandé (omission = `analyst` en priorité, puis `translate` s'il n'y en a plus)
  * - `handle` : pseudo contributeur (défaut `anonymous`)
  * - `family` : famille de modèle (défaut `local-autre`)
@@ -74,7 +74,7 @@ export function parseDeskNextInput(query: URLSearchParams): DeskNextInput | null
   if (rawLimit !== null) {
     if (!/^\d+$/.test(rawLimit)) return null
     const parsed = Number.parseInt(rawLimit, 10)
-    if (parsed < 1 || parsed > 100) return null
+    if (parsed < 1 || parsed > 1000) return null
     limit = parsed
   }
 
@@ -98,4 +98,11 @@ export function parseDeskInput<S extends Record<string, Validator>>(
     result[key] = value
   }
   return result as Input<S>
+}
+
+export function parseBeatBatch(body: unknown): string[] | null {
+  if (!body || typeof body !== 'object' || !('leases' in body) || Object.keys(body).length !== 1) return null
+  const { leases } = body
+  if (!Array.isArray(leases) || leases.length < 1 || leases.length > 50) return null
+  return leases.every((value) => typeof value === 'string' && lease(value)) ? leases : null
 }
