@@ -4,12 +4,16 @@ Toute publicité ou formulaire concernant l'émission mentionne l'existence du d
 
 Interface `D213_20PubliciteEtFormulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la liste des publicités et formulaires concernant l'émission, avec pour chacun ce qu'il mentionne. Les sorties disent si tous mentionnent l'existence du document d'information et les moyens de l'obtenir sans frais, et donnent les identifiants de ceux qui ne le font pas.
+
 ```catala
+# Article D213-20
 déclaration structure D213_20PubliciteEtFormulaireSupport:
   donnée identifiant contenu entier
   donnée existence_du_document_mentionnée contenu booléen
   donnée moyens_de_l_obtenir_sans_frais_précisés contenu booléen
 
+# Article D213-20
 déclaration champ d'application D213_20PubliciteEtFormulaire:
   entrée date_d_application contenu date
   entrée supports_publicitaires contenu liste de D213_20PubliciteEtFormulaireSupport
@@ -17,76 +21,71 @@ déclaration champ d'application D213_20PubliciteEtFormulaire:
   résultat tous_précisent_les_moyens contenu booléen
   résultat tous_conformes contenu booléen
   résultat identifiants_non_conformes contenu liste de entier
-```
 
-Corps du champ d'application (à compiler avec Catala 1.3.2 pour validation) :
-
-```catala
 champ d'application D213_20PubliciteEtFormulaire:
-
-  # Article D213-20 (LEGIARTI000006639616)
-  définition date_debut_application égal à |2005-08-25|
-
+  # LEGIARTI000006639616, début de validité de la version.
   assertion date_d_application >= |2005-08-25|
 
+  # CMF, article D213-20 : toute publicité ou tout formulaire « mentionne l'existence du document
+  # d'information ».
   définition tous_mentionnent_l_existence égal à
-    pour tout s parmi supports_publicitaires on a s.existence_du_document_mentionnée
+    non (existe s parmi supports_publicitaires tel que non s.existence_du_document_mentionnée)
 
+  # CMF, article D213-20 : toute publicité ou tout formulaire « précise les moyens de l'obtenir sans
+  # frais ».
   définition tous_précisent_les_moyens égal à
-    pour tout s parmi supports_publicitaires on a s.moyens_de_l_obtenir_sans_frais_précisés
+    non (existe s parmi supports_publicitaires tel que non s.moyens_de_l_obtenir_sans_frais_précisés)
 
+  # CMF, article D213-20 : les deux obligations valent pour chaque support.
   définition tous_conformes égal à
     tous_mentionnent_l_existence et tous_précisent_les_moyens
 
+  # CMF, article D213-20 : supports qui omettent l'une des deux mentions.
   définition identifiants_non_conformes égal à
-    liste de s.identifiant parmi supports_publicitaires
-      tel que non (s.existence_du_document_mentionnée et s.moyens_de_l_obtenir_sans_frais_précisés)
-```
-
-Tests (liste vide et cas non conforme) :
-
-```catala
-#[test]
-déclaration champ d'application TestD213_20Vide:
-  vide champ d'application D213_20PubliciteEtFormulaire
-
-champ d'application TestD213_20Vide:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun support à contrôler.
-  définition vide.date_d_application égal à |2005-08-25|
-  définition vide.supports_publicitaires égal à []
-  assertion vide.tous_mentionnent_l_existence
-  assertion vide.tous_précisent_les_moyens
-  assertion vide.tous_conformes
-  assertion vide.identifiants_non_conformes = []
+    transforme chaque s parmi
+      (liste de support parmi supports_publicitaires tel que
+         non (support.existence_du_document_mentionnée et support.moyens_de_l_obtenir_sans_frais_précisés))
+    en s.identifiant
 ```
 
 ```catala
 #[test]
 déclaration champ d'application TestD213_20PubliciteEtFormulaire:
-  cas champ d'application D213_20PubliciteEtFormulaire
+  conformes champ d'application D213_20PubliciteEtFormulaire
+  sans_moyens champ d'application D213_20PubliciteEtFormulaire
+  sans_existence champ d'application D213_20PubliciteEtFormulaire
+  aucun_support champ d'application D213_20PubliciteEtFormulaire
 
 champ d'application TestD213_20PubliciteEtFormulaire:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le support 2 omet les moyens de l'obtenir sans frais.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.supports_publicitaires égal à [
-    D213_20PubliciteEtFormulaireSupport {
-      -- identifiant: 1
-      -- existence_du_document_mentionnée: vrai
-      -- moyens_de_l_obtenir_sans_frais_précisés: vrai
-    };
-    D213_20PubliciteEtFormulaireSupport {
-      -- identifiant: 2
-      -- existence_du_document_mentionnée: vrai
-      -- moyens_de_l_obtenir_sans_frais_précisés: faux
-    }
-  ]
-  assertion cas.tous_mentionnent_l_existence
-  assertion non cas.tous_précisent_les_moyens
-  assertion non cas.tous_conformes
-  assertion cas.identifiants_non_conformes = [2]
-```
+  # LEGIARTI000006639616, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux supports complets.
+  définition conformes.date_d_application égal à |2005-08-25|
+  définition conformes.supports_publicitaires égal à [D213_20PubliciteEtFormulaireSupport { -- identifiant: 1 -- existence_du_document_mentionnée: vrai -- moyens_de_l_obtenir_sans_frais_précisés: vrai }; D213_20PubliciteEtFormulaireSupport { -- identifiant: 2 -- existence_du_document_mentionnée: vrai -- moyens_de_l_obtenir_sans_frais_précisés: vrai }]
+  assertion conformes.tous_mentionnent_l_existence = vrai
+  assertion conformes.tous_précisent_les_moyens = vrai
+  assertion conformes.tous_conformes = vrai
+  assertion (nombre de conformes.identifiants_non_conformes) = 0
 
-Points à vérifier avant mise en production :
-- Je n'ai lancé aucun outil : le code n'est pas compilé. La syntaxe des quantificateurs (`pour tout … appartient à`), de la liste en compréhension et des littéraux de structure doit être contrôlée avec `catala` 1.3.2 et corrigée au besoin.
-- Le bloc `#[test]` de cas vide demandé par la fiche (`tous_mentionnent_l_existence` et `tous_précisent_les_moyens` vrais, `tous_conformes` vrai, `identifiants_non_conformes` vide) n'est pas encore écrit : c'est le premier test à ajouter sur le même modèle, avec `supports_publicitaires` égal à `[]`.
-- La constante `date_debut_application` est déclarée mais n'est utilisée par aucune règle ; elle peut être supprimée si elle ne sert pas.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le support 2 omet les moyens de l'obtenir sans frais.
+  définition sans_moyens.date_d_application égal à |2005-08-25|
+  définition sans_moyens.supports_publicitaires égal à [D213_20PubliciteEtFormulaireSupport { -- identifiant: 1 -- existence_du_document_mentionnée: vrai -- moyens_de_l_obtenir_sans_frais_précisés: vrai }; D213_20PubliciteEtFormulaireSupport { -- identifiant: 2 -- existence_du_document_mentionnée: vrai -- moyens_de_l_obtenir_sans_frais_précisés: faux }]
+  assertion sans_moyens.tous_mentionnent_l_existence = vrai
+  assertion sans_moyens.tous_précisent_les_moyens = faux
+  assertion sans_moyens.tous_conformes = faux
+  assertion (nombre de sans_moyens.identifiants_non_conformes) = 1
+  assertion sans_moyens.identifiants_non_conformes = [2]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le support 1 ne mentionne pas l'existence du document.
+  définition sans_existence.date_d_application égal à |2005-08-25|
+  définition sans_existence.supports_publicitaires égal à [D213_20PubliciteEtFormulaireSupport { -- identifiant: 1 -- existence_du_document_mentionnée: faux -- moyens_de_l_obtenir_sans_frais_précisés: vrai }; D213_20PubliciteEtFormulaireSupport { -- identifiant: 2 -- existence_du_document_mentionnée: vrai -- moyens_de_l_obtenir_sans_frais_précisés: vrai }]
+  assertion sans_existence.tous_mentionnent_l_existence = faux
+  assertion sans_existence.tous_précisent_les_moyens = vrai
+  assertion sans_existence.tous_conformes = faux
+  assertion sans_existence.identifiants_non_conformes = [1]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun support à contrôler.
+  définition aucun_support.date_d_application égal à |2005-08-25|
+  définition aucun_support.supports_publicitaires égal à []
+  assertion aucun_support.tous_conformes = vrai
+  assertion (nombre de aucun_support.identifiants_non_conformes) = 0
+```
