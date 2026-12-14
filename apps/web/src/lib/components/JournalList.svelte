@@ -14,15 +14,17 @@ let { entries }: { entries: JournalEntry[] } = $props()
     {#each entries as entry (entry.id)}
       {@const latest = entry.events[0]}
       {@const earliest = entry.events.at(-1)}
-      {#if latest && earliest}
+      {@const total = entry.total ?? entry.events.length}
+      {@const earliestTs = entry.earliestTs ?? earliest?.ts}
+      {#if latest && earliestTs}
         <li class="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[11rem_1fr]">
-          {#if entry.events.length > 1}
-            {@const start = formatTime(earliest.ts)}
+          {#if total > 1}
+            {@const start = formatTime(earliestTs)}
             {@const end = formatTime(latest.ts)}
             <time datetime={formatParisDay(latest.ts)} class="text-sm text-muted">{formatLegiDate(formatParisDay(latest.ts))}</time>
             <details>
               <summary class="cursor-pointer font-semibold">
-                {formatInt(entry.events.length)} {journalGroupLabel(entry.type)} {start === end ? `à ${end}` : `entre ${start} et ${end}`}
+                {formatInt(total)} {journalGroupLabel(entry.type)} {start === end ? `à ${end}` : `entre ${start} et ${end}`}
               </summary>
               <ul class="mt-2 space-y-1.5 pl-5">
                 {#each entry.events as event (event.id)}
@@ -31,6 +33,11 @@ let { entries }: { entries: JournalEntry[] } = $props()
                     <span class="text-xs text-muted"> · <time datetime={event.ts}>{formatTime(event.ts)}</time></span>
                   </li>
                 {/each}
+                {#if total > entry.events.length}
+                  <li class="text-xs text-muted">
+                    … et {formatInt(total - entry.events.length)} autres sur la journée.
+                  </li>
+                {/if}
               </ul>
             </details>
           {:else}

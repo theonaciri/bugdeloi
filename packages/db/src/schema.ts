@@ -403,6 +403,9 @@ export const deskTask = pgTable(
   },
   (t) => [
     index('desk_task_open_idx').on(t.role, t.id).where(sql`${t.completedAt} is null`),
+    // Filtre anti-doublon par article dans `newDeskTaskFilter` (sans cet index, l'anti-join sur
+    // `payload->>'node'` dégénère en Nested Loop + Seq Scan sur `desk_task` et dépasse le timeout).
+    index('desk_task_role_node_idx').on(t.role, sql`(${t.payload}->>'node')`),
     // Rejeu d'un dépôt (reprise d'un lot) : recherche par empreinte du jeton rendu « submitted ».
     index('desk_task_submitted_lease_idx')
       .on(t.submittedLeaseDigest)

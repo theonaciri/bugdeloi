@@ -49,6 +49,7 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
     // dépassait le statement_timeout de 10 s au-delà de ~5 000 interfaces).
     const hashes = JSON.stringify(Object.fromEntries(specs.map((s) => [s.legiarti, s.hash])))
     return and(
+      sql`${legalArticle.id} in (select jsonb_object_keys(${hashes}::jsonb))`,
       articleInForce(),
       sql`${legalArticle.textSha256} = (${hashes}::jsonb ->> ${legalArticle.id})`,
       sql`not exists (select 1 from ${deskTask}

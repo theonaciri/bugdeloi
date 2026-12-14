@@ -364,15 +364,20 @@ export async function latestEvents(limit = 10, withDesk = false, database = db()
 }
 
 /** Opérations répétitives regroupées par type et par jour à Paris, par dernier événement. */
+/** Nombre maximal d'événements détaillés par groupe journalier (évite de sérialiser plusieurs Mo). */
+const JOURNAL_GROUP_MAX_EVENTS = 20
+
 export async function journalEntries(limit: number, before?: number): Promise<JournalEntry[]> {
   const repeatable = inArray(event.type, Object.keys(journalGroupLabels))
   const rows = await db()
     .select({
       id: sql<number>`max(${event.id})`.mapWith(Number),
       type: event.type,
+      total: sql<number>`count(*)`.mapWith(Number),
+      earliestTs: sql<Date | string>`min(${event.ts})`,
       events: sql<
         { id: number; ts: string; actor: string; subject: string | null; payload: Record<string, unknown> }[]
-      >`jsonb_agg(jsonb_build_object('id', ${event.id}, 'ts', ${event.ts}, 'actor', ${event.actor}, 'subject', ${event.subject}, 'payload', ${event.payload}) order by ${event.ts} desc, ${event.id} desc)`,
+      >`to_jsonb((array_agg(jsonb_build_object('id', ${event.id}, 'ts', ${event.ts}, 'actor', ${event.actor}, 'subject', ${event.subject}, 'payload', ${event.payload}) order by ${event.ts} desc, ${event.id} desc))[1:${sql.raw(String(JOURNAL_GROUP_MAX_EVENTS))}])`,
     })
     .from(event)
     .where(publicEventFilter)
@@ -388,6 +393,8 @@ export async function journalEntries(limit: number, before?: number): Promise<Jo
   return rows.map((row) => ({
     id: row.id,
     type: row.type,
+    total: row.total,
+    earliestTs: row.earliestTs instanceof Date ? row.earliestTs.toISOString() : String(row.earliestTs),
     events: row.events.map((ev) => {
       const { headline, detail } = formatEventCopy({
         type: row.type,
@@ -853,18 +860,39 @@ async function publicActivity(): Promise<Snapshot['activitySeries']> {
 }
 
 /**
- * Instantané mis en commun pour les pages et l'API : au plus un calcul toutes les SNAPSHOT_TTL_MS, et
- * un seul calcul partagé par les requêtes simultanées. Aligné sur `s-maxage=5` des pages publiques :
- * une rafale de visites ne relance plus ~0,8 s de requêtes par visite. Le flux en direct (SSE) et les
- * tests appellent `snapshot()`, toujours frais ; chaque calcul frais rafraîchit aussi ce cache.
+ * Instantané mis en commun pour les pages et l'API :
+ * - frais pendant SNAPSHOT_TTL_MS (15 s) ;
+ * - stale-while-revalidate jusqu'à SNAPSHOT_STALE_MS (2 min) : on sert immédiatement la dernière
+ *   valeur connue tout en lançant un seul recalcul en arrière-plan, pour éviter de bloquer les
+ *   visiteurs sur le petit serveur ARM.
+ * Le flux en direct (SSE) et les tests appellent `snapshot()`, toujours frais ; chaque calcul frais
+ * rafraîchit aussi ce cache.
  */
-const SNAPSHOT_TTL_MS = 5_000
+const SNAPSHOT_TTL_MS = 15_000
+const SNAPSHOT_STALE_MS = 120_000
 let snapshotCache: { at: number; seq: number; value: Snapshot } | null = null
 let snapshotSeq = 0
 let snapshotInFlight: Promise<Snapshot> | null = null
 
 export function cachedSnapshot(now = Date.now()): Promise<Snapshot> {
-  if (snapshotCache && now - snapshotCache.at < SNAPSHOT_TTL_MS) return Promise.resolve(snapshotCache.value)
+  if (snapshotCache) {
+    const cached = snapshotCache.value
+    const age = now - snapshotCache.at
+    if (age < SNAPSHOT_TTL_MS) return Promise.resolve(cached)
+    if (age < SNAPSHOT_STALE_MS) {
+      if (!snapshotInFlight) {
+        snapshotInFlight = snapshot()
+          .catch((e) => {
+            console.warn('[snapshot] rafraîchissement en arrière-plan échoué', e)
+            return cached
+          })
+          .finally(() => {
+            snapshotInFlight = null
+          })
+      }
+      return Promise.resolve(cached)
+    }
+  }
   snapshotInFlight ??= snapshot().finally(() => {
     snapshotInFlight = null
   })

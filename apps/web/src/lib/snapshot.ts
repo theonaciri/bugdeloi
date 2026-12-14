@@ -39,6 +39,10 @@ export interface PublicEvent {
 export interface JournalEntry {
   id: number
   type: string
+  /** Nombre total d'événements dans ce groupe (peut dépasser `events.length`, plafonné). */
+  total?: number
+  /** Horodatage du plus ancien événement du groupe (ISO). */
+  earliestTs?: string
   events: { id: number; ts: string; headline: string; detail: string }[]
 }
 
