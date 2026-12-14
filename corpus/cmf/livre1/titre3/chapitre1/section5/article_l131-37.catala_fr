@@ -1,0 +1,190 @@
+#### Article L131-37|LEGIARTI000006644966
+
+Le tiré peut exiger, en payant le chèque, qu'il lui soit remis acquitté par le porteur. Le porteur ne peut pas refuser un paiement partiel. Si la provision est inférieure au montant du chèque, le porteur a le droit d'exiger le paiement jusqu'à concurrence de la provision. En cas de paiement partiel, le tiré peut exiger que mention de ce paiement soit faite sur le chèque et qu'une quittance lui en soit donnée. Cette quittance, délivrée sur titre séparé, jouit, à l'égard du droit de timbre, de la même dispense que la quittance donnée sur le chèque lui-même. Les paiements partiels sur le montant d'un chèque sont à la décharge des tireurs et endosseurs. Le porteur est tenu de faire protester le chèque pour le surplus.
+
+Interface `PaiementPartielChèqueL131_37@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit le montant du chèque, la provision disponible au paiement, le fait qu'un paiement a eu lieu et son montant (zéro sans paiement, jamais plus que le chèque). Les sorties disent si le paiement est partiel ou intégral, le plafond exigible par le porteur, le surplus à faire protester et les droits du tiré (remise acquittée au paiement intégral, mention et quittance au paiement partiel). Le texte ne fixe le plafond exigible que lorsque la provision est inférieure au montant du chèque : ailleurs il reste `Absent`, à qualifier ; la dispense de droit de timbre de la quittance est hors périmètre.
+
+```catala
+déclaration champ d'application PaiementPartielChèqueL131_37:
+  entrée date_d_application contenu date
+  entrée montant_du_chèque contenu argent
+  entrée provision_disponible_au_paiement contenu argent
+  entrée paiement_effectué contenu booléen
+  entrée montant_payé_par_le_tiré contenu argent
+  résultat provision_inférieure_au_montant contenu booléen
+  résultat montant_maximal_exigible_par_le_porteur contenu optionnel de argent
+  résultat paiement_partiel contenu booléen
+  résultat paiement_intégral contenu booléen
+  résultat surplus_restant contenu argent
+  résultat protestation_pour_le_surplus_obligatoire contenu booléen
+  résultat droit_du_tiré_d_exiger_la_remise_acquittée contenu booléen
+  résultat droit_du_tiré_d_exiger_la_mention_du_paiement contenu booléen
+  résultat droit_du_tiré_d_exiger_une_quittance contenu booléen
+  résultat montant_à_la_décharge_des_tireurs_et_endosseurs contenu argent
+
+champ d'application PaiementPartielChèqueL131_37:
+  # LEGIARTI000006644966, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Cohérence des entrées (interface, fiche d'analyse) : un paiement a eu lieu si et seulement si le
+  # montant payé dépasse 0 €, et le montant payé ne dépasse pas le montant du chèque.
+  assertion paiement_effectué = (montant_payé_par_le_tiré > 0 €)
+  assertion montant_payé_par_le_tiré <= montant_du_chèque
+
+  # Article L131-37, troisième phrase : « Si la provision est inférieure au montant du chèque ».
+  définition provision_inférieure_au_montant égal à
+    provision_disponible_au_paiement < montant_du_chèque
+
+  # Article L131-37, troisième phrase : paiement exigible « jusqu'à concurrence de la provision ».
+  définition montant_maximal_exigible_par_le_porteur sous condition
+    provision_inférieure_au_montant
+  conséquence égal à Présent contenu provision_disponible_au_paiement
+  # Article L131-37 : hors de cette hypothèse, le texte ne fixe aucun plafond ; à qualifier.
+  définition montant_maximal_exigible_par_le_porteur sous condition
+    non provision_inférieure_au_montant
+  conséquence égal à Absent
+
+  # Article L131-37, deuxième et quatrième phrases : paiement partiel, montant payé au-dessus de 0 € et
+  # inférieur au montant du chèque (interface).
+  définition paiement_partiel égal à
+    paiement_effectué et montant_payé_par_le_tiré > 0 €
+    et montant_payé_par_le_tiré < montant_du_chèque
+
+  # Article L131-37, première phrase : paiement du chèque, montant payé égal au montant du chèque.
+  définition paiement_intégral égal à
+    paiement_effectué et montant_payé_par_le_tiré = montant_du_chèque
+
+  # Article L131-37, septième phrase : le surplus, montant du chèque non payé.
+  définition surplus_restant égal à
+    montant_du_chèque - montant_payé_par_le_tiré
+
+  # Article L131-37, septième phrase : « Le porteur est tenu de faire protester le chèque pour le
+  # surplus », en cas de paiement partiel.
+  définition protestation_pour_le_surplus_obligatoire égal à paiement_partiel
+
+  # Article L131-37, première phrase : remise du chèque acquitté au tiré qui paie le chèque.
+  définition droit_du_tiré_d_exiger_la_remise_acquittée égal à paiement_intégral
+
+  # Article L131-37, quatrième phrase : mention du paiement partiel sur le chèque.
+  définition droit_du_tiré_d_exiger_la_mention_du_paiement égal à paiement_partiel
+
+  # Article L131-37, quatrième phrase : quittance du paiement partiel.
+  définition droit_du_tiré_d_exiger_une_quittance égal à paiement_partiel
+
+  # Article L131-37, sixième phrase : les paiements partiels sont à la décharge des tireurs et
+  # endosseurs, à hauteur du montant payé.
+  définition montant_à_la_décharge_des_tireurs_et_endosseurs égal à montant_payé_par_le_tiré
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementPartielChèqueL131_37:
+  paiement_partiel_à_la_provision champ d'application PaiementPartielChèqueL131_37
+  paiement_intégral champ d'application PaiementPartielChèqueL131_37
+  sans_paiement champ d'application PaiementPartielChèqueL131_37
+  provision_égale champ d'application PaiementPartielChèqueL131_37
+  provision_juste_inférieure champ d'application PaiementPartielChèqueL131_37
+  provision_juste_supérieure champ d'application PaiementPartielChèqueL131_37
+  paiement_juste_inférieur champ d'application PaiementPartielChèqueL131_37
+
+champ d'application TestPaiementPartielChèqueL131_37:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèque de 1 000 €,
+  # provision 600 €, paiement de 600 € : partiel, plafond 600 €, surplus 400 €.
+  définition paiement_partiel_à_la_provision.date_d_application égal à |2005-12-31|
+  définition paiement_partiel_à_la_provision.montant_du_chèque égal à 1 000 €
+  définition paiement_partiel_à_la_provision.provision_disponible_au_paiement égal à 600 €
+  définition paiement_partiel_à_la_provision.paiement_effectué égal à vrai
+  définition paiement_partiel_à_la_provision.montant_payé_par_le_tiré égal à 600 €
+  assertion paiement_partiel_à_la_provision.provision_inférieure_au_montant = vrai
+  assertion paiement_partiel_à_la_provision.montant_maximal_exigible_par_le_porteur =
+    Présent contenu 600 €
+  assertion paiement_partiel_à_la_provision.paiement_partiel = vrai
+  assertion paiement_partiel_à_la_provision.paiement_intégral = faux
+  assertion paiement_partiel_à_la_provision.surplus_restant = 400 €
+  assertion paiement_partiel_à_la_provision.protestation_pour_le_surplus_obligatoire = vrai
+  assertion paiement_partiel_à_la_provision.droit_du_tiré_d_exiger_la_remise_acquittée = faux
+  assertion paiement_partiel_à_la_provision.droit_du_tiré_d_exiger_la_mention_du_paiement = vrai
+  assertion paiement_partiel_à_la_provision.droit_du_tiré_d_exiger_une_quittance = vrai
+  assertion paiement_partiel_à_la_provision.montant_à_la_décharge_des_tireurs_et_endosseurs = 600 €
+
+  # Cas d'essai synthétique : chèque de 1 000 €, provision 1 500 €, paiement de 1 000 € : intégral,
+  # plafond non fixé par le texte, surplus 0 €.
+  définition paiement_intégral.date_d_application égal à |2005-12-31|
+  définition paiement_intégral.montant_du_chèque égal à 1 000 €
+  définition paiement_intégral.provision_disponible_au_paiement égal à 1 500 €
+  définition paiement_intégral.paiement_effectué égal à vrai
+  définition paiement_intégral.montant_payé_par_le_tiré égal à 1 000 €
+  assertion paiement_intégral.provision_inférieure_au_montant = faux
+  assertion paiement_intégral.montant_maximal_exigible_par_le_porteur = Absent
+  assertion paiement_intégral.paiement_partiel = faux
+  assertion paiement_intégral.paiement_intégral = vrai
+  assertion paiement_intégral.surplus_restant = 0 €
+  assertion paiement_intégral.protestation_pour_le_surplus_obligatoire = faux
+  assertion paiement_intégral.droit_du_tiré_d_exiger_la_remise_acquittée = vrai
+  assertion paiement_intégral.droit_du_tiré_d_exiger_la_mention_du_paiement = faux
+  assertion paiement_intégral.droit_du_tiré_d_exiger_une_quittance = faux
+  assertion paiement_intégral.montant_à_la_décharge_des_tireurs_et_endosseurs = 1 000 €
+
+  # Cas d'essai synthétique : aucun paiement, provision 0 € ; plafond 0 €, surplus 1 000 €, aucune
+  # protestation due au titre de cet article.
+  définition sans_paiement.date_d_application égal à |2005-12-31|
+  définition sans_paiement.montant_du_chèque égal à 1 000 €
+  définition sans_paiement.provision_disponible_au_paiement égal à 0 €
+  définition sans_paiement.paiement_effectué égal à faux
+  définition sans_paiement.montant_payé_par_le_tiré égal à 0 €
+  assertion sans_paiement.provision_inférieure_au_montant = vrai
+  assertion sans_paiement.montant_maximal_exigible_par_le_porteur = Présent contenu 0 €
+  assertion sans_paiement.paiement_partiel = faux
+  assertion sans_paiement.paiement_intégral = faux
+  assertion sans_paiement.surplus_restant = 1 000 €
+  assertion sans_paiement.protestation_pour_le_surplus_obligatoire = faux
+  assertion sans_paiement.droit_du_tiré_d_exiger_la_remise_acquittée = faux
+  assertion sans_paiement.droit_du_tiré_d_exiger_la_mention_du_paiement = faux
+  assertion sans_paiement.droit_du_tiré_d_exiger_une_quittance = faux
+  assertion sans_paiement.montant_à_la_décharge_des_tireurs_et_endosseurs = 0 €
+
+  # Cas d'essai synthétique : provision égale au montant (1 000 €), le seuil n'est pas franchi.
+  définition provision_égale.date_d_application égal à |2005-12-31|
+  définition provision_égale.montant_du_chèque égal à 1 000 €
+  définition provision_égale.provision_disponible_au_paiement égal à 1 000 €
+  définition provision_égale.paiement_effectué égal à vrai
+  définition provision_égale.montant_payé_par_le_tiré égal à 1 000 €
+  assertion provision_égale.provision_inférieure_au_montant = faux
+  assertion provision_égale.montant_maximal_exigible_par_le_porteur = Absent
+
+  # Cas d'essai synthétique : provision juste inférieure (999,99 €), plafond 999,99 €.
+  définition provision_juste_inférieure.date_d_application égal à |2005-12-31|
+  définition provision_juste_inférieure.montant_du_chèque égal à 1 000 €
+  définition provision_juste_inférieure.provision_disponible_au_paiement égal à 999,99 €
+  définition provision_juste_inférieure.paiement_effectué égal à vrai
+  définition provision_juste_inférieure.montant_payé_par_le_tiré égal à 999,99 €
+  assertion provision_juste_inférieure.provision_inférieure_au_montant = vrai
+  assertion provision_juste_inférieure.montant_maximal_exigible_par_le_porteur =
+    Présent contenu 999,99 €
+  assertion provision_juste_inférieure.paiement_partiel = vrai
+  assertion provision_juste_inférieure.surplus_restant = 0,01 €
+
+  # Cas d'essai synthétique : provision juste supérieure (1 000,01 €).
+  définition provision_juste_supérieure.date_d_application égal à |2005-12-31|
+  définition provision_juste_supérieure.montant_du_chèque égal à 1 000 €
+  définition provision_juste_supérieure.provision_disponible_au_paiement égal à 1 000,01 €
+  définition provision_juste_supérieure.paiement_effectué égal à vrai
+  définition provision_juste_supérieure.montant_payé_par_le_tiré égal à 1 000 €
+  assertion provision_juste_supérieure.provision_inférieure_au_montant = faux
+  assertion provision_juste_supérieure.montant_maximal_exigible_par_le_porteur = Absent
+
+  # Cas d'essai synthétique : paiement de 0,01 €, juste au-dessus de zéro, sur un chèque couvert ;
+  # paiement partiel, surplus 999,99 €.
+  définition paiement_juste_inférieur.date_d_application égal à |2005-12-31|
+  définition paiement_juste_inférieur.montant_du_chèque égal à 1 000 €
+  définition paiement_juste_inférieur.provision_disponible_au_paiement égal à 1 500 €
+  définition paiement_juste_inférieur.paiement_effectué égal à vrai
+  définition paiement_juste_inférieur.montant_payé_par_le_tiré égal à 0,01 €
+  assertion paiement_juste_inférieur.paiement_partiel = vrai
+  assertion paiement_juste_inférieur.paiement_intégral = faux
+  assertion paiement_juste_inférieur.surplus_restant = 999,99 €
+  assertion paiement_juste_inférieur.protestation_pour_le_surplus_obligatoire = vrai
+  assertion paiement_juste_inférieur.montant_à_la_décharge_des_tireurs_et_endosseurs = 0,01 €
+```

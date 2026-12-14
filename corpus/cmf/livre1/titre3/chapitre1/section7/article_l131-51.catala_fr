@@ -1,0 +1,97 @@
+#### Article L131-51|LEGIARTI000006645136
+
+Toutes les personnes obligées en vertu d'un chèque sont tenues solidairement envers le porteur. Le porteur a le droit d'agir contre toutes ces personnes, individuellement ou collectivement, sans être astreint à observer l'ordre dans lequel elles se sont obligées. Le même droit appartient à tout signataire d'un chèque qui a remboursé celui-ci. L'action intentée contre un des obligés n'empêche pas d'agir contre les autres, même postérieurs à celui qui a été d'abord poursuivi.
+
+Interface `RecoursContreLesObligésL131_51@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit la qualité de la personne qui veut agir (porteur, signataire ou autre) et l'état du remboursement du chèque. La sortie dit si le droit d'agir contre les obligés, individuellement ou collectivement et sans ordre imposé, lui est ouvert ; il reste à qualifier pour un signataire dont le remboursement est inconnu. La solidarité des obligés et l'indépendance des actions successives (première et dernière phrases) sont décrites ici sans calcul.
+
+```catala
+déclaration énumération QualitéDuDemandeurL131_51:
+  -- Porteur
+  -- Signataire
+  -- AutrePersonne
+
+déclaration énumération RemboursementDuChèqueL131_51:
+  -- ChèqueRemboursé
+  -- ChèqueNonRemboursé
+  -- RemboursementInconnu
+
+déclaration énumération DroitD_AgirL131_51:
+  -- DroitOuvertSansOrdreImposé
+  -- DroitFermé
+  -- DroitÀQualifier
+
+déclaration champ d'application RecoursContreLesObligésL131_51:
+  entrée date_d_application contenu date
+  entrée qualité_du_demandeur contenu QualitéDuDemandeurL131_51
+  entrée remboursement_du_chèque contenu RemboursementDuChèqueL131_51
+  résultat droit_d_agir_contre_les_obligés contenu DroitD_AgirL131_51
+
+champ d'application RecoursContreLesObligésL131_51:
+  # LEGIARTI000006645136, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-51, deuxième phrase : le porteur agit contre toutes les personnes obligées, sans
+  # ordre imposé.
+  définition droit_d_agir_contre_les_obligés sous condition
+    qualité_du_demandeur = Porteur
+  conséquence égal à DroitOuvertSansOrdreImposé
+
+  # Article L131-51, troisième phrase : « Le même droit appartient à tout signataire d'un chèque qui
+  # a remboursé celui-ci » ; remboursement inconnu, à qualifier (fiche d'analyse).
+  définition droit_d_agir_contre_les_obligés sous condition
+    qualité_du_demandeur = Signataire
+  conséquence égal à
+    selon remboursement_du_chèque sous forme
+    -- ChèqueRemboursé : DroitOuvertSansOrdreImposé
+    -- ChèqueNonRemboursé : DroitFermé
+    -- RemboursementInconnu : DroitÀQualifier
+
+  # Article L131-51 : aucune autre qualité ne tient ce droit du texte (fiche d'analyse).
+  définition droit_d_agir_contre_les_obligés sous condition
+    qualité_du_demandeur = AutrePersonne
+  conséquence égal à DroitFermé
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRecoursContreLesObligésL131_51:
+  porteur champ d'application RecoursContreLesObligésL131_51
+  signataire_ayant_remboursé champ d'application RecoursContreLesObligésL131_51
+  signataire_sans_remboursement champ d'application RecoursContreLesObligésL131_51
+  signataire_remboursement_inconnu champ d'application RecoursContreLesObligésL131_51
+  autre_personne champ d'application RecoursContreLesObligésL131_51
+
+champ d'application TestRecoursContreLesObligésL131_51:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le porteur, chèque
+  # non remboursé.
+  définition porteur.date_d_application égal à |2005-12-31|
+  définition porteur.qualité_du_demandeur égal à Porteur
+  définition porteur.remboursement_du_chèque égal à ChèqueNonRemboursé
+  assertion porteur.droit_d_agir_contre_les_obligés = DroitOuvertSansOrdreImposé
+
+  # Cas d'essai synthétique : signataire qui a remboursé le chèque.
+  définition signataire_ayant_remboursé.date_d_application égal à |2005-12-31|
+  définition signataire_ayant_remboursé.qualité_du_demandeur égal à Signataire
+  définition signataire_ayant_remboursé.remboursement_du_chèque égal à ChèqueRemboursé
+  assertion signataire_ayant_remboursé.droit_d_agir_contre_les_obligés = DroitOuvertSansOrdreImposé
+
+  # Cas d'essai synthétique : signataire qui n'a pas remboursé.
+  définition signataire_sans_remboursement.date_d_application égal à |2005-12-31|
+  définition signataire_sans_remboursement.qualité_du_demandeur égal à Signataire
+  définition signataire_sans_remboursement.remboursement_du_chèque égal à ChèqueNonRemboursé
+  assertion signataire_sans_remboursement.droit_d_agir_contre_les_obligés = DroitFermé
+
+  # Cas d'essai synthétique : signataire, remboursement inconnu.
+  définition signataire_remboursement_inconnu.date_d_application égal à |2005-12-31|
+  définition signataire_remboursement_inconnu.qualité_du_demandeur égal à Signataire
+  définition signataire_remboursement_inconnu.remboursement_du_chèque égal à RemboursementInconnu
+  assertion signataire_remboursement_inconnu.droit_d_agir_contre_les_obligés = DroitÀQualifier
+
+  # Cas d'essai synthétique : autre personne, même si le chèque a été remboursé.
+  définition autre_personne.date_d_application égal à |2005-12-31|
+  définition autre_personne.qualité_du_demandeur égal à AutrePersonne
+  définition autre_personne.remboursement_du_chèque égal à ChèqueRemboursé
+  assertion autre_personne.droit_d_agir_contre_les_obligés = DroitFermé
+```

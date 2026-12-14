@@ -1,0 +1,250 @@
+#### Article L131-44|LEGIARTI000006645050
+
+Le tireur ou le porteur d'un chèque peut le barrer avec les effets indiqués dans l'article suivant. Le barrement s'effectue au moyen de deux barres parallèles apposées au recto. Il peut être général ou spécial. Le barrement est général s'il ne porte entre les deux barres aucune désignation ou la mention " banquier " ou un terme équivalent ; il est spécial si le nom d'un banquier est inscrit entre les deux barres. Le barrement général peut être transformé en barrement spécial, mais le barrement spécial ne peut être transformé en barrement général. Le biffage du barrement ou du nom du banquier désigné est réputé non avenu.
+
+Interface `ChèqueBarréL131_44@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant décrit les marques du chèque (deux barres parallèles au recto, désignation entre les barres), la transformation demandée et l'existence d'un biffage, réputé non avenu et donc sans effet sur les sorties. La sortie donne le barrement après application et l'issue de la transformation selon le tableau de la fiche : une désignation autre que celles du texte donne un barrement à qualifier, et les transformations que le texte ne règle pas (autres que général vers spécial et spécial vers général) restent à qualifier. Les effets du barrement relèvent de l'article L131-45.
+
+```catala
+déclaration énumération BarrementL131_44:
+  -- AucunBarrement
+  -- BarrementGénéral
+  -- BarrementSpécial
+  -- BarrementÀQualifier
+
+déclaration énumération DésignationEntreLesBarresL131_44:
+  -- SansDésignation
+  -- MentionBanquierOuTermeÉquivalent
+  -- NomDUnBanquier
+  -- AutreDésignation
+
+déclaration énumération TransformationL131_44:
+  -- AucuneTransformation
+  -- VersLeBarrementGénéral
+  -- VersLeBarrementSpécial
+
+déclaration énumération IssueTransformationL131_44:
+  -- TransformationEffectuée
+  -- TransformationRefusée
+  -- TransformationSansObjet
+  -- TransformationÀQualifier
+
+déclaration champ d'application ChèqueBarréL131_44:
+  entrée date_d_application contenu date
+  entrée deux_barres_parallèles_au_recto contenu booléen
+  entrée désignation_entre_les_barres contenu DésignationEntreLesBarresL131_44
+  entrée transformation_demandée contenu TransformationL131_44
+  entrée biffage_du_barrement_ou_du_nom_du_banquier contenu booléen
+  résultat barrement_après_application contenu BarrementL131_44
+  résultat issue_de_la_transformation contenu IssueTransformationL131_44
+  interne barrement_de_départ contenu BarrementL131_44
+
+champ d'application ChèqueBarréL131_44:
+  # LEGIARTI000006645050, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-44, sixième phrase : le biffage est réputé non avenu ; l'entrée
+  # biffage_du_barrement_ou_du_nom_du_banquier n'entre donc dans aucune règle.
+
+  # Article L131-44, deuxième phrase : sans deux barres parallèles au recto, pas de barrement.
+  définition barrement_de_départ sous condition
+    non deux_barres_parallèles_au_recto
+  conséquence égal à AucunBarrement
+
+  # Article L131-44, quatrième phrase : barrement général, spécial, ou désignation que le texte ne
+  # qualifie pas (fiche d'analyse).
+  définition barrement_de_départ sous condition
+    deux_barres_parallèles_au_recto
+  conséquence égal à
+    selon désignation_entre_les_barres sous forme
+    -- SansDésignation : BarrementGénéral
+    -- MentionBanquierOuTermeÉquivalent : BarrementGénéral
+    -- NomDUnBanquier : BarrementSpécial
+    -- AutreDésignation : BarrementÀQualifier
+
+  # ---------- Issue de la transformation ----------
+
+  # Fiche d'analyse : aucune demande, issue sans objet.
+  définition issue_de_la_transformation sous condition
+    transformation_demandée = AucuneTransformation
+  conséquence égal à TransformationSansObjet
+
+  # Article L131-44, cinquième phrase : « Le barrement général peut être transformé en barrement
+  # spécial ».
+  définition issue_de_la_transformation sous condition
+    transformation_demandée = VersLeBarrementSpécial et barrement_de_départ = BarrementGénéral
+  conséquence égal à TransformationEffectuée
+
+  # Article L131-44, cinquième phrase : « le barrement spécial ne peut être transformé en barrement
+  # général ».
+  définition issue_de_la_transformation sous condition
+    transformation_demandée = VersLeBarrementGénéral et barrement_de_départ = BarrementSpécial
+  conséquence égal à TransformationRefusée
+
+  # Article L131-44, cinquième phrase : les autres couples ne sont pas réglés par le texte (fiche).
+  définition issue_de_la_transformation sous condition
+    transformation_demandée = VersLeBarrementSpécial et barrement_de_départ != BarrementGénéral
+  conséquence égal à TransformationÀQualifier
+  définition issue_de_la_transformation sous condition
+    transformation_demandée = VersLeBarrementGénéral et barrement_de_départ != BarrementSpécial
+  conséquence égal à TransformationÀQualifier
+
+  # ---------- Barrement après application ----------
+
+  # Fiche d'analyse : sans demande, le barrement de départ reste.
+  définition barrement_après_application sous condition
+    transformation_demandée = AucuneTransformation
+  conséquence égal à barrement_de_départ
+
+  # Article L131-44, cinquième phrase : le général transformé devient spécial.
+  définition barrement_après_application sous condition
+    transformation_demandée = VersLeBarrementSpécial et barrement_de_départ = BarrementGénéral
+  conséquence égal à BarrementSpécial
+
+  # Article L131-44, cinquième phrase : le spécial ne devient pas général ; il reste spécial, et une
+  # demande vers le spécial le laisse spécial quelle que soit son issue.
+  définition barrement_après_application sous condition
+    transformation_demandée != AucuneTransformation et barrement_de_départ = BarrementSpécial
+  conséquence égal à BarrementSpécial
+
+  # Fiche d'analyse : une demande vers le général sur un barrement général le laisse général quelle
+  # que soit son issue.
+  définition barrement_après_application sous condition
+    transformation_demandée = VersLeBarrementGénéral et barrement_de_départ = BarrementGénéral
+  conséquence égal à BarrementGénéral
+
+  # Fiche d'analyse : demande sur un chèque sans barrement ou au barrement à qualifier ; les issues
+  # possibles divergent.
+  définition barrement_après_application sous condition
+    transformation_demandée != AucuneTransformation
+    et (barrement_de_départ = AucunBarrement ou barrement_de_départ = BarrementÀQualifier)
+  conséquence égal à BarrementÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChèqueBarréL131_44:
+  général_sans_désignation champ d'application ChèqueBarréL131_44
+  général_mention_banquier champ d'application ChèqueBarréL131_44
+  spécial champ d'application ChèqueBarréL131_44
+  autre_désignation champ d'application ChèqueBarréL131_44
+  sans_barres champ d'application ChèqueBarréL131_44
+  général_vers_spécial champ d'application ChèqueBarréL131_44
+  spécial_vers_général champ d'application ChèqueBarréL131_44
+  général_vers_général champ d'application ChèqueBarréL131_44
+  spécial_vers_spécial champ d'application ChèqueBarréL131_44
+  sans_barres_vers_spécial champ d'application ChèqueBarréL131_44
+  autre_désignation_vers_général champ d'application ChèqueBarréL131_44
+  biffage_non_avenu champ d'application ChèqueBarréL131_44
+
+champ d'application TestChèqueBarréL131_44:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux barres sans
+  # désignation, aucune demande : général.
+  définition général_sans_désignation.date_d_application égal à |2005-12-31|
+  définition général_sans_désignation.deux_barres_parallèles_au_recto égal à vrai
+  définition général_sans_désignation.désignation_entre_les_barres égal à SansDésignation
+  définition général_sans_désignation.transformation_demandée égal à AucuneTransformation
+  définition général_sans_désignation.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion général_sans_désignation.barrement_après_application = BarrementGénéral
+  assertion général_sans_désignation.issue_de_la_transformation = TransformationSansObjet
+
+  # Cas d'essai synthétique : mention « banquier » entre les barres : général.
+  définition général_mention_banquier.date_d_application égal à |2005-12-31|
+  définition général_mention_banquier.deux_barres_parallèles_au_recto égal à vrai
+  définition général_mention_banquier.désignation_entre_les_barres égal à
+    MentionBanquierOuTermeÉquivalent
+  définition général_mention_banquier.transformation_demandée égal à AucuneTransformation
+  définition général_mention_banquier.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion général_mention_banquier.barrement_après_application = BarrementGénéral
+
+  # Cas d'essai synthétique : nom d'un banquier entre les barres : spécial.
+  définition spécial.date_d_application égal à |2005-12-31|
+  définition spécial.deux_barres_parallèles_au_recto égal à vrai
+  définition spécial.désignation_entre_les_barres égal à NomDUnBanquier
+  définition spécial.transformation_demandée égal à AucuneTransformation
+  définition spécial.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion spécial.barrement_après_application = BarrementSpécial
+  assertion spécial.issue_de_la_transformation = TransformationSansObjet
+
+  # Cas d'essai synthétique : autre désignation entre les barres : à qualifier.
+  définition autre_désignation.date_d_application égal à |2005-12-31|
+  définition autre_désignation.deux_barres_parallèles_au_recto égal à vrai
+  définition autre_désignation.désignation_entre_les_barres égal à AutreDésignation
+  définition autre_désignation.transformation_demandée égal à AucuneTransformation
+  définition autre_désignation.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion autre_désignation.barrement_après_application = BarrementÀQualifier
+  assertion autre_désignation.issue_de_la_transformation = TransformationSansObjet
+
+  # Cas d'essai synthétique : pas de deux barres au recto : aucun barrement.
+  définition sans_barres.date_d_application égal à |2005-12-31|
+  définition sans_barres.deux_barres_parallèles_au_recto égal à faux
+  définition sans_barres.désignation_entre_les_barres égal à NomDUnBanquier
+  définition sans_barres.transformation_demandée égal à AucuneTransformation
+  définition sans_barres.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion sans_barres.barrement_après_application = AucunBarrement
+  assertion sans_barres.issue_de_la_transformation = TransformationSansObjet
+
+  # Cas d'essai synthétique : général transformé en spécial : effectuée.
+  définition général_vers_spécial.date_d_application égal à |2005-12-31|
+  définition général_vers_spécial.deux_barres_parallèles_au_recto égal à vrai
+  définition général_vers_spécial.désignation_entre_les_barres égal à SansDésignation
+  définition général_vers_spécial.transformation_demandée égal à VersLeBarrementSpécial
+  définition général_vers_spécial.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion général_vers_spécial.barrement_après_application = BarrementSpécial
+  assertion général_vers_spécial.issue_de_la_transformation = TransformationEffectuée
+
+  # Cas d'essai synthétique : spécial vers général : refusée, reste spécial.
+  définition spécial_vers_général.date_d_application égal à |2005-12-31|
+  définition spécial_vers_général.deux_barres_parallèles_au_recto égal à vrai
+  définition spécial_vers_général.désignation_entre_les_barres égal à NomDUnBanquier
+  définition spécial_vers_général.transformation_demandée égal à VersLeBarrementGénéral
+  définition spécial_vers_général.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion spécial_vers_général.barrement_après_application = BarrementSpécial
+  assertion spécial_vers_général.issue_de_la_transformation = TransformationRefusée
+
+  # Cas d'essai synthétique : général vers général : à qualifier, reste général.
+  définition général_vers_général.date_d_application égal à |2005-12-31|
+  définition général_vers_général.deux_barres_parallèles_au_recto égal à vrai
+  définition général_vers_général.désignation_entre_les_barres égal à MentionBanquierOuTermeÉquivalent
+  définition général_vers_général.transformation_demandée égal à VersLeBarrementGénéral
+  définition général_vers_général.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion général_vers_général.barrement_après_application = BarrementGénéral
+  assertion général_vers_général.issue_de_la_transformation = TransformationÀQualifier
+
+  # Cas d'essai synthétique : spécial vers spécial : à qualifier, reste spécial.
+  définition spécial_vers_spécial.date_d_application égal à |2005-12-31|
+  définition spécial_vers_spécial.deux_barres_parallèles_au_recto égal à vrai
+  définition spécial_vers_spécial.désignation_entre_les_barres égal à NomDUnBanquier
+  définition spécial_vers_spécial.transformation_demandée égal à VersLeBarrementSpécial
+  définition spécial_vers_spécial.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion spécial_vers_spécial.barrement_après_application = BarrementSpécial
+  assertion spécial_vers_spécial.issue_de_la_transformation = TransformationÀQualifier
+
+  # Cas d'essai synthétique : demande vers le spécial sur un chèque sans barrement : à qualifier.
+  définition sans_barres_vers_spécial.date_d_application égal à |2005-12-31|
+  définition sans_barres_vers_spécial.deux_barres_parallèles_au_recto égal à faux
+  définition sans_barres_vers_spécial.désignation_entre_les_barres égal à SansDésignation
+  définition sans_barres_vers_spécial.transformation_demandée égal à VersLeBarrementSpécial
+  définition sans_barres_vers_spécial.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion sans_barres_vers_spécial.barrement_après_application = BarrementÀQualifier
+  assertion sans_barres_vers_spécial.issue_de_la_transformation = TransformationÀQualifier
+
+  # Cas d'essai synthétique : demande vers le général sur un barrement à qualifier.
+  définition autre_désignation_vers_général.date_d_application égal à |2005-12-31|
+  définition autre_désignation_vers_général.deux_barres_parallèles_au_recto égal à vrai
+  définition autre_désignation_vers_général.désignation_entre_les_barres égal à AutreDésignation
+  définition autre_désignation_vers_général.transformation_demandée égal à VersLeBarrementGénéral
+  définition autre_désignation_vers_général.biffage_du_barrement_ou_du_nom_du_banquier égal à faux
+  assertion autre_désignation_vers_général.barrement_après_application = BarrementÀQualifier
+  assertion autre_désignation_vers_général.issue_de_la_transformation = TransformationÀQualifier
+
+  # Cas d'essai synthétique : biffage du nom du banquier, réputé non avenu : reste spécial.
+  définition biffage_non_avenu.date_d_application égal à |2005-12-31|
+  définition biffage_non_avenu.deux_barres_parallèles_au_recto égal à vrai
+  définition biffage_non_avenu.désignation_entre_les_barres égal à NomDUnBanquier
+  définition biffage_non_avenu.transformation_demandée égal à AucuneTransformation
+  définition biffage_non_avenu.biffage_du_barrement_ou_du_nom_du_banquier égal à vrai
+  assertion biffage_non_avenu.barrement_après_application = BarrementSpécial
+  assertion biffage_non_avenu.issue_de_la_transformation = TransformationSansObjet
+```

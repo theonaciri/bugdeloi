@@ -1,0 +1,273 @@
+#### Article L131-50|LEGIARTI000006645127
+
+Le tireur, un endosseur ou un avaliseur peut, par la clause " retour sans frais ", " sans protêt ", ou toute autre clause équivalente, inscrite sur le titre et signée, dispenser le porteur, pour exercer ses recours, de faire établir un protêt. Cette clause ne dispense le porteur ni de la présentation du chèque dans le délai prescrit ni des avis à donner. La preuve de l'inobservation du délai incombe à celui qui s'en prévaut contre le porteur. Si la clause est inscrite par le tireur, elle produit ses effets à l'égard de tous les signataires ; si elle est inscrite par un endosseur ou un avaliseur, elle produit ses effets seulement à l'égard de celui-ci. Si, malgré la clause inscrite par le tireur, le porteur fait établir le protêt, les frais en restent à sa charge. Quand la clause émane d'un endosseur ou d'un avaliseur, les frais du protêt, s'il en est dressé un, peuvent être recouvrés contre tous les signataires.
+
+Interface `ClauseRetourSansFraisL131_50@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit l'auteur de la clause, son libellé, l'appréciation d'équivalence d'un autre libellé quand elle est établie, le fait qu'elle est inscrite sur le titre et signée, et l'établissement d'un protêt. La sortie donne la portée de la dispense de protêt, le maintien des obligations de présentation et d'avis (toujours requises), et la charge des frais du protêt ; pour un autre libellé sans appréciation (candidat AMBIGUITE de la fiche) ou un libellé inconnu, la dispense et les frais restent à qualifier. La règle de preuve de l'inobservation du délai n'est pas calculée.
+
+```catala
+déclaration énumération AuteurDeLaClauseL131_50:
+  -- AucuneClause
+  -- ClauseDuTireur
+  -- ClauseDUnEndosseur
+  -- ClauseDUnAvaliseur
+
+déclaration énumération LibelléDeLaClauseL131_50:
+  -- ClauseVisée
+  -- ClauseÉquivalente
+  -- AutreLibellé
+  -- LibelléInconnu
+
+déclaration énumération PortéeDeLaDispenseL131_50:
+  -- AucuneDispense
+  -- DispensePourTousLesSignataires
+  -- DispensePourLAuteurSeul
+  -- DispenseÀQualifier
+
+déclaration énumération ChargeDesFraisDeProtêtL131_50:
+  -- AucunFraisDeProtêt
+  -- FraisÀLaChargeDuPorteur
+  -- FraisRecouvrablesContreTousLesSignataires
+  -- FraisSelonLeDroitCommun
+  -- FraisÀQualifier
+
+déclaration champ d'application ClauseRetourSansFraisL131_50:
+  entrée date_d_application contenu date
+  entrée clause_inscrite_sur_le_titre_et_signée contenu booléen
+  entrée auteur_de_la_clause contenu AuteurDeLaClauseL131_50
+  entrée libellé_de_la_clause contenu LibelléDeLaClauseL131_50
+  entrée appréciation_équivalence_de_la_clause contenu optionnel de booléen
+  entrée protêt_établi contenu booléen
+  résultat portée_de_la_dispense contenu PortéeDeLaDispenseL131_50
+  résultat présentation_requise_malgré_la_clause contenu booléen
+  résultat avis_requis_malgré_la_clause contenu booléen
+  résultat charge_des_frais_de_protêt contenu ChargeDesFraisDeProtêtL131_50
+  interne équivalence_de_la_clause contenu optionnel de booléen
+  interne clause_en_forme contenu booléen
+  interne clause_retenue contenu booléen
+  interne clause_à_qualifier contenu booléen
+  interne clause_du_tireur contenu booléen
+
+champ d'application ClauseRetourSansFraisL131_50:
+  # LEGIARTI000006645127, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-50, première phrase : clause « retour sans frais », « sans protêt », ou toute autre
+  # clause équivalente ; l'équivalence d'un autre libellé est une appréciation, un libellé inconnu
+  # reste à qualifier (fiche d'analyse).
+  définition équivalence_de_la_clause égal à
+    selon libellé_de_la_clause sous forme
+    -- ClauseVisée : Présent contenu vrai
+    -- ClauseÉquivalente : Présent contenu vrai
+    -- AutreLibellé : appréciation_équivalence_de_la_clause
+    -- LibelléInconnu : Absent
+
+  # Article L131-50, première phrase : clause du tireur, d'un endosseur ou d'un avaliseur, « inscrite
+  # sur le titre et signée ».
+  définition clause_en_forme égal à
+    clause_inscrite_sur_le_titre_et_signée et auteur_de_la_clause != AucuneClause
+
+  # Article L131-50, première phrase : clause en forme et d'un libellé visé ou équivalent.
+  définition clause_retenue égal à
+    clause_en_forme et équivalence_de_la_clause = Présent contenu vrai
+
+  # Candidat AMBIGUITE de la fiche : clause en forme dont l'équivalence n'est pas qualifiée.
+  définition clause_à_qualifier égal à
+    clause_en_forme et équivalence_de_la_clause = Absent
+
+  # Article L131-50, quatrième phrase : clause inscrite par le tireur.
+  définition clause_du_tireur égal à auteur_de_la_clause = ClauseDuTireur
+
+  # ---------- Portée de la dispense ----------
+
+  # Article L131-50, première phrase : sans clause en forme ou d'un libellé écarté, aucune dispense.
+  définition portée_de_la_dispense sous condition
+    non clause_retenue et non clause_à_qualifier
+  conséquence égal à AucuneDispense
+
+  # Article L131-50, quatrième phrase : clause du tireur, effets à l'égard de tous les signataires.
+  définition portée_de_la_dispense sous condition
+    clause_retenue et clause_du_tireur
+  conséquence égal à DispensePourTousLesSignataires
+
+  # Article L131-50, quatrième phrase : clause d'un endosseur ou d'un avaliseur, effets à l'égard de
+  # celui-ci seulement.
+  définition portée_de_la_dispense sous condition
+    clause_retenue et non clause_du_tireur
+  conséquence égal à DispensePourLAuteurSeul
+
+  # TODO juridique : candidat AMBIGUITE de la fiche ; équivalence non qualifiée, dispense à qualifier.
+  définition portée_de_la_dispense sous condition
+    clause_à_qualifier
+  conséquence égal à DispenseÀQualifier
+
+  # ---------- Présentation et avis ----------
+
+  # Article L131-50, deuxième phrase : la clause ne dispense ni de la présentation dans le délai
+  # prescrit ni des avis à donner.
+  définition présentation_requise_malgré_la_clause égal à vrai
+  définition avis_requis_malgré_la_clause égal à vrai
+
+  # ---------- Frais du protêt ----------
+
+  # Fiche d'analyse : sans protêt établi, aucun frais de protêt.
+  définition charge_des_frais_de_protêt sous condition
+    non protêt_établi
+  conséquence égal à AucunFraisDeProtêt
+
+  # Fiche d'analyse : protêt sans clause retenue, les frais suivent le droit commun (article L131-52).
+  définition charge_des_frais_de_protêt sous condition
+    protêt_établi et non clause_retenue et non clause_à_qualifier
+  conséquence égal à FraisSelonLeDroitCommun
+
+  # Article L131-50, cinquième phrase : protêt malgré la clause du tireur, frais à la charge du porteur.
+  définition charge_des_frais_de_protêt sous condition
+    protêt_établi et clause_retenue et clause_du_tireur
+  conséquence égal à FraisÀLaChargeDuPorteur
+
+  # Article L131-50, sixième phrase : clause d'un endosseur ou d'un avaliseur, frais recouvrables contre
+  # tous les signataires.
+  définition charge_des_frais_de_protêt sous condition
+    protêt_établi et clause_retenue et non clause_du_tireur
+  conséquence égal à FraisRecouvrablesContreTousLesSignataires
+
+  # TODO juridique : candidat AMBIGUITE de la fiche ; équivalence non qualifiée, frais à qualifier.
+  définition charge_des_frais_de_protêt sous condition
+    protêt_établi et clause_à_qualifier
+  conséquence égal à FraisÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestClauseRetourSansFraisL131_50:
+  clause_du_tireur champ d'application ClauseRetourSansFraisL131_50
+  protêt_malgré_la_clause_du_tireur champ d'application ClauseRetourSansFraisL131_50
+  clause_d_un_endosseur champ d'application ClauseRetourSansFraisL131_50
+  clause_d_un_avaliseur champ d'application ClauseRetourSansFraisL131_50
+  clause_non_signée champ d'application ClauseRetourSansFraisL131_50
+  sans_clause champ d'application ClauseRetourSansFraisL131_50
+  autre_libellé_à_qualifier champ d'application ClauseRetourSansFraisL131_50
+  autre_libellé_équivalent champ d'application ClauseRetourSansFraisL131_50
+  autre_libellé_non_équivalent champ d'application ClauseRetourSansFraisL131_50
+  libellé_inconnu champ d'application ClauseRetourSansFraisL131_50
+  libellé_inconnu_sans_auteur champ d'application ClauseRetourSansFraisL131_50
+
+champ d'application TestClauseRetourSansFraisL131_50:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; clause « retour sans
+  # frais » du tireur, inscrite et signée, sans protêt.
+  définition clause_du_tireur.date_d_application égal à |2005-12-31|
+  définition clause_du_tireur.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition clause_du_tireur.auteur_de_la_clause égal à ClauseDuTireur
+  définition clause_du_tireur.libellé_de_la_clause égal à ClauseVisée
+  définition clause_du_tireur.appréciation_équivalence_de_la_clause égal à Absent
+  définition clause_du_tireur.protêt_établi égal à faux
+  assertion clause_du_tireur.portée_de_la_dispense = DispensePourTousLesSignataires
+  assertion clause_du_tireur.présentation_requise_malgré_la_clause = vrai
+  assertion clause_du_tireur.avis_requis_malgré_la_clause = vrai
+  assertion clause_du_tireur.charge_des_frais_de_protêt = AucunFraisDeProtêt
+
+  # Cas d'essai synthétique : clause du tireur et protêt établi : frais à la charge du porteur.
+  définition protêt_malgré_la_clause_du_tireur.date_d_application égal à |2005-12-31|
+  définition protêt_malgré_la_clause_du_tireur.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition protêt_malgré_la_clause_du_tireur.auteur_de_la_clause égal à ClauseDuTireur
+  définition protêt_malgré_la_clause_du_tireur.libellé_de_la_clause égal à ClauseVisée
+  définition protêt_malgré_la_clause_du_tireur.appréciation_équivalence_de_la_clause égal à Absent
+  définition protêt_malgré_la_clause_du_tireur.protêt_établi égal à vrai
+  assertion protêt_malgré_la_clause_du_tireur.portée_de_la_dispense = DispensePourTousLesSignataires
+  assertion protêt_malgré_la_clause_du_tireur.charge_des_frais_de_protêt = FraisÀLaChargeDuPorteur
+
+  # Cas d'essai synthétique : clause équivalente d'un endosseur, protêt établi.
+  définition clause_d_un_endosseur.date_d_application égal à |2005-12-31|
+  définition clause_d_un_endosseur.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition clause_d_un_endosseur.auteur_de_la_clause égal à ClauseDUnEndosseur
+  définition clause_d_un_endosseur.libellé_de_la_clause égal à ClauseÉquivalente
+  définition clause_d_un_endosseur.appréciation_équivalence_de_la_clause égal à Absent
+  définition clause_d_un_endosseur.protêt_établi égal à vrai
+  assertion clause_d_un_endosseur.portée_de_la_dispense = DispensePourLAuteurSeul
+  assertion clause_d_un_endosseur.présentation_requise_malgré_la_clause = vrai
+  assertion clause_d_un_endosseur.avis_requis_malgré_la_clause = vrai
+  assertion clause_d_un_endosseur.charge_des_frais_de_protêt = FraisRecouvrablesContreTousLesSignataires
+
+  # Cas d'essai synthétique : clause « sans protêt » d'un avaliseur, sans protêt.
+  définition clause_d_un_avaliseur.date_d_application égal à |2005-12-31|
+  définition clause_d_un_avaliseur.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition clause_d_un_avaliseur.auteur_de_la_clause égal à ClauseDUnAvaliseur
+  définition clause_d_un_avaliseur.libellé_de_la_clause égal à ClauseVisée
+  définition clause_d_un_avaliseur.appréciation_équivalence_de_la_clause égal à Absent
+  définition clause_d_un_avaliseur.protêt_établi égal à faux
+  assertion clause_d_un_avaliseur.portée_de_la_dispense = DispensePourLAuteurSeul
+  assertion clause_d_un_avaliseur.charge_des_frais_de_protêt = AucunFraisDeProtêt
+
+  # Cas d'essai synthétique : clause du tireur non inscrite et signée, protêt établi.
+  définition clause_non_signée.date_d_application égal à |2005-12-31|
+  définition clause_non_signée.clause_inscrite_sur_le_titre_et_signée égal à faux
+  définition clause_non_signée.auteur_de_la_clause égal à ClauseDuTireur
+  définition clause_non_signée.libellé_de_la_clause égal à ClauseVisée
+  définition clause_non_signée.appréciation_équivalence_de_la_clause égal à Absent
+  définition clause_non_signée.protêt_établi égal à vrai
+  assertion clause_non_signée.portée_de_la_dispense = AucuneDispense
+  assertion clause_non_signée.charge_des_frais_de_protêt = FraisSelonLeDroitCommun
+
+  # Cas d'essai synthétique : aucune clause, protêt établi.
+  définition sans_clause.date_d_application égal à |2005-12-31|
+  définition sans_clause.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition sans_clause.auteur_de_la_clause égal à AucuneClause
+  définition sans_clause.libellé_de_la_clause égal à ClauseVisée
+  définition sans_clause.appréciation_équivalence_de_la_clause égal à Absent
+  définition sans_clause.protêt_établi égal à vrai
+  assertion sans_clause.portée_de_la_dispense = AucuneDispense
+  assertion sans_clause.présentation_requise_malgré_la_clause = vrai
+  assertion sans_clause.charge_des_frais_de_protêt = FraisSelonLeDroitCommun
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : clause du tireur « retour sans frais de
+  # protêt », sans appréciation, protêt établi : à qualifier.
+  définition autre_libellé_à_qualifier.date_d_application égal à |2005-12-31|
+  définition autre_libellé_à_qualifier.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition autre_libellé_à_qualifier.auteur_de_la_clause égal à ClauseDuTireur
+  définition autre_libellé_à_qualifier.libellé_de_la_clause égal à AutreLibellé
+  définition autre_libellé_à_qualifier.appréciation_équivalence_de_la_clause égal à Absent
+  définition autre_libellé_à_qualifier.protêt_établi égal à vrai
+  assertion autre_libellé_à_qualifier.portée_de_la_dispense = DispenseÀQualifier
+  assertion autre_libellé_à_qualifier.charge_des_frais_de_protêt = FraisÀQualifier
+
+  # Même cas, lecture large : équivalence retenue.
+  définition autre_libellé_équivalent.date_d_application égal à |2005-12-31|
+  définition autre_libellé_équivalent.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition autre_libellé_équivalent.auteur_de_la_clause égal à ClauseDuTireur
+  définition autre_libellé_équivalent.libellé_de_la_clause égal à AutreLibellé
+  définition autre_libellé_équivalent.appréciation_équivalence_de_la_clause égal à Présent contenu vrai
+  définition autre_libellé_équivalent.protêt_établi égal à vrai
+  assertion autre_libellé_équivalent.portée_de_la_dispense = DispensePourTousLesSignataires
+  assertion autre_libellé_équivalent.charge_des_frais_de_protêt = FraisÀLaChargeDuPorteur
+
+  # Même cas, lecture stricte : équivalence écartée.
+  définition autre_libellé_non_équivalent.date_d_application égal à |2005-12-31|
+  définition autre_libellé_non_équivalent.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition autre_libellé_non_équivalent.auteur_de_la_clause égal à ClauseDuTireur
+  définition autre_libellé_non_équivalent.libellé_de_la_clause égal à AutreLibellé
+  définition autre_libellé_non_équivalent.appréciation_équivalence_de_la_clause égal à Présent contenu faux
+  définition autre_libellé_non_équivalent.protêt_établi égal à vrai
+  assertion autre_libellé_non_équivalent.portée_de_la_dispense = AucuneDispense
+  assertion autre_libellé_non_équivalent.charge_des_frais_de_protêt = FraisSelonLeDroitCommun
+
+  # Cas d'essai synthétique : libellé inconnu, même avec une appréciation : à qualifier.
+  définition libellé_inconnu.date_d_application égal à |2005-12-31|
+  définition libellé_inconnu.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition libellé_inconnu.auteur_de_la_clause égal à ClauseDuTireur
+  définition libellé_inconnu.libellé_de_la_clause égal à LibelléInconnu
+  définition libellé_inconnu.appréciation_équivalence_de_la_clause égal à Présent contenu vrai
+  définition libellé_inconnu.protêt_établi égal à vrai
+  assertion libellé_inconnu.portée_de_la_dispense = DispenseÀQualifier
+  assertion libellé_inconnu.charge_des_frais_de_protêt = FraisÀQualifier
+
+  # Cas d'essai synthétique : libellé inconnu sans auteur : aucune dispense.
+  définition libellé_inconnu_sans_auteur.date_d_application égal à |2005-12-31|
+  définition libellé_inconnu_sans_auteur.clause_inscrite_sur_le_titre_et_signée égal à vrai
+  définition libellé_inconnu_sans_auteur.auteur_de_la_clause égal à AucuneClause
+  définition libellé_inconnu_sans_auteur.libellé_de_la_clause égal à LibelléInconnu
+  définition libellé_inconnu_sans_auteur.appréciation_équivalence_de_la_clause égal à Absent
+  définition libellé_inconnu_sans_auteur.protêt_établi égal à faux
+  assertion libellé_inconnu_sans_auteur.portée_de_la_dispense = AucuneDispense
+  assertion libellé_inconnu_sans_auteur.charge_des_frais_de_protêt = AucunFraisDeProtêt
+```

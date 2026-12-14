@@ -1,0 +1,71 @@
+#### Article L131-67|LEGIARTI000006645309
+
+La remise d'un chèque en paiement, acceptée par un créancier, n'entraîne pas novation. En conséquence, la créance originaire, avec toutes les garanties qui y sont attachées, subsiste jusqu'au paiement du chèque.
+
+Interface `EffetRemiseChèqueEnPaiement@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant indique si la remise du chèque en paiement a été acceptée par le créancier et si le chèque a été payé. La sortie vaut `RemiseNonAcceptée` hors du champ de l'article ; sinon elle dit l'absence de novation, avec la créance originaire et ses garanties qui subsistent tant que le chèque n'est pas payé, et qui ne subsistent plus après son paiement. La nature des garanties est hors périmètre ; le texte ne laisse pas d'ambiguïté.
+
+```catala
+déclaration énumération EffetRemiseChèqueEnPaiementSituation:
+  -- RemiseNonAcceptée
+  -- SansNovationCréanceEtGarantiesSubsistantes
+  -- SansNovationCréanceÉteinteParLePaiement
+
+déclaration champ d'application EffetRemiseChèqueEnPaiement:
+  entrée date_d_application contenu date
+  entrée remise_du_chèque_acceptée_par_le_créancier contenu booléen
+  entrée chèque_payé contenu booléen
+  résultat situation_de_la_créance_originaire contenu EffetRemiseChèqueEnPaiementSituation
+
+champ d'application EffetRemiseChèqueEnPaiement:
+  # LEGIARTI000006645309, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-67, première phrase : l'article vise la remise « acceptée par un créancier » ; hors
+  # de ce cas, il ne s'applique pas.
+  définition situation_de_la_créance_originaire sous condition
+    non remise_du_chèque_acceptée_par_le_créancier
+  conséquence égal à RemiseNonAcceptée
+
+  # Article L131-67, première et seconde phrases : pas de novation ; la créance originaire et ses
+  # garanties subsistent jusqu'au paiement du chèque.
+  définition situation_de_la_créance_originaire sous condition
+    remise_du_chèque_acceptée_par_le_créancier et non chèque_payé
+  conséquence égal à SansNovationCréanceEtGarantiesSubsistantes
+
+  # Article L131-67, seconde phrase : la subsistance cesse au paiement du chèque.
+  définition situation_de_la_créance_originaire sous condition
+    remise_du_chèque_acceptée_par_le_créancier et chèque_payé
+  conséquence égal à SansNovationCréanceÉteinteParLePaiement
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEffetRemiseChèqueEnPaiement:
+  chèque_non_payé champ d'application EffetRemiseChèqueEnPaiement
+  chèque_payé champ d'application EffetRemiseChèqueEnPaiement
+  remise_non_acceptée champ d'application EffetRemiseChèqueEnPaiement
+
+champ d'application TestEffetRemiseChèqueEnPaiement:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise acceptée, chèque
+  # non payé : la créance et ses garanties subsistent.
+  définition chèque_non_payé.date_d_application égal à |2005-12-31|
+  définition chèque_non_payé.remise_du_chèque_acceptée_par_le_créancier égal à vrai
+  définition chèque_non_payé.chèque_payé égal à faux
+  assertion chèque_non_payé.situation_de_la_créance_originaire =
+    SansNovationCréanceEtGarantiesSubsistantes
+
+  # Cas d'essai synthétique : remise acceptée, chèque payé.
+  définition chèque_payé.date_d_application égal à |2005-12-31|
+  définition chèque_payé.remise_du_chèque_acceptée_par_le_créancier égal à vrai
+  définition chèque_payé.chèque_payé égal à vrai
+  assertion chèque_payé.situation_de_la_créance_originaire =
+    SansNovationCréanceÉteinteParLePaiement
+
+  # Cas d'essai synthétique : remise non acceptée, l'article ne s'applique pas.
+  définition remise_non_acceptée.date_d_application égal à |2005-12-31|
+  définition remise_non_acceptée.remise_du_chèque_acceptée_par_le_créancier égal à faux
+  définition remise_non_acceptée.chèque_payé égal à faux
+  assertion remise_non_acceptée.situation_de_la_créance_originaire = RemiseNonAcceptée
+```

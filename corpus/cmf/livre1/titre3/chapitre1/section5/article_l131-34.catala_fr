@@ -1,0 +1,90 @@
+#### Article L131-34|LEGIARTI000006644906
+
+La présentation à une chambre de compensation équivaut à la présentation au paiement.
+
+Interface `PrésentationChambreDeCompensationL131_34@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant dit si le chèque a été présenté au paiement et s'il a été présenté à une chambre de compensation, deux faits distincts. La sortie donne la voie retenue et dit si la présentation au paiement est réputée faite, ce qui est le cas dès qu'une des deux voies est remplie ; les deux voies ensemble ne font pas deux présentations. Le texte ne laisse pas d'ambiguïté.
+
+```catala
+déclaration énumération PrésentationChambreDeCompensationL131_34VoieRetenue:
+  -- PrésentationAuPaiementSeule
+  -- PrésentationParChambreDeCompensationSeule
+  -- PrésentationParLesDeuxVoies
+  -- AucunePrésentationRetenue
+
+déclaration champ d'application PrésentationChambreDeCompensationL131_34:
+  entrée date_d_application contenu date
+  entrée présenté_au_paiement contenu booléen
+  entrée présenté_à_une_chambre_de_compensation contenu booléen
+  résultat voie_de_présentation_retenue contenu PrésentationChambreDeCompensationL131_34VoieRetenue
+  résultat présentation_au_paiement_réputée_effectuée contenu booléen
+
+champ d'application PrésentationChambreDeCompensationL131_34:
+  # LEGIARTI000006644906, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Présentation directe au paiement, sans chambre de compensation.
+  définition voie_de_présentation_retenue sous condition
+    présenté_au_paiement et non présenté_à_une_chambre_de_compensation
+  conséquence égal à PrésentationAuPaiementSeule
+
+  # Article L131-34 : la présentation à une chambre de compensation, seule.
+  définition voie_de_présentation_retenue sous condition
+    non présenté_au_paiement et présenté_à_une_chambre_de_compensation
+  conséquence égal à PrésentationParChambreDeCompensationSeule
+
+  # Les deux voies remplies : une seule présentation, par les deux voies.
+  définition voie_de_présentation_retenue sous condition
+    présenté_au_paiement et présenté_à_une_chambre_de_compensation
+  conséquence égal à PrésentationParLesDeuxVoies
+
+  # Aucune des deux voies : rien n'est présenté.
+  définition voie_de_présentation_retenue sous condition
+    non présenté_au_paiement et non présenté_à_une_chambre_de_compensation
+  conséquence égal à AucunePrésentationRetenue
+
+  # Article L131-34 : la présentation à une chambre de compensation « équivaut à la présentation au
+  # paiement ».
+  définition présentation_au_paiement_réputée_effectuée égal à
+    présenté_au_paiement ou présenté_à_une_chambre_de_compensation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPrésentationChambreDeCompensationL131_34:
+  chambre_seule champ d'application PrésentationChambreDeCompensationL131_34
+  paiement_seul champ d'application PrésentationChambreDeCompensationL131_34
+  deux_voies champ d'application PrésentationChambreDeCompensationL131_34
+  aucune_présentation champ d'application PrésentationChambreDeCompensationL131_34
+
+champ d'application TestPrésentationChambreDeCompensationL131_34:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation à une
+  # chambre de compensation seule, la présentation au paiement est réputée faite.
+  définition chambre_seule.date_d_application égal à |2005-12-31|
+  définition chambre_seule.présenté_au_paiement égal à faux
+  définition chambre_seule.présenté_à_une_chambre_de_compensation égal à vrai
+  assertion chambre_seule.voie_de_présentation_retenue = PrésentationParChambreDeCompensationSeule
+  assertion chambre_seule.présentation_au_paiement_réputée_effectuée = vrai
+
+  # Cas d'essai synthétique : présentation au paiement seule.
+  définition paiement_seul.date_d_application égal à |2005-12-31|
+  définition paiement_seul.présenté_au_paiement égal à vrai
+  définition paiement_seul.présenté_à_une_chambre_de_compensation égal à faux
+  assertion paiement_seul.voie_de_présentation_retenue = PrésentationAuPaiementSeule
+  assertion paiement_seul.présentation_au_paiement_réputée_effectuée = vrai
+
+  # Cas d'essai synthétique : les deux voies ; une seule présentation réputée faite.
+  définition deux_voies.date_d_application égal à |2005-12-31|
+  définition deux_voies.présenté_au_paiement égal à vrai
+  définition deux_voies.présenté_à_une_chambre_de_compensation égal à vrai
+  assertion deux_voies.voie_de_présentation_retenue = PrésentationParLesDeuxVoies
+  assertion deux_voies.présentation_au_paiement_réputée_effectuée = vrai
+
+  # Cas d'essai synthétique : aucune présentation.
+  définition aucune_présentation.date_d_application égal à |2005-12-31|
+  définition aucune_présentation.présenté_au_paiement égal à faux
+  définition aucune_présentation.présenté_à_une_chambre_de_compensation égal à faux
+  assertion aucune_présentation.voie_de_présentation_retenue = AucunePrésentationRetenue
+  assertion aucune_présentation.présentation_au_paiement_réputée_effectuée = faux
+```
