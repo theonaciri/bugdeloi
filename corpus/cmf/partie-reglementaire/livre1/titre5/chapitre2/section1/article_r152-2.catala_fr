@@ -4,6 +4,8 @@ Les résidents déclarent à la Banque de France les éléments statistiques né
 
 Interface `DéclarationStatistiqueRésidents@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit l'appréciation de la résidence du déclarant, l'encours de ses biens et créances à l'étranger, celui de ses dettes envers l'étranger, le montant fixé par arrêté (absent s'il n'est pas connu) et la lecture retenue pour l'assiette du seuil : chaque catégorie séparément ou leur somme (candidat AMBIGUITE de la fiche). La sortie dit si la déclaration statistique est requise, non requise, hors champ pour un non-résident, ou à qualifier (résidence non appréciée, seuil inconnu, ou assiette non tranchée quand les deux lectures divergent).
+
 ```catala
 déclaration énumération DéclarationStatistiqueRésidentsRésidence:
   -- Résident
@@ -29,59 +31,183 @@ déclaration champ d'application DéclarationStatistiqueRésidents:
   entrée montant_fixé_par_arrêté_du_ministre contenu optionnel de argent
   entrée appréciation_assiette_du_seuil contenu DéclarationStatistiqueRésidentsAssiette
   résultat déclaration_statistique_requise contenu DéclarationStatistiqueRésidentsIssue
+
+# Article R152-2, alinéa unique : les résidents déclarent « lorsque » l'encours « excède » le seuil.
+déclaration issue_selon_le_seuil_r152_2 contenu DéclarationStatistiqueRésidentsIssue
+  dépend de seuil_excédé contenu booléen
+  égal à si seuil_excédé alors DéclarationRequise sinon DéclarationNonRequise
+
+champ d'application DéclarationStatistiqueRésidents:
+  # LEGIARTI000006679782, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R152-2, alinéa unique : l'obligation vise « les résidents » ; un non-résident est hors champ.
+  définition déclaration_statistique_requise
+    sous condition appréciation_résidence sous forme NonRésident
+    conséquence égal à HorsChampNonRésident
+
+  # Article R152-2, alinéa unique : résidence non appréciée, issue à qualifier.
+  définition déclaration_statistique_requise
+    sous condition appréciation_résidence sous forme RésidenceÀQualifier
+    conséquence égal à ÀQualifier
+
+  # Article R152-2, alinéa unique : montant fixé par arrêté inconnu, issue à qualifier (jamais « non
+  # requise »).
+  définition déclaration_statistique_requise
+    sous condition
+      appréciation_résidence sous forme Résident
+      et montant_fixé_par_arrêté_du_ministre sous forme Absent
+    conséquence égal à ÀQualifier
+
+  # Article R152-2, alinéa unique : l'encours des biens et créances « ou » des dettes « excède » le
+  # montant fixé par arrêté (comparaison stricte). L'assiette est chaque catégorie séparément ou leur
+  # somme selon l'appréciation ; non tranchée, l'issue n'est à qualifier que si les lectures divergent.
+  définition déclaration_statistique_requise
+    sous condition
+      appréciation_résidence sous forme Résident
+      et montant_fixé_par_arrêté_du_ministre sous forme Présent
+    conséquence égal à
+      selon montant_fixé_par_arrêté_du_ministre sous forme
+      -- Présent contenu seuil :
+        (soit excède_séparément égal à
+           encours_des_biens_et_créances_à_l_étranger > seuil
+           ou encours_des_dettes_envers_l_étranger > seuil
+         dans
+         soit excède_en_somme égal à
+           encours_des_biens_et_créances_à_l_étranger + encours_des_dettes_envers_l_étranger > seuil
+         dans
+         selon appréciation_assiette_du_seuil sous forme
+         -- ChaqueCatégorieSéparément : issue_selon_le_seuil_r152_2 de excède_séparément
+         -- SommeDesDeuxCatégories : issue_selon_le_seuil_r152_2 de excède_en_somme
+         -- AssietteÀQualifier :
+           si excède_séparément = excède_en_somme
+           alors issue_selon_le_seuil_r152_2 de excède_séparément
+           sinon ÀQualifier)
+      -- Absent : ÀQualifier
 ```
 
 ```catala
-champ d'application DéclarationStatistiqueRésidents:
-
-  # LEGIARTI000006679782
-  assertion date_d_application >= |2005-08-25|
-
-  # LEGIARTI000006679782
-  règle déclaration_statistique_requise
-    sous condition appréciation_résidence égal à DéclarationStatistiqueRésidentsRésidence.NonRésident
-    conséquence égal à DéclarationStatistiqueRésidentsIssue.HorsChampNonRésident
-
-  règle déclaration_statistique_requise
-    sous condition appréciation_résidence égal à DéclarationStatistiqueRésidentsRésidence.RésidenceÀQualifier
-    conséquence égal à DéclarationStatistiqueRésidentsIssue.ÀQualifier
-
-  règle déclaration_statistique_requise
-    sous condition montant_fixé_par_arrêté_du_ministre est Absent
-    conséquence égal à DéclarationStatistiqueRésidentsIssue.ÀQualifier
-
-  règle déclaration_statistique_requise
-    sous condition appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.ChaqueCatégorieSéparément
-    conséquence égal à
-      si max(encours_des_biens_et_créances_à_l_étranger, encours_des_dettes_envers_l_étranger) > montant_fixé_par_arrêté_du_ministre
-      alors DéclarationStatistiqueRésidentsIssue.DéclarationRequise
-      sinon DéclarationStatistiqueRésidentsIssue.DéclarationNonRequise
-
-  règle déclaration_statistique_requise
-    sous condition appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.SommeDesDeuxCatégories
-    conséquence égal à
-      si encours_des_biens_et_créances_à_l_étranger + encours_des_dettes_envers_l_étranger > montant_fixé_par_arrêté_du_ministre
-      alors DéclarationStatistiqueRésidentsIssue.DéclarationRequise
-      sinon DéclarationStatistiqueRésidentsIssue.DéclarationNonRequise
-
-  règle déclaration_statistique_requise
-    sous condition appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.AssietteÀQualifier
-    conséquence égal à
-      si (max(encours_des_biens_et_créances_à_l_étranger, encours_des_dettes_envers_l_étranger) > montant_fixé_par_arrêté_du_ministre)
-         = (encours_des_biens_et_créances_à_l_étranger + encours_des_dettes_envers_l_étranger > montant_fixé_par_arrêté_du_ministre)
-      alors (si max(encours_des_biens_et_créances_à_l_étranger, encours_des_dettes_envers_l_étranger) > montant_fixé_par_arrêté_du_ministre
-             alors DéclarationStatistiqueRésidentsIssue.DéclarationRequise
-             sinon DéclarationStatistiqueRésidentsIssue.DéclarationNonRequise)
-      sinon DéclarationStatistiqueRésidentsIssue.ÀQualifier
-
 #[test]
-champ d'application TestAssietteDivergente:
-  définition DéclarationStatistiqueRésidents.date_d_application égal à |2005-08-25|
-  définition DéclarationStatistiqueRésidents.appréciation_résidence égal à DéclarationStatistiqueRésidentsRésidence.Résident
-  définition DéclarationStatistiqueRésidents.encours_des_biens_et_créances_à_l_étranger égal à 60000 €
-  définition DéclarationStatistiqueRésidents.encours_des_dettes_envers_l_étranger égal à 70000 €
-  définition DéclarationStatistiqueRésidents.montant_fixé_par_arrêté_du_ministre égal à Présent(100000 €)
-  définition DéclarationStatistiqueRésidents.appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.AssietteÀQualifier
-  # Lectures divergentes (non-requise / requise) : issue ÀQualifier
-  assertion déclaration_statistique_requise égal à DéclarationStatistiqueRésidentsIssue.ÀQualifier
+déclaration champ d'application TestDéclarationStatistiqueRésidents:
+  biens_au_dessus_du_seuil champ d'application DéclarationStatistiqueRésidents
+  biens_égaux_au_seuil champ d'application DéclarationStatistiqueRésidents
+  dettes_au_dessus_du_seuil champ d'application DéclarationStatistiqueRésidents
+  exemple_fiche_séparément champ d'application DéclarationStatistiqueRésidents
+  exemple_fiche_somme champ d'application DéclarationStatistiqueRésidents
+  somme_égale_au_seuil champ d'application DéclarationStatistiqueRésidents
+  exemple_fiche_à_qualifier champ d'application DéclarationStatistiqueRésidents
+  lectures_concordantes_requise champ d'application DéclarationStatistiqueRésidents
+  lectures_concordantes_non_requise champ d'application DéclarationStatistiqueRésidents
+  seuil_inconnu champ d'application DéclarationStatistiqueRésidents
+  non_résident champ d'application DéclarationStatistiqueRésidents
+  résidence_à_qualifier champ d'application DéclarationStatistiqueRésidents
+
+champ d'application TestDéclarationStatistiqueRésidents:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résident, biens et créances de 100 000,01 € pour un seuil de 100 000 €, catégories séparées : requise.
+  définition biens_au_dessus_du_seuil.date_d_application égal à |2005-08-25|
+  définition biens_au_dessus_du_seuil.appréciation_résidence égal à Résident
+  définition biens_au_dessus_du_seuil.encours_des_biens_et_créances_à_l_étranger égal à 100 000,01 €
+  définition biens_au_dessus_du_seuil.encours_des_dettes_envers_l_étranger égal à 0 €
+  définition biens_au_dessus_du_seuil.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition biens_au_dessus_du_seuil.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion biens_au_dessus_du_seuil.déclaration_statistique_requise = DéclarationRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; biens et créances de 100 000 € : n'excèdent pas le seuil, non requise.
+  définition biens_égaux_au_seuil.date_d_application égal à |2005-08-25|
+  définition biens_égaux_au_seuil.appréciation_résidence égal à Résident
+  définition biens_égaux_au_seuil.encours_des_biens_et_créances_à_l_étranger égal à 100 000 €
+  définition biens_égaux_au_seuil.encours_des_dettes_envers_l_étranger égal à 0 €
+  définition biens_égaux_au_seuil.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition biens_égaux_au_seuil.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion biens_égaux_au_seuil.déclaration_statistique_requise = DéclarationNonRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dettes de 100 000,01 €, biens de 99 999,99 €, catégories séparées : requise.
+  définition dettes_au_dessus_du_seuil.date_d_application égal à |2005-08-25|
+  définition dettes_au_dessus_du_seuil.appréciation_résidence égal à Résident
+  définition dettes_au_dessus_du_seuil.encours_des_biens_et_créances_à_l_étranger égal à 99 999,99 €
+  définition dettes_au_dessus_du_seuil.encours_des_dettes_envers_l_étranger égal à 100 000,01 €
+  définition dettes_au_dessus_du_seuil.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition dettes_au_dessus_du_seuil.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion dettes_au_dessus_du_seuil.déclaration_statistique_requise = DéclarationRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, 60 000 € et 70 000 € pour 100 000 €, catégories séparées : non requise.
+  définition exemple_fiche_séparément.date_d_application égal à |2005-08-25|
+  définition exemple_fiche_séparément.appréciation_résidence égal à Résident
+  définition exemple_fiche_séparément.encours_des_biens_et_créances_à_l_étranger égal à 60 000 €
+  définition exemple_fiche_séparément.encours_des_dettes_envers_l_étranger égal à 70 000 €
+  définition exemple_fiche_séparément.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition exemple_fiche_séparément.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion exemple_fiche_séparément.déclaration_statistique_requise = DéclarationNonRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, somme de 130 000 € : requise.
+  définition exemple_fiche_somme.date_d_application égal à |2005-08-25|
+  définition exemple_fiche_somme.appréciation_résidence égal à Résident
+  définition exemple_fiche_somme.encours_des_biens_et_créances_à_l_étranger égal à 60 000 €
+  définition exemple_fiche_somme.encours_des_dettes_envers_l_étranger égal à 70 000 €
+  définition exemple_fiche_somme.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition exemple_fiche_somme.appréciation_assiette_du_seuil égal à SommeDesDeuxCatégories
+  assertion exemple_fiche_somme.déclaration_statistique_requise = DéclarationRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme de 100 000 € pour 100 000 € : non requise.
+  définition somme_égale_au_seuil.date_d_application égal à |2005-08-25|
+  définition somme_égale_au_seuil.appréciation_résidence égal à Résident
+  définition somme_égale_au_seuil.encours_des_biens_et_créances_à_l_étranger égal à 50 000 €
+  définition somme_égale_au_seuil.encours_des_dettes_envers_l_étranger égal à 50 000 €
+  définition somme_égale_au_seuil.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition somme_égale_au_seuil.appréciation_assiette_du_seuil égal à SommeDesDeuxCatégories
+  assertion somme_égale_au_seuil.déclaration_statistique_requise = DéclarationNonRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, assiette non tranchée : lectures divergentes, à qualifier.
+  définition exemple_fiche_à_qualifier.date_d_application égal à |2005-08-25|
+  définition exemple_fiche_à_qualifier.appréciation_résidence égal à Résident
+  définition exemple_fiche_à_qualifier.encours_des_biens_et_créances_à_l_étranger égal à 60 000 €
+  définition exemple_fiche_à_qualifier.encours_des_dettes_envers_l_étranger égal à 70 000 €
+  définition exemple_fiche_à_qualifier.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition exemple_fiche_à_qualifier.appréciation_assiette_du_seuil égal à AssietteÀQualifier
+  assertion exemple_fiche_à_qualifier.déclaration_statistique_requise = ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette non tranchée, biens de 120 000 € et dettes de 10 000 € : requise dans les deux lectures.
+  définition lectures_concordantes_requise.date_d_application égal à |2005-08-25|
+  définition lectures_concordantes_requise.appréciation_résidence égal à Résident
+  définition lectures_concordantes_requise.encours_des_biens_et_créances_à_l_étranger égal à 120 000 €
+  définition lectures_concordantes_requise.encours_des_dettes_envers_l_étranger égal à 10 000 €
+  définition lectures_concordantes_requise.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition lectures_concordantes_requise.appréciation_assiette_du_seuil égal à AssietteÀQualifier
+  assertion lectures_concordantes_requise.déclaration_statistique_requise = DéclarationRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette non tranchée, 30 000 € et 40 000 € : non requise dans les deux lectures.
+  définition lectures_concordantes_non_requise.date_d_application égal à |2005-08-25|
+  définition lectures_concordantes_non_requise.appréciation_résidence égal à Résident
+  définition lectures_concordantes_non_requise.encours_des_biens_et_créances_à_l_étranger égal à 30 000 €
+  définition lectures_concordantes_non_requise.encours_des_dettes_envers_l_étranger égal à 40 000 €
+  définition lectures_concordantes_non_requise.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition lectures_concordantes_non_requise.appréciation_assiette_du_seuil égal à AssietteÀQualifier
+  assertion lectures_concordantes_non_requise.déclaration_statistique_requise = DéclarationNonRequise
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résident, montant de l'arrêté inconnu : à qualifier.
+  définition seuil_inconnu.date_d_application égal à |2005-08-25|
+  définition seuil_inconnu.appréciation_résidence égal à Résident
+  définition seuil_inconnu.encours_des_biens_et_créances_à_l_étranger égal à 120 000 €
+  définition seuil_inconnu.encours_des_dettes_envers_l_étranger égal à 10 000 €
+  définition seuil_inconnu.montant_fixé_par_arrêté_du_ministre égal à Absent
+  définition seuil_inconnu.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion seuil_inconnu.déclaration_statistique_requise = ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non-résident au-dessus du seuil : hors champ.
+  définition non_résident.date_d_application égal à |2005-08-25|
+  définition non_résident.appréciation_résidence égal à NonRésident
+  définition non_résident.encours_des_biens_et_créances_à_l_étranger égal à 120 000 €
+  définition non_résident.encours_des_dettes_envers_l_étranger égal à 10 000 €
+  définition non_résident.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition non_résident.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion non_résident.déclaration_statistique_requise = HorsChampNonRésident
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence non appréciée : à qualifier.
+  définition résidence_à_qualifier.date_d_application égal à |2005-08-25|
+  définition résidence_à_qualifier.appréciation_résidence égal à RésidenceÀQualifier
+  définition résidence_à_qualifier.encours_des_biens_et_créances_à_l_étranger égal à 120 000 €
+  définition résidence_à_qualifier.encours_des_dettes_envers_l_étranger égal à 10 000 €
+  définition résidence_à_qualifier.montant_fixé_par_arrêté_du_ministre égal à Présent contenu 100 000 €
+  définition résidence_à_qualifier.appréciation_assiette_du_seuil égal à ChaqueCatégorieSéparément
+  assertion résidence_à_qualifier.déclaration_statistique_requise = ÀQualifier
 ```

@@ -4,6 +4,8 @@ Les délais prévus par le présent chapitre ne comprennent pas le jour qui leur
 
 Interface `DécompteDesDélaisDuChapitreR131_3@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
 
+L'appelant fournit le jour qui sert de point de départ à un délai du chapitre et la durée de ce délai en jours, fixée par le texte qui l'établit. Les sorties sont le premier jour compté (le lendemain du point de départ, qui n'est pas compris) et la date d'échéance, dernier jour compté. Le moment précis de l'expiration, le report d'une échéance un jour non ouvré et les délais en mois ou en années ne sont pas réglés par cet article.
+
 ```catala
 déclaration champ d'application DécompteDesDélaisDuChapitreR131_3:
   entrée date_d_application contenu date
@@ -13,29 +15,61 @@ déclaration champ d'application DécompteDesDélaisDuChapitreR131_3:
   résultat date_d_échéance contenu date
 
 champ d'application DécompteDesDélaisDuChapitreR131_3:
+  # LEGIARTI000006678699, version applicable à compter du 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
 
-# LEGIARTI000006678699
-définition date_d_entrée_en_vigueur égal à |2006-09-07|
+  # Article R131-3, alinéa unique : le jour du point de départ n'est pas compris ; le premier jour
+  # compté est le lendemain.
+  définition premier_jour_compté égal à date_du_point_de_départ + 1 jour
 
-assertion date_d_application >= |2006-09-07|
-
-# Article R131-3 : les délais ne comprennent pas le jour qui sert de point de départ
-définition premier_jour_compté égal à
-  int_to_date (date_to_int date_du_point_de_départ + 1)
-
-définition date_d_échéance égal à
-  int_to_date (date_to_int date_du_point_de_départ + nombre_de_jours_du_délai)
+  # Article R131-3, alinéa unique : un délai de n jours, point de départ exclu, s'achève n jours après
+  # le point de départ (unité : le jour).
+  définition date_d_échéance égal à
+    date_du_point_de_départ + (1 jour * nombre_de_jours_du_délai)
 ```
 
 ```catala
 #[test]
-champ d'application TestDécompteR131_3:
-  définition DécompteDesDélaisDuChapitreR131_3.date_d_application égal à |2026-01-01|
-  définition DécompteDesDélaisDuChapitreR131_3.date_du_point_de_départ égal à |2026-01-01|
-  définition DécompteDesDélaisDuChapitreR131_3.nombre_de_jours_du_délai égal à 5
+déclaration champ d'application TestDécompteDesDélaisDuChapitreR131_3:
+  exemple_de_la_fiche champ d'application DécompteDesDélaisDuChapitreR131_3
+  délai_d_un_jour champ d'application DécompteDesDélaisDuChapitreR131_3
+  changement_de_mois champ d'application DécompteDesDélaisDuChapitreR131_3
+  année_bissextile champ d'application DécompteDesDélaisDuChapitreR131_3
+  premier_jour_de_la_version champ d'application DécompteDesDélaisDuChapitreR131_3
 
-  assertion DécompteDesDélaisDuChapitreR131_3.premier_jour_compté = |2026-01-02|
-  assertion DécompteDesDélaisDuChapitreR131_3.date_d_échéance = |2026-01-06|
+champ d'application TestDécompteDesDélaisDuChapitreR131_3:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche : départ le 2026-01-01, délai de 5 jours ; premier jour le 2026-01-02, échéance le 2026-01-06.
+  définition exemple_de_la_fiche.date_d_application égal à |2006-09-07|
+  définition exemple_de_la_fiche.date_du_point_de_départ égal à |2026-01-01|
+  définition exemple_de_la_fiche.nombre_de_jours_du_délai égal à 5
+  assertion exemple_de_la_fiche.premier_jour_compté = |2026-01-02|
+  assertion exemple_de_la_fiche.date_d_échéance = |2026-01-06|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai d'un jour : l'échéance est le premier jour compté.
+  définition délai_d_un_jour.date_d_application égal à |2006-09-07|
+  définition délai_d_un_jour.date_du_point_de_départ égal à |2026-03-10|
+  définition délai_d_un_jour.nombre_de_jours_du_délai égal à 1
+  assertion délai_d_un_jour.premier_jour_compté = |2026-03-11|
+  assertion délai_d_un_jour.date_d_échéance = |2026-03-11|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 2026-01-30, délai de 8 jours : échéance le 2026-02-07.
+  définition changement_de_mois.date_d_application égal à |2006-09-07|
+  définition changement_de_mois.date_du_point_de_départ égal à |2026-01-30|
+  définition changement_de_mois.nombre_de_jours_du_délai égal à 8
+  assertion changement_de_mois.premier_jour_compté = |2026-01-31|
+  assertion changement_de_mois.date_d_échéance = |2026-02-07|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 2008-02-27, délai de 3 jours : le 29 février est compté, échéance le 2008-03-01.
+  définition année_bissextile.date_d_application égal à |2006-09-07|
+  définition année_bissextile.date_du_point_de_départ égal à |2008-02-27|
+  définition année_bissextile.nombre_de_jours_du_délai égal à 3
+  assertion année_bissextile.premier_jour_compté = |2008-02-28|
+  assertion année_bissextile.date_d_échéance = |2008-03-01|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 2006-09-07, délai de 20 jours : échéance le 2006-09-27.
+  définition premier_jour_de_la_version.date_d_application égal à |2006-09-07|
+  définition premier_jour_de_la_version.date_du_point_de_départ égal à |2006-09-07|
+  définition premier_jour_de_la_version.nombre_de_jours_du_délai égal à 20
+  assertion premier_jour_de_la_version.premier_jour_compté = |2006-09-08|
+  assertion premier_jour_de_la_version.date_d_échéance = |2006-09-27|
 ```
-
-Point à vérifier avant compilation : les noms `int_to_date` et `date_to_int` ainsi que l'usage de `définition ... égal à` dans les tests sont à confirmer contre la bibliothèque standard et la syntaxe exacte de Catala 1.3.2.

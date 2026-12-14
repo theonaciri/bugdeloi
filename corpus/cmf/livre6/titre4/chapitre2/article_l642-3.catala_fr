@@ -4,6 +4,8 @@ Est puni d'un emprisonnement de deux ans et d'une amende de 300 000 euros le fai
 
 Interface `RepressionL642_3@v1`. Version applicable à compter du 2003-08-02, sans date de fin connue.
 
+L'appelant fournit les faits relevant des mesures prononcées en application de l'article L. 621-13 (obstacle au séquestre, respect de l'interdiction d'activité), la somme fixée par le juge, la date à laquelle la décision est devenue exécutoire, la somme consignée et la date de consignation. Les sorties donnent, pour chacune des deux infractions, si elle est constituée et les peines encourues (zéro par convention de calcul quand elle ne l'est pas) ; le défaut de consignation reste inconnu (`Absent`) tant qu'une date ou une somme manque. Le délai de quarante-huit heures est représenté par deux jours, faute d'heure de départ.
+
 ```catala
 déclaration champ d'application RepressionL642_3:
   entrée date_d_application contenu date
@@ -22,95 +24,238 @@ déclaration champ d'application RepressionL642_3:
   résultat infraction_défaut_de_consignation_constituée contenu optionnel de booléen
   résultat emprisonnement_encouru_défaut_de_consignation contenu durée
   résultat amende_encourue_défaut_de_consignation contenu argent
-```
 
-```catala
 champ d'application RepressionL642_3:
-
-  # LEGIARTI000006661806, début de validité de la version.
+  # LEGIARTI000006661806, version applicable à compter du 2003-08-02.
   assertion date_d_application >= |2003-08-02|
 
-  # LEGIARTI000006661806
+  # Article L642-3, première phrase : mettre obstacle aux mesures de séquestre ou ne pas respecter
+  # l'interdiction temporaire d'activité professionnelle ; l'un des deux faits suffit.
   définition infraction_mise_en_obstacle_ou_non_respect_constituée égal à
     obstacle_aux_mesures_de_séquestre
-    ou (non respect_de_l_interdiction_temporaire_d_activité_professionnelle)
+    ou non respect_de_l_interdiction_temporaire_d_activité_professionnelle
 
-  # LEGIARTI000006661806
-  définition emprisonnement_encouru_mise_en_obstacle_ou_non_respect égal à
-    si infraction_mise_en_obstacle_ou_non_respect_constituée
-    alors 2 an
-    # LEGIARTI000006661806 : aucune peine si l'infraction n'est pas constituée
-    sinon 0 jour
+  # Article L642-3, première phrase : emprisonnement de deux ans.
+  définition emprisonnement_encouru_mise_en_obstacle_ou_non_respect
+    sous condition infraction_mise_en_obstacle_ou_non_respect_constituée
+    conséquence égal à 2 an
+  # Source : interface RepressionL642_3@v1, zéro hors du cas, par convention de calcul (pas une peine).
+  définition emprisonnement_encouru_mise_en_obstacle_ou_non_respect
+    sous condition non infraction_mise_en_obstacle_ou_non_respect_constituée
+    conséquence égal à 0 jour
 
-  # LEGIARTI000006661806
-  définition amende_encourue_mise_en_obstacle_ou_non_respect égal à
-    si infraction_mise_en_obstacle_ou_non_respect_constituée
-    alors 300000 €
-    # LEGIARTI000006661806 : aucune amende si l'infraction n'est pas constituée
-    sinon 0 €
+  # Article L642-3, première phrase : amende de 300 000 euros.
+  définition amende_encourue_mise_en_obstacle_ou_non_respect
+    sous condition infraction_mise_en_obstacle_ou_non_respect_constituée
+    conséquence égal à 300 000 €
+  # Source : interface RepressionL642_3@v1, zéro hors du cas, par convention de calcul (pas une peine).
+  définition amende_encourue_mise_en_obstacle_ou_non_respect
+    sous condition non infraction_mise_en_obstacle_ou_non_respect_constituée
+    conséquence égal à 0 €
 
-  # LEGIARTI000006661806
+  # TODO juridique : le délai de quarante-huit heures est représenté par deux jours à la granularité de
+  # la date ; l'heure de départ n'est pas connue, et le texte ne dit pas si le délai court en heures
+  # ouvrables (fiche d'analyse).
+  # Article L642-3, seconde phrase : délai de quarante-huit heures suivant la date exécutoire.
   définition échéance_de_consignation égal à
-    filtre date_à_laquelle_la_décision_est_devenue_exécutoire avec pattern
-    | aucun alors aucun
-    # LEGIARTI000006661806 : délai de quarante-huit heures
-    | contenu d alors contenu (d + 2 jour)
+    selon date_à_laquelle_la_décision_est_devenue_exécutoire sous forme
+    # Article L642-3, seconde phrase : quarante-huit heures, soit deux jours.
+    -- Présent contenu date_exécutoire : Présent contenu (date_exécutoire + 2 jour)
+    -- Absent : Absent
 
-  # LEGIARTI000006661806
+  # Article L642-3, seconde phrase : « consigner la somme fixée par le juge » ; inconnu si l'une des
+  # deux sommes manque.
   définition consignation_complète égal à
-    filtre somme_fixée_par_le_juge avec pattern
-    | aucun alors aucun
-    | contenu f alors
-      (filtre somme_consignée avec pattern
-       | aucun alors aucun
-       | contenu c alors contenu (c >= f))
+    selon somme_fixée_par_le_juge sous forme
+    -- Présent contenu fixée :
+      (selon somme_consignée sous forme
+       -- Présent contenu consignée : Présent contenu (consignée >= fixée)
+       -- Absent : Absent)
+    -- Absent : Absent
 
-  # LEGIARTI000006661806
+  # Article L642-3, seconde phrase : consignation complète au plus tard à l'échéance ; inconnu si
+  # l'échéance, la date de consignation ou une somme manque.
   définition consignation_dans_le_délai égal à
-    filtre échéance_de_consignation avec pattern
-    | aucun alors aucun
-    | contenu e alors
-      (filtre date_de_consignation avec pattern
-       | aucun alors aucun
-       | contenu dc alors
-         (filtre consignation_complète avec pattern
-          | aucun alors aucun
-          | contenu cc alors contenu (cc et dc <= e)))
+    selon échéance_de_consignation sous forme
+    -- Présent contenu échéance :
+      (selon date_de_consignation sous forme
+       -- Présent contenu consignée_le :
+         (selon consignation_complète sous forme
+          -- Présent contenu complète : Présent contenu (complète et consignée_le <= échéance)
+          -- Absent : Absent)
+       -- Absent : Absent)
+    -- Absent : Absent
 
-  # LEGIARTI000006661806
+  # Article L642-3, seconde phrase : « ne pas consigner … dans le délai ».
   définition infraction_défaut_de_consignation_constituée égal à
-    filtre consignation_dans_le_délai avec pattern
-    | aucun alors aucun
-    | contenu b alors contenu (non b)
+    selon consignation_dans_le_délai sous forme
+    -- Présent contenu dans_le_délai : Présent contenu (non dans_le_délai)
+    -- Absent : Absent
 
-  # LEGIARTI000006661806
-  définition emprisonnement_encouru_défaut_de_consignation égal à
-    filtre infraction_défaut_de_consignation_constituée avec pattern
-    | aucun alors 0 jour
-    # LEGIARTI000006661806 : deux ans d'emprisonnement si l'infraction est constituée
-    | contenu b alors si b alors 2 an sinon 0 jour
+  # Article L642-3, seconde phrase : emprisonnement de deux ans.
+  définition emprisonnement_encouru_défaut_de_consignation
+    sous condition infraction_défaut_de_consignation_constituée = Présent contenu vrai
+    conséquence égal à 2 an
+  # Source : interface RepressionL642_3@v1, zéro si l'infraction n'est pas établie, par convention de calcul.
+  définition emprisonnement_encouru_défaut_de_consignation
+    sous condition infraction_défaut_de_consignation_constituée != Présent contenu vrai
+    conséquence égal à 0 jour
 
-  # LEGIARTI000006661806
-  définition amende_encourue_défaut_de_consignation égal à
-    filtre infraction_défaut_de_consignation_constituée avec pattern
-    | aucun alors 0 €
-    # LEGIARTI000006661806 : 75 000 euros d'amende si l'infraction est constituée
-    | contenu b alors si b alors 75000 € sinon 0 €
+  # Article L642-3, seconde phrase : amende de 75 000 euros.
+  définition amende_encourue_défaut_de_consignation
+    sous condition infraction_défaut_de_consignation_constituée = Présent contenu vrai
+    conséquence égal à 75 000 €
+  # Source : interface RepressionL642_3@v1, zéro si l'infraction n'est pas établie, par convention de calcul.
+  définition amende_encourue_défaut_de_consignation
+    sous condition infraction_défaut_de_consignation_constituée != Présent contenu vrai
+    conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
-champ d'application TestRepressionL642_3_obstacle:
-  définition RepressionL642_3.date_d_application égal à |2010-06-01|
-  définition RepressionL642_3.obstacle_aux_mesures_de_séquestre égal à vrai
-  définition RepressionL642_3.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
-  définition RepressionL642_3.somme_fixée_par_le_juge égal à aucun
-  définition RepressionL642_3.date_à_laquelle_la_décision_est_devenue_exécutoire égal à aucun
-  définition RepressionL642_3.somme_consignée égal à aucun
-  définition RepressionL642_3.date_de_consignation égal à aucun
+déclaration champ d'application TestRepressionL642_3:
+  obstacle_et_consignation_à_l_échéance champ d'application RepressionL642_3
+  non_respect_seul champ d'application RepressionL642_3
+  aucun_fait_et_consignation_avant champ d'application RepressionL642_3
+  consignation_tardive champ d'application RepressionL642_3
+  consignation_insuffisante champ d'application RepressionL642_3
+  consignation_supérieure champ d'application RepressionL642_3
+  date_exécutoire_inconnue champ d'application RepressionL642_3
+  somme_fixée_inconnue champ d'application RepressionL642_3
+  date_de_consignation_inconnue champ d'application RepressionL642_3
 
-  assertion RepressionL642_3.infraction_mise_en_obstacle_ou_non_respect_constituée = vrai
-  assertion RepressionL642_3.emprisonnement_encouru_mise_en_obstacle_ou_non_respect = 2 an
-  assertion RepressionL642_3.amende_encourue_mise_en_obstacle_ou_non_respect = 300000 €
-  assertion RepressionL642_3.échéance_de_consignation = aucun
+champ d'application TestRepressionL642_3:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obstacle au séquestre
+  # (2 ans, 300 000 €) ; décision exécutoire le 2003-09-01, échéance 2003-09-03, 10 000 € consignés
+  # le 2003-09-03 : consignation dans le délai, pas de défaut.
+  définition obstacle_et_consignation_à_l_échéance.date_d_application égal à |2003-08-02|
+  définition obstacle_et_consignation_à_l_échéance.obstacle_aux_mesures_de_séquestre égal à vrai
+  définition obstacle_et_consignation_à_l_échéance.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition obstacle_et_consignation_à_l_échéance.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition obstacle_et_consignation_à_l_échéance.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition obstacle_et_consignation_à_l_échéance.somme_consignée égal à Présent contenu 10 000 €
+  définition obstacle_et_consignation_à_l_échéance.date_de_consignation égal à Présent contenu |2003-09-03|
+  assertion obstacle_et_consignation_à_l_échéance.infraction_mise_en_obstacle_ou_non_respect_constituée = vrai
+  assertion obstacle_et_consignation_à_l_échéance.emprisonnement_encouru_mise_en_obstacle_ou_non_respect = 2 an
+  assertion obstacle_et_consignation_à_l_échéance.amende_encourue_mise_en_obstacle_ou_non_respect = 300 000 €
+  assertion obstacle_et_consignation_à_l_échéance.échéance_de_consignation = Présent contenu |2003-09-03|
+  assertion obstacle_et_consignation_à_l_échéance.consignation_complète = Présent contenu vrai
+  assertion obstacle_et_consignation_à_l_échéance.consignation_dans_le_délai = Présent contenu vrai
+  assertion obstacle_et_consignation_à_l_échéance.infraction_défaut_de_consignation_constituée = Présent contenu faux
+  assertion obstacle_et_consignation_à_l_échéance.emprisonnement_encouru_défaut_de_consignation = 0 jour
+  assertion obstacle_et_consignation_à_l_échéance.amende_encourue_défaut_de_consignation = 0 €
+
+  # Cas d'essai synthétique : pas d'obstacle, interdiction non respectée : la première infraction est
+  # constituée ; aucune décision de consignation connue : défaut inconnu, peines nulles.
+  définition non_respect_seul.date_d_application égal à |2003-08-02|
+  définition non_respect_seul.obstacle_aux_mesures_de_séquestre égal à faux
+  définition non_respect_seul.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à faux
+  définition non_respect_seul.somme_fixée_par_le_juge égal à Absent
+  définition non_respect_seul.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Absent
+  définition non_respect_seul.somme_consignée égal à Absent
+  définition non_respect_seul.date_de_consignation égal à Absent
+  assertion non_respect_seul.infraction_mise_en_obstacle_ou_non_respect_constituée = vrai
+  assertion non_respect_seul.emprisonnement_encouru_mise_en_obstacle_ou_non_respect = 2 an
+  assertion non_respect_seul.amende_encourue_mise_en_obstacle_ou_non_respect = 300 000 €
+  assertion non_respect_seul.échéance_de_consignation = Absent
+  assertion non_respect_seul.infraction_défaut_de_consignation_constituée = Absent
+  assertion non_respect_seul.emprisonnement_encouru_défaut_de_consignation = 0 jour
+  assertion non_respect_seul.amende_encourue_défaut_de_consignation = 0 €
+
+  # Cas d'essai synthétique : ni obstacle ni non-respect : peines nulles ; consignation complète le
+  # 2003-09-02, avant l'échéance du 2003-09-03.
+  définition aucun_fait_et_consignation_avant.date_d_application égal à |2003-08-02|
+  définition aucun_fait_et_consignation_avant.obstacle_aux_mesures_de_séquestre égal à faux
+  définition aucun_fait_et_consignation_avant.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition aucun_fait_et_consignation_avant.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition aucun_fait_et_consignation_avant.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition aucun_fait_et_consignation_avant.somme_consignée égal à Présent contenu 10 000 €
+  définition aucun_fait_et_consignation_avant.date_de_consignation égal à Présent contenu |2003-09-02|
+  assertion aucun_fait_et_consignation_avant.infraction_mise_en_obstacle_ou_non_respect_constituée = faux
+  assertion aucun_fait_et_consignation_avant.emprisonnement_encouru_mise_en_obstacle_ou_non_respect = 0 jour
+  assertion aucun_fait_et_consignation_avant.amende_encourue_mise_en_obstacle_ou_non_respect = 0 €
+  assertion aucun_fait_et_consignation_avant.consignation_dans_le_délai = Présent contenu vrai
+  assertion aucun_fait_et_consignation_avant.infraction_défaut_de_consignation_constituée = Présent contenu faux
+
+  # Cas d'essai synthétique : consignation complète le 2003-09-04, un jour après l'échéance du
+  # 2003-09-03 : défaut de consignation, 2 ans et 75 000 €.
+  définition consignation_tardive.date_d_application égal à |2003-08-02|
+  définition consignation_tardive.obstacle_aux_mesures_de_séquestre égal à faux
+  définition consignation_tardive.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition consignation_tardive.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition consignation_tardive.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition consignation_tardive.somme_consignée égal à Présent contenu 10 000 €
+  définition consignation_tardive.date_de_consignation égal à Présent contenu |2003-09-04|
+  assertion consignation_tardive.consignation_complète = Présent contenu vrai
+  assertion consignation_tardive.consignation_dans_le_délai = Présent contenu faux
+  assertion consignation_tardive.infraction_défaut_de_consignation_constituée = Présent contenu vrai
+  assertion consignation_tardive.emprisonnement_encouru_défaut_de_consignation = 2 an
+  assertion consignation_tardive.amende_encourue_défaut_de_consignation = 75 000 €
+
+  # Cas d'essai synthétique : 9 999,99 € consignés à l'échéance pour 10 000 € fixés : consignation
+  # incomplète, défaut de consignation.
+  définition consignation_insuffisante.date_d_application égal à |2003-08-02|
+  définition consignation_insuffisante.obstacle_aux_mesures_de_séquestre égal à faux
+  définition consignation_insuffisante.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition consignation_insuffisante.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition consignation_insuffisante.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition consignation_insuffisante.somme_consignée égal à Présent contenu 9 999,99 €
+  définition consignation_insuffisante.date_de_consignation égal à Présent contenu |2003-09-03|
+  assertion consignation_insuffisante.consignation_complète = Présent contenu faux
+  assertion consignation_insuffisante.consignation_dans_le_délai = Présent contenu faux
+  assertion consignation_insuffisante.infraction_défaut_de_consignation_constituée = Présent contenu vrai
+  assertion consignation_insuffisante.emprisonnement_encouru_défaut_de_consignation = 2 an
+  assertion consignation_insuffisante.amende_encourue_défaut_de_consignation = 75 000 €
+
+  # Cas d'essai synthétique : 10 000,01 € consignés pour 10 000 € fixés : consignation complète.
+  définition consignation_supérieure.date_d_application égal à |2003-08-02|
+  définition consignation_supérieure.obstacle_aux_mesures_de_séquestre égal à faux
+  définition consignation_supérieure.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition consignation_supérieure.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition consignation_supérieure.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition consignation_supérieure.somme_consignée égal à Présent contenu 10 000,01 €
+  définition consignation_supérieure.date_de_consignation égal à Présent contenu |2003-09-03|
+  assertion consignation_supérieure.consignation_complète = Présent contenu vrai
+  assertion consignation_supérieure.infraction_défaut_de_consignation_constituée = Présent contenu faux
+
+  # Cas d'essai synthétique : date exécutoire inconnue : échéance, délai et défaut inconnus, peines nulles.
+  définition date_exécutoire_inconnue.date_d_application égal à |2003-08-02|
+  définition date_exécutoire_inconnue.obstacle_aux_mesures_de_séquestre égal à faux
+  définition date_exécutoire_inconnue.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition date_exécutoire_inconnue.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition date_exécutoire_inconnue.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Absent
+  définition date_exécutoire_inconnue.somme_consignée égal à Présent contenu 10 000 €
+  définition date_exécutoire_inconnue.date_de_consignation égal à Présent contenu |2003-09-03|
+  assertion date_exécutoire_inconnue.échéance_de_consignation = Absent
+  assertion date_exécutoire_inconnue.consignation_complète = Présent contenu vrai
+  assertion date_exécutoire_inconnue.consignation_dans_le_délai = Absent
+  assertion date_exécutoire_inconnue.infraction_défaut_de_consignation_constituée = Absent
+  assertion date_exécutoire_inconnue.emprisonnement_encouru_défaut_de_consignation = 0 jour
+  assertion date_exécutoire_inconnue.amende_encourue_défaut_de_consignation = 0 €
+
+  # Cas d'essai synthétique : somme fixée inconnue : consignation complète et défaut inconnus.
+  définition somme_fixée_inconnue.date_d_application égal à |2003-08-02|
+  définition somme_fixée_inconnue.obstacle_aux_mesures_de_séquestre égal à faux
+  définition somme_fixée_inconnue.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition somme_fixée_inconnue.somme_fixée_par_le_juge égal à Absent
+  définition somme_fixée_inconnue.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition somme_fixée_inconnue.somme_consignée égal à Présent contenu 10 000 €
+  définition somme_fixée_inconnue.date_de_consignation égal à Présent contenu |2003-09-03|
+  assertion somme_fixée_inconnue.échéance_de_consignation = Présent contenu |2003-09-03|
+  assertion somme_fixée_inconnue.consignation_complète = Absent
+  assertion somme_fixée_inconnue.consignation_dans_le_délai = Absent
+  assertion somme_fixée_inconnue.infraction_défaut_de_consignation_constituée = Absent
+
+  # Cas d'essai synthétique : date de consignation inconnue : délai et défaut inconnus.
+  définition date_de_consignation_inconnue.date_d_application égal à |2003-08-02|
+  définition date_de_consignation_inconnue.obstacle_aux_mesures_de_séquestre égal à faux
+  définition date_de_consignation_inconnue.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition date_de_consignation_inconnue.somme_fixée_par_le_juge égal à Présent contenu 10 000 €
+  définition date_de_consignation_inconnue.date_à_laquelle_la_décision_est_devenue_exécutoire égal à Présent contenu |2003-09-01|
+  définition date_de_consignation_inconnue.somme_consignée égal à Présent contenu 10 000 €
+  définition date_de_consignation_inconnue.date_de_consignation égal à Absent
+  assertion date_de_consignation_inconnue.consignation_complète = Présent contenu vrai
+  assertion date_de_consignation_inconnue.consignation_dans_le_délai = Absent
+  assertion date_de_consignation_inconnue.infraction_défaut_de_consignation_constituée = Absent
+  assertion date_de_consignation_inconnue.emprisonnement_encouru_défaut_de_consignation = 0 jour
 ```

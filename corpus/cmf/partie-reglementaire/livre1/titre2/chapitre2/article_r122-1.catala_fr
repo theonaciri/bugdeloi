@@ -4,6 +4,8 @@ Sous réserve des dispositions du décret n° 2001-933 du 12 octobre 2001 relati
 
 Interface `RepriseSansFraisDesBilletsDémonétisés@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date de présentation de la coupure et trois faits qui relèvent de renvois : la coupure figure à l'annexe du décret n° 2002-192, le guichet est l'un des trois établissements cités, les dispositions du décret n° 2001-933 sont respectées. La sortie `reprise_sans_frais` est vraie quand ces faits sont réunis et que la présentation a lieu au plus tard le 17 février 2012 inclus ; faux signifie seulement que cet article n'ouvre pas la reprise sans frais, d'autres textes pouvant s'appliquer.
+
 ```catala
 déclaration champ d'application RepriseSansFraisDesBilletsDémonétisés:
   entrée date_d_application contenu date
@@ -13,21 +15,16 @@ déclaration champ d'application RepriseSansFraisDesBilletsDémonétisés:
   entrée conditions_du_décret_2001_933_respectées contenu booléen
   résultat dans_la_période_de_reprise contenu booléen
   résultat reprise_sans_frais contenu booléen
-```
 
-```catala
-# Article R122-1
-déclaration date_limite_reprise contenu date égal à |2012-02-17|
-```
-
-```catala
 champ d'application RepriseSansFraisDesBilletsDémonétisés:
-  # LEGIARTI000006678536, début de validité de la version.
+  # LEGIARTI000006678536, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  définition dans_la_période_de_reprise égal à
-    date_de_présentation <= date_limite_reprise
+  # Article R122-1, alinéa unique : « jusqu'au 17 février 2012 inclus ».
+  définition dans_la_période_de_reprise égal à date_de_présentation <= |2012-02-17|
 
+  # Article R122-1, alinéa unique : coupures visées par l'annexe, reprises sans frais aux guichets
+  # cités, sous réserve du décret n° 2001-933, pendant la période.
   définition reprise_sans_frais égal à
     billet_visé_par_l_annexe
     et guichet_habilité
@@ -37,11 +34,66 @@ champ d'application RepriseSansFraisDesBilletsDémonétisés:
 
 ```catala
 #[test]
-champ d'application TestRepriseDansLaPériode:
-  définition RepriseSansFraisDesBilletsDémonétisés.date_d_application égal à |2006-01-01|
-  définition RepriseSansFraisDesBilletsDémonétisés.date_de_présentation égal à |2012-02-17|
-  définition RepriseSansFraisDesBilletsDémonétisés.billet_visé_par_l_annexe égal à vrai
-  définition RepriseSansFraisDesBilletsDémonétisés.guichet_habilité égal à vrai
-  définition RepriseSansFraisDesBilletsDémonétisés.conditions_du_décret_2001_933_respectées égal à vrai
-  assertion RepriseSansFraisDesBilletsDémonétisés.reprise_sans_frais
+déclaration champ d'application TestRepriseSansFraisDesBilletsDémonétisés:
+  présentation_le_dernier_jour champ d'application RepriseSansFraisDesBilletsDémonétisés
+  présentation_la_veille champ d'application RepriseSansFraisDesBilletsDémonétisés
+  présentation_le_lendemain champ d'application RepriseSansFraisDesBilletsDémonétisés
+  billet_hors_annexe champ d'application RepriseSansFraisDesBilletsDémonétisés
+  guichet_non_habilité champ d'application RepriseSansFraisDesBilletsDémonétisés
+  décret_2001_933_non_respecté champ d'application RepriseSansFraisDesBilletsDémonétisés
+
+champ d'application TestRepriseSansFraisDesBilletsDémonétisés:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le 2012-02-17, borne incluse, toutes conditions réunies.
+  définition présentation_le_dernier_jour.date_d_application égal à |2005-08-25|
+  définition présentation_le_dernier_jour.date_de_présentation égal à |2012-02-17|
+  définition présentation_le_dernier_jour.billet_visé_par_l_annexe égal à vrai
+  définition présentation_le_dernier_jour.guichet_habilité égal à vrai
+  définition présentation_le_dernier_jour.conditions_du_décret_2001_933_respectées égal à vrai
+  assertion présentation_le_dernier_jour.dans_la_période_de_reprise = vrai
+  assertion présentation_le_dernier_jour.reprise_sans_frais = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le 2012-02-16, juste avant la borne.
+  définition présentation_la_veille.date_d_application égal à |2005-08-25|
+  définition présentation_la_veille.date_de_présentation égal à |2012-02-16|
+  définition présentation_la_veille.billet_visé_par_l_annexe égal à vrai
+  définition présentation_la_veille.guichet_habilité égal à vrai
+  définition présentation_la_veille.conditions_du_décret_2001_933_respectées égal à vrai
+  assertion présentation_la_veille.dans_la_période_de_reprise = vrai
+  assertion présentation_la_veille.reprise_sans_frais = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le 2012-02-18, juste après la borne : hors période.
+  définition présentation_le_lendemain.date_d_application égal à |2005-08-25|
+  définition présentation_le_lendemain.date_de_présentation égal à |2012-02-18|
+  définition présentation_le_lendemain.billet_visé_par_l_annexe égal à vrai
+  définition présentation_le_lendemain.guichet_habilité égal à vrai
+  définition présentation_le_lendemain.conditions_du_décret_2001_933_respectées égal à vrai
+  assertion présentation_le_lendemain.dans_la_période_de_reprise = faux
+  assertion présentation_le_lendemain.reprise_sans_frais = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; coupure absente de l'annexe.
+  définition billet_hors_annexe.date_d_application égal à |2005-08-25|
+  définition billet_hors_annexe.date_de_présentation égal à |2010-06-01|
+  définition billet_hors_annexe.billet_visé_par_l_annexe égal à faux
+  définition billet_hors_annexe.guichet_habilité égal à vrai
+  définition billet_hors_annexe.conditions_du_décret_2001_933_respectées égal à vrai
+  assertion billet_hors_annexe.dans_la_période_de_reprise = vrai
+  assertion billet_hors_annexe.reprise_sans_frais = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; guichet autre que les trois établissements cités.
+  définition guichet_non_habilité.date_d_application égal à |2005-08-25|
+  définition guichet_non_habilité.date_de_présentation égal à |2010-06-01|
+  définition guichet_non_habilité.billet_visé_par_l_annexe égal à vrai
+  définition guichet_non_habilité.guichet_habilité égal à faux
+  définition guichet_non_habilité.conditions_du_décret_2001_933_respectées égal à vrai
+  assertion guichet_non_habilité.dans_la_période_de_reprise = vrai
+  assertion guichet_non_habilité.reprise_sans_frais = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispositions du décret n° 2001-933 non respectées.
+  définition décret_2001_933_non_respecté.date_d_application égal à |2005-08-25|
+  définition décret_2001_933_non_respecté.date_de_présentation égal à |2010-06-01|
+  définition décret_2001_933_non_respecté.billet_visé_par_l_annexe égal à vrai
+  définition décret_2001_933_non_respecté.guichet_habilité égal à vrai
+  définition décret_2001_933_non_respecté.conditions_du_décret_2001_933_respectées égal à faux
+  assertion décret_2001_933_non_respecté.dans_la_période_de_reprise = vrai
+  assertion décret_2001_933_non_respecté.reprise_sans_frais = faux
 ```

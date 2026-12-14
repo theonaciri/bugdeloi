@@ -4,13 +4,9 @@ La certification résulte de l'apposition sur le chèque par le tiré d'une form
 
 Interface `CertificationDuChèqueR131_2@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
 
+L'appelant fournit les éléments apposés par le tiré (signature, mention de certification, date, montant, désignation de l'établissement), le caractère indélébile du procédé, l'appréciation de la garantie de sécurité qu'il offre, et, pour une remise exigée, si le chèque remis relève du troisième alinéa de l'article L. 131-7. Les sorties disent si les mentions sont complètes, si la certification est valable et si l'exigence de remise d'un chèque certifié est satisfaite (vrai aussi quand aucune remise n'est exigée).
+
 ```catala
-# LEGIARTI000006678671
-déclaration constante date_minimale_d_application contenu date
-
-# LEGIARTI000006678671
-définition date_minimale_d_application égal à |2006-09-07|
-
 déclaration champ d'application CertificationDuChèqueR131_2:
   entrée date_d_application contenu date
   entrée signature_du_tiré contenu booléen
@@ -27,45 +23,196 @@ déclaration champ d'application CertificationDuChèqueR131_2:
   résultat exigence_de_remise_satisfaite contenu booléen
 
 champ d'application CertificationDuChèqueR131_2:
-  # LEGIARTI000006678671, début de validité de la version.
+  # LEGIARTI000006678671, version applicable à compter du 2006-09-07.
   assertion date_d_application >= |2006-09-07|
 
-  # LEGIARTI000006678671
+  # Article R131-2, première phrase : outre la signature du tiré, les mentions relatives à la
+  # certification et à sa date, au montant et à la désignation de l'établissement tiré.
   définition mentions_de_certification_complètes égal à
     signature_du_tiré
     et mention_de_certification
-    et (correspondance date_de_certification
-      | Absent -> faux
-      | Présent _ -> vrai)
-    et (correspondance montant_du_chèque
-      | Absent -> faux
-      | Présent _ -> vrai)
+    et date_de_certification sous forme Présent
+    et montant_du_chèque sous forme Présent
     et désignation_de_l_établissement_tiré
 
-  # LEGIARTI000006678671
+  # Article R131-2, deuxième phrase : procédé de marquage ou d'impression indélébile offrant toute
+  # garantie de sécurité (appréciation reçue).
   définition certification_valable égal à
     mentions_de_certification_complètes
     et procédé_indélébile
     et appréciation_procédé_offre_toute_garantie_de_sécurité
 
-  # LEGIARTI000006678671
+  # Article R131-2, troisième phrase : l'exigence de remise d'un chèque certifié est satisfaite par un
+  # chèque certifié, ou par un chèque émis selon le troisième alinéa de l'article L. 131-7.
   définition exigence_de_remise_satisfaite égal à
-    (non remise_d_un_chèque_certifié_exigée)
+    non remise_d_un_chèque_certifié_exigée
     ou certification_valable
     ou chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7
+```
 
+```catala
 #[test]
-champ d'application Test_CertificationDuChèqueR131_2_valable:
-  définition CertificationDuChèqueR131_2.date_d_application égal à |2006-09-07|
-  définition CertificationDuChèqueR131_2.signature_du_tiré égal à vrai
-  définition CertificationDuChèqueR131_2.mention_de_certification égal à vrai
-  définition CertificationDuChèqueR131_2.date_de_certification égal à Présent |2006-09-07|
-  définition CertificationDuChèqueR131_2.montant_du_chèque égal à Présent 100,00 €
-  définition CertificationDuChèqueR131_2.désignation_de_l_établissement_tiré égal à vrai
-  définition CertificationDuChèqueR131_2.procédé_indélébile égal à vrai
-  définition CertificationDuChèqueR131_2.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
-  définition CertificationDuChèqueR131_2.remise_d_un_chèque_certifié_exigée égal à vrai
-  définition CertificationDuChèqueR131_2.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
-  assertion CertificationDuChèqueR131_2.certification_valable = vrai
-  assertion CertificationDuChèqueR131_2.exigence_de_remise_satisfaite = vrai
+déclaration champ d'application TestCertificationDuChèqueR131_2:
+  certification_valable champ d'application CertificationDuChèqueR131_2
+  sans_signature champ d'application CertificationDuChèqueR131_2
+  sans_mention_de_certification champ d'application CertificationDuChèqueR131_2
+  sans_date champ d'application CertificationDuChèqueR131_2
+  sans_montant champ d'application CertificationDuChèqueR131_2
+  sans_désignation champ d'application CertificationDuChèqueR131_2
+  procédé_effaçable champ d'application CertificationDuChèqueR131_2
+  sécurité_insuffisante champ d'application CertificationDuChèqueR131_2
+  remise_non_exigée champ d'application CertificationDuChèqueR131_2
+  chèque_l131_7 champ d'application CertificationDuChèqueR131_2
+
+champ d'application TestCertificationDuChèqueR131_2:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les mentions, procédé indélébile et sûr, remise exigée.
+  définition certification_valable.date_d_application égal à |2006-09-07|
+  définition certification_valable.signature_du_tiré égal à vrai
+  définition certification_valable.mention_de_certification égal à vrai
+  définition certification_valable.date_de_certification égal à Présent contenu |2007-01-15|
+  définition certification_valable.montant_du_chèque égal à Présent contenu 1 500 €
+  définition certification_valable.désignation_de_l_établissement_tiré égal à vrai
+  définition certification_valable.procédé_indélébile égal à vrai
+  définition certification_valable.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition certification_valable.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition certification_valable.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion certification_valable.mentions_de_certification_complètes = vrai
+  assertion certification_valable.certification_valable = vrai
+  assertion certification_valable.exigence_de_remise_satisfaite = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature du tiré manquante.
+  définition sans_signature.date_d_application égal à |2006-09-07|
+  définition sans_signature.signature_du_tiré égal à faux
+  définition sans_signature.mention_de_certification égal à vrai
+  définition sans_signature.date_de_certification égal à Présent contenu |2007-01-15|
+  définition sans_signature.montant_du_chèque égal à Présent contenu 1 500 €
+  définition sans_signature.désignation_de_l_établissement_tiré égal à vrai
+  définition sans_signature.procédé_indélébile égal à vrai
+  définition sans_signature.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition sans_signature.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition sans_signature.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion sans_signature.mentions_de_certification_complètes = faux
+  assertion sans_signature.certification_valable = faux
+  assertion sans_signature.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention de certification manquante.
+  définition sans_mention_de_certification.date_d_application égal à |2006-09-07|
+  définition sans_mention_de_certification.signature_du_tiré égal à vrai
+  définition sans_mention_de_certification.mention_de_certification égal à faux
+  définition sans_mention_de_certification.date_de_certification égal à Présent contenu |2007-01-15|
+  définition sans_mention_de_certification.montant_du_chèque égal à Présent contenu 1 500 €
+  définition sans_mention_de_certification.désignation_de_l_établissement_tiré égal à vrai
+  définition sans_mention_de_certification.procédé_indélébile égal à vrai
+  définition sans_mention_de_certification.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition sans_mention_de_certification.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition sans_mention_de_certification.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion sans_mention_de_certification.mentions_de_certification_complètes = faux
+  assertion sans_mention_de_certification.certification_valable = faux
+  assertion sans_mention_de_certification.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de certification non portée.
+  définition sans_date.date_d_application égal à |2006-09-07|
+  définition sans_date.signature_du_tiré égal à vrai
+  définition sans_date.mention_de_certification égal à vrai
+  définition sans_date.date_de_certification égal à Absent
+  définition sans_date.montant_du_chèque égal à Présent contenu 1 500 €
+  définition sans_date.désignation_de_l_établissement_tiré égal à vrai
+  définition sans_date.procédé_indélébile égal à vrai
+  définition sans_date.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition sans_date.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition sans_date.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion sans_date.mentions_de_certification_complètes = faux
+  assertion sans_date.certification_valable = faux
+  assertion sans_date.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant non porté.
+  définition sans_montant.date_d_application égal à |2006-09-07|
+  définition sans_montant.signature_du_tiré égal à vrai
+  définition sans_montant.mention_de_certification égal à vrai
+  définition sans_montant.date_de_certification égal à Présent contenu |2007-01-15|
+  définition sans_montant.montant_du_chèque égal à Absent
+  définition sans_montant.désignation_de_l_établissement_tiré égal à vrai
+  définition sans_montant.procédé_indélébile égal à vrai
+  définition sans_montant.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition sans_montant.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition sans_montant.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion sans_montant.mentions_de_certification_complètes = faux
+  assertion sans_montant.certification_valable = faux
+  assertion sans_montant.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement tiré non désigné.
+  définition sans_désignation.date_d_application égal à |2006-09-07|
+  définition sans_désignation.signature_du_tiré égal à vrai
+  définition sans_désignation.mention_de_certification égal à vrai
+  définition sans_désignation.date_de_certification égal à Présent contenu |2007-01-15|
+  définition sans_désignation.montant_du_chèque égal à Présent contenu 1 500 €
+  définition sans_désignation.désignation_de_l_établissement_tiré égal à faux
+  définition sans_désignation.procédé_indélébile égal à vrai
+  définition sans_désignation.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition sans_désignation.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition sans_désignation.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion sans_désignation.mentions_de_certification_complètes = faux
+  assertion sans_désignation.certification_valable = faux
+  assertion sans_désignation.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; procédé non indélébile.
+  définition procédé_effaçable.date_d_application égal à |2006-09-07|
+  définition procédé_effaçable.signature_du_tiré égal à vrai
+  définition procédé_effaçable.mention_de_certification égal à vrai
+  définition procédé_effaçable.date_de_certification égal à Présent contenu |2007-01-15|
+  définition procédé_effaçable.montant_du_chèque égal à Présent contenu 1 500 €
+  définition procédé_effaçable.désignation_de_l_établissement_tiré égal à vrai
+  définition procédé_effaçable.procédé_indélébile égal à faux
+  définition procédé_effaçable.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition procédé_effaçable.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition procédé_effaçable.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion procédé_effaçable.mentions_de_certification_complètes = vrai
+  assertion procédé_effaçable.certification_valable = faux
+  assertion procédé_effaçable.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; procédé jugé sans garantie de sécurité.
+  définition sécurité_insuffisante.date_d_application égal à |2006-09-07|
+  définition sécurité_insuffisante.signature_du_tiré égal à vrai
+  définition sécurité_insuffisante.mention_de_certification égal à vrai
+  définition sécurité_insuffisante.date_de_certification égal à Présent contenu |2007-01-15|
+  définition sécurité_insuffisante.montant_du_chèque égal à Présent contenu 1 500 €
+  définition sécurité_insuffisante.désignation_de_l_établissement_tiré égal à vrai
+  définition sécurité_insuffisante.procédé_indélébile égal à vrai
+  définition sécurité_insuffisante.appréciation_procédé_offre_toute_garantie_de_sécurité égal à faux
+  définition sécurité_insuffisante.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition sécurité_insuffisante.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion sécurité_insuffisante.mentions_de_certification_complètes = vrai
+  assertion sécurité_insuffisante.certification_valable = faux
+  assertion sécurité_insuffisante.exigence_de_remise_satisfaite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; certification incomplète mais aucune remise exigée.
+  définition remise_non_exigée.date_d_application égal à |2006-09-07|
+  définition remise_non_exigée.signature_du_tiré égal à faux
+  définition remise_non_exigée.mention_de_certification égal à vrai
+  définition remise_non_exigée.date_de_certification égal à Présent contenu |2007-01-15|
+  définition remise_non_exigée.montant_du_chèque égal à Présent contenu 1 500 €
+  définition remise_non_exigée.désignation_de_l_établissement_tiré égal à vrai
+  définition remise_non_exigée.procédé_indélébile égal à vrai
+  définition remise_non_exigée.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition remise_non_exigée.remise_d_un_chèque_certifié_exigée égal à faux
+  définition remise_non_exigée.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à faux
+  assertion remise_non_exigée.mentions_de_certification_complètes = faux
+  assertion remise_non_exigée.certification_valable = faux
+  assertion remise_non_exigée.exigence_de_remise_satisfaite = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise exigée, certification incomplète, chèque émis selon l'article L. 131-7.
+  définition chèque_l131_7.date_d_application égal à |2006-09-07|
+  définition chèque_l131_7.signature_du_tiré égal à faux
+  définition chèque_l131_7.mention_de_certification égal à vrai
+  définition chèque_l131_7.date_de_certification égal à Présent contenu |2007-01-15|
+  définition chèque_l131_7.montant_du_chèque égal à Présent contenu 1 500 €
+  définition chèque_l131_7.désignation_de_l_établissement_tiré égal à vrai
+  définition chèque_l131_7.procédé_indélébile égal à vrai
+  définition chèque_l131_7.appréciation_procédé_offre_toute_garantie_de_sécurité égal à vrai
+  définition chèque_l131_7.remise_d_un_chèque_certifié_exigée égal à vrai
+  définition chèque_l131_7.chèque_émis_selon_le_troisième_alinéa_de_l_article_l131_7 égal à vrai
+  assertion chèque_l131_7.mentions_de_certification_complètes = faux
+  assertion chèque_l131_7.certification_valable = faux
+  assertion chèque_l131_7.exigence_de_remise_satisfaite = vrai
+
 ```

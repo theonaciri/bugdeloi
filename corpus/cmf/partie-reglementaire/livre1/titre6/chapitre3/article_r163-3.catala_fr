@@ -4,6 +4,8 @@ Le fait, pour toute personne chargée à un titre quelconque de la direction ou 
 
 Interface `FraisOpérationsTransfrontalières@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
 
+L'appelant fournit la qualité de l'auteur, la nature, la devise, le caractère transfrontalier, le montant et les frais de l'opération facturée, puis les caractéristiques de l'opération nationale qui sert de terme de comparaison (même nature, en euros, facturée par le même établissement ou service, sur le territoire de l'État membre, même montant, mêmes renseignements disponibles, ce dernier point étant une appréciation). La sortie dit si les éléments de la contravention de 1re classe sont réunis. La lecture de « frais différents » (toute différence, ou seulement des frais supérieurs) est une entrée, conformément au candidat AMBIGUITE de la fiche.
+
 ```catala
 déclaration énumération FraisOpérationsTransfrontalièresQualitéAuteur:
   -- DirectionOuAdministrationÉtablissementDeCrédit
@@ -36,70 +38,443 @@ déclaration champ d'application FraisOpérationsTransfrontalières:
   entrée appréciation_mêmes_renseignements_disponibles contenu booléen
   entrée lecture_de_la_différence_de_frais contenu FraisOpérationsTransfrontalièresLectureDifférence
   résultat contravention_constituée contenu booléen
-```
+  interne auteur_visé contenu booléen
+  interne opération_visée contenu booléen
+  interne terme_de_comparaison_prévu contenu booléen
+  interne frais_différents contenu booléen
 
-```catala
-# LEGIARTI000006680087
-déclaration seuil_montant_maximum_opération contenu argent égal à 50000 €
-```
-
-```catala
 champ d'application FraisOpérationsTransfrontalières:
-  # LEGIARTI000006680087, début de validité de la version.
+  # LEGIARTI000006680087, version applicable à compter du 2006-01-01.
   assertion date_d_application >= |2006-01-01|
 
+  # Article R163-3, alinéa unique : personne chargée de la direction ou de l'administration d'un
+  # établissement de crédit ou d'un établissement ou service de l'article L. 518-1, Trésor public
+  # excepté.
+  définition auteur_visé égal à
+    selon qualité_de_l_auteur sous forme
+    -- DirectionOuAdministrationÉtablissementDeCrédit : vrai
+    -- DirectionOuAdministrationÉtablissementL518_1HorsTrésorPublic : vrai
+    -- AutrePersonne : faux
+
+  # Article R163-3, alinéa unique : paiement électronique ou virement en euros, entre deux Etats
+  # membres, « d'un montant maximum de 50 000 euros » (seuil inclus).
+  définition opération_visée égal à
+    (selon nature_de_l_opération sous forme
+     -- PaiementÉlectronique : vrai
+     -- Virement : vrai
+     -- Autre : faux)
+    et opération_en_euros
+    et opération_entre_deux_États_membres
+    # Article R163-3, alinéa unique : montant maximum de 50 000 euros.
+    et montant_de_l_opération <= 50 000 €
+
+  # Article R163-3, alinéa unique : opérations nationales en euros, sur le territoire de l'Etat
+  # membre, de même nature et de même montant, facturées par l'établissement ou le service en cause,
+  # pour lesquelles il dispose des mêmes renseignements (appréciation reçue).
+  définition terme_de_comparaison_prévu égal à
+    nature_de_l_opération_nationale_identique
+    et opération_nationale_en_euros
+    et opération_nationale_facturée_par_le_même_établissement_ou_service
+    et opération_nationale_sur_le_territoire_de_l_État_membre
+    et appréciation_mêmes_renseignements_disponibles
+    et montant_de_l_opération_nationale = montant_de_l_opération
+
+  # Article R163-3, alinéa unique : « des frais différents ». Candidat AMBIGUITE de la fiche : toute
+  # différence (lecture littérale) ou seulement des frais supérieurs ; la lecture est une entrée.
+  définition frais_différents égal à
+    selon lecture_de_la_différence_de_frais sous forme
+    -- TouteDifférence :
+      frais_facturés_pour_l_opération != frais_facturés_pour_l_opération_nationale
+    -- SeulementFraisSupérieurs :
+      frais_facturés_pour_l_opération > frais_facturés_pour_l_opération_nationale
+
+  # Article R163-3, alinéa unique : la contravention de 1re classe suppose tous ces éléments.
   définition contravention_constituée égal à
-    si
-      (selon qualité_de_l_auteur sont
-        -- DirectionOuAdministrationÉtablissementDeCrédit alors vrai
-        -- DirectionOuAdministrationÉtablissementL518_1HorsTrésorPublic alors vrai
-        -- AutrePersonne alors faux)
-      et (selon nature_de_l_opération sont
-        -- PaiementÉlectronique alors vrai
-        -- Virement alors vrai
-        -- Autre alors faux)
-      et opération_en_euros
-      et opération_entre_deux_États_membres
-      et montant_de_l_opération <= seuil_montant_maximum_opération
-      et nature_de_l_opération_nationale_identique
-      et opération_nationale_en_euros
-      et opération_nationale_facturée_par_le_même_établissement_ou_service
-      et opération_nationale_sur_le_territoire_de_l_État_membre
-      et appréciation_mêmes_renseignements_disponibles
-      et montant_de_l_opération_nationale = montant_de_l_opération
-      et (selon lecture_de_la_différence_de_frais sont
-        -- TouteDifférence alors
-             frais_facturés_pour_l_opération <> frais_facturés_pour_l_opération_nationale
-        -- SeulementFraisSupérieurs alors
-             frais_facturés_pour_l_opération > frais_facturés_pour_l_opération_nationale)
-    alors vrai
-    sinon faux
+    auteur_visé et opération_visée et terme_de_comparaison_prévu et frais_différents
 ```
 
 ```catala
 #[test]
-champ d'application TestContraventionConstituée:
-  définition FraisOpérationsTransfrontalières.date_d_application égal à |2026-12-13|
-  définition FraisOpérationsTransfrontalières.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
-  définition FraisOpérationsTransfrontalières.nature_de_l_opération égal à Virement
-  définition FraisOpérationsTransfrontalières.opération_en_euros égal à vrai
-  définition FraisOpérationsTransfrontalières.opération_entre_deux_États_membres égal à vrai
-  définition FraisOpérationsTransfrontalières.montant_de_l_opération égal à 50000 €
-  définition FraisOpérationsTransfrontalières.frais_facturés_pour_l_opération égal à 12 €
-  définition FraisOpérationsTransfrontalières.montant_de_l_opération_nationale égal à 50000 €
-  définition FraisOpérationsTransfrontalières.frais_facturés_pour_l_opération_nationale égal à 5 €
-  définition FraisOpérationsTransfrontalières.nature_de_l_opération_nationale_identique égal à vrai
-  définition FraisOpérationsTransfrontalières.opération_nationale_en_euros égal à vrai
-  définition FraisOpérationsTransfrontalières.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
-  définition FraisOpérationsTransfrontalières.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
-  définition FraisOpérationsTransfrontalières.appréciation_mêmes_renseignements_disponibles égal à vrai
-  définition FraisOpérationsTransfrontalières.lecture_de_la_différence_de_frais égal à TouteDifférence
-  assertion FraisOpérationsTransfrontalières.contravention_constituée
+déclaration champ d'application TestFraisOpérationsTransfrontalières:
+  exemple_de_la_fiche champ d'application FraisOpérationsTransfrontalières
+  autre_établissement champ d'application FraisOpérationsTransfrontalières
+  renseignements_différents champ d'application FraisOpérationsTransfrontalières
+  établissement_l518_1 champ d'application FraisOpérationsTransfrontalières
+  autre_personne champ d'application FraisOpérationsTransfrontalières
+  paiement_électronique champ d'application FraisOpérationsTransfrontalières
+  autre_nature champ d'application FraisOpérationsTransfrontalières
+  opération_hors_euros champ d'application FraisOpérationsTransfrontalières
+  opération_non_transfrontalière champ d'application FraisOpérationsTransfrontalières
+  montant_égal_au_maximum champ d'application FraisOpérationsTransfrontalières
+  montant_juste_au_dessus champ d'application FraisOpérationsTransfrontalières
+  montant_juste_en_dessous champ d'application FraisOpérationsTransfrontalières
+  montants_différents champ d'application FraisOpérationsTransfrontalières
+  nature_nationale_différente champ d'application FraisOpérationsTransfrontalières
+  nationale_hors_euros champ d'application FraisOpérationsTransfrontalières
+  nationale_hors_territoire champ d'application FraisOpérationsTransfrontalières
+  frais_égaux champ d'application FraisOpérationsTransfrontalières
+  frais_inférieurs_lecture_littérale champ d'application FraisOpérationsTransfrontalières
+  frais_inférieurs_lecture_restreinte champ d'application FraisOpérationsTransfrontalières
+  frais_supérieurs_lecture_restreinte champ d'application FraisOpérationsTransfrontalières
+
+champ d'application TestFraisOpérationsTransfrontalières:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, deux virements de 100 €, frais de 12 € contre 10 €, même établissement et mêmes renseignements : constituée.
+  définition exemple_de_la_fiche.date_d_application égal à |2006-01-01|
+  définition exemple_de_la_fiche.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition exemple_de_la_fiche.nature_de_l_opération égal à Virement
+  définition exemple_de_la_fiche.opération_en_euros égal à vrai
+  définition exemple_de_la_fiche.opération_entre_deux_États_membres égal à vrai
+  définition exemple_de_la_fiche.montant_de_l_opération égal à 100 €
+  définition exemple_de_la_fiche.frais_facturés_pour_l_opération égal à 12 €
+  définition exemple_de_la_fiche.montant_de_l_opération_nationale égal à 100 €
+  définition exemple_de_la_fiche.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition exemple_de_la_fiche.nature_de_l_opération_nationale_identique égal à vrai
+  définition exemple_de_la_fiche.opération_nationale_en_euros égal à vrai
+  définition exemple_de_la_fiche.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition exemple_de_la_fiche.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition exemple_de_la_fiche.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition exemple_de_la_fiche.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion exemple_de_la_fiche.contravention_constituée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, opération nationale facturée par un autre établissement : écartée.
+  définition autre_établissement.date_d_application égal à |2006-01-01|
+  définition autre_établissement.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition autre_établissement.nature_de_l_opération égal à Virement
+  définition autre_établissement.opération_en_euros égal à vrai
+  définition autre_établissement.opération_entre_deux_États_membres égal à vrai
+  définition autre_établissement.montant_de_l_opération égal à 100 €
+  définition autre_établissement.frais_facturés_pour_l_opération égal à 12 €
+  définition autre_établissement.montant_de_l_opération_nationale égal à 100 €
+  définition autre_établissement.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition autre_établissement.nature_de_l_opération_nationale_identique égal à vrai
+  définition autre_établissement.opération_nationale_en_euros égal à vrai
+  définition autre_établissement.opération_nationale_facturée_par_le_même_établissement_ou_service égal à faux
+  définition autre_établissement.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition autre_établissement.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition autre_établissement.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion autre_établissement.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, renseignements disponibles différents : écartée.
+  définition renseignements_différents.date_d_application égal à |2006-01-01|
+  définition renseignements_différents.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition renseignements_différents.nature_de_l_opération égal à Virement
+  définition renseignements_différents.opération_en_euros égal à vrai
+  définition renseignements_différents.opération_entre_deux_États_membres égal à vrai
+  définition renseignements_différents.montant_de_l_opération égal à 100 €
+  définition renseignements_différents.frais_facturés_pour_l_opération égal à 12 €
+  définition renseignements_différents.montant_de_l_opération_nationale égal à 100 €
+  définition renseignements_différents.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition renseignements_différents.nature_de_l_opération_nationale_identique égal à vrai
+  définition renseignements_différents.opération_nationale_en_euros égal à vrai
+  définition renseignements_différents.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition renseignements_différents.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition renseignements_différents.appréciation_mêmes_renseignements_disponibles égal à faux
+  définition renseignements_différents.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion renseignements_différents.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; auteur dirigeant un établissement de l'article L. 518-1 : constituée.
+  définition établissement_l518_1.date_d_application égal à |2006-01-01|
+  définition établissement_l518_1.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementL518_1HorsTrésorPublic
+  définition établissement_l518_1.nature_de_l_opération égal à Virement
+  définition établissement_l518_1.opération_en_euros égal à vrai
+  définition établissement_l518_1.opération_entre_deux_États_membres égal à vrai
+  définition établissement_l518_1.montant_de_l_opération égal à 100 €
+  définition établissement_l518_1.frais_facturés_pour_l_opération égal à 12 €
+  définition établissement_l518_1.montant_de_l_opération_nationale égal à 100 €
+  définition établissement_l518_1.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition établissement_l518_1.nature_de_l_opération_nationale_identique égal à vrai
+  définition établissement_l518_1.opération_nationale_en_euros égal à vrai
+  définition établissement_l518_1.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition établissement_l518_1.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition établissement_l518_1.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition établissement_l518_1.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion établissement_l518_1.contravention_constituée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; auteur hors des personnes visées : écartée.
+  définition autre_personne.date_d_application égal à |2006-01-01|
+  définition autre_personne.qualité_de_l_auteur égal à AutrePersonne
+  définition autre_personne.nature_de_l_opération égal à Virement
+  définition autre_personne.opération_en_euros égal à vrai
+  définition autre_personne.opération_entre_deux_États_membres égal à vrai
+  définition autre_personne.montant_de_l_opération égal à 100 €
+  définition autre_personne.frais_facturés_pour_l_opération égal à 12 €
+  définition autre_personne.montant_de_l_opération_nationale égal à 100 €
+  définition autre_personne.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition autre_personne.nature_de_l_opération_nationale_identique égal à vrai
+  définition autre_personne.opération_nationale_en_euros égal à vrai
+  définition autre_personne.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition autre_personne.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition autre_personne.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition autre_personne.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion autre_personne.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement électronique plutôt que virement : constituée.
+  définition paiement_électronique.date_d_application égal à |2006-01-01|
+  définition paiement_électronique.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition paiement_électronique.nature_de_l_opération égal à PaiementÉlectronique
+  définition paiement_électronique.opération_en_euros égal à vrai
+  définition paiement_électronique.opération_entre_deux_États_membres égal à vrai
+  définition paiement_électronique.montant_de_l_opération égal à 100 €
+  définition paiement_électronique.frais_facturés_pour_l_opération égal à 12 €
+  définition paiement_électronique.montant_de_l_opération_nationale égal à 100 €
+  définition paiement_électronique.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition paiement_électronique.nature_de_l_opération_nationale_identique égal à vrai
+  définition paiement_électronique.opération_nationale_en_euros égal à vrai
+  définition paiement_électronique.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition paiement_électronique.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition paiement_électronique.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition paiement_électronique.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion paiement_électronique.contravention_constituée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération ni paiement électronique ni virement : écartée.
+  définition autre_nature.date_d_application égal à |2006-01-01|
+  définition autre_nature.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition autre_nature.nature_de_l_opération égal à Autre
+  définition autre_nature.opération_en_euros égal à vrai
+  définition autre_nature.opération_entre_deux_États_membres égal à vrai
+  définition autre_nature.montant_de_l_opération égal à 100 €
+  définition autre_nature.frais_facturés_pour_l_opération égal à 12 €
+  définition autre_nature.montant_de_l_opération_nationale égal à 100 €
+  définition autre_nature.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition autre_nature.nature_de_l_opération_nationale_identique égal à vrai
+  définition autre_nature.opération_nationale_en_euros égal à vrai
+  définition autre_nature.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition autre_nature.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition autre_nature.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition autre_nature.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion autre_nature.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération transfrontalière non libellée en euros : écartée.
+  définition opération_hors_euros.date_d_application égal à |2006-01-01|
+  définition opération_hors_euros.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition opération_hors_euros.nature_de_l_opération égal à Virement
+  définition opération_hors_euros.opération_en_euros égal à faux
+  définition opération_hors_euros.opération_entre_deux_États_membres égal à vrai
+  définition opération_hors_euros.montant_de_l_opération égal à 100 €
+  définition opération_hors_euros.frais_facturés_pour_l_opération égal à 12 €
+  définition opération_hors_euros.montant_de_l_opération_nationale égal à 100 €
+  définition opération_hors_euros.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition opération_hors_euros.nature_de_l_opération_nationale_identique égal à vrai
+  définition opération_hors_euros.opération_nationale_en_euros égal à vrai
+  définition opération_hors_euros.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition opération_hors_euros.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition opération_hors_euros.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition opération_hors_euros.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion opération_hors_euros.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération qui n'est pas opérée entre deux Etats membres : écartée.
+  définition opération_non_transfrontalière.date_d_application égal à |2006-01-01|
+  définition opération_non_transfrontalière.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition opération_non_transfrontalière.nature_de_l_opération égal à Virement
+  définition opération_non_transfrontalière.opération_en_euros égal à vrai
+  définition opération_non_transfrontalière.opération_entre_deux_États_membres égal à faux
+  définition opération_non_transfrontalière.montant_de_l_opération égal à 100 €
+  définition opération_non_transfrontalière.frais_facturés_pour_l_opération égal à 12 €
+  définition opération_non_transfrontalière.montant_de_l_opération_nationale égal à 100 €
+  définition opération_non_transfrontalière.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition opération_non_transfrontalière.nature_de_l_opération_nationale_identique égal à vrai
+  définition opération_non_transfrontalière.opération_nationale_en_euros égal à vrai
+  définition opération_non_transfrontalière.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition opération_non_transfrontalière.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition opération_non_transfrontalière.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition opération_non_transfrontalière.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion opération_non_transfrontalière.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opérations de 50 000 € : seuil inclus : constituée.
+  définition montant_égal_au_maximum.date_d_application égal à |2006-01-01|
+  définition montant_égal_au_maximum.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition montant_égal_au_maximum.nature_de_l_opération égal à Virement
+  définition montant_égal_au_maximum.opération_en_euros égal à vrai
+  définition montant_égal_au_maximum.opération_entre_deux_États_membres égal à vrai
+  définition montant_égal_au_maximum.montant_de_l_opération égal à 50 000 €
+  définition montant_égal_au_maximum.frais_facturés_pour_l_opération égal à 12 €
+  définition montant_égal_au_maximum.montant_de_l_opération_nationale égal à 50 000 €
+  définition montant_égal_au_maximum.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition montant_égal_au_maximum.nature_de_l_opération_nationale_identique égal à vrai
+  définition montant_égal_au_maximum.opération_nationale_en_euros égal à vrai
+  définition montant_égal_au_maximum.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition montant_égal_au_maximum.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition montant_égal_au_maximum.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition montant_égal_au_maximum.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion montant_égal_au_maximum.contravention_constituée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opérations de 50 000,01 € : au-delà du maximum : écartée.
+  définition montant_juste_au_dessus.date_d_application égal à |2006-01-01|
+  définition montant_juste_au_dessus.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition montant_juste_au_dessus.nature_de_l_opération égal à Virement
+  définition montant_juste_au_dessus.opération_en_euros égal à vrai
+  définition montant_juste_au_dessus.opération_entre_deux_États_membres égal à vrai
+  définition montant_juste_au_dessus.montant_de_l_opération égal à 50 000,01 €
+  définition montant_juste_au_dessus.frais_facturés_pour_l_opération égal à 12 €
+  définition montant_juste_au_dessus.montant_de_l_opération_nationale égal à 50 000,01 €
+  définition montant_juste_au_dessus.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition montant_juste_au_dessus.nature_de_l_opération_nationale_identique égal à vrai
+  définition montant_juste_au_dessus.opération_nationale_en_euros égal à vrai
+  définition montant_juste_au_dessus.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition montant_juste_au_dessus.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition montant_juste_au_dessus.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition montant_juste_au_dessus.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion montant_juste_au_dessus.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opérations de 49 999,99 € : constituée.
+  définition montant_juste_en_dessous.date_d_application égal à |2006-01-01|
+  définition montant_juste_en_dessous.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition montant_juste_en_dessous.nature_de_l_opération égal à Virement
+  définition montant_juste_en_dessous.opération_en_euros égal à vrai
+  définition montant_juste_en_dessous.opération_entre_deux_États_membres égal à vrai
+  définition montant_juste_en_dessous.montant_de_l_opération égal à 49 999,99 €
+  définition montant_juste_en_dessous.frais_facturés_pour_l_opération égal à 12 €
+  définition montant_juste_en_dessous.montant_de_l_opération_nationale égal à 49 999,99 €
+  définition montant_juste_en_dessous.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition montant_juste_en_dessous.nature_de_l_opération_nationale_identique égal à vrai
+  définition montant_juste_en_dessous.opération_nationale_en_euros égal à vrai
+  définition montant_juste_en_dessous.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition montant_juste_en_dessous.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition montant_juste_en_dessous.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition montant_juste_en_dessous.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion montant_juste_en_dessous.contravention_constituée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération nationale de 101 € : pas de même montant : écartée.
+  définition montants_différents.date_d_application égal à |2006-01-01|
+  définition montants_différents.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition montants_différents.nature_de_l_opération égal à Virement
+  définition montants_différents.opération_en_euros égal à vrai
+  définition montants_différents.opération_entre_deux_États_membres égal à vrai
+  définition montants_différents.montant_de_l_opération égal à 100 €
+  définition montants_différents.frais_facturés_pour_l_opération égal à 12 €
+  définition montants_différents.montant_de_l_opération_nationale égal à 101 €
+  définition montants_différents.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition montants_différents.nature_de_l_opération_nationale_identique égal à vrai
+  définition montants_différents.opération_nationale_en_euros égal à vrai
+  définition montants_différents.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition montants_différents.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition montants_différents.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition montants_différents.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion montants_différents.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération nationale d'une autre nature : écartée.
+  définition nature_nationale_différente.date_d_application égal à |2006-01-01|
+  définition nature_nationale_différente.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition nature_nationale_différente.nature_de_l_opération égal à Virement
+  définition nature_nationale_différente.opération_en_euros égal à vrai
+  définition nature_nationale_différente.opération_entre_deux_États_membres égal à vrai
+  définition nature_nationale_différente.montant_de_l_opération égal à 100 €
+  définition nature_nationale_différente.frais_facturés_pour_l_opération égal à 12 €
+  définition nature_nationale_différente.montant_de_l_opération_nationale égal à 100 €
+  définition nature_nationale_différente.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition nature_nationale_différente.nature_de_l_opération_nationale_identique égal à faux
+  définition nature_nationale_différente.opération_nationale_en_euros égal à vrai
+  définition nature_nationale_différente.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition nature_nationale_différente.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition nature_nationale_différente.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition nature_nationale_différente.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion nature_nationale_différente.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération nationale non libellée en euros : écartée.
+  définition nationale_hors_euros.date_d_application égal à |2006-01-01|
+  définition nationale_hors_euros.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition nationale_hors_euros.nature_de_l_opération égal à Virement
+  définition nationale_hors_euros.opération_en_euros égal à vrai
+  définition nationale_hors_euros.opération_entre_deux_États_membres égal à vrai
+  définition nationale_hors_euros.montant_de_l_opération égal à 100 €
+  définition nationale_hors_euros.frais_facturés_pour_l_opération égal à 12 €
+  définition nationale_hors_euros.montant_de_l_opération_nationale égal à 100 €
+  définition nationale_hors_euros.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition nationale_hors_euros.nature_de_l_opération_nationale_identique égal à vrai
+  définition nationale_hors_euros.opération_nationale_en_euros égal à faux
+  définition nationale_hors_euros.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition nationale_hors_euros.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition nationale_hors_euros.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition nationale_hors_euros.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion nationale_hors_euros.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération nationale hors du territoire de l'Etat membre : écartée.
+  définition nationale_hors_territoire.date_d_application égal à |2006-01-01|
+  définition nationale_hors_territoire.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition nationale_hors_territoire.nature_de_l_opération égal à Virement
+  définition nationale_hors_territoire.opération_en_euros égal à vrai
+  définition nationale_hors_territoire.opération_entre_deux_États_membres égal à vrai
+  définition nationale_hors_territoire.montant_de_l_opération égal à 100 €
+  définition nationale_hors_territoire.frais_facturés_pour_l_opération égal à 12 €
+  définition nationale_hors_territoire.montant_de_l_opération_nationale égal à 100 €
+  définition nationale_hors_territoire.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition nationale_hors_territoire.nature_de_l_opération_nationale_identique égal à vrai
+  définition nationale_hors_territoire.opération_nationale_en_euros égal à vrai
+  définition nationale_hors_territoire.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition nationale_hors_territoire.opération_nationale_sur_le_territoire_de_l_État_membre égal à faux
+  définition nationale_hors_territoire.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition nationale_hors_territoire.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion nationale_hors_territoire.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais de 10 € des deux côtés : écartée.
+  définition frais_égaux.date_d_application égal à |2006-01-01|
+  définition frais_égaux.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition frais_égaux.nature_de_l_opération égal à Virement
+  définition frais_égaux.opération_en_euros égal à vrai
+  définition frais_égaux.opération_entre_deux_États_membres égal à vrai
+  définition frais_égaux.montant_de_l_opération égal à 100 €
+  définition frais_égaux.frais_facturés_pour_l_opération égal à 10 €
+  définition frais_égaux.montant_de_l_opération_nationale égal à 100 €
+  définition frais_égaux.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition frais_égaux.nature_de_l_opération_nationale_identique égal à vrai
+  définition frais_égaux.opération_nationale_en_euros égal à vrai
+  définition frais_égaux.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition frais_égaux.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition frais_égaux.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition frais_égaux.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion frais_égaux.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, frais transfrontaliers de 10 € contre 12 €, toute différence : constituée.
+  définition frais_inférieurs_lecture_littérale.date_d_application égal à |2006-01-01|
+  définition frais_inférieurs_lecture_littérale.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition frais_inférieurs_lecture_littérale.nature_de_l_opération égal à Virement
+  définition frais_inférieurs_lecture_littérale.opération_en_euros égal à vrai
+  définition frais_inférieurs_lecture_littérale.opération_entre_deux_États_membres égal à vrai
+  définition frais_inférieurs_lecture_littérale.montant_de_l_opération égal à 100 €
+  définition frais_inférieurs_lecture_littérale.frais_facturés_pour_l_opération égal à 10 €
+  définition frais_inférieurs_lecture_littérale.montant_de_l_opération_nationale égal à 100 €
+  définition frais_inférieurs_lecture_littérale.frais_facturés_pour_l_opération_nationale égal à 12 €
+  définition frais_inférieurs_lecture_littérale.nature_de_l_opération_nationale_identique égal à vrai
+  définition frais_inférieurs_lecture_littérale.opération_nationale_en_euros égal à vrai
+  définition frais_inférieurs_lecture_littérale.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition frais_inférieurs_lecture_littérale.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition frais_inférieurs_lecture_littérale.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition frais_inférieurs_lecture_littérale.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion frais_inférieurs_lecture_littérale.contravention_constituée = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même cas, seulement des frais supérieurs : écartée.
+  définition frais_inférieurs_lecture_restreinte.date_d_application égal à |2006-01-01|
+  définition frais_inférieurs_lecture_restreinte.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition frais_inférieurs_lecture_restreinte.nature_de_l_opération égal à Virement
+  définition frais_inférieurs_lecture_restreinte.opération_en_euros égal à vrai
+  définition frais_inférieurs_lecture_restreinte.opération_entre_deux_États_membres égal à vrai
+  définition frais_inférieurs_lecture_restreinte.montant_de_l_opération égal à 100 €
+  définition frais_inférieurs_lecture_restreinte.frais_facturés_pour_l_opération égal à 10 €
+  définition frais_inférieurs_lecture_restreinte.montant_de_l_opération_nationale égal à 100 €
+  définition frais_inférieurs_lecture_restreinte.frais_facturés_pour_l_opération_nationale égal à 12 €
+  définition frais_inférieurs_lecture_restreinte.nature_de_l_opération_nationale_identique égal à vrai
+  définition frais_inférieurs_lecture_restreinte.opération_nationale_en_euros égal à vrai
+  définition frais_inférieurs_lecture_restreinte.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition frais_inférieurs_lecture_restreinte.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition frais_inférieurs_lecture_restreinte.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition frais_inférieurs_lecture_restreinte.lecture_de_la_différence_de_frais égal à SeulementFraisSupérieurs
+  assertion frais_inférieurs_lecture_restreinte.contravention_constituée = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais transfrontaliers de 12 € contre 10 €, seulement des frais supérieurs : constituée.
+  définition frais_supérieurs_lecture_restreinte.date_d_application égal à |2006-01-01|
+  définition frais_supérieurs_lecture_restreinte.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition frais_supérieurs_lecture_restreinte.nature_de_l_opération égal à Virement
+  définition frais_supérieurs_lecture_restreinte.opération_en_euros égal à vrai
+  définition frais_supérieurs_lecture_restreinte.opération_entre_deux_États_membres égal à vrai
+  définition frais_supérieurs_lecture_restreinte.montant_de_l_opération égal à 100 €
+  définition frais_supérieurs_lecture_restreinte.frais_facturés_pour_l_opération égal à 12 €
+  définition frais_supérieurs_lecture_restreinte.montant_de_l_opération_nationale égal à 100 €
+  définition frais_supérieurs_lecture_restreinte.frais_facturés_pour_l_opération_nationale égal à 10 €
+  définition frais_supérieurs_lecture_restreinte.nature_de_l_opération_nationale_identique égal à vrai
+  définition frais_supérieurs_lecture_restreinte.opération_nationale_en_euros égal à vrai
+  définition frais_supérieurs_lecture_restreinte.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition frais_supérieurs_lecture_restreinte.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition frais_supérieurs_lecture_restreinte.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition frais_supérieurs_lecture_restreinte.lecture_de_la_différence_de_frais égal à SeulementFraisSupérieurs
+  assertion frais_supérieurs_lecture_restreinte.contravention_constituée = vrai
 ```
-
-Points à vérifier avant d'intégrer ce fichier :
-
-- **Non compilé.** Je n'ai lancé aucun outil. La syntaxe française des `selon … sont`, des comparaisons d'énumérations et du `#[test]` doit être validée avec le compilateur Catala 1.3.2 et corrigée si nécessaire.
-- **Fiche tronquée.** Le classement des alinéas s'arrête au milieu d'une phrase (« terme de comparais… »). Je n'ai donc pas la règle complète qu'elle fixe pour `SeulementFraisSupérieurs`. J'ai retenu « frais facturés strictement supérieurs à ceux de l'opération nationale », ce qui est une interprétation à confirmer. Pour `TouteDifférence`, j'ai retenu « frais différents », qui suit le texte officiel.
-- **Seuil inclus.** Le texte dit « d'un montant maximum de 50 000 euros » et la fiche précise « seuil inclus », d'où `<=`.
-- **Constante.** Une seule constante, citée `# LEGIARTI000006680087`, car le seuil de 50 000 € provient de cet article. Je n'ai pas créé de constante pour L. 518-1, qui est une référence de champ et non une valeur.
