@@ -34,6 +34,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          # Sur une PR, récupérer aussi les deux parents du commit de fusion testé.
+          fetch-depth: 2
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -44,7 +46,7 @@ jobs:
         shell: bash
         env:
           REPOSITORY_OWNER: ${{ github.repository_owner }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           log=$(mktemp)
           trap 'rm -f "$log"' EXIT
@@ -73,8 +75,9 @@ jobs:
           docker pull "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"
 
           # Fiches ajoutées ou modifiées par la PR : comparées à LEGI, interface vérifiée par Catala.
-          if [[ -n $BASE_SHA ]]; then
-            git fetch --depth=1 --no-tags origin "$BASE_SHA" > "$log" 2>&1 || finish FAULT 'N1 · base de la PR' "$?"
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'N1 · base de la PR' "$?"
+            printf 'N1 · comparaison de %s à %s (fusion)\n' "$BASE_SHA" "$GITHUB_SHA"
             SHEET_DIR=$(mktemp -d)
             status=0
             bun scripts/check-sheets.ts --base "$BASE_SHA" --emit-dir "$SHEET_DIR" > "$log" 2>&1 || status=$?
@@ -83,6 +86,7 @@ jobs:
               2) finish FAULT 'N1 · texte LEGI injoignable' "$status" ;;
               *) finish REJECTED 'N1 · fiches et texte LEGI' "$status" ;;
             esac
+            tail -n 1 "$log"
             mapfile -d '' -t SHEETS < <(cd "$SHEET_DIR" && find . -name '*.catala_fr' -print0 | sort -z)
             if (( ${#SHEETS[@]} )); then
               chmod -R a+rX "$SHEET_DIR"
