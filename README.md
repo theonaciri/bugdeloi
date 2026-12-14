@@ -2,6 +2,8 @@
 
 # BugDeLoi
 
+[Contribuer en parallèle avec des sous-agents](docs/ATELIER.md) · [Suivre les tâches intégrées](https://bugdeloi.theonaciri.fr/live) · [Comparer les modèles](https://bugdeloi.theonaciri.fr/modeles)
+
 **Le droit qui calcule, article par article.**
 
 Le Code général des impôts, le Code de la sécurité sociale et le Code de la construction et de
