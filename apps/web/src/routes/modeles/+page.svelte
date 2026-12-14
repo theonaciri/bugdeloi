@@ -407,7 +407,7 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
       <li>Le temps GitHub va de l’ouverture à la fusion. Il dépend surtout de la disponibilité des relecteurs.</li>
       <li>
         Le temps local va de la réservation au dépôt, pour tout le lot. Il n’est relevé que depuis la version actuelle
-        de <span class="mono text-small">tools/bdl.sh</span> : {plural(localPulls, 'PR mesurée', 'PR mesurées')}.
+        de <span class="mono text-small">tools/bdl</span> : {plural(localPulls, 'PR mesurée', 'PR mesurées')}.
       </li>
       <li>
         CodeRabbit ne relit plus les tâches du corpus. La moyenne ne porte que sur les PR qu’il a relues, souvent
