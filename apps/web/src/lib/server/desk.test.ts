@@ -14,9 +14,14 @@ import {
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { beatResults, claimTask, renewLeases, updateLease } from './desk.ts'
+import { beatResults, claimTask, claimTasks, renewLeases, updateLease } from './desk.ts'
 import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts'
-import { createDeskRateLimiter } from './desk-http.ts'
+import {
+  createDeskRateLimiter,
+  createDeskTaskBudget,
+  DEFAULT_MAX_REQUESTS,
+  DESK_MAX_REQUESTS,
+} from './desk-http.ts'
 import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 import { frozenInterfaces } from './interfaces.ts'
 
@@ -101,7 +106,7 @@ describe('schémas du desk', () => {
       family: 'openai',
       limit: 5,
     })
-    for (const invalid of ['limit=0', 'limit=101', 'limit=abc', 'role=unknown', 'extra=1']) {
+    for (const invalid of ['limit=0', 'limit=1001', 'limit=abc', 'role=unknown', 'extra=1']) {
       expect(parseDeskNextInput(new URLSearchParams(invalid))).toBeNull()
     }
   })
@@ -126,12 +131,34 @@ describe('schémas du desk', () => {
 
 test('débit indépendant par IP, avec délai de reprise', () => {
   const limit = createDeskRateLimiter()
-  for (let i = 0; i < 30; i++) expect(limit('192.0.2.1', 0)).toBeNull()
+  for (let i = 0; i < DEFAULT_MAX_REQUESTS; i++) expect(limit('192.0.2.1', 0)).toBeNull()
   const rejected = limit('192.0.2.1', 1000)
   expect(rejected?.status).toBe(429)
   expect(rejected?.headers.get('retry-after')).toBe('59')
   expect(limit('192.0.2.2', 1000)).toBeNull()
   expect(limit('192.0.2.1', 60_000)).toBeNull()
+})
+
+test('le guichet a son propre débit, les autres routes gardent le leur', () => {
+  expect(DEFAULT_MAX_REQUESTS).toBe(30)
+  const desk = createDeskRateLimiter(DESK_MAX_REQUESTS)
+  const other = createDeskRateLimiter()
+  for (let i = 0; i < DESK_MAX_REQUESTS; i++) expect(desk('192.0.2.1', 0)).toBeNull()
+  expect(desk('192.0.2.1', 0)?.status).toBe(429)
+  for (let i = 0; i < DEFAULT_MAX_REQUESTS; i++) expect(other('192.0.2.1', 0)).toBeNull()
+  expect(other('192.0.2.1', 0)?.status).toBe(429)
+})
+
+test('budget de tâches par adresse : accorde le reste, rend la part non attribuée', () => {
+  const budget = createDeskTaskBudget(100, 3_600_000)
+  expect(budget.take('192.0.2.1', 80, 0)).toBe(80)
+  expect(budget.take('192.0.2.1', 80, 1)).toBe(20)
+  expect(budget.take('192.0.2.1', 1, 2)).toBe(0)
+  budget.refund('192.0.2.1', 30, 3)
+  expect(budget.take('192.0.2.1', 50, 4)).toBe(30)
+  // Une autre adresse a son propre budget ; la fenêtre suivante repart de zéro.
+  expect(budget.take('192.0.2.2', 100, 5)).toBe(100)
+  expect(budget.take('192.0.2.1', 100, 3_600_000)).toBe(100)
 })
 
 const url = TEST_DATABASE_URL
@@ -471,3 +498,46 @@ test.skipIf(!reachable)(
   },
   20_000,
 )
+
+test.skipIf(!reachable)('plafond de baux actifs par pseudo, réservation par tranches', async () => {
+  const client = createSql(url, { connection: { default_transaction_read_only: true } })
+  const database = drizzle(client, { schema })
+  const prefix = `test-plafond-${crypto.randomUUID()}`
+  const ids = Array.from({ length: 5 }, (_, i) => `${prefix}-${i}`)
+  const payload: DeskTaskPayload = {
+    node: 'test',
+    legal_units: [],
+    interface: null,
+    context_pack: { objective: 'Donnée de test', code_title: '', article_number: null },
+    blind_to: [],
+    allowed_paths: [],
+  }
+  const handle = `plafond-${crypto.randomUUID().slice(0, 8)}`
+  try {
+    await database.transaction(
+      (tx) => tx.insert(deskTask).values(ids.map((id) => ({ id, role: 'reduce' as const, payload }))),
+      { accessMode: 'read write' },
+    )
+    const input = { handle, role: 'reduce', family: 'openai', limit: 5 } as const
+    const first = await claimTasks(database, input, { maxActive: 3, chunk: 2 })
+    expect(first).toHaveLength(3)
+    // Le plafond est atteint : une nouvelle demande du même pseudo ne reçoit rien.
+    expect(await claimTasks(database, input, { maxActive: 3, chunk: 2 })).toHaveLength(0)
+    // Un autre pseudo n'est pas concerné par ce plafond.
+    expect(
+      await claimTasks(database, { ...input, handle: `${handle}-b` }, { maxActive: 3, chunk: 2 }),
+    ).toHaveLength(2)
+  } finally {
+    try {
+      await database.transaction(
+        async (tx) => {
+          await tx.delete(event).where(inArray(event.subject, ids))
+          await tx.delete(deskTask).where(inArray(deskTask.id, ids))
+        },
+        { accessMode: 'read write' },
+      )
+    } finally {
+      await client.end()
+    }
+  }
+})

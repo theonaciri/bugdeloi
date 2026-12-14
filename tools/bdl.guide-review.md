@@ -52,7 +52,7 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
      ```
 
      Ajoute un champ `#[test]` et une assertion dans `"$essai/$fichier"`. Dans le même shell, utilise
-     le moteur et l’image de `tools/bdl.sh setup`. Seul ce dossier d’essai est monté. Le délai s’applique
+     le moteur et l’image de `tools/bdl.sh setup --local-catala`. Seul ce dossier d’essai est monté. Le délai s’applique
      dans l’image et laisse cinq secondes à Clerk pour s’arrêter avant l’arrêt forcé.
 
      ```bash

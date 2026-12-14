@@ -9,6 +9,7 @@ import {
   METRICS,
   MODEL_PATTERN,
   modelStats,
+  ROLE_LABELS,
   type RoleTotals,
   rankModels,
   recommendedSubagentsBySubscription,
@@ -65,6 +66,12 @@ const dataset: AgentStatsDataset = {
 }
 
 describe('statistiques des agents', () => {
+  test('couvre les huit rôles du guichet, chacun avec un libellé', () => {
+    expect(AGENT_ROLES).toHaveLength(8)
+    for (const role of AGENT_ROLES) expect(ROLE_LABELS[role]).toBeTruthy()
+    expect(AGENT_ROLES).toContain('redteam')
+  })
+
   test('déduit le niveau d’abonnement du seul nom du modèle', () => {
     expect(subscriptionTier('subq-savant-1.4-free')).toBe('gratuit')
     expect(subscriptionTier('claude-haiku-5-5')).toBe('leger')
@@ -84,6 +91,28 @@ describe('statistiques des agents', () => {
 
   test('n’affiche pas un identifiant de modèle qui ressemble à une phrase', () => {
     expect(modelStats(dataset).map((s) => s.family)).not.toContain('google')
+  })
+
+  test('rapporte les corrections au volume fusionné en pondérant par les tâches de chaque rôle', () => {
+    const lots: AgentStatsDataset = {
+      ...dataset,
+      models: [
+        {
+          family: 'openai',
+          model: 'lots',
+          roles: {
+            analyst: totals({ pulls: 3, articles: 90, fix_commits: 2 }),
+            translate: totals({ pulls: 5, articles: 10, fix_commits: 12 }),
+          },
+        },
+        { family: 'openai', model: 'petits-lots', roles: { analyst: totals({}) } },
+      ],
+    }
+    const all = modelStats(lots)
+    expect(all[0]).toMatchObject({ tasksPerPull: 12.5, fixCommitsPer100Tasks: 14 })
+    expect(modelStats(lots, 'translate')[0]).toMatchObject({ tasksPerPull: 2, fixCommitsPer100Tasks: 120 })
+    expect(rankModels(all, 'batch')[0]?.model).toBe('lots')
+    expect(rankModels(all, 'fixes_per_100')[0]?.model).toBe('lots')
   })
 
   test('distingue « non relu » et « non mesuré » de zéro', () => {
@@ -151,6 +180,6 @@ describe('statistiques des agents', () => {
       }
     }
     expect(pulls).toBe(AGENT_STATS.task_pulls)
-    expect(METRICS.map((m) => m.id)).toHaveLength(6)
+    expect(METRICS.map((m) => m.id)).toHaveLength(8)
   })
 })
