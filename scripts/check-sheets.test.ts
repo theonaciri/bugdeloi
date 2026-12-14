@@ -403,6 +403,31 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     ).toEqual([])
   })
 
+  test('accepte le deux-points d’une déclaration placé sur une ligne suivante', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    expect(
+      errors([
+        'déclaration structure Valeur',
+        ':',
+        '  donnée montant contenu argent',
+        'déclaration énumération Choix',
+        '  # commentaire avant le deux-points',
+        '',
+        '  :',
+        '  -- Aucun',
+        'déclaration énumération Autre:',
+        '  -- Aucun',
+        "déclaration champ d'application Test",
+        ':',
+        '  entrée choix contenu Choix',
+      ]),
+    ).toEqual([expect.stringContaining('« Aucun » dupliquée entre « Choix » et « Autre »')])
+    expect(errors(["déclaration champ d'application Test", '  entrée choix contenu booléen'])).toEqual([
+      expect.stringContaining('termine la déclaration'),
+    ])
+  })
+
   test('refuse une entrée sans mot-clé contenu', () => {
     const s = validSheet("déclaration champ d'application Test:\n  entrée actif booléen")
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([

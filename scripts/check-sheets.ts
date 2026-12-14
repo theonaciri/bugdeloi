@@ -73,8 +73,8 @@ export function sheetErrors(
     }
     if (/^\s*déclaration\s+énumération\s+\S+\s*\{/m.test(block))
       fail('syntaxe Catala invalide : un nom d’énumération est suivi de « : », jamais de « { ».')
-    for (const rawLine of block.split('\n')) {
-      const line = rawLine.replace(/#.*/, '').trimEnd()
+    const blockLines = block.split('\n').map((rawLine) => rawLine.replace(/#.*/, '').trimEnd())
+    for (const [index, line] of blockLines.entries()) {
       if (/^\s*champ\s+\S+\s+contenu\s/.test(line))
         fail('syntaxe Catala invalide : déclare chaque champ de structure avec « donnée nom contenu type ».')
       if (/^\s*\|\s+\p{Lu}/u.test(line))
@@ -86,7 +86,12 @@ export function sheetErrors(
       if (
         /^\s*déclaration\s+(?:champ d'application|énumération|structure)\s+[\p{L}_][\p{L}\p{N}_]*$/u.test(
           line,
-        )
+        ) &&
+        !blockLines
+          .slice(index + 1)
+          .find((next) => next.trim() !== '')
+          ?.trimStart()
+          .startsWith(':')
       )
         fail('syntaxe Catala invalide : termine la déclaration par « : ».')
       const postfix = /^\s*(?:donnée|entrée|résultat|champ)\s+\S+\s+contenu\s+(\S+)\s+optionnel$/.exec(line)
@@ -109,7 +114,7 @@ export function sheetErrors(
     let currentEnum: string | null = null
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
-      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(line)
+      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*(?::|$)/.exec(line)
       if (enumHead?.[1]) {
         currentEnum = enumHead[1]
         continue
