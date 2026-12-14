@@ -29,6 +29,7 @@ import {
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
+import { cached, corpusKey, remember } from './check-corpus-cache.ts'
 import { runN4Checks } from './check-n4.ts'
 import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
@@ -161,6 +162,19 @@ const WITHOUT_SHEET = new Map([
 ])
 
 const workdir = 'corpus'
+function checkN4() {
+  const n4Res = runN4Checks(workdir)
+  if (!n4Res.ok) {
+    for (const err of n4Res.errors) console.error(`[N4 MANIFEST] ${err}`)
+    process.exit(1)
+  }
+}
+const key = process.argv.includes('--local-cache') && !process.env.CI ? corpusKey() : null
+if (key && cached(key)) {
+  checkN4()
+  console.log('[OK] Corpus inchangé (cache local), contrôle N4 rejoué.')
+  process.exit(0)
+}
 const analyses = indexAnalyses(join(workdir, 'analyses'))
 const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir }))
   .map((f) => f.replaceAll('\\', '/'))
@@ -489,11 +503,8 @@ for (const file of oracleFiles) {
   oracleCasesCount += res.cases.length
 }
 
-const n4Res = runN4Checks(workdir)
-if (!n4Res.ok) {
-  for (const err of n4Res.errors) console.error(`[N4 MANIFEST] ${err}`)
-  process.exit(1)
-}
+checkN4()
+if (key) remember(key)
 
 console.log(
   `[OK] Corpus PR check : ${files.length} fichiers, ${seenLegiarti.size} LEGIARTI uniques, ${seenSymbols.size} déclarations Catala uniques, ${v2Analyses.length} fiches v2, ${oracleFiles.length} fichiers d'oracles (${oracleCasesCount} cas).`,

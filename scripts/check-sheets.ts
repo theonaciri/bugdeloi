@@ -260,6 +260,55 @@ export function explicitSheetStatus(filePath: string, base?: string, cwd: string
   return exists.exitCode === 0 ? 'M' : 'A'
 }
 
+// Un identifiant peut avoir plusieurs fiches. Ne mutualiser que dans cette exécution.
+export async function fetchRecords(
+  origin: string,
+  ids: string[],
+  request: typeof fetch = fetch,
+  wait: (ms: number) => Promise<unknown> = Bun.sleep,
+) {
+  const records = new Map<string, LegiRecord | null>()
+  const unique = [...new Set(ids)]
+  for (let i = 0; i < unique.length; i += 100) {
+    const batch = unique.slice(i, i + 100)
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let delay = 2000 * (attempt + 1)
+      try {
+        const response = await request(`${origin}/api/legi?ids=${batch.join(',')}`, {
+          signal: AbortSignal.timeout(20_000),
+          cache: 'no-store',
+        })
+        if (response.status === 404 || response.status === 405) {
+          // Compatibilité avec les instances qui ne proposent encore que MCP.
+          for (const id of batch) records.set(id, await fetchRecord(origin, id, request, wait))
+          break
+        }
+        if (!response.ok) {
+          const retry = Number(response.headers.get('retry-after'))
+          if (retry > 0) delay = retry * 1000
+          throw new Error(`HTTP ${response.status}`)
+        }
+        const data = (await response.json()) as Record<string, (LegiRecord & { id: string }) | null>
+        for (const id of batch) {
+          const row = data[id]
+          if (
+            row !== null &&
+            (row?.id !== id || typeof row.textSha256 !== 'string' || typeof row.dateDebut !== 'string')
+          )
+            throw new Error(`${id} : réponse incomplète`)
+          records.set(id, row)
+        }
+        break
+      } catch (error) {
+        if (error instanceof Unreachable) throw error
+        if (attempt === 7) throw new Unreachable(error instanceof Error ? error.message : String(error))
+        await wait(delay)
+      }
+    }
+  }
+  return records
+}
+
 if (import.meta.main) {
   const base = argument('--base')
   const explicitFiles = listArguments('--files')
@@ -308,6 +357,15 @@ if (import.meta.main) {
   }
   const errors: string[] = []
   const hints: string[] = []
+  const ids = changes.flatMap(({ path }) => sheetName.exec(basename(path))?.[1] ?? [])
+  let records: Map<string, LegiRecord | null>
+  try {
+    records = await fetchRecords(origin, offline ? [] : ids)
+  } catch (error) {
+    if (!(error instanceof Unreachable)) throw error
+    console.error(`[N1 PANNE] Texte LEGI injoignable : ${error.message}`)
+    process.exit(2)
+  }
   for (const { status, path } of changes) {
     // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
     let sheet: string
@@ -319,16 +377,7 @@ if (import.meta.main) {
       continue
     }
     const legiarti = sheetName.exec(basename(path))?.[1]
-    let record: LegiRecord | null | undefined = offline ? undefined : null
-    if (!offline) {
-      try {
-        if (legiarti) record = await fetchRecord(origin, legiarti)
-      } catch (error) {
-        if (!(error instanceof Unreachable)) throw error
-        console.error(`[N1 PANNE] Texte LEGI injoignable : ${error.message}`)
-        process.exit(2)
-      }
-    }
+    const record = offline ? undefined : (records.get(legiarti ?? '') ?? null)
     // Une fiche reclassée sur place de « hors périmètre » vers calculable/mixte doit aussi déclarer son bloc Catala.
     let requiresBlock = status === 'A'
     if (!requiresBlock && baseRef) {

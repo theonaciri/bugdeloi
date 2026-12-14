@@ -620,8 +620,8 @@ export class Client {
     // Le contrôle complet lit tout le corpus.
     if (lease?.task.blind_to?.length)
       die('Le contrôle parcourt le corpus et cette tâche déclare des fichiers à garder aveugles.')
-    this.runScript(['scripts/check-corpus-pr.ts'])
     const sheets = paths.filter((path) => /^corpus\/analyses\/.*\.md$/.test(path))
+    this.runScript(['scripts/check-corpus-pr.ts', ...(sheets.length ? ['--local-cache'] : [])])
     if (sheets.length) {
       const offline = this.ctx.env.BDL_OFFLINE === '1' ? ['--offline'] : []
       const origin = lease?.origin ?? this.setting('origin') ?? defaultApi
