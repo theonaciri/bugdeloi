@@ -129,10 +129,31 @@ export function sheetErrors(
           const prev = seenVariants.get(variant)
           if (prev && prev !== currentEnum) {
             fail(`variante d'énumération « ${variant} » dupliquée entre « ${prev} » et « ${currentEnum} ».`)
+          } else if (prev === currentEnum) {
+            fail(`variante « ${variant} » déclarée deux fois dans l'énumération « ${currentEnum} ».`)
           }
           seenVariants.set(variant, currentEnum)
         }
       }
+    }
+    // Catala refuse deux déclarations du même nom, par exemple une énumération nommée comme le champ
+    // d'application : le contrôle de types de la CI échoue alors sans dire quelle fiche corriger.
+    const declared = new Map<string, string>()
+    const kinds: Record<string, string> = {
+      énumération: "l'énumération",
+      structure: 'la structure',
+      "champ d'application": "le champ d'application",
+    }
+    for (const match of block.matchAll(
+      /^\s*déclaration\s+(énumération|structure|champ d'application)\s+([\p{L}_][\p{L}\p{N}_]*)/gmu,
+    )) {
+      const [, kind = '', name = ''] = match
+      const prev = declared.get(name)
+      if (prev)
+        fail(
+          `« ${name} » nomme à la fois ${prev} et ${kinds[kind]} : Catala refuse deux déclarations du même nom ; renomme l'une d'elles.`,
+        )
+      else declared.set(name, kinds[kind] ?? kind)
     }
   }
   for (const message of sheetConsistencyErrors(sheet, versionNum)) fail(message)

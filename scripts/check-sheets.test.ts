@@ -451,6 +451,54 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     ])
   })
 
+  test('refuse une variante répétée dans la même énumération', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A:',
+        '  -- Oui',
+        '  -- Non',
+        '  -- Oui',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu A',
+      ].join('\n'),
+    )
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('« Oui » déclarée deux fois dans l\'énumération « A »'),
+    ])
+  })
+
+  test('refuse une énumération ou une structure nommée comme le champ d’application', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    expect(
+      errors([
+        'déclaration énumération Test:',
+        '  -- Oui',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu booléen',
+      ]),
+    ).toEqual([expect.stringContaining("« Test » nomme à la fois l'énumération et le champ d'application")])
+    expect(
+      errors([
+        'déclaration structure Valeur',
+        ':',
+        '  donnée montant contenu argent',
+        'déclaration structure Valeur:',
+        '  donnée taux contenu décimal',
+        "déclaration champ d'application Test:",
+        '  entrée v contenu Valeur',
+      ]),
+    ).toEqual([expect.stringContaining('« Valeur » nomme à la fois la structure et la structure')])
+    expect(
+      errors([
+        'déclaration énumération TestÉtat:',
+        '  -- Oui',
+        "déclaration champ d'application Test:",
+        '  résultat issue contenu TestÉtat',
+      ]),
+    ).toEqual([])
+  })
+
   test('refuse les blocs Catala invalides (variante, optionnel sans de, énumération avec accolade)', () => {
     const s = validSheet(
       [

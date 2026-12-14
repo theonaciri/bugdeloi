@@ -419,14 +419,28 @@ aller-retour de revue. Vérifie ces points **avant** `submit` :
    « dans ce cas », ajout de mois et fin de mois, 29 février, « tous les trois mois », priorité entre deux
    conditions, paiement partiel. Quand les lectures coïncident, la fiche calcule la valeur. Une valeur qualifiée
    reste dans l'ensemble des valeurs que produisent les lectures admises.
+   - L'entrée de lecture est **optionnelle** : `entrée appréciation_<lecture> contenu optionnel de <Lecture>` (ou
+     `optionnel de booléen`), où `Absent` signifie « lecture non choisie ». Une lecture déclarée comme entrée
+     obligatoire force l'appelant à trancher et cache l'ambiguïté : il n'existe alors plus d'état « à qualifier ».
+   - La sortie qui dépend de la lecture porte une variante « à qualifier » dans une énumération (par exemple
+     `DuréeÀQualifier`) ; un `booléen` ne peut pas la porter.
+   - Une phrase « aucune ambiguïté » ne suffit pas : si une seconde lecture du texte change une sortie, expose-la,
+     même quand l'une paraît plus naturelle.
 2. **Trois états distincts**, jamais confondus dans un même `Absent` :
    - **non applicable** : l'article ne s'applique pas ;
    - **à qualifier** : le texte ne tranche pas ;
    - **inconnu ou non reçu** : il manque une donnée.
+
+   **Hors champ ne vaut jamais `faux`, `0` ni une date.** Quand l'article ne règle pas le cas, une sortie
+   `booléen`, `argent` ou `date` devient `optionnel de …` et vaut `Absent`, ou l'énumération porte une variante
+   `HorsChamp`. `faux` reste la réponse de l'article lui-même à la question qu'il pose (par exemple « la
+   dénonciation n'est pas recevable »). De même, une absence de fait n'est pas « sans objet » quand le texte en
+   fait une obligation : nomme l'état (`ConvocationNonFaite`), sans conclure à sa place.
 3. **Tout cas réel est représentable.** Une date, un montant, un taux, une fin d'affiliation ou un point de départ
    encore inconnus sont `optionnel`. Ne jamais imposer de montant fictif. Prévoir aussi le recalcul après
    qualification et l'historique incomplet.
-4. **Sorties définies dans chaque branche**, y compris `faux`, zéro et hors champ.
+4. **Sorties définies dans chaque branche**, y compris `faux`, zéro et hors champ (hors champ selon le point 2).
+   Une condition ou une sortie sans appui dans le texte cité se retire.
 5. **Périmètre fidèle au texte.** N'élargis pas une définition (« toutes les sommes » au lieu de celles que vise le
    texte). N'ajoute pas de plafond ou de condition que le texte ne prévoit pas. Nomme la catégorie exacte que vise
    chaque 1°, 2°… Conserve les totaux que le texte fixe.
@@ -435,6 +449,11 @@ aller-retour de revue. Vérifie ces points **avant** `submit` :
    ou renuméroté se décrit comme candidat `REF_MORTE` ou `NUMEROTATION`.
 7. **Concordance des entrées.** Quand deux entrées doivent concorder (par exemple `charges` et `périodes`), la fiche
    l'écrit sous forme d'assertion.
+
+**Noms Catala uniques dans la fiche.** Une variante n'apparaît qu'une fois dans toutes les énumérations de la fiche
+(préfixe-la : `DuréeÀQualifier`, `DateÀQualifier`) ; une énumération ou une structure ne porte jamais le nom du
+champ d'application, et deux déclarations ne partagent jamais un nom. `check-sheets` refuse ces doublons, que le
+contrôle de types de Catala refuse aussi sans nommer la fiche.
 
 **Traductions (N2)**
 
