@@ -44,6 +44,16 @@ export const RENEW_MS = 480000
 export function renewalDue(oldest: number | null, now: number, retryAt = 0, interval = RENEW_MS) {
   return oldest !== null && now >= retryAt && (oldest === 0 || now >= oldest + interval)
 }
+/** Plus vieille confirmation parmi les baux actuels, lue dans la mémoire du superviseur :
+ *  0 si un bail n'a jamais été confirmé, null sans bail. */
+export function oldestBeat(keys: string[], beats: ReadonlyMap<string, number>) {
+  let at: number | null = null
+  for (const key of keys) {
+    const value = beats.get(key) ?? 0
+    at = at === null ? value : Math.min(at, value)
+  }
+  return at
+}
 /** Sous macOS, freemem() ignore les pages inactives, pourtant récupérables. */
 export function vmStatAvailable(raw: string) {
   const size = Number(/page size of (\d+) bytes/.exec(raw)?.[1])
@@ -125,16 +135,27 @@ export function board(root = '.bdl') {
     const row = db.query<{ at: number }, [string]>('SELECT at FROM beats WHERE key=?').get(t.key)
     return !!row && Date.now() - row.at < 600000
   }
-  /** Plus vieille confirmation des baux actuels : 0 si un bail n'a jamais été confirmé, null sans bail.
-   * Le renouvellement s'y accroche, donc un bail ajouté entre deux cycles est confirmé sans attendre. */
-  function oldest(tasks: Task[]) {
-    let at: number | null = null
-    for (const t of tasks) {
-      const row = db.query<{ at: number }, [string]>('SELECT at FROM beats WHERE key=?').get(t.key)
-      const value = row?.at ?? 0
-      at = at === null ? value : Math.min(at, value)
+  /** Confirmations enregistrées, en une seule lecture. Le superviseur la fait à son démarrage puis tient
+   * ces dates en mémoire : il ne relit pas la base à chaque cycle. */
+  function beats() {
+    const rows = db.query<{ key: string; at: number }, []>('SELECT key, at FROM beats').all()
+    return new Map(rows.map((r) => [r.key, r.at]))
+  }
+  /** États des affectations pour l'affichage : relus seulement quand un autre processus a écrit dans la base
+   * (prise, remise ou blocage d'un sous-agent). `PRAGMA data_version` change à chaque écriture d'une autre
+   * connexion, sans lire de table. */
+  let jobsCache = new Map<string, State>()
+  let jobsStamp = -1
+  function jobs() {
+    const stamp = db.query<{ data_version: number }, []>('PRAGMA data_version').get()?.data_version ?? -1
+    if (stamp !== jobsStamp || stamp === -1) {
+      const rows = db
+        .query<State & { key: string }, []>('SELECT key,agent,phase,since,digest FROM jobs')
+        .all()
+      jobsCache = new Map(rows.map(({ key, ...s }) => [key, s as State]))
+      jobsStamp = stamp
     }
-    return at
+    return jobsCache
   }
   function requireWatch(tasks: Task[]) {
     const stale = tasks.filter((t) => !watched(t)).map((t) => t.id)
@@ -152,8 +173,8 @@ export function board(root = '.bdl') {
   }
   /** Agents en cours dont la mémoire est déjà prise : lancés depuis 2 min ou déjà vus dans ce lot. Un agent
    * tout juste lancé n'a pas encore entamé la RAM libre, il occupe donc une des places qu'elle mesure. */
-  function load(tasks: Task[], next = '') {
-    const jobs = tasks.map(state).filter((s) => s !== null)
+  function load(tasks: Task[], next = '', lookup: (t: Task) => State | null = state) {
+    const jobs = tasks.map(lookup).filter((s) => s !== null)
     const running = jobs.filter((s) => s.phase === 'en cours')
     const settled = running.filter(
       (s) => Date.now() - s.since >= 120000 || jobs.some((j) => j !== s && j.agent === s.agent),
@@ -188,7 +209,8 @@ export function board(root = '.bdl') {
   return {
     state,
     load,
-    oldest,
+    beats,
+    jobs,
     take: take.immediate,
     finish: finish.immediate,
     confirmed,
@@ -442,7 +464,6 @@ async function main() {
     )
     return
   }
-  const started = Date.now()
   if (cmd === 'start') {
     const count = agent || '30'
     if (!/^(?:[1-9][0-9]?|100)$/.test(count) || leases().length || !budget().limit)
@@ -475,21 +496,36 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
     }
     if (cmd === 'status' || cmd === 'watch' || cmd === 'start') {
       let retryAt = 0
-      let lastBeat = cmd === 'start' ? started : 0
+      let lastBeat = 0
       let alert = ''
       let shown = ''
       let last = cpuSample()
+      // Une seule lecture des confirmations au démarrage ; ensuite le superviseur les tient en mémoire et
+      // ne parle au guichet que lorsqu'un bail arrive à échéance ou qu'un nouveau bail apparaît.
+      const confirmedAt = cmd === 'status' ? new Map<string, number>() : b.beats()
       for (;;) {
-        const current = cmd === 'status' ? [] : leases()
-        if (renewalDue(b.oldest(current), Date.now(), retryAt)) {
+        let tasks = leases()
+        const due =
+          cmd !== 'status' &&
+          renewalDue(
+            oldestBeat(
+              tasks.map((t) => t.key),
+              confirmedAt,
+            ),
+            Date.now(),
+            retryAt,
+          )
+        if (due) {
+          const current = tasks
           const sent = Date.now()
           const ids = renew()
-          b.confirmed(
-            current.filter((t) => ids.has(t.id)),
-            sent,
-          )
-          lastBeat = sent
-          const left = new Set(leases().map((t) => t.key))
+          const renewed = current.filter((t) => ids.has(t.id))
+          b.confirmed(renewed, sent)
+          for (const t of renewed) confirmedAt.set(t.key, sent)
+          if (renewed.length) lastBeat = sent
+          tasks = leases()
+          const left = new Set(tasks.map((t) => t.key))
+          for (const t of current) if (!left.has(t.key)) confirmedAt.delete(t.key)
           const closed = current.filter((t) => !left.has(t.key)).map((t) => t.id)
           const pending = current.filter((t) => left.has(t.key) && !ids.has(t.id)).map((t) => t.id)
           alert = [
@@ -503,13 +539,14 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
           retryAt = pending.length ? sent + 60000 : 0
         }
         await Bun.sleep(300)
-        const now = cpuSample(),
-          tasks = leases(),
-          { cpu, free, limit } = budget(b.load(tasks).settled)
+        const now = cpuSample()
+        const known = b.jobs()
+        const lookup = (t: Task) => known.get(t.key) ?? null
+        const { cpu, free, limit } = budget(b.load(tasks, '', lookup).settled)
         const usage = 100 * (1 - (now.idle - last.idle) / Math.max(1, now.total - last.total))
         last = now
         const rows = tasks.map((t) => {
-          const s = b.state(t)
+          const s = lookup(t)
           return {
             tâche: t.id,
             modèle: t.model,
