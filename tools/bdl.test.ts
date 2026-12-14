@@ -124,33 +124,29 @@ afterEach(async () => {
   await rm(repo, { recursive: true, force: true })
 })
 
-function envFor(overrides: Record<string, string | undefined> = {}) {
-  return {
-    ...process.env,
-    PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
-    BDL_HANDLE: 'test-handle',
-    BDL_ORIGIN: origin,
-    BDL_FAMILY: 'openai',
-    BDL_MODEL: 'modele-test',
-    BDL_ROLE: undefined,
-    BDL_TEST_CLAIM: JSON.stringify(claim),
-    BDL_TEST_REQUESTS: join(repo, 'requests'),
-    BDL_TEST_FALLBACK: 'no',
-    BDL_TEST_POST_STATUS: '204',
-    // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
-    BDL_KEEPALIVE: '0',
-    // Confirmation des baux avant publication sans espacement entre battements.
-    BDL_BEAT_SPACING: '0',
-    // Échéance renvoyée par le faux guichet : calculée ici, sans dépendre du « date » GNU ou BSD.
-    BDL_TEST_DEFAULT_EXPIRES: new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
-    ...overrides,
-  }
-}
-
 function run(args: string[], overrides: Record<string, string | undefined> = {}) {
   const result = Bun.spawnSync([script, ...args], {
     cwd: repo,
-    env: envFor(overrides),
+    env: {
+      ...process.env,
+      PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+      BDL_HANDLE: 'test-handle',
+      BDL_ORIGIN: origin,
+      BDL_FAMILY: 'openai',
+      BDL_MODEL: 'modele-test',
+      BDL_ROLE: undefined,
+      BDL_TEST_CLAIM: JSON.stringify(claim),
+      BDL_TEST_REQUESTS: join(repo, 'requests'),
+      BDL_TEST_FALLBACK: 'no',
+      BDL_TEST_POST_STATUS: '204',
+      // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
+      BDL_KEEPALIVE: '0',
+      // Confirmation des baux avant publication sans espacement entre battements.
+      BDL_BEAT_SPACING: '0',
+      // Échéance renvoyée par le faux guichet : calculée ici, sans dépendre du « date » GNU ou BSD.
+      BDL_TEST_DEFAULT_EXPIRES: new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
+      ...overrides,
+    },
   })
   return {
     code: result.exitCode,
@@ -273,62 +269,16 @@ describe('tools/bdl.sh', () => {
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
 
-    // Un verrou actif (propriétaire vivant) n'est jamais retiré : attente bornée, relevé abandonné.
+    // Un verrou orphelin ne bloque pas le contrôle : attente bornée, relevé abandonné, verrou préservé
+    // (une suppression concurrente en shell pourrait effacer un verrou actif), puis reprise une fois levé.
     const lock = join(repo, '.bdl', 'metrics', `${task}.lock`)
     await mkdir(lock, { recursive: true })
-    await writeFile(join(lock, 'pid'), `${process.pid}\n`)
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
     expect(await isDir(lock)).toBe(true)
-    // Un verrou frais sans propriétaire déclaré est préservé lui aussi.
-    await rm(join(lock, 'pid'))
-    expect(run(['check', task]).code).toBe(0)
-    expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
-    // Un verrou orphelin (propriétaire disparu) est récupéré : l'essai est de nouveau compté.
-    await writeFile(join(lock, 'pid'), '999999\n')
+    await rm(lock, { recursive: true })
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 3 })
-    expect(await isDir(lock)).toBe(false)
-    // Un verrou ancien sans propriétaire déclaré est aussi récupéré.
-    await mkdir(lock, { recursive: true })
-    Bun.spawnSync(['touch', '-d', '10 minutes ago', lock])
-    expect(run(['check', task]).code).toBe(0)
-    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
-    expect(await isDir(lock)).toBe(false)
-    // Une récupération déjà tenue par un autre processus ne touche jamais au verrou.
-    await mkdir(lock, { recursive: true })
-    await writeFile(join(lock, 'pid'), '999999\n')
-    await mkdir(`${lock}.recover`)
-    expect(run(['check', task]).code).toBe(0)
-    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
-    expect(await isDir(lock)).toBe(true)
-    // Un verrou de récupération ancien garde son propriétaire vivant : il est préservé, car ce
-    // propriétaire peut reprendre et supprimerait sinon un verrou actif.
-    await writeFile(join(`${lock}.recover`, 'pid'), `${process.pid}\n`)
-    Bun.spawnSync(['touch', '-d', '10 minutes ago', `${lock}.recover`])
-    expect(run(['check', task]).code).toBe(0)
-    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
-    expect(await isDir(`${lock}.recover`)).toBe(true)
-    // Un verrou de récupération au propriétaire disparu est retiré, puis la récupération suit.
-    await writeFile(join(`${lock}.recover`, 'pid'), '999999\n')
-    expect(run(['check', task]).code).toBe(0)
-    expect(await isDir(`${lock}.recover`)).toBe(false)
-    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
-    expect(run(['check', task]).code).toBe(0)
-    expect(await metrics()).toEqual({ ...started, check_attempts: 5 })
-    expect(await isDir(lock)).toBe(false)
-    // Deux récupérations concurrentes ne suppriment jamais le verrou actif de l'autre.
-    await mkdir(lock, { recursive: true })
-    await writeFile(join(lock, 'pid'), '999999\n')
-    const codes = await Promise.all(
-      [1, 2].map(async () => (await Bun.spawn([script, 'check', task], { cwd: repo, env: envFor() })).exited),
-    )
-    expect(codes).toEqual([0, 0])
-    const concurrent = (await metrics()).check_attempts
-    expect(concurrent).toBeGreaterThanOrEqual(6)
-    expect(concurrent).toBeLessThanOrEqual(7)
-    expect(await isDir(lock)).toBe(false)
-    expect(await isDir(`${lock}.recover`)).toBe(false)
     // Ni verrou ni fichier temporaire ne restent, et le relevé est toujours un JSON entier.
     expect(await readdir(join(repo, '.bdl', 'metrics'))).toEqual([`${task}.json`])
 
@@ -1928,6 +1878,18 @@ exec "${realGit}" "$@"
       expect(await requests()).toMatch(
         /### Métriques d’exécution locale\n\n<!-- bugdeloi-metrics: \{"local_seconds":\d+,"check_attempts":3,"articles":1,"role":"translate","family":"anthropic","model":"test-model"\} -->\n\nTemps local : 1 min \d+ s · essais `check` : 3 · articles : 1\./,
       )
+
+      // Un verrou de relevé resté en place rend le compteur « non mesuré » au lieu de publier une valeur figée.
+      await mkdir(join(repo, '.bdl', 'metrics', `${task}.lock`), { recursive: true })
+      await writeFile(
+        join(leases, `${task}.json`),
+        JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
+      )
+      expect(run(['submit', task]).code).toBe(0)
+      expect(await requests()).toMatch(
+        /<!-- bugdeloi-metrics: \{"local_seconds":\d+,"check_attempts":null,"articles":1,/,
+      )
+      await rm(join(repo, '.bdl', 'metrics', `${task}.lock`), { recursive: true })
 
       // Une réécriture pushInsteadOf vers un autre hébergeur est refusée au lieu de retomber sur origin.url.
       git('switch', '--quiet', 'main')

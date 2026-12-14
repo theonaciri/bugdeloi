@@ -578,47 +578,18 @@ metrics_start() {
 }
 
 metrics_check() {
-  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0 pid old recovered=0
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0
   safe_path "$file" && [[ -f $file ]] || return 0
   safe_path "$lock" || return 0
-  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée, puis
-  # récupération d'un verrou orphelin (propriétaire disparu, ou verrou ancien sans propriétaire déclaré)
-  # sous un verrou dédié : un seul processus peut le supprimer, donc jamais le verrou actif qu'un autre
-  # vient d'acquérir. Un relevé non comptabilisé s'abandonne silencieusement.
+  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée puis abandon
+  # silencieux (le relevé n'est jamais bloquant). Un verrou orphelin n'est jamais retiré par un autre
+  # processus : en shell, supprimer un verrou sans preuve atomique de propriété risque d'effacer un verrou
+  # actif. metrics_section publie alors « non mesuré » au lieu d'un compteur figé.
   until mkdir "$lock" 2>/dev/null; do
-    if (( tries >= 20 )); then
-      (( recovered == 0 )) || return 0
-      recovered=1
-      if ! mkdir "$lock.recover" 2>/dev/null; then
-        # Ne retire le verrou de récupération que si son propriétaire a disparu : un
-        # propriétaire suspendu peut reprendre et supprimerait sinon un verrou actif.
-        pid=$(cat "$lock.recover/pid" 2>/dev/null) || pid=
-        if [[ -n $pid ]] && ! kill -0 "$pid" 2>/dev/null; then
-          rm -f "$lock.recover/pid" 2>/dev/null
-          rmdir "$lock.recover" 2>/dev/null
-        elif [[ -z $pid ]] && [[ -n $(find "$lock.recover" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
-          rmdir "$lock.recover" 2>/dev/null
-        fi
-        return 0
-      fi
-      printf '%s\n' "$$" > "$lock.recover/pid" 2>/dev/null
-      pid=$(cat "$lock/pid" 2>/dev/null) || pid=
-      old=$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) || old=
-      if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then
-        : # propriétaire vivant : le verrou actif est préservé
-      elif [[ -n $pid || -n $old ]]; then
-        rm -f "$lock/pid" 2>/dev/null
-        rmdir "$lock" 2>/dev/null
-      fi
-      rm -f "$lock.recover/pid" 2>/dev/null
-      rmdir "$lock.recover" 2>/dev/null
-      tries=0
-      continue
-    fi
+    (( tries < 20 )) || return 0
     tries=$((tries + 1))
     sleep 0.1 2>/dev/null || sleep 1
   done
-  printf '%s\n' "$$" > "$lock/pid" 2>/dev/null
   updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || updated=
   tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null) || tmp=
   if [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null; then
@@ -627,27 +598,28 @@ metrics_check() {
   elif [[ -n $tmp ]]; then
     rm -f "$tmp" 2>/dev/null
   fi
-  rm -f "$lock/pid" 2>/dev/null
   rmdir "$lock" 2>/dev/null
   return 0
 }
 
 # metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par
 # programme. Une mesure qui manque pour une tâche du lot vaut « null » pour tout le lot, jamais une somme partielle.
+# Un verrou encore présent (relevé orphelin) rend les essais « non mesurés » plutôt que de publier une valeur figée.
 metrics_section() {
-  local role=$1 family=$2 model=$3 id file data
+  local role=$1 family=$2 model=$3 id file data locked=0
   local -a files=()
   shift 3
   for id in "$@"; do
     file=$metrics_dir/$id.json
+    if [[ -e $metrics_dir/$id.lock ]]; then locked=1; fi
     if safe_path "$file" && [[ -f $file ]]; then files+=("$file"); fi
   done
-  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" \
+  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" --argjson locked "$locked" \
     --arg role "$role" --arg family "$family" --arg model "$model" '
     ([.[].started_at | numbers]) as $starts
     | ([.[].check_attempts | numbers]) as $checks
     | (if ($starts | length) == $articles then [$now - ($starts | min), 0] | max else null end) as $seconds
-    | (if ($checks | length) == $articles then $checks | add else null end) as $attempts
+    | (if ($checks | length) == $articles and $locked == 0 then $checks | add else null end) as $attempts
     | ({local_seconds: $seconds, check_attempts: $attempts, articles: $articles, role: $role, family: $family,
         model: $model} | tojson | gsub(">"; "\\u003e")) as $marker
     | (if $seconds == null then "non mesuré" else "\($seconds / 60 | floor) min \($seconds % 60) s" end) as $time
