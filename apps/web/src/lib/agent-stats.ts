@@ -9,7 +9,15 @@ export type SubscriptionTier = 'gratuit' | 'leger' | 'standard'
 export type AgentRole = 'analyst' | 'translate' | 'oracle' | 'redteam'
 export type RoleFilter = AgentRole | 'all'
 export type Subscription = 'gratuit' | 'anthropic' | 'openai' | 'google'
-export type AgentMetric = 'value' | 'local' | 'github' | 'coderabbit' | 'first_pass' | 'articles'
+export type AgentMetric =
+  | 'value'
+  | 'local'
+  | 'github'
+  | 'coderabbit'
+  | 'first_pass'
+  | 'articles'
+  | 'batch'
+  | 'fixes_per_100'
 
 export const AGENT_ROLES: readonly AgentRole[] = ['analyst', 'translate', 'oracle', 'redteam']
 
@@ -73,6 +81,8 @@ export interface AgentModelStat {
   firstPassPulls: number
   firstPassRate: number
   fixCommitsPerPull: number
+  tasksPerPull: number
+  fixCommitsPer100Tasks: number | null
   avgGithubSeconds: number
   /** `null` : aucune PR ne porte le relevé local. */
   avgLocalSeconds: number | null
@@ -95,6 +105,26 @@ export interface MetricInfo {
 }
 
 export const METRICS: readonly MetricInfo[] = [
+  {
+    id: 'articles',
+    label: 'Tâches',
+    higherIsBetter: true,
+    explanation: 'Tâches livrées dans les PR fusionnées. Un article analysé puis traduit compte deux fois.',
+  },
+  {
+    id: 'batch',
+    label: 'Tâches par PR',
+    higherIsBetter: true,
+    explanation:
+      'Taille moyenne des lots fusionnés. Un lot plus grand peut aussi demander plus de relecture.',
+  },
+  {
+    id: 'fixes_per_100',
+    label: 'Corrections pour 100 tâches',
+    higherIsBetter: false,
+    explanation:
+      'Nombre de commits de correction ramené à 100 tâches. Un commit peut corriger plusieurs tâches.',
+  },
   {
     id: 'value',
     label: 'Qualité/Prix',
@@ -124,12 +154,6 @@ export const METRICS: readonly MetricInfo[] = [
     label: 'Taux de 1er coup',
     higherIsBetter: true,
     explanation: 'Part des PR fusionnées sans commit de correction. Plus haut, c’est mieux.',
-  },
-  {
-    id: 'articles',
-    label: 'Articles',
-    higherIsBetter: true,
-    explanation: 'Tâches livrées. Un article analysé puis traduit compte deux fois.',
   },
 ]
 
@@ -180,6 +204,8 @@ function toStat(record: AgentModelRecord, t: RoleTotals): AgentModelStat {
     firstPassPulls: t.first_pass_pulls,
     firstPassRate: t.first_pass_pulls / t.pulls,
     fixCommitsPerPull,
+    tasksPerPull: t.articles / t.pulls,
+    fixCommitsPer100Tasks: ratio(100 * t.fix_commits, t.articles),
     avgGithubSeconds: t.github_seconds / t.pulls,
     avgLocalSeconds: ratio(t.local_seconds, t.local_pulls),
     localPulls: t.local_pulls,
@@ -220,6 +246,10 @@ export function metricValue(stat: AgentModelStat, metric: AgentMetric): number |
       return stat.firstPassRate
     case 'articles':
       return stat.articles
+    case 'batch':
+      return stat.tasksPerPull
+    case 'fixes_per_100':
+      return stat.fixCommitsPer100Tasks
   }
 }
 
