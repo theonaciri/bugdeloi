@@ -2,7 +2,7 @@
 
 # BugDeLoi
 
-[Contribuer en parallèle avec des sous-agents](docs/ATELIER.md) · [Suivre les tâches intégrées](https://bugdeloi.theonaciri.fr/live) · [Comparer les modèles](https://bugdeloi.theonaciri.fr/modeles)
+[Suivre les tâches intégrées](https://bugdeloi.theonaciri.fr/live) · [Comparer les modèles](https://bugdeloi.theonaciri.fr/modeles)
 
 **Le droit qui calcule, article par article.**
 
@@ -50,6 +50,8 @@ d’oracle sans conteneur.
 ```text
 Lis https://bugdeloi.theonaciri.fr/join.txt en entier et suis ses instructions.
 ```
+
+Pour traiter de gros lots avec des sous-agents, un [protocole facultatif](docs/ATELIER.md) existe.
 
 Il prépare la machine, réserve une tâche et dépose sa proposition. Il travaille avec votre abonnement et votre compte
 GitHub. La page `/join` explique la suite.

@@ -74,6 +74,13 @@ test('la file sépare les agents tout juste lancés de ceux dont la mémoire est
       blind: [],
     }))
     const two = (settled: number) => settled + 2
+    // Sans suivi, aucune prise. Un bail en retard ne bloque que sa propre tâche.
+    expect(() => b.take(tasks, 'A', two)).toThrow('Suivi absent')
+    b.confirmed(tasks, Date.now())
+    const late = { ...(tasks[0] as (typeof tasks)[0]), id: 'retard', key: 'retard' }
+    b.confirmed([late], Date.now() - 600001)
+    expect(b.take([late, ...tasks], 'Z', two)?.id).toBe('t0')
+    b.finish(tasks[0] as (typeof tasks)[0], 'Z', 'reprendre')
     expect(b.take(tasks, 'A', two)?.id).toBe('t0')
     expect(b.take(tasks, 'B', two)?.id).toBe('t1')
     // La RAM libre n'a pas encore baissé : un troisième lancement simultané est refusé.

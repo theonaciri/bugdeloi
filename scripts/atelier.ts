@@ -106,12 +106,18 @@ export function board(root = '.bdl') {
   const confirmed = db.transaction((tasks: Task[], now: number) => {
     for (const t of tasks) db.run('INSERT OR REPLACE INTO beats VALUES (?,?)', [t.key, now])
   })
+  function watched(t: Task) {
+    const row = db.query<{ at: number }, [string]>('SELECT at FROM beats WHERE key=?').get(t.key)
+    return !!row && Date.now() - row.at < 600000
+  }
   function requireWatch(tasks: Task[]) {
-    for (const t of tasks) {
-      const row = db.query<{ at: number }, [string]>('SELECT at FROM beats WHERE key=?').get(t.key)
-      if (!row || Date.now() - row.at >= 600000)
-        throw Error('Suivi absent ou périmé. Reprendre avec bun scripts/atelier.ts watch avant de continuer.')
-    }
+    const stale = tasks.filter((t) => !watched(t)).map((t) => t.id)
+    if (stale.length)
+      throw Error(
+        'Suivi absent ou périmé pour ' +
+          stale.join(', ') +
+          '. Reprendre avec bun scripts/atelier.ts watch avant de continuer.',
+      )
   }
   const state = (t: Task) =>
     db.query<State, [string]>('SELECT agent,phase,since,digest FROM jobs WHERE key=?').get(t.key)
@@ -130,11 +136,20 @@ export function board(root = '.bdl') {
   }
   const take = db.transaction((tasks: Task[], agent: string, limit: (settled: number) => number) => {
     const mine = tasks.find((t) => state(t)?.agent === agent && state(t)?.phase === 'en cours')
-    if (mine) return mine
+    if (mine) {
+      requireWatch([mine])
+      return mine
+    }
     const { running, settled } = load(tasks, agent)
     if (running >= limit(settled)) return null
-    const task = tasks.find((t) => !state(t))
-    if (task) set(task, agent, 'en cours')
+    // Un bail non renouvelé ne bloque que sa tâche : proposer d'abord celles dont le suivi est à jour.
+    const free = tasks.filter((t) => !state(t))
+    const task = free.find(watched)
+    if (!task) {
+      requireWatch(free)
+      return null
+    }
+    set(task, agent, 'en cours')
     return task
   })
   const finish = db.transaction((t: Task, agent: string, phase: string, digest = '') => {
@@ -152,6 +167,21 @@ export function board(root = '.bdl') {
     confirmed,
     requireWatch,
     close: () => db.close(),
+  }
+}
+/** Contrôle l'homogénéité du lot. Un bail supprimé par le suivi pendant la lecture est retiré du lot. */
+function consistentLot(tasks: Task[]): Task[] {
+  if (!tasks.length) return tasks
+  try {
+    planBuild(
+      tasks.map((t) => t.id),
+      true,
+    )
+    return tasks
+  } catch (error) {
+    const left = leases()
+    if (left.length >= tasks.length) throw error
+    return consistentLot(left)
   }
 }
 function digest(t: Task) {
@@ -420,6 +450,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       let beat = cmd === 'start' ? started : 0
       let next = beat + 480000
       let alert = ''
+      let shown = ''
       if (cmd === 'start') b.confirmed(tasks, beat)
       let last = cpuSample()
       for (;;) {
@@ -479,14 +510,16 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
             beat ? new Date(beat).toLocaleTimeString() : 'aucun',
             '· Ctrl+C arrête les renouvellements',
           )
-        if (alert) console.error(alert)
+        // L'écran effacé demande de réafficher l'alerte. Dans un journal, une fois suffit.
+        if (alert && (process.stdout.isTTY || alert !== shown)) console.error(alert)
+        shown = alert
         if (cmd === 'status' || !rows.length) break
         await Bun.sleep(4700)
       }
       return
     }
-    if (cmd !== 'reset' && cmd !== 'blocked') b.requireWatch(tasks)
     if (cmd === 'build' || cmd === 'submit') {
+      b.requireWatch(tasks)
       const ready = tasks.filter((t) => b.state(t)?.phase === 'prêt')
       if (!ready.length || ready.length !== tasks.length)
         throw Error('Attendre la fin de la vague ou rendre les baux bloqués avant le contrôle global.')
@@ -501,14 +534,10 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
     }
     if (!valid.test(agent)) throw Error('Identifiant agent requis. Voir atelier.ts help')
     if (cmd === 'take') {
-      if (tasks.length)
-        planBuild(
-          tasks.map((t) => t.id),
-          true,
-        )
-      if (new Set(tasks.flatMap((t) => t.paths)).size !== tasks.flatMap((t) => t.paths).length)
+      const lot = consistentLot(tasks)
+      if (new Set(lot.flatMap((t) => t.paths)).size !== lot.flatMap((t) => t.paths).length)
         throw Error('Fichiers en commun entre tâches')
-      const t = b.take(tasks, agent, (settled) => budget(settled).limit)
+      const t = b.take(lot, agent, (settled) => budget(settled).limit)
       if (!t) return console.log('Aucune affectation disponible dans le budget actuel.')
       const data = readLease(t.id)
       if (Bun.SHA256.hash(data.lease, 'hex') !== t.key) throw Error('Bail remplacé')
@@ -529,8 +558,10 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
     }
     const task = tasks.find((t) => t.id === id)
     if (!task) throw Error('Bail absent, arrêter la tâche.')
-    if (cmd === 'ready') b.finish(task, agent, 'prêt', digest(task))
-    else if (cmd === 'blocked') b.finish(task, agent, 'bloqué')
+    if (cmd === 'ready') {
+      b.requireWatch([task])
+      b.finish(task, agent, 'prêt', digest(task))
+    } else if (cmd === 'blocked') b.finish(task, agent, 'bloqué')
     else if (cmd === 'reset') b.finish(task, agent, 'reprendre')
     else throw Error('Commande inconnue, voir atelier.ts help')
   } finally {
