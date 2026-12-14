@@ -2,9 +2,9 @@
 
 Un endossement figurant sur un chèque au porteur rend l'endosseur responsable aux termes des dispositions qui régissent le recours ; il ne convertit d'ailleurs pas le titre en un chèque à ordre.
 
-```
 Interface `EndossementChèqueAuPorteurL131_23@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
-```
+
+L'appelant indique si le titre est un chèque au porteur, fournit la suite ordonnée des endossements (signataire, biffé ou non ; le rang est la position dans la liste) et l'appréciation retenue pour l'endossement biffé. La sortie liste les rangs des endossements qui exposent leur signataire au recours (dont la liquidation relève des articles qui régissent le recours, non traduits), les rangs des endossements biffés, et la nature du titre, qui reste au porteur ; l'article ne dit pas si une signature biffée expose au recours, et l'appréciation, obligatoire dans l'interface, porte cette lecture (candidat AMBIGUITE de la fiche).
 
 ```catala
 déclaration structure CmfL131_23Endossement:
@@ -23,44 +23,122 @@ déclaration champ d'application EndossementChèqueAuPorteurL131_23:
   résultat rangs_des_endossements_rendant_leur_signataire_responsable contenu liste de entier
   résultat rangs_des_endossements_biffés contenu liste de entier
   résultat nature_du_titre_après_endossement contenu CmfL131_23Nature
+  interne rangs contenu liste de entier
+
+# Interface de l'article L131-23 : un endossement d'un rang donné est biffé ; hors de la liste, non.
+déclaration l131_23_est_biffé contenu booléen
+  dépend de suite contenu liste de CmfL131_23Endossement, rang contenu entier
+  égal à
+    selon (Liste.nième_élément de suite, rang) sous forme
+    -- Présent contenu endossement : endossement.est_biffé
+    -- Absent : faux
 
 champ d'application EndossementChèqueAuPorteurL131_23:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644697
+  # LEGIARTI000006644697, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006644697 (Article L131-23, CMF)
-  définition nature_du_titre_après_endossement égal à
-    si titre_au_porteur alors CmfL131_23ResteAuPorteur
-    sinon CmfL131_23TitreNonConcerné
+  # Interface de l'article L131-23 : les rangs vont de 1 au nombre d'endossements (séquence semi-ouverte).
+  définition rangs égal à Liste.séquence de 1, ((nombre de endossements) + 1)
 
-  # LEGIARTI000006644697 (Article L131-23, CMF) : rang = position dans la liste, à partir de 1
-  définition rangs_des_endossements_biffés égal à
-    rangs_où_est_biffé(endossements, vrai)
+  # TODO juridique : candidat AMBIGUITE de la fiche. L'article ne dit pas si une signature biffée
+  # expose son signataire au recours ; l'appréciation de l'appelant porte la lecture retenue.
+  # Article L131-23, première proposition : « Un endossement figurant sur un chèque au porteur rend
+  # l'endosseur responsable aux termes des dispositions qui régissent le recours ».
+  définition rangs_des_endossements_rendant_leur_signataire_responsable sous condition
+    titre_au_porteur
+  conséquence égal à
+    liste de r parmi rangs tel que
+      non (l131_23_est_biffé de endossements, r)
+      ou appréciation_un_endossement_biffé_expose_au_recours
+  # Article L131-23 : hors du champ, un titre qui n'est pas au porteur.
+  définition rangs_des_endossements_rendant_leur_signataire_responsable sous condition
+    non titre_au_porteur
+  conséquence égal à []
 
-  # LEGIARTI000006644697 (Article L131-23, CMF) : non biffés toujours exposés ; biffés selon l'appréciation reçue
-  définition rangs_des_endossements_rendant_leur_signataire_responsable égal à
-    si titre_au_porteur alors
-      rangs_où_est_biffé(endossements, faux)
-      ++ si appréciation_un_endossement_biffé_expose_au_recours
-         alors rangs_où_est_biffé(endossements, vrai)
-         sinon liste vide
-    sinon liste vide
+  # Article L131-23 (interface) : les endossements biffés sont listés à part.
+  définition rangs_des_endossements_biffés sous condition titre_au_porteur
+  conséquence égal à
+    liste de r parmi rangs tel que l131_23_est_biffé de endossements, r
+  # Article L131-23 : hors du champ, un titre qui n'est pas au porteur.
+  définition rangs_des_endossements_biffés sous condition non titre_au_porteur
+  conséquence égal à []
+
+  # Article L131-23, seconde proposition : l'endossement « ne convertit d'ailleurs pas le titre en un
+  # chèque à ordre ».
+  définition nature_du_titre_après_endossement sous condition titre_au_porteur
+  conséquence égal à CmfL131_23ResteAuPorteur
+  # Article L131-23 : hors du champ, un titre qui n'est pas au porteur.
+  définition nature_du_titre_après_endossement sous condition non titre_au_porteur
+  conséquence égal à CmfL131_23TitreNonConcerné
 ```
 
 ```catala
 #[test]
+déclaration champ d'application TestEndossementChèqueAuPorteurL131_23:
+  biffé_n_expose_pas champ d'application EndossementChèqueAuPorteurL131_23
+  biffé_expose champ d'application EndossementChèqueAuPorteurL131_23
+  même_signataire_deux_fois champ d'application EndossementChèqueAuPorteurL131_23
+  sans_endossement champ d'application EndossementChèqueAuPorteurL131_23
+  titre_à_ordre champ d'application EndossementChèqueAuPorteurL131_23
+
 champ d'application TestEndossementChèqueAuPorteurL131_23:
-  assertion
-    EndossementChèqueAuPorteurL131_23
-      (date_d_application := |2006-01-01|,
-       titre_au_porteur := vrai,
-       endossements := liste [ CmfL131_23Endossement (signataire := 1, est_biffé := faux),
-                               CmfL131_23Endossement (signataire := 2, est_biffé := vrai),
-                               CmfL131_23Endossement (signataire := 1, est_biffé := faux) ],
-       appréciation_un_endossement_biffé_expose_au_recours := faux).rangs_des_endossements_rendant_leur_signataire_responsable = liste [ 1, 3 ]
+  # Candidat AMBIGUITE de la fiche, lecture par défaut : rangs 1 et 2, le rang 2 biffé ; responsables
+  # [1], biffés [2].
+  définition biffé_n_expose_pas.date_d_application égal à |2005-12-31|
+  définition biffé_n_expose_pas.titre_au_porteur égal à vrai
+  définition biffé_n_expose_pas.endossements égal à
+    [CmfL131_23Endossement { -- signataire: 10 -- est_biffé: faux };
+     CmfL131_23Endossement { -- signataire: 20 -- est_biffé: vrai }]
+  définition biffé_n_expose_pas.appréciation_un_endossement_biffé_expose_au_recours égal à faux
+  assertion (nombre de biffé_n_expose_pas.rangs_des_endossements_rendant_leur_signataire_responsable) = 1
+  assertion (Liste.premier_élément de biffé_n_expose_pas.rangs_des_endossements_rendant_leur_signataire_responsable)
+    = Présent contenu 1
+  assertion (nombre de biffé_n_expose_pas.rangs_des_endossements_biffés) = 1
+  assertion (Liste.premier_élément de biffé_n_expose_pas.rangs_des_endossements_biffés) = Présent contenu 2
+  assertion biffé_n_expose_pas.nature_du_titre_après_endossement = CmfL131_23ResteAuPorteur
+
+  # Candidat AMBIGUITE de la fiche, lecture alternative : responsables [1 ; 2], biffés [2].
+  définition biffé_expose.date_d_application égal à |2005-12-31|
+  définition biffé_expose.titre_au_porteur égal à vrai
+  définition biffé_expose.endossements égal à
+    [CmfL131_23Endossement { -- signataire: 10 -- est_biffé: faux };
+     CmfL131_23Endossement { -- signataire: 20 -- est_biffé: vrai }]
+  définition biffé_expose.appréciation_un_endossement_biffé_expose_au_recours égal à vrai
+  assertion (nombre de biffé_expose.rangs_des_endossements_rendant_leur_signataire_responsable) = 2
+  assertion (Liste.dernier_élément de biffé_expose.rangs_des_endossements_rendant_leur_signataire_responsable)
+    = Présent contenu 2
+  assertion (nombre de biffé_expose.rangs_des_endossements_biffés) = 1
+  assertion biffé_expose.nature_du_titre_après_endossement = CmfL131_23ResteAuPorteur
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le signataire 10
+  # endosse deux fois : deux rangs distincts [1 ; 2].
+  définition même_signataire_deux_fois.date_d_application égal à |2005-12-31|
+  définition même_signataire_deux_fois.titre_au_porteur égal à vrai
+  définition même_signataire_deux_fois.endossements égal à
+    [CmfL131_23Endossement { -- signataire: 10 -- est_biffé: faux };
+     CmfL131_23Endossement { -- signataire: 10 -- est_biffé: faux }]
+  définition même_signataire_deux_fois.appréciation_un_endossement_biffé_expose_au_recours égal à faux
+  assertion (nombre de même_signataire_deux_fois.rangs_des_endossements_rendant_leur_signataire_responsable) = 2
+  assertion (nombre de même_signataire_deux_fois.rangs_des_endossements_biffés) = 0
+  assertion même_signataire_deux_fois.nature_du_titre_après_endossement = CmfL131_23ResteAuPorteur
+
+  # Cas d'essai synthétique tiré de la fiche : aucun endossement sur un chèque au porteur.
+  définition sans_endossement.date_d_application égal à |2005-12-31|
+  définition sans_endossement.titre_au_porteur égal à vrai
+  définition sans_endossement.endossements égal à []
+  définition sans_endossement.appréciation_un_endossement_biffé_expose_au_recours égal à faux
+  assertion (nombre de sans_endossement.rangs_des_endossements_rendant_leur_signataire_responsable) = 0
+  assertion (nombre de sans_endossement.rangs_des_endossements_biffés) = 0
+  assertion sans_endossement.nature_du_titre_après_endossement = CmfL131_23ResteAuPorteur
+
+  # Cas d'essai synthétique : titre qui n'est pas au porteur : hors champ, listes vides.
+  définition titre_à_ordre.date_d_application égal à |2005-12-31|
+  définition titre_à_ordre.titre_au_porteur égal à faux
+  définition titre_à_ordre.endossements égal à
+    [CmfL131_23Endossement { -- signataire: 10 -- est_biffé: faux };
+     CmfL131_23Endossement { -- signataire: 20 -- est_biffé: vrai }]
+  définition titre_à_ordre.appréciation_un_endossement_biffé_expose_au_recours égal à vrai
+  assertion (nombre de titre_à_ordre.rangs_des_endossements_rendant_leur_signataire_responsable) = 0
+  assertion (nombre de titre_à_ordre.rangs_des_endossements_biffés) = 0
+  assertion titre_à_ordre.nature_du_titre_après_endossement = CmfL131_23TitreNonConcerné
 ```
-
-Deux points à vérifier avant de publier :
-
-- **Fiche tronquée** : la fiche N1 s'arrête à « Avec aucun endossement, les deux listes de rangs sont », donc le cas de liste vide n'est pas tranché dans la source. J'ai supposé « listes vides », ce qui découle de la règle, mais il faut le confirmer.
-- **Non compilé** : je n'ai lancé aucun outil. La syntaxe Catala 1.3.2 (notamment `rangs_où_est_biffé`, qui n'existe pas dans la stdlib et reste à écrire, ainsi que `liste vide`, `++` et l'appel de scope dans le test) doit être vérifiée avec le compilateur `catala` avant intégration.

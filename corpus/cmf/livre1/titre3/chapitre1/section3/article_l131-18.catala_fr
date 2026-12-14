@@ -4,6 +4,8 @@ L'endossement doit être pur et simple. Toute condition à laquelle il est subor
 
 Interface `ChequeEndossementL131_18@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant décrit l'endossement : condition attachée, étendue (totale ou partielle), auteur (le tiré ou un autre), bénéficiaire (au porteur, au tiré ou une personne dénommée) et, pour l'endossement au tiré, le nombre d'établissements du tiré et l'établissement bénéficiaire. La sortie donne la validité de l'endossement (une seule cause de nullité suffit, même si d'autres données sont inconnues) et son effet ; la nullité est lue d'abord, car un acte nul n'a pas d'effet, comme l'explique la fiche.
+
 ```catala
 déclaration énumération ChequeEndossementL131_18Condition:
   -- AucuneCondition
@@ -60,65 +62,287 @@ déclaration champ d'application ChequeEndossementL131_18:
   entrée établissement_bénéficiaire contenu ChequeEndossementL131_18ÉtablissementBénéficiaire
   résultat validité_de_l_endossement contenu ChequeEndossementL131_18Validité
   résultat effet_de_l_endossement contenu ChequeEndossementL131_18Effet
-```
+  interne endossement_nul contenu booléen
+  interne nullité_inconnue contenu booléen
+  interne endossement_valable contenu booléen
+  interne exception_des_établissements contenu booléen
+  interne exception_des_établissements_possible contenu booléen
 
-```catala
 champ d'application ChequeEndossementL131_18:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644636
+  # LEGIARTI000006644636, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # Article L131-18 (LEGIARTI000006644636) : endossement partiel ou endossement du tiré = nul
-  définition validité_de_l_endossement égal à
-    si étendue_de_l_endossement = ChequeEndossementL131_18Étendue.EndossementPartiel
-       ou auteur_de_l_endossement = ChequeEndossementL131_18Auteur.AuteurTiré
-    alors ChequeEndossementL131_18Validité.EndossementNul
-    sinon si étendue_de_l_endossement = ChequeEndossementL131_18Étendue.ÉtendueIndéterminée
-       ou auteur_de_l_endossement = ChequeEndossementL131_18Auteur.AuteurIndéterminé
-    alors ChequeEndossementL131_18Validité.ValiditéIndéterminée
-    sinon si condition_de_l_endossement = ChequeEndossementL131_18Condition.ConditionPrésente
-    alors ChequeEndossementL131_18Validité.EndossementValideAvecConditionRéputéeNonÉcrite
-    sinon si condition_de_l_endossement = ChequeEndossementL131_18Condition.ConditionIndéterminée
-    alors ChequeEndossementL131_18Validité.ValiditéIndéterminée
-    sinon ChequeEndossementL131_18Validité.EndossementValide
+  # Article L131-18, troisième et quatrième phrases : « L'endossement partiel est nul. Est également
+  # nul l'endossement du tiré. » Chacune des deux causes suffit.
+  définition endossement_nul égal à
+    étendue_de_l_endossement = EndossementPartiel ou auteur_de_l_endossement = AuteurTiré
+  # Aucune cause de nullité n'est établie, mais l'une d'elles ne peut être écartée.
+  définition nullité_inconnue égal à
+    non endossement_nul
+    et (étendue_de_l_endossement = ÉtendueIndéterminée
+        ou auteur_de_l_endossement = AuteurIndéterminé)
+  # Article L131-18, troisième et quatrième phrases : ni partiel, ni fait par le tiré.
+  définition endossement_valable égal à
+    étendue_de_l_endossement = EndossementTotal
+    et auteur_de_l_endossement = AuteurAutreQueLeTiré
 
-  # Article L131-18 (LEGIARTI000006644636) : la nullité est lue en premier ; qualifications d'effet pour acte valable
-  définition effet_de_l_endossement égal à
-    si validité_de_l_endossement = ChequeEndossementL131_18Validité.EndossementNul
-    alors ChequeEndossementL131_18Effet.EffetAucun
-    sinon si validité_de_l_endossement = ChequeEndossementL131_18Validité.ValiditéIndéterminée
-    alors ChequeEndossementL131_18Effet.EffetIndéterminé
-    sinon si bénéficiaire_de_l_endossement = ChequeEndossementL131_18Bénéficiaire.BénéficiaireAuPorteur
-    alors ChequeEndossementL131_18Effet.EffetEndossementEnBlanc
-    sinon si bénéficiaire_de_l_endossement = ChequeEndossementL131_18Bénéficiaire.BénéficiairePersonneDénommée
-    alors ChequeEndossementL131_18Effet.EffetTransfert
-    sinon si bénéficiaire_de_l_endossement = ChequeEndossementL131_18Bénéficiaire.BénéficiaireAuTiré
-    alors (
-      si nombre_d_établissements_du_tiré = ChequeEndossementL131_18Établissements.UnSeulÉtablissement
-      alors ChequeEndossementL131_18Effet.EffetQuittance
-      sinon si nombre_d_établissements_du_tiré = ChequeEndossementL131_18Établissements.PlusieursÉtablissements
-      alors (
-        si établissement_bénéficiaire = ChequeEndossementL131_18ÉtablissementBénéficiaire.AutreÉtablissementDuTiré
-        alors ChequeEndossementL131_18Effet.EffetTransfert
-        sinon si établissement_bénéficiaire = ChequeEndossementL131_18ÉtablissementBénéficiaire.ÉtablissementSurLequelLeChèqueEstTiré
-        alors ChequeEndossementL131_18Effet.EffetQuittance
-        sinon ChequeEndossementL131_18Effet.EffetIndéterminé
-      )
-      sinon ChequeEndossementL131_18Effet.EffetIndéterminé
-    )
-    sinon ChequeEndossementL131_18Effet.EffetIndéterminé
+  # Article L131-18, troisième et quatrième phrases : nullité.
+  définition validité_de_l_endossement sous condition endossement_nul
+  conséquence égal à EndossementNul
+  # Cause de nullité inconnue : la validité ne peut être déterminée.
+  définition validité_de_l_endossement sous condition nullité_inconnue
+  conséquence égal à ValiditéIndéterminée
+  # Article L131-18, première et deuxième phrases : l'endossement doit être pur et simple ; « Toute
+  # condition à laquelle il est subordonné est réputée non écrite », sans annuler l'endossement.
+  définition validité_de_l_endossement sous condition endossement_valable
+  conséquence égal à
+    selon condition_de_l_endossement sous forme
+    -- AucuneCondition : EndossementValide
+    -- ConditionPrésente : EndossementValideAvecConditionRéputéeNonÉcrite
+    -- ConditionIndéterminée : ValiditéIndéterminée
+
+  # Article L131-18, sixième phrase : « sauf dans le cas où le tiré a plusieurs établissements et où
+  # l'endossement est fait au bénéfice d'un établissement autre que celui sur lequel le chèque a été
+  # tiré » ; les deux conditions sont cumulatives.
+  définition exception_des_établissements égal à
+    nombre_d_établissements_du_tiré = PlusieursÉtablissements
+    et établissement_bénéficiaire = AutreÉtablissementDuTiré
+  # Article L131-18, sixième phrase : aucune des deux conditions n'est écartée.
+  définition exception_des_établissements_possible égal à
+    (nombre_d_établissements_du_tiré = PlusieursÉtablissements
+     ou nombre_d_établissements_du_tiré = NombreIndéterminé)
+    et (établissement_bénéficiaire = AutreÉtablissementDuTiré
+        ou établissement_bénéficiaire = ÉtablissementIndéterminé)
+
+  # Article L131-18, troisième et quatrième phrases : un endossement nul n'a pas d'effet.
+  définition effet_de_l_endossement sous condition endossement_nul
+  conséquence égal à EffetAucun
+  # Cause de nullité inconnue : l'effet ne peut être déterminé.
+  définition effet_de_l_endossement sous condition nullité_inconnue
+  conséquence égal à EffetIndéterminé
+
+  # Article L131-18, cinquième phrase : « L'endossement au porteur vaut comme un endossement en blanc. »
+  définition effet_de_l_endossement sous condition
+    endossement_valable et bénéficiaire_de_l_endossement = BénéficiaireAuPorteur
+  conséquence égal à EffetEndossementEnBlanc
+
+  # Article L131-18 : l'endossement valable à une personne dénommée transmet le chèque (lecture de la
+  # fiche, l'article ne restreignant pas cet effet).
+  définition effet_de_l_endossement sous condition
+    endossement_valable et bénéficiaire_de_l_endossement = BénéficiairePersonneDénommée
+  conséquence égal à EffetTransfert
+
+  # Article L131-18, sixième phrase : « L'endossement au tiré ne vaut que comme quittance ».
+  étiquette endossement_au_tiré
+  définition effet_de_l_endossement sous condition
+    endossement_valable et bénéficiaire_de_l_endossement = BénéficiaireAuTiré
+  conséquence égal à EffetQuittance
+
+  # Article L131-18, sixième phrase : « sauf dans le cas où le tiré a plusieurs établissements… ».
+  exception endossement_au_tiré
+  définition effet_de_l_endossement sous condition
+    endossement_valable et bénéficiaire_de_l_endossement = BénéficiaireAuTiré
+    et exception_des_établissements
+  conséquence égal à EffetTransfert
+
+  # Article L131-18, sixième phrase : l'exception ne peut être ni retenue ni écartée.
+  exception endossement_au_tiré
+  définition effet_de_l_endossement sous condition
+    endossement_valable et bénéficiaire_de_l_endossement = BénéficiaireAuTiré
+    et exception_des_établissements_possible et non exception_des_établissements
+  conséquence égal à EffetIndéterminé
+
+  # Bénéficiaire inconnu d'un endossement valable : l'effet ne peut être déterminé.
+  définition effet_de_l_endossement sous condition
+    endossement_valable et bénéficiaire_de_l_endossement = BénéficiaireIndéterminé
+  conséquence égal à EffetIndéterminé
 ```
 
 ```catala
 #[test]
-champ d'application TestEndossementPartielNul:
-  définition ChequeEndossementL131_18 {
-    -- date_d_application: |2005-12-31|
-    -- condition_de_l_endossement: ChequeEndossementL131_18Condition.AucuneCondition
-    -- étendue_de_l_endossement: ChequeEndossementL131_18Étendue.EndossementPartiel
-    -- auteur_de_l_endossement: ChequeEndossementL131_18Auteur.AuteurAutreQueLeTiré
-    -- bénéficiaire_de_l_endossement: ChequeEndossementL131_18Bénéficiaire.BénéficiaireAuPorteur
-    -- nombre_d_établissements_du_tiré: ChequeEndossementL131_18Établissements.NombreIndéterminé
-    -- établissement_bénéficiaire: ChequeEndossementL131_18ÉtablissementBénéficiaire.ÉtablissementSansObjet
-  }.validité_de_l_endossement
-  assertion validité_de_l_endossement = ChequeEndossementL131_18Validité.EndossementNul
+déclaration champ d'application TestChequeEndossementL131_18:
+  endossement_simple champ d'application ChequeEndossementL131_18
+  condition_réputée_non_écrite champ d'application ChequeEndossementL131_18
+  condition_inconnue champ d'application ChequeEndossementL131_18
+  endossement_partiel champ d'application ChequeEndossementL131_18
+  endossement_du_tiré champ d'application ChequeEndossementL131_18
+  tiré_auteur_et_bénéficiaire champ d'application ChequeEndossementL131_18
+  étendue_inconnue champ d'application ChequeEndossementL131_18
+  auteur_inconnu champ d'application ChequeEndossementL131_18
+  au_porteur champ d'application ChequeEndossementL131_18
+  au_tiré_un_établissement champ d'application ChequeEndossementL131_18
+  au_tiré_même_établissement champ d'application ChequeEndossementL131_18
+  au_tiré_autre_établissement champ d'application ChequeEndossementL131_18
+  au_tiré_établissement_inconnu champ d'application ChequeEndossementL131_18
+  au_tiré_nombre_inconnu champ d'application ChequeEndossementL131_18
+  bénéficiaire_inconnu champ d'application ChequeEndossementL131_18
+
+champ d'application TestChequeEndossementL131_18:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; endossement total,
+  # sans condition, par un porteur, à une personne dénommée : valide, transfert.
+  définition endossement_simple.date_d_application égal à |2005-12-31|
+  définition endossement_simple.condition_de_l_endossement égal à AucuneCondition
+  définition endossement_simple.étendue_de_l_endossement égal à EndossementTotal
+  définition endossement_simple.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition endossement_simple.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition endossement_simple.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition endossement_simple.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion endossement_simple.validité_de_l_endossement = EndossementValide
+  assertion endossement_simple.effet_de_l_endossement = EffetTransfert
+
+  # Cas d'essai synthétique : condition attachée : valide, condition réputée non écrite, transfert.
+  définition condition_réputée_non_écrite.date_d_application égal à |2005-12-31|
+  définition condition_réputée_non_écrite.condition_de_l_endossement égal à ConditionPrésente
+  définition condition_réputée_non_écrite.étendue_de_l_endossement égal à EndossementTotal
+  définition condition_réputée_non_écrite.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition condition_réputée_non_écrite.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition condition_réputée_non_écrite.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition condition_réputée_non_écrite.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion condition_réputée_non_écrite.validité_de_l_endossement = EndossementValideAvecConditionRéputéeNonÉcrite
+  assertion condition_réputée_non_écrite.effet_de_l_endossement = EffetTransfert
+
+  # Cas d'essai synthétique : condition inconnue : validité indéterminée, l'effet reste un transfert.
+  définition condition_inconnue.date_d_application égal à |2005-12-31|
+  définition condition_inconnue.condition_de_l_endossement égal à ConditionIndéterminée
+  définition condition_inconnue.étendue_de_l_endossement égal à EndossementTotal
+  définition condition_inconnue.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition condition_inconnue.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition condition_inconnue.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition condition_inconnue.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion condition_inconnue.validité_de_l_endossement = ValiditéIndéterminée
+  assertion condition_inconnue.effet_de_l_endossement = EffetTransfert
+
+  # Cas d'essai synthétique : endossement partiel, auteur inconnu : nul, aucun effet.
+  définition endossement_partiel.date_d_application égal à |2005-12-31|
+  définition endossement_partiel.condition_de_l_endossement égal à AucuneCondition
+  définition endossement_partiel.étendue_de_l_endossement égal à EndossementPartiel
+  définition endossement_partiel.auteur_de_l_endossement égal à AuteurIndéterminé
+  définition endossement_partiel.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition endossement_partiel.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition endossement_partiel.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion endossement_partiel.validité_de_l_endossement = EndossementNul
+  assertion endossement_partiel.effet_de_l_endossement = EffetAucun
+
+  # Cas d'essai synthétique : endossement du tiré : nul, aucun effet.
+  définition endossement_du_tiré.date_d_application égal à |2005-12-31|
+  définition endossement_du_tiré.condition_de_l_endossement égal à AucuneCondition
+  définition endossement_du_tiré.étendue_de_l_endossement égal à EndossementTotal
+  définition endossement_du_tiré.auteur_de_l_endossement égal à AuteurTiré
+  définition endossement_du_tiré.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition endossement_du_tiré.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition endossement_du_tiré.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion endossement_du_tiré.validité_de_l_endossement = EndossementNul
+  assertion endossement_du_tiré.effet_de_l_endossement = EffetAucun
+
+  # Cas d'essai synthétique tiré de la fiche : le tiré auteur et bénéficiaire : nul, aucun effet.
+  définition tiré_auteur_et_bénéficiaire.date_d_application égal à |2005-12-31|
+  définition tiré_auteur_et_bénéficiaire.condition_de_l_endossement égal à AucuneCondition
+  définition tiré_auteur_et_bénéficiaire.étendue_de_l_endossement égal à EndossementTotal
+  définition tiré_auteur_et_bénéficiaire.auteur_de_l_endossement égal à AuteurTiré
+  définition tiré_auteur_et_bénéficiaire.bénéficiaire_de_l_endossement égal à BénéficiaireAuTiré
+  définition tiré_auteur_et_bénéficiaire.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition tiré_auteur_et_bénéficiaire.établissement_bénéficiaire égal à ÉtablissementSurLequelLeChèqueEstTiré
+  assertion tiré_auteur_et_bénéficiaire.validité_de_l_endossement = EndossementNul
+  assertion tiré_auteur_et_bénéficiaire.effet_de_l_endossement = EffetAucun
+
+  # Cas d'essai synthétique : étendue inconnue : validité et effet indéterminés.
+  définition étendue_inconnue.date_d_application égal à |2005-12-31|
+  définition étendue_inconnue.condition_de_l_endossement égal à AucuneCondition
+  définition étendue_inconnue.étendue_de_l_endossement égal à ÉtendueIndéterminée
+  définition étendue_inconnue.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition étendue_inconnue.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition étendue_inconnue.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition étendue_inconnue.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion étendue_inconnue.validité_de_l_endossement = ValiditéIndéterminée
+  assertion étendue_inconnue.effet_de_l_endossement = EffetIndéterminé
+
+  # Cas d'essai synthétique : auteur inconnu, endossement total : indéterminés.
+  définition auteur_inconnu.date_d_application égal à |2005-12-31|
+  définition auteur_inconnu.condition_de_l_endossement égal à AucuneCondition
+  définition auteur_inconnu.étendue_de_l_endossement égal à EndossementTotal
+  définition auteur_inconnu.auteur_de_l_endossement égal à AuteurIndéterminé
+  définition auteur_inconnu.bénéficiaire_de_l_endossement égal à BénéficiairePersonneDénommée
+  définition auteur_inconnu.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition auteur_inconnu.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion auteur_inconnu.validité_de_l_endossement = ValiditéIndéterminée
+  assertion auteur_inconnu.effet_de_l_endossement = EffetIndéterminé
+
+  # Cas d'essai synthétique : endossement au porteur : valide, endossement en blanc.
+  définition au_porteur.date_d_application égal à |2005-12-31|
+  définition au_porteur.condition_de_l_endossement égal à AucuneCondition
+  définition au_porteur.étendue_de_l_endossement égal à EndossementTotal
+  définition au_porteur.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition au_porteur.bénéficiaire_de_l_endossement égal à BénéficiaireAuPorteur
+  définition au_porteur.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition au_porteur.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion au_porteur.validité_de_l_endossement = EndossementValide
+  assertion au_porteur.effet_de_l_endossement = EffetEndossementEnBlanc
+
+  # Cas d'essai synthétique : endossement au tiré qui n'a qu'un établissement : quittance.
+  définition au_tiré_un_établissement.date_d_application égal à |2005-12-31|
+  définition au_tiré_un_établissement.condition_de_l_endossement égal à AucuneCondition
+  définition au_tiré_un_établissement.étendue_de_l_endossement égal à EndossementTotal
+  définition au_tiré_un_établissement.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition au_tiré_un_établissement.bénéficiaire_de_l_endossement égal à BénéficiaireAuTiré
+  définition au_tiré_un_établissement.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition au_tiré_un_établissement.établissement_bénéficiaire égal à ÉtablissementIndéterminé
+  assertion au_tiré_un_établissement.validité_de_l_endossement = EndossementValide
+  assertion au_tiré_un_établissement.effet_de_l_endossement = EffetQuittance
+
+  # Cas d'essai synthétique : plusieurs établissements, au bénéfice de celui sur lequel le chèque
+  # est tiré : quittance.
+  définition au_tiré_même_établissement.date_d_application égal à |2005-12-31|
+  définition au_tiré_même_établissement.condition_de_l_endossement égal à AucuneCondition
+  définition au_tiré_même_établissement.étendue_de_l_endossement égal à EndossementTotal
+  définition au_tiré_même_établissement.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition au_tiré_même_établissement.bénéficiaire_de_l_endossement égal à BénéficiaireAuTiré
+  définition au_tiré_même_établissement.nombre_d_établissements_du_tiré égal à PlusieursÉtablissements
+  définition au_tiré_même_établissement.établissement_bénéficiaire égal à ÉtablissementSurLequelLeChèqueEstTiré
+  assertion au_tiré_même_établissement.validité_de_l_endossement = EndossementValide
+  assertion au_tiré_même_établissement.effet_de_l_endossement = EffetQuittance
+
+  # Cas d'essai synthétique : plusieurs établissements, au bénéfice d'un autre : transfert.
+  définition au_tiré_autre_établissement.date_d_application égal à |2005-12-31|
+  définition au_tiré_autre_établissement.condition_de_l_endossement égal à AucuneCondition
+  définition au_tiré_autre_établissement.étendue_de_l_endossement égal à EndossementTotal
+  définition au_tiré_autre_établissement.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition au_tiré_autre_établissement.bénéficiaire_de_l_endossement égal à BénéficiaireAuTiré
+  définition au_tiré_autre_établissement.nombre_d_établissements_du_tiré égal à PlusieursÉtablissements
+  définition au_tiré_autre_établissement.établissement_bénéficiaire égal à AutreÉtablissementDuTiré
+  assertion au_tiré_autre_établissement.validité_de_l_endossement = EndossementValide
+  assertion au_tiré_autre_établissement.effet_de_l_endossement = EffetTransfert
+
+  # Cas d'essai synthétique : plusieurs établissements, établissement bénéficiaire inconnu :
+  # effet indéterminé.
+  définition au_tiré_établissement_inconnu.date_d_application égal à |2005-12-31|
+  définition au_tiré_établissement_inconnu.condition_de_l_endossement égal à AucuneCondition
+  définition au_tiré_établissement_inconnu.étendue_de_l_endossement égal à EndossementTotal
+  définition au_tiré_établissement_inconnu.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition au_tiré_établissement_inconnu.bénéficiaire_de_l_endossement égal à BénéficiaireAuTiré
+  définition au_tiré_établissement_inconnu.nombre_d_établissements_du_tiré égal à PlusieursÉtablissements
+  définition au_tiré_établissement_inconnu.établissement_bénéficiaire égal à ÉtablissementIndéterminé
+  assertion au_tiré_établissement_inconnu.validité_de_l_endossement = EndossementValide
+  assertion au_tiré_établissement_inconnu.effet_de_l_endossement = EffetIndéterminé
+
+  # Cas d'essai synthétique : nombre d'établissements inconnu, autre établissement : indéterminé.
+  définition au_tiré_nombre_inconnu.date_d_application égal à |2005-12-31|
+  définition au_tiré_nombre_inconnu.condition_de_l_endossement égal à AucuneCondition
+  définition au_tiré_nombre_inconnu.étendue_de_l_endossement égal à EndossementTotal
+  définition au_tiré_nombre_inconnu.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition au_tiré_nombre_inconnu.bénéficiaire_de_l_endossement égal à BénéficiaireAuTiré
+  définition au_tiré_nombre_inconnu.nombre_d_établissements_du_tiré égal à NombreIndéterminé
+  définition au_tiré_nombre_inconnu.établissement_bénéficiaire égal à AutreÉtablissementDuTiré
+  assertion au_tiré_nombre_inconnu.validité_de_l_endossement = EndossementValide
+  assertion au_tiré_nombre_inconnu.effet_de_l_endossement = EffetIndéterminé
+
+  # Cas d'essai synthétique : bénéficiaire inconnu : valide, effet indéterminé.
+  définition bénéficiaire_inconnu.date_d_application égal à |2005-12-31|
+  définition bénéficiaire_inconnu.condition_de_l_endossement égal à AucuneCondition
+  définition bénéficiaire_inconnu.étendue_de_l_endossement égal à EndossementTotal
+  définition bénéficiaire_inconnu.auteur_de_l_endossement égal à AuteurAutreQueLeTiré
+  définition bénéficiaire_inconnu.bénéficiaire_de_l_endossement égal à BénéficiaireIndéterminé
+  définition bénéficiaire_inconnu.nombre_d_établissements_du_tiré égal à UnSeulÉtablissement
+  définition bénéficiaire_inconnu.établissement_bénéficiaire égal à ÉtablissementSansObjet
+  assertion bénéficiaire_inconnu.validité_de_l_endossement = EndossementValide
+  assertion bénéficiaire_inconnu.effet_de_l_endossement = EffetIndéterminé
 ```

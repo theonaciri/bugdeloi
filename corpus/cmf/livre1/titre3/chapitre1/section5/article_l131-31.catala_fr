@@ -4,6 +4,8 @@ Le chèque est payable à vue. Toute mention contraire est réputée non écrite
 
 Interface `ÉchéanceDuChèqueL131_31@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit le jour de présentation au paiement (absent tant que le chèque n'est pas présenté), le jour indiqué comme date d'émission et l'existence d'une mention d'échéance contraire au paiement à vue. La sortie dit si la mention contraire est écartée, si la présentation précède le jour indiqué comme date d'émission, et le jour où le chèque est payable, qui est toujours celui de la présentation.
+
 ```catala
 déclaration champ d'application ÉchéanceDuChèqueL131_31:
   entrée date_d_application contenu date
@@ -13,46 +15,84 @@ déclaration champ d'application ÉchéanceDuChèqueL131_31:
   résultat mention_contraire_écartée contenu booléen
   résultat présentation_avant_l_émission_indiquée contenu optionnel de booléen
   résultat date_d_exigibilité contenu optionnel de date
-```
-
-```catala
-# Article L131-31 (LEGIARTI000006644876) : date d'entrée en vigueur de la version appliquée
-définition date_d_entrée_en_vigueur égal à |2005-12-31|
+  interne présenté_avant_l_émission_indiquée contenu booléen
 
 champ d'application ÉchéanceDuChèqueL131_31:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644876
+  # LEGIARTI000006644876, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006644876 : « Toute mention contraire est réputée non écrite. »
+  # Article L131-31, deuxième phrase : « Toute mention contraire est réputée non écrite. »
   définition mention_contraire_écartée égal à mention_d_une_échéance_contraire
 
-  # Article L131-31 : « Le chèque est payable à vue. » L'exigibilité naît à la présentation.
-  définition date_d_exigibilité égal à
-    selon date_de_présentation sous forme
-    | Présent p : Présent p
-    | Absent : Absent
-
-  # Article L131-31 : « présenté au paiement avant le jour indiqué comme date d'émission » (comparaison stricte)
+  # Article L131-31, troisième phrase : « présenté au paiement avant le jour indiqué comme date
+  # d'émission » ; la comparaison est stricte.
   définition présentation_avant_l_émission_indiquée égal à
     selon date_de_présentation sous forme
-    | Présent p : Présent (p < date_d_émission_indiquée)
-    | Absent : Absent
+    -- Présent contenu jour_de_présentation :
+      Présent contenu (jour_de_présentation < date_d_émission_indiquée)
+    -- Absent : Absent
+
+  # Article L131-31, troisième phrase : la présentation est connue et précède l'émission indiquée.
+  définition présenté_avant_l_émission_indiquée égal à
+    présentation_avant_l_émission_indiquée = Présent contenu vrai
+
+  # Article L131-31, première phrase : « Le chèque est payable à vue » ; il est exigible le jour de sa
+  # présentation, et pas avant qu'il soit présenté. Deuxième phrase : la mention contraire n'y
+  # change rien.
+  étiquette paiement_à_vue
+  définition date_d_exigibilité égal à date_de_présentation
+
+  # Article L131-31, troisième phrase : présenté avant le jour indiqué comme date d'émission, le
+  # chèque « est payable le jour de la présentation ».
+  exception paiement_à_vue
+  définition date_d_exigibilité sous condition présenté_avant_l_émission_indiquée
+  conséquence égal à date_de_présentation
 ```
 
 ```catala
 #[test]
-champ d'application TestPrésentationAvantÉmission:
-  # Présenté le 2026-01-10, date d'émission indiquée le 2026-01-15 : payable le jour de la présentation
-  assertion ÉchéanceDuChèqueL131_31.date_d_exigibilité
-    == Présent |2026-01-10|
-  assertion ÉchéanceDuChèqueL131_31.présentation_avant_l_émission_indiquée
-    == Présent vrai
+déclaration champ d'application TestÉchéanceDuChèqueL131_31:
+  présenté_après_l_émission champ d'application ÉchéanceDuChèqueL131_31
+  présenté_le_jour_de_l_émission champ d'application ÉchéanceDuChèqueL131_31
+  présenté_la_veille_de_l_émission champ d'application ÉchéanceDuChèqueL131_31
+  non_présenté champ d'application ÉchéanceDuChèqueL131_31
 
-#[test]
-champ d'application TestSansPrésentation:
-  # Pas encore présenté : pas d'exigibilité ni de comparaison
-  assertion ÉchéanceDuChèqueL131_31.date_d_exigibilité == Absent
-  assertion ÉchéanceDuChèqueL131_31.présentation_avant_l_émission_indiquée == Absent
+champ d'application TestÉchéanceDuChèqueL131_31:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émis le 2026-03-10,
+  # présenté le 2026-03-11 (juste après), mention contraire : écartée, exigible le 2026-03-11.
+  définition présenté_après_l_émission.date_d_application égal à |2005-12-31|
+  définition présenté_après_l_émission.date_de_présentation égal à Présent contenu |2026-03-11|
+  définition présenté_après_l_émission.date_d_émission_indiquée égal à |2026-03-10|
+  définition présenté_après_l_émission.mention_d_une_échéance_contraire égal à vrai
+  assertion présenté_après_l_émission.mention_contraire_écartée
+  assertion présenté_après_l_émission.présentation_avant_l_émission_indiquée = Présent contenu faux
+  assertion présenté_après_l_émission.date_d_exigibilité = Présent contenu |2026-03-11|
+
+  # Cas d'essai synthétique : présenté le jour même de l'émission indiquée (égal) : pas « avant »,
+  # exigible le 2026-03-10.
+  définition présenté_le_jour_de_l_émission.date_d_application égal à |2005-12-31|
+  définition présenté_le_jour_de_l_émission.date_de_présentation égal à Présent contenu |2026-03-10|
+  définition présenté_le_jour_de_l_émission.date_d_émission_indiquée égal à |2026-03-10|
+  définition présenté_le_jour_de_l_émission.mention_d_une_échéance_contraire égal à faux
+  assertion non présenté_le_jour_de_l_émission.mention_contraire_écartée
+  assertion présenté_le_jour_de_l_émission.présentation_avant_l_émission_indiquée = Présent contenu faux
+  assertion présenté_le_jour_de_l_émission.date_d_exigibilité = Présent contenu |2026-03-10|
+
+  # Cas d'essai synthétique : présenté la veille (juste avant) de l'émission indiquée : payable le
+  # jour de la présentation, 2026-03-09.
+  définition présenté_la_veille_de_l_émission.date_d_application égal à |2005-12-31|
+  définition présenté_la_veille_de_l_émission.date_de_présentation égal à Présent contenu |2026-03-09|
+  définition présenté_la_veille_de_l_émission.date_d_émission_indiquée égal à |2026-03-10|
+  définition présenté_la_veille_de_l_émission.mention_d_une_échéance_contraire égal à faux
+  assertion présenté_la_veille_de_l_émission.présentation_avant_l_émission_indiquée = Présent contenu vrai
+  assertion présenté_la_veille_de_l_émission.date_d_exigibilité = Présent contenu |2026-03-09|
+
+  # Cas d'essai synthétique : chèque non présenté : pas encore exigible.
+  définition non_présenté.date_d_application égal à |2005-12-31|
+  définition non_présenté.date_de_présentation égal à Absent
+  définition non_présenté.date_d_émission_indiquée égal à |2026-03-10|
+  définition non_présenté.mention_d_une_échéance_contraire égal à vrai
+  assertion non_présenté.mention_contraire_écartée
+  assertion non_présenté.présentation_avant_l_émission_indiquée = Absent
+  assertion non_présenté.date_d_exigibilité = Absent
 ```
-
-Point d'attention : je n'ai pas pu compiler ce fichier (aucun outil autorisé). La syntaxe des tests (`#[test]`, `champ d'application` d'appel, `selon … sous forme`, `Présent`/`Absent`) est à valider avec `catala` 1.3.2 avant intégration dans BugDeLoi.

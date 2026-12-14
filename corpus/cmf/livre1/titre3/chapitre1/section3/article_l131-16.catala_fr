@@ -4,6 +4,8 @@ Le chèque stipulé payable au profit d'une personne dénommée avec ou sans cla
 
 Interface `ChequeTransmissionL131_16@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant indique si le chèque est stipulé au profit d'une personne dénommée ou au porteur, et la clause qu'il porte (« à ordre » expresse, aucune clause, « non à ordre » ou clause équivalente). La sortie donne le mode de transmission : endossement, cession ordinaire (forme et effets), hors champ pour le chèque au porteur, que l'article ne règle pas, ou indéterminé si une donnée utile est inconnue.
+
 ```catala
 déclaration énumération ChequeTransmissionL131_16Bénéficiaire:
   -- PersonneDénommée
@@ -29,34 +31,94 @@ déclaration champ d'application ChequeTransmissionL131_16:
   entrée clause_de_transmission contenu ChequeTransmissionL131_16Clause
   résultat mode_de_transmission contenu ChequeTransmissionL131_16Mode
 
-# LEGIARTI000006644610
 champ d'application ChequeTransmissionL131_16:
+  # LEGIARTI000006644610, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
-  définition mode_de_transmission égal à
-    si bénéficiaire_du_chèque = PersonneDénommée alors
-      (si clause_de_transmission = ÀOrdreExprés ou clause_de_transmission = SansClauseÀOrdre alors
-        ParEndossement
-       sinon
-        (si clause_de_transmission = NonÀOrdre ou clause_de_transmission = ClauseÉquivalenteÀNonÀOrdre alors
-          ParCessionOrdinaire
-         sinon
-          ModeIndéterminé))
-    sinon
-      (si bénéficiaire_du_chèque = AuPorteur alors
-        TransmissionHorsChamp
-       sinon
-        ModeIndéterminé)
+
+  # Article L131-16, première phrase : personne dénommée, « avec ou sans clause expresse "à ordre" »,
+  # transmission « par la voie de l'endossement ».
+  définition mode_de_transmission sous condition
+    bénéficiaire_du_chèque = PersonneDénommée
+    et (clause_de_transmission = ÀOrdreExprés ou clause_de_transmission = SansClauseÀOrdre)
+  conséquence égal à ParEndossement
+
+  # Article L131-16, seconde phrase : personne dénommée, clause « non à ordre » ou clause
+  # équivalente, transmission seulement « dans la forme et avec les effets d'une cession ordinaire ».
+  définition mode_de_transmission sous condition
+    bénéficiaire_du_chèque = PersonneDénommée
+    et (clause_de_transmission = NonÀOrdre
+        ou clause_de_transmission = ClauseÉquivalenteÀNonÀOrdre)
+  conséquence égal à ParCessionOrdinaire
+
+  # Personne dénommée, clause inconnue : le mode ne peut être déterminé.
+  définition mode_de_transmission sous condition
+    bénéficiaire_du_chèque = PersonneDénommée
+    et clause_de_transmission = ClauseIndéterminée
+  conséquence égal à ModeIndéterminé
+
+  # Article L131-16 : hors du champ, le chèque au porteur, que l'article ne règle pas.
+  définition mode_de_transmission sous condition
+    bénéficiaire_du_chèque = AuPorteur
+  conséquence égal à TransmissionHorsChamp
+
+  # Bénéficiaire inconnu : on ne sait pas si l'article s'applique.
+  définition mode_de_transmission sous condition
+    bénéficiaire_du_chèque = BénéficiaireIndéterminé
+  conséquence égal à ModeIndéterminé
 ```
 
 ```catala
-# LEGIARTI000006644610
 #[test]
-champ d'application TestChequeAPersonneDénommeeSansClauseÀOrdre:
-  définition résultat égal à
-    ChequeTransmissionL131_16 {
-      -- date_d_application: |2005-12-31|
-      -- bénéficiaire_du_chèque: PersonneDénommée
-      -- clause_de_transmission: SansClauseÀOrdre
-    }.mode_de_transmission
-  assertion résultat = ParEndossement
+déclaration champ d'application TestChequeTransmissionL131_16:
+  à_ordre_exprès champ d'application ChequeTransmissionL131_16
+  sans_clause champ d'application ChequeTransmissionL131_16
+  non_à_ordre champ d'application ChequeTransmissionL131_16
+  clause_équivalente champ d'application ChequeTransmissionL131_16
+  clause_inconnue champ d'application ChequeTransmissionL131_16
+  au_porteur champ d'application ChequeTransmissionL131_16
+  bénéficiaire_inconnu champ d'application ChequeTransmissionL131_16
+
+champ d'application TestChequeTransmissionL131_16:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne dénommée
+  # avec clause expresse « à ordre » : endossement.
+  définition à_ordre_exprès.date_d_application égal à |2005-12-31|
+  définition à_ordre_exprès.bénéficiaire_du_chèque égal à PersonneDénommée
+  définition à_ordre_exprès.clause_de_transmission égal à ÀOrdreExprés
+  assertion à_ordre_exprès.mode_de_transmission = ParEndossement
+
+  # Cas d'essai synthétique : personne dénommée sans clause : endossement.
+  définition sans_clause.date_d_application égal à |2005-12-31|
+  définition sans_clause.bénéficiaire_du_chèque égal à PersonneDénommée
+  définition sans_clause.clause_de_transmission égal à SansClauseÀOrdre
+  assertion sans_clause.mode_de_transmission = ParEndossement
+
+  # Cas d'essai synthétique : clause « non à ordre » : cession ordinaire.
+  définition non_à_ordre.date_d_application égal à |2005-12-31|
+  définition non_à_ordre.bénéficiaire_du_chèque égal à PersonneDénommée
+  définition non_à_ordre.clause_de_transmission égal à NonÀOrdre
+  assertion non_à_ordre.mode_de_transmission = ParCessionOrdinaire
+
+  # Cas d'essai synthétique : clause équivalente : cession ordinaire.
+  définition clause_équivalente.date_d_application égal à |2005-12-31|
+  définition clause_équivalente.bénéficiaire_du_chèque égal à PersonneDénommée
+  définition clause_équivalente.clause_de_transmission égal à ClauseÉquivalenteÀNonÀOrdre
+  assertion clause_équivalente.mode_de_transmission = ParCessionOrdinaire
+
+  # Cas d'essai synthétique : personne dénommée, clause inconnue : indéterminé.
+  définition clause_inconnue.date_d_application égal à |2005-12-31|
+  définition clause_inconnue.bénéficiaire_du_chèque égal à PersonneDénommée
+  définition clause_inconnue.clause_de_transmission égal à ClauseIndéterminée
+  assertion clause_inconnue.mode_de_transmission = ModeIndéterminé
+
+  # Cas d'essai synthétique : chèque au porteur : hors champ.
+  définition au_porteur.date_d_application égal à |2005-12-31|
+  définition au_porteur.bénéficiaire_du_chèque égal à AuPorteur
+  définition au_porteur.clause_de_transmission égal à NonÀOrdre
+  assertion au_porteur.mode_de_transmission = TransmissionHorsChamp
+
+  # Cas d'essai synthétique : bénéficiaire inconnu : indéterminé.
+  définition bénéficiaire_inconnu.date_d_application égal à |2005-12-31|
+  définition bénéficiaire_inconnu.bénéficiaire_du_chèque égal à BénéficiaireIndéterminé
+  définition bénéficiaire_inconnu.clause_de_transmission égal à ÀOrdreExprés
+  assertion bénéficiaire_inconnu.mode_de_transmission = ModeIndéterminé
 ```

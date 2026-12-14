@@ -4,6 +4,8 @@ Le paiement d'un chèque peut être garanti pour tout ou partie de son montant p
 
 Interface `AvalL131_28@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant indique les qualités du donneur d'aval (tiers, tiré, signataire du chèque, trois faits indépendants), le montant du chèque et le montant que l'aval entend garantir (tout le chèque, une partie chiffrée, ou inconnu). La sortie dit si la qualité du donneur ouvre le droit de donner l'aval, le tiré restant exclu même s'il a signé, et l'étendue de la garantie, « tout ou partie » du montant, hors bornes ou inconnue ; le texte ne dit pas quelle sanction frappe l'aval du tiré, la sortie n'en invente pas.
+
 ```catala
 déclaration énumération CmfL131_28MontantGaranti:
   -- CmfL131_28GarantieToutLeChèque
@@ -25,79 +27,176 @@ déclaration champ d'application AvalL131_28:
   entrée montant_garanti_demandé contenu CmfL131_28MontantGaranti
   résultat qualité_ouvrant_droit_à_l_aval contenu booléen
   résultat étendue_de_la_garantie contenu CmfL131_28Étendue
-  interne montant_retenu contenu argent
-```
+  interne montant_retenu contenu optionnel de argent
+  interne dans_les_bornes contenu booléen
 
-```catala
-# LEGIARTI000006644804
-# Article L131-28 : version applicable à compter du 2005-12-31
 champ d'application AvalL131_28:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644804
+  # LEGIARTI000006644804, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-# LEGIARTI000006644804
-# Article L131-28, première phrase : le montant retenu est celui que l'aval entend garantir
-définition montant_retenu égal à
-  selon montant_garanti_demandé sous forme
-    -- CmfL131_28GarantieToutLeChèque :
-      montant_du_chèque
-    -- CmfL131_28GarantiePartieDemandée montant :
-      montant
-    -- CmfL131_28MontantGarantiInconnu :
-      # Article L131-28 : montant garanti non connu, rien n'est retenu.
-      0 €
+  # Article L131-28, seconde phrase : « Cette garantie est fournie par un tiers […] ou même par un
+  # signataire du chèque. »
+  étiquette qualité_du_donneur
+  définition qualité_ouvrant_droit_à_l_aval sous condition
+    donneur_est_un_tiers ou donneur_est_un_signataire_du_chèque
+  conséquence égal à vrai
+  # Article L131-28, seconde phrase : « sauf le tiré », même s'il a signé le chèque.
+  exception qualité_du_donneur
+  définition qualité_ouvrant_droit_à_l_aval sous condition
+    (donneur_est_un_tiers ou donneur_est_un_signataire_du_chèque) et donneur_est_le_tiré
+  conséquence égal à faux
+  # Article L131-28, seconde phrase : ni tiers ni signataire, la qualité n'ouvre pas le droit.
+  définition qualité_ouvrant_droit_à_l_aval sous condition
+    non (donneur_est_un_tiers ou donneur_est_un_signataire_du_chèque)
+  conséquence égal à faux
 
-# LEGIARTI000006644804
-# Article L131-28, première phrase : étendue de la garantie « pour tout ou partie »
-définition étendue_de_la_garantie égal à
-  si montant_garanti_demandé est CmfL131_28MontantGarantiInconnu alors
-    CmfL131_28ÉtendueInconnue
-  # Article L131-28 : « pour tout ou partie de son montant » borne la garantie au montant du chèque.
-  sinon si montant_retenu > 0 € et montant_retenu <= montant_du_chèque alors
-    si montant_retenu = montant_du_chèque alors
-      CmfL131_28GarantiePourTout montant_retenu
-    sinon
-      CmfL131_28GarantiePourPartie montant_retenu
-  sinon
-    CmfL131_28MontantHorsBornes
+  # Article L131-28, première phrase : le montant que l'aval entend garantir, tout le montant du
+  # chèque ou la partie demandée ; absent quand il est inconnu.
+  définition montant_retenu égal à
+    selon montant_garanti_demandé sous forme
+    -- CmfL131_28GarantieToutLeChèque : Présent contenu montant_du_chèque
+    -- CmfL131_28GarantiePartieDemandée contenu partie : Présent contenu partie
+    -- CmfL131_28MontantGarantiInconnu : Absent
 
-# CGI
-# Article L131-28, deuxième phrase : qualité du donneur, le tiré est exclu même s'il a signé
-définition qualité_ouvrant_droit_à_l_aval égal à
-  non donneur_est_le_tiré et (donneur_est_un_tiers ou donneur_est_un_signataire_du_chèque)
+  # Article L131-28, première phrase : « pour tout ou partie de son montant » ; un montant nul,
+  # négatif ou supérieur au montant du chèque sort de ces bornes.
+  définition dans_les_bornes égal à
+    selon montant_retenu sous forme
+    # Article L131-28, première phrase : une partie strictement positive, au plus le montant.
+    -- Présent contenu garanti : garanti > 0 € et garanti <= montant_du_chèque
+    -- Absent : faux
+
+  # Montant garanti inconnu : l'étendue ne peut être calculée.
+  définition étendue_de_la_garantie sous condition
+    montant_garanti_demandé = CmfL131_28MontantGarantiInconnu
+  conséquence égal à CmfL131_28ÉtendueInconnue
+
+  # Article L131-28, première phrase : hors de « tout ou partie » du montant.
+  définition étendue_de_la_garantie sous condition
+    non (montant_garanti_demandé = CmfL131_28MontantGarantiInconnu) et non dans_les_bornes
+  conséquence égal à CmfL131_28MontantHorsBornes
+
+  # Article L131-28, première phrase : garanti « pour tout ou partie de son montant » ; tout quand il
+  # égale le montant du chèque, partie sinon (le texte dit les deux branches).
+  définition étendue_de_la_garantie sous condition dans_les_bornes
+  conséquence égal à
+    selon montant_retenu sous forme
+    -- Présent contenu garanti :
+      si garanti = montant_du_chèque alors CmfL131_28GarantiePourTout contenu garanti
+      sinon CmfL131_28GarantiePourPartie contenu garanti
+    -- Absent : CmfL131_28ÉtendueInconnue
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestAvalTiersNonTiré:
-résultat resultat_qualite contenu booléen
+déclaration champ d'application TestAvalL131_28:
+  tiers_pour_tout champ d'application AvalL131_28
+  signataire_pour_partie champ d'application AvalL131_28
+  partie_égale_au_montant champ d'application AvalL131_28
+  partie_juste_au_dessus champ d'application AvalL131_28
+  partie_nulle champ d'application AvalL131_28
+  partie_d_un_centime champ d'application AvalL131_28
+  tiré champ d'application AvalL131_28
+  tiré_signataire champ d'application AvalL131_28
+  ni_tiers_ni_signataire champ d'application AvalL131_28
+  montant_inconnu champ d'application AvalL131_28
 
-champ d'application TestAvalTiersNonTiré:
-définition resultat_qualite égal à
-  AvalL131_28 {
-    -- date_d_application: |2010-01-01|
-    -- donneur_est_un_tiers: vrai
-    -- donneur_est_le_tiré: faux
-    -- donneur_est_un_signataire_du_chèque: faux
-    -- montant_du_chèque: 100 €
-    -- montant_garanti_demandé: CmfL131_28GarantieToutLeChèque
-  }.qualité_ouvrant_droit_à_l_aval
-  assertion resultat_qualite = vrai
+champ d'application TestAvalL131_28:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un tiers garantit
+  # tout le chèque de 1 000 € : qualité ouverte, garantie pour tout, 1 000 €.
+  définition tiers_pour_tout.date_d_application égal à |2005-12-31|
+  définition tiers_pour_tout.donneur_est_un_tiers égal à vrai
+  définition tiers_pour_tout.donneur_est_le_tiré égal à faux
+  définition tiers_pour_tout.donneur_est_un_signataire_du_chèque égal à faux
+  définition tiers_pour_tout.montant_du_chèque égal à 1 000 €
+  définition tiers_pour_tout.montant_garanti_demandé égal à CmfL131_28GarantieToutLeChèque
+  assertion tiers_pour_tout.qualité_ouvrant_droit_à_l_aval
+  assertion tiers_pour_tout.étendue_de_la_garantie = CmfL131_28GarantiePourTout contenu 1 000 €
 
-#[test]
-déclaration champ d'application TestTiréSignataireExclu:
-résultat resultat_qualite contenu booléen
+  # Cas d'essai synthétique : un signataire garantit 999,99 € sur 1 000 € (juste en dessous) : partie.
+  définition signataire_pour_partie.date_d_application égal à |2005-12-31|
+  définition signataire_pour_partie.donneur_est_un_tiers égal à faux
+  définition signataire_pour_partie.donneur_est_le_tiré égal à faux
+  définition signataire_pour_partie.donneur_est_un_signataire_du_chèque égal à vrai
+  définition signataire_pour_partie.montant_du_chèque égal à 1 000 €
+  définition signataire_pour_partie.montant_garanti_demandé égal à
+    CmfL131_28GarantiePartieDemandée contenu 999,99 €
+  assertion signataire_pour_partie.qualité_ouvrant_droit_à_l_aval
+  assertion signataire_pour_partie.étendue_de_la_garantie = CmfL131_28GarantiePourPartie contenu 999,99 €
 
-champ d'application TestTiréSignataireExclu:
-définition resultat_qualite égal à
-  AvalL131_28 {
-    -- date_d_application: |2010-01-01|
-    -- donneur_est_un_tiers: faux
-    -- donneur_est_le_tiré: vrai
-    -- donneur_est_un_signataire_du_chèque: vrai
-    -- montant_du_chèque: 100 €
-    -- montant_garanti_demandé: CmfL131_28GarantieToutLeChèque
-  }.qualité_ouvrant_droit_à_l_aval
+  # Cas d'essai synthétique : partie chiffrée égale au montant, 1 000 € : garantie pour tout.
+  définition partie_égale_au_montant.date_d_application égal à |2005-12-31|
+  définition partie_égale_au_montant.donneur_est_un_tiers égal à vrai
+  définition partie_égale_au_montant.donneur_est_le_tiré égal à faux
+  définition partie_égale_au_montant.donneur_est_un_signataire_du_chèque égal à faux
+  définition partie_égale_au_montant.montant_du_chèque égal à 1 000 €
+  définition partie_égale_au_montant.montant_garanti_demandé égal à
+    CmfL131_28GarantiePartieDemandée contenu 1 000 €
+  assertion partie_égale_au_montant.étendue_de_la_garantie = CmfL131_28GarantiePourTout contenu 1 000 €
 
-assertion resultat_qualite = faux
+  # Cas d'essai synthétique : 1 000,01 € sur 1 000 € (juste au-dessus) : hors bornes.
+  définition partie_juste_au_dessus.date_d_application égal à |2005-12-31|
+  définition partie_juste_au_dessus.donneur_est_un_tiers égal à vrai
+  définition partie_juste_au_dessus.donneur_est_le_tiré égal à faux
+  définition partie_juste_au_dessus.donneur_est_un_signataire_du_chèque égal à faux
+  définition partie_juste_au_dessus.montant_du_chèque égal à 1 000 €
+  définition partie_juste_au_dessus.montant_garanti_demandé égal à
+    CmfL131_28GarantiePartieDemandée contenu 1 000,01 €
+  assertion partie_juste_au_dessus.étendue_de_la_garantie = CmfL131_28MontantHorsBornes
+
+  # Cas d'essai synthétique : partie nulle, 0 € : hors bornes.
+  définition partie_nulle.date_d_application égal à |2005-12-31|
+  définition partie_nulle.donneur_est_un_tiers égal à vrai
+  définition partie_nulle.donneur_est_le_tiré égal à faux
+  définition partie_nulle.donneur_est_un_signataire_du_chèque égal à faux
+  définition partie_nulle.montant_du_chèque égal à 1 000 €
+  définition partie_nulle.montant_garanti_demandé égal à CmfL131_28GarantiePartieDemandée contenu 0 €
+  assertion partie_nulle.étendue_de_la_garantie = CmfL131_28MontantHorsBornes
+
+  # Cas d'essai synthétique : partie de 0,01 € (juste au-dessus de zéro) : partie.
+  définition partie_d_un_centime.date_d_application égal à |2005-12-31|
+  définition partie_d_un_centime.donneur_est_un_tiers égal à vrai
+  définition partie_d_un_centime.donneur_est_le_tiré égal à faux
+  définition partie_d_un_centime.donneur_est_un_signataire_du_chèque égal à faux
+  définition partie_d_un_centime.montant_du_chèque égal à 1 000 €
+  définition partie_d_un_centime.montant_garanti_demandé égal à CmfL131_28GarantiePartieDemandée contenu 0,01 €
+  assertion partie_d_un_centime.étendue_de_la_garantie = CmfL131_28GarantiePourPartie contenu 0,01 €
+
+  # Cas d'essai synthétique : le tiré, qualifié aussi de tiers : qualité qui n'ouvre pas le droit.
+  définition tiré.date_d_application égal à |2005-12-31|
+  définition tiré.donneur_est_un_tiers égal à vrai
+  définition tiré.donneur_est_le_tiré égal à vrai
+  définition tiré.donneur_est_un_signataire_du_chèque égal à faux
+  définition tiré.montant_du_chèque égal à 500 €
+  définition tiré.montant_garanti_demandé égal à CmfL131_28GarantieToutLeChèque
+  assertion non tiré.qualité_ouvrant_droit_à_l_aval
+  assertion tiré.étendue_de_la_garantie = CmfL131_28GarantiePourTout contenu 500 €
+
+  # Cas d'essai synthétique tiré de la fiche : le tiré qui a signé le chèque reste exclu.
+  définition tiré_signataire.date_d_application égal à |2005-12-31|
+  définition tiré_signataire.donneur_est_un_tiers égal à faux
+  définition tiré_signataire.donneur_est_le_tiré égal à vrai
+  définition tiré_signataire.donneur_est_un_signataire_du_chèque égal à vrai
+  définition tiré_signataire.montant_du_chèque égal à 500 €
+  définition tiré_signataire.montant_garanti_demandé égal à CmfL131_28GarantieToutLeChèque
+  assertion non tiré_signataire.qualité_ouvrant_droit_à_l_aval
+
+  # Cas d'essai synthétique : ni tiers ni signataire : qualité qui n'ouvre pas le droit.
+  définition ni_tiers_ni_signataire.date_d_application égal à |2005-12-31|
+  définition ni_tiers_ni_signataire.donneur_est_un_tiers égal à faux
+  définition ni_tiers_ni_signataire.donneur_est_le_tiré égal à faux
+  définition ni_tiers_ni_signataire.donneur_est_un_signataire_du_chèque égal à faux
+  définition ni_tiers_ni_signataire.montant_du_chèque égal à 500 €
+  définition ni_tiers_ni_signataire.montant_garanti_demandé égal à CmfL131_28GarantieToutLeChèque
+  assertion non ni_tiers_ni_signataire.qualité_ouvrant_droit_à_l_aval
+
+  # Cas d'essai synthétique : montant garanti inconnu : étendue inconnue.
+  définition montant_inconnu.date_d_application égal à |2005-12-31|
+  définition montant_inconnu.donneur_est_un_tiers égal à vrai
+  définition montant_inconnu.donneur_est_le_tiré égal à faux
+  définition montant_inconnu.donneur_est_un_signataire_du_chèque égal à faux
+  définition montant_inconnu.montant_du_chèque égal à 500 €
+  définition montant_inconnu.montant_garanti_demandé égal à CmfL131_28MontantGarantiInconnu
+  assertion montant_inconnu.qualité_ouvrant_droit_à_l_aval
+  assertion montant_inconnu.étendue_de_la_garantie = CmfL131_28ÉtendueInconnue
 ```

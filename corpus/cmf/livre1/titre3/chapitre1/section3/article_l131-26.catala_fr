@@ -4,6 +4,8 @@ Lorsque l'endossement contient la mention " valeur en recouvrement ", " pour enc
 
 Interface `EndossementDeProcurationL131_26@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant indique si un endossement existe, l'état des trois mentions nommées (« valeur en recouvrement », « pour encaissement », « par procuration »), son appréciation d'une autre mention impliquant un simple mandat, la liste des exceptions opposables à l'endosseur, et la survenance du décès ou de l'incapacité du mandant. La sortie dit si l'endossement est de procuration, quels droits le porteur exerce, comment il peut endosser, quelles exceptions les obligés peuvent lui opposer et si le mandat survit ; le décès et l'incapacité sont reçus pour mémoire, car le texte dit qu'ils ne mettent pas fin au mandat.
+
 ```catala
 déclaration énumération CmfL131_26ÉtatMention:
   -- CmfL131_26MentionSansObjet
@@ -43,79 +45,169 @@ déclaration champ d'application EndossementDeProcurationL131_26:
   résultat endossement_suivant_autorisé contenu CmfL131_26EndossementAutorisé
   résultat exceptions_invocables_contre_le_porteur contenu CmfL131_26ExceptionsInvocables
   résultat effet_des_événements_sur_le_mandat contenu CmfL131_26EffetSurLeMandat
+  interne mention_de_mandat contenu booléen
 
 champ d'application EndossementDeProcurationL131_26:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644750
+  # LEGIARTI000006644750, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-# LEGIARTI000006644750
-définition EndossementDeProcurationL131_26.endossement_de_procuration égal à
-  endossement_existe et
-  (mention_valeur_en_recouvrement = CmfL131_26MentionPrésente
-   ou mention_pour_encaissement = CmfL131_26MentionPrésente
-   ou mention_par_procuration = CmfL131_26MentionPrésente
-   ou appréciation_autre_mention_impliquant_simple_mandat)
+  # Article L131-26, première phrase : la mention « valeur en recouvrement », « pour encaissement »,
+  # « par procuration », ou toute autre mention impliquant un simple mandat ; une seule suffit.
+  définition mention_de_mandat égal à
+    mention_valeur_en_recouvrement = CmfL131_26MentionPrésente
+    ou mention_pour_encaissement = CmfL131_26MentionPrésente
+    ou mention_par_procuration = CmfL131_26MentionPrésente
+    ou appréciation_autre_mention_impliquant_simple_mandat
 
-# LEGIARTI000006644750
-définition EndossementDeProcurationL131_26.étendue_des_droits égal à
-  si non endossement_existe alors CmfL131_26PasDEndossementPourLesDroits
-  sinon si endossement_de_procuration alors CmfL131_26TousLesDroitsDécoulantDuChèque
-  sinon CmfL131_26RégimeGénéralHorsProcuration
+  # Article L131-26, première phrase : « Lorsque l'endossement contient la mention… » ; sans
+  # endossement, aucun endossement de procuration.
+  définition endossement_de_procuration égal à endossement_existe et mention_de_mandat
 
-# LEGIARTI000006644750
-définition EndossementDeProcurationL131_26.endossement_suivant_autorisé égal à
-  si non endossement_existe alors CmfL131_26PasDEndossementPourLAutorisation
-  sinon si endossement_de_procuration alors CmfL131_26ProcurationSeulement
-  sinon CmfL131_26EndossementOrdinaire
+  # Article L131-26, première phrase : « le porteur peut exercer tous les droits découlant du chèque ».
+  définition étendue_des_droits sous condition endossement_de_procuration
+  conséquence égal à CmfL131_26TousLesDroitsDécoulantDuChèque
+  # Article L131-26 : hors du champ, un endossement sans mention de mandat.
+  définition étendue_des_droits sous condition endossement_existe et non mention_de_mandat
+  conséquence égal à CmfL131_26RégimeGénéralHorsProcuration
+  # Article L131-26 : hors du champ, aucun endossement.
+  définition étendue_des_droits sous condition non endossement_existe
+  conséquence égal à CmfL131_26PasDEndossementPourLesDroits
 
-# LEGIARTI000006644750
-définition EndossementDeProcurationL131_26.exceptions_invocables_contre_le_porteur égal à
-  si endossement_de_procuration
-  alors CmfL131_26VersLesExceptionsDeLEndosseur exceptions_opposables_a_l_endosseur
-  sinon CmfL131_26HorsProcurationPourLesExceptions
+  # Article L131-26, première phrase : « mais il ne peut endosser celui-ci qu'à titre de procuration ».
+  définition endossement_suivant_autorisé sous condition endossement_de_procuration
+  conséquence égal à CmfL131_26ProcurationSeulement
+  # Article L131-26 : hors du champ, un endossement sans mention de mandat.
+  définition endossement_suivant_autorisé sous condition
+    endossement_existe et non mention_de_mandat
+  conséquence égal à CmfL131_26EndossementOrdinaire
+  # Article L131-26 : hors du champ, aucun endossement.
+  définition endossement_suivant_autorisé sous condition non endossement_existe
+  conséquence égal à CmfL131_26PasDEndossementPourLAutorisation
 
-# LEGIARTI000006644750
-définition EndossementDeProcurationL131_26.effet_des_événements_sur_le_mandat égal à
-  si endossement_de_procuration
-  alors CmfL131_26MandatNonÉteint
-  sinon CmfL131_26PasDeMandatDeProcuration
+  # Article L131-26, deuxième phrase : « Les obligés ne peuvent, dans ce cas, invoquer contre le
+  # porteur que les exceptions opposables à l'endosseur. »
+  définition exceptions_invocables_contre_le_porteur sous condition endossement_de_procuration
+  conséquence égal à CmfL131_26VersLesExceptionsDeLEndosseur contenu exceptions_opposables_a_l_endosseur
+  # Article L131-26 : hors du champ, l'article ne change pas le régime général des exceptions.
+  définition exceptions_invocables_contre_le_porteur sous condition non endossement_de_procuration
+  conséquence égal à CmfL131_26HorsProcurationPourLesExceptions
+
+  # Article L131-26, troisième phrase : le mandat « ne prend pas fin par le décès du mandant ou la
+  # survenance de son incapacité » ; la sortie ne dépend donc pas de ces événements.
+  définition effet_des_événements_sur_le_mandat sous condition endossement_de_procuration
+  conséquence égal à CmfL131_26MandatNonÉteint
+  # Article L131-26 : hors du champ, aucun mandat de procuration.
+  définition effet_des_événements_sur_le_mandat sous condition non endossement_de_procuration
+  conséquence égal à CmfL131_26PasDeMandatDeProcuration
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestPourEncaissementAvecDeces:
-  résultat procuration contenu booléen
-  résultat effet contenu CmfL131_26EffetSurLeMandat
+déclaration champ d'application TestEndossementDeProcurationL131_26:
+  valeur_en_recouvrement champ d'application EndossementDeProcurationL131_26
+  pour_encaissement champ d'application EndossementDeProcurationL131_26
+  par_procuration champ d'application EndossementDeProcurationL131_26
+  autre_mention champ d'application EndossementDeProcurationL131_26
+  endossement_ordinaire champ d'application EndossementDeProcurationL131_26
+  sans_endossement champ d'application EndossementDeProcurationL131_26
 
-# LEGIARTI000006644750
-définition TestPourEncaissementAvecDeces.procuration égal à
-  EndossementDeProcurationL131_26 {
-    -- date_d_application: |2010-01-01|
-    -- endossement_existe: vrai
-    -- mention_valeur_en_recouvrement: CmfL131_26MentionAbsente
-    -- mention_pour_encaissement: CmfL131_26MentionPrésente
-    -- mention_par_procuration: CmfL131_26MentionAbsente
-    -- appréciation_autre_mention_impliquant_simple_mandat: faux
-    -- exceptions_opposables_a_l_endosseur: []
-    -- décès_du_mandant_survenu: vrai
-    -- incapacité_du_mandant_survenue: faux
-  }.endossement_de_procuration
+champ d'application TestEndossementDeProcurationL131_26:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention « valeur en
+  # recouvrement », exceptions [1; 2], mandant décédé : procuration, mandat non éteint.
+  définition valeur_en_recouvrement.date_d_application égal à |2005-12-31|
+  définition valeur_en_recouvrement.endossement_existe égal à vrai
+  définition valeur_en_recouvrement.mention_valeur_en_recouvrement égal à CmfL131_26MentionPrésente
+  définition valeur_en_recouvrement.mention_pour_encaissement égal à CmfL131_26MentionAbsente
+  définition valeur_en_recouvrement.mention_par_procuration égal à CmfL131_26MentionAbsente
+  définition valeur_en_recouvrement.appréciation_autre_mention_impliquant_simple_mandat égal à faux
+  définition valeur_en_recouvrement.exceptions_opposables_a_l_endosseur égal à [1; 2]
+  définition valeur_en_recouvrement.décès_du_mandant_survenu égal à vrai
+  définition valeur_en_recouvrement.incapacité_du_mandant_survenue égal à faux
+  assertion valeur_en_recouvrement.endossement_de_procuration
+  assertion valeur_en_recouvrement.étendue_des_droits = CmfL131_26TousLesDroitsDécoulantDuChèque
+  assertion valeur_en_recouvrement.endossement_suivant_autorisé = CmfL131_26ProcurationSeulement
+  assertion valeur_en_recouvrement.exceptions_invocables_contre_le_porteur
+    = CmfL131_26VersLesExceptionsDeLEndosseur contenu [1; 2]
+  assertion valeur_en_recouvrement.effet_des_événements_sur_le_mandat = CmfL131_26MandatNonÉteint
 
-# LEGIARTI000006644750
-définition TestPourEncaissementAvecDeces.effet égal à
-  EndossementDeProcurationL131_26 {
-    -- date_d_application: |2010-01-01|
-    -- endossement_existe: vrai
-    -- mention_valeur_en_recouvrement: CmfL131_26MentionAbsente
-    -- mention_pour_encaissement: CmfL131_26MentionPrésente
-    -- mention_par_procuration: CmfL131_26MentionAbsente
-    -- appréciation_autre_mention_impliquant_simple_mandat: faux
-    -- exceptions_opposables_a_l_endosseur: []
-    -- décès_du_mandant_survenu: vrai
-    -- incapacité_du_mandant_survenue: faux
-  }.effet_des_événements_sur_le_mandat
+  # Cas d'essai synthétique : mention « pour encaissement », liste d'exceptions vide, mandant devenu
+  # incapable : procuration, liste vide reprise telle quelle.
+  définition pour_encaissement.date_d_application égal à |2005-12-31|
+  définition pour_encaissement.endossement_existe égal à vrai
+  définition pour_encaissement.mention_valeur_en_recouvrement égal à CmfL131_26MentionAbsente
+  définition pour_encaissement.mention_pour_encaissement égal à CmfL131_26MentionPrésente
+  définition pour_encaissement.mention_par_procuration égal à CmfL131_26MentionAbsente
+  définition pour_encaissement.appréciation_autre_mention_impliquant_simple_mandat égal à faux
+  définition pour_encaissement.exceptions_opposables_a_l_endosseur égal à []
+  définition pour_encaissement.décès_du_mandant_survenu égal à faux
+  définition pour_encaissement.incapacité_du_mandant_survenue égal à vrai
+  assertion pour_encaissement.endossement_de_procuration
+  assertion pour_encaissement.étendue_des_droits = CmfL131_26TousLesDroitsDécoulantDuChèque
+  assertion pour_encaissement.endossement_suivant_autorisé = CmfL131_26ProcurationSeulement
+  assertion pour_encaissement.exceptions_invocables_contre_le_porteur
+    = CmfL131_26VersLesExceptionsDeLEndosseur contenu []
+  assertion pour_encaissement.effet_des_événements_sur_le_mandat = CmfL131_26MandatNonÉteint
 
-champ d'application TestPourEncaissementAvecDeces:
-  assertion procuration
-  assertion effet = CmfL131_26MandatNonÉteint
+  # Cas d'essai synthétique : mention « par procuration » seule : procuration.
+  définition par_procuration.date_d_application égal à |2005-12-31|
+  définition par_procuration.endossement_existe égal à vrai
+  définition par_procuration.mention_valeur_en_recouvrement égal à CmfL131_26MentionAbsente
+  définition par_procuration.mention_pour_encaissement égal à CmfL131_26MentionAbsente
+  définition par_procuration.mention_par_procuration égal à CmfL131_26MentionPrésente
+  définition par_procuration.appréciation_autre_mention_impliquant_simple_mandat égal à faux
+  définition par_procuration.exceptions_opposables_a_l_endosseur égal à [7]
+  définition par_procuration.décès_du_mandant_survenu égal à faux
+  définition par_procuration.incapacité_du_mandant_survenue égal à faux
+  assertion par_procuration.endossement_de_procuration
+  assertion par_procuration.endossement_suivant_autorisé = CmfL131_26ProcurationSeulement
+  assertion par_procuration.exceptions_invocables_contre_le_porteur
+    = CmfL131_26VersLesExceptionsDeLEndosseur contenu [7]
+
+  # Cas d'essai synthétique : autre mention appréciée comme impliquant un simple mandat.
+  définition autre_mention.date_d_application égal à |2005-12-31|
+  définition autre_mention.endossement_existe égal à vrai
+  définition autre_mention.mention_valeur_en_recouvrement égal à CmfL131_26MentionAbsente
+  définition autre_mention.mention_pour_encaissement égal à CmfL131_26MentionAbsente
+  définition autre_mention.mention_par_procuration égal à CmfL131_26MentionAbsente
+  définition autre_mention.appréciation_autre_mention_impliquant_simple_mandat égal à vrai
+  définition autre_mention.exceptions_opposables_a_l_endosseur égal à [3]
+  définition autre_mention.décès_du_mandant_survenu égal à faux
+  définition autre_mention.incapacité_du_mandant_survenue égal à faux
+  assertion autre_mention.endossement_de_procuration
+  assertion autre_mention.étendue_des_droits = CmfL131_26TousLesDroitsDécoulantDuChèque
+
+  # Cas d'essai synthétique : endossement sans mention de mandat : régime général.
+  définition endossement_ordinaire.date_d_application égal à |2005-12-31|
+  définition endossement_ordinaire.endossement_existe égal à vrai
+  définition endossement_ordinaire.mention_valeur_en_recouvrement égal à CmfL131_26MentionAbsente
+  définition endossement_ordinaire.mention_pour_encaissement égal à CmfL131_26MentionAbsente
+  définition endossement_ordinaire.mention_par_procuration égal à CmfL131_26MentionAbsente
+  définition endossement_ordinaire.appréciation_autre_mention_impliquant_simple_mandat égal à faux
+  définition endossement_ordinaire.exceptions_opposables_a_l_endosseur égal à [1]
+  définition endossement_ordinaire.décès_du_mandant_survenu égal à vrai
+  définition endossement_ordinaire.incapacité_du_mandant_survenue égal à faux
+  assertion non endossement_ordinaire.endossement_de_procuration
+  assertion endossement_ordinaire.étendue_des_droits = CmfL131_26RégimeGénéralHorsProcuration
+  assertion endossement_ordinaire.endossement_suivant_autorisé = CmfL131_26EndossementOrdinaire
+  assertion endossement_ordinaire.exceptions_invocables_contre_le_porteur
+    = CmfL131_26HorsProcurationPourLesExceptions
+  assertion endossement_ordinaire.effet_des_événements_sur_le_mandat = CmfL131_26PasDeMandatDeProcuration
+
+  # Cas d'essai synthétique tiré de la fiche : aucun endossement, appréciation vraie : pas de
+  # procuration.
+  définition sans_endossement.date_d_application égal à |2005-12-31|
+  définition sans_endossement.endossement_existe égal à faux
+  définition sans_endossement.mention_valeur_en_recouvrement égal à CmfL131_26MentionSansObjet
+  définition sans_endossement.mention_pour_encaissement égal à CmfL131_26MentionSansObjet
+  définition sans_endossement.mention_par_procuration égal à CmfL131_26MentionSansObjet
+  définition sans_endossement.appréciation_autre_mention_impliquant_simple_mandat égal à vrai
+  définition sans_endossement.exceptions_opposables_a_l_endosseur égal à []
+  définition sans_endossement.décès_du_mandant_survenu égal à faux
+  définition sans_endossement.incapacité_du_mandant_survenue égal à faux
+  assertion non sans_endossement.endossement_de_procuration
+  assertion sans_endossement.étendue_des_droits = CmfL131_26PasDEndossementPourLesDroits
+  assertion sans_endossement.endossement_suivant_autorisé = CmfL131_26PasDEndossementPourLAutorisation
+  assertion sans_endossement.exceptions_invocables_contre_le_porteur
+    = CmfL131_26HorsProcurationPourLesExceptions
+  assertion sans_endossement.effet_des_événements_sur_le_mandat = CmfL131_26PasDeMandatDeProcuration
 ```

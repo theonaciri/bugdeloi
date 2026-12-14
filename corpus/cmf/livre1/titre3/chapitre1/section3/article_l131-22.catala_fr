@@ -4,6 +4,8 @@ Le détenteur d'un chèque endossable est considéré comme porteur légitime s'
 
 Interface `PorteurLégitimeChèqueL131_22@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit le caractère endossable du chèque, l'identité du bénéficiaire originaire et du détenteur actuel, et la suite ordonnée des endossements (signataire, bénéficiaire absent pour un endossement en blanc, endossement biffé ou non) ; le rang d'un endossement est sa position dans la liste. La sortie liste les rangs des endossements réputés non écrits, ceux des signataires réputés avoir acquis le chèque par l'endossement en blanc qui précède, et qualifie le détenteur ; la présomption d'acquisition est relevée même si la chaîne est rompue ailleurs, et une rupture l'emporte sur toute autre qualification, dans l'ordre que fixe la fiche.
+
 ```catala
 déclaration structure CmfL131_22Endossement:
   donnée signataire contenu entier
@@ -25,54 +27,278 @@ déclaration champ d'application PorteurLégitimeChèqueL131_22:
   résultat rangs_des_endossements_réputés_non_écrits contenu liste de entier
   résultat rangs_des_acquisitions_par_endossement_en_blanc contenu liste de entier
   résultat qualification_du_porteur contenu CmfL131_22Qualification
+  interne rangs contenu liste de entier
+  interne rangs_effectifs contenu liste de entier
+  interne chaîne_rompue contenu booléen
+  interne dernier_rang_effectif contenu entier
+
+# Article L131-22, deuxième phrase : un endossement biffé est « réputé non écrit » ; le rang est la
+# position dans la liste, à partir de 1 (interface). Hors de la liste, aucun endossement effectif.
+déclaration l131_22_est_effectif contenu booléen
+  dépend de suite contenu liste de CmfL131_22Endossement, rang contenu entier
+  égal à
+    selon (Liste.nième_élément de suite, rang) sous forme
+    -- Présent contenu endossement : non endossement.est_biffé
+    -- Absent : faux
+
+# Interface de l'article L131-22 : bénéficiaire de l'endossement d'un rang donné, absent pour un
+# endossement en blanc.
+déclaration l131_22_bénéficiaire_de_rang contenu optionnel de entier
+  dépend de suite contenu liste de CmfL131_22Endossement, rang contenu entier
+  égal à
+    selon (Liste.nième_élément de suite, rang) sous forme
+    -- Présent contenu endossement : endossement.bénéficiaire
+    -- Absent : Absent
+
+# Interface de l'article L131-22 : signataire de l'endossement d'un rang donné.
+déclaration l131_22_signataire_de_rang contenu optionnel de entier
+  dépend de suite contenu liste de CmfL131_22Endossement, rang contenu entier
+  égal à
+    selon (Liste.nième_élément de suite, rang) sous forme
+    -- Présent contenu endossement : Présent contenu endossement.signataire
+    -- Absent : Absent
+
+# Article L131-22, deuxième phrase : rang de l'endossement effectif qui précède le rang donné ;
+# 0 (interface : aucun rang) quand aucun ne le précède, le rattachement est alors le titulaire initial.
+déclaration l131_22_rang_effectif_précédent contenu entier
+  dépend de effectifs contenu liste de entier, rang contenu entier
+  égal à
+    # Article L131-22, deuxième phrase (LEGIARTI000006644686) : 0, aucun endossement effectif précédent.
+    maximum de (liste de r parmi effectifs tel que r < rang) ou si liste vide alors 0
 
 champ d'application PorteurLégitimeChèqueL131_22:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644686
+  # LEGIARTI000006644686, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # Article L131-22 (LEGIARTI000006644686) : version applicable à compter du 2005-12-31.
-  définition date_de_début_de_version égal à |2005-12-31|
+  # Interface de l'article L131-22 : les rangs vont de 1 au nombre d'endossements (séquence semi-ouverte).
+  définition rangs égal à Liste.séquence de 1, ((nombre de endossements) + 1)
 
-  # Article L131-22, alinéa 2 : les endossements biffés sont réputés non écrits.
-  définition rangs_des_endossements_réputés_non_écrits
-    égal à rangs (1-based) des endossements dont est_biffé est vrai
+  # Article L131-22, deuxième phrase : les endossements biffés sont écartés.
+  définition rangs_effectifs égal à
+    liste de r parmi rangs tel que l131_22_est_effectif de endossements, r
 
-  # Article L131-22, alinéa 3 : le signataire de l'endossement suivant un endossement en blanc effectif est réputé avoir acquis par ce blanc.
-  définition rangs_des_acquisitions_par_endossement_en_blanc
-    égal à rangs (1-based) i des endossements effectifs tels que
-      l'endossement effectif précédent existe et n'a pas de bénéficiaire
+  # Article L131-22, première phrase : la suite part du titulaire initial ; elle est interrompue quand
+  # le dernier bénéficiaire effectif est connu et diffère du signataire suivant. Troisième phrase : un
+  # endossement en blanc suivi d'un autre ne rompt pas la suite.
+  # Article L131-22 : 0 désigne l'absence d'endossement effectif précédent (titulaire initial).
+  définition chaîne_rompue égal à
+    existe r parmi rangs_effectifs tel que
+      (soit précédent égal à l131_22_rang_effectif_précédent de rangs_effectifs, r dans
+       soit rattachement égal à
+         # Article L131-22, première phrase : 0, rattachement au titulaire initial.
+         (si précédent = 0 alors Présent contenu titulaire_initial_du_droit
+          sinon l131_22_bénéficiaire_de_rang de endossements, précédent) dans
+       selon rattachement sous forme
+       -- Présent contenu attendu :
+         non (l131_22_signataire_de_rang de endossements, r = Présent contenu attendu)
+       -- Absent : faux)
 
-  # Article L131-22, alinéa 1 : qualification du porteur (titre non endossable, chaîne interrompue, détenteur non bénéficiaire, porteur légitime).
-  définition qualification_du_porteur
-    égal à si non chèque_endossable
-      alors CmfL131_22TitreNonEndossable
-    sinon si chaîne non ininterrompue depuis titulaire_initial_du_droit
-      alors CmfL131_22ChaîneInterrompue
-    sinon si dernier endossement effectif est en blanc
-      alors CmfL131_22PorteurLégitime
-    sinon si détenteur_actuel = bénéficiaire du dernier endossement effectif
-      alors CmfL131_22PorteurLégitime
-    sinon CmfL131_22DétenteurNonBénéficiaire
+  # Article L131-22, première phrase : « même si le dernier endossement est en blanc » ; 0 désigne
+  # (interface) l'absence de tout endossement effectif.
+  définition dernier_rang_effectif égal à
+    maximum de rangs_effectifs ou si liste vide alors 0
 
-#[test]
-champ d'application TestPorteurLégitimeChèqueL131_22:
-  # Article L131-22 : chaîne 1 -> 2 -> 3, détenteur 3, endossement 2 biffé ignoré.
-  définition résultat égal à PorteurLégitimeChèqueL131_22 {
-    -- date_d_application : |2006-01-01|
-    -- chèque_endossable : vrai
-    -- titulaire_initial_du_droit : 1
-    -- détenteur_actuel : 3
-    -- endossements : [
-         CmfL131_22Endossement { -- signataire : 1 -- bénéficiaire : 2 -- est_biffé : faux };
-         CmfL131_22Endossement { -- signataire : 2 -- bénéficiaire : 9 -- est_biffé : vrai };
-         CmfL131_22Endossement { -- signataire : 2 -- bénéficiaire : 3 -- est_biffé : faux }
-       ]
-  }
-  assertion résultat.qualification_du_porteur = CmfL131_22PorteurLégitime
+  # Article L131-22, deuxième phrase : « Les endossements biffés sont, à cet égard, réputés non écrits. »
+  définition rangs_des_endossements_réputés_non_écrits sous condition chèque_endossable
+  conséquence égal à
+    liste de r parmi rangs tel que non (l131_22_est_effectif de endossements, r)
+  # Article L131-22, première phrase : hors du champ, un titre non endossable ; aucun effet.
+  définition rangs_des_endossements_réputés_non_écrits sous condition non chèque_endossable
+  conséquence égal à []
+
+  # Article L131-22, troisième phrase : « Quand un endossement en blanc est suivi d'un autre
+  # endossement, le signataire de celui-ci est réputé avoir acquis le chèque par l'endossement en
+  # blanc », indépendamment de la continuité ; 0 : aucun endossement effectif précédent (interface).
+  définition rangs_des_acquisitions_par_endossement_en_blanc sous condition chèque_endossable
+  conséquence égal à
+    liste de r parmi rangs_effectifs tel que
+      (soit précédent égal à l131_22_rang_effectif_précédent de rangs_effectifs, r dans
+       # Article L131-22, troisième phrase : 0, aucun endossement effectif précédent.
+       précédent > 0 et l131_22_bénéficiaire_de_rang de endossements, précédent = Absent)
+  # Article L131-22, première phrase : hors du champ, un titre non endossable ; aucun effet.
+  définition rangs_des_acquisitions_par_endossement_en_blanc sous condition non chèque_endossable
+  conséquence égal à []
+
+  # Article L131-22, première phrase : hors du champ, un titre non endossable.
+  définition qualification_du_porteur sous condition non chèque_endossable
+  conséquence égal à CmfL131_22TitreNonEndossable
+
+  # Article L131-22, première phrase : une suite interrompue ne justifie pas le droit du détenteur.
+  définition qualification_du_porteur sous condition chèque_endossable et chaîne_rompue
+  conséquence égal à CmfL131_22ChaîneInterrompue
+
+  # Article L131-22, première phrase : suite ininterrompue « même si le dernier endossement est en
+  # blanc » ; le chèque circule alors au porteur. 0 : aucun endossement effectif (interface).
+  définition qualification_du_porteur sous condition
+    chèque_endossable et non chaîne_rompue
+    et dernier_rang_effectif > 0
+    et l131_22_bénéficiaire_de_rang de endossements, dernier_rang_effectif = Absent
+  conséquence égal à CmfL131_22PorteurLégitime
+
+  # Article L131-22, première phrase : suite ininterrompue jusqu'au détenteur, dernier bénéficiaire
+  # effectif (ou titulaire initial sans endossement effectif ; 0 : aucun, selon l'interface).
+  définition qualification_du_porteur sous condition
+    chèque_endossable et non chaîne_rompue
+    et (dernier_rang_effectif = 0
+        ou non (l131_22_bénéficiaire_de_rang de endossements, dernier_rang_effectif = Absent))
+  conséquence égal à
+    (soit dernier_bénéficiaire égal à
+       # Article L131-22, première phrase : 0, aucun endossement effectif, titulaire initial.
+       (si dernier_rang_effectif = 0 alors Présent contenu titulaire_initial_du_droit
+        sinon l131_22_bénéficiaire_de_rang de endossements, dernier_rang_effectif) dans
+     si dernier_bénéficiaire = Présent contenu détenteur_actuel
+     alors CmfL131_22PorteurLégitime
+     sinon CmfL131_22DétenteurNonBénéficiaire)
 ```
 
-Points à vérifier avant compilation avec Catala 1.3.2 :
+```catala
+#[test]
+déclaration champ d'application TestPorteurLégitimeChèqueL131_22:
+  suite_continue champ d'application PorteurLégitimeChèqueL131_22
+  endossement_biffé champ d'application PorteurLégitimeChèqueL131_22
+  blanc_suivi_d_un_autre champ d'application PorteurLégitimeChèqueL131_22
+  rupture champ d'application PorteurLégitimeChèqueL131_22
+  rupture_et_blanc champ d'application PorteurLégitimeChèqueL131_22
+  titre_non_endossable champ d'application PorteurLégitimeChèqueL131_22
+  dernier_en_blanc champ d'application PorteurLégitimeChèqueL131_22
+  détenteur_non_bénéficiaire champ d'application PorteurLégitimeChèqueL131_22
+  sans_endossement champ d'application PorteurLégitimeChèqueL131_22
+  sans_endossement_autre_détenteur champ d'application PorteurLégitimeChèqueL131_22
+  premier_rompu champ d'application PorteurLégitimeChèqueL131_22
 
-- Ce fichier n'a pas été compilé (aucun outil autorisé). La syntaxe des opérations sur listes (filtres, rangs, appel de champ d'application dans le test) est une écriture indicative à remplacer par les constructions exactes de `catala_fr`.
-- La fiche N1 est tronquée (« Elle rétablit aussi la continuité » sans fin de phrase). Le texte officiel ne dit pas cela explicitement ; la continuité rétablie découle de l'alinéa 3 et reste à valider.
-- Choix d'interprétation à confirmer : « précède » est lu comme l'endossement effectif immédiatement précédent (biffés écartés), et un endossement en blanc effectif en dernier rend le porteur légitime sans contrôle d'identité.
+champ d'application TestPorteurLégitimeChèqueL131_22:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 → 20 → 30,
+  # détenteur 30 : porteur légitime.
+  définition suite_continue.date_d_application égal à |2005-12-31|
+  définition suite_continue.chèque_endossable égal à vrai
+  définition suite_continue.titulaire_initial_du_droit égal à 10
+  définition suite_continue.détenteur_actuel égal à 30
+  définition suite_continue.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Présent contenu 20 -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 20 -- bénéficiaire: Présent contenu 30 -- est_biffé: faux }]
+  assertion (nombre de suite_continue.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de suite_continue.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion suite_continue.qualification_du_porteur = CmfL131_22PorteurLégitime
+
+  # Exemple de la fiche (biffé) : le rang 2 est réputé non écrit, détenteur 20 : porteur légitime.
+  définition endossement_biffé.date_d_application égal à |2005-12-31|
+  définition endossement_biffé.chèque_endossable égal à vrai
+  définition endossement_biffé.titulaire_initial_du_droit égal à 10
+  définition endossement_biffé.détenteur_actuel égal à 20
+  définition endossement_biffé.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Présent contenu 20 -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 20 -- bénéficiaire: Présent contenu 30 -- est_biffé: vrai }]
+  assertion (nombre de endossement_biffé.rangs_des_endossements_réputés_non_écrits) = 1
+  assertion (Liste.premier_élément de endossement_biffé.rangs_des_endossements_réputés_non_écrits)
+    = Présent contenu 2
+  assertion (nombre de endossement_biffé.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion endossement_biffé.qualification_du_porteur = CmfL131_22PorteurLégitime
+
+  # Exemple de la fiche (blanc suivi d'un autre) : acquisition au rang 2, détenteur 30 : légitime.
+  définition blanc_suivi_d_un_autre.date_d_application égal à |2005-12-31|
+  définition blanc_suivi_d_un_autre.chèque_endossable égal à vrai
+  définition blanc_suivi_d_un_autre.titulaire_initial_du_droit égal à 10
+  définition blanc_suivi_d_un_autre.détenteur_actuel égal à 30
+  définition blanc_suivi_d_un_autre.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Absent -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 20 -- bénéficiaire: Présent contenu 30 -- est_biffé: faux }]
+  assertion (nombre de blanc_suivi_d_un_autre.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de blanc_suivi_d_un_autre.rangs_des_acquisitions_par_endossement_en_blanc) = 1
+  assertion (Liste.premier_élément de blanc_suivi_d_un_autre.rangs_des_acquisitions_par_endossement_en_blanc)
+    = Présent contenu 2
+  assertion blanc_suivi_d_un_autre.qualification_du_porteur = CmfL131_22PorteurLégitime
+
+  # Exemple de la fiche (rupture) : 20 ≠ 30 au rang 2 : chaîne interrompue, même pour le détenteur 40.
+  définition rupture.date_d_application égal à |2005-12-31|
+  définition rupture.chèque_endossable égal à vrai
+  définition rupture.titulaire_initial_du_droit égal à 10
+  définition rupture.détenteur_actuel égal à 40
+  définition rupture.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Présent contenu 20 -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 30 -- bénéficiaire: Présent contenu 40 -- est_biffé: faux }]
+  assertion (nombre de rupture.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de rupture.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion rupture.qualification_du_porteur = CmfL131_22ChaîneInterrompue
+
+  # Exemple de la fiche (indépendance de la rupture) : acquisition au rang 4 malgré la rupture.
+  définition rupture_et_blanc.date_d_application égal à |2005-12-31|
+  définition rupture_et_blanc.chèque_endossable égal à vrai
+  définition rupture_et_blanc.titulaire_initial_du_droit égal à 10
+  définition rupture_et_blanc.détenteur_actuel égal à 70
+  définition rupture_et_blanc.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Présent contenu 20 -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 30 -- bénéficiaire: Présent contenu 40 -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 50 -- bénéficiaire: Absent -- est_biffé: faux };
+     CmfL131_22Endossement { -- signataire: 60 -- bénéficiaire: Présent contenu 70 -- est_biffé: faux }]
+  assertion (nombre de rupture_et_blanc.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de rupture_et_blanc.rangs_des_acquisitions_par_endossement_en_blanc) = 1
+  assertion (Liste.premier_élément de rupture_et_blanc.rangs_des_acquisitions_par_endossement_en_blanc)
+    = Présent contenu 4
+  assertion rupture_et_blanc.qualification_du_porteur = CmfL131_22ChaîneInterrompue
+
+  # Exemple de la fiche (titre non endossable) : listes vides, titre non endossable.
+  définition titre_non_endossable.date_d_application égal à |2005-12-31|
+  définition titre_non_endossable.chèque_endossable égal à faux
+  définition titre_non_endossable.titulaire_initial_du_droit égal à 10
+  définition titre_non_endossable.détenteur_actuel égal à 20
+  définition titre_non_endossable.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Présent contenu 20 -- est_biffé: vrai }]
+  assertion (nombre de titre_non_endossable.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de titre_non_endossable.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion titre_non_endossable.qualification_du_porteur = CmfL131_22TitreNonEndossable
+
+  # Cas d'essai synthétique : un seul endossement, en blanc, détenteur 99 : légitime (circule au
+  # porteur), aucune acquisition faute d'endossement suivant.
+  définition dernier_en_blanc.date_d_application égal à |2005-12-31|
+  définition dernier_en_blanc.chèque_endossable égal à vrai
+  définition dernier_en_blanc.titulaire_initial_du_droit égal à 10
+  définition dernier_en_blanc.détenteur_actuel égal à 99
+  définition dernier_en_blanc.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Absent -- est_biffé: faux }]
+  assertion (nombre de dernier_en_blanc.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de dernier_en_blanc.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion dernier_en_blanc.qualification_du_porteur = CmfL131_22PorteurLégitime
+
+  # Cas d'essai synthétique : 10 → 20, détenteur 30 : détenteur qui n'est pas le dernier bénéficiaire.
+  définition détenteur_non_bénéficiaire.date_d_application égal à |2005-12-31|
+  définition détenteur_non_bénéficiaire.chèque_endossable égal à vrai
+  définition détenteur_non_bénéficiaire.titulaire_initial_du_droit égal à 10
+  définition détenteur_non_bénéficiaire.détenteur_actuel égal à 30
+  définition détenteur_non_bénéficiaire.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 10 -- bénéficiaire: Présent contenu 20 -- est_biffé: faux }]
+  assertion (nombre de détenteur_non_bénéficiaire.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de détenteur_non_bénéficiaire.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion détenteur_non_bénéficiaire.qualification_du_porteur = CmfL131_22DétenteurNonBénéficiaire
+
+  # Cas d'essai synthétique tiré de la fiche : aucun endossement, détenteur = titulaire initial 10.
+  définition sans_endossement.date_d_application égal à |2005-12-31|
+  définition sans_endossement.chèque_endossable égal à vrai
+  définition sans_endossement.titulaire_initial_du_droit égal à 10
+  définition sans_endossement.détenteur_actuel égal à 10
+  définition sans_endossement.endossements égal à []
+  assertion (nombre de sans_endossement.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de sans_endossement.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion sans_endossement.qualification_du_porteur = CmfL131_22PorteurLégitime
+
+  # Cas d'essai synthétique tiré de la fiche : aucun endossement, détenteur 20 ≠ titulaire 10.
+  définition sans_endossement_autre_détenteur.date_d_application égal à |2005-12-31|
+  définition sans_endossement_autre_détenteur.chèque_endossable égal à vrai
+  définition sans_endossement_autre_détenteur.titulaire_initial_du_droit égal à 10
+  définition sans_endossement_autre_détenteur.détenteur_actuel égal à 20
+  définition sans_endossement_autre_détenteur.endossements égal à []
+  assertion (nombre de sans_endossement_autre_détenteur.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de sans_endossement_autre_détenteur.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion sans_endossement_autre_détenteur.qualification_du_porteur = CmfL131_22DétenteurNonBénéficiaire
+
+  # Cas d'essai synthétique : le premier endossement n'est pas signé par le titulaire initial 10
+  # (signataire 15) : chaîne interrompue.
+  définition premier_rompu.date_d_application égal à |2005-12-31|
+  définition premier_rompu.chèque_endossable égal à vrai
+  définition premier_rompu.titulaire_initial_du_droit égal à 10
+  définition premier_rompu.détenteur_actuel égal à 20
+  définition premier_rompu.endossements égal à
+    [CmfL131_22Endossement { -- signataire: 15 -- bénéficiaire: Présent contenu 20 -- est_biffé: faux }]
+  assertion (nombre de premier_rompu.rangs_des_endossements_réputés_non_écrits) = 0
+  assertion (nombre de premier_rompu.rangs_des_acquisitions_par_endossement_en_blanc) = 0
+  assertion premier_rompu.qualification_du_porteur = CmfL131_22ChaîneInterrompue
+```

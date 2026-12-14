@@ -4,9 +4,7 @@ Le chèque émis et payable dans la France métropolitaine doit être présenté
 
 Interface `PrésentationChèqueL131_32@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
-**Point bloquant :** la fiche N1 est tronquée à `déclaration champ d'application Présentati`. Je ne peux pas recopier la déclaration du champ d'application à l'identique. Le bloc ci-dessous reconstruit cette déclaration à partir de la description de l'interface. Il doit être remplacé par la déclaration complète de la fiche avant intégration. Je n'ai lancé aucun outil : rien n'a été compilé ni testé avec Catala 1.3.2.
-
-Les énumérations sont recopiées telles quelles depuis la fiche.
+L'appelant fournit le lieu d'émission, le caractère payable en France métropolitaine, la date inscrite comme date d'émission, la date de présentation, le point de départ du délai de huit jours (que le texte ne fixe pas), et, pour les trois questions que le texte laisse ouvertes, ses appréciations (décompte du jour de départ, jours calendaires ou ouvrables, prorogation d'une échéance non ouvrable) avec le calendrier des deux échéances possibles. La sortie donne la zone d'émission retenue (un pays riverain de la Méditerranée vaut Europe), le délai applicable, les dates limites des deux lectures du décompte et la date retenue quand elles sont certaines, et le sort de la présentation : chaque ambiguïté non tranchée laisse la présentation à qualifier entre l'échéance la plus précoce et la plus tardive possibles, selon les tables de la fiche (candidats AMBIGUITE).
 
 ```catala
 déclaration énumération PrésentationChèqueL131_32LieuÉmission:
@@ -43,13 +41,6 @@ déclaration énumération PrésentationChèqueL131_32DélaiDePrésentation:
   -- DélaiDeVingtJours
   -- DélaiDeSoixanteDixJours
   -- AucunDélaiFixéParCetArticle
-```
-
-Champ d'application reconstruit (à remplacer par la déclaration de la fiche) :
-
-```catala
-# LEGIARTI000006644884 - Article L131-32, alinéa 4 : point de départ des délais de vingt et soixante-dix jours
-# LEGIARTI000006644884 - Article L131-32, alinéa 1 : délai de huit jours sans point de départ fixé par le texte
 
 déclaration champ d'application PrésentationChèqueL131_32:
   entrée date_d_application contenu date
@@ -70,42 +61,738 @@ déclaration champ d'application PrésentationChèqueL131_32:
   résultat date_limite_si_le_jour_de_départ_n_est_pas_compté contenu optionnel de date
   résultat date_limite_retenue contenu optionnel de date
   résultat présentation_dans_le_délai contenu PrésentationChèqueL131_32RésultatPrésentation
-```
+  interne nombre_de_jours_du_délai contenu optionnel de entier
+  interne date_de_départ contenu optionnel de date
+  interne échéance_jour_compté contenu optionnel de date
+  interne échéance_jour_non_compté contenu optionnel de date
+  interne échéance_prorogée_jour_compté contenu optionnel de date
+  interne échéance_prorogée_jour_non_compté contenu optionnel de date
+  interne plus_tôt_jour_compté contenu optionnel de date
+  interne plus_tardive_jour_compté contenu optionnel de date
+  interne plus_tôt_jour_non_compté contenu optionnel de date
+  interne plus_tardive_jour_non_compté contenu optionnel de date
+  interne plus_tôt contenu optionnel de date
+  interne plus_tardive contenu optionnel de date
+  interne jours_calendaires contenu booléen
+  interne dans_le_délai_certain contenu booléen
+  interne hors_délai_certain contenu booléen
 
-Implémentation (squelette, à compléter avec le calendrier des jours ouvrables) :
+# Interface de l'article L131-32 (fiche, table du résultat) : une date n'est retenue que si les deux
+# bornes sont connues et égales.
+déclaration l131_32_date_concordante contenu optionnel de date
+  dépend de borne_basse contenu optionnel de date, borne_haute contenu optionnel de date
+  égal à
+    selon borne_basse sous forme
+    -- Présent contenu basse :
+      (selon borne_haute sous forme
+       -- Présent contenu haute : si basse = haute alors Présent contenu basse sinon Absent
+       -- Absent : Absent)
+    -- Absent : Absent
 
-```catala
+# Interface de l'article L131-32 (fiche, table du résultat) : la plus tôt de deux échéances, inconnue
+# si l'une l'est.
+déclaration l131_32_minimum contenu optionnel de date
+  dépend de première contenu optionnel de date, seconde contenu optionnel de date
+  égal à
+    selon première sous forme
+    -- Présent contenu a :
+      (selon seconde sous forme
+       -- Présent contenu b : Présent contenu (si a <= b alors a sinon b)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+# Interface de l'article L131-32 (fiche, candidat AMBIGUITE) : échéance après prorogation éventuelle ;
+# l'échéance si elle est ouvrable, le premier jour ouvrable suivant sinon, inconnue sans calendrier.
+déclaration l131_32_échéance_prorogée contenu optionnel de date
+  dépend de
+    échéance contenu optionnel de date,
+    est_ouvrable contenu optionnel de booléen,
+    jour_ouvrable_suivant contenu optionnel de date
+  égal à
+    selon est_ouvrable sous forme
+    -- Présent contenu ouvrable : si ouvrable alors échéance sinon jour_ouvrable_suivant
+    -- Absent : Absent
+
 champ d'application PrésentationChèqueL131_32:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644884
+  # LEGIARTI000006644884, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  définition résultat égal à
-    si non payable_en_france_métropolitaine alors PrésentationHorsChamp
-    sinon si appréciation_nature_des_jours = JoursOuvrables alors PrésentationÀQualifier
-    sinon PrésentationÀQualifier
+  # Article L131-32, troisième alinéa : « les chèques émis dans un pays riverain de la Méditerranée
+  # sont considérés comme émis en Europe ».
+  définition zone_d_émission_retenue égal à
+    selon lieu_d_émission sous forme
+    -- ÉmissionEnFranceMétropolitaine : ZoneFranceMétropolitaine
+    -- ÉmissionEnEurope : ZoneEurope
+    -- ÉmissionEnPaysRiverainDeLaMéditerranée : ZoneEurope
+    -- ÉmissionHorsEurope : ZoneHorsEurope
+
+  # Article L131-32, premier alinéa : émis et payable en France métropolitaine, « huit jours ».
+  définition délai_de_présentation sous condition
+    payable_en_france_métropolitaine et zone_d_émission_retenue = ZoneFranceMétropolitaine
+  conséquence égal à DélaiDeHuitJours
+  # Article L131-32, deuxième alinéa : émis en Europe, « vingt jours ».
+  définition délai_de_présentation sous condition
+    payable_en_france_métropolitaine et zone_d_émission_retenue = ZoneEurope
+  conséquence égal à DélaiDeVingtJours
+  # Article L131-32, deuxième alinéa : émis hors d'Europe, « soixante-dix jours ».
+  définition délai_de_présentation sous condition
+    payable_en_france_métropolitaine et zone_d_émission_retenue = ZoneHorsEurope
+  conséquence égal à DélaiDeSoixanteDixJours
+  # Article L131-32 : hors du champ, un chèque payable hors de France métropolitaine.
+  définition délai_de_présentation sous condition non payable_en_france_métropolitaine
+  conséquence égal à AucunDélaiFixéParCetArticle
+
+  # Article L131-32, premier et deuxième alinéas : durée du délai en jours.
+  définition nombre_de_jours_du_délai égal à
+    selon délai_de_présentation sous forme
+    # Article L131-32, premier alinéa : « huit jours ».
+    -- DélaiDeHuitJours : Présent contenu 8
+    # Article L131-32, deuxième alinéa : « vingt jours ».
+    -- DélaiDeVingtJours : Présent contenu 20
+    # Article L131-32, deuxième alinéa : « soixante-dix jours ».
+    -- DélaiDeSoixanteDixJours : Présent contenu 70
+    -- AucunDélaiFixéParCetArticle : Absent
+
+  # Article L131-32, quatrième alinéa : le point de départ des délais du deuxième alinéa « est le jour
+  # porté sur le chèque comme date d'émission » ; pour le délai de huit jours, le texte ne le fixe
+  # pas et il est reçu en entrée.
+  définition date_de_départ égal à
+    selon délai_de_présentation sous forme
+    -- DélaiDeHuitJours : date_de_départ_du_délai_de_huit_jours
+    -- DélaiDeVingtJours : Présent contenu date_d_émission_inscrite_sur_le_chèque
+    -- DélaiDeSoixanteDixJours : Présent contenu date_d_émission_inscrite_sur_le_chèque
+    -- AucunDélaiFixéParCetArticle : Absent
+
+  # TODO juridique : candidat AMBIGUITE de la fiche, décompte du jour de départ ; le jour compté comme
+  # premier jour donne départ + (n − 1) jours, le jour non compté départ + n jours (lecture en jours
+  # calendaires, dernier jour inclus).
+  # Article L131-32, quatrième alinéa : échéance si le jour de départ compte (n − 1, 1 jour).
+  définition échéance_jour_compté égal à
+    selon date_de_départ sous forme
+    -- Présent contenu départ :
+      (selon nombre_de_jours_du_délai sous forme
+       # Article L131-32 : le jour de départ est le premier des n jours.
+       -- Présent contenu n : Présent contenu (départ + (1 jour * (n - 1)))
+       -- Absent : Absent)
+    -- Absent : Absent
+  # Article L131-32, quatrième alinéa : échéance si le jour de départ ne compte pas.
+  définition échéance_jour_non_compté égal à
+    selon date_de_départ sous forme
+    -- Présent contenu départ :
+      (selon nombre_de_jours_du_délai sous forme
+       # Article L131-32 : les n jours suivent le jour de départ (1 jour).
+       -- Présent contenu n : Présent contenu (départ + (1 jour * n))
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # TODO juridique : candidat AMBIGUITE de la fiche, prorogation d'une échéance non ouvrable ; le
+  # calendrier est reçu en entrée.
+  définition échéance_prorogée_jour_compté égal à
+    l131_32_échéance_prorogée de échéance_jour_compté,
+      échéance_du_jour_de_départ_compté_est_ouvrable, premier_jour_ouvrable_suivant
+  définition échéance_prorogée_jour_non_compté égal à
+    l131_32_échéance_prorogée de échéance_jour_non_compté,
+      échéance_du_jour_de_départ_non_compté_est_ouvrable, premier_jour_ouvrable_suivant
+
+  # Fiche de l'article L131-32, table du résultat, lecture « jour compté » : bornes selon la
+  # prorogation retenue.
+  définition plus_tôt_jour_compté égal à
+    selon appréciation_prorogation_de_l_échéance sous forme
+    -- Présent contenu prorogation :
+      (selon prorogation sous forme
+       -- ÉchéanceProrogéeAuPremierJourOuvrable : échéance_prorogée_jour_compté
+       -- ÉchéanceMaintenueMêmeSiNonOuvrable : échéance_jour_compté)
+    -- Absent : échéance_jour_compté
+  définition plus_tardive_jour_compté égal à
+    selon appréciation_prorogation_de_l_échéance sous forme
+    -- Présent contenu prorogation :
+      (selon prorogation sous forme
+       -- ÉchéanceProrogéeAuPremierJourOuvrable : échéance_prorogée_jour_compté
+       -- ÉchéanceMaintenueMêmeSiNonOuvrable : échéance_jour_compté)
+    -- Absent : échéance_prorogée_jour_compté
+
+  # Fiche de l'article L131-32, table du résultat, lecture « jour non compté ».
+  définition plus_tôt_jour_non_compté égal à
+    selon appréciation_prorogation_de_l_échéance sous forme
+    -- Présent contenu prorogation :
+      (selon prorogation sous forme
+       -- ÉchéanceProrogéeAuPremierJourOuvrable : échéance_prorogée_jour_non_compté
+       -- ÉchéanceMaintenueMêmeSiNonOuvrable : échéance_jour_non_compté)
+    -- Absent : échéance_jour_non_compté
+  définition plus_tardive_jour_non_compté égal à
+    selon appréciation_prorogation_de_l_échéance sous forme
+    -- Présent contenu prorogation :
+      (selon prorogation sous forme
+       -- ÉchéanceProrogéeAuPremierJourOuvrable : échéance_prorogée_jour_non_compté
+       -- ÉchéanceMaintenueMêmeSiNonOuvrable : échéance_jour_non_compté)
+    -- Absent : échéance_prorogée_jour_non_compté
+
+  # Fiche de l'article L131-32, table du résultat : décompte choisi, ou les deux lectures (la plus
+  # tôt des échéances possibles ; avec prorogation, min(E1, E2)).
+  définition plus_tôt égal à
+    selon appréciation_décompte_du_jour_de_départ sous forme
+    -- Présent contenu décompte :
+      (selon décompte sous forme
+       -- JourDeDépartCompté : plus_tôt_jour_compté
+       -- JourDeDépartNonCompté : plus_tôt_jour_non_compté)
+    -- Absent :
+      l131_32_minimum de plus_tôt_jour_compté, plus_tôt_jour_non_compté
+  # Fiche de l'article L131-32, table du résultat : la plus tardive des échéances possibles.
+  définition plus_tardive égal à
+    selon appréciation_décompte_du_jour_de_départ sous forme
+    -- Présent contenu décompte :
+      (selon décompte sous forme
+       -- JourDeDépartCompté : plus_tardive_jour_compté
+       -- JourDeDépartNonCompté : plus_tardive_jour_non_compté)
+    -- Absent : plus_tardive_jour_non_compté
+
+  # TODO juridique : candidat AMBIGUITE de la fiche, nature des jours ; seule la lecture en jours
+  # calendaires donne des dates.
+  définition jours_calendaires égal à appréciation_nature_des_jours = Présent contenu JoursCalendaires
+
+  # Fiche de l'article L131-32 : dates limites de chaque lecture du décompte, présentes en jours
+  # calendaires quand les échéances possibles de cette lecture concordent.
+  définition date_limite_si_le_jour_de_départ_est_compté sous condition jours_calendaires
+  conséquence égal à l131_32_date_concordante de plus_tôt_jour_compté, plus_tardive_jour_compté
+  définition date_limite_si_le_jour_de_départ_est_compté sous condition non jours_calendaires
+  conséquence égal à Absent
+  définition date_limite_si_le_jour_de_départ_n_est_pas_compté sous condition jours_calendaires
+  conséquence égal à
+    l131_32_date_concordante de plus_tôt_jour_non_compté, plus_tardive_jour_non_compté
+  définition date_limite_si_le_jour_de_départ_n_est_pas_compté sous condition non jours_calendaires
+  conséquence égal à Absent
+  # Fiche de l'article L131-32 : date retenue quand la plus tôt et la plus tardive concordent.
+  définition date_limite_retenue sous condition jours_calendaires
+  conséquence égal à l131_32_date_concordante de plus_tôt, plus_tardive
+  définition date_limite_retenue sous condition non jours_calendaires
+  conséquence égal à Absent
+
+  # Fiche de l'article L131-32 : en jours calendaires, présentée au plus tard à la plus tôt des
+  # échéances possibles ; sinon, au plus tard à l'échéance calendaire du jour compté, que l'échéance
+  # en jours ouvrables ne précède jamais.
+  définition dans_le_délai_certain égal à
+    si jours_calendaires alors
+      (selon plus_tôt sous forme
+       -- Présent contenu limite : date_de_présentation <= limite
+       -- Absent : faux)
+    sinon
+      (selon échéance_jour_compté sous forme
+       -- Présent contenu limite : date_de_présentation <= limite
+       -- Absent : faux)
+  # Fiche de l'article L131-32 : en jours calendaires, présentée après la plus tardive des échéances
+  # possibles ; en jours ouvrables ou non choisis, aucune borne certaine.
+  définition hors_délai_certain égal à
+    jours_calendaires
+    et (selon plus_tardive sous forme
+        -- Présent contenu limite : date_de_présentation > limite
+        -- Absent : faux)
+
+  # Article L131-32, premier et deuxième alinéas : « doit être présenté au paiement dans le délai ».
+  définition présentation_dans_le_délai sous condition
+    payable_en_france_métropolitaine et dans_le_délai_certain
+  conséquence égal à PrésentationDansLeDélai
+  # Article L131-32, premier et deuxième alinéas : présentation après toute échéance possible.
+  définition présentation_dans_le_délai sous condition
+    payable_en_france_métropolitaine et hors_délai_certain
+  conséquence égal à PrésentationHorsDélai
+  # Article L131-32 : une lecture non tranchée, un calendrier ou un point de départ manquant laisse
+  # la présentation à qualifier.
+  définition présentation_dans_le_délai sous condition
+    payable_en_france_métropolitaine et non dans_le_délai_certain et non hors_délai_certain
+  conséquence égal à PrésentationÀQualifier
+  # Article L131-32 : hors du champ, un chèque payable hors de France métropolitaine.
+  définition présentation_dans_le_délai sous condition non payable_en_france_métropolitaine
+  conséquence égal à PrésentationHorsChamp
 ```
-
-Test (vérifie une assertion sur le cas hors champ) :
-
 ```catala
 #[test]
-champ d'application PrésentationChèqueL131_32TestHorsChamp:
-  assertion
-    PrésentationChèqueL131_32 (
-      date_d_application = |2005-12-31|,
-      lieu_d_émission = ÉmissionEnEurope,
-      payable_en_france_métropolitaine = faux,
-      date_d_émission_inscrite_sur_le_chèque = |2026-12-01|,
-      date_de_présentation = |2026-12-05|,
-      date_de_départ_du_délai_de_huit_jours = Présent |2026-12-01|,
-      appréciation_décompte_du_jour_de_départ = Présent JourDeDépartCompté,
-      appréciation_nature_des_jours = Présent JoursCalendaires,
-      appréciation_prorogation_de_l_échéance = Présent ÉchéanceMaintenueMêmeSiNonOuvrable
-    ).résultat = PrésentationHorsChamp
-```
+déclaration champ d'application TestPrésentationChèqueL131_32:
+  décompte_jour_compté champ d'application PrésentationChèqueL131_32
+  décompte_jour_non_compté champ d'application PrésentationChèqueL131_32
+  décompte_non_choisi champ d'application PrésentationChèqueL131_32
+  décompte_non_choisi_concordant champ d'application PrésentationChèqueL131_32
+  décompte_non_choisi_après champ d'application PrésentationChèqueL131_32
+  jours_calendaires champ d'application PrésentationChèqueL131_32
+  jours_ouvrables champ d'application PrésentationChèqueL131_32
+  jours_ouvrables_avant_l1 champ d'application PrésentationChèqueL131_32
+  nature_non_choisie champ d'application PrésentationChèqueL131_32
+  prorogation_non_choisi_non_choisie champ d'application PrésentationChèqueL131_32
+  prorogation_non_choisi_avec champ d'application PrésentationChèqueL131_32
+  prorogation_non_choisi_sans champ d'application PrésentationChèqueL131_32
+  prorogation_compté_non_choisie champ d'application PrésentationChèqueL131_32
+  prorogation_compté_avec champ d'application PrésentationChèqueL131_32
+  prorogation_compté_sans champ d'application PrésentationChèqueL131_32
+  prorogation_non_compté_non_choisie champ d'application PrésentationChèqueL131_32
+  prorogation_non_compté_avec champ d'application PrésentationChèqueL131_32
+  prorogation_non_compté_sans champ d'application PrésentationChèqueL131_32
+  revue_calendrier_partiel champ d'application PrésentationChèqueL131_32
+  europe_échéance champ d'application PrésentationChèqueL131_32
+  europe_lendemain champ d'application PrésentationChèqueL131_32
+  riverain_méditerranée champ d'application PrésentationChèqueL131_32
+  hors_europe champ d'application PrésentationChèqueL131_32
+  hors_europe_après champ d'application PrésentationChèqueL131_32
+  huit_jours_départ_distinct champ d'application PrésentationChèqueL131_32
+  huit_jours_sans_départ champ d'application PrésentationChèqueL131_32
+  payable_hors_france champ d'application PrésentationChèqueL131_32
 
-Points non résolus, à traiter avant validation :
-- La déclaration de champ d'application de la fiche est manquante, donc les noms de champs ci-dessus sont des reconstructions.
-- Le calcul des échéances `L1` et `L2` (jours calendaires, `L2 = L1 + 1`) et la prorogation ne sont pas implémentés. Le squelette renvoie `PrésentationÀQualifier` pour tous les cas dans le champ.
-- Les `Présent`/`Absent` des dates et des lectures d'échéance ouvrable ne sont pas encore modélisés.
-- Aucune compilation n'a été faite : la syntaxe (notamment les champs optionnels et l'arithmétique de dates) doit être vérifiée avec `catala` 1.3.2.
+champ d'application TestPrésentationChèqueL131_32:
+  # Candidat AMBIGUITE de la fiche (décompte) : émis et départ le 2026-01-10, huit jours, jour compté, sans
+  # prorogation ; échéance le 2026-01-17, présentation le 18 : hors délai.
+  définition décompte_jour_compté.date_d_application égal à |2005-12-31|
+  définition décompte_jour_compté.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition décompte_jour_compté.payable_en_france_métropolitaine égal à vrai
+  définition décompte_jour_compté.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition décompte_jour_compté.date_de_présentation égal à |2026-01-18|
+  définition décompte_jour_compté.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition décompte_jour_compté.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition décompte_jour_compté.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition décompte_jour_compté.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition décompte_jour_compté.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition décompte_jour_compté.premier_jour_ouvrable_suivant égal à Absent
+  définition décompte_jour_compté.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion décompte_jour_compté.zone_d_émission_retenue = ZoneFranceMétropolitaine
+  assertion décompte_jour_compté.délai_de_présentation = DélaiDeHuitJours
+  assertion décompte_jour_compté.date_limite_si_le_jour_de_départ_est_compté = Présent contenu |2026-01-17|
+  assertion décompte_jour_compté.date_limite_si_le_jour_de_départ_n_est_pas_compté = Présent contenu |2026-01-18|
+  assertion décompte_jour_compté.date_limite_retenue = Présent contenu |2026-01-17|
+  assertion décompte_jour_compté.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Même cas, jour non compté : échéance le 2026-01-18, présentation le 18 (égale) : dans le délai.
+  définition décompte_jour_non_compté.date_d_application égal à |2005-12-31|
+  définition décompte_jour_non_compté.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition décompte_jour_non_compté.payable_en_france_métropolitaine égal à vrai
+  définition décompte_jour_non_compté.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition décompte_jour_non_compté.date_de_présentation égal à |2026-01-18|
+  définition décompte_jour_non_compté.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition décompte_jour_non_compté.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartNonCompté
+  définition décompte_jour_non_compté.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition décompte_jour_non_compté.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition décompte_jour_non_compté.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition décompte_jour_non_compté.premier_jour_ouvrable_suivant égal à Absent
+  définition décompte_jour_non_compté.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion décompte_jour_non_compté.date_limite_retenue = Présent contenu |2026-01-18|
+  assertion décompte_jour_non_compté.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Même cas sans appréciation du décompte : 17 ou 18, présentation le 18 : à qualifier.
+  définition décompte_non_choisi.date_d_application égal à |2005-12-31|
+  définition décompte_non_choisi.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition décompte_non_choisi.payable_en_france_métropolitaine égal à vrai
+  définition décompte_non_choisi.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition décompte_non_choisi.date_de_présentation égal à |2026-01-18|
+  définition décompte_non_choisi.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition décompte_non_choisi.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition décompte_non_choisi.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition décompte_non_choisi.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition décompte_non_choisi.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition décompte_non_choisi.premier_jour_ouvrable_suivant égal à Absent
+  définition décompte_non_choisi.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion décompte_non_choisi.date_limite_retenue = Absent
+  assertion décompte_non_choisi.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Même cas sans appréciation, présentation le 17 : les deux lectures concordent, dans le délai.
+  définition décompte_non_choisi_concordant.date_d_application égal à |2005-12-31|
+  définition décompte_non_choisi_concordant.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition décompte_non_choisi_concordant.payable_en_france_métropolitaine égal à vrai
+  définition décompte_non_choisi_concordant.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition décompte_non_choisi_concordant.date_de_présentation égal à |2026-01-17|
+  définition décompte_non_choisi_concordant.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition décompte_non_choisi_concordant.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition décompte_non_choisi_concordant.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition décompte_non_choisi_concordant.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition décompte_non_choisi_concordant.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition décompte_non_choisi_concordant.premier_jour_ouvrable_suivant égal à Absent
+  définition décompte_non_choisi_concordant.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion décompte_non_choisi_concordant.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Même cas sans appréciation, présentation le 19 : hors délai dans les deux lectures.
+  définition décompte_non_choisi_après.date_d_application égal à |2005-12-31|
+  définition décompte_non_choisi_après.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition décompte_non_choisi_après.payable_en_france_métropolitaine égal à vrai
+  définition décompte_non_choisi_après.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition décompte_non_choisi_après.date_de_présentation égal à |2026-01-19|
+  définition décompte_non_choisi_après.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition décompte_non_choisi_après.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition décompte_non_choisi_après.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition décompte_non_choisi_après.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition décompte_non_choisi_après.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition décompte_non_choisi_après.premier_jour_ouvrable_suivant égal à Absent
+  définition décompte_non_choisi_après.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion décompte_non_choisi_après.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Candidat AMBIGUITE de la fiche (nature des jours) : départ le lundi 2026-01-12, jour compté, sans
+  # prorogation, jours calendaires ; échéance le 19, présentation le 20 : hors délai.
+  définition jours_calendaires.date_d_application égal à |2005-12-31|
+  définition jours_calendaires.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition jours_calendaires.payable_en_france_métropolitaine égal à vrai
+  définition jours_calendaires.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-12|
+  définition jours_calendaires.date_de_présentation égal à |2026-01-20|
+  définition jours_calendaires.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-12|
+  définition jours_calendaires.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition jours_calendaires.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition jours_calendaires.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition jours_calendaires.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition jours_calendaires.premier_jour_ouvrable_suivant égal à Absent
+  définition jours_calendaires.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion jours_calendaires.date_limite_si_le_jour_de_départ_est_compté = Présent contenu |2026-01-19|
+  assertion jours_calendaires.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Même cas en jours ouvrables : sans calendrier, l'échéance ne précède pas le 19 ; présentation le 20 : à qualifier.
+  définition jours_ouvrables.date_d_application égal à |2005-12-31|
+  définition jours_ouvrables.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition jours_ouvrables.payable_en_france_métropolitaine égal à vrai
+  définition jours_ouvrables.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-12|
+  définition jours_ouvrables.date_de_présentation égal à |2026-01-20|
+  définition jours_ouvrables.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-12|
+  définition jours_ouvrables.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition jours_ouvrables.appréciation_nature_des_jours égal à Présent contenu JoursOuvrables
+  définition jours_ouvrables.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition jours_ouvrables.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition jours_ouvrables.premier_jour_ouvrable_suivant égal à Absent
+  définition jours_ouvrables.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion jours_ouvrables.date_limite_si_le_jour_de_départ_est_compté = Absent
+  assertion jours_ouvrables.date_limite_retenue = Absent
+  assertion jours_ouvrables.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Jours ouvrables, présentation le 19 (au plus tard à l'échéance calendaire) : dans le délai.
+  définition jours_ouvrables_avant_l1.date_d_application égal à |2005-12-31|
+  définition jours_ouvrables_avant_l1.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition jours_ouvrables_avant_l1.payable_en_france_métropolitaine égal à vrai
+  définition jours_ouvrables_avant_l1.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-12|
+  définition jours_ouvrables_avant_l1.date_de_présentation égal à |2026-01-19|
+  définition jours_ouvrables_avant_l1.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-12|
+  définition jours_ouvrables_avant_l1.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition jours_ouvrables_avant_l1.appréciation_nature_des_jours égal à Présent contenu JoursOuvrables
+  définition jours_ouvrables_avant_l1.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition jours_ouvrables_avant_l1.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition jours_ouvrables_avant_l1.premier_jour_ouvrable_suivant égal à Absent
+  définition jours_ouvrables_avant_l1.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion jours_ouvrables_avant_l1.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Nature des jours non choisie, présentation le 20 : à qualifier.
+  définition nature_non_choisie.date_d_application égal à |2005-12-31|
+  définition nature_non_choisie.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition nature_non_choisie.payable_en_france_métropolitaine égal à vrai
+  définition nature_non_choisie.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-12|
+  définition nature_non_choisie.date_de_présentation égal à |2026-01-20|
+  définition nature_non_choisie.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-12|
+  définition nature_non_choisie.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition nature_non_choisie.appréciation_nature_des_jours égal à Absent
+  définition nature_non_choisie.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition nature_non_choisie.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition nature_non_choisie.premier_jour_ouvrable_suivant égal à Absent
+  définition nature_non_choisie.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion nature_non_choisie.date_limite_retenue = Absent
+  assertion nature_non_choisie.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte non choisi, prorogation non choisie.
+  définition prorogation_non_choisi_non_choisie.date_d_application égal à |2005-12-31|
+  définition prorogation_non_choisi_non_choisie.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_non_choisi_non_choisie.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_non_choisi_non_choisie.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_non_choisi_non_choisie.date_de_présentation égal à |2026-01-19|
+  définition prorogation_non_choisi_non_choisie.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_non_choisi_non_choisie.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition prorogation_non_choisi_non_choisie.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_non_choisi_non_choisie.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_choisi_non_choisie.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_choisi_non_choisie.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_non_choisi_non_choisie.appréciation_prorogation_de_l_échéance égal à Absent
+  assertion prorogation_non_choisi_non_choisie.date_limite_retenue = Absent
+  assertion prorogation_non_choisi_non_choisie.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte non choisi, prorogation avec.
+  définition prorogation_non_choisi_avec.date_d_application égal à |2005-12-31|
+  définition prorogation_non_choisi_avec.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_non_choisi_avec.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_non_choisi_avec.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_non_choisi_avec.date_de_présentation égal à |2026-01-19|
+  définition prorogation_non_choisi_avec.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_non_choisi_avec.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition prorogation_non_choisi_avec.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_non_choisi_avec.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_choisi_avec.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_choisi_avec.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_non_choisi_avec.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceProrogéeAuPremierJourOuvrable
+  assertion prorogation_non_choisi_avec.date_limite_retenue = Présent contenu |2026-01-19|
+  assertion prorogation_non_choisi_avec.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte non choisi, prorogation sans.
+  définition prorogation_non_choisi_sans.date_d_application égal à |2005-12-31|
+  définition prorogation_non_choisi_sans.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_non_choisi_sans.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_non_choisi_sans.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_non_choisi_sans.date_de_présentation égal à |2026-01-19|
+  définition prorogation_non_choisi_sans.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_non_choisi_sans.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition prorogation_non_choisi_sans.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_non_choisi_sans.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_choisi_sans.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_choisi_sans.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_non_choisi_sans.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion prorogation_non_choisi_sans.date_limite_retenue = Absent
+  assertion prorogation_non_choisi_sans.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte compté, prorogation non choisie.
+  définition prorogation_compté_non_choisie.date_d_application égal à |2005-12-31|
+  définition prorogation_compté_non_choisie.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_compté_non_choisie.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_compté_non_choisie.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_compté_non_choisie.date_de_présentation égal à |2026-01-19|
+  définition prorogation_compté_non_choisie.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_compté_non_choisie.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition prorogation_compté_non_choisie.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_compté_non_choisie.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_compté_non_choisie.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_compté_non_choisie.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_compté_non_choisie.appréciation_prorogation_de_l_échéance égal à Absent
+  assertion prorogation_compté_non_choisie.date_limite_retenue = Absent
+  assertion prorogation_compté_non_choisie.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte compté, prorogation avec.
+  définition prorogation_compté_avec.date_d_application égal à |2005-12-31|
+  définition prorogation_compté_avec.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_compté_avec.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_compté_avec.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_compté_avec.date_de_présentation égal à |2026-01-19|
+  définition prorogation_compté_avec.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_compté_avec.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition prorogation_compté_avec.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_compté_avec.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_compté_avec.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_compté_avec.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_compté_avec.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceProrogéeAuPremierJourOuvrable
+  assertion prorogation_compté_avec.date_limite_retenue = Présent contenu |2026-01-19|
+  assertion prorogation_compté_avec.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte compté, prorogation sans.
+  définition prorogation_compté_sans.date_d_application égal à |2005-12-31|
+  définition prorogation_compté_sans.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_compté_sans.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_compté_sans.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_compté_sans.date_de_présentation égal à |2026-01-19|
+  définition prorogation_compté_sans.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_compté_sans.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition prorogation_compté_sans.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_compté_sans.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_compté_sans.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_compté_sans.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_compté_sans.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion prorogation_compté_sans.date_limite_retenue = Présent contenu |2026-01-17|
+  assertion prorogation_compté_sans.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte non compté, prorogation non choisie.
+  définition prorogation_non_compté_non_choisie.date_d_application égal à |2005-12-31|
+  définition prorogation_non_compté_non_choisie.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_non_compté_non_choisie.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_non_compté_non_choisie.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_non_compté_non_choisie.date_de_présentation égal à |2026-01-19|
+  définition prorogation_non_compté_non_choisie.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_non_compté_non_choisie.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartNonCompté
+  définition prorogation_non_compté_non_choisie.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_non_compté_non_choisie.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_compté_non_choisie.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_compté_non_choisie.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_non_compté_non_choisie.appréciation_prorogation_de_l_échéance égal à Absent
+  assertion prorogation_non_compté_non_choisie.date_limite_retenue = Absent
+  assertion prorogation_non_compté_non_choisie.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte non compté, prorogation avec.
+  définition prorogation_non_compté_avec.date_d_application égal à |2005-12-31|
+  définition prorogation_non_compté_avec.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_non_compté_avec.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_non_compté_avec.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_non_compté_avec.date_de_présentation égal à |2026-01-19|
+  définition prorogation_non_compté_avec.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_non_compté_avec.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartNonCompté
+  définition prorogation_non_compté_avec.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_non_compté_avec.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_compté_avec.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_compté_avec.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_non_compté_avec.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceProrogéeAuPremierJourOuvrable
+  assertion prorogation_non_compté_avec.date_limite_retenue = Présent contenu |2026-01-19|
+  assertion prorogation_non_compté_avec.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Table de la fiche (prorogation) : émis et départ le samedi 2026-01-10, échéances le 17 et le 18 non
+  # ouvrables, premier jour ouvrable le 19, présentation le 19 ; décompte non compté, prorogation sans.
+  définition prorogation_non_compté_sans.date_d_application égal à |2005-12-31|
+  définition prorogation_non_compté_sans.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition prorogation_non_compté_sans.payable_en_france_métropolitaine égal à vrai
+  définition prorogation_non_compté_sans.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition prorogation_non_compté_sans.date_de_présentation égal à |2026-01-19|
+  définition prorogation_non_compté_sans.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition prorogation_non_compté_sans.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartNonCompté
+  définition prorogation_non_compté_sans.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition prorogation_non_compté_sans.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_compté_sans.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Présent contenu faux
+  définition prorogation_non_compté_sans.premier_jour_ouvrable_suivant égal à Présent contenu |2026-01-19|
+  définition prorogation_non_compté_sans.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion prorogation_non_compté_sans.date_limite_retenue = Présent contenu |2026-01-18|
+  assertion prorogation_non_compté_sans.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Cas de revue de la fiche : échéance du jour compté le 17, ouvrable ; calendrier du jour non compté
+  # absent ; présentation le 18 : à qualifier.
+  définition revue_calendrier_partiel.date_d_application égal à |2005-12-31|
+  définition revue_calendrier_partiel.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition revue_calendrier_partiel.payable_en_france_métropolitaine égal à vrai
+  définition revue_calendrier_partiel.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition revue_calendrier_partiel.date_de_présentation égal à |2026-01-18|
+  définition revue_calendrier_partiel.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition revue_calendrier_partiel.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition revue_calendrier_partiel.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition revue_calendrier_partiel.échéance_du_jour_de_départ_compté_est_ouvrable égal à Présent contenu vrai
+  définition revue_calendrier_partiel.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition revue_calendrier_partiel.premier_jour_ouvrable_suivant égal à Absent
+  définition revue_calendrier_partiel.appréciation_prorogation_de_l_échéance égal à Absent
+  assertion revue_calendrier_partiel.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émis en Europe le 2026-03-01,
+  # vingt jours, jour compté : échéance le 2026-03-20, présentation le 20 (égale) : dans le délai.
+  définition europe_échéance.date_d_application égal à |2005-12-31|
+  définition europe_échéance.lieu_d_émission égal à ÉmissionEnEurope
+  définition europe_échéance.payable_en_france_métropolitaine égal à vrai
+  définition europe_échéance.date_d_émission_inscrite_sur_le_chèque égal à |2026-03-01|
+  définition europe_échéance.date_de_présentation égal à |2026-03-20|
+  définition europe_échéance.date_de_départ_du_délai_de_huit_jours égal à Absent
+  définition europe_échéance.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition europe_échéance.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition europe_échéance.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition europe_échéance.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition europe_échéance.premier_jour_ouvrable_suivant égal à Absent
+  définition europe_échéance.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion europe_échéance.zone_d_émission_retenue = ZoneEurope
+  assertion europe_échéance.délai_de_présentation = DélaiDeVingtJours
+  assertion europe_échéance.date_limite_retenue = Présent contenu |2026-03-20|
+  assertion europe_échéance.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Même cas, présentation le 2026-03-21 (juste après) : hors délai.
+  définition europe_lendemain.date_d_application égal à |2005-12-31|
+  définition europe_lendemain.lieu_d_émission égal à ÉmissionEnEurope
+  définition europe_lendemain.payable_en_france_métropolitaine égal à vrai
+  définition europe_lendemain.date_d_émission_inscrite_sur_le_chèque égal à |2026-03-01|
+  définition europe_lendemain.date_de_présentation égal à |2026-03-21|
+  définition europe_lendemain.date_de_départ_du_délai_de_huit_jours égal à Absent
+  définition europe_lendemain.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition europe_lendemain.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition europe_lendemain.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition europe_lendemain.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition europe_lendemain.premier_jour_ouvrable_suivant égal à Absent
+  définition europe_lendemain.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion europe_lendemain.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Cas d'essai synthétique : émis dans un pays riverain de la Méditerranée le 2026-03-01 : zone Europe,
+  # vingt jours ; jour non compté, échéance le 2026-03-21, présentation le 21 : dans le délai.
+  définition riverain_méditerranée.date_d_application égal à |2005-12-31|
+  définition riverain_méditerranée.lieu_d_émission égal à ÉmissionEnPaysRiverainDeLaMéditerranée
+  définition riverain_méditerranée.payable_en_france_métropolitaine égal à vrai
+  définition riverain_méditerranée.date_d_émission_inscrite_sur_le_chèque égal à |2026-03-01|
+  définition riverain_méditerranée.date_de_présentation égal à |2026-03-21|
+  définition riverain_méditerranée.date_de_départ_du_délai_de_huit_jours égal à Absent
+  définition riverain_méditerranée.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartNonCompté
+  définition riverain_méditerranée.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition riverain_méditerranée.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition riverain_méditerranée.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition riverain_méditerranée.premier_jour_ouvrable_suivant égal à Absent
+  définition riverain_méditerranée.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion riverain_méditerranée.zone_d_émission_retenue = ZoneEurope
+  assertion riverain_méditerranée.délai_de_présentation = DélaiDeVingtJours
+  assertion riverain_méditerranée.date_limite_retenue = Présent contenu |2026-03-21|
+  assertion riverain_méditerranée.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Cas d'essai synthétique : émis hors d'Europe le 2026-03-01, soixante-dix jours ; jour compté 2026-05-09,
+  # jour non compté 2026-05-10 ; présentation le 2026-05-10, décompte non choisi : à qualifier.
+  définition hors_europe.date_d_application égal à |2005-12-31|
+  définition hors_europe.lieu_d_émission égal à ÉmissionHorsEurope
+  définition hors_europe.payable_en_france_métropolitaine égal à vrai
+  définition hors_europe.date_d_émission_inscrite_sur_le_chèque égal à |2026-03-01|
+  définition hors_europe.date_de_présentation égal à |2026-05-10|
+  définition hors_europe.date_de_départ_du_délai_de_huit_jours égal à Absent
+  définition hors_europe.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition hors_europe.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition hors_europe.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition hors_europe.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition hors_europe.premier_jour_ouvrable_suivant égal à Absent
+  définition hors_europe.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion hors_europe.zone_d_émission_retenue = ZoneHorsEurope
+  assertion hors_europe.délai_de_présentation = DélaiDeSoixanteDixJours
+  assertion hors_europe.date_limite_si_le_jour_de_départ_est_compté = Présent contenu |2026-05-09|
+  assertion hors_europe.date_limite_si_le_jour_de_départ_n_est_pas_compté = Présent contenu |2026-05-10|
+  assertion hors_europe.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Même cas, présentation le 2026-05-11 : hors délai dans les deux lectures.
+  définition hors_europe_après.date_d_application égal à |2005-12-31|
+  définition hors_europe_après.lieu_d_émission égal à ÉmissionHorsEurope
+  définition hors_europe_après.payable_en_france_métropolitaine égal à vrai
+  définition hors_europe_après.date_d_émission_inscrite_sur_le_chèque égal à |2026-03-01|
+  définition hors_europe_après.date_de_présentation égal à |2026-05-11|
+  définition hors_europe_après.date_de_départ_du_délai_de_huit_jours égal à Absent
+  définition hors_europe_après.appréciation_décompte_du_jour_de_départ égal à Absent
+  définition hors_europe_après.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition hors_europe_après.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition hors_europe_après.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition hors_europe_après.premier_jour_ouvrable_suivant égal à Absent
+  définition hors_europe_après.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion hors_europe_après.présentation_dans_le_délai = PrésentationHorsDélai
+
+  # Cas d'essai synthétique : émis en France le 2026-01-10, point de départ du délai de huit jours reçu
+  # le 2026-01-12 ; jour compté : échéance le 2026-01-19, présentation le 19 : dans le délai.
+  définition huit_jours_départ_distinct.date_d_application égal à |2005-12-31|
+  définition huit_jours_départ_distinct.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition huit_jours_départ_distinct.payable_en_france_métropolitaine égal à vrai
+  définition huit_jours_départ_distinct.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition huit_jours_départ_distinct.date_de_présentation égal à |2026-01-19|
+  définition huit_jours_départ_distinct.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-12|
+  définition huit_jours_départ_distinct.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition huit_jours_départ_distinct.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition huit_jours_départ_distinct.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition huit_jours_départ_distinct.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition huit_jours_départ_distinct.premier_jour_ouvrable_suivant égal à Absent
+  définition huit_jours_départ_distinct.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion huit_jours_départ_distinct.date_limite_retenue = Présent contenu |2026-01-19|
+  assertion huit_jours_départ_distinct.présentation_dans_le_délai = PrésentationDansLeDélai
+
+  # Cas d'essai synthétique tiré de la fiche : point de départ du délai de huit jours non reçu : dates
+  # absentes, à qualifier.
+  définition huit_jours_sans_départ.date_d_application égal à |2005-12-31|
+  définition huit_jours_sans_départ.lieu_d_émission égal à ÉmissionEnFranceMétropolitaine
+  définition huit_jours_sans_départ.payable_en_france_métropolitaine égal à vrai
+  définition huit_jours_sans_départ.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition huit_jours_sans_départ.date_de_présentation égal à |2026-01-18|
+  définition huit_jours_sans_départ.date_de_départ_du_délai_de_huit_jours égal à Absent
+  définition huit_jours_sans_départ.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition huit_jours_sans_départ.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition huit_jours_sans_départ.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition huit_jours_sans_départ.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition huit_jours_sans_départ.premier_jour_ouvrable_suivant égal à Absent
+  définition huit_jours_sans_départ.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion huit_jours_sans_départ.délai_de_présentation = DélaiDeHuitJours
+  assertion huit_jours_sans_départ.date_limite_si_le_jour_de_départ_est_compté = Absent
+  assertion huit_jours_sans_départ.date_limite_retenue = Absent
+  assertion huit_jours_sans_départ.présentation_dans_le_délai = PrésentationÀQualifier
+
+  # Cas d'essai synthétique : chèque payable hors de France métropolitaine : hors champ.
+  définition payable_hors_france.date_d_application égal à |2005-12-31|
+  définition payable_hors_france.lieu_d_émission égal à ÉmissionEnEurope
+  définition payable_hors_france.payable_en_france_métropolitaine égal à faux
+  définition payable_hors_france.date_d_émission_inscrite_sur_le_chèque égal à |2026-01-10|
+  définition payable_hors_france.date_de_présentation égal à |2026-01-18|
+  définition payable_hors_france.date_de_départ_du_délai_de_huit_jours égal à Présent contenu |2026-01-10|
+  définition payable_hors_france.appréciation_décompte_du_jour_de_départ égal à Présent contenu JourDeDépartCompté
+  définition payable_hors_france.appréciation_nature_des_jours égal à Présent contenu JoursCalendaires
+  définition payable_hors_france.échéance_du_jour_de_départ_compté_est_ouvrable égal à Absent
+  définition payable_hors_france.échéance_du_jour_de_départ_non_compté_est_ouvrable égal à Absent
+  définition payable_hors_france.premier_jour_ouvrable_suivant égal à Absent
+  définition payable_hors_france.appréciation_prorogation_de_l_échéance égal à Présent contenu ÉchéanceMaintenueMêmeSiNonOuvrable
+  assertion payable_hors_france.zone_d_émission_retenue = ZoneEurope
+  assertion payable_hors_france.délai_de_présentation = AucunDélaiFixéParCetArticle
+  assertion payable_hors_france.date_limite_si_le_jour_de_départ_est_compté = Absent
+  assertion payable_hors_france.date_limite_retenue = Absent
+  assertion payable_hors_france.présentation_dans_le_délai = PrésentationHorsChamp
+```

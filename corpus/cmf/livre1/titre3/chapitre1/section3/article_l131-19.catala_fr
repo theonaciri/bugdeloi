@@ -4,6 +4,8 @@ L'endossement doit être inscrit sur le chèque ou sur une feuille qui y est att
 
 Interface `ChequeEndossementMentionsL131_19@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit l'emplacement de l'endossement (dos ou recto du chèque, allonge, ailleurs), la présence de la signature de l'endosseur, son procédé, la désignation du bénéficiaire et l'appréciation d'un endossement réduit à la signature. La sortie qualifie l'endossement (nominatif ou en blanc) et dit si ses mentions sont valables ; « dans ce dernier cas » vise l'endossement en blanc sous ses deux formes, selon la lecture motivée par la fiche, et le procédé de signature, manuscrit ou non, ne change jamais la validité.
+
 ```catala
 déclaration énumération ChequeEndossementMentionsL131_19Emplacement:
   -- EmplacementDosDuChèque
@@ -46,56 +48,183 @@ déclaration champ d'application ChequeEndossementMentionsL131_19:
   entrée appréciation_endossement_réduit_à_la_signature contenu booléen
   résultat qualification_de_l_endossement contenu ChequeEndossementMentionsL131_19Qualification
   résultat validité_des_mentions contenu ChequeEndossementMentionsL131_19Validité
-```
-
-```catala
-# LEGIARTI000006644644
-définition date_version_analysee égal à |2005-12-31|
+  interne en_blanc contenu booléen
+  interne nominatif contenu booléen
+  interne mentions_nulles contenu booléen
+  interne mentions_valables contenu booléen
 
 champ d'application ChequeEndossementMentionsL131_19:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644644
+  # LEGIARTI000006644644, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  définition qualification_de_l_endossement égal à
-    si désignation_du_bénéficiaire = BénéficiaireNonDésigné
-       ou appréciation_endossement_réduit_à_la_signature
-    alors EndossementEnBlanc
-    sinon si désignation_du_bénéficiaire = BénéficiaireDésigné
-    alors EndossementNominatif
-    sinon QualificationIndéterminée
+  # Article L131-19, quatrième phrase : l'endossement qui ne désigne pas le bénéficiaire « ou »
+  # consiste simplement dans la signature de l'endosseur est « nommé endossement en blanc ».
+  définition en_blanc égal à
+    désignation_du_bénéficiaire = BénéficiaireNonDésigné
+    ou appréciation_endossement_réduit_à_la_signature
+  # Article L131-19, quatrième phrase : bénéficiaire désigné et endossement qui ne se réduit pas à la
+  # signature.
+  définition nominatif égal à
+    désignation_du_bénéficiaire = BénéficiaireDésigné
+    et non appréciation_endossement_réduit_à_la_signature
 
-  définition validité_des_mentions égal à
-    si emplacement_de_l_endossement = EmplacementAilleurs
-       ou signature_de_l_endosseur = SignatureManquante
-       ou (qualification_de_l_endossement = EndossementEnBlanc
-           et emplacement_de_l_endossement = EmplacementRectoDuChèque)
-    alors MentionsNulles
-    sinon si signature_de_l_endosseur = SignaturePrésente
-       et (emplacement_de_l_endossement = EmplacementDosDuChèque
-           ou emplacement_de_l_endossement = EmplacementAllonge
-           ou (emplacement_de_l_endossement = EmplacementRectoDuChèque
-               et qualification_de_l_endossement = EndossementNominatif))
-    alors MentionsValides
-    sinon MentionsIndéterminées
+  # Article L131-19, quatrième phrase : endossement en blanc.
+  définition qualification_de_l_endossement sous condition en_blanc
+  conséquence égal à EndossementEnBlanc
+  # Article L131-19, quatrième phrase : endossement nominatif.
+  définition qualification_de_l_endossement sous condition nominatif
+  conséquence égal à EndossementNominatif
+  # Désignation inconnue sans signature seule : la qualification ne peut être déterminée.
+  définition qualification_de_l_endossement sous condition
+    désignation_du_bénéficiaire = DésignationIndéterminée
+    et non appréciation_endossement_réduit_à_la_signature
+  conséquence égal à QualificationIndéterminée
+
+  # Article L131-19, première phrase : inscrit « sur le chèque ou sur une feuille qui y est attachée,
+  # dite allonge » ; deuxième phrase : « Il doit être signé par l'endosseur » ; cinquième phrase :
+  # l'endossement en blanc, « pour être valable », doit être inscrit au dos du chèque ou sur l'allonge.
+  # Chacune de ces causes suffit.
+  définition mentions_nulles égal à
+    emplacement_de_l_endossement = EmplacementAilleurs
+    ou signature_de_l_endosseur = SignatureManquante
+    ou (en_blanc et emplacement_de_l_endossement = EmplacementRectoDuChèque)
+
+  # Article L131-19, première, deuxième et cinquième phrases : signé, au dos ou sur l'allonge quelle
+  # que soit la forme, ou au recto pour un endossement nominatif. Troisième phrase : la signature
+  # manuscrite ou non manuscrite est également admise, le procédé n'entre donc pas dans la condition.
+  définition mentions_valables égal à
+    signature_de_l_endosseur = SignaturePrésente
+    et (emplacement_de_l_endossement = EmplacementDosDuChèque
+        ou emplacement_de_l_endossement = EmplacementAllonge
+        ou (emplacement_de_l_endossement = EmplacementRectoDuChèque et nominatif))
+
+  # Article L131-19 : une cause de nullité est établie.
+  définition validité_des_mentions sous condition mentions_nulles
+  conséquence égal à MentionsNulles
+  # Article L131-19 : toutes les exigences sont remplies.
+  définition validité_des_mentions sous condition mentions_valables
+  conséquence égal à MentionsValides
+  # Une donnée inconnue peut encore changer la sortie.
+  définition validité_des_mentions sous condition
+    non mentions_nulles et non mentions_valables
+  conséquence égal à MentionsIndéterminées
 ```
 
 ```catala
 #[test]
-champ d'application TestRectoEnBlancNul:
-  soit r égal à ChequeEndossementMentionsL131_19 {
-    -- date_d_application : |2005-12-31|
-    -- emplacement_de_l_endossement : EmplacementRectoDuChèque
-    -- signature_de_l_endosseur : SignaturePrésente
-    -- procédé_de_signature : ProcédéManuscrit
-    -- désignation_du_bénéficiaire : BénéficiaireNonDésigné
-    -- appréciation_endossement_réduit_à_la_signature : faux
-  }
-  assertion r.validité_des_mentions = MentionsNulles
+déclaration champ d'application TestChequeEndossementMentionsL131_19:
+  nominatif_au_dos champ d'application ChequeEndossementMentionsL131_19
+  nominatif_au_recto champ d'application ChequeEndossementMentionsL131_19
+  en_blanc_sur_allonge champ d'application ChequeEndossementMentionsL131_19
+  en_blanc_au_recto champ d'application ChequeEndossementMentionsL131_19
+  signature_seule_au_recto champ d'application ChequeEndossementMentionsL131_19
+  ailleurs champ d'application ChequeEndossementMentionsL131_19
+  sans_signature champ d'application ChequeEndossementMentionsL131_19
+  signature_inconnue champ d'application ChequeEndossementMentionsL131_19
+  emplacement_inconnu champ d'application ChequeEndossementMentionsL131_19
+  désignation_inconnue_au_recto champ d'application ChequeEndossementMentionsL131_19
+
+champ d'application TestChequeEndossementMentionsL131_19:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; endossement
+  # nominatif signé à la main, au dos : nominatif, valable.
+  définition nominatif_au_dos.date_d_application égal à |2005-12-31|
+  définition nominatif_au_dos.emplacement_de_l_endossement égal à EmplacementDosDuChèque
+  définition nominatif_au_dos.signature_de_l_endosseur égal à SignaturePrésente
+  définition nominatif_au_dos.procédé_de_signature égal à ProcédéManuscrit
+  définition nominatif_au_dos.désignation_du_bénéficiaire égal à BénéficiaireDésigné
+  définition nominatif_au_dos.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion nominatif_au_dos.qualification_de_l_endossement = EndossementNominatif
+  assertion nominatif_au_dos.validité_des_mentions = MentionsValides
+
+  # Cas d'essai synthétique : nominatif au recto, signature non manuscrite : valable.
+  définition nominatif_au_recto.date_d_application égal à |2005-12-31|
+  définition nominatif_au_recto.emplacement_de_l_endossement égal à EmplacementRectoDuChèque
+  définition nominatif_au_recto.signature_de_l_endosseur égal à SignaturePrésente
+  définition nominatif_au_recto.procédé_de_signature égal à ProcédéNonManuscrit
+  définition nominatif_au_recto.désignation_du_bénéficiaire égal à BénéficiaireDésigné
+  définition nominatif_au_recto.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion nominatif_au_recto.qualification_de_l_endossement = EndossementNominatif
+  assertion nominatif_au_recto.validité_des_mentions = MentionsValides
+
+  # Cas d'essai synthétique : bénéficiaire non désigné, sur l'allonge, procédé inconnu : en blanc,
+  # valable.
+  définition en_blanc_sur_allonge.date_d_application égal à |2005-12-31|
+  définition en_blanc_sur_allonge.emplacement_de_l_endossement égal à EmplacementAllonge
+  définition en_blanc_sur_allonge.signature_de_l_endosseur égal à SignaturePrésente
+  définition en_blanc_sur_allonge.procédé_de_signature égal à ProcédéIndéterminé
+  définition en_blanc_sur_allonge.désignation_du_bénéficiaire égal à BénéficiaireNonDésigné
+  définition en_blanc_sur_allonge.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion en_blanc_sur_allonge.qualification_de_l_endossement = EndossementEnBlanc
+  assertion en_blanc_sur_allonge.validité_des_mentions = MentionsValides
+
+  # Cas d'essai synthétique : bénéficiaire non désigné, au recto : en blanc, nul.
+  définition en_blanc_au_recto.date_d_application égal à |2005-12-31|
+  définition en_blanc_au_recto.emplacement_de_l_endossement égal à EmplacementRectoDuChèque
+  définition en_blanc_au_recto.signature_de_l_endosseur égal à SignaturePrésente
+  définition en_blanc_au_recto.procédé_de_signature égal à ProcédéManuscrit
+  définition en_blanc_au_recto.désignation_du_bénéficiaire égal à BénéficiaireNonDésigné
+  définition en_blanc_au_recto.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion en_blanc_au_recto.qualification_de_l_endossement = EndossementEnBlanc
+  assertion en_blanc_au_recto.validité_des_mentions = MentionsNulles
+
+  # Cas d'essai synthétique : signature seule, désignation inconnue, au recto : en blanc, nul.
+  définition signature_seule_au_recto.date_d_application égal à |2005-12-31|
+  définition signature_seule_au_recto.emplacement_de_l_endossement égal à EmplacementRectoDuChèque
+  définition signature_seule_au_recto.signature_de_l_endosseur égal à SignaturePrésente
+  définition signature_seule_au_recto.procédé_de_signature égal à ProcédéManuscrit
+  définition signature_seule_au_recto.désignation_du_bénéficiaire égal à DésignationIndéterminée
+  définition signature_seule_au_recto.appréciation_endossement_réduit_à_la_signature égal à vrai
+  assertion signature_seule_au_recto.qualification_de_l_endossement = EndossementEnBlanc
+  assertion signature_seule_au_recto.validité_des_mentions = MentionsNulles
+
+  # Cas d'essai synthétique : inscrit ailleurs que sur le chèque ou l'allonge : nul.
+  définition ailleurs.date_d_application égal à |2005-12-31|
+  définition ailleurs.emplacement_de_l_endossement égal à EmplacementAilleurs
+  définition ailleurs.signature_de_l_endosseur égal à SignaturePrésente
+  définition ailleurs.procédé_de_signature égal à ProcédéManuscrit
+  définition ailleurs.désignation_du_bénéficiaire égal à BénéficiaireDésigné
+  définition ailleurs.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion ailleurs.qualification_de_l_endossement = EndossementNominatif
+  assertion ailleurs.validité_des_mentions = MentionsNulles
+
+  # Cas d'essai synthétique : signature manquante, emplacement inconnu : nul.
+  définition sans_signature.date_d_application égal à |2005-12-31|
+  définition sans_signature.emplacement_de_l_endossement égal à EmplacementIndéterminé
+  définition sans_signature.signature_de_l_endosseur égal à SignatureManquante
+  définition sans_signature.procédé_de_signature égal à ProcédéIndéterminé
+  définition sans_signature.désignation_du_bénéficiaire égal à BénéficiaireDésigné
+  définition sans_signature.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion sans_signature.qualification_de_l_endossement = EndossementNominatif
+  assertion sans_signature.validité_des_mentions = MentionsNulles
+
+  # Cas d'essai synthétique : signature inconnue, au dos : indéterminées.
+  définition signature_inconnue.date_d_application égal à |2005-12-31|
+  définition signature_inconnue.emplacement_de_l_endossement égal à EmplacementDosDuChèque
+  définition signature_inconnue.signature_de_l_endosseur égal à SignatureIndéterminée
+  définition signature_inconnue.procédé_de_signature égal à ProcédéManuscrit
+  définition signature_inconnue.désignation_du_bénéficiaire égal à BénéficiaireDésigné
+  définition signature_inconnue.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion signature_inconnue.qualification_de_l_endossement = EndossementNominatif
+  assertion signature_inconnue.validité_des_mentions = MentionsIndéterminées
+
+  # Cas d'essai synthétique : emplacement inconnu, signé : indéterminées.
+  définition emplacement_inconnu.date_d_application égal à |2005-12-31|
+  définition emplacement_inconnu.emplacement_de_l_endossement égal à EmplacementIndéterminé
+  définition emplacement_inconnu.signature_de_l_endosseur égal à SignaturePrésente
+  définition emplacement_inconnu.procédé_de_signature égal à ProcédéManuscrit
+  définition emplacement_inconnu.désignation_du_bénéficiaire égal à BénéficiaireNonDésigné
+  définition emplacement_inconnu.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion emplacement_inconnu.qualification_de_l_endossement = EndossementEnBlanc
+  assertion emplacement_inconnu.validité_des_mentions = MentionsIndéterminées
+
+  # Cas d'essai synthétique : désignation inconnue, au recto : qualification et validité
+  # indéterminées.
+  définition désignation_inconnue_au_recto.date_d_application égal à |2005-12-31|
+  définition désignation_inconnue_au_recto.emplacement_de_l_endossement égal à EmplacementRectoDuChèque
+  définition désignation_inconnue_au_recto.signature_de_l_endosseur égal à SignaturePrésente
+  définition désignation_inconnue_au_recto.procédé_de_signature égal à ProcédéManuscrit
+  définition désignation_inconnue_au_recto.désignation_du_bénéficiaire égal à DésignationIndéterminée
+  définition désignation_inconnue_au_recto.appréciation_endossement_réduit_à_la_signature égal à faux
+  assertion désignation_inconnue_au_recto.qualification_de_l_endossement = QualificationIndéterminée
+  assertion désignation_inconnue_au_recto.validité_des_mentions = MentionsIndéterminées
 ```
-
-Points à vérifier avant mise en production :
-
-- **Non compilé.** Je n'ai lancé aucun outil, donc la syntaxe (notamment les appels de champ d'application dans le bloc `#[test]`, `soit … égal à` et les mots-clés `sinon si`) n'est pas validée. Il faut passer `catala Fr` sur le fichier pour confirmer.
-- **Cas `EmplacementIndéterminé`.** Le texte ne le classe ni en nullité ni en validité. Avec la règle de la fiche, il tombe en `MentionsIndéterminées` sauf si la signature manque (`MentionsNulles`).
-- **Cas `BénéficiaireNonDésigné` avec `appréciation` à faux.** La qualification reste `EndossementEnBlanc`, conformément à la définition du porteur donnée dans la fiche.
-- **Constante `date_version_analysee`.** Je l'ai ajoutée avec le commentaire de citation, mais l'assertion utilise le littéral `|2005-12-31|` comme demandé. Elle n'est pas référencée ailleurs.

@@ -4,6 +4,8 @@ Le tireur est garant du paiement. Toute clause par laquelle le tireur s'exonère
 
 Interface `ChequeGarantieDuTireurL131_13@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant indique si la personne est le tireur et s'il existe une clause par laquelle elle s'exonère de la garantie ; chacune de ces données peut être inconnue. La sortie dit si la garantie du paiement s'applique (elle subsiste malgré la clause) et quel effet a la clause : la qualité est lue avant la clause, de sorte qu'une clause inconnue ne rend rien indéterminé pour qui n'est pas le tireur.
+
 ```catala
 déclaration énumération ChequeGarantieDuTireurL131_13Qualité:
   -- EstLeTireur
@@ -34,38 +36,91 @@ déclaration champ d'application ChequeGarantieDuTireurL131_13:
   résultat effet_de_la_clause contenu ChequeGarantieDuTireurL131_13EffetDeLaClause
 
 champ d'application ChequeGarantieDuTireurL131_13:
-  # LEGIARTI000006644550
+  # LEGIARTI000006644550, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006644550
-  définition garantie_du_paiement égal à
-    si appréciation_qualité_de_tireur = ChequeGarantieDuTireurL131_13Qualité.EstLeTireur
-    alors ChequeGarantieDuTireurL131_13Garantie.GarantieApplicable
-    sinon si appréciation_qualité_de_tireur = ChequeGarantieDuTireurL131_13Qualité.NEstPasLeTireur
-    alors ChequeGarantieDuTireurL131_13Garantie.GarantieHorsChamp
-    sinon ChequeGarantieDuTireurL131_13Garantie.GarantieIndéterminée
+  # Article L131-13, première phrase : « Le tireur est garant du paiement. »
+  définition garantie_du_paiement sous condition
+    appréciation_qualité_de_tireur = EstLeTireur
+  conséquence égal à GarantieApplicable
+  # Article L131-13, première phrase : hors du champ, la personne qui n'est pas le tireur.
+  définition garantie_du_paiement sous condition
+    appréciation_qualité_de_tireur = NEstPasLeTireur
+  conséquence égal à GarantieHorsChamp
+  # Qualité inconnue : la garantie ne peut être déterminée.
+  définition garantie_du_paiement sous condition
+    appréciation_qualité_de_tireur = QualitéIndéterminée
+  conséquence égal à GarantieIndéterminée
 
-  # LEGIARTI000006644550
-  définition effet_de_la_clause égal à
-    si appréciation_qualité_de_tireur = ChequeGarantieDuTireurL131_13Qualité.QualitéIndéterminée
-    alors ChequeGarantieDuTireurL131_13EffetDeLaClause.EffetIndéterminé
-    sinon si appréciation_qualité_de_tireur = ChequeGarantieDuTireurL131_13Qualité.NEstPasLeTireur
-    alors ChequeGarantieDuTireurL131_13EffetDeLaClause.EffetSansObjet
-    sinon si clause_d_exonération = ChequeGarantieDuTireurL131_13Clause.ClauseDExonérationPrésente
-    alors ChequeGarantieDuTireurL131_13EffetDeLaClause.ClauseRéputéeNonÉcrite
-    sinon si clause_d_exonération = ChequeGarantieDuTireurL131_13Clause.AucuneClauseDExonération
-    alors ChequeGarantieDuTireurL131_13EffetDeLaClause.AucuneClauseÀÉcarter
-    sinon ChequeGarantieDuTireurL131_13EffetDeLaClause.EffetIndéterminé
+  # Article L131-13, seconde phrase : la clause d'exonération n'a d'objet que pour le tireur.
+  définition effet_de_la_clause sous condition
+    appréciation_qualité_de_tireur = NEstPasLeTireur
+  conséquence égal à EffetSansObjet
+  # Qualité inconnue : l'effet de la clause ne peut être déterminé.
+  définition effet_de_la_clause sous condition
+    appréciation_qualité_de_tireur = QualitéIndéterminée
+  conséquence égal à EffetIndéterminé
+  # Article L131-13, seconde phrase : la clause d'exonération du tireur « est réputée non écrite ».
+  définition effet_de_la_clause sous condition
+    appréciation_qualité_de_tireur = EstLeTireur
+  conséquence égal à
+    selon clause_d_exonération sous forme
+    -- ClauseDExonérationPrésente : ClauseRéputéeNonÉcrite
+    -- AucuneClauseDExonération : AucuneClauseÀÉcarter
+    -- ClauseIndéterminée : EffetIndéterminé
+```
 
+```catala
 #[test]
-champ d'application TestTireurAvecClauseL131_13:
-  # LEGIARTI000006644550
-  définition résultat_test égal à
-    appel ChequeGarantieDuTireurL131_13 avec
-      date_d_application := |2005-12-31|,
-      appréciation_qualité_de_tireur := ChequeGarantieDuTireurL131_13Qualité.EstLeTireur,
-      clause_d_exonération := ChequeGarantieDuTireurL131_13Clause.ClauseDExonérationPrésente
+déclaration champ d'application TestChequeGarantieDuTireurL131_13:
+  tireur_avec_clause champ d'application ChequeGarantieDuTireurL131_13
+  tireur_sans_clause champ d'application ChequeGarantieDuTireurL131_13
+  tireur_clause_inconnue champ d'application ChequeGarantieDuTireurL131_13
+  pas_le_tireur champ d'application ChequeGarantieDuTireurL131_13
+  pas_le_tireur_clause_inconnue champ d'application ChequeGarantieDuTireurL131_13
+  qualité_inconnue champ d'application ChequeGarantieDuTireurL131_13
 
-  assertion résultat_test.garantie_du_paiement = ChequeGarantieDuTireurL131_13Garantie.GarantieApplicable
-  assertion résultat_test.effet_de_la_clause = ChequeGarantieDuTireurL131_13EffetDeLaClause.ClauseRéputéeNonÉcrite
+champ d'application TestChequeGarantieDuTireurL131_13:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le tireur a stipulé
+  # une clause d'exonération : garantie applicable, clause réputée non écrite.
+  définition tireur_avec_clause.date_d_application égal à |2005-12-31|
+  définition tireur_avec_clause.appréciation_qualité_de_tireur égal à EstLeTireur
+  définition tireur_avec_clause.clause_d_exonération égal à ClauseDExonérationPrésente
+  assertion tireur_avec_clause.garantie_du_paiement = GarantieApplicable
+  assertion tireur_avec_clause.effet_de_la_clause = ClauseRéputéeNonÉcrite
+
+  # Cas d'essai synthétique : le tireur sans clause ; garantie applicable, aucune clause à écarter.
+  définition tireur_sans_clause.date_d_application égal à |2005-12-31|
+  définition tireur_sans_clause.appréciation_qualité_de_tireur égal à EstLeTireur
+  définition tireur_sans_clause.clause_d_exonération égal à AucuneClauseDExonération
+  assertion tireur_sans_clause.garantie_du_paiement = GarantieApplicable
+  assertion tireur_sans_clause.effet_de_la_clause = AucuneClauseÀÉcarter
+
+  # Cas d'essai synthétique : le tireur, clause inconnue ; garantie applicable, effet indéterminé.
+  définition tireur_clause_inconnue.date_d_application égal à |2005-12-31|
+  définition tireur_clause_inconnue.appréciation_qualité_de_tireur égal à EstLeTireur
+  définition tireur_clause_inconnue.clause_d_exonération égal à ClauseIndéterminée
+  assertion tireur_clause_inconnue.garantie_du_paiement = GarantieApplicable
+  assertion tireur_clause_inconnue.effet_de_la_clause = EffetIndéterminé
+
+  # Cas d'essai synthétique : une personne qui n'est pas le tireur ; hors champ, effet sans objet.
+  définition pas_le_tireur.date_d_application égal à |2005-12-31|
+  définition pas_le_tireur.appréciation_qualité_de_tireur égal à NEstPasLeTireur
+  définition pas_le_tireur.clause_d_exonération égal à ClauseDExonérationPrésente
+  assertion pas_le_tireur.garantie_du_paiement = GarantieHorsChamp
+  assertion pas_le_tireur.effet_de_la_clause = EffetSansObjet
+
+  # Cas d'essai synthétique : pas le tireur et clause inconnue ; l'effet reste sans objet.
+  définition pas_le_tireur_clause_inconnue.date_d_application égal à |2005-12-31|
+  définition pas_le_tireur_clause_inconnue.appréciation_qualité_de_tireur égal à NEstPasLeTireur
+  définition pas_le_tireur_clause_inconnue.clause_d_exonération égal à ClauseIndéterminée
+  assertion pas_le_tireur_clause_inconnue.garantie_du_paiement = GarantieHorsChamp
+  assertion pas_le_tireur_clause_inconnue.effet_de_la_clause = EffetSansObjet
+
+  # Cas d'essai synthétique : qualité inconnue ; garantie et effet indéterminés.
+  définition qualité_inconnue.date_d_application égal à |2005-12-31|
+  définition qualité_inconnue.appréciation_qualité_de_tireur égal à QualitéIndéterminée
+  définition qualité_inconnue.clause_d_exonération égal à ClauseDExonérationPrésente
+  assertion qualité_inconnue.garantie_du_paiement = GarantieIndéterminée
+  assertion qualité_inconnue.effet_de_la_clause = EffetIndéterminé
 ```

@@ -4,6 +4,8 @@ L'endossement transmet tous les droits résultant du chèque et notamment la pro
 
 Interface `ChequeEndossementEffetsL131_20@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant indique la forme de l'endossement : aucun, en blanc, nominatif ou inconnue. La sortie dit si l'endossement transmet les droits résultant du chèque et la propriété de la provision, et liste, dans l'ordre du texte, les facultés que l'article ouvre au porteur d'un endossement en blanc ; une liste vide signifie seulement que cet article n'ouvre aucune faculté établie, pas que le porteur n'a aucun droit. Les sorties « non transmis » de l'interface ne sont jamais atteintes : le texte ne prévoit pas d'endossement qui ne transmette pas.
+
 ```catala
 déclaration énumération ChequeEndossementEffetsL131_20Forme:
   -- AucunEndossement
@@ -36,53 +38,94 @@ déclaration champ d'application ChequeEndossementEffetsL131_20:
   résultat transmission_des_droits contenu ChequeEndossementEffetsL131_20Transmission
   résultat propriété_de_la_provision contenu ChequeEndossementEffetsL131_20Provision
   résultat options_ouvertes_au_porteur contenu liste de ChequeEndossementEffetsL131_20Option
-```
 
-```catala
-# LEGIARTI000006644663
 champ d'application ChequeEndossementEffetsL131_20:
+  # LEGIARTI000006644663, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006644663
-  définition transmission_des_droits égal à
-    si forme_de_l_endossement = AucunEndossement alors TransmissionHorsChamp
-    sinon si forme_de_l_endossement = FormeIndéterminée alors TransmissionIndéterminée
-    sinon DroitsTransmis
+  # Article L131-20, première phrase : « L'endossement transmet tous les droits résultant du chèque ».
+  définition transmission_des_droits sous condition
+    forme_de_l_endossement = FormeEnBlanc ou forme_de_l_endossement = FormeNominative
+  conséquence égal à DroitsTransmis
+  # Article L131-20, première phrase : hors du champ, aucun endossement.
+  définition transmission_des_droits sous condition
+    forme_de_l_endossement = AucunEndossement
+  conséquence égal à TransmissionHorsChamp
+  # Forme inconnue : la transmission ne peut être déterminée.
+  définition transmission_des_droits sous condition
+    forme_de_l_endossement = FormeIndéterminée
+  conséquence égal à TransmissionIndéterminée
 
-  # LEGIARTI000006644663
-  définition propriété_de_la_provision égal à
-    si forme_de_l_endossement = AucunEndossement alors PropriétéHorsChamp
-    sinon si forme_de_l_endossement = FormeIndéterminée alors PropriétéIndéterminée
-    sinon PropriétéTransmise
+  # Article L131-20, première phrase : « et notamment la propriété de la provision ».
+  définition propriété_de_la_provision sous condition
+    forme_de_l_endossement = FormeEnBlanc ou forme_de_l_endossement = FormeNominative
+  conséquence égal à PropriétéTransmise
+  # Article L131-20, première phrase : hors du champ, aucun endossement.
+  définition propriété_de_la_provision sous condition
+    forme_de_l_endossement = AucunEndossement
+  conséquence égal à PropriétéHorsChamp
+  # Forme inconnue : la propriété ne peut être déterminée.
+  définition propriété_de_la_provision sous condition
+    forme_de_l_endossement = FormeIndéterminée
+  conséquence égal à PropriétéIndéterminée
 
-  # LEGIARTI000006644663
-  définition options_ouvertes_au_porteur égal à
-    si forme_de_l_endossement = FormeEnBlanc alors
-      [ RemplirLeBlancAuNomDuPorteur ;
-        RemplirLeBlancAuNomDUnTiers ;
-        EndosserDeNouveauEnBlanc ;
-        EndosserÀUneAutrePersonne ;
-        RemettreÀUnTiersSansRemplirNiEndosser ]
-    sinon []
+  # Article L131-20, seconde phrase : « Si l'endossement est en blanc, le porteur peut », 1° remplir
+  # le blanc de son nom ou du nom d'une autre personne, 2° endosser de nouveau en blanc ou à une autre
+  # personne, 3° remettre le chèque à un tiers sans remplir le blanc et sans l'endosser.
+  définition options_ouvertes_au_porteur sous condition
+    forme_de_l_endossement = FormeEnBlanc
+  conséquence égal à
+    [RemplirLeBlancAuNomDuPorteur; RemplirLeBlancAuNomDUnTiers; EndosserDeNouveauEnBlanc;
+     EndosserÀUneAutrePersonne; RemettreÀUnTiersSansRemplirNiEndosser]
+  # Article L131-20, seconde phrase : hors de l'endossement en blanc, l'article n'ouvre aucune de ces
+  # facultés ; pour une forme inconnue, aucune n'est établie.
+  définition options_ouvertes_au_porteur sous condition
+    non (forme_de_l_endossement = FormeEnBlanc)
+  conséquence égal à []
 ```
 
 ```catala
 #[test]
-champ d'application TestEndossementEnBlanc:
-  # LEGIARTI000006644663
-  assertion
-    ChequeEndossementEffetsL131_20 (
-      date_d_application = |2005-12-31|,
-      forme_de_l_endossement = FormeEnBlanc
-    ).options_ouvertes_au_porteur = [
-      RemplirLeBlancAuNomDuPorteur ;
-      RemplirLeBlancAuNomDUnTiers ;
-      EndosserDeNouveauEnBlanc ;
-      EndosserÀUneAutrePersonne ;
-      RemettreÀUnTiersSansRemplirNiEndosser ]
-```
+déclaration champ d'application TestChequeEndossementEffetsL131_20:
+  en_blanc champ d'application ChequeEndossementEffetsL131_20
+  nominatif champ d'application ChequeEndossementEffetsL131_20
+  sans_endossement champ d'application ChequeEndossementEffetsL131_20
+  forme_inconnue champ d'application ChequeEndossementEffetsL131_20
 
-Points à vérifier avant fusion :
-- Je n'ai pas compilé ce fichier (aucun outil autorisé). La syntaxe des appels de champ d'application dans le bloc `#[test]` et la forme exacte des commentaires `#` sont à valider avec `catala` 1.3.2.
-- L'article ne contient aucune constante littérale : les commentaires de citation précèdent chaque définition et l'assertion.
-- La faute de casse `RemplirLeBlancAuNomDUnTiers` est conservée telle quelle, car l'interface figée doit être recopiée à l'identique.
+champ d'application TestChequeEndossementEffetsL131_20:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; endossement en
+  # blanc : droits et propriété transmis, cinq facultés dans l'ordre du texte.
+  définition en_blanc.date_d_application égal à |2005-12-31|
+  définition en_blanc.forme_de_l_endossement égal à FormeEnBlanc
+  assertion en_blanc.transmission_des_droits = DroitsTransmis
+  assertion en_blanc.propriété_de_la_provision = PropriétéTransmise
+  assertion (nombre de en_blanc.options_ouvertes_au_porteur) = 5
+  assertion (Liste.premier_élément de en_blanc.options_ouvertes_au_porteur)
+    = Présent contenu RemplirLeBlancAuNomDuPorteur
+  assertion (Liste.dernier_élément de en_blanc.options_ouvertes_au_porteur)
+    = Présent contenu RemettreÀUnTiersSansRemplirNiEndosser
+  assertion existe o parmi en_blanc.options_ouvertes_au_porteur tel que o = RemplirLeBlancAuNomDUnTiers
+  assertion existe o parmi en_blanc.options_ouvertes_au_porteur tel que o = EndosserDeNouveauEnBlanc
+  assertion existe o parmi en_blanc.options_ouvertes_au_porteur tel que o = EndosserÀUneAutrePersonne
+
+  # Cas d'essai synthétique : endossement nominatif : droits transmis, aucune faculté de cet article.
+  définition nominatif.date_d_application égal à |2005-12-31|
+  définition nominatif.forme_de_l_endossement égal à FormeNominative
+  assertion nominatif.transmission_des_droits = DroitsTransmis
+  assertion nominatif.propriété_de_la_provision = PropriétéTransmise
+  assertion (nombre de nominatif.options_ouvertes_au_porteur) = 0
+
+  # Cas d'essai synthétique : aucun endossement : hors champ.
+  définition sans_endossement.date_d_application égal à |2005-12-31|
+  définition sans_endossement.forme_de_l_endossement égal à AucunEndossement
+  assertion sans_endossement.transmission_des_droits = TransmissionHorsChamp
+  assertion sans_endossement.propriété_de_la_provision = PropriétéHorsChamp
+  assertion (nombre de sans_endossement.options_ouvertes_au_porteur) = 0
+
+  # Cas d'essai synthétique : forme inconnue : indéterminées, aucune faculté établie.
+  définition forme_inconnue.date_d_application égal à |2005-12-31|
+  définition forme_inconnue.forme_de_l_endossement égal à FormeIndéterminée
+  assertion forme_inconnue.transmission_des_droits = TransmissionIndéterminée
+  assertion forme_inconnue.propriété_de_la_provision = PropriétéIndéterminée
+  assertion (nombre de forme_inconnue.options_ouvertes_au_porteur) = 0
+```

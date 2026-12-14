@@ -4,6 +4,8 @@ L'endossement peut être fait même au profit du tireur ou de tout autre obligé
 
 Interface `ChequeEndossementÀUnObligéL131_17@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant qualifie la personne au profit de qui l'endossement est fait : le tireur, un autre obligé, une autre personne, ou une qualité inconnue. La sortie dit si cet article admet l'endossement à son profit et si cette personne peut endosser à nouveau ; pour une autre personne, l'article ne dit rien et la sortie le signale sans trancher.
+
 ```catala
 déclaration énumération ChequeEndossementÀUnObligéL131_17Qualité:
   -- Tireur
@@ -26,49 +28,72 @@ déclaration champ d'application ChequeEndossementÀUnObligéL131_17:
   entrée appréciation_qualité_du_bénéficiaire contenu ChequeEndossementÀUnObligéL131_17Qualité
   résultat admission_de_l_endossement contenu ChequeEndossementÀUnObligéL131_17Admission
   résultat réendossement_par_le_bénéficiaire contenu ChequeEndossementÀUnObligéL131_17Réendossement
-```
 
-Les règles suivent. `date_d_application` ne modifie aucune règle dans la version du 2005-12-31.
-
-```catala
 champ d'application ChequeEndossementÀUnObligéL131_17:
-
-  # LEGIARTI000006644620
+  # LEGIARTI000006644620, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  définition admission_de_l_endossement égal à
-    si appréciation_qualité_du_bénéficiaire = ChequeEndossementÀUnObligéL131_17Qualité.Tireur
-       ou appréciation_qualité_du_bénéficiaire = ChequeEndossementÀUnObligéL131_17Qualité.AutreObligé
-    alors ChequeEndossementÀUnObligéL131_17Admission.EndossementAdmisParCetArticle
-    sinon si appréciation_qualité_du_bénéficiaire = ChequeEndossementÀUnObligéL131_17Qualité.QualitéIndéterminée
-    alors ChequeEndossementÀUnObligéL131_17Admission.AdmissionIndéterminée
-    sinon ChequeEndossementÀUnObligéL131_17Admission.EndossementNonViséParCetArticle
+  # Article L131-17, première phrase : l'endossement « peut être fait même au profit du tireur ou de
+  # tout autre obligé ».
+  définition admission_de_l_endossement sous condition
+    appréciation_qualité_du_bénéficiaire = Tireur
+    ou appréciation_qualité_du_bénéficiaire = AutreObligé
+  conséquence égal à EndossementAdmisParCetArticle
+  # Article L131-17, première phrase : hors du champ, une personne qui n'est ni le tireur ni un obligé.
+  définition admission_de_l_endossement sous condition
+    appréciation_qualité_du_bénéficiaire = NiTireurNiObligé
+  conséquence égal à EndossementNonViséParCetArticle
+  # Qualité inconnue : l'admission ne peut être déterminée.
+  définition admission_de_l_endossement sous condition
+    appréciation_qualité_du_bénéficiaire = QualitéIndéterminée
+  conséquence égal à AdmissionIndéterminée
 
-  définition réendossement_par_le_bénéficiaire égal à
-    si appréciation_qualité_du_bénéficiaire = ChequeEndossementÀUnObligéL131_17Qualité.Tireur
-       ou appréciation_qualité_du_bénéficiaire = ChequeEndossementÀUnObligéL131_17Qualité.AutreObligé
-    alors ChequeEndossementÀUnObligéL131_17Réendossement.RéendossementPermis
-    sinon si appréciation_qualité_du_bénéficiaire = ChequeEndossementÀUnObligéL131_17Qualité.QualitéIndéterminée
-    alors ChequeEndossementÀUnObligéL131_17Réendossement.RéendossementIndéterminé
-    sinon ChequeEndossementÀUnObligéL131_17Réendossement.RéendossementNonPrévuParCetArticle
+  # Article L131-17, seconde phrase : « Ces personnes peuvent endosser le chèque à nouveau. »
+  définition réendossement_par_le_bénéficiaire sous condition
+    appréciation_qualité_du_bénéficiaire = Tireur
+    ou appréciation_qualité_du_bénéficiaire = AutreObligé
+  conséquence égal à RéendossementPermis
+  # Article L131-17, seconde phrase : hors du champ, une autre personne.
+  définition réendossement_par_le_bénéficiaire sous condition
+    appréciation_qualité_du_bénéficiaire = NiTireurNiObligé
+  conséquence égal à RéendossementNonPrévuParCetArticle
+  # Qualité inconnue : le réendossement ne peut être déterminé.
+  définition réendossement_par_le_bénéficiaire sous condition
+    appréciation_qualité_du_bénéficiaire = QualitéIndéterminée
+  conséquence égal à RéendossementIndéterminé
 ```
-
-Test de contrôle (cas du tireur et cas d'une personne quelconque) :
 
 ```catala
 #[test]
-champ d'application TestTireurL131_17:
-  sous-champ s champ d'application ChequeEndossementÀUnObligéL131_17
-  définition s.date_d_application égal à |2005-12-31|
-  définition s.appréciation_qualité_du_bénéficiaire égal à ChequeEndossementÀUnObligéL131_17Qualité.Tireur
-  assertion s.admission_de_l_endossement = ChequeEndossementÀUnObligéL131_17Admission.EndossementAdmisParCetArticle
+déclaration champ d'application TestChequeEndossementÀUnObligéL131_17:
+  au_tireur champ d'application ChequeEndossementÀUnObligéL131_17
+  à_un_autre_obligé champ d'application ChequeEndossementÀUnObligéL131_17
+  à_une_autre_personne champ d'application ChequeEndossementÀUnObligéL131_17
+  qualité_inconnue champ d'application ChequeEndossementÀUnObligéL131_17
 
-#[test]
-champ d'application TestAutreL131_17:
-  sous-champ s champ d'application ChequeEndossementÀUnObligéL131_17
-  définition s.date_d_application égal à |2005-12-31|
-  définition s.appréciation_qualité_du_bénéficiaire égal à ChequeEndossementÀUnObligéL131_17Qualité.NiTireurNiObligé
-  assertion s.réendossement_par_le_bénéficiaire = ChequeEndossementÀUnObligéL131_17Réendossement.RéendossementNonPrévuParCetArticle
+champ d'application TestChequeEndossementÀUnObligéL131_17:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; endossement au
+  # tireur : admis, réendossement permis.
+  définition au_tireur.date_d_application égal à |2005-12-31|
+  définition au_tireur.appréciation_qualité_du_bénéficiaire égal à Tireur
+  assertion au_tireur.admission_de_l_endossement = EndossementAdmisParCetArticle
+  assertion au_tireur.réendossement_par_le_bénéficiaire = RéendossementPermis
+
+  # Cas d'essai synthétique : endossement à un autre obligé : admis, réendossement permis.
+  définition à_un_autre_obligé.date_d_application égal à |2005-12-31|
+  définition à_un_autre_obligé.appréciation_qualité_du_bénéficiaire égal à AutreObligé
+  assertion à_un_autre_obligé.admission_de_l_endossement = EndossementAdmisParCetArticle
+  assertion à_un_autre_obligé.réendossement_par_le_bénéficiaire = RéendossementPermis
+
+  # Cas d'essai synthétique : endossement à une autre personne : non visé, non prévu.
+  définition à_une_autre_personne.date_d_application égal à |2005-12-31|
+  définition à_une_autre_personne.appréciation_qualité_du_bénéficiaire égal à NiTireurNiObligé
+  assertion à_une_autre_personne.admission_de_l_endossement = EndossementNonViséParCetArticle
+  assertion à_une_autre_personne.réendossement_par_le_bénéficiaire = RéendossementNonPrévuParCetArticle
+
+  # Cas d'essai synthétique : qualité inconnue : indéterminé.
+  définition qualité_inconnue.date_d_application égal à |2005-12-31|
+  définition qualité_inconnue.appréciation_qualité_du_bénéficiaire égal à QualitéIndéterminée
+  assertion qualité_inconnue.admission_de_l_endossement = AdmissionIndéterminée
+  assertion qualité_inconnue.réendossement_par_le_bénéficiaire = RéendossementIndéterminé
 ```
-
-Je n'ai pas pu compiler ce fichier : aucun outil n'était autorisé. La syntaxe des tests (`sous-champ`, `#[test]`) et les mots-clés français sont à valider avec `catala Interpret` et `catala Test` avant fusion. La clause « sous-champ » est la partie la plus incertaine.
