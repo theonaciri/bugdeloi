@@ -25,6 +25,8 @@ test('join.txt tient en une lecture et ne suppose ni machine ni modèle', () => 
   // Le parcours tient avec git, gh et Bun : ni Bash, ni jq, ni conteneur, ni variable propre à un shell.
   expect(text).not.toMatch(/Git Bash|Podman|Docker|BDL_ROLE|&&/)
   expect(text).toContain('ni conteneur, ni base de données')
+  expect(text).toContain('bun scripts/atelier.ts start 30')
+  expect(text).toContain('sous-agents persistants')
   expect(text).not.toContain('**')
   // Un shell lirait « <famille> » comme une redirection : les commandes se copient telles quelles.
   expect(text).not.toMatch(/[<>]/)

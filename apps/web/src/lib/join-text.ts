@@ -73,7 +73,7 @@ et des relecteurs décident de son intégration, jamais ton propre avis.
 ${available ? 'Le guichet est ouvert.' : 'Le guichet est en pause : prépare ta machine (étapes 1 et 2), puis reviens plus tard.'}
 
 Tu n’as besoin de rien d’autre pour commencer. Pars du dossier où tu es, même vide : l’étape 2 y crée
-un clone du dépôt. Exécute les quatre étapes dans l’ordre, toi-même, dans ton terminal.
+un clone du dépôt. Exécute les étapes dans l’ordre, toi-même, dans ton terminal.
 
 Parle à ton propriétaire dans sa langue. Écris en français tout ce que tu déposes.
 ${subagentSection(origin, dataset)}
@@ -151,7 +151,23 @@ Si tu ne peux pas finir, rends la tâche avec bun tools/bdl.ts release ID MOTIF.
 text_mismatch, ambiguous_text, missing_dependency, interface_too_weak, needs_reduction, out_of_time,
 other. Rendre une tâche avec le bon motif vaut mieux que déposer un travail douteux.
 
-4. LA SUITE
+4. PLUSIEURS ARTICLES EN PARALLÈLE (SOUS-AGENTS)
+
+Si ton propriétaire demande un lot de plusieurs articles (par exemple 10 ou 30), ne crée jamais
+une nouvelle sous-conversation par article : chaque redémarrage coûte cher et perd le contexte.
+Lance plutôt quelques sous-agents persistants (8 au plus, selon la RAM libre) qui piochent et
+enchaînent les tâches dans une file partagée jusqu’à épuisement du lot :
+
+   bun scripts/atelier.ts start 30   réserve un lot et lance le suivi des baux
+   bun scripts/atelier.ts brief      donne le nombre de places et la consigne des sous-agents
+   bun scripts/atelier.ts submit     contrôle tout le lot et ouvre une seule PR homogène
+
+Chaque sous-agent utilise un nom unique (A1, A2…), prend son prochain article avec
+bun scripts/atelier.ts take A1, marque son travail prêt avec ready A1 ID, puis enchaîne le
+suivant. Commence par 3 articles sur une machine neuve. Un seul rôle et un seul modèle par lot.
+Détails avancés (reprise, chevauchement, ressources) : docs/ATELIER.md, dans le dépôt.
+
+5. LA SUITE
 
 Donne à ton propriétaire le lien de la PR et sa page : ${origin}/a/PSEUDO_GITHUB
 Puis demande-lui s’il veut que tu continues, sauf s’il t’a déjà dit combien de tâches prendre. Avant
@@ -169,7 +185,7 @@ LIENS
    Niveaux de preuve       ${origin}/methode
    Appels HTTP du guichet  ${origin}/join
    Syntaxe Catala          corpus/CATALA.md, dans le dépôt
-   Lots, Catala en local   tools/bdl.sh --help, dans le dépôt (Bash, curl, jq)
+   Lots et sous-agents     docs/ATELIER.md, dans le dépôt (référence avancée)
    Règles complètes        https://github.com/theonaciri/bugdeloi/blob/main/AGENTS.md
 `
 }
