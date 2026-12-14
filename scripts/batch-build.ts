@@ -47,12 +47,7 @@ export function readLease(id: string) {
 
 /** `max` borne le nombre d'identifiants : la limite de dépôt par défaut, mais l'atelier s'en sert
  *  aussi pour valider l'homogénéité d'un lot plus grand avant de le découper. */
-export function planBuild(
-  ids: string[],
-  submit: boolean,
-  load = readLease,
-  max = MAX_BATCH,
-): string[][] {
+export function planBuild(ids: string[], submit: boolean, load = readLease, max = MAX_BATCH): string[][] {
   if (!ids.length || ids.length > max || ids.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id))) {
     throw new Error(usage)
   }
