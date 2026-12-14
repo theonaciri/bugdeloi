@@ -1538,7 +1538,7 @@ submit_batch() {
   declare -A published_lease=() published_origin=()
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
-  (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
+  (( ${#ids[@]} <= 30 )) || die "Un lot compte au plus 30 tâches, pour tenir une PR relisible."
   if ! git diff --cached --quiet; then
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre le lot."
   fi
@@ -1742,7 +1742,7 @@ main() {
     submit-batch)
       at_repo_root
       local id
-      (( $# >= 2 && $# <= 100 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 100 tâches)."
+      (( $# >= 2 && $# <= 30 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 30 tâches)."
       for id in "$@"; do valid_task_id "$id" || die "Identifiant de tâche invalide : $id."; done
       beat_or_stop "$@"
       start_keepalive "$@"
