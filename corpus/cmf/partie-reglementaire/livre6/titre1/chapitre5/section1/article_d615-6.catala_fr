@@ -4,8 +4,9 @@ Le commissaire du Gouvernement peut s'opposer à toute délibération ou décisi
 
 Interface `OppositionCommissaireGouvernementD615_6@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant décrit la délibération (date, notification, engagement de l'organisme dans ses prérogatives ou sa mission d'intérêt public, apprécié), la demande d'opposition du commissaire du Gouvernement et sa motivation, la seconde délibération, le désaccord qui subsiste et le refus opposé, la date d'observation et le calendrier des jours non ouvrables. La sortie donne la date limite pour s'opposer (jour de l'échéance inclus), l'état du délai, la régularité de la demande et l'issue de la procédure ; une donnée inconnue donne un état à qualifier. Le texte ne dit ni d'où part le délai de quinze jours, ni si le jour de départ compte, ni si une échéance non ouvrable est reportée (candidats AMBIGUITE de la fiche) : trois entrées `appréciation_…` portent ces lectures. Le compte rendu au ministre n'est pas traduit.
+
 ```catala
-# Article D615-6 : déclaration d'interface recopiée à l'identique de la fiche N1
 déclaration énumération OppositionCommissaireGouvernementD615_6NotificationDeLaDélibération:
   -- DélibérationNotifiée contenu date
   -- DélibérationNonNotifiée
@@ -70,101 +71,769 @@ déclaration champ d'application OppositionCommissaireGouvernementD615_6:
   résultat état_du_délai contenu OppositionCommissaireGouvernementD615_6ÉtatDuDélai
   résultat régularité_de_la_demande contenu OppositionCommissaireGouvernementD615_6RégularitéDeLaDemande
   résultat issue contenu OppositionCommissaireGouvernementD615_6Issue
+  interne dans_le_champ contenu booléen
+  interne point_de_départ_du_délai contenu optionnel de date
+  interne échéance_brute contenu optionnel de date
+  interne échéance_retenue contenu optionnel de date
+  interne opposition_formée contenu booléen
 
-# Article D615-6 : version applicable à compter du 2005-08-25
-assertion date_d_application >= |2005-08-25|
+# Article D615-6, deuxième phrase, candidat AMBIGUITE de la fiche : premier jour suivant une échéance
+# qui ne figure pas parmi les jours non ouvrables reçus ; les jours sont parcourus dans l'ordre et chaque
+# jour non ouvrable égal au candidat le repousse d'un jour.
+déclaration premier_jour_ouvrable_après_d615_6 contenu date
+  dépend de
+    échéance contenu date,
+    jours_non_ouvrables_reçus contenu liste de date
+  égal à
+    combine tout jour_non_ouvrable parmi (trie jours_non_ouvrables_reçus par ordre croissant)
+    # Article D615-6 (fiche, candidat AMBIGUITE) : report au jour suivant.
+    dans candidat initialement échéance + 1 jour
+    avec
+      # Article D615-6 (fiche, candidat AMBIGUITE) : report au jour suivant.
+      si jour_non_ouvrable = candidat alors candidat + 1 jour sinon candidat
 
-# Article D615-6 : « Il dispose à cet effet d'un délai de quinze jours. »
-# LEGIARTI000006642150 : version applicable du 2005-08-25
-règle DÉLAI_D_OPPOSITION_JOURS contenu entier égal à 15
-
-# Article D615-6 : hors du champ de l'article si la délibération n'engage pas l'organisme
-# dans les prérogatives de puissance publique ou la mission d'intérêt public
 champ d'application OppositionCommissaireGouvernementD615_6:
+  # LEGIARTI000006642150, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
 
-  définition date_limite_pour_s_opposer égal à
-    si non appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public
-    alors Absent
-    sinon selon notification_de_la_délibération sous forme
-      -- DélibérationNotifiée d' date_notif :
-           si appréciation_le_délai_part_de_la_notification_de_la_délibération
-           alors Présent (date_notif + DÉLAI_D_OPPOSITION_JOURS jours)
-           sinon selon date_de_la_délibération sous forme date_délib : Présent (date_délib + DÉLAI_D_OPPOSITION_JOURS jours)
-      -- DélibérationNonNotifiée :
-           si appréciation_le_délai_part_de_la_notification_de_la_délibération
-           alors Absent
-           sinon Présent (date_de_la_délibération + DÉLAI_D_OPPOSITION_JOURS jours)
-      -- DateDeNotificationInconnue :
-           si appréciation_le_délai_part_de_la_notification_de_la_délibération
-           alors Absent
-           sinon Présent (date_de_la_délibération + DÉLAI_D_OPPOSITION_JOURS jours)
+  # Article D615-6, première phrase : délibération ou décision « engageant l'organisme dans la mise en
+  # oeuvre des prérogatives de puissance publique ou de la mission d'intérêt public » (appréciation).
+  définition dans_le_champ égal à
+    appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public
 
-  définition état_du_délai égal à
-    si non appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public
-    alors HorsChamp
-    sinon selon demande_d_opposition sous forme
-      -- AucuneOppositionDemandée :
-           si date_limite_pour_s_opposer est Absent
-           alors ÉtatDuDélaiÀQualifier
-           sinon si date_d_observation <= date_limite_pour_s_opposer.Présent
-           alors AucuneOppositionDélaiEnCours
-           sinon AucuneOppositionDélaiExpiré
-      -- DateDeLaDemandeInconnue :
-           OppositionForméeÀUneDateInconnue
-      -- OppositionDemandée d' date_opp :
-           si date_limite_pour_s_opposer est Absent
-           alors ÉtatDuDélaiÀQualifier
-           sinon si date_opp <= date_limite_pour_s_opposer.Présent
-           alors OppositionForméeDansLeDélai
-           sinon OppositionForméeHorsDélai
+  # Article D615-6, première phrase : le commissaire « peut s'opposer » ; une demande existe, datée ou non.
+  définition opposition_formée égal à demande_d_opposition != AucuneOppositionDemandée
 
-  définition régularité_de_la_demande égal à
-    selon demande_d_opposition sous forme
-      -- AucuneOppositionDemandée : SansDemande
-      -- DateDeLaDemandeInconnue :
-           selon motivation_de_la_demande sous forme
-             -- MotivationÉtablie : DemandeMotivée
-             -- MotivationAbsente : DemandeNonMotivée
-             -- MotivationNonÉtablie : MotivationDeLaDemandeÀQualifier
-      -- OppositionDemandée d' date_opp :
-           selon motivation_de_la_demande sous forme
-             -- MotivationÉtablie : DemandeMotivée
-             -- MotivationAbsente : DemandeNonMotivée
-             -- MotivationNonÉtablie : MotivationDeLaDemandeÀQualifier
+  # Article D615-6, deuxième phrase, candidat AMBIGUITE de la fiche : le délai part de la délibération,
+  # ou de sa notification selon la lecture retenue ; une notification absente ou non datée ne fixe aucun
+  # point de départ.
+  définition point_de_départ_du_délai
+  sous condition non appréciation_le_délai_part_de_la_notification_de_la_délibération
+  conséquence égal à Présent contenu date_de_la_délibération
+  définition point_de_départ_du_délai
+  sous condition appréciation_le_délai_part_de_la_notification_de_la_délibération
+  conséquence égal à
+    selon notification_de_la_délibération sous forme
+    -- DélibérationNotifiée contenu date_de_notification : Présent contenu date_de_notification
+    -- DélibérationNonNotifiée : Absent
+    -- DateDeNotificationInconnue : Absent
 
-  # Article D615-6 : « Si, après une seconde délibération, le désaccord subsiste, le commissaire
-  # du Gouvernement peut opposer un refus motivé à cette décision. »
-  définition issue égal à
-    selon demande_d_opposition sous forme
-      -- AucuneOppositionDemandée : SansObjet
-      -- DateDeLaDemandeInconnue : issue_après_demande
-      -- OppositionDemandée d' date_opp : issue_après_demande
+  # Article D615-6, deuxième phrase : « un délai de quinze jours ». Candidat AMBIGUITE de la fiche :
+  # jour de départ non compté, l'échéance tombe quinze jours après.
+  définition échéance_brute
+  sous condition non appréciation_le_jour_de_la_délibération_est_compté
+  conséquence égal à
+    selon point_de_départ_du_délai sous forme
+    # Article D615-6, deuxième phrase : quinze jours.
+    -- Présent contenu départ : Présent contenu (départ + 15 jour)
+    -- Absent : Absent
+  # Article D615-6, deuxième phrase, candidat AMBIGUITE de la fiche : jour de départ compté comme
+  # premier des quinze jours, l'échéance tombe quatorze jours après.
+  définition échéance_brute
+  sous condition appréciation_le_jour_de_la_délibération_est_compté
+  conséquence égal à
+    selon point_de_départ_du_délai sous forme
+    # Article D615-6, deuxième phrase : quinze jours, dont le jour de départ.
+    -- Présent contenu départ : Présent contenu (départ + 14 jour)
+    -- Absent : Absent
 
-  # Article D615-6 : ordre non établi si la date de la seconde délibération manque
-  # → l'issue est à qualifier
-  définition issue_après_demande égal à
+  # Article D615-6, deuxième phrase : le jour de l'échéance est le dernier jour utile.
+  étiquette échéance_sans_report
+  définition échéance_retenue égal à échéance_brute
+  # Article D615-6, deuxième phrase, candidat AMBIGUITE de la fiche : avec la lecture qui reporte une
+  # échéance non ouvrable, l'échéance passe au premier jour ouvrable suivant.
+  exception échéance_sans_report
+  définition échéance_retenue
+  sous condition appréciation_prolongation_si_échéance_non_ouvrable
+  conséquence égal à
+    selon échéance_brute sous forme
+    -- Présent contenu échéance :
+      si jours_non_ouvrables contient échéance
+      alors Présent contenu (premier_jour_ouvrable_après_d615_6 de échéance, jours_non_ouvrables)
+      sinon échéance_brute
+    -- Absent : Absent
+
+  # Article D615-6, première phrase : hors des délibérations visées, l'article ne s'applique pas.
+  définition date_limite_pour_s_opposer sous condition non dans_le_champ
+  conséquence égal à Absent
+  définition état_du_délai sous condition non dans_le_champ
+  conséquence égal à HorsChamp
+
+  # Article D615-6, deuxième phrase : date limite pour s'opposer.
+  définition date_limite_pour_s_opposer sous condition dans_le_champ
+  conséquence égal à échéance_retenue
+
+  # Article D615-6, deuxième phrase : « Il dispose à cet effet d'un délai de quinze jours. » Sans
+  # échéance établie, l'état reste à qualifier ; sinon l'opposition datée se compare à la date limite,
+  # et l'absence d'opposition à la date d'observation.
+  définition état_du_délai sous condition dans_le_champ
+  conséquence égal à
+    selon échéance_retenue sous forme
+    -- Présent contenu date_limite :
+      (selon demande_d_opposition sous forme
+       -- OppositionDemandée contenu date_de_la_demande :
+         si date_de_la_demande <= date_limite alors OppositionForméeDansLeDélai
+         sinon OppositionForméeHorsDélai
+       -- AucuneOppositionDemandée :
+         si date_d_observation <= date_limite alors AucuneOppositionDélaiEnCours
+         sinon AucuneOppositionDélaiExpiré
+       -- DateDeLaDemandeInconnue : OppositionForméeÀUneDateInconnue)
+    -- Absent : ÉtatDuDélaiÀQualifier
+
+  # Article D615-6, troisième phrase : « Sa demande doit être motivée. »
+  définition régularité_de_la_demande sous condition non opposition_formée
+  conséquence égal à SansDemande
+  définition régularité_de_la_demande
+  sous condition opposition_formée et motivation_de_la_demande = MotivationÉtablie
+  conséquence égal à DemandeMotivée
+  définition régularité_de_la_demande
+  sous condition opposition_formée et motivation_de_la_demande = MotivationAbsente
+  conséquence égal à DemandeNonMotivée
+  # Article D615-6, troisième phrase : présence de la motivation inconnue.
+  définition régularité_de_la_demande
+  sous condition opposition_formée et motivation_de_la_demande = MotivationNonÉtablie
+  conséquence égal à MotivationDeLaDemandeÀQualifier
+
+  # Article D615-6, première phrase : sans opposition, ou hors des délibérations visées, la procédure
+  # n'a pas d'objet.
+  définition issue sous condition non (dans_le_champ et opposition_formée)
+  conséquence égal à SansObjet
+
+  # Article D615-6, première et cinquième phrases : après l'opposition, seconde délibération, puis,
+  # « si […] le désaccord subsiste », faculté d'un refus motivé. Un refus à qualifier, ou dont la date
+  # précède la seconde délibération ou ne peut lui être comparée, laisse l'issue à qualifier.
+  # TODO juridique : la fiche ne dit pas si une opposition formée hors délai ouvre encore la seconde
+  # délibération ; l'issue est calculée sans tenir compte du délai.
+  # TODO juridique : un refus opposé après la seconde délibération alors que le désaccord ne subsiste
+  # pas n'est réglé ni par le texte ni par la fiche ; l'issue reste à qualifier.
+  définition issue sous condition dans_le_champ et opposition_formée
+  conséquence égal à
     selon date_de_la_seconde_délibération sous forme
-      -- Absent : IssueÀQualifier
-      -- Présent d' date_sec :
-           si non appréciation_le_désaccord_subsiste_après_la_seconde_délibération
-           alors AccordAprèsSecondeDélibération
-           sinon selon refus_opposé sous forme
-             -- AucunRefus : DésaccordPersistantSansRefus
-             -- RefusÀQualifier : IssueÀQualifier
-             -- RefusMotivé d' date_ref :
-                  si date_ref < date_sec then IssueÀQualifier
-                  sinon RefusMotivéOpposé
-             -- RefusNonMotivé d' date_ref :
-                  si date_ref < date_sec then IssueÀQualifier
-                  sinon RefusNonMotivéOpposé
+    -- Absent :
+      (selon refus_opposé sous forme
+       -- AucunRefus : SecondeDélibérationÀVenir
+       -- n'importe quel : IssueÀQualifier)
+    -- Présent contenu seconde_délibération :
+      (selon refus_opposé sous forme
+       -- AucunRefus :
+         si appréciation_le_désaccord_subsiste_après_la_seconde_délibération
+         alors DésaccordPersistantSansRefus
+         sinon AccordAprèsSecondeDélibération
+       -- RefusMotivé contenu date_du_refus :
+         si date_du_refus >= seconde_délibération
+            et appréciation_le_désaccord_subsiste_après_la_seconde_délibération
+         alors RefusMotivéOpposé
+         sinon IssueÀQualifier
+       -- RefusNonMotivé contenu date_du_refus :
+         si date_du_refus >= seconde_délibération
+            et appréciation_le_désaccord_subsiste_après_la_seconde_délibération
+         alors RefusNonMotivéOpposé
+         sinon IssueÀQualifier
+       -- RefusÀQualifier : IssueÀQualifier)
 ```
-
-Attention : ce bloc est une traduction de travail, non compilée. Je n'ai lancé aucun outil. Plusieurs points restent à vérifier avec Catala 1.3.2 avant tout usage : l'arithmétique de dates (`date + n jours`), la syntaxe exacte des constantes (`règle ... contenu entier égal à`), la syntaxe de `selon ... sous forme` en français, et la portée de `assertion` au niveau du champ d'application.
-
-Test à ajouter pour vérifier la constante :
 
 ```catala
 #[test]
-champ d'application TestDélaiQuinzeJours:
-  assertion DÉLAI_D_OPPOSITION_JOURS = 15
+déclaration champ d'application TestOppositionCommissaireGouvernementD615_6:
+  opposition_dans_le_délai champ d'application OppositionCommissaireGouvernementD615_6
+  hors_champ champ d'application OppositionCommissaireGouvernementD615_6
+  opposition_le_dernier_jour champ d'application OppositionCommissaireGouvernementD615_6
+  opposition_le_lendemain champ d'application OppositionCommissaireGouvernementD615_6
+  sans_opposition_délai_en_cours champ d'application OppositionCommissaireGouvernementD615_6
+  sans_opposition_délai_expiré champ d'application OppositionCommissaireGouvernementD615_6
+  demande_de_date_inconnue champ d'application OppositionCommissaireGouvernementD615_6
+  départ_à_la_délibération champ d'application OppositionCommissaireGouvernementD615_6
+  départ_à_la_notification champ d'application OppositionCommissaireGouvernementD615_6
+  notification_de_date_inconnue champ d'application OppositionCommissaireGouvernementD615_6
+  délibération_non_notifiée champ d'application OppositionCommissaireGouvernementD615_6
+  jour_de_départ_compté champ d'application OppositionCommissaireGouvernementD615_6
+  échéance_non_ouvrable_sans_report champ d'application OppositionCommissaireGouvernementD615_6
+  échéance_non_ouvrable_avec_report champ d'application OppositionCommissaireGouvernementD615_6
+  demande_non_motivée champ d'application OppositionCommissaireGouvernementD615_6
+  motivation_inconnue champ d'application OppositionCommissaireGouvernementD615_6
+  accord_après_seconde_délibération champ d'application OppositionCommissaireGouvernementD615_6
+  désaccord_sans_refus champ d'application OppositionCommissaireGouvernementD615_6
+  refus_motivé champ d'application OppositionCommissaireGouvernementD615_6
+  refus_le_jour_de_la_seconde_délibération champ d'application OppositionCommissaireGouvernementD615_6
+  refus_non_motivé champ d'application OppositionCommissaireGouvernementD615_6
+  refus_avant_seconde_délibération champ d'application OppositionCommissaireGouvernementD615_6
+  refus_sans_date_de_seconde_délibération champ d'application OppositionCommissaireGouvernementD615_6
+  refus_à_qualifier champ d'application OppositionCommissaireGouvernementD615_6
+  refus_sans_désaccord champ d'application OppositionCommissaireGouvernementD615_6
+
+champ d'application TestOppositionCommissaireGouvernementD615_6:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération 2026-01-01, opposition motivée le 2026-01-10, délai depuis la délibération, jour non compté ; limite 2026-01-16.
+  définition opposition_dans_le_délai.date_d_application égal à |2005-08-25|
+  définition opposition_dans_le_délai.date_de_la_délibération égal à |2026-01-01|
+  définition opposition_dans_le_délai.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition opposition_dans_le_délai.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition opposition_dans_le_délai.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition opposition_dans_le_délai.motivation_de_la_demande égal à MotivationÉtablie
+  définition opposition_dans_le_délai.date_de_la_seconde_délibération égal à Absent
+  définition opposition_dans_le_délai.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition opposition_dans_le_délai.refus_opposé égal à AucunRefus
+  définition opposition_dans_le_délai.date_d_observation égal à |2026-01-31|
+  définition opposition_dans_le_délai.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition opposition_dans_le_délai.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition opposition_dans_le_délai.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition opposition_dans_le_délai.jours_non_ouvrables égal à []
+  assertion opposition_dans_le_délai.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion opposition_dans_le_délai.état_du_délai = OppositionForméeDansLeDélai
+  assertion opposition_dans_le_délai.régularité_de_la_demande = DemandeMotivée
+  assertion opposition_dans_le_délai.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : délibération qui n'engage pas l'organisme dans ses prérogatives ou sa mission.
+  définition hors_champ.date_d_application égal à |2005-08-25|
+  définition hors_champ.date_de_la_délibération égal à |2026-01-01|
+  définition hors_champ.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition hors_champ.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    faux
+  définition hors_champ.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition hors_champ.motivation_de_la_demande égal à MotivationÉtablie
+  définition hors_champ.date_de_la_seconde_délibération égal à Absent
+  définition hors_champ.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition hors_champ.refus_opposé égal à AucunRefus
+  définition hors_champ.date_d_observation égal à |2026-01-31|
+  définition hors_champ.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition hors_champ.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition hors_champ.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition hors_champ.jours_non_ouvrables égal à []
+  assertion hors_champ.date_limite_pour_s_opposer = Absent
+  assertion hors_champ.état_du_délai = HorsChamp
+  assertion hors_champ.régularité_de_la_demande = DemandeMotivée
+  assertion hors_champ.issue = SansObjet
+
+  # Cas d'essai synthétique : opposition le 2026-01-16, jour de l'échéance.
+  définition opposition_le_dernier_jour.date_d_application égal à |2005-08-25|
+  définition opposition_le_dernier_jour.date_de_la_délibération égal à |2026-01-01|
+  définition opposition_le_dernier_jour.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition opposition_le_dernier_jour.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition opposition_le_dernier_jour.demande_d_opposition égal à OppositionDemandée contenu |2026-01-16|
+  définition opposition_le_dernier_jour.motivation_de_la_demande égal à MotivationÉtablie
+  définition opposition_le_dernier_jour.date_de_la_seconde_délibération égal à Absent
+  définition opposition_le_dernier_jour.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition opposition_le_dernier_jour.refus_opposé égal à AucunRefus
+  définition opposition_le_dernier_jour.date_d_observation égal à |2026-01-31|
+  définition opposition_le_dernier_jour.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition opposition_le_dernier_jour.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition opposition_le_dernier_jour.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition opposition_le_dernier_jour.jours_non_ouvrables égal à []
+  assertion opposition_le_dernier_jour.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion opposition_le_dernier_jour.état_du_délai = OppositionForméeDansLeDélai
+  assertion opposition_le_dernier_jour.régularité_de_la_demande = DemandeMotivée
+  assertion opposition_le_dernier_jour.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : opposition le 2026-01-17.
+  définition opposition_le_lendemain.date_d_application égal à |2005-08-25|
+  définition opposition_le_lendemain.date_de_la_délibération égal à |2026-01-01|
+  définition opposition_le_lendemain.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition opposition_le_lendemain.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition opposition_le_lendemain.demande_d_opposition égal à OppositionDemandée contenu |2026-01-17|
+  définition opposition_le_lendemain.motivation_de_la_demande égal à MotivationÉtablie
+  définition opposition_le_lendemain.date_de_la_seconde_délibération égal à Absent
+  définition opposition_le_lendemain.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition opposition_le_lendemain.refus_opposé égal à AucunRefus
+  définition opposition_le_lendemain.date_d_observation égal à |2026-01-31|
+  définition opposition_le_lendemain.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition opposition_le_lendemain.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition opposition_le_lendemain.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition opposition_le_lendemain.jours_non_ouvrables égal à []
+  assertion opposition_le_lendemain.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion opposition_le_lendemain.état_du_délai = OppositionForméeHorsDélai
+  assertion opposition_le_lendemain.régularité_de_la_demande = DemandeMotivée
+  assertion opposition_le_lendemain.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : aucune opposition, observation le 2026-01-16.
+  définition sans_opposition_délai_en_cours.date_d_application égal à |2005-08-25|
+  définition sans_opposition_délai_en_cours.date_de_la_délibération égal à |2026-01-01|
+  définition sans_opposition_délai_en_cours.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition sans_opposition_délai_en_cours.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition sans_opposition_délai_en_cours.demande_d_opposition égal à AucuneOppositionDemandée
+  définition sans_opposition_délai_en_cours.motivation_de_la_demande égal à MotivationÉtablie
+  définition sans_opposition_délai_en_cours.date_de_la_seconde_délibération égal à Absent
+  définition sans_opposition_délai_en_cours.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition sans_opposition_délai_en_cours.refus_opposé égal à AucunRefus
+  définition sans_opposition_délai_en_cours.date_d_observation égal à |2026-01-16|
+  définition sans_opposition_délai_en_cours.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition sans_opposition_délai_en_cours.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition sans_opposition_délai_en_cours.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition sans_opposition_délai_en_cours.jours_non_ouvrables égal à []
+  assertion sans_opposition_délai_en_cours.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion sans_opposition_délai_en_cours.état_du_délai = AucuneOppositionDélaiEnCours
+  assertion sans_opposition_délai_en_cours.régularité_de_la_demande = SansDemande
+  assertion sans_opposition_délai_en_cours.issue = SansObjet
+
+  # Cas d'essai synthétique : aucune opposition, observation le 2026-01-17.
+  définition sans_opposition_délai_expiré.date_d_application égal à |2005-08-25|
+  définition sans_opposition_délai_expiré.date_de_la_délibération égal à |2026-01-01|
+  définition sans_opposition_délai_expiré.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition sans_opposition_délai_expiré.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition sans_opposition_délai_expiré.demande_d_opposition égal à AucuneOppositionDemandée
+  définition sans_opposition_délai_expiré.motivation_de_la_demande égal à MotivationÉtablie
+  définition sans_opposition_délai_expiré.date_de_la_seconde_délibération égal à Absent
+  définition sans_opposition_délai_expiré.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition sans_opposition_délai_expiré.refus_opposé égal à AucunRefus
+  définition sans_opposition_délai_expiré.date_d_observation égal à |2026-01-17|
+  définition sans_opposition_délai_expiré.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition sans_opposition_délai_expiré.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition sans_opposition_délai_expiré.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition sans_opposition_délai_expiré.jours_non_ouvrables égal à []
+  assertion sans_opposition_délai_expiré.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion sans_opposition_délai_expiré.état_du_délai = AucuneOppositionDélaiExpiré
+  assertion sans_opposition_délai_expiré.régularité_de_la_demande = SansDemande
+  assertion sans_opposition_délai_expiré.issue = SansObjet
+
+  # Cas d'essai synthétique : tiré de la fiche : demande dont la date est inconnue.
+  définition demande_de_date_inconnue.date_d_application égal à |2005-08-25|
+  définition demande_de_date_inconnue.date_de_la_délibération égal à |2026-01-01|
+  définition demande_de_date_inconnue.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition demande_de_date_inconnue.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition demande_de_date_inconnue.demande_d_opposition égal à DateDeLaDemandeInconnue
+  définition demande_de_date_inconnue.motivation_de_la_demande égal à MotivationÉtablie
+  définition demande_de_date_inconnue.date_de_la_seconde_délibération égal à Absent
+  définition demande_de_date_inconnue.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition demande_de_date_inconnue.refus_opposé égal à AucunRefus
+  définition demande_de_date_inconnue.date_d_observation égal à |2026-01-31|
+  définition demande_de_date_inconnue.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition demande_de_date_inconnue.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition demande_de_date_inconnue.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition demande_de_date_inconnue.jours_non_ouvrables égal à []
+  assertion demande_de_date_inconnue.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion demande_de_date_inconnue.état_du_délai = OppositionForméeÀUneDateInconnue
+  assertion demande_de_date_inconnue.régularité_de_la_demande = DemandeMotivée
+  assertion demande_de_date_inconnue.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : tiré de la fiche : notification 2026-01-10, opposition 2026-01-20, délai depuis la délibération ; limite 2026-01-16.
+  définition départ_à_la_délibération.date_d_application égal à |2005-08-25|
+  définition départ_à_la_délibération.date_de_la_délibération égal à |2026-01-01|
+  définition départ_à_la_délibération.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition départ_à_la_délibération.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition départ_à_la_délibération.demande_d_opposition égal à OppositionDemandée contenu |2026-01-20|
+  définition départ_à_la_délibération.motivation_de_la_demande égal à MotivationÉtablie
+  définition départ_à_la_délibération.date_de_la_seconde_délibération égal à Absent
+  définition départ_à_la_délibération.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition départ_à_la_délibération.refus_opposé égal à AucunRefus
+  définition départ_à_la_délibération.date_d_observation égal à |2026-01-31|
+  définition départ_à_la_délibération.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition départ_à_la_délibération.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition départ_à_la_délibération.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition départ_à_la_délibération.jours_non_ouvrables égal à []
+  assertion départ_à_la_délibération.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion départ_à_la_délibération.état_du_délai = OppositionForméeHorsDélai
+  assertion départ_à_la_délibération.régularité_de_la_demande = DemandeMotivée
+  assertion départ_à_la_délibération.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : tiré de la fiche : même cas, délai depuis la notification ; limite 2026-01-25.
+  définition départ_à_la_notification.date_d_application égal à |2005-08-25|
+  définition départ_à_la_notification.date_de_la_délibération égal à |2026-01-01|
+  définition départ_à_la_notification.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition départ_à_la_notification.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition départ_à_la_notification.demande_d_opposition égal à OppositionDemandée contenu |2026-01-20|
+  définition départ_à_la_notification.motivation_de_la_demande égal à MotivationÉtablie
+  définition départ_à_la_notification.date_de_la_seconde_délibération égal à Absent
+  définition départ_à_la_notification.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition départ_à_la_notification.refus_opposé égal à AucunRefus
+  définition départ_à_la_notification.date_d_observation égal à |2026-01-31|
+  définition départ_à_la_notification.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    vrai
+  définition départ_à_la_notification.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition départ_à_la_notification.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition départ_à_la_notification.jours_non_ouvrables égal à []
+  assertion départ_à_la_notification.date_limite_pour_s_opposer = Présent contenu |2026-01-25|
+  assertion départ_à_la_notification.état_du_délai = OppositionForméeDansLeDélai
+  assertion départ_à_la_notification.régularité_de_la_demande = DemandeMotivée
+  assertion départ_à_la_notification.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : tiré de la fiche : délai depuis la notification, date de notification inconnue.
+  définition notification_de_date_inconnue.date_d_application égal à |2005-08-25|
+  définition notification_de_date_inconnue.date_de_la_délibération égal à |2026-01-01|
+  définition notification_de_date_inconnue.notification_de_la_délibération égal à DateDeNotificationInconnue
+  définition notification_de_date_inconnue.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition notification_de_date_inconnue.demande_d_opposition égal à OppositionDemandée contenu |2026-01-20|
+  définition notification_de_date_inconnue.motivation_de_la_demande égal à MotivationÉtablie
+  définition notification_de_date_inconnue.date_de_la_seconde_délibération égal à Absent
+  définition notification_de_date_inconnue.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition notification_de_date_inconnue.refus_opposé égal à AucunRefus
+  définition notification_de_date_inconnue.date_d_observation égal à |2026-01-31|
+  définition notification_de_date_inconnue.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    vrai
+  définition notification_de_date_inconnue.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition notification_de_date_inconnue.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition notification_de_date_inconnue.jours_non_ouvrables égal à []
+  assertion notification_de_date_inconnue.date_limite_pour_s_opposer = Absent
+  assertion notification_de_date_inconnue.état_du_délai = ÉtatDuDélaiÀQualifier
+  assertion notification_de_date_inconnue.régularité_de_la_demande = DemandeMotivée
+  assertion notification_de_date_inconnue.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : délai depuis la notification, délibération non notifiée.
+  définition délibération_non_notifiée.date_d_application égal à |2005-08-25|
+  définition délibération_non_notifiée.date_de_la_délibération égal à |2026-01-01|
+  définition délibération_non_notifiée.notification_de_la_délibération égal à DélibérationNonNotifiée
+  définition délibération_non_notifiée.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition délibération_non_notifiée.demande_d_opposition égal à OppositionDemandée contenu |2026-01-20|
+  définition délibération_non_notifiée.motivation_de_la_demande égal à MotivationÉtablie
+  définition délibération_non_notifiée.date_de_la_seconde_délibération égal à Absent
+  définition délibération_non_notifiée.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition délibération_non_notifiée.refus_opposé égal à AucunRefus
+  définition délibération_non_notifiée.date_d_observation égal à |2026-01-31|
+  définition délibération_non_notifiée.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    vrai
+  définition délibération_non_notifiée.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition délibération_non_notifiée.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition délibération_non_notifiée.jours_non_ouvrables égal à []
+  assertion délibération_non_notifiée.date_limite_pour_s_opposer = Absent
+  assertion délibération_non_notifiée.état_du_délai = ÉtatDuDélaiÀQualifier
+  assertion délibération_non_notifiée.régularité_de_la_demande = DemandeMotivée
+  assertion délibération_non_notifiée.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : tiré de la fiche : délibération 2026-01-01, jour compté ; limite 2026-01-15, opposition 2026-01-16 hors délai.
+  définition jour_de_départ_compté.date_d_application égal à |2005-08-25|
+  définition jour_de_départ_compté.date_de_la_délibération égal à |2026-01-01|
+  définition jour_de_départ_compté.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition jour_de_départ_compté.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition jour_de_départ_compté.demande_d_opposition égal à OppositionDemandée contenu |2026-01-16|
+  définition jour_de_départ_compté.motivation_de_la_demande égal à MotivationÉtablie
+  définition jour_de_départ_compté.date_de_la_seconde_délibération égal à Absent
+  définition jour_de_départ_compté.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition jour_de_départ_compté.refus_opposé égal à AucunRefus
+  définition jour_de_départ_compté.date_d_observation égal à |2026-01-31|
+  définition jour_de_départ_compté.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition jour_de_départ_compté.appréciation_le_jour_de_la_délibération_est_compté égal à vrai
+  définition jour_de_départ_compté.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition jour_de_départ_compté.jours_non_ouvrables égal à []
+  assertion jour_de_départ_compté.date_limite_pour_s_opposer = Présent contenu |2026-01-15|
+  assertion jour_de_départ_compté.état_du_délai = OppositionForméeHorsDélai
+  assertion jour_de_départ_compté.régularité_de_la_demande = DemandeMotivée
+  assertion jour_de_départ_compté.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : tiré de la fiche : délibération 2026-01-02, limite samedi 2026-01-17, opposition dimanche 2026-01-18, sans report.
+  définition échéance_non_ouvrable_sans_report.date_d_application égal à |2005-08-25|
+  définition échéance_non_ouvrable_sans_report.date_de_la_délibération égal à |2026-01-02|
+  définition échéance_non_ouvrable_sans_report.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-02|
+  définition échéance_non_ouvrable_sans_report.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition échéance_non_ouvrable_sans_report.demande_d_opposition égal à OppositionDemandée contenu |2026-01-18|
+  définition échéance_non_ouvrable_sans_report.motivation_de_la_demande égal à MotivationÉtablie
+  définition échéance_non_ouvrable_sans_report.date_de_la_seconde_délibération égal à Absent
+  définition échéance_non_ouvrable_sans_report.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition échéance_non_ouvrable_sans_report.refus_opposé égal à AucunRefus
+  définition échéance_non_ouvrable_sans_report.date_d_observation égal à |2026-01-31|
+  définition échéance_non_ouvrable_sans_report.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition échéance_non_ouvrable_sans_report.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition échéance_non_ouvrable_sans_report.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition échéance_non_ouvrable_sans_report.jours_non_ouvrables égal à [|2026-01-18|; |2026-01-17|]
+  assertion échéance_non_ouvrable_sans_report.date_limite_pour_s_opposer = Présent contenu |2026-01-17|
+  assertion échéance_non_ouvrable_sans_report.état_du_délai = OppositionForméeHorsDélai
+  assertion échéance_non_ouvrable_sans_report.régularité_de_la_demande = DemandeMotivée
+  assertion échéance_non_ouvrable_sans_report.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : tiré de la fiche : même cas, avec report au lundi 2026-01-19.
+  définition échéance_non_ouvrable_avec_report.date_d_application égal à |2005-08-25|
+  définition échéance_non_ouvrable_avec_report.date_de_la_délibération égal à |2026-01-02|
+  définition échéance_non_ouvrable_avec_report.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-02|
+  définition échéance_non_ouvrable_avec_report.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition échéance_non_ouvrable_avec_report.demande_d_opposition égal à OppositionDemandée contenu |2026-01-18|
+  définition échéance_non_ouvrable_avec_report.motivation_de_la_demande égal à MotivationÉtablie
+  définition échéance_non_ouvrable_avec_report.date_de_la_seconde_délibération égal à Absent
+  définition échéance_non_ouvrable_avec_report.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition échéance_non_ouvrable_avec_report.refus_opposé égal à AucunRefus
+  définition échéance_non_ouvrable_avec_report.date_d_observation égal à |2026-01-31|
+  définition échéance_non_ouvrable_avec_report.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition échéance_non_ouvrable_avec_report.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition échéance_non_ouvrable_avec_report.appréciation_prolongation_si_échéance_non_ouvrable égal à vrai
+  définition échéance_non_ouvrable_avec_report.jours_non_ouvrables égal à [|2026-01-18|; |2026-01-17|]
+  assertion échéance_non_ouvrable_avec_report.date_limite_pour_s_opposer = Présent contenu |2026-01-19|
+  assertion échéance_non_ouvrable_avec_report.état_du_délai = OppositionForméeDansLeDélai
+  assertion échéance_non_ouvrable_avec_report.régularité_de_la_demande = DemandeMotivée
+  assertion échéance_non_ouvrable_avec_report.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : demande sans motivation.
+  définition demande_non_motivée.date_d_application égal à |2005-08-25|
+  définition demande_non_motivée.date_de_la_délibération égal à |2026-01-01|
+  définition demande_non_motivée.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition demande_non_motivée.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition demande_non_motivée.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition demande_non_motivée.motivation_de_la_demande égal à MotivationAbsente
+  définition demande_non_motivée.date_de_la_seconde_délibération égal à Absent
+  définition demande_non_motivée.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition demande_non_motivée.refus_opposé égal à AucunRefus
+  définition demande_non_motivée.date_d_observation égal à |2026-01-31|
+  définition demande_non_motivée.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition demande_non_motivée.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition demande_non_motivée.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition demande_non_motivée.jours_non_ouvrables égal à []
+  assertion demande_non_motivée.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion demande_non_motivée.état_du_délai = OppositionForméeDansLeDélai
+  assertion demande_non_motivée.régularité_de_la_demande = DemandeNonMotivée
+  assertion demande_non_motivée.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : motivation de la demande non établie.
+  définition motivation_inconnue.date_d_application égal à |2005-08-25|
+  définition motivation_inconnue.date_de_la_délibération égal à |2026-01-01|
+  définition motivation_inconnue.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition motivation_inconnue.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition motivation_inconnue.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition motivation_inconnue.motivation_de_la_demande égal à MotivationNonÉtablie
+  définition motivation_inconnue.date_de_la_seconde_délibération égal à Absent
+  définition motivation_inconnue.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition motivation_inconnue.refus_opposé égal à AucunRefus
+  définition motivation_inconnue.date_d_observation égal à |2026-01-31|
+  définition motivation_inconnue.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition motivation_inconnue.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition motivation_inconnue.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition motivation_inconnue.jours_non_ouvrables égal à []
+  assertion motivation_inconnue.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion motivation_inconnue.état_du_délai = OppositionForméeDansLeDélai
+  assertion motivation_inconnue.régularité_de_la_demande = MotivationDeLaDemandeÀQualifier
+  assertion motivation_inconnue.issue = SecondeDélibérationÀVenir
+
+  # Cas d'essai synthétique : seconde délibération 2026-02-01, désaccord levé.
+  définition accord_après_seconde_délibération.date_d_application égal à |2005-08-25|
+  définition accord_après_seconde_délibération.date_de_la_délibération égal à |2026-01-01|
+  définition accord_après_seconde_délibération.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition accord_après_seconde_délibération.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition accord_après_seconde_délibération.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition accord_après_seconde_délibération.motivation_de_la_demande égal à MotivationÉtablie
+  définition accord_après_seconde_délibération.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition accord_après_seconde_délibération.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition accord_après_seconde_délibération.refus_opposé égal à AucunRefus
+  définition accord_après_seconde_délibération.date_d_observation égal à |2026-01-31|
+  définition accord_après_seconde_délibération.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition accord_après_seconde_délibération.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition accord_après_seconde_délibération.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition accord_après_seconde_délibération.jours_non_ouvrables égal à []
+  assertion accord_après_seconde_délibération.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion accord_après_seconde_délibération.état_du_délai = OppositionForméeDansLeDélai
+  assertion accord_après_seconde_délibération.régularité_de_la_demande = DemandeMotivée
+  assertion accord_après_seconde_délibération.issue = AccordAprèsSecondeDélibération
+
+  # Cas d'essai synthétique : seconde délibération, désaccord persistant, aucun refus.
+  définition désaccord_sans_refus.date_d_application égal à |2005-08-25|
+  définition désaccord_sans_refus.date_de_la_délibération égal à |2026-01-01|
+  définition désaccord_sans_refus.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition désaccord_sans_refus.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition désaccord_sans_refus.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition désaccord_sans_refus.motivation_de_la_demande égal à MotivationÉtablie
+  définition désaccord_sans_refus.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition désaccord_sans_refus.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition désaccord_sans_refus.refus_opposé égal à AucunRefus
+  définition désaccord_sans_refus.date_d_observation égal à |2026-01-31|
+  définition désaccord_sans_refus.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition désaccord_sans_refus.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition désaccord_sans_refus.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition désaccord_sans_refus.jours_non_ouvrables égal à []
+  assertion désaccord_sans_refus.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion désaccord_sans_refus.état_du_délai = OppositionForméeDansLeDélai
+  assertion désaccord_sans_refus.régularité_de_la_demande = DemandeMotivée
+  assertion désaccord_sans_refus.issue = DésaccordPersistantSansRefus
+
+  # Cas d'essai synthétique : seconde délibération, désaccord persistant, refus motivé le 2026-02-05.
+  définition refus_motivé.date_d_application égal à |2005-08-25|
+  définition refus_motivé.date_de_la_délibération égal à |2026-01-01|
+  définition refus_motivé.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_motivé.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_motivé.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_motivé.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_motivé.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition refus_motivé.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition refus_motivé.refus_opposé égal à RefusMotivé contenu |2026-02-05|
+  définition refus_motivé.date_d_observation égal à |2026-01-31|
+  définition refus_motivé.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_motivé.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_motivé.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_motivé.jours_non_ouvrables égal à []
+  assertion refus_motivé.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_motivé.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_motivé.régularité_de_la_demande = DemandeMotivée
+  assertion refus_motivé.issue = RefusMotivéOpposé
+
+  # Cas d'essai synthétique : refus motivé le jour même de la seconde délibération.
+  définition refus_le_jour_de_la_seconde_délibération.date_d_application égal à |2005-08-25|
+  définition refus_le_jour_de_la_seconde_délibération.date_de_la_délibération égal à |2026-01-01|
+  définition refus_le_jour_de_la_seconde_délibération.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_le_jour_de_la_seconde_délibération.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_le_jour_de_la_seconde_délibération.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_le_jour_de_la_seconde_délibération.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_le_jour_de_la_seconde_délibération.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition refus_le_jour_de_la_seconde_délibération.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition refus_le_jour_de_la_seconde_délibération.refus_opposé égal à RefusMotivé contenu |2026-02-01|
+  définition refus_le_jour_de_la_seconde_délibération.date_d_observation égal à |2026-01-31|
+  définition refus_le_jour_de_la_seconde_délibération.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_le_jour_de_la_seconde_délibération.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_le_jour_de_la_seconde_délibération.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_le_jour_de_la_seconde_délibération.jours_non_ouvrables égal à []
+  assertion refus_le_jour_de_la_seconde_délibération.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_le_jour_de_la_seconde_délibération.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_le_jour_de_la_seconde_délibération.régularité_de_la_demande = DemandeMotivée
+  assertion refus_le_jour_de_la_seconde_délibération.issue = RefusMotivéOpposé
+
+  # Cas d'essai synthétique : refus non motivé le 2026-02-05.
+  définition refus_non_motivé.date_d_application égal à |2005-08-25|
+  définition refus_non_motivé.date_de_la_délibération égal à |2026-01-01|
+  définition refus_non_motivé.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_non_motivé.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_non_motivé.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_non_motivé.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_non_motivé.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition refus_non_motivé.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition refus_non_motivé.refus_opposé égal à RefusNonMotivé contenu |2026-02-05|
+  définition refus_non_motivé.date_d_observation égal à |2026-01-31|
+  définition refus_non_motivé.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_non_motivé.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_non_motivé.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_non_motivé.jours_non_ouvrables égal à []
+  assertion refus_non_motivé.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_non_motivé.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_non_motivé.régularité_de_la_demande = DemandeMotivée
+  assertion refus_non_motivé.issue = RefusNonMotivéOpposé
+
+  # Cas d'essai synthétique : refus motivé le 2026-01-25, avant la seconde délibération.
+  définition refus_avant_seconde_délibération.date_d_application égal à |2005-08-25|
+  définition refus_avant_seconde_délibération.date_de_la_délibération égal à |2026-01-01|
+  définition refus_avant_seconde_délibération.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_avant_seconde_délibération.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_avant_seconde_délibération.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_avant_seconde_délibération.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_avant_seconde_délibération.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition refus_avant_seconde_délibération.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition refus_avant_seconde_délibération.refus_opposé égal à RefusMotivé contenu |2026-01-25|
+  définition refus_avant_seconde_délibération.date_d_observation égal à |2026-01-31|
+  définition refus_avant_seconde_délibération.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_avant_seconde_délibération.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_avant_seconde_délibération.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_avant_seconde_délibération.jours_non_ouvrables égal à []
+  assertion refus_avant_seconde_délibération.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_avant_seconde_délibération.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_avant_seconde_délibération.régularité_de_la_demande = DemandeMotivée
+  assertion refus_avant_seconde_délibération.issue = IssueÀQualifier
+
+  # Cas d'essai synthétique : refus motivé, date de la seconde délibération inconnue.
+  définition refus_sans_date_de_seconde_délibération.date_d_application égal à |2005-08-25|
+  définition refus_sans_date_de_seconde_délibération.date_de_la_délibération égal à |2026-01-01|
+  définition refus_sans_date_de_seconde_délibération.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_sans_date_de_seconde_délibération.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_sans_date_de_seconde_délibération.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_sans_date_de_seconde_délibération.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_sans_date_de_seconde_délibération.date_de_la_seconde_délibération égal à Absent
+  définition refus_sans_date_de_seconde_délibération.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition refus_sans_date_de_seconde_délibération.refus_opposé égal à RefusMotivé contenu |2026-02-05|
+  définition refus_sans_date_de_seconde_délibération.date_d_observation égal à |2026-01-31|
+  définition refus_sans_date_de_seconde_délibération.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_sans_date_de_seconde_délibération.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_sans_date_de_seconde_délibération.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_sans_date_de_seconde_délibération.jours_non_ouvrables égal à []
+  assertion refus_sans_date_de_seconde_délibération.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_sans_date_de_seconde_délibération.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_sans_date_de_seconde_délibération.régularité_de_la_demande = DemandeMotivée
+  assertion refus_sans_date_de_seconde_délibération.issue = IssueÀQualifier
+
+  # Cas d'essai synthétique : refus dont la date ou la motivation n'est pas établie.
+  définition refus_à_qualifier.date_d_application égal à |2005-08-25|
+  définition refus_à_qualifier.date_de_la_délibération égal à |2026-01-01|
+  définition refus_à_qualifier.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_à_qualifier.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_à_qualifier.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_à_qualifier.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_à_qualifier.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition refus_à_qualifier.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    vrai
+  définition refus_à_qualifier.refus_opposé égal à RefusÀQualifier
+  définition refus_à_qualifier.date_d_observation égal à |2026-01-31|
+  définition refus_à_qualifier.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_à_qualifier.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_à_qualifier.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_à_qualifier.jours_non_ouvrables égal à []
+  assertion refus_à_qualifier.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_à_qualifier.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_à_qualifier.régularité_de_la_demande = DemandeMotivée
+  assertion refus_à_qualifier.issue = IssueÀQualifier
+
+  # Cas d'essai synthétique : refus motivé après la seconde délibération alors que le désaccord ne subsiste pas.
+  définition refus_sans_désaccord.date_d_application égal à |2005-08-25|
+  définition refus_sans_désaccord.date_de_la_délibération égal à |2026-01-01|
+  définition refus_sans_désaccord.notification_de_la_délibération égal à DélibérationNotifiée contenu |2026-01-10|
+  définition refus_sans_désaccord.appréciation_la_délibération_engage_l_organisme_dans_les_prérogatives_ou_la_mission_d_intérêt_public égal à
+    vrai
+  définition refus_sans_désaccord.demande_d_opposition égal à OppositionDemandée contenu |2026-01-10|
+  définition refus_sans_désaccord.motivation_de_la_demande égal à MotivationÉtablie
+  définition refus_sans_désaccord.date_de_la_seconde_délibération égal à Présent contenu |2026-02-01|
+  définition refus_sans_désaccord.appréciation_le_désaccord_subsiste_après_la_seconde_délibération égal à
+    faux
+  définition refus_sans_désaccord.refus_opposé égal à RefusMotivé contenu |2026-02-05|
+  définition refus_sans_désaccord.date_d_observation égal à |2026-01-31|
+  définition refus_sans_désaccord.appréciation_le_délai_part_de_la_notification_de_la_délibération égal à
+    faux
+  définition refus_sans_désaccord.appréciation_le_jour_de_la_délibération_est_compté égal à faux
+  définition refus_sans_désaccord.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_sans_désaccord.jours_non_ouvrables égal à []
+  assertion refus_sans_désaccord.date_limite_pour_s_opposer = Présent contenu |2026-01-16|
+  assertion refus_sans_désaccord.état_du_délai = OppositionForméeDansLeDélai
+  assertion refus_sans_désaccord.régularité_de_la_demande = DemandeMotivée
+  assertion refus_sans_désaccord.issue = IssueÀQualifier
 ```

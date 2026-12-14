@@ -4,6 +4,8 @@ Le chèque dont le montant est écrit à la fois en toutes lettres et en chiffre
 
 Interface `MontantDuChèqueL131_10@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit toutes les écritures du montant, en lettres et en chiffres. La sortie donne le montant valable et la règle appliquée. Quand une forme est répétée, que l'autre forme est écrite et que la moindre somme en chiffres est inférieure à la moindre somme en lettres, les deux phrases conduisent à deux montants différents : l'entrée `appréciation_priorité_entre_les_deux_règles` porte la lecture retenue et, sans elle, le montant reste à qualifier (candidat AMBIGUITE de la fiche).
+
 ```catala
 déclaration énumération RègleDeMontantL131_10:
   -- AucunMontantInscrit
@@ -24,83 +26,235 @@ déclaration champ d'application MontantDuChèqueL131_10:
   entrée appréciation_priorité_entre_les_deux_règles contenu optionnel de PrioritéDeRègleL131_10
   résultat montant_valable contenu optionnel de argent
   résultat règle_appliquée contenu RègleDeMontantL131_10
+  interne nombre_en_lettres contenu entier
+  interne nombre_en_chiffres contenu entier
+  interne moindre_en_lettres contenu argent
+  interne moindre_en_chiffres contenu argent
+  interne forme_répétée contenu booléen
 
 champ d'application MontantDuChèqueL131_10:
-  # LEGIARTI000006644484
+  # LEGIARTI000006644484, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006644484 (alinéa 1 : phrase « lettres »; alinéa 2 : phrase « moindre somme »)
-  définition montant_valable égal à
-    soit L égal à
-      si montants_en_lettres est vide alors Absent
-      sinon Présent (minimum de montants_en_lettres) dans
-    soit C égal à
-      si montants_en_chiffres est vide alors Absent
-      sinon Présent (minimum de montants_en_chiffres) dans
-    selon (L, C) :
-    -- (Absent, Absent) : Absent
-    -- (Présent l, Absent) : Présent l
-    -- (Absent, Présent c) : Présent c
-    -- (Présent l, Présent c) :
-      si l = c alors Présent l
-      # Article L131-10, alinéa 1 : un seul montant dans chaque écriture, les lettres prévalent.
-      sinon si longueur de montants_en_lettres = 1 et longueur de montants_en_chiffres = 1 alors Présent l
-      sinon si c > l alors Présent l
-      sinon selon appréciation_priorité_entre_les_deux_règles :
-        -- Présent PrioritéAuxLettres : Présent l
-        -- Présent PrioritéÀLaMoindreSomme : Présent c
-        -- Absent : Absent
+  définition nombre_en_lettres égal à nombre de montants_en_lettres
+  définition nombre_en_chiffres égal à nombre de montants_en_chiffres
+  # Article L131-10, seconde phrase : la moindre somme d'une même forme. La valeur de repli ne sert
+  # jamais : elle n'est lue que lorsque la liste n'est pas vide.
+  définition moindre_en_lettres égal à
+    minimum de montants_en_lettres ou si liste vide alors 0 €
+  définition moindre_en_chiffres égal à
+    # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+    minimum de montants_en_chiffres ou si liste vide alors 0 €
+  # Article L131-10, seconde phrase : « écrit plusieurs fois ».
+  définition forme_répétée égal à nombre_en_lettres > 1 ou nombre_en_chiffres > 1
 
-  # LEGIARTI000006644484 (même découpage que montant_valable)
-  définition règle_appliquée égal à
-    soit L égal à
-      si montants_en_lettres est vide alors Absent
-      sinon Présent (minimum de montants_en_lettres) dans
-    soit C égal à
-      si montants_en_chiffres est vide alors Absent
-      sinon Présent (minimum de montants_en_chiffres) dans
-    selon (L, C) :
-    -- (Absent, Absent) : AucunMontantInscrit
-    -- (Présent l, Absent) :
-      # Article L131-10, alinéa 2 : un seul montant en lettres, rien à comparer.
-      si longueur de montants_en_lettres = 1 alors MontantUnique
-      sinon MoindreSommePrévaut
-    -- (Absent, Présent c) :
-      # Article L131-10, alinéa 2 : un seul montant en chiffres, rien à comparer.
-      si longueur de montants_en_chiffres = 1 alors MontantUnique
-      sinon MoindreSommePrévaut
-    -- (Présent l, Présent c) :
-      si l = c alors RèglesConcordantes
-      # Article L131-10, alinéa 1 : un seul montant dans chaque écriture, les lettres prévalent.
-      sinon si longueur de montants_en_lettres = 1 et longueur de montants_en_chiffres = 1 alors LettresPrévalent
-      sinon si c > l alors RèglesConcordantes
-      sinon selon appréciation_priorité_entre_les_deux_règles :
-        -- Présent PrioritéAuxLettres : LettresPrévalent
-        -- Présent PrioritéÀLaMoindreSomme : MoindreSommePrévaut
-        -- Absent : RègleÀQualifier
+  # Aucune écriture : l'article n'a rien à départager.
+  définition montant_valable sous condition
+    nombre_en_lettres = 0 et nombre_en_chiffres = 0
+  conséquence égal à Absent
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres = 0 et nombre_en_chiffres = 0
+  conséquence égal à AucunMontantInscrit
 
-#[test]
-champ d'application TestMoindreSommeLettres:
-  définition MontantDuChèqueL131_10 de
-    date_d_application égal à |2005-12-31|
-    montants_en_lettres égal à [100 €; 80 €]
-    montants_en_chiffres égal à []
-    appréciation_priorité_entre_les_deux_règles égal à Absent
-  assertion montant_valable = Présent 80 €
-  assertion règle_appliquée = MoindreSommePrévaut
+  # Une seule écriture au total : rien à comparer.
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition montant_valable sous condition
+    nombre_en_lettres + nombre_en_chiffres = 1
+  conséquence égal à
+    # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+    Présent contenu (si nombre_en_lettres = 1 alors moindre_en_lettres sinon moindre_en_chiffres)
+  définition règle_appliquée sous condition
+    nombre_en_lettres + nombre_en_chiffres = 1
+  conséquence égal à MontantUnique
 
-#[test]
-champ d'application TestAmbiguitéPrioritéLettres:
-  définition MontantDuChèqueL131_10 de
-    date_d_application égal à |2005-12-31|
-    montants_en_lettres égal à [100 €; 90 €]
-    montants_en_chiffres égal à [50 €]
-    appréciation_priorité_entre_les_deux_règles égal à Présent PrioritéAuxLettres
-  assertion montant_valable = Présent 90 €
-  assertion règle_appliquée = LettresPrévalent
+  # Article L131-10, seconde phrase : une seule forme, écrite plusieurs fois, vaut pour la moindre somme.
+  définition montant_valable sous condition
+    nombre_en_lettres > 1 et nombre_en_chiffres = 0
+  conséquence égal à Présent contenu moindre_en_lettres
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres > 1 et nombre_en_chiffres = 0
+  conséquence égal à MoindreSommePrévaut
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition montant_valable sous condition
+    nombre_en_lettres = 0 et nombre_en_chiffres > 1
+  conséquence égal à Présent contenu moindre_en_chiffres
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres = 0 et nombre_en_chiffres > 1
+  conséquence égal à MoindreSommePrévaut
+
+  # Les deux formes écrites et des sommes égales : les deux règles donnent le même montant.
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition montant_valable sous condition
+    nombre_en_lettres > 0 et nombre_en_chiffres > 0
+    et moindre_en_lettres = moindre_en_chiffres
+  conséquence égal à Présent contenu moindre_en_lettres
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres > 0 et nombre_en_chiffres > 0
+    et moindre_en_lettres = moindre_en_chiffres
+  conséquence égal à RèglesConcordantes
+
+  # Article L131-10, première phrase : une écriture en lettres et une en chiffres qui diffèrent, les
+  # lettres prévalent.
+  définition montant_valable sous condition
+    nombre_en_lettres = 1 et nombre_en_chiffres = 1
+    et moindre_en_lettres != moindre_en_chiffres
+  conséquence égal à Présent contenu moindre_en_lettres
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres = 1 et nombre_en_chiffres = 1
+    et moindre_en_lettres != moindre_en_chiffres
+  conséquence égal à LettresPrévalent
+
+  # Les deux formes écrites, une forme répétée, et la moindre somme en chiffres supérieure à celle en
+  # lettres : les deux lectures de la fiche donnent la somme en lettres.
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition montant_valable sous condition
+    nombre_en_lettres > 0 et nombre_en_chiffres > 0 et forme_répétée
+    et moindre_en_chiffres > moindre_en_lettres
+  conséquence égal à Présent contenu moindre_en_lettres
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres > 0 et nombre_en_chiffres > 0 et forme_répétée
+    et moindre_en_chiffres > moindre_en_lettres
+  conséquence égal à RèglesConcordantes
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. Une forme répétée, l'autre forme écrite et la
+  # moindre somme en chiffres inférieure à celle en lettres : la première phrase donne la somme en
+  # lettres, la seconde lue largement donne la moindre somme. L'appréciation porte la lecture retenue.
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition montant_valable sous condition
+    nombre_en_lettres > 0 et nombre_en_chiffres > 0 et forme_répétée
+    et moindre_en_chiffres < moindre_en_lettres
+  conséquence égal à
+    selon appréciation_priorité_entre_les_deux_règles sous forme
+    -- Présent contenu priorité :
+      (selon priorité sous forme
+       -- PrioritéAuxLettres : Présent contenu moindre_en_lettres
+       -- PrioritéÀLaMoindreSomme : Présent contenu moindre_en_chiffres)
+    -- Absent : Absent
+  # Article L131-10 (LEGIARTI000006644484) : compte des écritures de chaque forme.
+  définition règle_appliquée sous condition
+    nombre_en_lettres > 0 et nombre_en_chiffres > 0 et forme_répétée
+    et moindre_en_chiffres < moindre_en_lettres
+  conséquence égal à
+    selon appréciation_priorité_entre_les_deux_règles sous forme
+    -- Présent contenu priorité :
+      (selon priorité sous forme
+       -- PrioritéAuxLettres : LettresPrévalent
+       -- PrioritéÀLaMoindreSomme : MoindreSommePrévaut)
+    -- Absent : RègleÀQualifier
 ```
 
-Points à vérifier avant intégration (non testé : je n'ai lancé aucun outil) :
-- Les noms de primitives (`est vide`, `minimum de`, `longueur de`), la syntaxe `selon` sur tuples, `#[test]` et `définition ... de` doivent être confirmés contre le compilateur Catala 1.3.2 (`catala Interpret` / `catala Test`).
-- La fiche est tronquée à la fin du candidat AMBIGUITE (« `mo` »). Le cas `C < L` sans appréciation est traité selon la formule donnée dans la consigne (`Absent`, `RègleÀQualifier`) ; je n'ai pas pu confirmer la rédaction exacte de la fiche sur ce point.
-- Les commentaires de citation sont tous `# LEGIARTI000006644484`, faute de constantes distinctes dans cette traduction.
+```catala
+#[test]
+déclaration champ d'application TestMontantDuChèqueL131_10:
+  sans_montant champ d'application MontantDuChèqueL131_10
+  montant_unique champ d'application MontantDuChèqueL131_10
+  lettres_répétées champ d'application MontantDuChèqueL131_10
+  chiffres_répétés champ d'application MontantDuChèqueL131_10
+  formes_égales champ d'application MontantDuChèqueL131_10
+  lettres_prévalent champ d'application MontantDuChèqueL131_10
+  lectures_concordantes champ d'application MontantDuChèqueL131_10
+  à_qualifier champ d'application MontantDuChèqueL131_10
+  priorité_aux_lettres champ d'application MontantDuChèqueL131_10
+  priorité_à_la_moindre_somme champ d'application MontantDuChèqueL131_10
+  chiffres_répétés_à_qualifier champ d'application MontantDuChèqueL131_10
+
+champ d'application TestMontantDuChèqueL131_10:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune écriture.
+  définition sans_montant.date_d_application égal à |2005-12-31|
+  définition sans_montant.montants_en_lettres égal à []
+  définition sans_montant.montants_en_chiffres égal à []
+  définition sans_montant.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion sans_montant.montant_valable = Absent
+  assertion sans_montant.règle_appliquée = AucunMontantInscrit
+
+  # Cas d'essai synthétique : une seule écriture en chiffres, 70 €.
+  définition montant_unique.date_d_application égal à |2005-12-31|
+  définition montant_unique.montants_en_lettres égal à []
+  définition montant_unique.montants_en_chiffres égal à [70 €]
+  définition montant_unique.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion montant_unique.montant_valable = Présent contenu 70 €
+  assertion montant_unique.règle_appliquée = MontantUnique
+
+  # Cas d'essai synthétique tiré de la fiche : lettres [100 €; 80 €], aucun chiffre ; moindre somme 80 €.
+  définition lettres_répétées.date_d_application égal à |2005-12-31|
+  définition lettres_répétées.montants_en_lettres égal à [100 €; 80 €]
+  définition lettres_répétées.montants_en_chiffres égal à []
+  définition lettres_répétées.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion lettres_répétées.montant_valable = Présent contenu 80 €
+  assertion lettres_répétées.règle_appliquée = MoindreSommePrévaut
+
+  # Cas d'essai synthétique : chiffres [60 €; 65 €], aucune lettre ; moindre somme 60 €.
+  définition chiffres_répétés.date_d_application égal à |2005-12-31|
+  définition chiffres_répétés.montants_en_lettres égal à []
+  définition chiffres_répétés.montants_en_chiffres égal à [60 €; 65 €]
+  définition chiffres_répétés.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion chiffres_répétés.montant_valable = Présent contenu 60 €
+  assertion chiffres_répétés.règle_appliquée = MoindreSommePrévaut
+
+  # Cas d'essai synthétique : lettres [100 €; 50 €] et chiffres [50 €] ; moindres sommes égales.
+  définition formes_égales.date_d_application égal à |2005-12-31|
+  définition formes_égales.montants_en_lettres égal à [100 €; 50 €]
+  définition formes_égales.montants_en_chiffres égal à [50 €]
+  définition formes_égales.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion formes_égales.montant_valable = Présent contenu 50 €
+  assertion formes_égales.règle_appliquée = RèglesConcordantes
+
+  # Cas d'essai synthétique tiré de la fiche : lettres [100 €] et chiffres [50 €] ; les lettres prévalent.
+  définition lettres_prévalent.date_d_application égal à |2005-12-31|
+  définition lettres_prévalent.montants_en_lettres égal à [100 €]
+  définition lettres_prévalent.montants_en_chiffres égal à [50 €]
+  définition lettres_prévalent.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion lettres_prévalent.montant_valable = Présent contenu 100 €
+  assertion lettres_prévalent.règle_appliquée = LettresPrévalent
+
+  # Cas d'essai synthétique tiré de la fiche : lettres [100 €; 90 €] et chiffres [95 €] ; 95 € > 90 €,
+  # les deux lectures donnent 90 €.
+  définition lectures_concordantes.date_d_application égal à |2005-12-31|
+  définition lectures_concordantes.montants_en_lettres égal à [100 €; 90 €]
+  définition lectures_concordantes.montants_en_chiffres égal à [95 €]
+  définition lectures_concordantes.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion lectures_concordantes.montant_valable = Présent contenu 90 €
+  assertion lectures_concordantes.règle_appliquée = RèglesConcordantes
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : lettres [100 €; 90 €] et chiffres [50 €], sans
+  # appréciation ; le montant reste à qualifier.
+  définition à_qualifier.date_d_application égal à |2005-12-31|
+  définition à_qualifier.montants_en_lettres égal à [100 €; 90 €]
+  définition à_qualifier.montants_en_chiffres égal à [50 €]
+  définition à_qualifier.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion à_qualifier.montant_valable = Absent
+  assertion à_qualifier.règle_appliquée = RègleÀQualifier
+
+  # Même cas, lecture « les lettres priment » : 90 €.
+  définition priorité_aux_lettres.date_d_application égal à |2005-12-31|
+  définition priorité_aux_lettres.montants_en_lettres égal à [100 €; 90 €]
+  définition priorité_aux_lettres.montants_en_chiffres égal à [50 €]
+  définition priorité_aux_lettres.appréciation_priorité_entre_les_deux_règles égal à
+    Présent contenu PrioritéAuxLettres
+  assertion priorité_aux_lettres.montant_valable = Présent contenu 90 €
+  assertion priorité_aux_lettres.règle_appliquée = LettresPrévalent
+
+  # Même cas, lecture « la moindre somme prime » : 50 €.
+  définition priorité_à_la_moindre_somme.date_d_application égal à |2005-12-31|
+  définition priorité_à_la_moindre_somme.montants_en_lettres égal à [100 €; 90 €]
+  définition priorité_à_la_moindre_somme.montants_en_chiffres égal à [50 €]
+  définition priorité_à_la_moindre_somme.appréciation_priorité_entre_les_deux_règles égal à
+    Présent contenu PrioritéÀLaMoindreSomme
+  assertion priorité_à_la_moindre_somme.montant_valable = Présent contenu 50 €
+  assertion priorité_à_la_moindre_somme.règle_appliquée = MoindreSommePrévaut
+
+  # Cas d'essai synthétique tiré de la fiche : lettres [90 €] et chiffres [50 €; 40 €], sans
+  # appréciation ; les chiffres sont répétés et 40 € < 90 €, le montant reste à qualifier.
+  définition chiffres_répétés_à_qualifier.date_d_application égal à |2005-12-31|
+  définition chiffres_répétés_à_qualifier.montants_en_lettres égal à [90 €]
+  définition chiffres_répétés_à_qualifier.montants_en_chiffres égal à [50 €; 40 €]
+  définition chiffres_répétés_à_qualifier.appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion chiffres_répétés_à_qualifier.montant_valable = Absent
+  assertion chiffres_répétés_à_qualifier.règle_appliquée = RègleÀQualifier
+```

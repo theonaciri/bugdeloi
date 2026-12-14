@@ -4,6 +4,8 @@ Sous réserve de celles qui ont cours légal en France, les pièces métalliques
 
 Interface `PiècesÉtrangèresCaissesPubliques@v1`. Version applicable à compter du 2006-12-27, sans date de fin connue.
 
+L'appelant décrit la pièce métallique (fabrication étrangère, cours légal en France s'il est connu) et l'opération (remise dans une caisse publique, en paiement de droits et de contributions, payables en numéraire). La sortie dit si la prohibition s'applique (`NonAdmise`), si la réserve du cours légal l'écarte (`AdmiseParException`, qui n'oblige pas à accepter la pièce dans tout paiement), si l'article ne vise pas l'opération (`HorsChamp`) ou si le cours légal n'est pas connu (`DonnéeInconnue`).
+
 ```catala
 déclaration énumération PiècesÉtrangèresCaissesPubliquesAdmission:
   -- HorsChamp
@@ -19,27 +21,115 @@ déclaration champ d'application PiècesÉtrangèresCaissesPubliques:
   entrée paiement_de_droits_et_contributions contenu booléen
   entrée paiement_en_numéraire contenu booléen
   résultat admission contenu PiècesÉtrangèresCaissesPubliquesAdmission
+  interne dans_le_champ contenu booléen
 
 champ d'application PiècesÉtrangèresCaissesPubliques:
-  # Début de version LEGI 2006-12-27 · LEGIARTI000006644209
+  # LEGIARTI000006644209, version applicable à compter du 2006-12-27.
   assertion date_d_application >= |2006-12-27|
 
-  règle admission égal à
-    si non (remise_dans_une_caisse_publique et paiement_de_droits_et_contributions et paiement_en_numéraire) alors HorsChamp
-    sinon si non pièce_de_fabrication_étrangère alors HorsChamp
-    sinon filtre pièce_a_cours_légal_en_france
-      avec pattern Présent cours ⟶ si cours alors AdmiseParException sinon NonAdmise
-      | pattern Absent ⟶ DonnéeInconnue
+  # Article L121-1 : pièces « de fabrication étrangère », remises « dans les caisses publiques en
+  # paiement de droits et de contributions […] payables en numéraire ».
+  définition dans_le_champ égal à
+    pièce_de_fabrication_étrangère
+    et remise_dans_une_caisse_publique
+    et paiement_de_droits_et_contributions
+    et paiement_en_numéraire
+
+  # Article L121-1 : hors de ces circonstances, l'article ne s'applique pas.
+  définition admission sous condition non dans_le_champ
+  conséquence égal à HorsChamp
+
+  # Article L121-1 : ces pièces « ne peuvent être admises ».
+  étiquette prohibition
+  définition admission sous condition dans_le_champ
+  conséquence égal à NonAdmise
+
+  # Article L121-1 : « Sous réserve de celles qui ont cours légal en France ».
+  exception prohibition
+  définition admission
+  sous condition dans_le_champ et pièce_a_cours_légal_en_france = Présent contenu vrai
+  conséquence égal à AdmiseParException
+
+  # Article L121-1 : cours légal non renseigné ; la réserve ne peut pas être appréciée.
+  exception prohibition
+  définition admission
+  sous condition dans_le_champ et pièce_a_cours_légal_en_france = Absent
+  conséquence égal à DonnéeInconnue
 ```
 
 ```catala
 #[test]
-champ d'application TestPiècesNonAdmises:
-  assertion PiècesÉtrangèresCaissesPubliques.admission(
-    date_d_application = |2006-12-27|,
-    pièce_de_fabrication_étrangère = vrai,
-    pièce_a_cours_légal_en_france = Absent,
-    remise_dans_une_caisse_publique = vrai,
-    paiement_de_droits_et_contributions = vrai,
-    paiement_en_numéraire = vrai) = DonnéeInconnue
+déclaration champ d'application TestPiècesÉtrangèresCaissesPubliques:
+  non_admise champ d'application PiècesÉtrangèresCaissesPubliques
+  cours_légal champ d'application PiècesÉtrangèresCaissesPubliques
+  cours_légal_inconnu champ d'application PiècesÉtrangèresCaissesPubliques
+  pièce_française champ d'application PiècesÉtrangèresCaissesPubliques
+  hors_caisse_publique champ d'application PiècesÉtrangèresCaissesPubliques
+  hors_droits_et_contributions champ d'application PiècesÉtrangèresCaissesPubliques
+  hors_numéraire champ d'application PiècesÉtrangèresCaissesPubliques
+
+champ d'application TestPiècesÉtrangèresCaissesPubliques:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce étrangère sans
+  # cours légal remise en caisse publique en paiement de droits en numéraire : non admise.
+  définition non_admise.date_d_application égal à |2006-12-27|
+  définition non_admise.pièce_de_fabrication_étrangère égal à vrai
+  définition non_admise.pièce_a_cours_légal_en_france égal à Présent contenu faux
+  définition non_admise.remise_dans_une_caisse_publique égal à vrai
+  définition non_admise.paiement_de_droits_et_contributions égal à vrai
+  définition non_admise.paiement_en_numéraire égal à vrai
+  assertion non_admise.admission = NonAdmise
+
+  # Cas d'essai synthétique : même cas, pièce ayant cours légal en France.
+  définition cours_légal.date_d_application égal à |2006-12-27|
+  définition cours_légal.pièce_de_fabrication_étrangère égal à vrai
+  définition cours_légal.pièce_a_cours_légal_en_france égal à Présent contenu vrai
+  définition cours_légal.remise_dans_une_caisse_publique égal à vrai
+  définition cours_légal.paiement_de_droits_et_contributions égal à vrai
+  définition cours_légal.paiement_en_numéraire égal à vrai
+  assertion cours_légal.admission = AdmiseParException
+
+  # Cas d'essai synthétique : même cas, cours légal inconnu.
+  définition cours_légal_inconnu.date_d_application égal à |2006-12-27|
+  définition cours_légal_inconnu.pièce_de_fabrication_étrangère égal à vrai
+  définition cours_légal_inconnu.pièce_a_cours_légal_en_france égal à Absent
+  définition cours_légal_inconnu.remise_dans_une_caisse_publique égal à vrai
+  définition cours_légal_inconnu.paiement_de_droits_et_contributions égal à vrai
+  définition cours_légal_inconnu.paiement_en_numéraire égal à vrai
+  assertion cours_légal_inconnu.admission = DonnéeInconnue
+
+  # Cas d'essai synthétique : pièce qui n'est pas de fabrication étrangère.
+  définition pièce_française.date_d_application égal à |2006-12-27|
+  définition pièce_française.pièce_de_fabrication_étrangère égal à faux
+  définition pièce_française.pièce_a_cours_légal_en_france égal à Présent contenu faux
+  définition pièce_française.remise_dans_une_caisse_publique égal à vrai
+  définition pièce_française.paiement_de_droits_et_contributions égal à vrai
+  définition pièce_française.paiement_en_numéraire égal à vrai
+  assertion pièce_française.admission = HorsChamp
+
+  # Cas d'essai synthétique : remise hors d'une caisse publique.
+  définition hors_caisse_publique.date_d_application égal à |2006-12-27|
+  définition hors_caisse_publique.pièce_de_fabrication_étrangère égal à vrai
+  définition hors_caisse_publique.pièce_a_cours_légal_en_france égal à Présent contenu faux
+  définition hors_caisse_publique.remise_dans_une_caisse_publique égal à faux
+  définition hors_caisse_publique.paiement_de_droits_et_contributions égal à vrai
+  définition hors_caisse_publique.paiement_en_numéraire égal à vrai
+  assertion hors_caisse_publique.admission = HorsChamp
+
+  # Cas d'essai synthétique : paiement qui n'est pas un paiement de droits et de contributions.
+  définition hors_droits_et_contributions.date_d_application égal à |2006-12-27|
+  définition hors_droits_et_contributions.pièce_de_fabrication_étrangère égal à vrai
+  définition hors_droits_et_contributions.pièce_a_cours_légal_en_france égal à Présent contenu faux
+  définition hors_droits_et_contributions.remise_dans_une_caisse_publique égal à vrai
+  définition hors_droits_et_contributions.paiement_de_droits_et_contributions égal à faux
+  définition hors_droits_et_contributions.paiement_en_numéraire égal à vrai
+  assertion hors_droits_et_contributions.admission = HorsChamp
+
+  # Cas d'essai synthétique : droits qui ne sont pas payables en numéraire.
+  définition hors_numéraire.date_d_application égal à |2006-12-27|
+  définition hors_numéraire.pièce_de_fabrication_étrangère égal à vrai
+  définition hors_numéraire.pièce_a_cours_légal_en_france égal à Présent contenu faux
+  définition hors_numéraire.remise_dans_une_caisse_publique égal à vrai
+  définition hors_numéraire.paiement_de_droits_et_contributions égal à vrai
+  définition hors_numéraire.paiement_en_numéraire égal à faux
+  assertion hors_numéraire.admission = HorsChamp
 ```

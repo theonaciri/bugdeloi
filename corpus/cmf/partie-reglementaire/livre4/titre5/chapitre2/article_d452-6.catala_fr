@@ -4,6 +4,8 @@ La décision d'agrément ou de refus est notifiée dans un délai de six mois à
 
 Interface `NotificationDécisionAgrémentD452_6@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
 
+L'appelant fournit la date du récépissé, la décision, la notification (datée, non intervenue ou de date inconnue), la présence d'une motivation, la date d'observation et le calendrier des jours non ouvrables. La sortie donne la date limite de notification (six mois de calendrier, jour de l'échéance inclus), l'état du délai et la motivation d'un refus ; une donnée inconnue donne un état à qualifier, jamais un manquement. Le texte ne dit pas si une échéance non ouvrable est reportée (candidat AMBIGUITE de la fiche) : l'entrée `appréciation_prolongation_si_échéance_non_ouvrable` porte la lecture et, si elle est vraie, l'échéance passe au premier jour suivant absent de `jours_non_ouvrables`.
+
 ```catala
 déclaration énumération NotificationDécisionAgrémentD452_6Décision:
   -- Agrément
@@ -44,102 +46,271 @@ déclaration champ d'application NotificationDécisionAgrémentD452_6:
   résultat date_limite_de_notification contenu date
   résultat état_du_délai_de_notification contenu NotificationDécisionAgrémentD452_6ÉtatDuDélai
   résultat motivation_du_refus contenu NotificationDécisionAgrémentD452_6Motivation
-
-# LEGIARTI000006641291
-règle délai_en_mois contenu entier égal 6
+  interne échéance_de_six_mois contenu date
+  interne premier_jour_ouvrable_suivant contenu date
 
 champ d'application NotificationDécisionAgrémentD452_6:
-  # Début de version LEGI 2005-09-28 · LEGIARTI000006641291
+  # LEGIARTI000006641291, version applicable à compter du 2005-09-28.
   assertion date_d_application >= |2005-09-28|
 
-  # Six mois de calendrier : mois = mois du récépissé + 6, jour borné au dernier jour du mois cible
-  # Article D452-6 : six mois de calendrier à compter du récépissé ; index de mois ramené en base 1.
-  règle mois_brut contenu entier égal date_to_month(date_du_récépissé) +@ délai_en_mois -@ 1
-  # Article D452-6 : douze mois par an pour convertir l'index de mois en année.
-  règle année_échéance contenu entier égal date_to_year(date_du_récépissé) +@ mois_brut /@ 12
-  # Article D452-6 : douze mois par an, index de mois en base 1.
-  règle mois_échéance contenu entier égal mois_brut %@ 12 +@ 1
-  règle bissextile contenu booléen égal
-    # Article D452-6 : six mois de calendrier ; année bissextile du calendrier grégorien (multiple de 4, sauf de 100, sauf de 400).
-    (année_échéance %@ 4 =@ 0 et non (année_échéance %@ 100 =@ 0)) ou année_échéance %@ 400 =@ 0
-  règle jours_du_mois contenu entier égal
-    # Article D452-6 : six mois de calendrier ; février compte 29 jours les années bissextiles, 28 sinon.
-    si mois_échéance =@ 2 alors (si bissextile alors 29 sinon 28)
-    # Article D452-6 : six mois de calendrier ; avril, juin, septembre et novembre comptent 30 jours.
-    sinon si mois_échéance =@ 4 ou mois_échéance =@ 6 ou mois_échéance =@ 9 ou mois_échéance =@ 11 alors 30
-    # Article D452-6 : six mois de calendrier ; les autres mois comptent 31 jours.
-    sinon 31
-  règle jour_échéance contenu entier égal
-    si date_to_day(date_du_récépissé) <=@ jours_du_mois alors date_to_day(date_du_récépissé) sinon jours_du_mois
-  règle échéance contenu date égal date_of_numbers(année_échéance, mois_échéance, jour_échéance)
+  # Article D452-6, première phrase : « dans un délai de six mois à compter de la délivrance du
+  # récépissé », en mois de calendrier.
+  définition échéance_de_six_mois égal à
+    Date.ajout_arrondi_inférieur de date_du_récépissé, 6 mois
 
-  # Report : la liste reçue fixe seule le caractère non ouvrable ; le report n'a lieu que si l'appréciation le prévoit
-  règle échéance_non_ouvrable contenu booléen égal
-    existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance)
-  règle jour_1_ouvrable contenu booléen égal
-    # Article D452-6 : report au premier jour ouvrable suivant.
-    non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 1)
-  règle jour_2_ouvrable contenu booléen égal
-    # Article D452-6 : second jour ouvrable suivant.
-    non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 2)
-  règle jour_3_ouvrable contenu booléen égal
-    # Article D452-6 : troisième jour ouvrable suivant.
-    non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 3)
-  règle décalage_report contenu entier égal
-    # Article D452-6 : décalage retenu selon le premier jour ouvrable trouvé (de un à quatre jours).
-    si jour_1_ouvrable alors 1 sinon si jour_2_ouvrable alors 2 sinon si jour_3_ouvrable alors 3 sinon 4
-  règle échéance_effective_int contenu entier égal
-    date_to_int(échéance) +@
-    # Article D452-6 : aucun report si la date est ouvrable ou si l'appréciation ne le prévoit pas.
-    (si échéance_non_ouvrable et appréciation_prolongation_si_échéance_non_ouvrable alors décalage_report sinon 0)
+  # Article D452-6, première phrase, candidat AMBIGUITE de la fiche : premier jour suivant l'échéance
+  # qui ne figure pas parmi les jours non ouvrables reçus. Les jours sont parcourus dans l'ordre : chaque
+  # jour non ouvrable égal au candidat le repousse d'un jour.
+  définition premier_jour_ouvrable_suivant égal à
+    combine tout jour_non_ouvrable parmi (trie jours_non_ouvrables par ordre croissant)
+    # Article D452-6 (fiche, candidat AMBIGUITE) : report au jour suivant.
+    dans candidat initialement échéance_de_six_mois + 1 jour
+    avec
+      # Article D452-6 (fiche, candidat AMBIGUITE) : report au jour suivant.
+      si jour_non_ouvrable = candidat alors candidat + 1 jour sinon candidat
 
-  définition date_limite_de_notification égal échéance
+  # Article D452-6, première phrase : le jour de l'échéance est le dernier jour utile.
+  étiquette échéance_du_délai
+  définition date_limite_de_notification égal à échéance_de_six_mois
 
-  définition état_du_délai_de_notification égal
+  # Article D452-6, première phrase, candidat AMBIGUITE de la fiche : avec la lecture qui reporte une
+  # échéance non ouvrable, la limite passe au premier jour ouvrable suivant.
+  exception échéance_du_délai
+  définition date_limite_de_notification
+  sous condition
+    appréciation_prolongation_si_échéance_non_ouvrable
+    et jours_non_ouvrables contient échéance_de_six_mois
+  conséquence égal à premier_jour_ouvrable_suivant
+
+  # Article D452-6, première phrase : seule la notification est soumise au délai. Notifiée, elle est
+  # dans le délai jusqu'à la date limite incluse ; non notifiée, le délai court jusqu'à cette date puis
+  # il est dépassé ; de date inconnue, l'état reste à qualifier.
+  définition état_du_délai_de_notification égal à
     selon notification sous forme
-    -- Notifiée contenu d :
-        si date_to_int(d) <=@ échéance_effective_int alors DansLeDélai sinon HorsDélai
+    -- Notifiée contenu date_de_notification :
+      si date_de_notification <= date_limite_de_notification alors DansLeDélai
+      sinon HorsDélai
     -- NonNotifiée :
-        si date_to_int(date_d_observation) <=@ échéance_effective_int alors DélaiEnCours sinon HorsDélai
-    -- DateInconnue :
-        ÉtatDuDélaiÀQualifier
+      si date_d_observation <= date_limite_de_notification alors DélaiEnCours
+      sinon HorsDélai
+    -- DateInconnue : ÉtatDuDélaiÀQualifier
 
-  # La présence de la motivation est jugée ici, pas sa suffisance
-  définition motivation_du_refus égal
-    selon décision sous forme
-    -- Agrément : SansObjet
-    -- AucuneDécision : SansObjet
-    -- Refus :
-        selon motivation_reçue sous forme
-        -- MotivationÉtablie : Motivée
-        -- MotivationAbsente : NonMotivée
-        -- MotivationNonÉtablie : MotivationÀQualifier
+  # Article D452-6, seconde phrase : l'obligation de motiver ne vise que les décisions de refus.
+  définition motivation_du_refus sous condition décision != Refus
+  conséquence égal à SansObjet
 
-# LEGIARTI000006641291
+  # Article D452-6, seconde phrase : « Les décisions de refus doivent être motivées. »
+  définition motivation_du_refus
+  sous condition décision = Refus et motivation_reçue = MotivationÉtablie
+  conséquence égal à Motivée
+  # Article D452-6, seconde phrase : refus sans motivation.
+  définition motivation_du_refus
+  sous condition décision = Refus et motivation_reçue = MotivationAbsente
+  conséquence égal à NonMotivée
+  # Article D452-6, seconde phrase : présence de la motivation inconnue.
+  définition motivation_du_refus
+  sous condition décision = Refus et motivation_reçue = MotivationNonÉtablie
+  conséquence égal à MotivationÀQualifier
+```
+
+```catala
 #[test]
-champ d'application TestNotificationHorsDélaiSansReport:
-  définition date_d_application égal |2005-09-28|
-  définition date_du_récépissé égal |2026-08-31|
-  définition décision égal Refus
-  définition notification égal Notifiée contenu |2027-03-01|
-  définition motivation_reçue égal MotivationAbsente
-  définition date_d_observation égal |2027-03-01|
-  définition appréciation_prolongation_si_échéance_non_ouvrable égal faux
-  définition jours_non_ouvrables égal [ |2027-02-28| ]
-  assertion date_limite_de_notification = |2027-02-28|
-  assertion état_du_délai_de_notification = HorsDélai
-  assertion motivation_du_refus = NonMotivée
+déclaration champ d'application TestNotificationDécisionAgrémentD452_6:
+  notifiée_le_jour_de_l_échéance champ d'application NotificationDécisionAgrémentD452_6
+  notifiée_la_veille champ d'application NotificationDécisionAgrémentD452_6
+  notifiée_le_lendemain champ d'application NotificationDécisionAgrémentD452_6
+  non_notifiée_délai_en_cours champ d'application NotificationDécisionAgrémentD452_6
+  non_notifiée_délai_dépassé champ d'application NotificationDécisionAgrémentD452_6
+  date_de_notification_inconnue champ d'application NotificationDécisionAgrémentD452_6
+  refus_motivé champ d'application NotificationDécisionAgrémentD452_6
+  refus_non_motivé champ d'application NotificationDécisionAgrémentD452_6
+  refus_motivation_inconnue champ d'application NotificationDécisionAgrémentD452_6
+  aucune_décision champ d'application NotificationDécisionAgrémentD452_6
+  échéance_non_ouvrable_sans_report champ d'application NotificationDécisionAgrémentD452_6
+  échéance_non_ouvrable_avec_report champ d'application NotificationDécisionAgrémentD452_6
+  deux_jours_non_ouvrables champ d'application NotificationDécisionAgrémentD452_6
+  échéance_ouvrable_avec_report champ d'application NotificationDécisionAgrémentD452_6
 
-#[test]
-champ d'application TestNotificationDansLeDélaiAvecReport:
-  définition date_d_application égal |2005-09-28|
-  définition date_du_récépissé égal |2026-08-31|
-  définition décision égal Refus
-  définition notification égal Notifiée contenu |2027-03-01|
-  définition motivation_reçue égal MotivationÉtablie
-  définition date_d_observation égal |2027-03-01|
-  définition appréciation_prolongation_si_échéance_non_ouvrable égal vrai
-  définition jours_non_ouvrables égal [ |2027-02-28| ]
-  assertion état_du_délai_de_notification = DansLeDélai
-  assertion motivation_du_refus = Motivée
+champ d'application TestNotificationDécisionAgrémentD452_6:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; récépissé 2026-01-15, échéance 2026-07-15, agrément notifié ce jour-là.
+  définition notifiée_le_jour_de_l_échéance.date_d_application égal à |2005-09-28|
+  définition notifiée_le_jour_de_l_échéance.date_du_récépissé égal à |2026-01-15|
+  définition notifiée_le_jour_de_l_échéance.décision égal à Agrément
+  définition notifiée_le_jour_de_l_échéance.notification égal à Notifiée contenu |2026-07-15|
+  définition notifiée_le_jour_de_l_échéance.motivation_reçue égal à MotivationNonÉtablie
+  définition notifiée_le_jour_de_l_échéance.date_d_observation égal à |2026-08-01|
+  définition notifiée_le_jour_de_l_échéance.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition notifiée_le_jour_de_l_échéance.jours_non_ouvrables égal à []
+  assertion notifiée_le_jour_de_l_échéance.date_limite_de_notification = |2026-07-15|
+  assertion notifiée_le_jour_de_l_échéance.état_du_délai_de_notification = DansLeDélai
+  assertion notifiée_le_jour_de_l_échéance.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : même récépissé, notification 2026-07-14.
+  définition notifiée_la_veille.date_d_application égal à |2005-09-28|
+  définition notifiée_la_veille.date_du_récépissé égal à |2026-01-15|
+  définition notifiée_la_veille.décision égal à Agrément
+  définition notifiée_la_veille.notification égal à Notifiée contenu |2026-07-14|
+  définition notifiée_la_veille.motivation_reçue égal à MotivationNonÉtablie
+  définition notifiée_la_veille.date_d_observation égal à |2026-08-01|
+  définition notifiée_la_veille.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition notifiée_la_veille.jours_non_ouvrables égal à []
+  assertion notifiée_la_veille.date_limite_de_notification = |2026-07-15|
+  assertion notifiée_la_veille.état_du_délai_de_notification = DansLeDélai
+  assertion notifiée_la_veille.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : même récépissé, notification 2026-07-16.
+  définition notifiée_le_lendemain.date_d_application égal à |2005-09-28|
+  définition notifiée_le_lendemain.date_du_récépissé égal à |2026-01-15|
+  définition notifiée_le_lendemain.décision égal à Agrément
+  définition notifiée_le_lendemain.notification égal à Notifiée contenu |2026-07-16|
+  définition notifiée_le_lendemain.motivation_reçue égal à MotivationNonÉtablie
+  définition notifiée_le_lendemain.date_d_observation égal à |2026-08-01|
+  définition notifiée_le_lendemain.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition notifiée_le_lendemain.jours_non_ouvrables égal à []
+  assertion notifiée_le_lendemain.date_limite_de_notification = |2026-07-15|
+  assertion notifiée_le_lendemain.état_du_délai_de_notification = HorsDélai
+  assertion notifiée_le_lendemain.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : aucune notification, observation le jour de l'échéance.
+  définition non_notifiée_délai_en_cours.date_d_application égal à |2005-09-28|
+  définition non_notifiée_délai_en_cours.date_du_récépissé égal à |2026-01-15|
+  définition non_notifiée_délai_en_cours.décision égal à Agrément
+  définition non_notifiée_délai_en_cours.notification égal à NonNotifiée
+  définition non_notifiée_délai_en_cours.motivation_reçue égal à MotivationNonÉtablie
+  définition non_notifiée_délai_en_cours.date_d_observation égal à |2026-07-15|
+  définition non_notifiée_délai_en_cours.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition non_notifiée_délai_en_cours.jours_non_ouvrables égal à []
+  assertion non_notifiée_délai_en_cours.date_limite_de_notification = |2026-07-15|
+  assertion non_notifiée_délai_en_cours.état_du_délai_de_notification = DélaiEnCours
+  assertion non_notifiée_délai_en_cours.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : aucune notification, observation le lendemain de l'échéance.
+  définition non_notifiée_délai_dépassé.date_d_application égal à |2005-09-28|
+  définition non_notifiée_délai_dépassé.date_du_récépissé égal à |2026-01-15|
+  définition non_notifiée_délai_dépassé.décision égal à Agrément
+  définition non_notifiée_délai_dépassé.notification égal à NonNotifiée
+  définition non_notifiée_délai_dépassé.motivation_reçue égal à MotivationNonÉtablie
+  définition non_notifiée_délai_dépassé.date_d_observation égal à |2026-07-16|
+  définition non_notifiée_délai_dépassé.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition non_notifiée_délai_dépassé.jours_non_ouvrables égal à []
+  assertion non_notifiée_délai_dépassé.date_limite_de_notification = |2026-07-15|
+  assertion non_notifiée_délai_dépassé.état_du_délai_de_notification = HorsDélai
+  assertion non_notifiée_délai_dépassé.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : notification de date inconnue.
+  définition date_de_notification_inconnue.date_d_application égal à |2005-09-28|
+  définition date_de_notification_inconnue.date_du_récépissé égal à |2026-01-15|
+  définition date_de_notification_inconnue.décision égal à Agrément
+  définition date_de_notification_inconnue.notification égal à DateInconnue
+  définition date_de_notification_inconnue.motivation_reçue égal à MotivationNonÉtablie
+  définition date_de_notification_inconnue.date_d_observation égal à |2026-08-01|
+  définition date_de_notification_inconnue.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition date_de_notification_inconnue.jours_non_ouvrables égal à []
+  assertion date_de_notification_inconnue.date_limite_de_notification = |2026-07-15|
+  assertion date_de_notification_inconnue.état_du_délai_de_notification = ÉtatDuDélaiÀQualifier
+  assertion date_de_notification_inconnue.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : refus notifié dans le délai, motivation établie.
+  définition refus_motivé.date_d_application égal à |2005-09-28|
+  définition refus_motivé.date_du_récépissé égal à |2026-01-15|
+  définition refus_motivé.décision égal à Refus
+  définition refus_motivé.notification égal à Notifiée contenu |2026-07-15|
+  définition refus_motivé.motivation_reçue égal à MotivationÉtablie
+  définition refus_motivé.date_d_observation égal à |2026-08-01|
+  définition refus_motivé.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_motivé.jours_non_ouvrables égal à []
+  assertion refus_motivé.date_limite_de_notification = |2026-07-15|
+  assertion refus_motivé.état_du_délai_de_notification = DansLeDélai
+  assertion refus_motivé.motivation_du_refus = Motivée
+
+  # Cas d'essai synthétique : refus sans motivation.
+  définition refus_non_motivé.date_d_application égal à |2005-09-28|
+  définition refus_non_motivé.date_du_récépissé égal à |2026-01-15|
+  définition refus_non_motivé.décision égal à Refus
+  définition refus_non_motivé.notification égal à Notifiée contenu |2026-07-15|
+  définition refus_non_motivé.motivation_reçue égal à MotivationAbsente
+  définition refus_non_motivé.date_d_observation égal à |2026-08-01|
+  définition refus_non_motivé.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_non_motivé.jours_non_ouvrables égal à []
+  assertion refus_non_motivé.date_limite_de_notification = |2026-07-15|
+  assertion refus_non_motivé.état_du_délai_de_notification = DansLeDélai
+  assertion refus_non_motivé.motivation_du_refus = NonMotivée
+
+  # Cas d'essai synthétique : refus dont la motivation n'est pas établie.
+  définition refus_motivation_inconnue.date_d_application égal à |2005-09-28|
+  définition refus_motivation_inconnue.date_du_récépissé égal à |2026-01-15|
+  définition refus_motivation_inconnue.décision égal à Refus
+  définition refus_motivation_inconnue.notification égal à Notifiée contenu |2026-07-15|
+  définition refus_motivation_inconnue.motivation_reçue égal à MotivationNonÉtablie
+  définition refus_motivation_inconnue.date_d_observation égal à |2026-08-01|
+  définition refus_motivation_inconnue.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition refus_motivation_inconnue.jours_non_ouvrables égal à []
+  assertion refus_motivation_inconnue.date_limite_de_notification = |2026-07-15|
+  assertion refus_motivation_inconnue.état_du_délai_de_notification = DansLeDélai
+  assertion refus_motivation_inconnue.motivation_du_refus = MotivationÀQualifier
+
+  # Cas d'essai synthétique : aucune décision ni notification, observation 2026-03-01.
+  définition aucune_décision.date_d_application égal à |2005-09-28|
+  définition aucune_décision.date_du_récépissé égal à |2026-01-15|
+  définition aucune_décision.décision égal à AucuneDécision
+  définition aucune_décision.notification égal à NonNotifiée
+  définition aucune_décision.motivation_reçue égal à MotivationAbsente
+  définition aucune_décision.date_d_observation égal à |2026-03-01|
+  définition aucune_décision.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition aucune_décision.jours_non_ouvrables égal à []
+  assertion aucune_décision.date_limite_de_notification = |2026-07-15|
+  assertion aucune_décision.état_du_délai_de_notification = DélaiEnCours
+  assertion aucune_décision.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : tiré de la fiche : récépissé 2026-08-31, échéance 2027-02-28 non ouvrable, notification 2027-03-01, sans report.
+  définition échéance_non_ouvrable_sans_report.date_d_application égal à |2005-09-28|
+  définition échéance_non_ouvrable_sans_report.date_du_récépissé égal à |2026-08-31|
+  définition échéance_non_ouvrable_sans_report.décision égal à Agrément
+  définition échéance_non_ouvrable_sans_report.notification égal à Notifiée contenu |2027-03-01|
+  définition échéance_non_ouvrable_sans_report.motivation_reçue égal à MotivationNonÉtablie
+  définition échéance_non_ouvrable_sans_report.date_d_observation égal à |2027-03-10|
+  définition échéance_non_ouvrable_sans_report.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition échéance_non_ouvrable_sans_report.jours_non_ouvrables égal à [|2027-02-28|]
+  assertion échéance_non_ouvrable_sans_report.date_limite_de_notification = |2027-02-28|
+  assertion échéance_non_ouvrable_sans_report.état_du_délai_de_notification = HorsDélai
+  assertion échéance_non_ouvrable_sans_report.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : tiré de la fiche : même cas, avec report ; limite 2027-03-01.
+  définition échéance_non_ouvrable_avec_report.date_d_application égal à |2005-09-28|
+  définition échéance_non_ouvrable_avec_report.date_du_récépissé égal à |2026-08-31|
+  définition échéance_non_ouvrable_avec_report.décision égal à Agrément
+  définition échéance_non_ouvrable_avec_report.notification égal à Notifiée contenu |2027-03-01|
+  définition échéance_non_ouvrable_avec_report.motivation_reçue égal à MotivationNonÉtablie
+  définition échéance_non_ouvrable_avec_report.date_d_observation égal à |2027-03-10|
+  définition échéance_non_ouvrable_avec_report.appréciation_prolongation_si_échéance_non_ouvrable égal à vrai
+  définition échéance_non_ouvrable_avec_report.jours_non_ouvrables égal à [|2027-02-28|]
+  assertion échéance_non_ouvrable_avec_report.date_limite_de_notification = |2027-03-01|
+  assertion échéance_non_ouvrable_avec_report.état_du_délai_de_notification = DansLeDélai
+  assertion échéance_non_ouvrable_avec_report.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : même cas avec report, 2027-03-01 aussi non ouvrable (liste dans le désordre) ; limite 2027-03-02.
+  définition deux_jours_non_ouvrables.date_d_application égal à |2005-09-28|
+  définition deux_jours_non_ouvrables.date_du_récépissé égal à |2026-08-31|
+  définition deux_jours_non_ouvrables.décision égal à Agrément
+  définition deux_jours_non_ouvrables.notification égal à Notifiée contenu |2027-03-01|
+  définition deux_jours_non_ouvrables.motivation_reçue égal à MotivationNonÉtablie
+  définition deux_jours_non_ouvrables.date_d_observation égal à |2027-03-10|
+  définition deux_jours_non_ouvrables.appréciation_prolongation_si_échéance_non_ouvrable égal à vrai
+  définition deux_jours_non_ouvrables.jours_non_ouvrables égal à [|2027-03-01|; |2027-02-28|]
+  assertion deux_jours_non_ouvrables.date_limite_de_notification = |2027-03-02|
+  assertion deux_jours_non_ouvrables.état_du_délai_de_notification = DansLeDélai
+  assertion deux_jours_non_ouvrables.motivation_du_refus = SansObjet
+
+  # Cas d'essai synthétique : report admis mais échéance 2026-07-15 ouvrable ; notification 2026-07-16 hors délai.
+  définition échéance_ouvrable_avec_report.date_d_application égal à |2005-09-28|
+  définition échéance_ouvrable_avec_report.date_du_récépissé égal à |2026-01-15|
+  définition échéance_ouvrable_avec_report.décision égal à Agrément
+  définition échéance_ouvrable_avec_report.notification égal à Notifiée contenu |2026-07-16|
+  définition échéance_ouvrable_avec_report.motivation_reçue égal à MotivationNonÉtablie
+  définition échéance_ouvrable_avec_report.date_d_observation égal à |2026-08-01|
+  définition échéance_ouvrable_avec_report.appréciation_prolongation_si_échéance_non_ouvrable égal à vrai
+  définition échéance_ouvrable_avec_report.jours_non_ouvrables égal à [|2026-07-14|; |2026-07-16|]
+  assertion échéance_ouvrable_avec_report.date_limite_de_notification = |2026-07-15|
+  assertion échéance_ouvrable_avec_report.état_du_délai_de_notification = HorsDélai
+  assertion échéance_ouvrable_avec_report.motivation_du_refus = SansObjet
 ```

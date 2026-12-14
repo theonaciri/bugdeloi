@@ -4,10 +4,9 @@ L'agrément est accordé par le préfet du département dans lequel l'associatio
 
 Interface `ValiditéAgrémentAssociationInvestisseurs@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
 
-```catala
-# Article D452-3 (LEGIARTI000006641267) : l'agrément est accordé pour trois années.
-déclaration constante durée_agrément_années contenu entier égal à 3
+L'appelant fournit la date d'octroi de l'agrément, les dates de ses renouvellements et la date d'observation. La sortie donne l'état de l'agrément à cette date et le premier jour où il n'est plus en vigueur, calculé sur le dernier acte (octroi ou renouvellement) intervenu au plus tard à l'observation ; un renouvellement postérieur est ignoré, et l'agrément n'est pas rétroactif. L'échéance est calculée par `Date.ajout_arrondi_inférieur` (un octroi du 29 février échoit le 28 février). Les avis, la publication et les conditions de fond du renouvellement (article D. 452-1) ne sont pas traduits.
 
+```catala
 déclaration énumération ValiditéAgrémentAssociationInvestisseursÉtat:
   -- PasEncoreAccordé
   -- EnVigueur
@@ -20,43 +19,152 @@ déclaration champ d'application ValiditéAgrémentAssociationInvestisseurs:
   entrée date_d_observation contenu date
   résultat date_d_expiration contenu optionnel de date
   résultat état_à_la_date_d_observation contenu ValiditéAgrémentAssociationInvestisseursÉtat
+  interne agrément_accordé contenu booléen
+  interne date_du_dernier_acte contenu date
+  interne échéance_du_dernier_acte contenu date
 
 champ d'application ValiditéAgrémentAssociationInvestisseurs:
-  # Début de version LEGI 2005-09-28 · LEGIARTI000006641267
+  # LEGIARTI000006641267, version applicable à compter du 2005-09-28.
   assertion date_d_application >= |2005-09-28|
 
-  # Article D452-3 (LEGIARTI000006641267) : renouvellement dans les mêmes conditions que l'agrément initial ; seuls les renouvellements datés au plus tard à l'observation sont pris en compte.
-  définition dates_retenues égal à
-    filtrer dates_de_renouvellement avec (fonction d -> d <= date_d_observation)
+  # Article D452-3, première phrase : l'agrément est accordé à sa date d'octroi.
+  définition agrément_accordé égal à date_d_octroi <= date_d_observation
 
-  # Article D452-3 (LEGIARTI000006641267) : le dernier acte intervenu au plus tard à l'observation détermine l'échéance (octroi ou renouvellement + trois années, borne exclue).
-  définition dernier_acte égal à
-    maximum (liste de date_d_octroi ++ dates_retenues)
+  # Article D452-3, quatrième et cinquième phrases : l'octroi ou le dernier renouvellement intervenu
+  # au plus tard à la date d'observation. Lu seulement quand l'agrément est accordé : la liste contient
+  # alors au moins la date d'octroi.
+  définition date_du_dernier_acte égal à
+    maximum de
+      (liste de acte parmi ([date_d_octroi] ++ dates_de_renouvellement)
+       tel que acte <= date_d_observation)
+    ou si liste vide alors date_d_octroi
 
-  définition date_d_expiration égal à
-    si date_d_octroi > date_d_observation alors absent
-    sinon si liste vide dates_retenues
-      alors Date.ajout_arrondi_inférieur(date_d_octroi, durée_agrément_années, année)
-      sinon Date.ajout_arrondi_inférieur(dernier_acte, durée_agrément_années, année)
+  # Article D452-3, quatrième phrase : « L'agrément est accordé pour trois années » ; cinquième
+  # phrase : renouvelable dans les mêmes conditions, donc pour trois années à compter du renouvellement.
+  définition échéance_du_dernier_acte égal à
+    Date.ajout_arrondi_inférieur de date_du_dernier_acte, 3 an
 
-  définition état_à_la_date_d_observation égal à
-    si date_d_octroi > date_d_observation alors PasEncoreAccordé
-    sinon si date_d_observation < date_d_expiration alors EnVigueur
-    sinon Expiré
+  # Article D452-3, première phrase : avant l'octroi, l'agrément n'est pas accordé.
+  définition état_à_la_date_d_observation sous condition non agrément_accordé
+  conséquence égal à PasEncoreAccordé
+  définition date_d_expiration sous condition non agrément_accordé
+  conséquence égal à Absent
 
-#[test]
-déclaration champ d'application TestAvantOctroi:
-  résultat résultat_du_test contenu ValiditéAgrémentAssociationInvestisseurs
+  # Article D452-3, quatrième phrase : en vigueur jusqu'à la veille de l'échéance.
+  définition état_à_la_date_d_observation
+  sous condition agrément_accordé et date_d_observation < échéance_du_dernier_acte
+  conséquence égal à EnVigueur
+  # Article D452-3, quatrième phrase : échu à partir de l'échéance des trois années.
+  définition état_à_la_date_d_observation
+  sous condition agrément_accordé et date_d_observation >= échéance_du_dernier_acte
+  conséquence égal à Expiré
 
-champ d'application TestAvantOctroi:
-  définition résultat_du_test égal à ValiditéAgrémentAssociationInvestisseurs avec {
-    -- date_d_application: |2005-09-28|
-    -- date_d_octroi: |2024-03-01|
-    -- dates_de_renouvellement: []
-    -- date_d_observation: |2024-02-15|
-  }
-
-  assertion résultat_du_test.état_à_la_date_d_observation = PasEncoreAccordé
+  # Article D452-3, quatrième et cinquième phrases : premier jour où l'agrément n'est plus en vigueur.
+  définition date_d_expiration sous condition agrément_accordé
+  conséquence égal à Présent contenu échéance_du_dernier_acte
 ```
 
-Point à vérifier avant intégration : la fiche suppose une fonction `Date.ajout_arrondi_inférieur` et des opérateurs de liste (`filtrer`, `maximum`, `liste vide`) dont je n'ai pas confirmé les noms exacts dans Catala 1.3.2. Le fichier n'a pas été compilé ; lancez `catala` dessus pour valider la syntaxe et les noms de fonctions.
+```catala
+#[test]
+déclaration champ d'application TestValiditéAgrémentAssociationInvestisseurs:
+  avant_l_octroi champ d'application ValiditéAgrémentAssociationInvestisseurs
+  jour_de_l_octroi champ d'application ValiditéAgrémentAssociationInvestisseurs
+  veille_de_l_échéance champ d'application ValiditéAgrémentAssociationInvestisseurs
+  jour_de_l_échéance champ d'application ValiditéAgrémentAssociationInvestisseurs
+  renouvelé_avant_l_échéance champ d'application ValiditéAgrémentAssociationInvestisseurs
+  renouvellement_futur champ d'application ValiditéAgrémentAssociationInvestisseurs
+  renouvelé_après_l_échéance champ d'application ValiditéAgrémentAssociationInvestisseurs
+  deux_renouvellements champ d'application ValiditéAgrémentAssociationInvestisseurs
+  dernier_renouvellement_expiré champ d'application ValiditéAgrémentAssociationInvestisseurs
+  octroi_29_février_veille champ d'application ValiditéAgrémentAssociationInvestisseurs
+  octroi_29_février_échéance champ d'application ValiditéAgrémentAssociationInvestisseurs
+
+champ d'application TestValiditéAgrémentAssociationInvestisseurs:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; octroi 2006-03-15, observation la veille.
+  définition avant_l_octroi.date_d_application égal à |2005-09-28|
+  définition avant_l_octroi.date_d_octroi égal à |2006-03-15|
+  définition avant_l_octroi.dates_de_renouvellement égal à []
+  définition avant_l_octroi.date_d_observation égal à |2006-03-14|
+  assertion avant_l_octroi.état_à_la_date_d_observation = PasEncoreAccordé
+  assertion avant_l_octroi.date_d_expiration = Absent
+
+  # Cas d'essai synthétique : octroi 2006-03-15, observation le même jour ; échéance 2009-03-15.
+  définition jour_de_l_octroi.date_d_application égal à |2005-09-28|
+  définition jour_de_l_octroi.date_d_octroi égal à |2006-03-15|
+  définition jour_de_l_octroi.dates_de_renouvellement égal à []
+  définition jour_de_l_octroi.date_d_observation égal à |2006-03-15|
+  assertion jour_de_l_octroi.état_à_la_date_d_observation = EnVigueur
+  assertion jour_de_l_octroi.date_d_expiration = Présent contenu |2009-03-15|
+
+  # Cas d'essai synthétique : octroi 2006-03-15, observation 2009-03-14.
+  définition veille_de_l_échéance.date_d_application égal à |2005-09-28|
+  définition veille_de_l_échéance.date_d_octroi égal à |2006-03-15|
+  définition veille_de_l_échéance.dates_de_renouvellement égal à []
+  définition veille_de_l_échéance.date_d_observation égal à |2009-03-14|
+  assertion veille_de_l_échéance.état_à_la_date_d_observation = EnVigueur
+  assertion veille_de_l_échéance.date_d_expiration = Présent contenu |2009-03-15|
+
+  # Cas d'essai synthétique : octroi 2006-03-15, observation 2009-03-15.
+  définition jour_de_l_échéance.date_d_application égal à |2005-09-28|
+  définition jour_de_l_échéance.date_d_octroi égal à |2006-03-15|
+  définition jour_de_l_échéance.dates_de_renouvellement égal à []
+  définition jour_de_l_échéance.date_d_observation égal à |2009-03-15|
+  assertion jour_de_l_échéance.état_à_la_date_d_observation = Expiré
+  assertion jour_de_l_échéance.date_d_expiration = Présent contenu |2009-03-15|
+
+  # Cas d'essai synthétique : renouvellement 2009-03-01, observation 2010-06-01 ; échéance 2012-03-01.
+  définition renouvelé_avant_l_échéance.date_d_application égal à |2005-09-28|
+  définition renouvelé_avant_l_échéance.date_d_octroi égal à |2006-03-15|
+  définition renouvelé_avant_l_échéance.dates_de_renouvellement égal à [|2009-03-01|]
+  définition renouvelé_avant_l_échéance.date_d_observation égal à |2010-06-01|
+  assertion renouvelé_avant_l_échéance.état_à_la_date_d_observation = EnVigueur
+  assertion renouvelé_avant_l_échéance.date_d_expiration = Présent contenu |2012-03-01|
+
+  # Cas d'essai synthétique : renouvellement daté 2009-03-20, observation 2009-03-16 ; le renouvellement est ignoré.
+  définition renouvellement_futur.date_d_application égal à |2005-09-28|
+  définition renouvellement_futur.date_d_octroi égal à |2006-03-15|
+  définition renouvellement_futur.dates_de_renouvellement égal à [|2009-03-20|]
+  définition renouvellement_futur.date_d_observation égal à |2009-03-16|
+  assertion renouvellement_futur.état_à_la_date_d_observation = Expiré
+  assertion renouvellement_futur.date_d_expiration = Présent contenu |2009-03-15|
+
+  # Cas d'essai synthétique : renouvellement 2009-04-01, observation le même jour ; échéance 2012-04-01.
+  définition renouvelé_après_l_échéance.date_d_application égal à |2005-09-28|
+  définition renouvelé_après_l_échéance.date_d_octroi égal à |2006-03-15|
+  définition renouvelé_après_l_échéance.dates_de_renouvellement égal à [|2009-04-01|]
+  définition renouvelé_après_l_échéance.date_d_observation égal à |2009-04-01|
+  assertion renouvelé_après_l_échéance.état_à_la_date_d_observation = EnVigueur
+  assertion renouvelé_après_l_échéance.date_d_expiration = Présent contenu |2012-04-01|
+
+  # Cas d'essai synthétique : renouvellements 2012-02-15 et 2009-03-01 (dans le désordre), observation 2014-01-01 ; échéance 2015-02-15.
+  définition deux_renouvellements.date_d_application égal à |2005-09-28|
+  définition deux_renouvellements.date_d_octroi égal à |2006-03-15|
+  définition deux_renouvellements.dates_de_renouvellement égal à [|2012-02-15|; |2009-03-01|]
+  définition deux_renouvellements.date_d_observation égal à |2014-01-01|
+  assertion deux_renouvellements.état_à_la_date_d_observation = EnVigueur
+  assertion deux_renouvellements.date_d_expiration = Présent contenu |2015-02-15|
+
+  # Cas d'essai synthétique : mêmes renouvellements, observation 2015-02-15.
+  définition dernier_renouvellement_expiré.date_d_application égal à |2005-09-28|
+  définition dernier_renouvellement_expiré.date_d_octroi égal à |2006-03-15|
+  définition dernier_renouvellement_expiré.dates_de_renouvellement égal à [|2012-02-15|; |2009-03-01|]
+  définition dernier_renouvellement_expiré.date_d_observation égal à |2015-02-15|
+  assertion dernier_renouvellement_expiré.état_à_la_date_d_observation = Expiré
+  assertion dernier_renouvellement_expiré.date_d_expiration = Présent contenu |2015-02-15|
+
+  # Cas d'essai synthétique : tiré de la fiche : octroi 2024-02-29, échéance 2027-02-28, observation 2027-02-27.
+  définition octroi_29_février_veille.date_d_application égal à |2005-09-28|
+  définition octroi_29_février_veille.date_d_octroi égal à |2024-02-29|
+  définition octroi_29_février_veille.dates_de_renouvellement égal à []
+  définition octroi_29_février_veille.date_d_observation égal à |2027-02-27|
+  assertion octroi_29_février_veille.état_à_la_date_d_observation = EnVigueur
+  assertion octroi_29_février_veille.date_d_expiration = Présent contenu |2027-02-28|
+
+  # Cas d'essai synthétique : même octroi, observation 2027-02-28.
+  définition octroi_29_février_échéance.date_d_application égal à |2005-09-28|
+  définition octroi_29_février_échéance.date_d_octroi égal à |2024-02-29|
+  définition octroi_29_février_échéance.dates_de_renouvellement égal à []
+  définition octroi_29_février_échéance.date_d_observation égal à |2027-02-28|
+  assertion octroi_29_février_échéance.état_à_la_date_d_observation = Expiré
+  assertion octroi_29_février_échéance.date_d_expiration = Présent contenu |2027-02-28|
+```

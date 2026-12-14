@@ -2,7 +2,9 @@
 
 Lorsque plusieurs associations, dont l'une au moins est agréée, se transforment en une seule, l'agrément doit être à nouveau sollicité. Dans ce cas, le critère d'ancienneté mentionné à l'article L. 452-1 s'apprécie à compter de la date de création de la plus ancienne des associations parmi celles qui bénéficiaient déjà d'un agrément. Lorsque l'agrément est demandé par une fédération d'associations, le critère du nombre de membres cotisants s'apprécie à partir du nombre des membres cotisants des associations adhérentes de la fédération.
 
-Interface `AgrementAssociationTransforméeD452_4@v1`.
+Interface `AgrementAssociationTransforméeD452_4@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
+
+L'appelant fournit la liste des associations qui se transforment en une seule (identifiant, date de création, agrément antérieur, membres cotisants) et, pour une fédération, ses associations adhérentes, ses membres cotisants directs s'ils sont connus et la lecture retenue du nombre de membres. La sortie qualifie la transformation, donne la date de départ de l'ancienneté (le seuil relève de l'article L. 452-1, non traduit) et le nombre de membres cotisants retenu. Le texte ne dit pas si les membres directs de la fédération s'ajoutent à ceux des adhérentes (candidat AMBIGUITE de la fiche) : sans lecture choisie, le nombre n'est ferme que si les deux lectures concordent, sinon il reste à qualifier.
 
 ```catala
 déclaration structure AgrementAssociationTransforméeD452_4Association:
@@ -42,96 +44,377 @@ déclaration champ d'application AgrementAssociationTransforméeD452_4:
   résultat date_de_référence_de_l_ancienneté contenu optionnel de date
   résultat nombre_de_membres_cotisants_retenu contenu optionnel de entier
   résultat état_du_nombre_de_membres contenu AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres
+  interne liste_à_qualifier contenu booléen
+  interne plusieurs_associations contenu booléen
+  interne au_moins_une_agréée contenu booléen
+  interne création_la_plus_ancienne_parmi_les_agréées contenu optionnel de date
+  interne membres_des_adhérentes contenu entier
+  interne nombre_avec_les_membres_directs contenu optionnel de entier
 
 champ d'application AgrementAssociationTransforméeD452_4:
-  # Début de version LEGI 2005-09-28 · LEGIARTI000006641271
+  # LEGIARTI000006641271, version applicable à compter du 2005-09-28.
   assertion date_d_application >= |2005-09-28|
 
-  # LEGIARTI000006641271
-  définition situation égal à
-    soit n égal à longueur de associations_transformées dans
-    si (il existe a dans associations_transformées tel que a.nombre_de_membres_cotisants < 0)
-       ou (il existe a dans associations_transformées tel que
-             # Article D452-4 : plusieurs associations se transforment en une seule ; un identifiant répété compterait deux fois la même association, d'où SituationÀQualifier.
-             longueur de (filtrer associations_transformées selon b.identifiant = a.identifiant) > 1)
-    alors AgrementAssociationTransforméeD452_4Situation.SituationÀQualifier
-    # Article D452-4 : « plusieurs associations », soit au moins deux.
-    sinon si n >= 2 alors
-      si il existe a dans associations_transformées tel que a.bénéficiait_déjà_d_un_agrément
-      alors AgrementAssociationTransforméeD452_4Situation.TransformationAvecAuMoinsUnAgrément
-      sinon AgrementAssociationTransforméeD452_4Situation.TransformationSansAgrément
-    sinon AgrementAssociationTransforméeD452_4Situation.PasDeTransformationDePlusieursAssociations
+  # Interface de l'article D452-4 (fiche) : une liste qui répète un identifiant ou porte un compte de
+  # membres négatif n'est pas une liste valide ; la situation reste à qualifier.
+  définition liste_à_qualifier égal à
+    (existe association parmi associations_transformées tel que
+       # Interface de l'article D452-4 (fiche) : un identifiant présent plus d'une fois.
+       (nombre de (liste de autre parmi associations_transformées
+                   tel que autre.identifiant = association.identifiant)) > 1)
+    # Interface de l'article D452-4 (fiche) : un compte de membres est positif ou nul.
+    ou (existe association parmi associations_transformées tel que
+          association.nombre_de_membres_cotisants < 0)
 
-  # LEGIARTI000006641271
-  définition date_de_référence_de_l_ancienneté égal à
-    si situation = AgrementAssociationTransforméeD452_4Situation.TransformationAvecAuMoinsUnAgrément
-    alors Présent (minimum de (liste des date_de_création des associations agréées))
+  # Article D452-4, première phrase : « plusieurs associations ».
+  définition plusieurs_associations égal à nombre de associations_transformées > 1
+  # Article D452-4, première phrase : « dont l'une au moins est agréée ».
+  définition au_moins_une_agréée égal à
+    existe association parmi associations_transformées tel que
+      association.bénéficiait_déjà_d_un_agrément
+
+  # Article D452-4, première phrase : liste non valide.
+  définition situation sous condition liste_à_qualifier
+  conséquence égal à SituationÀQualifier
+  # Article D452-4, première phrase : plusieurs associations, dont l'une au moins est agréée, se
+  # transforment en une seule ; l'agrément doit être à nouveau sollicité.
+  définition situation
+  sous condition non liste_à_qualifier et plusieurs_associations et au_moins_une_agréée
+  conséquence égal à TransformationAvecAuMoinsUnAgrément
+  # Article D452-4, première phrase : plusieurs associations sans agrément ; la phrase ne règle pas ce
+  # cas, rendu comme tel.
+  définition situation
+  sous condition non liste_à_qualifier et plusieurs_associations et non au_moins_une_agréée
+  conséquence égal à TransformationSansAgrément
+  # Article D452-4, première phrase : une association seule, ou aucune, n'est pas visée.
+  définition situation
+  sous condition non liste_à_qualifier et non plusieurs_associations
+  conséquence égal à PasDeTransformationDePlusieursAssociations
+
+  # Article D452-4, deuxième phrase : « la date de création de la plus ancienne des associations parmi
+  # celles qui bénéficiaient déjà d'un agrément ».
+  définition création_la_plus_ancienne_parmi_les_agréées égal à
+    combine tout création parmi
+      (transforme chaque association parmi associations_transformées
+       tel que association.bénéficiait_déjà_d_un_agrément
+       en association.date_de_création)
+    dans plus_ancienne initialement Absent
+    avec
+      (selon plus_ancienne sous forme
+       -- Présent contenu retenue :
+         si création < retenue alors Présent contenu création sinon plus_ancienne
+       -- Absent : Présent contenu création)
+
+  # Article D452-4, deuxième phrase : « Dans ce cas », l'ancienneté s'apprécie à compter de cette date.
+  définition date_de_référence_de_l_ancienneté
+  sous condition situation = TransformationAvecAuMoinsUnAgrément
+  conséquence égal à création_la_plus_ancienne_parmi_les_agréées
+  # Article D452-4, deuxième phrase : hors de ce cas, aucune date de référence.
+  définition date_de_référence_de_l_ancienneté
+  sous condition situation != TransformationAvecAuMoinsUnAgrément
+  conséquence égal à Absent
+
+  # Article D452-4, troisième phrase : « le nombre des membres cotisants des associations adhérentes ».
+  définition membres_des_adhérentes égal à
+    somme entier de
+      (transforme chaque adhérente parmi associations_adhérentes
+       en adhérente.nombre_de_membres_cotisants)
+
+  # Article D452-4, troisième phrase, seconde lecture de la fiche : les membres directs de la
+  # fédération s'ajoutent ; inconnue si leur nombre n'est pas reçu.
+  définition nombre_avec_les_membres_directs égal à
+    selon nombre_de_membres_cotisants_directs sous forme
+    -- Présent contenu directs : Présent contenu (membres_des_adhérentes + directs)
+    -- Absent : Absent
+
+  # Article D452-4, troisième phrase : le critère ne vaut que pour une fédération d'associations.
+  définition état_du_nombre_de_membres sous condition non est_une_fédération
+  conséquence égal à HorsChamp
+  définition nombre_de_membres_cotisants_retenu sous condition non est_une_fédération
+  conséquence égal à Absent
+
+  # Article D452-4, troisième phrase, première lecture de la fiche : les seules adhérentes.
+  définition état_du_nombre_de_membres
+  sous condition
+    est_une_fédération et appréciation_lecture_du_nombre_de_membres = AdhérentesSeules
+  conséquence égal à NombreFerme
+  définition nombre_de_membres_cotisants_retenu
+  sous condition
+    est_une_fédération et appréciation_lecture_du_nombre_de_membres = AdhérentesSeules
+  conséquence égal à Présent contenu membres_des_adhérentes
+
+  # Article D452-4, troisième phrase, seconde lecture de la fiche : les membres directs s'ajoutent.
+  définition état_du_nombre_de_membres
+  sous condition
+    est_une_fédération et appréciation_lecture_du_nombre_de_membres = MembresDirectsAjoutés
+  conséquence égal à
+    si nombre_avec_les_membres_directs = Absent alors NombreÀQualifier sinon NombreFerme
+  définition nombre_de_membres_cotisants_retenu
+  sous condition
+    est_une_fédération et appréciation_lecture_du_nombre_de_membres = MembresDirectsAjoutés
+  conséquence égal à nombre_avec_les_membres_directs
+
+  # Article D452-4, troisième phrase, candidat AMBIGUITE de la fiche : sans lecture choisie, le nombre
+  # n'est ferme que si les deux lectures donnent le même nombre.
+  définition état_du_nombre_de_membres
+  sous condition
+    est_une_fédération et appréciation_lecture_du_nombre_de_membres = LectureNonChoisie
+  conséquence égal à
+    si nombre_avec_les_membres_directs = Présent contenu membres_des_adhérentes
+    alors NombreFerme
+    sinon NombreÀQualifier
+  définition nombre_de_membres_cotisants_retenu
+  sous condition
+    est_une_fédération et appréciation_lecture_du_nombre_de_membres = LectureNonChoisie
+  conséquence égal à
+    si nombre_avec_les_membres_directs = Présent contenu membres_des_adhérentes
+    alors Présent contenu membres_des_adhérentes
     sinon Absent
-
-  # LEGIARTI000006641271
-  définition nombre_de_membres_cotisants_retenu égal à
-    si est_une_fédération alors
-      soit somme égal à somme de (liste des nombre_de_membres_cotisants de associations_adhérentes) dans
-      selon appréciation_lecture_du_nombre_de_membres sous forme
-      -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.AdhérentesSeules :
-           Présent somme
-      -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.MembresDirectsAjoutés :
-           selon nombre_de_membres_cotisants_directs sous forme
-           -- Présent d : Présent (somme + d)
-           -- Absent : Absent
-      -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.LectureNonChoisie :
-           selon nombre_de_membres_cotisants_directs sous forme
-           # Article D452-4 : fédération, zéro membre direct n'ajoute rien à la somme des adhérentes.
-           -- Présent d : si d = 0 alors Présent somme sinon Absent
-           -- Absent : Absent
-    sinon Absent
-
-  # LEGIARTI000006641271
-  définition état_du_nombre_de_membres égal à
-    si non est_une_fédération alors AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.HorsChamp
-    sinon selon appréciation_lecture_du_nombre_de_membres sous forme
-    -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.AdhérentesSeules :
-         AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreFerme
-    -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.MembresDirectsAjoutés :
-         selon nombre_de_membres_cotisants_directs sous forme
-         -- Présent _ : AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreFerme
-         -- Absent : AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreÀQualifier
-    -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.LectureNonChoisie :
-         selon nombre_de_membres_cotisants_directs sous forme
-         # Article D452-4 : fédération, zéro membre direct laisse le nombre ferme.
-         -- Présent d : si d = 0 alors AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreFerme
-                       sinon AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreÀQualifier
-         -- Absent : AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreÀQualifier
 ```
 
 ```catala
 #[test]
-champ d'application Test_AgrementAssociationTransforméeD452_4_DeuxAssociationsDontUneAgréée:
-  définition résultat égal à
-    AgrementAssociationTransforméeD452_4 {
-      -- date_d_application : |2010-01-01|
-      -- associations_transformées :
-           [ AgrementAssociationTransforméeD452_4Association {
-               -- identifiant : 1
-               -- date_de_création : |1990-01-01|
-               -- bénéficiait_déjà_d_un_agrément : vrai
-               -- nombre_de_membres_cotisants : 10 } ;
-             AgrementAssociationTransforméeD452_4Association {
-               -- identifiant : 2
-               -- date_de_création : |2000-01-01|
-               -- bénéficiait_déjà_d_un_agrément : faux
-               -- nombre_de_membres_cotisants : 5 } ]
-      -- est_une_fédération : faux
-      -- associations_adhérentes : []
-      -- nombre_de_membres_cotisants_directs : Absent
-      -- appréciation_lecture_du_nombre_de_membres :
-           AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.LectureNonChoisie
-    }
-  assertion résultat.situation =
-    AgrementAssociationTransforméeD452_4Situation.TransformationAvecAuMoinsUnAgrément
-  assertion résultat.date_de_référence_de_l_ancienneté = Présent |1990-01-01|
-  assertion résultat.état_du_nombre_de_membres =
-    AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.HorsChamp
-```
+déclaration champ d'application TestAgrementAssociationTransforméeD452_4:
+  transformation_avec_agrément champ d'application AgrementAssociationTransforméeD452_4
+  transformation_sans_agrément champ d'application AgrementAssociationTransforméeD452_4
+  association_seule champ d'application AgrementAssociationTransforméeD452_4
+  aucune_association champ d'application AgrementAssociationTransforméeD452_4
+  identifiant_répété champ d'application AgrementAssociationTransforméeD452_4
+  compte_négatif champ d'application AgrementAssociationTransforméeD452_4
+  hors_fédération champ d'application AgrementAssociationTransforméeD452_4
+  adhérentes_seules champ d'application AgrementAssociationTransforméeD452_4
+  membres_directs_ajoutés champ d'application AgrementAssociationTransforméeD452_4
+  lecture_non_choisie champ d'application AgrementAssociationTransforméeD452_4
+  lecture_non_choisie_sans_membre_direct champ d'application AgrementAssociationTransforméeD452_4
+  membres_directs_inconnus_ajoutés champ d'application AgrementAssociationTransforméeD452_4
+  membres_directs_inconnus_sans_lecture champ d'application AgrementAssociationTransforméeD452_4
+  membres_directs_inconnus_adhérentes_seules champ d'application AgrementAssociationTransforméeD452_4
 
-Note : je n'ai pas pu compiler ni exécuter ce code (aucun outil autorisé). Les fonctions de liste (`longueur de`, `filtrer … selon`, `minimum de`, `somme de`, `liste des … de`) et la syntaxe des littéraux de structure sont à vérifier avec le compilateur Catala 1.3.2 et sa bibliothèque standard en français. Deux choix d'interprétation à valider : avec `LectureNonChoisie` et un nombre direct non reçu, le nombre est traité comme à qualifier ; et le cas « plusieurs associations, aucune agréée » est rendu en `TransformationSansAgrément` sans décider du régime d'agrément.
+champ d'application TestAgrementAssociationTransforméeD452_4:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois associations, deux agréées (créées en 1990 et 1995), une non agréée créée en 1985 ; la date retenue est 1990-05-01, la plus ancienne des seules agréées.
+  définition transformation_avec_agrément.date_d_application égal à |2005-09-28|
+  définition transformation_avec_agrément.associations_transformées égal à [
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 1 -- date_de_création: |1990-05-01|
+      -- bénéficiait_déjà_d_un_agrément: vrai -- nombre_de_membres_cotisants: 40 };
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 2 -- date_de_création: |1985-01-01|
+      -- bénéficiait_déjà_d_un_agrément: faux -- nombre_de_membres_cotisants: 0 };
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 3 -- date_de_création: |1995-03-01|
+      -- bénéficiait_déjà_d_un_agrément: vrai -- nombre_de_membres_cotisants: 25 }
+  ]
+  définition transformation_avec_agrément.est_une_fédération égal à faux
+  définition transformation_avec_agrément.associations_adhérentes égal à []
+  définition transformation_avec_agrément.nombre_de_membres_cotisants_directs égal à Absent
+  définition transformation_avec_agrément.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion transformation_avec_agrément.situation = TransformationAvecAuMoinsUnAgrément
+  assertion transformation_avec_agrément.date_de_référence_de_l_ancienneté = Présent contenu |1990-05-01|
+  assertion transformation_avec_agrément.état_du_nombre_de_membres = HorsChamp
+  assertion transformation_avec_agrément.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : deux associations sans agrément.
+  définition transformation_sans_agrément.date_d_application égal à |2005-09-28|
+  définition transformation_sans_agrément.associations_transformées égal à [
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 1 -- date_de_création: |1990-05-01|
+      -- bénéficiait_déjà_d_un_agrément: faux -- nombre_de_membres_cotisants: 40 };
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 2 -- date_de_création: |1985-01-01|
+      -- bénéficiait_déjà_d_un_agrément: faux -- nombre_de_membres_cotisants: 10 }
+  ]
+  définition transformation_sans_agrément.est_une_fédération égal à faux
+  définition transformation_sans_agrément.associations_adhérentes égal à []
+  définition transformation_sans_agrément.nombre_de_membres_cotisants_directs égal à Absent
+  définition transformation_sans_agrément.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion transformation_sans_agrément.situation = TransformationSansAgrément
+  assertion transformation_sans_agrément.date_de_référence_de_l_ancienneté = Absent
+  assertion transformation_sans_agrément.état_du_nombre_de_membres = HorsChamp
+  assertion transformation_sans_agrément.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : une seule association, agréée.
+  définition association_seule.date_d_application égal à |2005-09-28|
+  définition association_seule.associations_transformées égal à [
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 1 -- date_de_création: |1990-05-01|
+      -- bénéficiait_déjà_d_un_agrément: vrai -- nombre_de_membres_cotisants: 40 }
+  ]
+  définition association_seule.est_une_fédération égal à faux
+  définition association_seule.associations_adhérentes égal à []
+  définition association_seule.nombre_de_membres_cotisants_directs égal à Absent
+  définition association_seule.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion association_seule.situation = PasDeTransformationDePlusieursAssociations
+  assertion association_seule.date_de_référence_de_l_ancienneté = Absent
+  assertion association_seule.état_du_nombre_de_membres = HorsChamp
+  assertion association_seule.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : liste vide.
+  définition aucune_association.date_d_application égal à |2005-09-28|
+  définition aucune_association.associations_transformées égal à []
+  définition aucune_association.est_une_fédération égal à faux
+  définition aucune_association.associations_adhérentes égal à []
+  définition aucune_association.nombre_de_membres_cotisants_directs égal à Absent
+  définition aucune_association.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion aucune_association.situation = PasDeTransformationDePlusieursAssociations
+  assertion aucune_association.date_de_référence_de_l_ancienneté = Absent
+  assertion aucune_association.état_du_nombre_de_membres = HorsChamp
+  assertion aucune_association.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : deux associations agréées de même identifiant.
+  définition identifiant_répété.date_d_application égal à |2005-09-28|
+  définition identifiant_répété.associations_transformées égal à [
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 1 -- date_de_création: |1990-05-01|
+      -- bénéficiait_déjà_d_un_agrément: vrai -- nombre_de_membres_cotisants: 40 };
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 1 -- date_de_création: |1985-01-01|
+      -- bénéficiait_déjà_d_un_agrément: vrai -- nombre_de_membres_cotisants: 10 }
+  ]
+  définition identifiant_répété.est_une_fédération égal à faux
+  définition identifiant_répété.associations_adhérentes égal à []
+  définition identifiant_répété.nombre_de_membres_cotisants_directs égal à Absent
+  définition identifiant_répété.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion identifiant_répété.situation = SituationÀQualifier
+  assertion identifiant_répété.date_de_référence_de_l_ancienneté = Absent
+  assertion identifiant_répété.état_du_nombre_de_membres = HorsChamp
+  assertion identifiant_répété.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : deux associations dont l'une porte un compte de membres négatif.
+  définition compte_négatif.date_d_application égal à |2005-09-28|
+  définition compte_négatif.associations_transformées égal à [
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 1 -- date_de_création: |1990-05-01|
+      -- bénéficiait_déjà_d_un_agrément: vrai -- nombre_de_membres_cotisants: 40 };
+    AgrementAssociationTransforméeD452_4Association {
+      -- identifiant: 2 -- date_de_création: |1985-01-01|
+      -- bénéficiait_déjà_d_un_agrément: faux -- nombre_de_membres_cotisants: -1 }
+  ]
+  définition compte_négatif.est_une_fédération égal à faux
+  définition compte_négatif.associations_adhérentes égal à []
+  définition compte_négatif.nombre_de_membres_cotisants_directs égal à Absent
+  définition compte_négatif.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion compte_négatif.situation = SituationÀQualifier
+  assertion compte_négatif.date_de_référence_de_l_ancienneté = Absent
+  assertion compte_négatif.état_du_nombre_de_membres = HorsChamp
+  assertion compte_négatif.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : demande qui n'émane pas d'une fédération.
+  définition hors_fédération.date_d_application égal à |2005-09-28|
+  définition hors_fédération.associations_transformées égal à []
+  définition hors_fédération.est_une_fédération égal à faux
+  définition hors_fédération.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition hors_fédération.nombre_de_membres_cotisants_directs égal à Présent contenu 100
+  définition hors_fédération.appréciation_lecture_du_nombre_de_membres égal à AdhérentesSeules
+  assertion hors_fédération.situation = PasDeTransformationDePlusieursAssociations
+  assertion hors_fédération.date_de_référence_de_l_ancienneté = Absent
+  assertion hors_fédération.état_du_nombre_de_membres = HorsChamp
+  assertion hors_fédération.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : tiré de la fiche : fédération de 100 membres directs, adhérentes de 30 et 20 membres, lecture « adhérentes seules » ; 50.
+  définition adhérentes_seules.date_d_application égal à |2005-09-28|
+  définition adhérentes_seules.associations_transformées égal à []
+  définition adhérentes_seules.est_une_fédération égal à vrai
+  définition adhérentes_seules.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition adhérentes_seules.nombre_de_membres_cotisants_directs égal à Présent contenu 100
+  définition adhérentes_seules.appréciation_lecture_du_nombre_de_membres égal à AdhérentesSeules
+  assertion adhérentes_seules.situation = PasDeTransformationDePlusieursAssociations
+  assertion adhérentes_seules.date_de_référence_de_l_ancienneté = Absent
+  assertion adhérentes_seules.état_du_nombre_de_membres = NombreFerme
+  assertion adhérentes_seules.nombre_de_membres_cotisants_retenu = Présent contenu 50
+
+  # Cas d'essai synthétique : tiré de la fiche : même fédération, lecture « membres directs ajoutés » ; 150.
+  définition membres_directs_ajoutés.date_d_application égal à |2005-09-28|
+  définition membres_directs_ajoutés.associations_transformées égal à []
+  définition membres_directs_ajoutés.est_une_fédération égal à vrai
+  définition membres_directs_ajoutés.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition membres_directs_ajoutés.nombre_de_membres_cotisants_directs égal à Présent contenu 100
+  définition membres_directs_ajoutés.appréciation_lecture_du_nombre_de_membres égal à MembresDirectsAjoutés
+  assertion membres_directs_ajoutés.situation = PasDeTransformationDePlusieursAssociations
+  assertion membres_directs_ajoutés.date_de_référence_de_l_ancienneté = Absent
+  assertion membres_directs_ajoutés.état_du_nombre_de_membres = NombreFerme
+  assertion membres_directs_ajoutés.nombre_de_membres_cotisants_retenu = Présent contenu 150
+
+  # Cas d'essai synthétique : tiré de la fiche : même fédération, sans lecture ; 50 et 150 divergent.
+  définition lecture_non_choisie.date_d_application égal à |2005-09-28|
+  définition lecture_non_choisie.associations_transformées égal à []
+  définition lecture_non_choisie.est_une_fédération égal à vrai
+  définition lecture_non_choisie.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition lecture_non_choisie.nombre_de_membres_cotisants_directs égal à Présent contenu 100
+  définition lecture_non_choisie.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion lecture_non_choisie.situation = PasDeTransformationDePlusieursAssociations
+  assertion lecture_non_choisie.date_de_référence_de_l_ancienneté = Absent
+  assertion lecture_non_choisie.état_du_nombre_de_membres = NombreÀQualifier
+  assertion lecture_non_choisie.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : fédération sans membre direct (0), sans lecture ; les deux lectures donnent 50.
+  définition lecture_non_choisie_sans_membre_direct.date_d_application égal à |2005-09-28|
+  définition lecture_non_choisie_sans_membre_direct.associations_transformées égal à []
+  définition lecture_non_choisie_sans_membre_direct.est_une_fédération égal à vrai
+  définition lecture_non_choisie_sans_membre_direct.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition lecture_non_choisie_sans_membre_direct.nombre_de_membres_cotisants_directs égal à Présent contenu 0
+  définition lecture_non_choisie_sans_membre_direct.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion lecture_non_choisie_sans_membre_direct.situation = PasDeTransformationDePlusieursAssociations
+  assertion lecture_non_choisie_sans_membre_direct.date_de_référence_de_l_ancienneté = Absent
+  assertion lecture_non_choisie_sans_membre_direct.état_du_nombre_de_membres = NombreFerme
+  assertion lecture_non_choisie_sans_membre_direct.nombre_de_membres_cotisants_retenu = Présent contenu 50
+
+  # Cas d'essai synthétique : membres directs non reçus, lecture « membres directs ajoutés ».
+  définition membres_directs_inconnus_ajoutés.date_d_application égal à |2005-09-28|
+  définition membres_directs_inconnus_ajoutés.associations_transformées égal à []
+  définition membres_directs_inconnus_ajoutés.est_une_fédération égal à vrai
+  définition membres_directs_inconnus_ajoutés.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition membres_directs_inconnus_ajoutés.nombre_de_membres_cotisants_directs égal à Absent
+  définition membres_directs_inconnus_ajoutés.appréciation_lecture_du_nombre_de_membres égal à MembresDirectsAjoutés
+  assertion membres_directs_inconnus_ajoutés.situation = PasDeTransformationDePlusieursAssociations
+  assertion membres_directs_inconnus_ajoutés.date_de_référence_de_l_ancienneté = Absent
+  assertion membres_directs_inconnus_ajoutés.état_du_nombre_de_membres = NombreÀQualifier
+  assertion membres_directs_inconnus_ajoutés.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : membres directs non reçus, sans lecture.
+  définition membres_directs_inconnus_sans_lecture.date_d_application égal à |2005-09-28|
+  définition membres_directs_inconnus_sans_lecture.associations_transformées égal à []
+  définition membres_directs_inconnus_sans_lecture.est_une_fédération égal à vrai
+  définition membres_directs_inconnus_sans_lecture.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition membres_directs_inconnus_sans_lecture.nombre_de_membres_cotisants_directs égal à Absent
+  définition membres_directs_inconnus_sans_lecture.appréciation_lecture_du_nombre_de_membres égal à LectureNonChoisie
+  assertion membres_directs_inconnus_sans_lecture.situation = PasDeTransformationDePlusieursAssociations
+  assertion membres_directs_inconnus_sans_lecture.date_de_référence_de_l_ancienneté = Absent
+  assertion membres_directs_inconnus_sans_lecture.état_du_nombre_de_membres = NombreÀQualifier
+  assertion membres_directs_inconnus_sans_lecture.nombre_de_membres_cotisants_retenu = Absent
+
+  # Cas d'essai synthétique : membres directs non reçus, lecture « adhérentes seules » ; 50.
+  définition membres_directs_inconnus_adhérentes_seules.date_d_application égal à |2005-09-28|
+  définition membres_directs_inconnus_adhérentes_seules.associations_transformées égal à []
+  définition membres_directs_inconnus_adhérentes_seules.est_une_fédération égal à vrai
+  définition membres_directs_inconnus_adhérentes_seules.associations_adhérentes égal à [
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 11 -- nombre_de_membres_cotisants: 30 };
+    AgrementAssociationTransforméeD452_4AssociationAdhérente { -- identifiant: 12 -- nombre_de_membres_cotisants: 20 }
+  ]
+  définition membres_directs_inconnus_adhérentes_seules.nombre_de_membres_cotisants_directs égal à Absent
+  définition membres_directs_inconnus_adhérentes_seules.appréciation_lecture_du_nombre_de_membres égal à AdhérentesSeules
+  assertion membres_directs_inconnus_adhérentes_seules.situation = PasDeTransformationDePlusieursAssociations
+  assertion membres_directs_inconnus_adhérentes_seules.date_de_référence_de_l_ancienneté = Absent
+  assertion membres_directs_inconnus_adhérentes_seules.état_du_nombre_de_membres = NombreFerme
+  assertion membres_directs_inconnus_adhérentes_seules.nombre_de_membres_cotisants_retenu = Présent contenu 50
+```

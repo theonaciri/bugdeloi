@@ -4,6 +4,8 @@ L'agrément peut être retiré, après avis du procureur général et de l'Autor
 
 Interface `RetraitAgrémentAssociationInvestisseurs@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
 
+L'appelant dit si un retrait d'agrément a été décidé, s'il apprécie qu'une condition d'agrément n'est plus remplie (conditions définies par d'autres articles, non traduits), et si les deux avis et la mise en demeure sont intervenus avant le retrait. La sortie dit si le retrait est régulier, irrégulier ou non décidé ; le retrait reste une faculté, jamais une conséquence du motif, et la publication n'est pas traduite.
+
 ```catala
 déclaration énumération RetraitAgrémentAssociationInvestisseursRégularité:
   -- RetraitRégulier
@@ -18,62 +20,98 @@ déclaration champ d'application RetraitAgrémentAssociationInvestisseurs:
   entrée avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait contenu booléen
   entrée mise_en_demeure_préalable_effectuée contenu booléen
   résultat régularité_du_retrait contenu RetraitAgrémentAssociationInvestisseursRégularité
-```
+  interne conditions_du_retrait_réunies contenu booléen
 
-```catala
 champ d'application RetraitAgrémentAssociationInvestisseurs:
-  # Article D452-8 (LEGIARTI000006641305) : version applicable à compter du 2005-09-28
+  # LEGIARTI000006641305, version applicable à compter du 2005-09-28.
   assertion date_d_application >= |2005-09-28|
 
-  # Article D452-8 : le retrait est une faculté, jamais une conséquence automatique
-  définition régularité_du_retrait égale à
-    si non retrait_décidé
-    alors RetraitAgrémentAssociationInvestisseursRégularité.RetraitNonDécidé
-    sinon si appréciation_au_moins_une_condition_d_agrément_non_remplie
-      et avis_du_procureur_général_rendu_avant_le_retrait
-      et avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait
-      et mise_en_demeure_préalable_effectuée
-    alors RetraitAgrémentAssociationInvestisseursRégularité.RetraitRégulier
-    sinon RetraitAgrémentAssociationInvestisseursRégularité.RetraitIrrégulier
+  # Article D452-8, première phrase : retrait « après avis du procureur général et de l'Autorité des
+  # marchés financiers, lorsque l'association ne remplit plus l'une des conditions d'agrément » ;
+  # deuxième phrase : mise en demeure préalable de présenter ses observations.
+  définition conditions_du_retrait_réunies égal à
+    appréciation_au_moins_une_condition_d_agrément_non_remplie
+    et avis_du_procureur_général_rendu_avant_le_retrait
+    et avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait
+    et mise_en_demeure_préalable_effectuée
+
+  # Article D452-8, première phrase : l'agrément « peut » être retiré ; sans décision, rien à examiner.
+  définition régularité_du_retrait sous condition non retrait_décidé
+  conséquence égal à RetraitNonDécidé
+
+  # Article D452-8, première et deuxième phrases : retrait décidé, motif et procédure réunis.
+  définition régularité_du_retrait sous condition retrait_décidé et conditions_du_retrait_réunies
+  conséquence égal à RetraitRégulier
+
+  # Article D452-8, première et deuxième phrases : retrait décidé sans motif ou sans l'une des étapes
+  # préalables.
+  définition régularité_du_retrait
+  sous condition retrait_décidé et non conditions_du_retrait_réunies
+  conséquence égal à RetraitIrrégulier
 ```
 
 ```catala
 #[test]
-champ d'application TestRetraitRégulier:
-  définition résultat égale à
-    RetraitAgrémentAssociationInvestisseurs {
-      -- date_d_application: |2006-01-01|
-      -- retrait_décidé: vrai
-      -- appréciation_au_moins_une_condition_d_agrément_non_remplie: vrai
-      -- avis_du_procureur_général_rendu_avant_le_retrait: vrai
-      -- avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait: vrai
-      -- mise_en_demeure_préalable_effectuée: vrai
-    }
-  assertion résultat.régularité_du_retrait = RetraitAgrémentAssociationInvestisseursRégularité.RetraitRégulier
+déclaration champ d'application TestRetraitAgrémentAssociationInvestisseurs:
+  retrait_régulier champ d'application RetraitAgrémentAssociationInvestisseurs
+  retrait_non_décidé champ d'application RetraitAgrémentAssociationInvestisseurs
+  sans_motif champ d'application RetraitAgrémentAssociationInvestisseurs
+  sans_avis_du_procureur champ d'application RetraitAgrémentAssociationInvestisseurs
+  sans_avis_de_l_amf champ d'application RetraitAgrémentAssociationInvestisseurs
+  sans_mise_en_demeure champ d'application RetraitAgrémentAssociationInvestisseurs
 
-#[test]
-champ d'application TestMiseEnDemeureAbsente:
-  définition résultat égale à
-    RetraitAgrémentAssociationInvestisseurs {
-      -- date_d_application: |2006-01-01|
-      -- retrait_décidé: vrai
-      -- appréciation_au_moins_une_condition_d_agrément_non_remplie: vrai
-      -- avis_du_procureur_général_rendu_avant_le_retrait: vrai
-      -- avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait: vrai
-      -- mise_en_demeure_préalable_effectuée: faux
-    }
-  assertion résultat.régularité_du_retrait = RetraitAgrémentAssociationInvestisseursRégularité.RetraitIrrégulier
+champ d'application TestRetraitAgrémentAssociationInvestisseurs:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait décidé, condition non remplie, avis et mise en demeure préalables.
+  définition retrait_régulier.date_d_application égal à |2005-09-28|
+  définition retrait_régulier.retrait_décidé égal à vrai
+  définition retrait_régulier.appréciation_au_moins_une_condition_d_agrément_non_remplie égal à vrai
+  définition retrait_régulier.avis_du_procureur_général_rendu_avant_le_retrait égal à vrai
+  définition retrait_régulier.avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait égal à vrai
+  définition retrait_régulier.mise_en_demeure_préalable_effectuée égal à vrai
+  assertion retrait_régulier.régularité_du_retrait = RetraitRégulier
 
-#[test]
-champ d'application TestFaculté:
-  définition résultat égale à
-    RetraitAgrémentAssociationInvestisseurs {
-      -- date_d_application: |2006-01-01|
-      -- retrait_décidé: faux
-      -- appréciation_au_moins_une_condition_d_agrément_non_remplie: vrai
-      -- avis_du_procureur_général_rendu_avant_le_retrait: vrai
-      -- avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait: vrai
-      -- mise_en_demeure_préalable_effectuée: vrai
-    }
-  assertion résultat.régularité_du_retrait = RetraitAgrémentAssociationInvestisseursRégularité.RetraitNonDécidé
+  # Cas d'essai synthétique : motif et procédure réunis, aucun retrait décidé.
+  définition retrait_non_décidé.date_d_application égal à |2005-09-28|
+  définition retrait_non_décidé.retrait_décidé égal à faux
+  définition retrait_non_décidé.appréciation_au_moins_une_condition_d_agrément_non_remplie égal à vrai
+  définition retrait_non_décidé.avis_du_procureur_général_rendu_avant_le_retrait égal à vrai
+  définition retrait_non_décidé.avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait égal à vrai
+  définition retrait_non_décidé.mise_en_demeure_préalable_effectuée égal à vrai
+  assertion retrait_non_décidé.régularité_du_retrait = RetraitNonDécidé
+
+  # Cas d'essai synthétique : retrait décidé alors que les conditions d'agrément sont remplies.
+  définition sans_motif.date_d_application égal à |2005-09-28|
+  définition sans_motif.retrait_décidé égal à vrai
+  définition sans_motif.appréciation_au_moins_une_condition_d_agrément_non_remplie égal à faux
+  définition sans_motif.avis_du_procureur_général_rendu_avant_le_retrait égal à vrai
+  définition sans_motif.avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait égal à vrai
+  définition sans_motif.mise_en_demeure_préalable_effectuée égal à vrai
+  assertion sans_motif.régularité_du_retrait = RetraitIrrégulier
+
+  # Cas d'essai synthétique : retrait sans avis préalable du procureur général.
+  définition sans_avis_du_procureur.date_d_application égal à |2005-09-28|
+  définition sans_avis_du_procureur.retrait_décidé égal à vrai
+  définition sans_avis_du_procureur.appréciation_au_moins_une_condition_d_agrément_non_remplie égal à vrai
+  définition sans_avis_du_procureur.avis_du_procureur_général_rendu_avant_le_retrait égal à faux
+  définition sans_avis_du_procureur.avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait égal à vrai
+  définition sans_avis_du_procureur.mise_en_demeure_préalable_effectuée égal à vrai
+  assertion sans_avis_du_procureur.régularité_du_retrait = RetraitIrrégulier
+
+  # Cas d'essai synthétique : retrait sans avis préalable de l'Autorité des marchés financiers.
+  définition sans_avis_de_l_amf.date_d_application égal à |2005-09-28|
+  définition sans_avis_de_l_amf.retrait_décidé égal à vrai
+  définition sans_avis_de_l_amf.appréciation_au_moins_une_condition_d_agrément_non_remplie égal à vrai
+  définition sans_avis_de_l_amf.avis_du_procureur_général_rendu_avant_le_retrait égal à vrai
+  définition sans_avis_de_l_amf.avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait égal à faux
+  définition sans_avis_de_l_amf.mise_en_demeure_préalable_effectuée égal à vrai
+  assertion sans_avis_de_l_amf.régularité_du_retrait = RetraitIrrégulier
+
+  # Cas d'essai synthétique : retrait sans mise en demeure préalable.
+  définition sans_mise_en_demeure.date_d_application égal à |2005-09-28|
+  définition sans_mise_en_demeure.retrait_décidé égal à vrai
+  définition sans_mise_en_demeure.appréciation_au_moins_une_condition_d_agrément_non_remplie égal à vrai
+  définition sans_mise_en_demeure.avis_du_procureur_général_rendu_avant_le_retrait égal à vrai
+  définition sans_mise_en_demeure.avis_de_l_Autorité_des_marchés_financiers_rendu_avant_le_retrait égal à vrai
+  définition sans_mise_en_demeure.mise_en_demeure_préalable_effectuée égal à faux
+  assertion sans_mise_en_demeure.régularité_du_retrait = RetraitIrrégulier
 ```
