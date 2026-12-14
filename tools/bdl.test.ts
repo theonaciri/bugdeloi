@@ -40,13 +40,16 @@ const mockCurl = `#!/usr/bin/env bash
 set -euo pipefail
 method=GET
 role=
+limit=
 origin=
 while (( $# )); do
   case $1 in
     --request) method=$2; shift ;;
-    --data-urlencode) [[ $2 != role=* ]] || role=\${2#role=}; shift ;;
+    --data-urlencode) [[ $2 != role=* ]] || role=\${2#role=}; [[ $2 != limit=* ]] || limit=\${2#limit=}; shift ;;
+    --data-binary) [[ $2 == @- ]]; read -r payload; shift ;;
+    */desk/beat-batch) url=$1 ;;
     --output) output=$2; shift ;;
-    --header) origin=$2; shift ;;
+    --header) [[ $2 != Origin:* ]] || origin=$2; shift ;;
     --config) read -r url; shift ;;
   esac
   shift
@@ -55,6 +58,12 @@ if [[ $method == POST ]]; then
   # Le jeton d'une reprise n'est jamais transmis aux processus enfants par l'environnement.
   [[ -z \${BDL_LEASE_TOKEN:-} ]] || printf 'env-token\\n' >> "$BDL_TEST_REQUESTS"
   printf '%s\\n' "$origin" "$url" >> "$BDL_TEST_REQUESTS"
+  if [[ $url == */desk/beat-batch ]]; then
+    printf '%s\\n' "$payload" >> "$BDL_TEST_REQUESTS"
+    printf '%s' "\${BDL_TEST_BATCH_STATUS:-200}"
+    jq '{results: [.leases[] | {lease: ., status: (if . == env.BDL_TEST_GONE then 410 else 200 end)}]}' <<< "$payload" > "$output"
+    exit 0
+  fi
   # Délai de réponse facultatif (battement encore en vol quand la commande se termine).
   [[ -z \${BDL_TEST_POST_DELAY:-} ]] || sleep "$BDL_TEST_POST_DELAY"
   # Réponse retenue jusqu'au signal du test (fichier BDL_TEST_POST_GATE), 10 s au plus : sans signal, la requête
@@ -85,7 +94,10 @@ if [[ $method == POST ]]; then
   printf '%s' "$status"
 else
   printf '%s\\n' "$role" >> "$BDL_TEST_REQUESTS"
-  if [[ $role == translate && $BDL_TEST_FALLBACK == yes ]]; then
+  [[ -z \${BDL_TEST_LIMIT:-} || $limit == "$BDL_TEST_LIMIT" ]] || exit 1
+  if [[ -n \${BDL_TEST_THROTTLE:-} && $(wc -l < "$BDL_TEST_REQUESTS") -le $BDL_TEST_THROTTLE ]]; then
+    printf 429
+  elif [[ $role == translate && $BDL_TEST_FALLBACK == yes ]]; then
     printf 204
   else
     printf '%s' "$BDL_TEST_CLAIM" > "$output"
@@ -242,6 +254,29 @@ describe('tools/bdl.sh', () => {
     expect(await Bun.file(savedLease()).exists()).toBe(true)
   })
 
+  test('records the reservation time and counts every check of a task', async () => {
+    for (const name of ['bun', 'podman']) {
+      await writeFile(join(repo, 'bin', name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    }
+    const metrics = async () =>
+      JSON.parse(await readFile(join(repo, '.bdl', 'metrics', `${task}.json`), 'utf8'))
+    const before = Math.floor(Date.now() / 1000)
+    expect(run(['next']).code).toBe(0)
+    const started = await metrics()
+    expect(started.check_attempts).toBe(0)
+    expect(started.started_at).toBeGreaterThanOrEqual(before)
+    expect(run(['check', task]).code).toBe(0)
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
+
+    // Sans relevé, check reste silencieux et n'en invente pas.
+    await rm(join(repo, '.bdl', 'metrics'), { recursive: true })
+    const checked = run(['check', task])
+    expect(checked.code).toBe(0)
+    expect(checked.stderr).toBe('')
+    expect(await Bun.file(join(repo, '.bdl', 'metrics', `${task}.json`)).exists()).toBe(false)
+  })
+
   test('retains the lease on failed release and removes it after HTTP 204', async () => {
     expect(run(['next']).code).toBe(0)
     expect(run(['release', task, 'submitted'], { BDL_TEST_POST_STATUS: '503' }).code).toBe(1)
@@ -285,6 +320,25 @@ describe('tools/bdl.sh', () => {
     expect(commands).toEndWith(
       `/work\nghcr.io/theonaciri/bugdeloi-catala:1.3.2\nclerk\ntest\n--color=never\n${allowedPath}\n`,
     )
+  })
+
+  test('leaves a translation to CI without a container, after the static checks', async () => {
+    const mock = (exit: number) =>
+      writeFile(
+        join(repo, 'bin', 'bun'),
+        `#!/bin/bash\nprintf "%s\\n" bun "$@" >> "$BDL_TEST_REQUESTS"\nexit ${exit}\n`,
+        { mode: 0o755 },
+      )
+    await mock(0)
+    expect(run(['next']).code).toBe(0)
+    await writeFile(join(repo, '.bdl', 'config'), 'engine=none\n')
+    const checked = run(['check', task])
+    expect(checked.code).toBe(0)
+    expect(checked.stderr).toContain('Traduction non compilée ici')
+    expect(await requests()).toBe('translate\nbun\nscripts/check-corpus-pr.ts\n')
+    // Les contrôles sans conteneur (texte LEGI, citations, tests) restent bloquants.
+    await mock(1)
+    expect(run(['check', task]).code).not.toBe(0)
   })
 
   test('renews the lease before a long check and stops when the desk took the task back', async () => {
@@ -421,12 +475,40 @@ describe('tools/bdl.sh', () => {
     expect((await readdir(repo)).sort()).toEqual(['.git', 'bin'])
   })
 
-  test('reserves several tasks with next N and announces the owner link once', async () => {
-    const result = run(['next', '2'])
+  test('reserves next 3 in one request and announces the owner link once', async () => {
+    const tasks = [1, 2, 3].map((i) => ({
+      ...claim,
+      lease: crypto.randomUUID(),
+      task: { ...claim.task, id: task + i, allowed_paths: [`cgi/article_${i}.catala_fr`] },
+    }))
+    const result = run(['next', '3'], {
+      BDL_TEST_LIMIT: '3',
+      BDL_TEST_CLAIM: JSON.stringify({ count: 3, tasks }),
+    })
     expect(result.code).toBe(0)
-    expect(result.stdout.match(/Tâche réservée/g)?.length).toBe(2)
+    expect(result.stdout.match(/Tâche réservée/g)?.length).toBe(3)
     expect(result.stdout.match(/J’ai rejoint/g)?.length).toBe(1)
-    expect(await requests()).toBe('translate\ntranslate\n')
+    expect(await requests()).toBe('translate\n')
+    for (const item of tasks) {
+      const saved = JSON.parse(await readFile(join(repo, '.bdl', 'leases', `${item.task.id}.json`), 'utf8'))
+      expect(saved.lease).toBe(item.lease)
+      expect(saved.tasks).toBeUndefined()
+      expect(await readFile(join(repo, 'corpus', item.task.allowed_paths[0] ?? ''), 'utf8')).toContain(
+        legalText,
+      )
+    }
+  })
+
+  test('retries next on 429 and accepts a legacy single claim', async () => {
+    const result = run(['next', '3'], { BDL_TEST_THROTTLE: '2', BDL_THROTTLE_SECONDS: '0' })
+    expect(result.code).toBe(0)
+    expect(await requests()).toBe('translate\n'.repeat(3))
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(lease)
+  })
+
+  test('stops after three throttled attempts', async () => {
+    expect(run(['next'], { BDL_TEST_THROTTLE: '4', BDL_THROTTLE_SECONDS: '0' }).code).toBe(1)
+    expect(await requests()).toBe('translate\n'.repeat(3))
   })
 
   test('stops next N at the first empty queue', async () => {
@@ -801,7 +883,54 @@ describe('tools/bdl.sh', () => {
     const result = run(['beat', '--all'], { BDL_TEST_POST_STATUS: '200' })
     expect(result.code).toBe(0)
     expect(result.stdout.match(/Bail renouvelé/g)?.length).toBe(2)
-    expect((await requests()).match(/desk\/beat/g)?.length).toBe(2)
+    expect(await requests()).toBe(
+      `Origin: ${origin}\n${origin}/desk/beat-batch\n${JSON.stringify({ leases: [lease, '00000000-0000-4000-8000-000000000002'] })}\n`,
+    )
+    const mixed = run(['beat', '--all'], { BDL_TEST_GONE: lease })
+    expect(mixed.code).toBe(1)
+    expect(mixed.stdout).toContain('STOPPED')
+    expect(await readdir(leases)).toEqual(['translate-LEGIARTI000000000002.json'])
+  })
+
+  test('splits heartbeat batches by origin and at 50 leases', async () => {
+    const dir = join(repo, '.bdl', 'leases')
+    await mkdir(dir, { recursive: true })
+    const other = 'https://other.example'
+    const tokens = Array.from({ length: 52 }, () => crypto.randomUUID())
+    for (const [i, token] of tokens.entries()) {
+      const id = `task-${i}`
+      await writeFile(
+        join(dir, `${id}.json`),
+        JSON.stringify({ task: { id }, lease: token, origin: i === 51 ? other : origin }),
+      )
+    }
+    expect(run(['beat', '--all']).code).toBe(0)
+    const lines = (await requests()).trim().split('\n')
+    expect(lines).toHaveLength(9)
+    const main: string[] = []
+    const sizes: number[] = []
+    for (let i = 0; i < lines.length; i += 3) {
+      const batch: string[] = JSON.parse(lines[i + 2] ?? '').leases
+      if (lines[i] === `Origin: ${other}`) {
+        expect(lines[i + 1]).toBe(`${other}/desk/beat-batch`)
+        expect(batch).toEqual([tokens[51]])
+      } else {
+        expect(lines[i]).toBe(`Origin: ${origin}`)
+        expect(lines[i + 1]).toBe(`${origin}/desk/beat-batch`)
+        main.push(...batch)
+        sizes.push(batch.length)
+      }
+    }
+    expect(sizes).toEqual([50, 1])
+    expect(main.sort()).toEqual(tokens.slice(0, 51).sort())
+  }, 120_000)
+
+  test('falls back to individual heartbeats on 404', async () => {
+    expect(run(['next']).code).toBe(0)
+    expect(run(['beat', '--all'], { BDL_TEST_BATCH_STATUS: '404' }).code).toBe(0)
+    const log = await requests()
+    expect(log).toContain('/desk/beat-batch')
+    expect(log).toContain(`/desk/beat?lease=${lease}`)
   })
 
   test('submits a batch in one commit with one trailer per task, then releases each lease', async () => {
@@ -832,7 +961,7 @@ describe('tools/bdl.sh', () => {
       }
       const leases = join(repo, '.bdl', 'leases')
       await mkdir(leases, { recursive: true })
-      const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002']
+      const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002'] as const
       for (const [i, id] of ids.entries()) {
         const path = `cgi/article_${i + 1}.catala_fr`
         await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
@@ -840,7 +969,7 @@ describe('tools/bdl.sh', () => {
           join(repo, 'corpus', path),
           `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
             i === 0
-              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n  # Article 2 du CGI : taux 10 %.\n'
               : ''
           }\`\`\`\n`,
         )
@@ -851,19 +980,43 @@ describe('tools/bdl.sh', () => {
             lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
             task: { ...claim.task, id, allowed_paths: [path] },
             origin,
-            family: 'anthropic',
+            family: 'local-autre',
             model: 'test-model',
           }),
         )
       }
+      const before = git('rev-parse', 'HEAD')
+      const secondLease = join(leases, `${ids[1]}.json`)
+      const original = await readFile(secondLease, 'utf8')
+      await writeFile(secondLease, JSON.stringify({ ...JSON.parse(original), model: 'autre-modèle' }))
+      const mixed = run(['submit-batch', ...ids])
+      expect(mixed.stderr).toContain('un seul modèle')
+      expect(mixed.code).toBe(1)
+      await writeFile(secondLease, original)
+      const repeated = run(['submit-batch', ids[0], ids[0]])
+      expect(repeated.stderr).toContain('Tâche répétée')
+      expect(repeated.code).toBe(1)
+      expect(git('rev-parse', 'HEAD')).toBe(before)
+      expect(await readdir(repo)).not.toContain('requests')
+      await writeFile(join(repo, '.bdl', 'retour.depose.md'), 'ancien lot')
+      await writeFile(join(repo, '.bdl', 'retour.md'), '1. Temps perdu : rien à signaler.\n')
       const result = run(['submit-batch', ...ids])
       expect(result.stderr).not.toContain('invalide')
       expect(result.code).toBe(0)
       expect(result.stdout).toContain(`Tâche déposée : ${ids[1]}`)
+      // Réflexion publiée avec ce lot, et avec lui seul.
+      expect(await requests()).toContain('## Retour d’expérience\n\n1. Temps perdu : rien à signaler.')
+      expect(await readFile(join(repo, '.bdl', 'retour.depose.md'), 'utf8')).toBe('ancien lot')
+      const archive = (await readdir(join(repo, '.bdl'))).find((name) => /^retour\.depose\.\w{8}$/.test(name))
+      expect(archive).toBeDefined()
+      expect(await readFile(join(repo, '.bdl', archive ?? '', 'retour.md'), 'utf8')).toContain(
+        'rien à signaler',
+      )
+      expect(await readdir(join(repo, '.bdl'))).not.toContain('retour.md')
       const message = git('log', '-1', '--format=%B')
       expect(message).toContain(`BugDeLoi-Task: ${ids[0]}\nBugDeLoi-Task: ${ids[1]}\n`)
       expect(message).toContain(
-        'BugDeLoi-Role: translate\nBugDeLoi-Family: anthropic\nBugDeLoi-Model: test-model',
+        'BugDeLoi-Role: translate\nBugDeLoi-Family: local-autre\nBugDeLoi-Model: test-model',
       )
       expect(git('show', '--name-only', '--format=', 'HEAD').trim().split('\n').sort()).toEqual([
         'corpus/cgi/article_1.catala_fr',
@@ -874,6 +1027,7 @@ describe('tools/bdl.sh', () => {
       expect(log).toContain('Choix d’interprétation à relire')
       expect(log).toContain('- `cgi/article_1.catala_fr:4` : lecture choisie, suite de la note.')
       expect(log).not.toContain('citation')
+      expect(log).not.toContain('taux 10')
       expect(log.match(/reason=submitted/g)?.length).toBe(2)
       expect(await readdir(leases)).toEqual([])
     } finally {
@@ -1152,7 +1306,7 @@ describe('tools/bdl.sh', () => {
       // bun journalise ses arguments : le contrôle aveugle reçoit chaque fichier avec son bail.
       await writeFile(
         join(repo, 'bin', 'bun'),
-        '#!/bin/sh\nshift 2\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        '#!/bin/sh\nshift\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
         { mode: 0o755 },
       )
       const leases = join(repo, '.bdl', 'leases')
@@ -1616,7 +1770,7 @@ describe('tools/bdl.sh', () => {
           join(repo, 'corpus', path),
           `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
             i === 0
-              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n  # Article 2 du CGI : taux 10 %.\n'
               : ''
           }\`\`\`\n`,
         )
@@ -1640,6 +1794,10 @@ describe('tools/bdl.sh', () => {
         `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/lot-${ids[0]} -f base=main -f title=`,
       )
       expect(await requests()).toContain('Relecture externe du corpus')
+      // Une des deux tâches n'a pas de relevé : aucune somme partielle n'est publiée.
+      expect(await requests()).toContain(
+        '<!-- bugdeloi-metrics: {"local_seconds":null,"check_attempts":null,"articles":2,"role":"translate","family":"anthropic","model":"test-model"} -->',
+      )
       expect(await readdir(leases)).toEqual([])
     } finally {
       await rm(remote, { recursive: true, force: true })
@@ -1694,10 +1852,18 @@ exec "${realGit}" "$@"
         join(leases, `${task}.json`),
         JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
       )
+      await mkdir(join(repo, '.bdl', 'metrics'), { recursive: true })
+      await writeFile(
+        join(repo, '.bdl', 'metrics', `${task}.json`),
+        JSON.stringify({ started_at: Math.floor(Date.now() / 1000) - 90, check_attempts: 3 }),
+      )
       const result = run(['submit', task])
       expect(result.code).toBe(0)
       expect(await requests()).toContain(
         `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/${task} -f base=main -f title=`,
+      )
+      expect(await requests()).toMatch(
+        /### Métriques d’exécution locale\n\n<!-- bugdeloi-metrics: \{"local_seconds":\d+,"check_attempts":3,"articles":1,"role":"translate","family":"anthropic","model":"test-model"\} -->\n\nTemps local : 1 min \d+ s · essais `check` : 3 · articles : 1\./,
       )
 
       // Une réécriture pushInsteadOf vers un autre hébergeur est refusée au lieu de retomber sur origin.url.
@@ -1803,6 +1969,79 @@ fi
     expect(commands).toContain('./LEGIARTI000000000042.catala_fr\n')
   })
 
+  test('tries a sheet interface: writes a template, runs it once filled, reads a sheet at a commit', async () => {
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync(['git', '-c', 'user.email=t@example.invalid', '-c', 'user.name=T', ...args], {
+        cwd: repo,
+      })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString().trim()
+    }
+    await mkdir(join(repo, 'corpus', 'analyses'), { recursive: true })
+    const real = join(import.meta.dir, '..', 'scripts', 'sheet-try.ts')
+    // Le dépôt fictif n'a pas de scripts : le faux bun lance le vrai avec les mêmes arguments.
+    await writeFile(
+      join(repo, 'bin', 'bun'),
+      `#!/bin/bash\nshift\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(real)} "$@"\n`,
+      { mode: 0o755 },
+    )
+    await writeFile(
+      join(repo, 'bin', 'podman'),
+      `#!/bin/bash\n[[ "$*" == *" timeout -k 5s 300s clerk test "* ]] || exit 125
+for arg; do [[ $arg != *:/work:ro ]] || cat "\${arg%:/work:ro}/essai.catala_fr" >> "$BDL_TEST_REQUESTS"; done
+exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
+      { mode: 0o755 },
+    )
+    const name = 'LEGIARTI000000000042'
+    await writeFile(
+      join(repo, 'corpus', 'analyses', `${name}.md`),
+      "# Article 42\n\n## Interface proposée\n\n```catala\ndéclaration champ d'application T:\n  entrée a contenu entier\n  résultat b contenu entier\n```\n",
+    )
+    const first = run(['try', `analyses/${name}.md`])
+    expect(first.code).toBe(0)
+    expect(first.stdout).toContain('Modèle écrit')
+    const trial = join(repo, '.bdl', 'essais', `${name}.catala_fr`)
+    expect(run(['try', `analyses/${name}.md`]).stderr).toContain('à écrire')
+    await writeFile(trial, (await readFile(trial, 'utf8')).replaceAll('??', '1'))
+    const second = run(['try', `corpus/analyses/${name}.md`])
+    expect(second.code).toBe(0)
+    expect(second.stdout).toContain('[OK] Essai réussi')
+    for (const [status, message] of [
+      ['124', 'Délai'],
+      ['137', 'Conteneur tué'],
+      ['127', 'timeout ou clerk'],
+    ] as const) {
+      const failed = run(['try', `analyses/${name}.md`], { BDL_TEST_TRIAL_STATUS: status })
+      expect(failed.code).not.toBe(0)
+      expect(failed.stderr).toContain(message)
+      expect(failed.stdout).not.toContain('Essai réussi')
+    }
+    expect(await requests()).toContain("déclaration champ d'application T:\n  entrée a contenu entier")
+
+    git('add', 'corpus')
+    git('commit', '--quiet', '-m', 'fiche')
+    const commit = git('rev-parse', 'HEAD')
+    await rm(join(repo, 'corpus', 'analyses', `${name}.md`))
+    expect(run(['try', `${commit}:analyses/${name}.md`]).stdout).toContain(`${name}-${commit.slice(0, 8)}`)
+    expect(run(['try', `${'0'.repeat(40)}:analyses/${name}.md`]).stderr).toContain('absent de ce clone')
+    expect(run(['try', `${commit}:analyses/LEGIARTI000000000043.md`]).stderr).toContain('ne contient pas')
+    for (const refused of [
+      'analyses/../../secret.md',
+      'cgi/article_42.catala_fr',
+      `HEAD~1:analyses/${name}.md`,
+    ])
+      expect(run(['try', refused]).code).toBe(1)
+
+    // Sans moteur de conteneurs, try échoue dès le premier appel sans créer de modèle inutile.
+    await mkdir(join(repo, '.bdl'), { recursive: true })
+    await writeFile(join(repo, '.bdl', 'config'), 'engine=none\n')
+    await rm(join(repo, '.bdl', 'essais'), { recursive: true, force: true })
+    const noEngine = run(['try', `${commit}:analyses/${name}.md`])
+    expect(noEngine.code).toBe(1)
+    expect(noEngine.stderr).toContain('sautez try')
+    expect(await stat(join(repo, '.bdl', 'essais')).catch(() => null)).toBeNull()
+  })
+
   test('checks oracle YAML against the lease public signature without reading blind_to', async () => {
     const oracleTask = 'oracle-LEGIARTI000006302200'
     const oraclePath = 'oracles/cgi/legiarti000006302200.yaml'
@@ -1810,11 +2049,10 @@ fi
     await mkdir(leases, { recursive: true })
     await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
     await mkdir(join(repo, 'packages', 'core', 'src'), { recursive: true })
-    // Copie le module réel packages/core/src/oracles.ts dans le dépôt temporaire pour tester la vraie validation.
-    await writeFile(
-      join(repo, 'packages', 'core', 'src', 'oracles.ts'),
-      await readFile(join(import.meta.dir, '..', 'packages', 'core', 'src', 'oracles.ts'), 'utf8'),
-    )
+    await mkdir(join(repo, 'scripts'))
+    // Copie le vrai contrôle et son module dans le dépôt temporaire.
+    for (const path of ['scripts/check-oracle-lease.ts', 'packages/core/src/oracles.ts'])
+      await writeFile(join(repo, path), await readFile(join(import.meta.dir, '..', path), 'utf8'))
     await mkdir(join(repo, 'corpus', 'interfaces'), { recursive: true })
     await writeFile(
       join(repo, 'corpus', 'interfaces', 'TypesAccent.catala_fr'),
@@ -2059,9 +2297,9 @@ esac
   const declared = ['setup', '--family', 'mistral', '--model', 'devstral-3']
 
   test('remembers the declared model for every later shell, and the environment still wins', async () => {
-    // setup ne contacte pas le dépôt distant : sans redirection, l'adresse de poussée reste celle de GitHub.
-    git('config', '--unset', `url.${remote}.insteadOf`)
-    const result = run(declared, fresh)
+    // La lecture passe par le dépôt local ; l'adresse de poussée, sans « .git », reste celle de GitHub.
+    git('config', 'remote.origin.pushurl', 'https://github.com/theonaciri/bugdeloi')
+    const result = run([...declared, '--local-catala'], fresh)
     expect(result.stderr).toBe('')
     expect(result.code).toBe(0)
     expect(result.stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
@@ -2086,7 +2324,7 @@ esac
   })
 
   test('never passes a container option taken from the settings file', async () => {
-    expect(run(declared, fresh).code).toBe(0)
+    expect(run([...declared, '--local-catala'], fresh).code).toBe(0)
     await writeFile(
       join(repo, '.bdl', 'config'),
       (await settings()).replace(/^image=.*$/m, 'image=--privileged'),
@@ -2142,34 +2380,80 @@ esac
 
   test('builds the ARM image once, and keeps emulation as a last resort', async () => {
     const arm = { ...fresh, BDL_TEST_ARCH: 'arm64' }
-    expect(run(declared, arm).code).toBe(0)
+    const local = [...declared, '--local-catala']
+    expect(run(local, arm).code).toBe(0)
     expect(await settings()).toContain('\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests'))
-    expect(run(declared, arm).code).toBe(0)
+    expect(run(local, arm).code).toBe(0)
     expect(await requests()).not.toMatch(/podman (pull|build)/)
     // Docker exige le nom du Containerfile : mêmes arguments pour les deux moteurs.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
+    expect(run(local, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
     expect(await settings()).toContain('\nengine=docker\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
+    expect(run(local, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
     expect(await settings()).toContain(`\nimage=${published}\n`)
     // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('traductions exclues')
+    const failed = run(local, { ...arm, BDL_TEST_NO_BUILD: '1' })
+    expect(failed.code).toBe(1)
+    expect(failed.stderr).toContain('L’image Catala n’a pas pu être préparée')
   })
 
-  test('works without a container for analyses, and never hands out a translation it cannot check', async () => {
+  test('downloads no image unless asked, and reuses the one already there', async () => {
+    const result = run(declared, fresh)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('setup --local-catala')
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    expect(await settings()).toContain('\nengine=none\n')
+    expect(run([...declared, '--local-catala'], fresh).code).toBe(0)
+    await rm(join(repo, 'requests'))
+    expect(run(declared, fresh).stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    const missing = run([...declared, '--local-catala'], { ...fresh, BDL_TEST_ENGINE: 'aucun' })
+    expect(missing.code).toBe(1)
+    expect(missing.stderr).toContain('--local-catala demande Podman ou Docker')
+  })
+
+  test('setup starts from the latest main, installs once, and leaves unfinished work alone', async () => {
+    const commit = (message: string) =>
+      git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '--quiet', '-m', message)
+    await mock('bun', 'printf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"; mkdir -p node_modules\n')
+    await writeFile(join(repo, 'bun.lock'), 'un\n')
+    git('add', 'bun.lock')
+    commit('verrou')
+    git('push', '--quiet', 'origin', 'HEAD:main')
+    const latest = git('rev-parse', 'HEAD')
+    git('reset', '--quiet', '--hard', 'HEAD^')
+    const result = run(declared, fresh)
+    expect(result.stdout).toContain('À jour : origin/main')
+    expect(git('rev-parse', 'HEAD')).toBe(latest)
+    expect(run(['sync'], fresh).code).toBe(0)
+    expect((await requests()).match(/bun install/g)).toHaveLength(1)
+    git('switch', '--quiet', '-c', 'corpus/en-cours')
+    expect(run(declared, fresh).stdout).toContain('Travail en cours conservé')
+    expect(git('symbolic-ref', '--short', 'HEAD')).toBe('corpus/en-cours')
+    git('switch', '--quiet', 'main')
+    git('reset', '--quiet', '--hard', latest)
+    await writeFile(join(repo, 'bun.lock'), 'modifié\n')
+    expect(run(declared, fresh).stdout).toContain('Travail en cours conservé')
+    expect(await readFile(join(repo, 'bun.lock'), 'utf8')).toBe('modifié\n')
+    expect((await requests()).match(/bun install/g)).toHaveLength(2)
+  })
+
+  test('works without a container, with analyses by default and translations on request', async () => {
     const bare = { ...fresh, BDL_TEST_ENGINE: 'aucun' }
     const result = run(declared, bare)
     expect(result.code).toBe(0)
-    expect(result.stdout).toContain('traductions exclues')
+    expect(result.stdout).toContain('la CI compile le Catala après le dépôt')
     expect(await settings()).toContain('\nengine=none\n')
     await rm(join(repo, 'requests'))
     run(['next'], bare)
     expect(await requests()).toContain('analyst')
     expect(await requests()).not.toContain('translate')
-    expect(run(['next'], { ...bare, BDL_ROLE: 'translate' }).stderr).toContain('Podman ou Docker')
+    await rm(join(repo, 'requests'))
+    run(['next'], { ...bare, BDL_ROLE: 'translate' })
+    expect(await requests()).toContain('translate')
   })
 
   test('creates the owner’s fork only without write access', async () => {
@@ -2219,6 +2503,7 @@ esac
       ['oracle', '# Écrire des cas d'],
       ['redteam', '# Éprouver un article'],
       ['pr', '# Relire, déposer et suivre une PR'],
+      ['review', "# Relire le travail d'un autre"],
     ] as const) {
       expect(run(['guide', topic]).stdout).toStartWith(title)
     }

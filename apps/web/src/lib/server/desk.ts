@@ -212,6 +212,49 @@ export async function claimTasks(
   }, readWrite)
 }
 
+const renewal = sql`least(${heartbeatExpiry}, ${deskTask.leaseStartedAt} + interval '6 hours')`
+
+export function beatResults(leases: string[], renewed: Map<string, Date>) {
+  return leases.map((lease) => {
+    const expiry = renewed.get(sha256Hex(lease))
+    return expiry ? { lease, status: 200, expires_at: expiry.toISOString() } : { lease, status: 410 }
+  })
+}
+
+export async function renewLeases(db: Db, leases: string[]) {
+  const matches = inArray(
+    deskTask.leaseDigest,
+    leases.map((value) => sha256Hex(value)),
+  )
+  return db.transaction(async (tx) => {
+    // Ordre stable pour les lots qui se chevauchent. Lire l'heure après l'attente des verrous.
+    const locked = await tx
+      .select({ id: deskTask.id })
+      .from(deskTask)
+      .where(matches)
+      .orderBy(deskTask.id)
+      .for('update')
+    const renewed = new Map<string, Date>()
+    if (locked.length) {
+      const rows = await tx
+        .update(deskTask)
+        .set({ leaseExpiresAt: renewal })
+        .where(
+          and(
+            inArray(
+              deskTask.id,
+              locked.map((row) => row.id),
+            ),
+            gt(deskTask.leaseExpiresAt, time),
+          ),
+        )
+        .returning({ digest: deskTask.leaseDigest, expiry: deskTask.leaseExpiresAt })
+      for (const { digest, expiry } of rows) if (digest && expiry) renewed.set(digest, expiry)
+    }
+    return beatResults(leases, renewed)
+  }, readWrite)
+}
+
 export async function updateLease(db: Db, lease: string, reason?: ReleaseReason) {
   return db.transaction(async (tx) => {
     const leaseMatches = eq(deskTask.leaseDigest, sha256Hex(lease))
@@ -250,7 +293,7 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
               submittedLeaseDigest: reason === 'submitted' ? sha256Hex(lease) : null,
             }
           : {
-              leaseExpiresAt: sql`least(${heartbeatExpiry}, ${deskTask.leaseStartedAt} + interval '6 hours')`,
+              leaseExpiresAt: renewal,
             },
       )
       .where(and(eq(deskTask.id, current.id), gt(deskTask.leaseExpiresAt, time)))

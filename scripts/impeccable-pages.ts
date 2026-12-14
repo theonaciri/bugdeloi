@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
 /**
  * Contrôle Impeccable des pages rendues.
- * `bun run impeccable:pages --build` construit une copie des sources, contrôle le rendu et
- * enregistre dans `apps/web/.impeccable/pages.stamp` l'empreinte du front-end de cette copie.
+ * `bun run impeccable:pages --build` construit une copie des sources et contrôle le rendu.
+ * L'empreinte du front-end garantit que la copie analysée correspond aux sources.
  * `--fixtures` utilise les exemples synthétiques dans la base dédiée `TEST_DATABASE_URL`.
  * Sans `--build`, contrôle informatif de `IMPECCABLE_BASE_URL` (par défaut le serveur de dev).
  */
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fixtureRoutes, seedImpeccableFixtures } from './impeccable-fixtures.ts'
-import { frontendFingerprint, frontendInputs, repositoryFiles } from './impeccable-stamp.ts'
+import { frontendFingerprint, frontendInputs, repositoryFiles, routePattern } from './impeccable-stamp.ts'
 
 const dataRoutes = new Map([
   ['/a/[handle]', '/a/theonaciri'],
@@ -30,13 +30,11 @@ interface Finding {
 }
 
 const root = join(import.meta.dir, '..')
-const stampDir = join(root, 'apps', 'web', '.impeccable')
-const stampFile = join(stampDir, 'pages.stamp')
 
 function pageRoutes(workspace: string, examples: Map<string, string>, useFixtures: boolean): string[] {
   const routesDir = join(workspace, 'apps', 'web', 'src', 'routes')
   const routes = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
-    const pattern = `/${file}`.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/'
+    const pattern = routePattern(file)
     const example = examples.get(pattern)
     if (pattern.includes('[') && !example) throw new Error(`Ajoutez un exemple Impeccable pour ${pattern}.`)
     return example ?? pattern
@@ -154,8 +152,6 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
   if (fingerprint !== (await frontendFingerprint(root))) {
     throw new Error('Les sources ne correspondent plus à la copie analysée. Relancez le contrôle Impeccable.')
   }
-  mkdirSync(stampDir, { recursive: true })
-  writeFileSync(stampFile, fingerprint)
   return 0
 }
 
@@ -172,7 +168,6 @@ async function stopServer(server?: ReturnType<typeof Bun.spawn>): Promise<void> 
 
 try {
   if (process.argv.includes('--build')) {
-    rmSync(stampFile, { force: true })
     process.exitCode = await scanBuild(process.argv.includes('--fixtures'))
   } else {
     if (process.argv.includes('--fixtures')) throw new Error('Utilisez --build avec --fixtures.')
