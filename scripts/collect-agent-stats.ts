@@ -136,6 +136,16 @@ export function parsePull(pull: RawPull): PullRecord | 'ignored' | null {
   const role = AGENT_ROLES.find((r) => r === declaredRole)
   const family = trailers(source.message, 'Family')[0] ?? ''
   const model = trailers(source.message, 'Model')[0] ?? ''
+  // Une correction sans tâche ne change pas l'auteur. Aucun crédit global au premier d'un lot mixte.
+  for (const { message } of commits) {
+    if (!trailers(message, 'Task').length) continue
+    if (
+      trailers(message, 'Family').join('\n') !== family ||
+      trailers(message, 'Model').join('\n') !== model ||
+      trailers(message, 'Role').some((r) => r !== role)
+    )
+      return 'ignored'
+  }
   const githubSeconds = Math.round((Date.parse(pull.mergedAt) - Date.parse(pull.createdAt)) / 1000)
   if (!role || !FAMILIES.has(family) || !MODEL_PATTERN.test(model) || !(githubSeconds >= 0)) return 'ignored'
 
