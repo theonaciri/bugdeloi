@@ -1,0 +1,135 @@
+#### Article D221-91|LEGIARTI000006640113
+
+Aucune opération de retrait ne peut avoir pour effet de rendre le compte débiteur.
+
+Interface `RetraitLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit le solde du livret jeune avant le retrait, le montant du retrait et, quand le compte est déjà débiteur, la lecture retenue de l'interdiction. Les sorties disent si le retrait est permis et donnent le solde qui en résulte.
+
+```catala
+# Article D221-91
+déclaration énumération RetraitLivretJeuneLecture:
+  -- SoldeAprèsNonNégatif
+  -- InterdictionSeulementSiNouveauDécouvert
+
+# Article D221-91
+déclaration énumération RetraitLivretJeuneSort:
+  -- Autorisé
+  -- RefuséSoldeInsuffisant
+  -- ÀQualifierCompteDéjàDébiteur
+  -- DonnéeManquante
+
+# Article D221-91
+déclaration champ d'application RetraitLivretJeune:
+  entrée date_d_application contenu date
+  entrée solde_avant_retrait contenu optionnel de argent
+  entrée montant_du_retrait contenu argent
+  entrée appréciation_effet_sur_compte_déjà_débiteur contenu optionnel de RetraitLivretJeuneLecture
+  résultat sort_du_retrait contenu RetraitLivretJeuneSort
+  résultat solde_après_retrait contenu optionnel de argent
+```
+
+```catala
+champ d'application RetraitLivretJeune:
+  # LEGIARTI000006640113, début de validité de la version.
+  assertion date_d_application >= |2005-08-25|
+
+  # CMF, article D221-91 : « Aucune opération de retrait ne peut avoir pour effet de rendre le compte
+  # débiteur. » Si le compte est déjà débiteur, l'effet du texte dépend de la lecture fournie par l'appelant.
+  définition sort_du_retrait égal à
+    selon solde_avant_retrait sous forme
+    -- Absent : DonnéeManquante
+    -- Présent contenu solde :
+      # CMF, article D221-91 : compte créditeur ou nul avant le retrait.
+      si solde >= 0 € alors
+        # CMF, article D221-91 : le retrait ne doit pas « rendre le compte débiteur ».
+        (si solde - montant_du_retrait >= 0 € alors Autorisé sinon RefuséSoldeInsuffisant)
+      sinon
+        (selon appréciation_effet_sur_compte_déjà_débiteur sous forme
+         -- Absent : ÀQualifierCompteDéjàDébiteur
+         -- Présent contenu lecture :
+           (selon lecture sous forme
+            -- SoldeAprèsNonNégatif : RefuséSoldeInsuffisant
+            -- InterdictionSeulementSiNouveauDécouvert : Autorisé))
+
+  # CMF, article D221-91 : solde après un retrait permis ; aucun solde quand le retrait est refusé
+  # ou ne peut être qualifié.
+  définition solde_après_retrait égal à
+    selon solde_avant_retrait sous forme
+    -- Absent : Absent
+    -- Présent contenu solde :
+      (selon sort_du_retrait sous forme
+       -- Autorisé : Présent contenu (solde - montant_du_retrait)
+       -- n'importe quel : Absent)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRetraitLivretJeune:
+  suffisant champ d'application RetraitLivretJeune
+  solde_nul_apres champ d'application RetraitLivretJeune
+  insuffisant champ d'application RetraitLivretJeune
+  debiteur_sans_lecture champ d'application RetraitLivretJeune
+  debiteur_lecture_stricte champ d'application RetraitLivretJeune
+  debiteur_lecture_souple champ d'application RetraitLivretJeune
+  solde_inconnu champ d'application RetraitLivretJeune
+
+champ d'application TestRetraitLivretJeune:
+  # LEGIARTI000006640113, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € − 30 € = 70 €, le compte reste créditeur.
+  définition suffisant.date_d_application égal à |2005-08-25|
+  définition suffisant.solde_avant_retrait égal à Présent contenu 100 €
+  définition suffisant.montant_du_retrait égal à 30 €
+  définition suffisant.appréciation_effet_sur_compte_déjà_débiteur égal à Absent
+  assertion suffisant.sort_du_retrait = Autorisé
+  assertion suffisant.solde_après_retrait = Présent contenu 70 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € − 100 € = 0 €, le compte n'est pas débiteur.
+  définition solde_nul_apres.date_d_application égal à |2005-08-25|
+  définition solde_nul_apres.solde_avant_retrait égal à Présent contenu 100 €
+  définition solde_nul_apres.montant_du_retrait égal à 100 €
+  définition solde_nul_apres.appréciation_effet_sur_compte_déjà_débiteur égal à Absent
+  assertion solde_nul_apres.sort_du_retrait = Autorisé
+  assertion solde_nul_apres.solde_après_retrait = Présent contenu 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € − 130 € rendrait le compte débiteur.
+  définition insuffisant.date_d_application égal à |2005-08-25|
+  définition insuffisant.solde_avant_retrait égal à Présent contenu 100 €
+  définition insuffisant.montant_du_retrait égal à 130 €
+  définition insuffisant.appréciation_effet_sur_compte_déjà_débiteur égal à Absent
+  assertion insuffisant.sort_du_retrait = RefuséSoldeInsuffisant
+  assertion insuffisant.solde_après_retrait = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compte déjà débiteur de 10 €, lecture non choisie.
+  définition debiteur_sans_lecture.date_d_application égal à |2005-08-25|
+  définition debiteur_sans_lecture.solde_avant_retrait égal à Présent contenu (0 € - 10 €)
+  définition debiteur_sans_lecture.montant_du_retrait égal à 30 €
+  définition debiteur_sans_lecture.appréciation_effet_sur_compte_déjà_débiteur égal à Absent
+  assertion debiteur_sans_lecture.sort_du_retrait = ÀQualifierCompteDéjàDébiteur
+  assertion debiteur_sans_lecture.solde_après_retrait = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compte déjà débiteur, lecture « solde après non négatif ».
+  définition debiteur_lecture_stricte.date_d_application égal à |2005-08-25|
+  définition debiteur_lecture_stricte.solde_avant_retrait égal à Présent contenu (0 € - 10 €)
+  définition debiteur_lecture_stricte.montant_du_retrait égal à 30 €
+  définition debiteur_lecture_stricte.appréciation_effet_sur_compte_déjà_débiteur égal à Présent contenu SoldeAprèsNonNégatif
+  assertion debiteur_lecture_stricte.sort_du_retrait = RefuséSoldeInsuffisant
+  assertion debiteur_lecture_stricte.solde_après_retrait = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compte déjà débiteur, lecture « seulement un nouveau découvert » :
+  # −10 € − 30 € = −40 €.
+  définition debiteur_lecture_souple.date_d_application égal à |2005-08-25|
+  définition debiteur_lecture_souple.solde_avant_retrait égal à Présent contenu (0 € - 10 €)
+  définition debiteur_lecture_souple.montant_du_retrait égal à 30 €
+  définition debiteur_lecture_souple.appréciation_effet_sur_compte_déjà_débiteur égal à Présent contenu InterdictionSeulementSiNouveauDécouvert
+  assertion debiteur_lecture_souple.sort_du_retrait = Autorisé
+  assertion debiteur_lecture_souple.solde_après_retrait = Présent contenu (0 € - 40 €)
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solde avant retrait inconnu.
+  définition solde_inconnu.date_d_application égal à |2005-08-25|
+  définition solde_inconnu.solde_avant_retrait égal à Absent
+  définition solde_inconnu.montant_du_retrait égal à 30 €
+  définition solde_inconnu.appréciation_effet_sur_compte_déjà_débiteur égal à Absent
+  assertion solde_inconnu.sort_du_retrait = DonnéeManquante
+  assertion solde_inconnu.solde_après_retrait = Absent
+```

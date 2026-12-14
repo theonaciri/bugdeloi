@@ -1,0 +1,180 @@
+#### Article D121-2|LEGIARTI000006639259
+
+La Monnaie de Paris et la Banque de France, agissant pour le compte du Trésor public, sont autorisées à reprendre à leurs détenteurs, pour leur valeur nominale et après vérification de leur authenticité, les pièces de monnaies détériorées émises par l'Etat et ayant cours légal. Pour ce qui concerne les pièces bimétalliques, le remboursement n'est effectué que sur présentation d'un minimum résiduel constitué de la partie centrale.
+
+Interface `RepriseDesPiecesDeteriorees@v1`. Version applicable à compter du 2007-02-28, sans date de fin connue.
+
+L'appelant décrit une pièce présentée à la Monnaie de Paris ou à la Banque de France : sa valeur nominale, les trois qualités exigées par la première phrase, l'état de la vérification d'authenticité et, pour une pièce bimétallique, l'état de la partie centrale. La sortie dit si l'article autorise la reprise et, dans ce cas, le montant remboursable, égal à la valeur nominale.
+
+```catala
+déclaration énumération RepriseDesPiecesDeterioreesAuthenticite:
+  -- AuthenticiteVerifiee
+  -- AuthenticiteNonVerifiee
+  -- NonAuthentique
+
+déclaration énumération RepriseDesPiecesDeterioreesEtatDuResiduCentral:
+  -- PieceNonBimetallique
+  -- PartieCentralePresente
+  -- PartieCentraleAbsente
+  -- ResiduCentralAQualifier
+
+déclaration énumération RepriseDesPiecesDeterioreesIssue:
+  -- RepriseAutorisee
+  -- RepriseNonAutorisee
+  -- AQualifierAuthenticiteEnAttente
+  -- AQualifierMinimumResiduel
+
+déclaration champ d'application RepriseDesPiecesDeteriorees:
+  entrée date_d_application contenu date
+  entrée valeur_nominale contenu argent
+  entrée piece_deterioree contenu booléen
+  entrée emise_par_l_etat contenu booléen
+  entrée ayant_cours_legal contenu booléen
+  entrée etat_de_l_authenticite contenu RepriseDesPiecesDeterioreesAuthenticite
+  entrée etat_du_residu_central contenu RepriseDesPiecesDeterioreesEtatDuResiduCentral
+  résultat issue_de_la_reprise contenu RepriseDesPiecesDeterioreesIssue
+  résultat montant_remboursable_maximal contenu optionnel de argent
+
+champ d'application RepriseDesPiecesDeteriorees:
+  # LEGIARTI000006639259, début de validité de la version.
+  assertion date_d_application >= |2007-02-28|
+
+  # CMF, article D121-2, première phrase : pièces « détériorées émises par l'Etat et ayant cours
+  # légal », reprises « après vérification de leur authenticité ».
+  # CMF, article D121-2, seconde phrase : pour une pièce bimétallique, « minimum résiduel constitué
+  # de la partie centrale ».
+  définition issue_de_la_reprise égal à
+    si non (piece_deterioree et emise_par_l_etat et ayant_cours_legal) alors RepriseNonAutorisee
+    sinon
+      (selon etat_de_l_authenticite sous forme
+       -- AuthenticiteNonVerifiee : AQualifierAuthenticiteEnAttente
+       -- NonAuthentique : RepriseNonAutorisee
+       -- AuthenticiteVerifiee :
+         (selon etat_du_residu_central sous forme
+          -- PieceNonBimetallique : RepriseAutorisee
+          -- PartieCentralePresente : RepriseAutorisee
+          -- PartieCentraleAbsente : RepriseNonAutorisee
+          -- ResiduCentralAQualifier : AQualifierMinimumResiduel))
+
+  # CMF, article D121-2, première phrase : reprise « pour leur valeur nominale ».
+  définition montant_remboursable_maximal égal à
+    selon issue_de_la_reprise sous forme
+    -- RepriseAutorisee : Présent contenu valeur_nominale
+    -- n'importe quel : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRepriseDesPiecesDeteriorees:
+  centre_present champ d'application RepriseDesPiecesDeteriorees
+  non_bimetallique champ d'application RepriseDesPiecesDeteriorees
+  centre_absent champ d'application RepriseDesPiecesDeteriorees
+  residu_a_qualifier champ d'application RepriseDesPiecesDeteriorees
+  authenticite_en_attente champ d'application RepriseDesPiecesDeteriorees
+  non_authentique champ d'application RepriseDesPiecesDeteriorees
+  non_deterioree champ d'application RepriseDesPiecesDeteriorees
+  non_emise_par_l_etat champ d'application RepriseDesPiecesDeteriorees
+  sans_cours_legal champ d'application RepriseDesPiecesDeteriorees
+
+champ d'application TestRepriseDesPiecesDeteriorees:
+  # LEGIARTI000006639259, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce bimétallique
+  # de 2 € authentique dont la partie centrale est présente : reprise pour 2 €.
+  définition centre_present.date_d_application égal à |2007-02-28|
+  définition centre_present.valeur_nominale égal à 2 €
+  définition centre_present.piece_deterioree égal à vrai
+  définition centre_present.emise_par_l_etat égal à vrai
+  définition centre_present.ayant_cours_legal égal à vrai
+  définition centre_present.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition centre_present.etat_du_residu_central égal à PartieCentralePresente
+  assertion centre_present.issue_de_la_reprise = RepriseAutorisee
+  assertion centre_present.montant_remboursable_maximal = Présent contenu 2 €
+
+  # Cas d'essai synthétique : pièce de 0,50 € non bimétallique, authentique : reprise pour 0,50 €.
+  définition non_bimetallique.date_d_application égal à |2007-02-28|
+  définition non_bimetallique.valeur_nominale égal à 0,50 €
+  définition non_bimetallique.piece_deterioree égal à vrai
+  définition non_bimetallique.emise_par_l_etat égal à vrai
+  définition non_bimetallique.ayant_cours_legal égal à vrai
+  définition non_bimetallique.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition non_bimetallique.etat_du_residu_central égal à PieceNonBimetallique
+  assertion non_bimetallique.issue_de_la_reprise = RepriseAutorisee
+  assertion non_bimetallique.montant_remboursable_maximal = Présent contenu 0,50 €
+
+  # Cas d'essai synthétique : pièce bimétallique sans partie centrale : pas de reprise.
+  définition centre_absent.date_d_application égal à |2007-02-28|
+  définition centre_absent.valeur_nominale égal à 2 €
+  définition centre_absent.piece_deterioree égal à vrai
+  définition centre_absent.emise_par_l_etat égal à vrai
+  définition centre_absent.ayant_cours_legal égal à vrai
+  définition centre_absent.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition centre_absent.etat_du_residu_central égal à PartieCentraleAbsente
+  assertion centre_absent.issue_de_la_reprise = RepriseNonAutorisee
+  assertion centre_absent.montant_remboursable_maximal = Absent
+
+  # Cas d'essai synthétique : minimum résiduel non chiffré par le texte : à qualifier.
+  définition residu_a_qualifier.date_d_application égal à |2007-02-28|
+  définition residu_a_qualifier.valeur_nominale égal à 2 €
+  définition residu_a_qualifier.piece_deterioree égal à vrai
+  définition residu_a_qualifier.emise_par_l_etat égal à vrai
+  définition residu_a_qualifier.ayant_cours_legal égal à vrai
+  définition residu_a_qualifier.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition residu_a_qualifier.etat_du_residu_central égal à ResiduCentralAQualifier
+  assertion residu_a_qualifier.issue_de_la_reprise = AQualifierMinimumResiduel
+  assertion residu_a_qualifier.montant_remboursable_maximal = Absent
+
+  # Cas d'essai synthétique : authenticité pas encore vérifiée : à qualifier.
+  définition authenticite_en_attente.date_d_application égal à |2007-02-28|
+  définition authenticite_en_attente.valeur_nominale égal à 1 €
+  définition authenticite_en_attente.piece_deterioree égal à vrai
+  définition authenticite_en_attente.emise_par_l_etat égal à vrai
+  définition authenticite_en_attente.ayant_cours_legal égal à vrai
+  définition authenticite_en_attente.etat_de_l_authenticite égal à AuthenticiteNonVerifiee
+  définition authenticite_en_attente.etat_du_residu_central égal à PartieCentralePresente
+  assertion authenticite_en_attente.issue_de_la_reprise = AQualifierAuthenticiteEnAttente
+  assertion authenticite_en_attente.montant_remboursable_maximal = Absent
+
+  # Cas d'essai synthétique : pièce non authentique : pas de reprise.
+  définition non_authentique.date_d_application égal à |2007-02-28|
+  définition non_authentique.valeur_nominale égal à 1 €
+  définition non_authentique.piece_deterioree égal à vrai
+  définition non_authentique.emise_par_l_etat égal à vrai
+  définition non_authentique.ayant_cours_legal égal à vrai
+  définition non_authentique.etat_de_l_authenticite égal à NonAuthentique
+  définition non_authentique.etat_du_residu_central égal à PartieCentralePresente
+  assertion non_authentique.issue_de_la_reprise = RepriseNonAutorisee
+  assertion non_authentique.montant_remboursable_maximal = Absent
+
+  # Cas d'essai synthétique : pièce non détériorée : hors du champ de l'article.
+  définition non_deterioree.date_d_application égal à |2007-02-28|
+  définition non_deterioree.valeur_nominale égal à 1 €
+  définition non_deterioree.piece_deterioree égal à faux
+  définition non_deterioree.emise_par_l_etat égal à vrai
+  définition non_deterioree.ayant_cours_legal égal à vrai
+  définition non_deterioree.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition non_deterioree.etat_du_residu_central égal à PieceNonBimetallique
+  assertion non_deterioree.issue_de_la_reprise = RepriseNonAutorisee
+  assertion non_deterioree.montant_remboursable_maximal = Absent
+
+  # Cas d'essai synthétique : pièce non émise par l'État : hors du champ de l'article.
+  définition non_emise_par_l_etat.date_d_application égal à |2007-02-28|
+  définition non_emise_par_l_etat.valeur_nominale égal à 1 €
+  définition non_emise_par_l_etat.piece_deterioree égal à vrai
+  définition non_emise_par_l_etat.emise_par_l_etat égal à faux
+  définition non_emise_par_l_etat.ayant_cours_legal égal à vrai
+  définition non_emise_par_l_etat.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition non_emise_par_l_etat.etat_du_residu_central égal à PieceNonBimetallique
+  assertion non_emise_par_l_etat.issue_de_la_reprise = RepriseNonAutorisee
+  assertion non_emise_par_l_etat.montant_remboursable_maximal = Absent
+
+  # Cas d'essai synthétique : pièce sans cours légal : hors du champ de l'article.
+  définition sans_cours_legal.date_d_application égal à |2007-02-28|
+  définition sans_cours_legal.valeur_nominale égal à 1 €
+  définition sans_cours_legal.piece_deterioree égal à vrai
+  définition sans_cours_legal.emise_par_l_etat égal à vrai
+  définition sans_cours_legal.ayant_cours_legal égal à faux
+  définition sans_cours_legal.etat_de_l_authenticite égal à AuthenticiteVerifiee
+  définition sans_cours_legal.etat_du_residu_central égal à PieceNonBimetallique
+  assertion sans_cours_legal.issue_de_la_reprise = RepriseNonAutorisee
+  assertion sans_cours_legal.montant_remboursable_maximal = Absent
+```

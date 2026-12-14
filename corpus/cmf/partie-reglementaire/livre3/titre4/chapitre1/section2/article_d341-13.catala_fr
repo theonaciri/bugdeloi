@@ -1,0 +1,267 @@
+#### Article D341-13|LEGIARTI000006640739
+
+En application du II de l'article L. 341-4, le renouvellement du mandat est déclaré au plus tard cinq jours avant la date d'expiration de ce dernier. Le défaut de déclaration, dans les délais impartis, du renouvellement d'un mandat de démarcheur par les personnes mentionnées aux 1° et 3° de l'article L. 341-3 auprès des autorités dont elles relèvent, a pour effet la suppression automatique du fichier des informations relatives au mandat concerné, à l'issue du délai de deux ans prévu au II de l'article L. 341-4. Le cas échéant, la suppression des informations relatives à l'ensemble des mandats dont est titulaire un même démarcheur entraîne la radiation automatique du démarcheur du fichier. En cas de cessation de l'activité de démarchage, pour quelque motif que ce soit, les personnes mentionnées aux 1° et 3° de l'article L. 341-3 demandent aux autorités dont elles relèvent de procéder à la radiation du fichier de leurs mandataires, personnes physiques et morales, de leurs salariés ou employés ainsi que des salariés ou employés des personnes morales mandatées dans les conditions prévues au I de l'article L. 341-4. Ces radiations sont demandées dès la cessation de l'activité de démarchage des personnes concernées. Les informations supprimées du fichier des démarcheurs en application des deux alinéas précédents ou qui ont été modifiées en raison de modifications affectant les conditions d'exercice de l'activité de démarchage sont conservées pendant une durée de dix ans.
+
+Interface `SuiviMandatsDémarcheur@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit les mandats du démarcheur, avec leur date d'expiration, la déclaration de renouvellement et la suppression éventuelle, ainsi que les informations supprimées ou modifiées du fichier. Les sorties donnent, pour chaque mandat, la date limite de déclaration et la suite d'un défaut, la radiation du démarcheur et la fin de conservation de chaque information.
+
+```catala
+# Article D341-13
+déclaration énumération SuiviMandatsDémarcheurDéclaration:
+  -- DéclaréeLe contenu date
+  -- NonDéclarée
+  -- DéclarationInconnue
+
+# Article D341-13
+déclaration énumération SuiviMandatsDémarcheurSuppressionEnregistrée:
+  -- SuppriméeLe contenu date
+  -- NonSupprimée
+  -- SuppressionInconnue
+
+# Article D341-13
+déclaration structure SuiviMandatsDémarcheurMandat:
+  donnée identifiant_du_mandat contenu entier
+  donnée date_d_expiration contenu date
+  donnée déclaration_du_renouvellement contenu SuiviMandatsDémarcheurDéclaration
+  donnée date_de_fin_du_délai_de_deux_ans contenu date
+  donnée information_supprimée contenu SuiviMandatsDémarcheurSuppressionEnregistrée
+
+# Article D341-13
+déclaration énumération SuiviMandatsDémarcheurSuiteDuDéfaut:
+  -- SuppressionRéaliséeLe contenu date
+  -- SuppressionPrévueLe contenu date
+  -- AucuneSuppression
+  -- SuiteIndéterminée
+
+# Article D341-13
+déclaration structure SuiviMandatsDémarcheurRésultatMandat:
+  donnée identifiant_du_mandat contenu entier
+  donnée date_limite_de_déclaration contenu date
+  donnée suite_du_défaut contenu SuiviMandatsDémarcheurSuiteDuDéfaut
+
+# Article D341-13
+déclaration énumération SuiviMandatsDémarcheurRadiation:
+  -- DémarcheurRadié
+  -- DémarcheurNonRadié
+  -- RadiationIndéterminée
+
+# Article D341-13
+déclaration énumération SuiviMandatsDémarcheurOrigine:
+  -- SuppressionAutomatique
+  -- RadiationAprèsCessation
+  -- Modification
+
+# Article D341-13
+déclaration structure SuiviMandatsDémarcheurInformation:
+  donnée identifiant_du_mandat contenu entier
+  donnée origine contenu SuiviMandatsDémarcheurOrigine
+  donnée date_de_l_événement contenu optionnel de date
+
+# Article D341-13
+déclaration énumération SuiviMandatsDémarcheurConservation:
+  -- ConservéeJusquAu contenu date
+  -- NonConcernée
+  -- QualificationManquante
+  -- DateDeLEvènementManquante
+
+# Article D341-13
+déclaration structure SuiviMandatsDémarcheurRésultatConservation:
+  donnée identifiant_du_mandat contenu entier
+  donnée origine contenu SuiviMandatsDémarcheurOrigine
+  donnée conservation contenu SuiviMandatsDémarcheurConservation
+
+# Article D341-13
+déclaration champ d'application SuiviMandatsDémarcheur:
+  entrée date_d_application contenu date
+  entrée mandats contenu liste de SuiviMandatsDémarcheurMandat
+  entrée informations_du_fichier contenu liste de SuiviMandatsDémarcheurInformation
+  entrée appréciation_conservation_des_suppressions_automatiques contenu optionnel de booléen
+  résultat résultats_par_mandat contenu liste de SuiviMandatsDémarcheurRésultatMandat
+  résultat radiation_du_démarcheur contenu SuiviMandatsDémarcheurRadiation
+  résultat fins_de_conservation contenu liste de SuiviMandatsDémarcheurRésultatConservation
+```
+
+```catala
+# CMF, article D341-13, premier alinéa : sans déclaration dans les délais, suppression automatique « à
+# l'issue du délai de deux ans prévu au II de l'article L. 341-4 ».
+déclaration suivi_mandats_démarcheur_suite_sans_déclaration contenu SuiviMandatsDémarcheurSuiteDuDéfaut
+  dépend de mandat contenu SuiviMandatsDémarcheurMandat
+  égal à
+    selon mandat.information_supprimée sous forme
+    -- SuppriméeLe contenu jour_de_suppression : SuppressionRéaliséeLe contenu jour_de_suppression
+    -- NonSupprimée : SuppressionPrévueLe contenu mandat.date_de_fin_du_délai_de_deux_ans
+    -- SuppressionInconnue : SuiteIndéterminée
+
+champ d'application SuiviMandatsDémarcheur:
+  # LEGIARTI000006640739, début de validité de la version.
+  assertion date_d_application >= |2005-08-25|
+
+  # CMF, article D341-13, premier alinéa : renouvellement déclaré « au plus tard cinq jours avant la
+  # date d'expiration » ; une déclaration plus tardive est un défaut de déclaration dans les délais.
+  définition résultats_par_mandat égal à
+    transforme chaque mandat parmi mandats en
+      SuiviMandatsDémarcheurRésultatMandat {
+        -- identifiant_du_mandat: mandat.identifiant_du_mandat
+        # CMF, article D341-13, premier alinéa : cinq jours avant l'expiration.
+        -- date_limite_de_déclaration: mandat.date_d_expiration - 5 jour
+        -- suite_du_défaut:
+          (selon mandat.déclaration_du_renouvellement sous forme
+           -- DéclarationInconnue : SuiteIndéterminée
+           -- NonDéclarée : suivi_mandats_démarcheur_suite_sans_déclaration de mandat
+           -- DéclaréeLe contenu jour_de_déclaration :
+             # CMF, article D341-13, premier alinéa : cinq jours avant l'expiration.
+             si jour_de_déclaration <= mandat.date_d_expiration - 5 jour alors AucuneSuppression
+             sinon suivi_mandats_démarcheur_suite_sans_déclaration de mandat)
+      }
+
+  # CMF, article D341-13, premier alinéa : « la suppression des informations relatives à l'ensemble des
+  # mandats dont est titulaire un même démarcheur entraîne la radiation automatique ». Sans aucun mandat,
+  # aucune suppression n'a eu lieu.
+  définition radiation_du_démarcheur égal à
+    si existe mandat parmi mandats tel que mandat.information_supprimée = SuppressionInconnue
+    alors RadiationIndéterminée
+    # CMF, article D341-13, premier alinéa : au moins un mandat, tous supprimés.
+    sinon si (nombre de mandats) > 0 et
+      non (existe mandat parmi mandats tel que mandat.information_supprimée = NonSupprimée)
+    alors DémarcheurRadié
+    sinon DémarcheurNonRadié
+
+  # CMF, article D341-13, dernier alinéa : informations supprimées ou modifiées « conservées pendant une
+  # durée de dix ans ». Les suppressions automatiques relèvent-elles des « deux alinéas précédents » ?
+  # La lecture vient de l'appelant ; sans elle, la qualification manque.
+  définition fins_de_conservation égal à
+    transforme chaque information parmi informations_du_fichier en
+      SuiviMandatsDémarcheurRésultatConservation {
+        -- identifiant_du_mandat: information.identifiant_du_mandat
+        -- origine: information.origine
+        -- conservation:
+          (selon information.date_de_l_événement sous forme
+           -- Absent : DateDeLEvènementManquante
+           -- Présent contenu jour_de_l_événement :
+             (selon information.origine sous forme
+              -- SuppressionAutomatique :
+                (selon appréciation_conservation_des_suppressions_automatiques sous forme
+                 -- Absent : QualificationManquante
+                 -- Présent contenu conservée :
+                   # CMF, article D341-13, dernier alinéa : dix ans.
+                   si conservée alors ConservéeJusquAu contenu (Date.ajout_arrondi_inférieur de jour_de_l_événement, 10 an)
+                   sinon NonConcernée)
+              -- n'importe quel :
+                # CMF, article D341-13, dernier alinéa : dix ans.
+                ConservéeJusquAu contenu (Date.ajout_arrondi_inférieur de jour_de_l_événement, 10 an)))
+      }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSuiviMandatsDémarcheur:
+  non_declare champ d'application SuiviMandatsDémarcheur
+  declare_a_temps champ d'application SuiviMandatsDémarcheur
+  declare_en_retard champ d'application SuiviMandatsDémarcheur
+  declaration_inconnue champ d'application SuiviMandatsDémarcheur
+  tous_supprimes champ d'application SuiviMandatsDémarcheur
+  un_seul_supprime champ d'application SuiviMandatsDémarcheur
+  suppression_inconnue champ d'application SuiviMandatsDémarcheur
+  sans_mandat champ d'application SuiviMandatsDémarcheur
+  conservation champ d'application SuiviMandatsDémarcheur
+  automatique_conservee champ d'application SuiviMandatsDémarcheur
+  automatique_non_concernee champ d'application SuiviMandatsDémarcheur
+  date_manquante champ d'application SuiviMandatsDémarcheur
+
+champ d'application TestSuiviMandatsDémarcheur:
+  # LEGIARTI000006640739, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat expirant le 1er mars 2026, non déclaré, non supprimé :
+  # date limite le 24 février, suppression prévue au terme des deux ans.
+  définition non_declare.date_d_application égal à |2005-08-25|
+  définition non_declare.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition non_declare.informations_du_fichier égal à []
+  définition non_declare.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion (nombre de non_declare.résultats_par_mandat) = 1
+  assertion existe r parmi non_declare.résultats_par_mandat tel que r.date_limite_de_déclaration = |2026-02-24|
+  assertion (existe r parmi non_declare.résultats_par_mandat tel que r.suite_du_défaut = SuppressionPrévueLe contenu |2028-03-01|)
+  assertion non_declare.radiation_du_démarcheur = DémarcheurNonRadié
+  assertion (nombre de non_declare.fins_de_conservation) = 0
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement déclaré le 24 février, dernier jour du délai.
+  définition declare_a_temps.date_d_application égal à |2005-08-25|
+  définition declare_a_temps.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: DéclaréeLe contenu |2026-02-24| -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition declare_a_temps.informations_du_fichier égal à []
+  définition declare_a_temps.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion (existe r parmi declare_a_temps.résultats_par_mandat tel que r.suite_du_défaut = AucuneSuppression)
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement déclaré le 25 février, après le délai de cinq jours.
+  définition declare_en_retard.date_d_application égal à |2005-08-25|
+  définition declare_en_retard.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: DéclaréeLe contenu |2026-02-25| -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition declare_en_retard.informations_du_fichier égal à []
+  définition declare_en_retard.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion (existe r parmi declare_en_retard.résultats_par_mandat tel que r.suite_du_défaut = SuppressionPrévueLe contenu |2028-03-01|)
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration inconnue.
+  définition declaration_inconnue.date_d_application égal à |2005-08-25|
+  définition declaration_inconnue.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: DéclarationInconnue -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition declaration_inconnue.informations_du_fichier égal à []
+  définition declaration_inconnue.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion (existe r parmi declaration_inconnue.résultats_par_mandat tel que r.suite_du_défaut = SuiteIndéterminée)
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux mandats ont été supprimés : radiation du démarcheur.
+  définition tous_supprimes.date_d_application égal à |2005-08-25|
+  définition tous_supprimes.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: SuppriméeLe contenu |2028-03-01| }; SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 2 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: SuppriméeLe contenu |2028-03-02| }]
+  définition tous_supprimes.informations_du_fichier égal à []
+  définition tous_supprimes.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion (existe r parmi tous_supprimes.résultats_par_mandat tel que r.suite_du_défaut = SuppressionRéaliséeLe contenu |2028-03-01|)
+  assertion tous_supprimes.radiation_du_démarcheur = DémarcheurRadié
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mandat supprimé, l'autre non : pas de radiation.
+  définition un_seul_supprime.date_d_application égal à |2005-08-25|
+  définition un_seul_supprime.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: SuppriméeLe contenu |2028-03-01| }; SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 2 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: DéclaréeLe contenu |2026-01-10| -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition un_seul_supprime.informations_du_fichier égal à []
+  définition un_seul_supprime.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion un_seul_supprime.radiation_du_démarcheur = DémarcheurNonRadié
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suppression inconnue pour un mandat.
+  définition suppression_inconnue.date_d_application égal à |2005-08-25|
+  définition suppression_inconnue.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: SuppressionInconnue }]
+  définition suppression_inconnue.informations_du_fichier égal à []
+  définition suppression_inconnue.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion (existe r parmi suppression_inconnue.résultats_par_mandat tel que r.suite_du_défaut = SuiteIndéterminée)
+  assertion suppression_inconnue.radiation_du_démarcheur = RadiationIndéterminée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun mandat.
+  définition sans_mandat.date_d_application égal à |2005-08-25|
+  définition sans_mandat.mandats égal à []
+  définition sans_mandat.informations_du_fichier égal à []
+  définition sans_mandat.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion sans_mandat.radiation_du_démarcheur = DémarcheurNonRadié
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; radiation après cessation le 15 mai 2026 et modification le 1er juin 2026 :
+  # conservées dix ans ; suppression automatique sans lecture choisie.
+  définition conservation.date_d_application égal à |2005-08-25|
+  définition conservation.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition conservation.informations_du_fichier égal à [SuiviMandatsDémarcheurInformation { -- identifiant_du_mandat: 1 -- origine: RadiationAprèsCessation -- date_de_l_événement: Présent contenu |2026-05-15| }; SuiviMandatsDémarcheurInformation { -- identifiant_du_mandat: 2 -- origine: Modification -- date_de_l_événement: Présent contenu |2026-06-01| }; SuiviMandatsDémarcheurInformation { -- identifiant_du_mandat: 3 -- origine: SuppressionAutomatique -- date_de_l_événement: Présent contenu |2028-03-01| }]
+  définition conservation.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion existe c parmi conservation.fins_de_conservation tel que c.conservation = ConservéeJusquAu contenu |2036-05-15|
+  assertion existe c parmi conservation.fins_de_conservation tel que c.conservation = ConservéeJusquAu contenu |2036-06-01|
+  assertion existe c parmi conservation.fins_de_conservation tel que c.conservation = QualificationManquante
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suppression automatique le 1er mars 2028, lecture : conservée.
+  définition automatique_conservee.date_d_application égal à |2005-08-25|
+  définition automatique_conservee.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition automatique_conservee.informations_du_fichier égal à [SuiviMandatsDémarcheurInformation { -- identifiant_du_mandat: 3 -- origine: SuppressionAutomatique -- date_de_l_événement: Présent contenu |2028-03-01| }]
+  définition automatique_conservee.appréciation_conservation_des_suppressions_automatiques égal à Présent contenu vrai
+  assertion existe c parmi automatique_conservee.fins_de_conservation tel que c.conservation = ConservéeJusquAu contenu |2038-03-01|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suppression automatique, lecture : non concernée.
+  définition automatique_non_concernee.date_d_application égal à |2005-08-25|
+  définition automatique_non_concernee.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition automatique_non_concernee.informations_du_fichier égal à [SuiviMandatsDémarcheurInformation { -- identifiant_du_mandat: 3 -- origine: SuppressionAutomatique -- date_de_l_événement: Présent contenu |2028-03-01| }]
+  définition automatique_non_concernee.appréciation_conservation_des_suppressions_automatiques égal à Présent contenu faux
+  assertion existe c parmi automatique_non_concernee.fins_de_conservation tel que c.conservation = NonConcernée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de l'événement inconnue.
+  définition date_manquante.date_d_application égal à |2005-08-25|
+  définition date_manquante.mandats égal à [SuiviMandatsDémarcheurMandat { -- identifiant_du_mandat: 1 -- date_d_expiration: |2026-03-01| -- déclaration_du_renouvellement: NonDéclarée -- date_de_fin_du_délai_de_deux_ans: |2028-03-01| -- information_supprimée: NonSupprimée }]
+  définition date_manquante.informations_du_fichier égal à [SuiviMandatsDémarcheurInformation { -- identifiant_du_mandat: 4 -- origine: Modification -- date_de_l_événement: Absent }]
+  définition date_manquante.appréciation_conservation_des_suppressions_automatiques égal à Absent
+  assertion existe c parmi date_manquante.fins_de_conservation tel que c.conservation = DateDeLEvènementManquante
+```

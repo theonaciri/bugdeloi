@@ -1,0 +1,98 @@
+#### Article D421-7|LEGIARTI000006640963
+
+Les déclarations de franchissement de seuil prévues au second alinéa du I de l'article L. 421-9 indiquent, de façon séparée, le nombre d'actions et le nombre de droits de vote détenus dans l'entreprise de marché, calculés dans les conditions prévues à l'article D. 421-8.
+
+Interface `DéclarationFranchissementSeuilD421_7@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
+
+L'appelant fournit le nombre d'actions et le nombre de droits de vote indiqués dans la déclaration, s'ils y figurent, et dit s'ils sont présentés séparément. Les sorties donnent la conformité de la déclaration et les mentions qui manquent.
+
+```catala
+# Article D421-7
+déclaration énumération DéclarationFranchissementSeuilD421_7Mention:
+  -- NombreDActions
+  -- NombreDeDroitsDeVote
+  -- PrésentationSéparée
+
+# Article D421-7
+déclaration énumération DéclarationFranchissementSeuilD421_7Conformité:
+  -- Conforme
+  -- NonConforme
+  -- ConformitéÀQualifier
+
+# Article D421-7
+déclaration champ d'application DéclarationFranchissementSeuilD421_7:
+  entrée date_d_application contenu date
+  entrée nombre_d_actions_détenues contenu optionnel de entier
+  entrée nombre_de_droits_de_vote_détenus contenu optionnel de entier
+  entrée présentation_séparée contenu booléen
+  résultat conformité contenu DéclarationFranchissementSeuilD421_7Conformité
+  résultat mentions_manquantes contenu liste de DéclarationFranchissementSeuilD421_7Mention
+```
+
+```catala
+champ d'application DéclarationFranchissementSeuilD421_7:
+  # LEGIARTI000006640963, début de validité de la version.
+  assertion date_d_application >= |2007-11-01|
+
+  # CMF, article D421-7 : les déclarations « indiquent, de façon séparée, le nombre d'actions et le nombre
+  # de droits de vote détenus ».
+  définition mentions_manquantes égal à
+    (selon nombre_d_actions_détenues sous forme
+     -- Absent : [NombreDActions]
+     -- Présent contenu actions : [])
+    ++ (selon nombre_de_droits_de_vote_détenus sous forme
+        -- Absent : [NombreDeDroitsDeVote]
+        -- Présent contenu droits : [])
+    ++ (si présentation_séparée alors [] sinon [PrésentationSéparée])
+
+  # CMF, article D421-7 : sans présentation séparée, la déclaration n'est pas conforme ; un nombre non
+  # fourni reste à qualifier.
+  définition conformité égal à
+    si non présentation_séparée alors NonConforme
+    # CMF, article D421-7 : aucune mention ne manque.
+    sinon si (nombre de mentions_manquantes) = 0 alors Conforme
+    sinon ConformitéÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDéclarationFranchissementSeuilD421_7:
+  conforme champ d'application DéclarationFranchissementSeuilD421_7
+  non_separee champ d'application DéclarationFranchissementSeuilD421_7
+  sans_actions champ d'application DéclarationFranchissementSeuilD421_7
+  sans_droits champ d'application DéclarationFranchissementSeuilD421_7
+
+champ d'application TestDéclarationFranchissementSeuilD421_7:
+  # LEGIARTI000006640963, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 actions et 120 droits de vote, présentés séparément.
+  définition conforme.date_d_application égal à |2007-11-01|
+  définition conforme.nombre_d_actions_détenues égal à Présent contenu 100
+  définition conforme.nombre_de_droits_de_vote_détenus égal à Présent contenu 120
+  définition conforme.présentation_séparée égal à vrai
+  assertion conforme.conformité = Conforme
+  assertion (nombre de conforme.mentions_manquantes) = 0
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombres présentés ensemble.
+  définition non_separee.date_d_application égal à |2007-11-01|
+  définition non_separee.nombre_d_actions_détenues égal à Présent contenu 100
+  définition non_separee.nombre_de_droits_de_vote_détenus égal à Présent contenu 120
+  définition non_separee.présentation_séparée égal à faux
+  assertion non_separee.conformité = NonConforme
+  assertion non_separee.mentions_manquantes = [PrésentationSéparée]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre d'actions non fourni.
+  définition sans_actions.date_d_application égal à |2007-11-01|
+  définition sans_actions.nombre_d_actions_détenues égal à Absent
+  définition sans_actions.nombre_de_droits_de_vote_détenus égal à Présent contenu 120
+  définition sans_actions.présentation_séparée égal à vrai
+  assertion sans_actions.conformité = ConformitéÀQualifier
+  assertion sans_actions.mentions_manquantes = [NombreDActions]
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de droits de vote non fourni, présentation non séparée.
+  définition sans_droits.date_d_application égal à |2007-11-01|
+  définition sans_droits.nombre_d_actions_détenues égal à Présent contenu 100
+  définition sans_droits.nombre_de_droits_de_vote_détenus égal à Absent
+  définition sans_droits.présentation_séparée égal à faux
+  assertion sans_droits.conformité = NonConforme
+  assertion sans_droits.mentions_manquantes = [NombreDeDroitsDeVote; PrésentationSéparée]
+```

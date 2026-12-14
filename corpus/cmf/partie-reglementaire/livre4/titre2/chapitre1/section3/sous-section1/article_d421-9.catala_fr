@@ -1,0 +1,161 @@
+#### Article D421-9|LEGIARTI000006640979
+
+Les déclarations prévues au second alinéa du I de l'article L. 421-9 sont effectuées dans un délai de sept jours à compter du franchissement de seuil.
+
+Interface `DelaiDeclarationFranchissementD421_9@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
+
+L'appelant fournit la date du franchissement de seuil, le dépôt éventuel de la déclaration, une date d'observation, la lecture retenue pour le jour du franchissement et pour une échéance non ouvrable, et la liste triée des jours non ouvrables. Les sorties donnent la date limite du dépôt, l'écart en jours avec la date d'observation et l'état du délai.
+
+```catala
+# Article D421-9
+déclaration énumération DelaiDeclarationFranchissementD421_9Dépôt:
+  -- Déposé contenu date
+  -- NonDéposé
+  -- DateInconnue
+
+# Article D421-9
+déclaration énumération DelaiDeclarationFranchissementD421_9ÉtatDuDélai:
+  -- DansLeDélai
+  -- HorsDélai
+  -- DélaiEnCours
+  -- ÀQualifier
+
+# Article D421-9
+déclaration champ d'application DelaiDeclarationFranchissementD421_9:
+  entrée date_d_application contenu date
+  entrée date_du_franchissement contenu date
+  entrée dépôt contenu DelaiDeclarationFranchissementD421_9Dépôt
+  entrée date_d_observation contenu date
+  entrée appréciation_le_jour_du_franchissement_est_compté contenu booléen
+  entrée appréciation_prolongation_si_échéance_non_ouvrable contenu booléen
+  entrée jours_non_ouvrables contenu liste de date
+  résultat date_limite_du_dépôt contenu date
+  résultat nombre_de_jours_par_rapport_à_l_échéance contenu entier
+  résultat état_du_délai contenu DelaiDeclarationFranchissementD421_9ÉtatDuDélai
+```
+
+```catala
+champ d'application DelaiDeclarationFranchissementD421_9:
+  # LEGIARTI000006640979, début de validité de la version.
+  assertion date_d_application >= |2007-11-01|
+
+  # CMF, article D421-9 : « dans un délai de sept jours à compter du franchissement de seuil ». Le texte ne
+  # dit ni si le jour du franchissement compte, ni si une échéance non ouvrable est reportée : ces lectures
+  # viennent de l'appelant. Le report va au premier jour ouvrable suivant ; la liste est triée.
+  définition date_limite_du_dépôt égal à
+    combine tout jour_non_ouvrable parmi jours_non_ouvrables
+    dans échéance initialement
+      (si appréciation_le_jour_du_franchissement_est_compté
+       # CMF, article D421-9 : sept jours, le jour du franchissement étant le premier.
+       alors date_du_franchissement + 6 jour
+       # CMF, article D421-9 : sept jours après le jour du franchissement.
+       sinon date_du_franchissement + 7 jour)
+    avec
+      (si appréciation_prolongation_si_échéance_non_ouvrable et jour_non_ouvrable = échéance
+       # CMF, article D421-9 : report au jour suivant, dans la lecture retenue.
+       alors échéance + 1 jour
+       sinon échéance)
+
+  # CMF, article D421-9 : écart en jours entre la date limite et la date d'observation.
+  définition nombre_de_jours_par_rapport_à_l_échéance égal à
+    entier de ((date_limite_du_dépôt - date_d_observation) / 1 jour)
+
+  # CMF, article D421-9 : la déclaration est effectuée dans le délai.
+  définition état_du_délai égal à
+    selon dépôt sous forme
+    -- Déposé contenu jour_du_dépôt :
+      si jour_du_dépôt <= date_limite_du_dépôt alors DansLeDélai sinon HorsDélai
+    -- NonDéposé :
+      si date_d_observation <= date_limite_du_dépôt alors DélaiEnCours sinon HorsDélai
+    -- DateInconnue : ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDelaiDeclarationFranchissementD421_9:
+  dans_le_delai champ d'application DelaiDeclarationFranchissementD421_9
+  jour_compte champ d'application DelaiDeclarationFranchissementD421_9
+  report champ d'application DelaiDeclarationFranchissementD421_9
+  sans_report champ d'application DelaiDeclarationFranchissementD421_9
+  en_cours champ d'application DelaiDeclarationFranchissementD421_9
+  non_depose_hors_delai champ d'application DelaiDeclarationFranchissementD421_9
+  date_inconnue champ d'application DelaiDeclarationFranchissementD421_9
+
+champ d'application TestDelaiDeclarationFranchissementD421_9:
+  # LEGIARTI000006640979, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; franchissement le 2 mars 2026, jour non compté :
+  # limite le 9 mars, dépôt le 9 ; observation le 5, quatre jours avant.
+  définition dans_le_delai.date_d_application égal à |2007-11-01|
+  définition dans_le_delai.date_du_franchissement égal à |2026-03-02|
+  définition dans_le_delai.dépôt égal à Déposé contenu |2026-03-09|
+  définition dans_le_delai.date_d_observation égal à |2026-03-05|
+  définition dans_le_delai.appréciation_le_jour_du_franchissement_est_compté égal à faux
+  définition dans_le_delai.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition dans_le_delai.jours_non_ouvrables égal à []
+  assertion dans_le_delai.date_limite_du_dépôt = |2026-03-09|
+  assertion dans_le_delai.nombre_de_jours_par_rapport_à_l_échéance = 4
+  assertion dans_le_delai.état_du_délai = DansLeDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour du franchissement compté : limite le 8 mars, dépôt le 9 hors délai.
+  définition jour_compte.date_d_application égal à |2007-11-01|
+  définition jour_compte.date_du_franchissement égal à |2026-03-02|
+  définition jour_compte.dépôt égal à Déposé contenu |2026-03-09|
+  définition jour_compte.date_d_observation égal à |2026-03-05|
+  définition jour_compte.appréciation_le_jour_du_franchissement_est_compté égal à vrai
+  définition jour_compte.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition jour_compte.jours_non_ouvrables égal à []
+  assertion jour_compte.date_limite_du_dépôt = |2026-03-08|
+  assertion jour_compte.état_du_délai = HorsDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour compté, 8 et 9 mars non ouvrables, report retenu : limite le 10 mars.
+  définition report.date_d_application égal à |2007-11-01|
+  définition report.date_du_franchissement égal à |2026-03-02|
+  définition report.dépôt égal à Déposé contenu |2026-03-09|
+  définition report.date_d_observation égal à |2026-03-05|
+  définition report.appréciation_le_jour_du_franchissement_est_compté égal à vrai
+  définition report.appréciation_prolongation_si_échéance_non_ouvrable égal à vrai
+  définition report.jours_non_ouvrables égal à [|2026-03-08|; |2026-03-09|]
+  assertion report.date_limite_du_dépôt = |2026-03-10|
+  assertion report.état_du_délai = DansLeDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour compté, 8 mars non ouvrable, report non retenu : limite le 8 mars.
+  définition sans_report.date_d_application égal à |2007-11-01|
+  définition sans_report.date_du_franchissement égal à |2026-03-02|
+  définition sans_report.dépôt égal à Déposé contenu |2026-03-09|
+  définition sans_report.date_d_observation égal à |2026-03-05|
+  définition sans_report.appréciation_le_jour_du_franchissement_est_compté égal à vrai
+  définition sans_report.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition sans_report.jours_non_ouvrables égal à [|2026-03-08|]
+  assertion sans_report.date_limite_du_dépôt = |2026-03-08|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas encore de dépôt le 5 mars.
+  définition en_cours.date_d_application égal à |2007-11-01|
+  définition en_cours.date_du_franchissement égal à |2026-03-02|
+  définition en_cours.dépôt égal à NonDéposé
+  définition en_cours.date_d_observation égal à |2026-03-05|
+  définition en_cours.appréciation_le_jour_du_franchissement_est_compté égal à faux
+  définition en_cours.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition en_cours.jours_non_ouvrables égal à []
+  assertion en_cours.état_du_délai = DélaiEnCours
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de dépôt au 12 mars.
+  définition non_depose_hors_delai.date_d_application égal à |2007-11-01|
+  définition non_depose_hors_delai.date_du_franchissement égal à |2026-03-02|
+  définition non_depose_hors_delai.dépôt égal à NonDéposé
+  définition non_depose_hors_delai.date_d_observation égal à |2026-03-12|
+  définition non_depose_hors_delai.appréciation_le_jour_du_franchissement_est_compté égal à faux
+  définition non_depose_hors_delai.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition non_depose_hors_delai.jours_non_ouvrables égal à []
+  assertion non_depose_hors_delai.nombre_de_jours_par_rapport_à_l_échéance = 0 - 3
+  assertion non_depose_hors_delai.état_du_délai = HorsDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de dépôt inconnue.
+  définition date_inconnue.date_d_application égal à |2007-11-01|
+  définition date_inconnue.date_du_franchissement égal à |2026-03-02|
+  définition date_inconnue.dépôt égal à DateInconnue
+  définition date_inconnue.date_d_observation égal à |2026-03-05|
+  définition date_inconnue.appréciation_le_jour_du_franchissement_est_compté égal à faux
+  définition date_inconnue.appréciation_prolongation_si_échéance_non_ouvrable égal à faux
+  définition date_inconnue.jours_non_ouvrables égal à []
+  assertion date_inconnue.état_du_délai = ÀQualifier
+```

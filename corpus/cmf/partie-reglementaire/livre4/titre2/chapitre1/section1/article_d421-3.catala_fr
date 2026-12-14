@@ -1,0 +1,257 @@
+#### Article D421-3|LEGIARTI000006640910
+
+Le représentant de l'entreprise de marché doit adresser ses observations à l'Autorité des marchés financiers dans un délai fixé par la lettre mentionnée à l'article D. 421-2. Ce délai ne peut être inférieur à trois jours. Le représentant de l'entreprise de marché est convoqué pour être entendu par le collège de l'Autorité des marchés financiers. Cette convocation doit lui parvenir trois jours au moins avant la date de la réunion du collège. Il peut se faire assister par un avocat.
+
+Interface `DélaisAuditionEntrepriseDeMarché@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
+
+L'appelant fournit le délai fixé par la lettre de l'article D. 421-2 et son point de départ, la date de la réunion du collège, les dates de réception éventuelles et la lecture retenue pour compter chaque délai. Les sorties donnent les dates limites et l'état des observations et de la convocation à la date d'observation.
+
+```catala
+# Article D421-3
+déclaration énumération DélaisAuditionEntrepriseDeMarchéLectureDuDélai:
+  -- ÉcartDeDates
+  -- TroisJoursEntiersAvant
+
+# Article D421-3
+déclaration énumération DélaisAuditionEntrepriseDeMarchéLectureDuDélaiDesObservations:
+  -- DépartCompté
+  -- DépartNonCompté
+
+# Article D421-3
+déclaration énumération DélaisAuditionEntrepriseDeMarchéÉtatDesObservations:
+  -- ReçuesDansLeDélai
+  -- ReçuesHorsDélai
+  -- PasEncoreReçues
+  -- NonReçues
+
+# Article D421-3
+déclaration énumération DélaisAuditionEntrepriseDeMarchéÉtatDeLaConvocation:
+  -- ÀTemps
+  -- Tardive
+  -- PasEncoreReçue
+  -- NonReçue
+
+# Article D421-3
+déclaration champ d'application DélaisAuditionEntrepriseDeMarché:
+  entrée date_d_application contenu date
+  entrée date_d_observation contenu date
+  entrée date_de_départ_du_délai_des_observations contenu date
+  entrée délai_fixé_par_la_lettre_en_jours contenu entier
+  entrée lecture_du_délai_des_observations contenu DélaisAuditionEntrepriseDeMarchéLectureDuDélaiDesObservations
+  entrée date_de_réception_des_observations contenu optionnel de date
+  entrée date_de_réception_de_la_convocation contenu optionnel de date
+  entrée date_de_la_réunion_du_collège contenu date
+  entrée lecture_du_délai_de_convocation contenu DélaisAuditionEntrepriseDeMarchéLectureDuDélai
+  résultat délai_de_la_lettre_au_moins_trois_jours contenu booléen
+  résultat date_limite_des_observations contenu date
+  résultat état_des_observations contenu DélaisAuditionEntrepriseDeMarchéÉtatDesObservations
+  résultat date_limite_de_la_convocation contenu date
+  résultat état_de_la_convocation contenu DélaisAuditionEntrepriseDeMarchéÉtatDeLaConvocation
+```
+
+```catala
+champ d'application DélaisAuditionEntrepriseDeMarché:
+  # LEGIARTI000006640910, début de validité de la version.
+  assertion date_d_application >= |2007-11-01|
+
+  # CMF, article D421-3, deuxième phrase : « Ce délai ne peut être inférieur à trois jours. »
+  définition délai_de_la_lettre_au_moins_trois_jours égal à
+    délai_fixé_par_la_lettre_en_jours >= 3
+
+  # CMF, article D421-3, première phrase : observations adressées « dans un délai fixé par la lettre ».
+  # Le texte ne dit pas si le jour de départ compte : la lecture vient de l'appelant.
+  définition date_limite_des_observations égal à
+    selon lecture_du_délai_des_observations sous forme
+    -- DépartCompté :
+      # CMF, article D421-3 : le jour de départ est le premier jour du délai.
+      date_de_départ_du_délai_des_observations + (1 jour * (délai_fixé_par_la_lettre_en_jours - 1))
+    -- DépartNonCompté :
+      date_de_départ_du_délai_des_observations + (1 jour * délai_fixé_par_la_lettre_en_jours)
+
+  # CMF, article D421-3, première phrase : état des observations à la date d'observation.
+  définition état_des_observations égal à
+    selon date_de_réception_des_observations sous forme
+    -- Présent contenu réception :
+      si réception <= date_limite_des_observations alors ReçuesDansLeDélai
+      sinon ReçuesHorsDélai
+    -- Absent :
+      si date_d_observation <= date_limite_des_observations alors PasEncoreReçues
+      sinon NonReçues
+
+  # CMF, article D421-3, quatrième phrase : la convocation « doit lui parvenir trois jours au moins avant
+  # la date de la réunion du collège ». Le décompte (écart de dates ou trois jours entiers) vient de l'appelant.
+  définition date_limite_de_la_convocation égal à
+    selon lecture_du_délai_de_convocation sous forme
+    -- ÉcartDeDates :
+      # CMF, article D421-3, quatrième phrase : trois jours au moins avant la réunion.
+      date_de_la_réunion_du_collège - 3 jour
+    -- TroisJoursEntiersAvant :
+      # CMF, article D421-3, quatrième phrase : trois jours entiers entre la réception et la réunion.
+      date_de_la_réunion_du_collège - 4 jour
+
+  # CMF, article D421-3, quatrième phrase : état de la convocation à la date d'observation.
+  définition état_de_la_convocation égal à
+    selon date_de_réception_de_la_convocation sous forme
+    -- Présent contenu réception :
+      si réception <= date_limite_de_la_convocation alors ÀTemps
+      sinon Tardive
+    -- Absent :
+      si date_d_observation <= date_limite_de_la_convocation alors PasEncoreReçue
+      sinon NonReçue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDélaisAuditionEntrepriseDeMarché:
+  a_temps champ d'application DélaisAuditionEntrepriseDeMarché
+  depart_non_compte champ d'application DélaisAuditionEntrepriseDeMarché
+  delai_trop_court champ d'application DélaisAuditionEntrepriseDeMarché
+  delai_minimal champ d'application DélaisAuditionEntrepriseDeMarché
+  observations_tardives champ d'application DélaisAuditionEntrepriseDeMarché
+  observations_attendues champ d'application DélaisAuditionEntrepriseDeMarché
+  observations_non_recues champ d'application DélaisAuditionEntrepriseDeMarché
+  convocation_tardive champ d'application DélaisAuditionEntrepriseDeMarché
+  trois_jours_entiers champ d'application DélaisAuditionEntrepriseDeMarché
+  convocation_attendue champ d'application DélaisAuditionEntrepriseDeMarché
+  convocation_non_recue champ d'application DélaisAuditionEntrepriseDeMarché
+
+champ d'application TestDélaisAuditionEntrepriseDeMarché:
+  # LEGIARTI000006640910, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai de 5 jours à partir du 1er décembre, jour de départ
+  # compté : limite le 5 ; réunion le 15, convocation reçue le 10, limite le 12.
+  définition a_temps.date_d_application égal à |2007-11-01|
+  définition a_temps.date_d_observation égal à |2026-12-20|
+  définition a_temps.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition a_temps.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition a_temps.lecture_du_délai_des_observations égal à DépartCompté
+  définition a_temps.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition a_temps.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition a_temps.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition a_temps.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion a_temps.délai_de_la_lettre_au_moins_trois_jours = vrai
+  assertion a_temps.date_limite_des_observations = |2026-12-05|
+  assertion a_temps.état_des_observations = ReçuesDansLeDélai
+  assertion a_temps.date_limite_de_la_convocation = |2026-12-12|
+  assertion a_temps.état_de_la_convocation = ÀTemps
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de départ non compté : limite le 6 décembre.
+  définition depart_non_compte.date_d_application égal à |2007-11-01|
+  définition depart_non_compte.date_d_observation égal à |2026-12-20|
+  définition depart_non_compte.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition depart_non_compte.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition depart_non_compte.lecture_du_délai_des_observations égal à DépartNonCompté
+  définition depart_non_compte.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition depart_non_compte.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition depart_non_compte.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition depart_non_compte.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion depart_non_compte.date_limite_des_observations = |2026-12-06|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lettre fixant un délai de 2 jours.
+  définition delai_trop_court.date_d_application égal à |2007-11-01|
+  définition delai_trop_court.date_d_observation égal à |2026-12-20|
+  définition delai_trop_court.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition delai_trop_court.délai_fixé_par_la_lettre_en_jours égal à 2
+  définition delai_trop_court.lecture_du_délai_des_observations égal à DépartCompté
+  définition delai_trop_court.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition delai_trop_court.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition delai_trop_court.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition delai_trop_court.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion delai_trop_court.délai_de_la_lettre_au_moins_trois_jours = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lettre fixant un délai de 3 jours.
+  définition delai_minimal.date_d_application égal à |2007-11-01|
+  définition delai_minimal.date_d_observation égal à |2026-12-20|
+  définition delai_minimal.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition delai_minimal.délai_fixé_par_la_lettre_en_jours égal à 3
+  définition delai_minimal.lecture_du_délai_des_observations égal à DépartCompté
+  définition delai_minimal.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition delai_minimal.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition delai_minimal.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition delai_minimal.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion delai_minimal.délai_de_la_lettre_au_moins_trois_jours = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observations reçues le 6 décembre, après la limite du 5.
+  définition observations_tardives.date_d_application égal à |2007-11-01|
+  définition observations_tardives.date_d_observation égal à |2026-12-20|
+  définition observations_tardives.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition observations_tardives.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition observations_tardives.lecture_du_délai_des_observations égal à DépartCompté
+  définition observations_tardives.date_de_réception_des_observations égal à Présent contenu |2026-12-06|
+  définition observations_tardives.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition observations_tardives.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition observations_tardives.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion observations_tardives.état_des_observations = ReçuesHorsDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observations non reçues, observation le 3 décembre.
+  définition observations_attendues.date_d_application égal à |2007-11-01|
+  définition observations_attendues.date_d_observation égal à |2026-12-03|
+  définition observations_attendues.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition observations_attendues.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition observations_attendues.lecture_du_délai_des_observations égal à DépartCompté
+  définition observations_attendues.date_de_réception_des_observations égal à Absent
+  définition observations_attendues.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition observations_attendues.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition observations_attendues.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion observations_attendues.état_des_observations = PasEncoreReçues
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observations non reçues, observation le 20 décembre.
+  définition observations_non_recues.date_d_application égal à |2007-11-01|
+  définition observations_non_recues.date_d_observation égal à |2026-12-20|
+  définition observations_non_recues.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition observations_non_recues.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition observations_non_recues.lecture_du_délai_des_observations égal à DépartCompté
+  définition observations_non_recues.date_de_réception_des_observations égal à Absent
+  définition observations_non_recues.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-10|
+  définition observations_non_recues.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition observations_non_recues.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion observations_non_recues.état_des_observations = NonReçues
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convocation reçue le 13 décembre, après la limite du 12.
+  définition convocation_tardive.date_d_application égal à |2007-11-01|
+  définition convocation_tardive.date_d_observation égal à |2026-12-20|
+  définition convocation_tardive.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition convocation_tardive.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition convocation_tardive.lecture_du_délai_des_observations égal à DépartCompté
+  définition convocation_tardive.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition convocation_tardive.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-13|
+  définition convocation_tardive.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition convocation_tardive.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion convocation_tardive.état_de_la_convocation = Tardive
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture « trois jours entiers » : limite le 11 décembre ; reçue le 12, tardive.
+  définition trois_jours_entiers.date_d_application égal à |2007-11-01|
+  définition trois_jours_entiers.date_d_observation égal à |2026-12-20|
+  définition trois_jours_entiers.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition trois_jours_entiers.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition trois_jours_entiers.lecture_du_délai_des_observations égal à DépartCompté
+  définition trois_jours_entiers.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition trois_jours_entiers.date_de_réception_de_la_convocation égal à Présent contenu |2026-12-12|
+  définition trois_jours_entiers.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition trois_jours_entiers.lecture_du_délai_de_convocation égal à TroisJoursEntiersAvant
+  assertion trois_jours_entiers.date_limite_de_la_convocation = |2026-12-11|
+  assertion trois_jours_entiers.état_de_la_convocation = Tardive
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convocation non reçue, observation le 11 décembre.
+  définition convocation_attendue.date_d_application égal à |2007-11-01|
+  définition convocation_attendue.date_d_observation égal à |2026-12-11|
+  définition convocation_attendue.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition convocation_attendue.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition convocation_attendue.lecture_du_délai_des_observations égal à DépartCompté
+  définition convocation_attendue.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition convocation_attendue.date_de_réception_de_la_convocation égal à Absent
+  définition convocation_attendue.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition convocation_attendue.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion convocation_attendue.état_de_la_convocation = PasEncoreReçue
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convocation non reçue, observation le 20 décembre.
+  définition convocation_non_recue.date_d_application égal à |2007-11-01|
+  définition convocation_non_recue.date_d_observation égal à |2026-12-20|
+  définition convocation_non_recue.date_de_départ_du_délai_des_observations égal à |2026-12-01|
+  définition convocation_non_recue.délai_fixé_par_la_lettre_en_jours égal à 5
+  définition convocation_non_recue.lecture_du_délai_des_observations égal à DépartCompté
+  définition convocation_non_recue.date_de_réception_des_observations égal à Présent contenu |2026-12-04|
+  définition convocation_non_recue.date_de_réception_de_la_convocation égal à Absent
+  définition convocation_non_recue.date_de_la_réunion_du_collège égal à |2026-12-15|
+  définition convocation_non_recue.lecture_du_délai_de_convocation égal à ÉcartDeDates
+  assertion convocation_non_recue.état_de_la_convocation = NonReçue
+```

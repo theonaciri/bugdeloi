@@ -1,0 +1,262 @@
+#### Article D341-1|LEGIARTI000006640607
+
+Les seuils prévus au 1° de l'article L. 341-2 sont fixés à : 1° 5 millions d'euros pour le total de bilan ; 2° 5 millions d'euros pour le chiffre d'affaires ou à défaut pour le montant des recettes ; 3° 5 millions d'euros pour le montant des actifs gérés ; 4° 50 personnes pour les effectifs annuels moyens. Ces seuils ne sont pas cumulatifs. Ils sont appréciés au vu des derniers comptes consolidés ou à défaut des comptes sociaux, tels que publiés et, le cas échéant, certifiés par les commissaires aux comptes.
+
+Interface `SeuilsDemarchageBancaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit les derniers comptes consolidés et sociaux publiés, et, s'il le souhaite, la lecture retenue quand un critère est exactement au seuil. Les sorties donnent la source retenue, la situation de chaque critère par rapport à son seuil et la conclusion.
+
+```catala
+# Article D341-1
+déclaration structure SeuilsDemarchageBancaireComptes:
+  donnée total_de_bilan contenu optionnel de argent
+  donnée chiffre_d_affaires contenu optionnel de argent
+  donnée recettes contenu optionnel de argent
+  donnée actifs_gérés contenu optionnel de argent
+  donnée effectifs_annuels_moyens contenu optionnel de décimal
+
+# Article D341-1
+déclaration énumération SeuilsDemarchageBancaireSource:
+  -- ComptesConsolidés
+  -- ComptesSociaux
+  -- AucunComptePublié
+
+# Article D341-1
+déclaration énumération SeuilsDemarchageBancaireSituation:
+  -- EnDessous
+  -- AuSeuil
+  -- AuDessus
+  -- DonnéeManquante
+
+# Article D341-1
+déclaration énumération SeuilsDemarchageBancaireLectureAtteinte:
+  -- AtteintDèsLeSeuil
+  -- AtteintAuDelàDuSeuil
+
+# Article D341-1
+déclaration énumération SeuilsDemarchageBancaireConclusion:
+  -- SeuilsAtteints
+  -- SeuilsNonAtteints
+  -- ÀQualifier
+  -- DonnéesManquantes
+
+# Article D341-1
+déclaration champ d'application SeuilsDemarchageBancaire:
+  entrée date_d_application contenu date
+  entrée comptes_consolidés_les_plus_récents contenu optionnel de SeuilsDemarchageBancaireComptes
+  entrée comptes_sociaux_les_plus_récents contenu optionnel de SeuilsDemarchageBancaireComptes
+  entrée appréciation_lecture_de_l_atteinte_du_seuil contenu optionnel de SeuilsDemarchageBancaireLectureAtteinte
+  résultat source_des_comptes_retenue contenu SeuilsDemarchageBancaireSource
+  résultat montant_retenu_pour_le_chiffre_d_affaires_ou_recettes contenu optionnel de argent
+  résultat situation_total_de_bilan contenu SeuilsDemarchageBancaireSituation
+  résultat situation_chiffre_d_affaires_ou_recettes contenu SeuilsDemarchageBancaireSituation
+  résultat situation_actifs_gérés contenu SeuilsDemarchageBancaireSituation
+  résultat situation_effectifs_annuels_moyens contenu SeuilsDemarchageBancaireSituation
+  résultat conclusion_du_franchissement contenu SeuilsDemarchageBancaireConclusion
+  interne comptes_retenus contenu SeuilsDemarchageBancaireComptes
+```
+
+```catala
+champ d'application SeuilsDemarchageBancaire:
+  # LEGIARTI000006640607, début de validité de la version.
+  assertion date_d_application >= |2005-08-25|
+
+  # CMF, article D341-1, dernier alinéa : seuils appréciés « au vu des derniers comptes consolidés ou à
+  # défaut des comptes sociaux » ; les deux ne se mélangent pas.
+  définition comptes_retenus égal à
+    selon comptes_consolidés_les_plus_récents sous forme
+    -- Présent contenu comptes : comptes
+    -- Absent :
+      (selon comptes_sociaux_les_plus_récents sous forme
+       -- Présent contenu comptes : comptes
+       -- Absent :
+         SeuilsDemarchageBancaireComptes {
+           -- total_de_bilan: Absent
+           -- chiffre_d_affaires: Absent
+           -- recettes: Absent
+           -- actifs_gérés: Absent
+           -- effectifs_annuels_moyens: Absent
+         })
+
+  # CMF, article D341-1, dernier alinéa : source des comptes retenue.
+  définition source_des_comptes_retenue égal à
+    selon comptes_consolidés_les_plus_récents sous forme
+    -- Présent contenu comptes : ComptesConsolidés
+    -- Absent :
+      (selon comptes_sociaux_les_plus_récents sous forme
+       -- Présent contenu comptes : ComptesSociaux
+       -- Absent : AucunComptePublié)
+
+  # CMF, article D341-1, 2° : « le chiffre d'affaires ou à défaut […] le montant des recettes ».
+  définition montant_retenu_pour_le_chiffre_d_affaires_ou_recettes égal à
+    selon comptes_retenus.chiffre_d_affaires sous forme
+    -- Présent contenu montant : Présent contenu montant
+    -- Absent : comptes_retenus.recettes
+
+  définition situation_total_de_bilan égal à
+    selon comptes_retenus.total_de_bilan sous forme
+    -- Absent : DonnéeManquante
+    -- Présent contenu montant :
+      # CMF, article D341-1, 1° : 5 millions d'euros pour le total de bilan.
+      si montant < 5 000 000 € alors EnDessous
+      # CMF, article D341-1, 1° : 5 millions d'euros pour le total de bilan.
+      sinon si montant = 5 000 000 € alors AuSeuil
+      sinon AuDessus
+
+  définition situation_chiffre_d_affaires_ou_recettes égal à
+    selon montant_retenu_pour_le_chiffre_d_affaires_ou_recettes sous forme
+    -- Absent : DonnéeManquante
+    -- Présent contenu montant :
+      # CMF, article D341-1, 2° : 5 millions d'euros pour le chiffre d'affaires ou les recettes.
+      si montant < 5 000 000 € alors EnDessous
+      # CMF, article D341-1, 2° : 5 millions d'euros pour le chiffre d'affaires ou les recettes.
+      sinon si montant = 5 000 000 € alors AuSeuil
+      sinon AuDessus
+
+  définition situation_actifs_gérés égal à
+    selon comptes_retenus.actifs_gérés sous forme
+    -- Absent : DonnéeManquante
+    -- Présent contenu montant :
+      # CMF, article D341-1, 3° : 5 millions d'euros pour le montant des actifs gérés.
+      si montant < 5 000 000 € alors EnDessous
+      # CMF, article D341-1, 3° : 5 millions d'euros pour le montant des actifs gérés.
+      sinon si montant = 5 000 000 € alors AuSeuil
+      sinon AuDessus
+
+  définition situation_effectifs_annuels_moyens égal à
+    selon comptes_retenus.effectifs_annuels_moyens sous forme
+    -- Absent : DonnéeManquante
+    -- Présent contenu effectif :
+      # CMF, article D341-1, 4° : 50 personnes pour les effectifs annuels moyens.
+      si effectif < 50,0 alors EnDessous
+      # CMF, article D341-1, 4° : 50 personnes pour les effectifs annuels moyens.
+      sinon si effectif = 50,0 alors AuSeuil
+      sinon AuDessus
+
+  # CMF, article D341-1 : « Ces seuils ne sont pas cumulatifs » ; un seul critère suffit. Le texte ne dit
+  # pas si un critère égal au seuil l'atteint : la lecture vient de l'appelant, sinon le cas est à qualifier.
+  définition conclusion_du_franchissement égal à
+    selon appréciation_lecture_de_l_atteinte_du_seuil sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- AtteintDèsLeSeuil :
+         si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que (s = AuDessus ou s = AuSeuil)
+         alors SeuilsAtteints
+         sinon si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que s = DonnéeManquante
+         alors DonnéesManquantes
+         sinon SeuilsNonAtteints
+       -- AtteintAuDelàDuSeuil :
+         si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que s = AuDessus
+         alors SeuilsAtteints
+         sinon si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que s = DonnéeManquante
+         alors DonnéesManquantes
+         sinon SeuilsNonAtteints)
+    -- Absent :
+      si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que s = AuDessus
+      alors SeuilsAtteints
+      sinon si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que s = DonnéeManquante
+      alors DonnéesManquantes
+      sinon si existe s parmi [situation_total_de_bilan; situation_chiffre_d_affaires_ou_recettes; situation_actifs_gérés; situation_effectifs_annuels_moyens] tel que s = AuSeuil
+      alors ÀQualifier
+      sinon SeuilsNonAtteints
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSeuilsDemarchageBancaireVariantes:
+  en_dessous champ d'application SeuilsDemarchageBancaire
+  bilan_au_dessus champ d'application SeuilsDemarchageBancaire
+  effectifs_au_dessus champ d'application SeuilsDemarchageBancaire
+  recettes_a_defaut champ d'application SeuilsDemarchageBancaire
+  comptes_sociaux champ d'application SeuilsDemarchageBancaire
+  aucun_compte champ d'application SeuilsDemarchageBancaire
+  au_seuil_sans_lecture champ d'application SeuilsDemarchageBancaire
+  au_seuil_des_le_seuil champ d'application SeuilsDemarchageBancaire
+  au_seuil_au_dela champ d'application SeuilsDemarchageBancaire
+  donnee_manquante champ d'application SeuilsDemarchageBancaire
+
+champ d'application TestSeuilsDemarchageBancaireVariantes:
+  # LEGIARTI000006640607, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tous les critères consolidés sous leur seuil.
+  définition en_dessous.date_d_application égal à |2005-08-25|
+  définition en_dessous.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 1 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition en_dessous.comptes_sociaux_les_plus_récents égal à Absent
+  définition en_dessous.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion en_dessous.source_des_comptes_retenue = ComptesConsolidés
+  assertion en_dessous.situation_total_de_bilan = EnDessous
+  assertion en_dessous.situation_effectifs_annuels_moyens = EnDessous
+  assertion en_dessous.conclusion_du_franchissement = SeuilsNonAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de bilan de 6 000 000 €, au-delà de 5 000 000 €.
+  définition bilan_au_dessus.date_d_application égal à |2005-08-25|
+  définition bilan_au_dessus.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 6 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition bilan_au_dessus.comptes_sociaux_les_plus_récents égal à Absent
+  définition bilan_au_dessus.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion bilan_au_dessus.situation_total_de_bilan = AuDessus
+  assertion bilan_au_dessus.conclusion_du_franchissement = SeuilsAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 personnes, au-delà de 50.
+  définition effectifs_au_dessus.date_d_application égal à |2005-08-25|
+  définition effectifs_au_dessus.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 1 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 60,0 })
+  définition effectifs_au_dessus.comptes_sociaux_les_plus_récents égal à Absent
+  définition effectifs_au_dessus.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion effectifs_au_dessus.situation_effectifs_annuels_moyens = AuDessus
+  assertion effectifs_au_dessus.conclusion_du_franchissement = SeuilsAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de chiffre d'affaires, recettes de 7 000 000 €.
+  définition recettes_a_defaut.date_d_application égal à |2005-08-25|
+  définition recettes_a_defaut.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 1 000 000 € -- chiffre_d_affaires: Absent -- recettes: Présent contenu 7 000 000 € -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition recettes_a_defaut.comptes_sociaux_les_plus_récents égal à Absent
+  définition recettes_a_defaut.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion recettes_a_defaut.montant_retenu_pour_le_chiffre_d_affaires_ou_recettes = Présent contenu 7 000 000 €
+  assertion recettes_a_defaut.situation_chiffre_d_affaires_ou_recettes = AuDessus
+  assertion recettes_a_defaut.conclusion_du_franchissement = SeuilsAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de comptes consolidés ; comptes sociaux avec actifs gérés de 8 000 000 €.
+  définition comptes_sociaux.date_d_application égal à |2005-08-25|
+  définition comptes_sociaux.comptes_consolidés_les_plus_récents égal à Absent
+  définition comptes_sociaux.comptes_sociaux_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 1 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 8 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition comptes_sociaux.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion comptes_sociaux.source_des_comptes_retenue = ComptesSociaux
+  assertion comptes_sociaux.situation_actifs_gérés = AuDessus
+  assertion comptes_sociaux.conclusion_du_franchissement = SeuilsAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun compte publié.
+  définition aucun_compte.date_d_application égal à |2005-08-25|
+  définition aucun_compte.comptes_consolidés_les_plus_récents égal à Absent
+  définition aucun_compte.comptes_sociaux_les_plus_récents égal à Absent
+  définition aucun_compte.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion aucun_compte.source_des_comptes_retenue = AucunComptePublié
+  assertion aucun_compte.situation_total_de_bilan = DonnéeManquante
+  assertion aucun_compte.conclusion_du_franchissement = DonnéesManquantes
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de bilan égal à 5 000 000 €, lecture non choisie.
+  définition au_seuil_sans_lecture.date_d_application égal à |2005-08-25|
+  définition au_seuil_sans_lecture.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 5 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition au_seuil_sans_lecture.comptes_sociaux_les_plus_récents égal à Absent
+  définition au_seuil_sans_lecture.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion au_seuil_sans_lecture.situation_total_de_bilan = AuSeuil
+  assertion au_seuil_sans_lecture.conclusion_du_franchissement = ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de bilan au seuil, lecture « atteint dès le seuil ».
+  définition au_seuil_des_le_seuil.date_d_application égal à |2005-08-25|
+  définition au_seuil_des_le_seuil.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 5 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition au_seuil_des_le_seuil.comptes_sociaux_les_plus_récents égal à Absent
+  définition au_seuil_des_le_seuil.appréciation_lecture_de_l_atteinte_du_seuil égal à Présent contenu AtteintDèsLeSeuil
+  assertion au_seuil_des_le_seuil.conclusion_du_franchissement = SeuilsAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de bilan au seuil, lecture « atteint au-delà du seuil ».
+  définition au_seuil_au_dela.date_d_application égal à |2005-08-25|
+  définition au_seuil_au_dela.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 5 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Présent contenu 10,0 })
+  définition au_seuil_au_dela.comptes_sociaux_les_plus_récents égal à Absent
+  définition au_seuil_au_dela.appréciation_lecture_de_l_atteinte_du_seuil égal à Présent contenu AtteintAuDelàDuSeuil
+  assertion au_seuil_au_dela.conclusion_du_franchissement = SeuilsNonAtteints
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectifs inconnus, autres critères sous leur seuil.
+  définition donnee_manquante.date_d_application égal à |2005-08-25|
+  définition donnee_manquante.comptes_consolidés_les_plus_récents égal à Présent contenu (SeuilsDemarchageBancaireComptes { -- total_de_bilan: Présent contenu 1 000 000 € -- chiffre_d_affaires: Présent contenu 2 000 000 € -- recettes: Absent -- actifs_gérés: Présent contenu 3 000 000 € -- effectifs_annuels_moyens: Absent })
+  définition donnee_manquante.comptes_sociaux_les_plus_récents égal à Absent
+  définition donnee_manquante.appréciation_lecture_de_l_atteinte_du_seuil égal à Absent
+  assertion donnee_manquante.situation_effectifs_annuels_moyens = DonnéeManquante
+  assertion donnee_manquante.conclusion_du_franchissement = DonnéesManquantes
+```
