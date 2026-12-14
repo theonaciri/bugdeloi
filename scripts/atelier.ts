@@ -207,9 +207,9 @@ function cpuSample() {
   )
 }
 function budget(settled = 0) {
-  const max = Number(process.env.BDL_AGENTS ?? 8),
-    cost = Number(process.env.BDL_AGENT_GIB ?? 1),
-    reserve = Number(process.env.BDL_RESERVE_GIB ?? 3)
+  const max = Number(process.env.BDL_AGENTS ?? 16),
+    cost = Number(process.env.BDL_AGENT_GIB ?? 0.25),
+    reserve = Number(process.env.BDL_RESERVE_GIB ?? 2)
   if (
     !Number.isInteger(max) ||
     max < 1 ||
