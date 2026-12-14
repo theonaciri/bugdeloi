@@ -75,6 +75,23 @@ export function sheetErrors(
       fail('syntaxe Catala invalide : un nom d’énumération est suivi de « : », jamais de « { ».')
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
+      if (/^\s*champ\s+\S+\s+contenu\s/.test(line))
+        fail('syntaxe Catala invalide : déclare chaque champ de structure avec « donnée nom contenu type ».')
+      if (/^\s*\|\s+\p{Lu}/u.test(line))
+        fail('syntaxe Catala invalide : une variante commence par « -- », pas par une barre verticale.')
+      if (/^\s*déclaration\s+champ d'application\s*:/.test(line))
+        fail('syntaxe Catala invalide : donne au champ d’application le nom proposé dans la fiche.')
+      if (/^\s*déclaration\s+champ d'application\s+\S+@v\d+\s*:?$/.test(line))
+        fail('syntaxe Catala invalide : garde la version @vN dans la prose et retire-la du nom Catala.')
+      if (
+        /^\s*déclaration\s+(?:champ d'application|énumération|structure)\s+[\p{L}_][\p{L}\p{N}_]*$/u.test(
+          line,
+        )
+      )
+        fail('syntaxe Catala invalide : termine la déclaration par « : ».')
+      const postfix = /^\s*(?:donnée|entrée|résultat|champ)\s+\S+\s+contenu\s+(\S+)\s+optionnel$/.exec(line)
+      if (postfix)
+        fail(`syntaxe Catala invalide : écris « optionnel de ${postfix[1]} » avant de soumettre la fiche.`)
       if (/^\s*variante\s+\S/.test(line))
         fail(
           'syntaxe Catala invalide : « variante » n’existe pas ; écris une variante d’énumération « -- Nom ».',

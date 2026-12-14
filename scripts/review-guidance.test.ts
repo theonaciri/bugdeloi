@@ -32,6 +32,11 @@ test('isole la plateforme et ignore les pannes sans diagnostic reconnu', () => {
   expect(results('FAULT (docker pull)').changed.size).toBe(0)
   expect(results('constante sans citation').changed.size).toBe(0)
   expect(
+    results('[N1 ECHEC] a.md : syntaxe Catala invalide : une variante commence par « -- »').changed.get(
+      'AGENTS.md',
+    ),
+  ).toContain('deux tirets')
+  expect(
     results("[N2 ECHEC] a.catala_fr : champ d'application #[test] sans « assertion » : TestA").changed.get(
       'AGENTS.md',
     ),

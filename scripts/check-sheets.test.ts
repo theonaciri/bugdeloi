@@ -369,6 +369,40 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
       '- Alinéa 1 : calculable.',
     ].join('\n')
 
+  test('signale les syntaxes rencontrées ensemble dans les cinq interfaces de la PR 486', () => {
+    const errors = (lines: string[]) =>
+      sheetErrors('LEGIARTI000000000001.md', validSheet(lines.join('\n')), undefined, true)
+    const bad = errors([
+      'déclaration énumération Choix',
+      '  | Aucun',
+      'déclaration structure Valeur:',
+      '  champ montant contenu argent optionnel',
+      "déclaration champ d'application Test@v1:",
+      "déclaration champ d'application:",
+      '  entrée choix contenu Choix optionnel',
+    ])
+    for (const hint of [
+      'termine la déclaration',
+      'barre verticale',
+      'donnée nom',
+      'optionnel de argent',
+      '@vN',
+      'nom proposé',
+      'optionnel de Choix',
+    ])
+      expect(bad.some((e) => e.includes(hint))).toBe(true)
+    expect(
+      errors([
+        'déclaration énumération Choix :',
+        '  -- Aucun',
+        'déclaration structure Valeur:',
+        '  donnée montant contenu optionnel de argent',
+        "déclaration champ d'application Test:",
+        '  entrée choix contenu optionnel de Choix',
+      ]),
+    ).toEqual([])
+  })
+
   test('refuse une entrée sans mot-clé contenu', () => {
     const s = validSheet("déclaration champ d'application Test:\n  entrée actif booléen")
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([

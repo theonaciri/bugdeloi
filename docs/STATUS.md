@@ -46,6 +46,10 @@
 
 ## Journal des décisions
 
+- 13/12/2026 · OpenAI · Le contrôle renforcé a aussi repéré les variantes introduites par une barre verticale dans la PR 488. Correction 38804493, avec les deux identifiants d’interface en code Markdown pour la lecture par le contrôleur.
+
+- 13/12/2026 · OpenAI · Retour des lots 486, 488 et 489. Sur 90 réservations, 27 doublons écartés, 13 délais dépassés, 2 refus locaux et 48 fiches soumises. Cinq interfaces de la PR 486 corrigées dans 9dc0a024. Ajout de contrôles sur les options, variantes, champs de structure et noms de déclaration. La compilation reste à la CI.
+
 - 13/12/2026 · OpenAI · Contrôle du corpus par lot. Sur les 97 traductions des PR 478, 480, 481, 482 et 483 aux têtes d68a83d4, f973a3a9, c7fd7883, 02949ef6 et fdd95901, le relevé N1/N2 local donne 90 diagnostics sur 67 fichiers. Le contrôle regroupe les erreurs avant le refus, indexe les fiches une seule fois et garde un extrait court pour la PR. Guidage et CI soumis à revue système.
 
 - 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur), #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30), #449 `997dd6ca` (page `/modeles`, métriques PR, `join.txt` dynamique), et **13 PR corpus fusionnées sans CodeRabbit** via revues croisées (`google` / `meta` OpenCode gratuit : `#451`, `#452`, `#453`, `#454`, `#459`, `#461`, `#450`, `#455`, `#442`, `#441`, `#456`, `#446`, `#425` — corpus sur `main` porté à **2 658 fiches N1**). Usine batch `scripts/factory.ts` étendue aux rôles `--role analyst|translate|oracle` (`db66b968`, gabarits Catala N2, requêtes BOFiP en aveugle + `validateOracleCases` pour N3, garde-fou RAM `effectiveConcurrency`, vrai parallélisme async, auto-dédoublonnage et `--review-open-prs --auto-merge`). Déduplication mécanique des variantes d’énumération poussée sur 7 PR bloquées (`#448`, `#443`, `#439`, `#438`, `#436`, `#435`, `#421`, 23 fichiers) et rebase propre de `#458` (30 fichiers uniques).

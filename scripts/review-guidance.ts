@@ -17,6 +17,13 @@ const rules = [
       'Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.',
   },
   {
+    id: 'variante-n1',
+    pattern: /\[N1 ECHEC\] [^\r\n]+\.md : syntaxe Catala invalide : une variante commence par/,
+    corpus: true,
+    advice:
+      'Dans le bloc Catala de la fiche, introduis chaque variante d’énumération par deux tirets. Contrôle le lot avant de le déposer.',
+  },
+  {
     id: 'assertion-test',
     pattern: /\[N2 ECHEC\] [^\r\n]+\.catala_fr : champ d'application #\[test\] sans « assertion »/,
     corpus: true,
