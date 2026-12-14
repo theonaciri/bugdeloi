@@ -10,11 +10,12 @@ function revision(file: string) {
   }
 }
 
-/** Le service s'exécute dans releases/<sha>/apps/web. Aucun chemin local n'est publié. */
+/** Le service s'exécute dans releases/<12 premiers caractères du SHA>/apps/web (scripts/deploy.sh). Aucun chemin local n'est publié. */
 export function deployment(cwd = process.cwd()) {
   const release = resolve(cwd, '../..')
   const served = revision(resolve(release, 'REVISION'))
-  if (!served || basename(release) !== served || basename(dirname(release)) !== 'releases') return null
+  if (!served || basename(release) !== served.slice(0, 12) || basename(dirname(release)) !== 'releases')
+    return null
   const promoted = revision(resolve(release, '../../promoted-revision'))
   return { served, promoted }
 }

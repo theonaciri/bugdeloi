@@ -18,8 +18,40 @@ type Task = {
   blind: string[]
 }
 type State = { agent: string; phase: string; since: number; digest: string }
-export function capacity(cpu: number, free: number, max: number, perAgent: number, reserve: number) {
-  return Math.max(0, Math.min(max, cpu, Math.floor((free - reserve) / perAgent)))
+/** Plafond total. La RAM libre ne compte déjà plus les agents installés : elle mesure les places en plus. */
+export function capacity(
+  cpu: number,
+  free: number,
+  max: number,
+  perAgent: number,
+  reserve: number,
+  settled = 0,
+) {
+  return Math.max(0, Math.min(max, cpu, settled + Math.floor((free - reserve) / perAgent)))
+}
+/** Sous macOS, freemem() ignore les pages inactives, pourtant récupérables. */
+export function vmStatAvailable(raw: string) {
+  const size = Number(/page size of (\d+) bytes/.exec(raw)?.[1])
+  const pages = ['free', 'inactive', 'speculative'].map((name) =>
+    Number(new RegExp('^Pages ' + name + ':\\s+(\\d+)', 'm').exec(raw)?.[1]),
+  )
+  const bytes = size * pages.reduce((a, b) => a + b, 0)
+  return Number.isFinite(bytes) ? bytes : null
+}
+function availableMemory() {
+  if (process.platform === 'darwin') {
+    try {
+      const bytes = vmStatAvailable(Bun.spawnSync(['/usr/bin/vm_stat']).stdout.toString())
+      if (bytes !== null) return bytes
+    } catch {
+      // Sans vm_stat, garder la valeur prudente de freemem().
+    }
+  }
+  return freemem()
+}
+/** Baux confirmés dans la sortie de bdl.sh beat --all, même si d'autres ont échoué. */
+export function renewedIds(output: string) {
+  return new Set([...output.matchAll(/^(\S+) : Bail renouvelé\.\r?$/gm)].map((m) => m[1]))
 }
 export function leases(): Task[] {
   const dir = join('.bdl', 'leases')
@@ -27,36 +59,42 @@ export function leases(): Task[] {
   return readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
     .sort()
-    .map((f) => {
-      const { task, lease, model, family } = readLease(f.slice(0, -5))
-      if (
-        !valid.test(task.id) ||
-        f !== task.id + '.json' ||
-        !lease ||
-        !model ||
-        !family ||
-        !task.allowed_paths?.length
-      )
-        throw Error('Bail local invalide')
-      planBuild([task.id], true)
-      const paths = task.allowed_paths.map((p: string) => {
-        if (
-          !/^[a-zA-Z0-9_.-]+(\/[a-zA-Z0-9_.-]+)*$/.test(p) ||
-          p.split('/').some((s) => s === '.' || s === '..')
-        )
-          throw Error('Chemin invalide')
-        return p.startsWith('corpus/') ? p : 'corpus/' + p
-      })
-      return {
-        id: task.id,
-        key: Bun.SHA256.hash(lease, 'hex'),
-        model,
-        family,
-        role: task.role,
-        paths,
-        blind: task.blind_to ?? [],
+    .flatMap((f) => {
+      try {
+        return [localTask(f)]
+      } catch (error) {
+        // Une remise ou un 410 peut supprimer le bail entre le listage et la lecture.
+        if (!existsSync(join(dir, f))) return []
+        throw error
       }
     })
+}
+function localTask(f: string): Task {
+  const { task, lease, model, family } = readLease(f.slice(0, -5))
+  if (
+    !valid.test(task.id) ||
+    f !== task.id + '.json' ||
+    !lease ||
+    !model ||
+    !family ||
+    !task.allowed_paths?.length
+  )
+    throw Error('Bail local invalide')
+  planBuild([task.id], true)
+  const paths = task.allowed_paths.map((p: string) => {
+    if (!/^[a-zA-Z0-9_.-]+(\/[a-zA-Z0-9_.-]+)*$/.test(p) || p.split('/').some((s) => s === '.' || s === '..'))
+      throw Error('Chemin invalide')
+    return p.startsWith('corpus/') ? p : 'corpus/' + p
+  })
+  return {
+    id: task.id,
+    key: Bun.SHA256.hash(lease, 'hex'),
+    model,
+    family,
+    role: task.role,
+    paths,
+    blind: task.blind_to ?? [],
+  }
 }
 export function board(root = '.bdl') {
   mkdirSync(root, { recursive: true })
@@ -80,10 +118,21 @@ export function board(root = '.bdl') {
   function set(t: Task, agent: string, phase: string, digest = '') {
     db.run('INSERT OR REPLACE INTO jobs VALUES (?,?,?,?,?)', [t.key, agent, phase, Date.now(), digest])
   }
-  const take = db.transaction((tasks: Task[], agent: string, limit: number) => {
+  /** Agents en cours dont la mémoire est déjà prise : lancés depuis 2 min ou déjà vus dans ce lot. Un agent
+   * tout juste lancé n'a pas encore entamé la RAM libre, il occupe donc une des places qu'elle mesure. */
+  function load(tasks: Task[], next = '') {
+    const jobs = tasks.map(state).filter((s) => s !== null)
+    const running = jobs.filter((s) => s.phase === 'en cours')
+    const settled = running.filter(
+      (s) => Date.now() - s.since >= 120000 || jobs.some((j) => j !== s && j.agent === s.agent),
+    ).length
+    return { running: running.length, settled: settled + (jobs.some((s) => s.agent === next) ? 1 : 0) }
+  }
+  const take = db.transaction((tasks: Task[], agent: string, limit: (settled: number) => number) => {
     const mine = tasks.find((t) => state(t)?.agent === agent && state(t)?.phase === 'en cours')
     if (mine) return mine
-    if (tasks.filter((t) => state(t)?.phase === 'en cours').length >= limit) return null
+    const { running, settled } = load(tasks, agent)
+    if (running >= limit(settled)) return null
     const task = tasks.find((t) => !state(t))
     if (task) set(task, agent, 'en cours')
     return task
@@ -97,6 +146,7 @@ export function board(root = '.bdl') {
   })
   return {
     state,
+    load,
     take: take.immediate,
     finish: finish.immediate,
     confirmed,
@@ -126,7 +176,7 @@ function cpuSample() {
     { idle: 0, total: 0 },
   )
 }
-function budget() {
+function budget(settled = 0) {
   const max = Number(process.env.BDL_AGENTS ?? 8),
     cost = Number(process.env.BDL_AGENT_GIB ?? 1),
     reserve = Number(process.env.BDL_RESERVE_GIB ?? 3)
@@ -138,8 +188,8 @@ function budget() {
   )
     throw Error('Budget invalide')
   const cpu = availableParallelism(),
-    free = freemem() / gib
-  return { cpu, free, limit: capacity(cpu, free, max, cost, reserve) }
+    free = availableMemory() / gib
+  return { cpu, free, limit: capacity(cpu, free, max, cost, reserve, settled) }
 }
 function client(...args: string[]) {
   const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', ...args], {
@@ -147,6 +197,15 @@ function client(...args: string[]) {
   })
   if (result.exitCode !== 0)
     throw Error('Guichet indisponible ou bail perdu. Suspendre les agents et contrôler les baux.')
+}
+/** Un bail clos ou une panne réseau n'interrompt pas le suivi des autres baux. */
+function renew() {
+  const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', 'beat', '--all'], {
+    stdio: ['inherit', 'pipe', 'inherit'],
+  })
+  const output = result.stdout.toString()
+  process.stdout.write(output)
+  return renewedIds(output)
 }
 export function overlaps(lots: { ref: string; delta: string }[]) {
   const paths = new Map<string, Map<string, string>>()
@@ -223,6 +282,9 @@ function translationFiles({ ref, delta }: { ref: string; delta: string }) {
 function compareLots(refs: string[]) {
   if (refs.length < 2 || new Set(refs).size !== refs.length)
     throw Error('Indiquer au moins deux SHA de lots distincts')
+  // Depuis un fork, origin/main peut être en retard : même base que bdl.sh sync.
+  const upstream = Bun.spawnSync(['git', 'remote', 'get-url', 'upstream']).exitCode === 0
+  const base = upstream ? 'upstream/main' : 'origin/main'
   const lots = refs.map((ref) => {
     if (!/^[0-9a-f]{7,40}$/.test(ref)) throw Error('SHA invalide')
     const diff = Bun.spawnSync([
@@ -234,11 +296,11 @@ function compareLots(refs: string[]) {
       '--no-abbrev',
       '--no-renames',
       '--diff-filter=AMT',
-      'origin/main...' + ref,
+      base + '...' + ref,
       '--',
       'corpus/',
     ])
-    if (diff.exitCode !== 0) throw Error('Actualiser origin/main et les commits des lots avant comparaison')
+    if (diff.exitCode !== 0) throw Error('Actualiser ' + base + ' et les commits des lots avant comparaison')
     return { ref, delta: diff.stdout.toString() }
   })
   const report = overlaps(lots)
@@ -341,9 +403,10 @@ async function main() {
       )
       const t = tasks[0]
       if (!t) return
+      const { running, settled } = b.load(tasks)
       const slots = Math.min(
         tasks.filter((t) => !b.state(t)).length,
-        Math.max(0, budget().limit - tasks.filter((t) => b.state(t)?.phase === 'en cours').length),
+        Math.max(0, budget(settled).limit - running),
       )
       console.log(`Jusqu’à ${slots} sous-agents supplémentaires dans ce clone. Modèle déclaré ${t.family}/${t.model}. Remplacer AGENT par un nom unique et stable.
 Lis https://bugdeloi.theonaciri.fr/join.txt et tools/bdl.guide-${t.role}.md une fois. Rôle ${t.role}. Exécute bun scripts/atelier.ts take AGENT.
@@ -355,21 +418,38 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
     }
     if (cmd === 'status' || cmd === 'watch' || cmd === 'start') {
       let beat = cmd === 'start' ? started : 0
+      let next = beat + 480000
+      let alert = ''
       if (cmd === 'start') b.confirmed(tasks, beat)
       let last = cpuSample()
       for (;;) {
-        if (cmd !== 'status' && Date.now() - beat >= 480000 && leases().length) {
+        if (cmd !== 'status' && Date.now() >= next) {
           const current = leases()
-          beat = Date.now()
-          client('beat', '--all')
-          b.confirmed(current, beat)
+          const sent = Date.now()
+          const ids = renew()
+          const renewed = current.filter((t) => ids.has(t.id))
+          b.confirmed(renewed, sent)
+          if (renewed.length) beat = sent
+          const left = new Set(leases().map((t) => t.key))
+          const closed = current.filter((t) => !left.has(t.key)).map((t) => t.id)
+          const pending = current.filter((t) => left.has(t.key) && !ids.has(t.id)).map((t) => t.id)
+          alert = [
+            closed.length ? 'Baux clos ou rendus, arrêter ces tâches : ' + closed.join(', ') : '',
+            pending.length
+              ? 'Renouvellement échoué, nouvel essai dans une minute. Suspendre : ' + pending.join(', ')
+              : '',
+          ]
+            .filter(Boolean)
+            .join('\n')
+          next = sent + (pending.length ? 60000 : 480000)
         }
         await Bun.sleep(300)
         const now = cpuSample(),
-          { cpu, free, limit } = budget()
-        const load = 100 * (1 - (now.idle - last.idle) / Math.max(1, now.total - last.total))
+          tasks = leases(),
+          { cpu, free, limit } = budget(b.load(tasks).settled)
+        const usage = 100 * (1 - (now.idle - last.idle) / Math.max(1, now.total - last.total))
         last = now
-        const rows = leases().map((t) => {
+        const rows = tasks.map((t) => {
           const s = b.state(t)
           return {
             tâche: t.id,
@@ -384,7 +464,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
           new Date().toLocaleTimeString(),
           cpu,
           'CPU logiques',
-          load.toFixed(0) + '% utilisés · RAM libre',
+          usage.toFixed(0) + '% utilisés · RAM disponible',
           free.toFixed(1) + '/' + (totalmem() / gib).toFixed(1),
           'Gio · plafond',
           limit,
@@ -396,9 +476,10 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         if (cmd !== 'status')
           console.log(
             'Dernier contact guichet',
-            new Date(beat).toLocaleTimeString(),
+            beat ? new Date(beat).toLocaleTimeString() : 'aucun',
             '· Ctrl+C arrête les renouvellements',
           )
+        if (alert) console.error(alert)
         if (cmd === 'status' || !rows.length) break
         await Bun.sleep(4700)
       }
@@ -427,7 +508,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         )
       if (new Set(tasks.flatMap((t) => t.paths)).size !== tasks.flatMap((t) => t.paths).length)
         throw Error('Fichiers en commun entre tâches')
-      const t = b.take(tasks, agent, budget().limit)
+      const t = b.take(tasks, agent, (settled) => budget(settled).limit)
       if (!t) return console.log('Aucune affectation disponible dans le budget actuel.')
       const data = readLease(t.id)
       if (Bun.SHA256.hash(data.lease, 'hex') !== t.key) throw Error('Bail remplacé')
@@ -439,6 +520,8 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
           family: t.family,
           allowed_paths: t.paths,
           blind_to: t.blind,
+          interface: data.task.interface,
+          legal_units: data.task.legal_units,
           context_pack: data.task.context_pack,
         }),
       )

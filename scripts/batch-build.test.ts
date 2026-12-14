@@ -1,5 +1,21 @@
 import { describe, expect, test } from 'bun:test'
-import { batchShell, planBuild } from './batch-build'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { batchShell, gitBash, planBuild } from './batch-build'
+
+test('trouve Git Bash hors des dossiers standards depuis cmd et mingw64', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bdl-git-'))
+  try {
+    const bash = join(root, 'bin', 'bash.exe')
+    mkdirSync(join(root, 'bin'))
+    writeFileSync(bash, '')
+    expect(gitBash(join(root, 'cmd', 'git.exe'))).toBe(bash)
+    expect(gitBash(join(root, 'mingw64', 'bin', 'git.exe'))).toBe(bash)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
 function lease(id: string, role = 'analyst') {
   const path =

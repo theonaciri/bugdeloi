@@ -7,12 +7,11 @@ import { dirname, join } from 'node:path'
 
 const usage = 'bun scripts/batch-build.ts [--dry-run] [--submit] <task_id>… (1 à 100)'
 
-export function batchShell() {
-  if (process.platform !== 'win32') return 'bash'
-  // Le bash.exe de System32 lance WSL sans les outils du PATH de Git Bash.
-  const git = Bun.which('git.exe')
+/** git.exe se trouve dans cmd, bin ou mingw64/bin selon le terminal qui lance Bun. */
+export function gitBash(git: string | null) {
   const roots = [
     git && join(dirname(git), '..'),
+    git && join(dirname(git), '../..'),
     process.env.ProgramFiles && join(process.env.ProgramFiles, 'Git'),
     process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs', 'Git'),
   ]
@@ -20,6 +19,12 @@ export function batchShell() {
     if (root && existsSync(join(root, 'bin', 'bash.exe'))) return join(root, 'bin', 'bash.exe')
   }
   throw new Error('Git Bash introuvable. Installer Git pour Windows ou lancer Bun depuis WSL 2.')
+}
+
+export function batchShell() {
+  if (process.platform !== 'win32') return 'bash'
+  // Le bash.exe de System32 lance WSL sans les outils du PATH de Git Bash.
+  return gitBash(Bun.which('git.exe'))
 }
 
 export function readLease(id: string) {

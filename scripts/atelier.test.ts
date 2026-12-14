@@ -3,7 +3,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { deployment } from '../apps/web/src/lib/server/deployment.ts'
-import { board, capacity, commonDeclarations, overlaps, submittedIds } from './atelier.ts'
+import {
+  board,
+  capacity,
+  commonDeclarations,
+  overlaps,
+  renewedIds,
+  submittedIds,
+  vmStatAvailable,
+} from './atelier.ts'
 
 test('repère les champs de même nom entre deux traductions distinctes en excluant tests et prose', () => {
   const file = (path: string, scope: string) => ({
@@ -46,12 +54,57 @@ test('plafond CPU, mémoire et fournisseur, arrêt si la réserve est atteinte',
   expect(capacity(2, 24, 8, 1, 3)).toBe(2)
   expect(capacity(32, 8, 8, 2, 3)).toBe(2)
   expect(capacity(32, 2, 8, 1, 3)).toBe(0)
+  // Quatre agents installés ont fait passer la RAM libre de 11 à 7 Gio : quatre places restent.
+  expect(capacity(32, 7, 8, 1, 3, 4)).toBe(8)
+  // Sous la réserve, le plafond descend sous le nombre d'agents en cours.
+  expect(capacity(32, 1.5, 8, 1, 3, 4)).toBe(2)
+})
+
+test('la file sépare les agents tout juste lancés de ceux dont la mémoire est déjà prise', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bdl-plafond-'))
+  const b = board(root)
+  try {
+    const tasks = Array.from({ length: 5 }, (_, i) => ({
+      id: 't' + i,
+      key: 'k' + i,
+      model: 'test',
+      family: 'openai',
+      role: 'analyst',
+      paths: [],
+      blind: [],
+    }))
+    const two = (settled: number) => settled + 2
+    expect(b.take(tasks, 'A', two)?.id).toBe('t0')
+    expect(b.take(tasks, 'B', two)?.id).toBe('t1')
+    // La RAM libre n'a pas encore baissé : un troisième lancement simultané est refusé.
+    expect(b.take(tasks, 'C', two)).toBeNull()
+    // Un agent connu garde sa place quand il enchaîne, même sans mémoire supplémentaire.
+    const full = (settled: number) => settled + 1
+    b.finish(tasks[0] as (typeof tasks)[0], 'A', 'prêt')
+    expect(b.take(tasks, 'C', full)).toBeNull()
+    expect(b.take(tasks, 'A', full)?.id).toBe('t2')
+    expect(b.load(tasks)).toEqual({ running: 2, settled: 1 })
+  } finally {
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('mémoire macOS : pages libres, inactives et spéculatives', () => {
+  const raw =
+    'Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:      10.\nPages active:    99.\nPages inactive:  20.\nPages speculative: 5.\n'
+  expect(vmStatAvailable(raw)).toBe(35 * 16384)
+  expect(vmStatAvailable('inattendu')).toBeNull()
+})
+
+test('ne retient que les baux renouvelés d’un lot partiellement refusé', () => {
+  expect([...renewedIds('a : STOPPED\nb : Bail renouvelé.\r\nc : Bail renouvelé.\nd : ')]).toEqual(['b', 'c'])
 })
 test('déploiement distinct de la promotion, marqueur invalide jamais exposé', () => {
   const root = mkdtempSync(join(tmpdir(), 'bdl-deploy-'))
   try {
     const sha = 'a'.repeat(40),
-      dir = join(root, 'releases', sha, 'apps', 'web')
+      dir = join(root, 'releases', sha.slice(0, 12), 'apps', 'web')
     mkdirSync(dir, { recursive: true })
     expect(deployment(dir)).toBeNull()
     writeFileSync(join(dir, '../../REVISION'), sha)
@@ -59,6 +112,8 @@ test('déploiement distinct de la promotion, marqueur invalide jamais exposé', 
     expect(deployment(dir)).toEqual({ served: sha, promoted: null })
     writeFileSync(join(root, 'promoted-revision'), 'b'.repeat(40))
     expect(deployment(dir)?.promoted).toBe('b'.repeat(40))
+    writeFileSync(join(dir, '../../REVISION'), 'c'.repeat(40))
+    expect(deployment(dir)).toBeNull()
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -84,7 +139,13 @@ test('huit processus partagent la file, reprise, blocage et nouvelle réservatio
       writeFileSync(
         join(root, '.bdl', 'leases', id + '.json'),
         JSON.stringify({
-          task: { id, role: 'analyst', allowed_paths: ['analyses/' + id + '.md'] },
+          task: {
+            id,
+            role: 'analyst',
+            allowed_paths: ['analyses/' + id + '.md'],
+            interface: 'Fictive@v1',
+            legal_units: [{ legiarti: 'fictif', text: 'Texte fictif' }],
+          },
           origin: 'https://example.org',
           family: 'openai',
           model: 'test',
@@ -121,6 +182,10 @@ test('huit processus partagent la file, reprise, blocage et nouvelle réservatio
     expect(new Set(winners.map((w) => w.id)).size).toBe(winners.length)
     const first = winners[0]
     if (!first) throw Error('Aucune affectation')
+    expect(JSON.parse(results.find((r) => r.out.startsWith('{'))?.out ?? '')).toMatchObject({
+      interface: 'Fictive@v1',
+      legal_units: [{ legiarti: 'fictif', text: 'Texte fictif' }],
+    })
     expect(JSON.parse((await run('take', first.agent)).out).id).toBe(first.id)
     expect((await run('ready', 'intrus', first.id)).code).not.toBe(0)
     expect((await run('blocked', first.agent, first.id)).code).toBe(0)
@@ -131,7 +196,27 @@ test('huit processus partagent la file, reprise, blocage et nouvelle réservatio
     expect((await run('take', first.agent)).code).not.toBe(0)
     confirm('privé' + first.id + 'nouveau')
     expect(JSON.parse((await run('take', first.agent)).out).id).toBe(first.id)
+
+    // Un bail clos parmi deux : le suivi continue et confirme l'autre bail.
+    seed('a', 'lot2')
+    seed('b', 'lot2')
+    mkdirSync(join(root, 'tools'))
+    writeFileSync(
+      join(root, 'tools', 'bdl.sh'),
+      "rm .bdl/leases/a.json\nprintf 'a : STOPPED\\nb : Bail renouvelé.\\n'\nexit 1\n",
+    )
+    const watch = Bun.spawn([process.execPath, file, 'watch'], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
+    let seen = ''
+    for await (const chunk of watch.stdout) {
+      seen += new TextDecoder().decode(chunk)
+      if (seen.includes('baux locaux')) break
+    }
+    expect(watch.exitCode).toBeNull()
+    expect(JSON.parse((await run('take', 'suivi')).out).id).toBe('b')
+    rmSync(join(root, '.bdl', 'leases', 'b.json'))
+    expect(await watch.exited).toBe(0)
+    expect(await new Response(watch.stderr).text()).toContain('arrêter ces tâches : a')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
-}, 20000)
+}, 30000)
