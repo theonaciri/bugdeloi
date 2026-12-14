@@ -1,27 +1,18 @@
 import { json } from '@sveltejs/kit'
 import { deskDb } from '#lib/server/db.ts'
 import { claimTasks } from '#lib/server/desk.ts'
-import { clientAddress, deskError, deskTaskBudget } from '#lib/server/desk-http.ts'
+import { deskError } from '#lib/server/desk-http.ts'
 import { parseDeskNextInput } from '#lib/server/desk-input.ts'
 import { notifyDeskUpdate } from '#lib/server/stream.ts'
 import type { RequestHandler } from './$types'
 
 export const trailingSlash = 'ignore'
 
-export const GET: RequestHandler = async ({ url, getClientAddress }) => {
+export const GET: RequestHandler = async ({ url }) => {
   const input = parseDeskNextInput(url.searchParams)
   if (!input) return deskError(400, 'invalid_parameters')
 
-  const address = clientAddress(getClientAddress)
-  const granted = deskTaskBudget.take(address, input.limit)
-  if (granted === 0)
-    return deskError(429, 'task_budget_exhausted', { 'retry-after': String(deskTaskBudget.retryAfter()) })
-  let claims: Awaited<ReturnType<typeof claimTasks>> = []
-  try {
-    claims = await claimTasks(deskDb(), { ...input, limit: granted })
-  } finally {
-    deskTaskBudget.refund(address, granted - claims.length)
-  }
+  const claims = await claimTasks(deskDb(), input)
   if (claims.length === 0) return new Response(null, { status: 204 })
 
   notifyDeskUpdate()

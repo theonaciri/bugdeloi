@@ -26,7 +26,7 @@ if (!dev) {
  */
 export const handle: Handle = async ({ event, resolve }) => {
   const isDesk = event.url.pathname.startsWith('/desk/') || event.url.pathname === '/desk'
-  const deskResponse = isDesk ? guardDesk(event.getClientAddress) : null
+  const deskResponse = isDesk ? guardDesk() : null
   let response = deskResponse ?? (await resolve(event))
   try {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) response.headers.set(k, v)

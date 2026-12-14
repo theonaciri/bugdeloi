@@ -189,50 +189,29 @@ export async function claimTask(db: Db, assignment: Assignment): Promise<Claimed
   return db.transaction((tx) => claimOneInTx(tx, assignment), readWrite)
 }
 
-/** Baux actifs au plus par pseudo (proposition à ajuster). `anonymous` en est exempté : ce pseudo par défaut
- *  est partagé par tous ; il reste borné par le budget de tâches par adresse (`DESK_TASKS_PER_HOUR`). */
-export const MAX_ACTIVE_LEASES_PER_HANDLE = 1000
 /** Tâches réservées par transaction : une grosse demande devient une suite de transactions courtes, qui ne
- *  tiennent pas les verrous du catalogue le temps de 1 000 réservations. */
+ *  tiennent pas les verrous du catalogue le temps de toutes les réservations. */
 export const CLAIM_CHUNK = 50
-
-async function activeLeases(tx: Tx, handle: string) {
-  const [row] = await tx
-    .select({ count: sql<number>`count(*)::int` })
-    .from(deskTask)
-    .where(
-      and(eq(deskTask.leaseHandle, handle), isNull(deskTask.completedAt), gt(deskTask.leaseExpiresAt, time)),
-    )
-  return row?.count ?? 0
-}
 
 /**
  * Calcule et attribue à la volée jusqu'à `limit` tâches (défaut 20), par transactions d'au plus `chunk` tâches.
  * Si `role` est omis, attribue d'abord des tâches `analyst`, puis complète avec `translate` s'il n'y en a plus.
- * Un pseudo ne dépasse pas `maxActive` baux actifs : le compte se fait sous un verrou consultatif propre au
- * pseudo, si bien que deux demandes simultanées du même pseudo ne le franchissent pas ensemble.
+ * Aucun plafond de baux actifs par pseudo ni budget par adresse.
  * Si une tranche échoue après d'autres, les baux déjà attribués sont rendus au client plutôt que perdus.
  */
 export async function claimTasks(
   db: Db,
   { handle, role, family, limit }: BatchAssignment,
-  { maxActive = MAX_ACTIVE_LEASES_PER_HANDLE, chunk = CLAIM_CHUNK } = {},
+  { chunk = CLAIM_CHUNK } = {},
 ): Promise<ClaimedTask[]> {
-  const owner = handle.toLowerCase()
-  const capped = owner !== 'anonymous'
   const claimed: ClaimedTask[] = []
   const rolesToTry: TaskRow['role'][] = role ? [role] : ['analyst', 'translate', 'oracle']
   let roleIndex = 0
   while (claimed.length < limit && roleIndex < rolesToTry.length) {
-    let batch: { tasks: ClaimedTask[]; exhausted: boolean; full: boolean }
+    let batch: { tasks: ClaimedTask[]; exhausted: boolean }
     try {
       batch = await db.transaction(async (tx) => {
-        let room = Math.min(chunk, limit - claimed.length)
-        if (capped) {
-          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`desk:${owner}`}, 0))`)
-          room = Math.min(room, maxActive - (await activeLeases(tx, owner)))
-          if (room <= 0) return { tasks: [], exhausted: false, full: true }
-        }
+        const room = Math.min(chunk, limit - claimed.length)
         const tasks: ClaimedTask[] = []
         while (tasks.length < room) {
           const next = await claimOneInTx(tx, {
@@ -240,10 +219,10 @@ export async function claimTasks(
             role: rolesToTry[roleIndex] as TaskRow['role'],
             family,
           })
-          if (!next) return { tasks, exhausted: true, full: false }
+          if (!next) return { tasks, exhausted: true }
           tasks.push(next)
         }
-        return { tasks, exhausted: false, full: false }
+        return { tasks, exhausted: false }
       }, readWrite)
     } catch (error) {
       if (!claimed.length) throw error
@@ -251,7 +230,6 @@ export async function claimTasks(
       break
     }
     claimed.push(...batch.tasks)
-    if (batch.full) break
     if (batch.exhausted) roleIndex++
   }
   return claimed

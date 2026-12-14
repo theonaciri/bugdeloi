@@ -16,12 +16,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { beatResults, claimTask, claimTasks, renewLeases, updateLease } from './desk.ts'
 import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts'
-import {
-  createDeskRateLimiter,
-  createDeskTaskBudget,
-  DEFAULT_MAX_REQUESTS,
-  DESK_MAX_REQUESTS,
-} from './desk-http.ts'
+import { createDeskRateLimiter, DEFAULT_MAX_REQUESTS } from './desk-http.ts'
 import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 import { frozenInterfaces } from './interfaces.ts'
 
@@ -50,8 +45,8 @@ describe('schémas du desk', () => {
     }
   })
 
-  test('beat-batch accepte 1 à 50 UUID v4 uniquement', () => {
-    const leases = Array.from({ length: 50 }, () => crypto.randomUUID())
+  test('beat-batch accepte un lot non vide d’UUID v4 uniquement', () => {
+    const leases = Array.from({ length: 120 }, () => crypto.randomUUID())
     expect(parseBeatBatch({ leases })).toEqual(leases)
     expect(parseBeatBatch({ leases: [leaseId] })).toEqual([leaseId])
     for (const body of [
@@ -61,7 +56,7 @@ describe('schémas du desk', () => {
       { leases: leaseId },
       { leases: [leaseId, 42] },
       { leases: ['bad'] },
-      { leases: [...leases, leaseId] },
+      { leases: [...leases, 'bad'] },
     ]) {
       expect(parseBeatBatch(body)).toBeNull()
     }
@@ -106,9 +101,12 @@ describe('schémas du desk', () => {
       family: 'openai',
       limit: 5,
     })
-    for (const invalid of ['limit=0', 'limit=1001', 'limit=abc', 'role=unknown', 'extra=1']) {
+    for (const invalid of ['limit=0', 'limit=abc', 'limit=1.5', 'role=unknown', 'extra=1']) {
       expect(parseDeskNextInput(new URLSearchParams(invalid))).toBeNull()
     }
+    // Aucun plafond supérieur sur le nombre de tâches demandées.
+    expect(parseDeskNextInput(new URLSearchParams('limit=1001'))?.limit).toBe(1001)
+    expect(parseDeskNextInput(new URLSearchParams('limit=100000'))?.limit).toBe(100000)
   })
 
   test('décode les entités HTML numériques et nommées de la note LEGI sans double décodage', () => {
@@ -137,28 +135,6 @@ test('débit indépendant par IP, avec délai de reprise', () => {
   expect(rejected?.headers.get('retry-after')).toBe('59')
   expect(limit('192.0.2.2', 1000)).toBeNull()
   expect(limit('192.0.2.1', 60_000)).toBeNull()
-})
-
-test('le guichet a son propre débit, les autres routes gardent le leur', () => {
-  expect(DEFAULT_MAX_REQUESTS).toBe(30)
-  const desk = createDeskRateLimiter(DESK_MAX_REQUESTS)
-  const other = createDeskRateLimiter()
-  for (let i = 0; i < DESK_MAX_REQUESTS; i++) expect(desk('192.0.2.1', 0)).toBeNull()
-  expect(desk('192.0.2.1', 0)?.status).toBe(429)
-  for (let i = 0; i < DEFAULT_MAX_REQUESTS; i++) expect(other('192.0.2.1', 0)).toBeNull()
-  expect(other('192.0.2.1', 0)?.status).toBe(429)
-})
-
-test('budget de tâches par adresse : accorde le reste, rend la part non attribuée', () => {
-  const budget = createDeskTaskBudget(100, 3_600_000)
-  expect(budget.take('192.0.2.1', 80, 0)).toBe(80)
-  expect(budget.take('192.0.2.1', 80, 1)).toBe(20)
-  expect(budget.take('192.0.2.1', 1, 2)).toBe(0)
-  budget.refund('192.0.2.1', 30, 3)
-  expect(budget.take('192.0.2.1', 50, 4)).toBe(30)
-  // Une autre adresse a son propre budget ; la fenêtre suivante repart de zéro.
-  expect(budget.take('192.0.2.2', 100, 5)).toBe(100)
-  expect(budget.take('192.0.2.1', 100, 3_600_000)).toBe(100)
 })
 
 const url = TEST_DATABASE_URL
@@ -499,7 +475,7 @@ test.skipIf(!reachable)(
   20_000,
 )
 
-test.skipIf(!reachable)('plafond de baux actifs par pseudo, réservation par tranches', async () => {
+test.skipIf(!reachable)('réservation par tranches, sans plafond de baux actifs par pseudo', async () => {
   const client = createSql(url, { connection: { default_transaction_read_only: true } })
   const database = drizzle(client, { schema })
   const prefix = `test-plafond-${crypto.randomUUID()}`
@@ -519,14 +495,10 @@ test.skipIf(!reachable)('plafond de baux actifs par pseudo, réservation par tra
       { accessMode: 'read write' },
     )
     const input = { handle, role: 'reduce', family: 'openai', limit: 5 } as const
-    const first = await claimTasks(database, input, { maxActive: 3, chunk: 2 })
-    expect(first).toHaveLength(3)
-    // Le plafond est atteint : une nouvelle demande du même pseudo ne reçoit rien.
-    expect(await claimTasks(database, input, { maxActive: 3, chunk: 2 })).toHaveLength(0)
-    // Un autre pseudo n'est pas concerné par ce plafond.
-    expect(
-      await claimTasks(database, { ...input, handle: `${handle}-b` }, { maxActive: 3, chunk: 2 }),
-    ).toHaveLength(2)
+    // Toutes les tâches sont attribuées en une demande, malgré le découpage par tranches de 2.
+    expect(await claimTasks(database, input, { chunk: 2 })).toHaveLength(5)
+    expect(await claimTasks(database, input, { chunk: 2 })).toHaveLength(0)
+    expect(await claimTasks(database, { ...input, handle: `${handle}-b` }, { chunk: 2 })).toHaveLength(0)
   } finally {
     try {
       await database.transaction(
