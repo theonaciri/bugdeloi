@@ -6,8 +6,11 @@ import { deployment } from '../apps/web/src/lib/server/deployment.ts'
 import {
   board,
   capacity,
+  chunks,
   commonDeclarations,
+  oldestBeat,
   overlaps,
+  renewalDue,
   renewedIds,
   submittedIds,
   vmStatAvailable,
@@ -49,15 +52,76 @@ test('le bilan ne reprend que les identifiants publics distincts', () => {
   ).toEqual([id])
 })
 
-test('plafond CPU, mémoire et fournisseur, arrêt si la réserve est atteinte', () => {
-  expect(capacity(32, 24, 8, 1, 3)).toBe(8)
-  expect(capacity(2, 24, 8, 1, 3)).toBe(2)
-  expect(capacity(32, 8, 8, 2, 3)).toBe(2)
-  expect(capacity(32, 2, 8, 1, 3)).toBe(0)
+test('plafond mémoire, sans plafond CPU, arrêt si la réserve est atteinte', () => {
+  expect(capacity(24, 8, 1, 3)).toBe(8)
+  expect(capacity(4, 8, 1, 3)).toBe(1)
+  expect(capacity(8, 8, 2, 3)).toBe(2)
+  expect(capacity(2, 8, 1, 3)).toBe(0)
   // Quatre agents installés ont fait passer la RAM libre de 11 à 7 Gio : quatre places restent.
-  expect(capacity(32, 7, 8, 1, 3, 4)).toBe(8)
+  expect(capacity(7, 8, 1, 3, 4)).toBe(8)
   // Sous la réserve, le plafond descend sous le nombre d'agents en cours.
-  expect(capacity(32, 1.5, 8, 1, 3, 4)).toBe(2)
+  expect(capacity(1.5, 8, 1, 3, 4)).toBe(2)
+})
+
+test('le dépôt découpe le lot en tranches de 30 tâches au plus', () => {
+  expect(chunks([1, 2, 3, 4], 3)).toEqual([[1, 2, 3], [4]])
+  expect(chunks(Array.from({ length: 61 }, (_, i) => i)).map((c) => c.length)).toEqual([30, 30, 1])
+})
+
+test('le renouvellement suit la plus vieille confirmation', () => {
+  expect(renewalDue(null, 1000)).toBe(false)
+  // Jamais confirmé : battement immédiat, même tout juste réservé.
+  expect(renewalDue(0, 1000)).toBe(true)
+  expect(renewalDue(1000, 1000 + 479999)).toBe(false)
+  expect(renewalDue(1000, 1000 + 480000)).toBe(true)
+  // Échec récent : pas de nouvel essai avant une minute.
+  expect(renewalDue(1000, 1000 + 480000, 2000000)).toBe(false)
+})
+
+test('la plus vieille confirmation se lit en mémoire, sans la base', () => {
+  const beats = new Map([
+    ['a', 5000],
+    ['b', 2000],
+  ])
+  expect(oldestBeat([], beats)).toBeNull()
+  expect(oldestBeat(['a', 'b'], beats)).toBe(2000)
+  // Un bail apparu entre deux cycles n'a pas de confirmation : renouvellement immédiat.
+  expect(oldestBeat(['a', 'nouveau'], beats)).toBe(0)
+})
+
+test('le superviseur relit les affectations seulement quand un autre processus a écrit', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bdl-lecture-'))
+  const supervisor = board(root)
+  const agent = board(root)
+  try {
+    const tasks = Array.from({ length: 2 }, (_, i) => ({
+      id: 't' + i,
+      key: 'k' + i,
+      model: 'm',
+      family: 'f',
+      role: 'analyst',
+      paths: [],
+      blind: [],
+    }))
+    const at = Date.now()
+    agent.confirmed(tasks, at)
+    expect([...supervisor.beats()]).toEqual([
+      ['k0', at],
+      ['k1', at],
+    ])
+    const first = supervisor.jobs()
+    expect(first.size).toBe(0)
+    // Sans écriture extérieure, la même carte est rendue sans nouvelle lecture.
+    expect(supervisor.jobs()).toBe(first)
+    agent.take(tasks, 'A', () => 4)
+    const second = supervisor.jobs()
+    expect(second).not.toBe(first)
+    expect(second.get('k0')?.agent).toBe('A')
+  } finally {
+    supervisor.close()
+    agent.close()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('la file sépare les agents tout juste lancés de ceux dont la mémoire est déjà prise', () => {

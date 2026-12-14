@@ -46,6 +46,12 @@
 
 ## Journal des décisions
 
+- 13/12/2026 · OpenAI · Le contrôle renforcé a aussi repéré les variantes introduites par une barre verticale dans la PR 488. Correction 38804493, avec les deux identifiants d’interface en code Markdown pour la lecture par le contrôleur.
+
+- 13/12/2026 · OpenAI · Retour des lots 486, 488 et 489. Sur 90 réservations, 27 doublons écartés, 13 délais dépassés, 2 refus locaux et 48 fiches soumises. Cinq interfaces de la PR 486 corrigées dans 9dc0a024. Ajout de contrôles sur les options, variantes, champs de structure et noms de déclaration. La compilation reste à la CI.
+
+- 13/12/2026 · OpenAI · Contrôle du corpus par lot. Sur les 97 traductions des PR 478, 480, 481, 482 et 483 aux têtes d68a83d4, f973a3a9, c7fd7883, 02949ef6 et fdd95901, le relevé N1/N2 local donne 90 diagnostics sur 67 fichiers. Le contrôle regroupe les erreurs avant le refus, indexe les fiches une seule fois et garde un extrait court pour la PR. Guidage et CI soumis à revue système.
+
 - 2026-12-13 — anthropic, claude-opus-5-5. **Un client Bun pour contribuer** (demande du mainteneur).
   `bun tools/bdl.ts` couvre une tâche du début à la fin sous Windows, macOS et Linux, sans Bash, `jq`, `curl` ni
   conteneur. `submit` se relance sans risque : il reprend le commit et la PR existants. `tools/bdl.sh` reste pour les
@@ -877,6 +883,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Une citation d’interface dans un commentaire Catala ne figure pas dans la prose lue par le contrôle. Une date de version se confronte à la fiche, une constante de règle à l’alinéa correspondant. La présence d’un commentaire ne garantit pas que sa source fixe la valeur.
 
 - 13/12/2026 · 134 chemins distincts dans sept lots de traduction, mais deux déclarations de RetraitLivretJeune dans les PR 468 et 483. La commande overlap compare désormais aussi les déclarations Catala des traductions touchées. La fiche R221-89 v2 (ebfc9551) précède l’adaptation de la traduction. L’essai local combiné passe le contrôle statique avec les deux changements.
 
