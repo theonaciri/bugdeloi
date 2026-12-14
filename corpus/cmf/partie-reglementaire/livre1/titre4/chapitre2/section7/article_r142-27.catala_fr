@@ -1,0 +1,117 @@
+#### Article R142-27|LEGIARTI000006679600
+
+L'observatoire adopte un règlement intérieur à la majorité absolue de ses membres. Ce règlement prévoit la fréquence des réunions, qui ne peut être inférieure à deux réunions par an. L'observatoire est convoqué par son président. Ses réunions ne sont pas publiques. Il remet, chaque année, au ministre chargé de l'économie, ainsi qu'au Parlement, un rapport adopté à la majorité absolue de ses membres. Ce rapport est rendu public dans les deux mois suivant sa remise.
+
+Interface `ObservatoireSecuriteMoyensPaiement@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit le nombre total de membres de l'observatoire, les voix pour l'adoption du règlement intérieur et du rapport annuel, la fréquence de réunions prévue par le règlement et la date de remise du rapport. La majorité absolue se compte sur l'ensemble des membres : une absence ou une abstention compte contre l'adoption. La date limite de publication est la date de remise plus deux mois calendaires, jour limite inclus ; quand le quantième manque dans le mois d'échéance (remise un 31 décembre), la fiche retient le dernier jour du mois, l'autre lecture (1er jour du mois suivant) n'ayant pas d'entrée dans l'interface.
+
+```catala
+déclaration champ d'application ObservatoireSecuriteMoyensPaiement:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres contenu entier
+  entrée voix_pour_adoption_du_règlement_intérieur contenu entier
+  entrée voix_pour_adoption_du_rapport_annuel contenu entier
+  entrée nombre_de_réunions_par_an_prévu_par_le_règlement contenu entier
+  entrée date_de_remise_du_rapport_annuel contenu date
+  résultat règlement_intérieur_adopté contenu booléen
+  résultat rapport_annuel_adopté contenu booléen
+  résultat fréquence_des_réunions_conforme contenu booléen
+  résultat date_limite_de_publication_du_rapport contenu date
+
+champ d'application ObservatoireSecuriteMoyensPaiement:
+  # LEGIARTI000006679600, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R142-27, première phrase : « à la majorité absolue de ses membres », soit plus de la
+  # moitié du nombre total de membres (le double des voix pour excède le nombre de membres).
+  définition règlement_intérieur_adopté égal à
+    2 * voix_pour_adoption_du_règlement_intérieur > nombre_de_membres
+
+  # Article R142-27, deuxième phrase : la fréquence « ne peut être inférieure à deux réunions par an ».
+  définition fréquence_des_réunions_conforme égal à
+    nombre_de_réunions_par_an_prévu_par_le_règlement >= 2
+
+  # Article R142-27, cinquième phrase : rapport « adopté à la majorité absolue de ses membres ».
+  définition rapport_annuel_adopté égal à
+    2 * voix_pour_adoption_du_rapport_annuel > nombre_de_membres
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. Quand le quantième de la remise n'existe pas deux
+  # mois plus tard (remise un 31 décembre), la limite est le dernier jour du mois (lecture a, retenue
+  # par la fiche) ou le premier jour du mois suivant (lecture b) ; l'interface n'a pas d'entrée
+  # d'appréciation pour cette lecture.
+  # Article R142-27, sixième phrase : rendu public « dans les deux mois suivant sa remise ».
+  définition date_limite_de_publication_du_rapport égal à
+    Date.ajout_arrondi_inférieur de date_de_remise_du_rapport_annuel, 2 mois
+```
+
+```catala
+#[test]
+déclaration champ d'application TestObservatoireSecuriteMoyensPaiement:
+  majorité_atteinte champ d'application ObservatoireSecuriteMoyensPaiement
+  moitié_exacte champ d'application ObservatoireSecuriteMoyensPaiement
+  membres_impairs champ d'application ObservatoireSecuriteMoyensPaiement
+  remise_un_31_décembre champ d'application ObservatoireSecuriteMoyensPaiement
+  remise_un_31_décembre_bissextile champ d'application ObservatoireSecuriteMoyensPaiement
+
+champ d'application TestObservatoireSecuriteMoyensPaiement:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 membres, 6 voix pour le règlement et 6 pour le rapport : adoptés ; 2 réunions par an ; remise le 2026-03-15, limite le 2026-05-15.
+  définition majorité_atteinte.date_d_application égal à |2005-08-25|
+  définition majorité_atteinte.nombre_de_membres égal à 10
+  définition majorité_atteinte.voix_pour_adoption_du_règlement_intérieur égal à 6
+  définition majorité_atteinte.voix_pour_adoption_du_rapport_annuel égal à 6
+  définition majorité_atteinte.nombre_de_réunions_par_an_prévu_par_le_règlement égal à 2
+  définition majorité_atteinte.date_de_remise_du_rapport_annuel égal à |2026-03-15|
+  assertion majorité_atteinte.règlement_intérieur_adopté = vrai
+  assertion majorité_atteinte.rapport_annuel_adopté = vrai
+  assertion majorité_atteinte.fréquence_des_réunions_conforme = vrai
+  assertion majorité_atteinte.date_limite_de_publication_du_rapport = |2026-05-15|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 membres, 5 voix pour chacun : la moitié n'est pas la majorité absolue ; 1 réunion par an : non conforme.
+  définition moitié_exacte.date_d_application égal à |2005-08-25|
+  définition moitié_exacte.nombre_de_membres égal à 10
+  définition moitié_exacte.voix_pour_adoption_du_règlement_intérieur égal à 5
+  définition moitié_exacte.voix_pour_adoption_du_rapport_annuel égal à 5
+  définition moitié_exacte.nombre_de_réunions_par_an_prévu_par_le_règlement égal à 1
+  définition moitié_exacte.date_de_remise_du_rapport_annuel égal à |2026-03-15|
+  assertion moitié_exacte.règlement_intérieur_adopté = faux
+  assertion moitié_exacte.rapport_annuel_adopté = faux
+  assertion moitié_exacte.fréquence_des_réunions_conforme = faux
+  assertion moitié_exacte.date_limite_de_publication_du_rapport = |2026-05-15|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 11 membres, 6 voix pour le règlement (adopté), 5 pour le rapport (rejeté) ; 3 réunions par an.
+  définition membres_impairs.date_d_application égal à |2005-08-25|
+  définition membres_impairs.nombre_de_membres égal à 11
+  définition membres_impairs.voix_pour_adoption_du_règlement_intérieur égal à 6
+  définition membres_impairs.voix_pour_adoption_du_rapport_annuel égal à 5
+  définition membres_impairs.nombre_de_réunions_par_an_prévu_par_le_règlement égal à 3
+  définition membres_impairs.date_de_remise_du_rapport_annuel égal à |2026-03-15|
+  assertion membres_impairs.règlement_intérieur_adopté = vrai
+  assertion membres_impairs.rapport_annuel_adopté = faux
+  assertion membres_impairs.fréquence_des_réunions_conforme = vrai
+  assertion membres_impairs.date_limite_de_publication_du_rapport = |2026-05-15|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, remise le 2026-12-31 : limite le 2027-02-28 (lecture a).
+  définition remise_un_31_décembre.date_d_application égal à |2005-08-25|
+  définition remise_un_31_décembre.nombre_de_membres égal à 10
+  définition remise_un_31_décembre.voix_pour_adoption_du_règlement_intérieur égal à 6
+  définition remise_un_31_décembre.voix_pour_adoption_du_rapport_annuel égal à 6
+  définition remise_un_31_décembre.nombre_de_réunions_par_an_prévu_par_le_règlement égal à 2
+  définition remise_un_31_décembre.date_de_remise_du_rapport_annuel égal à |2026-12-31|
+  assertion remise_un_31_décembre.règlement_intérieur_adopté = vrai
+  assertion remise_un_31_décembre.rapport_annuel_adopté = vrai
+  assertion remise_un_31_décembre.fréquence_des_réunions_conforme = vrai
+  assertion remise_un_31_décembre.date_limite_de_publication_du_rapport = |2027-02-28|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise le 2027-12-31 : limite le 2028-02-29 (lecture a).
+  définition remise_un_31_décembre_bissextile.date_d_application égal à |2005-08-25|
+  définition remise_un_31_décembre_bissextile.nombre_de_membres égal à 10
+  définition remise_un_31_décembre_bissextile.voix_pour_adoption_du_règlement_intérieur égal à 6
+  définition remise_un_31_décembre_bissextile.voix_pour_adoption_du_rapport_annuel égal à 6
+  définition remise_un_31_décembre_bissextile.nombre_de_réunions_par_an_prévu_par_le_règlement égal à 2
+  définition remise_un_31_décembre_bissextile.date_de_remise_du_rapport_annuel égal à |2027-12-31|
+  assertion remise_un_31_décembre_bissextile.règlement_intérieur_adopté = vrai
+  assertion remise_un_31_décembre_bissextile.rapport_annuel_adopté = vrai
+  assertion remise_un_31_décembre_bissextile.fréquence_des_réunions_conforme = vrai
+  assertion remise_un_31_décembre_bissextile.date_limite_de_publication_du_rapport = |2028-02-29|
+```

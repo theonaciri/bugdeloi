@@ -1,0 +1,322 @@
+#### Article R121-13|LEGIARTI000006678465
+
+Les délibérations du conseil d'administration sont exécutoires quinze jours après la réception du procès-verbal par le ministre chargé de l'économie, sauf opposition de celui-ci. Toutefois : 1° Les délibérations portant sur le budget, les comptes annuels, les acquisitions, aliénations et échanges d'immeubles sont exécutoires quinze jours après la réception du procès-verbal par le ministre chargé de l'économie et par le ministre chargé du budget, sauf opposition de l'un de ces ministres ; 2° Les délibérations portant sur les emprunts ainsi que celles portant sur les prises, extensions et cessions de participations financières ne sont exécutoires qu'après approbation par arrêté conjoint de ces mêmes ministres ; 3° Les délibérations relatives aux délégations consenties au président-directeur général en application de l'article R. 121-12 ne sont exécutoires qu'après approbation expresse par le ministre chargé de l'économie.
+
+Interface `CaractèreExécutoireDesDélibérationsMdP@v1`. Version applicable à compter du 2007-02-28, sans date de fin connue.
+
+L'appelant fournit la catégorie de la délibération, les dates de réception du procès-verbal par chacun des deux ministres, leurs oppositions éventuelles et les dates d'approbation (arrêté conjoint pour le 2°, approbation expresse pour le 3°). La sortie `date_d_exécution` est la date à partir de laquelle la délibération est exécutoire ; elle est absente (« non établie ») en cas d'opposition, ou quand une réception ou une approbation nécessaire manque. Le délai de quinze jours ne joue que lorsqu'aucune approbation préalable n'est requise ; pour le 1°, il court de la plus tardive des deux réceptions, et la réception par un seul ministre ne fixe aucune date.
+
+```catala
+déclaration énumération CatégorieDélibérationMdP:
+  -- Autre
+  -- BudgetComptesAnnuelsImmeubles
+  -- EmpruntsOuParticipationsFinancières
+  -- DélégationAuPrésidentDirecteurGénéral
+
+déclaration champ d'application CaractèreExécutoireDesDélibérationsMdP:
+  entrée date_d_application contenu date
+  entrée catégorie_de_la_délibération contenu CatégorieDélibérationMdP
+  entrée date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie contenu optionnel de date
+  entrée date_de_réception_du_procès_verbal_par_le_ministre_du_budget contenu optionnel de date
+  entrée opposition_du_ministre_de_l_économie contenu booléen
+  entrée opposition_du_ministre_du_budget contenu booléen
+  entrée date_d_approbation_par_arrêté_conjoint contenu optionnel de date
+  entrée date_d_approbation_expresse_du_ministre_de_l_économie contenu optionnel de date
+  résultat délai_d_exécution_de_plein_droit contenu durée
+  résultat approbation_préalable_requise contenu booléen
+  résultat opposition_reçue contenu booléen
+  résultat date_d_exécution contenu optionnel de date
+
+champ d'application CaractèreExécutoireDesDélibérationsMdP:
+  # LEGIARTI000006678465, version applicable à compter du 2007-02-28.
+  assertion date_d_application >= |2007-02-28|
+
+  # Article R121-13, premier alinéa et 1° : exécutoires « quinze jours après la réception du
+  # procès-verbal ».
+  définition délai_d_exécution_de_plein_droit égal à 15 jour
+
+  # Article R121-13, premier alinéa : régime de droit commun, sans approbation préalable.
+  étiquette droit_commun_approbation
+  définition approbation_préalable_requise égal à faux
+
+  # Article R121-13, 2° : « ne sont exécutoires qu'après approbation par arrêté conjoint ».
+  exception droit_commun_approbation
+  définition approbation_préalable_requise
+    sous condition catégorie_de_la_délibération sous forme EmpruntsOuParticipationsFinancières
+    conséquence égal à vrai
+
+  # Article R121-13, 3° : « ne sont exécutoires qu'après approbation expresse ».
+  exception droit_commun_approbation
+  définition approbation_préalable_requise
+    sous condition catégorie_de_la_délibération sous forme DélégationAuPrésidentDirecteurGénéral
+    conséquence égal à vrai
+
+  # Article R121-13, premier alinéa : « sauf opposition de celui-ci » (ministre chargé de l'économie).
+  étiquette droit_commun_opposition
+  définition opposition_reçue égal à opposition_du_ministre_de_l_économie
+
+  # Article R121-13, 1° : « sauf opposition de l'un de ces ministres ».
+  exception droit_commun_opposition
+  définition opposition_reçue
+    sous condition catégorie_de_la_délibération sous forme BudgetComptesAnnuelsImmeubles
+    conséquence égal à opposition_du_ministre_de_l_économie ou opposition_du_ministre_du_budget
+
+  # Article R121-13, 2° : l'opposition n'est pas le mécanisme prévu, l'approbation l'est.
+  exception droit_commun_opposition
+  définition opposition_reçue
+    sous condition catégorie_de_la_délibération sous forme EmpruntsOuParticipationsFinancières
+    conséquence égal à faux
+
+  # Article R121-13, 3° : l'opposition n'est pas le mécanisme prévu, l'approbation l'est.
+  exception droit_commun_opposition
+  définition opposition_reçue
+    sous condition catégorie_de_la_délibération sous forme DélégationAuPrésidentDirecteurGénéral
+    conséquence égal à faux
+
+  # Article R121-13, premier alinéa : quinze jours après la réception par le ministre chargé de
+  # l'économie, sauf opposition de celui-ci (date alors non établie).
+  étiquette droit_commun_date
+  définition date_d_exécution égal à
+    si opposition_reçue alors Absent
+    sinon
+      selon date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie sous forme
+      -- Présent contenu réception : Présent contenu (réception + délai_d_exécution_de_plein_droit)
+      -- Absent : Absent
+
+  # Article R121-13, 1° : quinze jours après la réception par les deux ministres, donc à compter de la
+  # plus tardive, sauf opposition de l'un d'eux ; une réception inconnue laisse la date non établie.
+  exception droit_commun_date
+  définition date_d_exécution
+    sous condition catégorie_de_la_délibération sous forme BudgetComptesAnnuelsImmeubles
+    conséquence égal à
+      si opposition_reçue alors Absent
+      sinon
+        selon date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie sous forme
+        -- Présent contenu réception_économie :
+          (selon date_de_réception_du_procès_verbal_par_le_ministre_du_budget sous forme
+           -- Présent contenu réception_budget :
+             Présent contenu
+               ((si réception_économie >= réception_budget alors réception_économie
+                 sinon réception_budget)
+                + délai_d_exécution_de_plein_droit)
+           -- Absent : Absent)
+        -- Absent : Absent
+
+  # TODO juridique : « qu'après approbation » est lu comme « à compter de la date de l'approbation » ;
+  # le texte ne dit pas si cette date est celle de l'acte, de sa notification ou de sa publication.
+  # Article R121-13, 2° : exécutoires après approbation par arrêté conjoint des deux ministres.
+  exception droit_commun_date
+  définition date_d_exécution
+    sous condition catégorie_de_la_délibération sous forme EmpruntsOuParticipationsFinancières
+    conséquence égal à date_d_approbation_par_arrêté_conjoint
+
+  # TODO juridique : même lecture de « qu'après approbation » qu'au 2°.
+  # Article R121-13, 3° : exécutoires après approbation expresse du ministre chargé de l'économie.
+  exception droit_commun_date
+  définition date_d_exécution
+    sous condition catégorie_de_la_délibération sous forme DélégationAuPrésidentDirecteurGénéral
+    conséquence égal à date_d_approbation_expresse_du_ministre_de_l_économie
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCaractèreExécutoireDesDélibérationsMdP:
+  autre_sans_opposition champ d'application CaractèreExécutoireDesDélibérationsMdP
+  autre_opposition_économie champ d'application CaractèreExécutoireDesDélibérationsMdP
+  autre_opposition_budget_seule champ d'application CaractèreExécutoireDesDélibérationsMdP
+  autre_réception_inconnue champ d'application CaractèreExécutoireDesDélibérationsMdP
+  budget_réception_budget_tardive champ d'application CaractèreExécutoireDesDélibérationsMdP
+  budget_réception_économie_tardive champ d'application CaractèreExécutoireDesDélibérationsMdP
+  budget_réceptions_le_même_jour champ d'application CaractèreExécutoireDesDélibérationsMdP
+  budget_opposition_budget champ d'application CaractèreExécutoireDesDélibérationsMdP
+  budget_opposition_économie champ d'application CaractèreExécutoireDesDélibérationsMdP
+  budget_réception_budget_inconnue champ d'application CaractèreExécutoireDesDélibérationsMdP
+  emprunt_approuvé champ d'application CaractèreExécutoireDesDélibérationsMdP
+  emprunt_non_approuvé champ d'application CaractèreExécutoireDesDélibérationsMdP
+  délégation_approuvée champ d'application CaractèreExécutoireDesDélibérationsMdP
+  délégation_non_approuvée champ d'application CaractèreExécutoireDesDélibérationsMdP
+
+champ d'application TestCaractèreExécutoireDesDélibérationsMdP:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit commun, réception le 2007-03-01 : exécutoire le 2007-03-16.
+  définition autre_sans_opposition.date_d_application égal à |2007-02-28|
+  définition autre_sans_opposition.catégorie_de_la_délibération égal à Autre
+  définition autre_sans_opposition.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition autre_sans_opposition.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Absent
+  définition autre_sans_opposition.opposition_du_ministre_de_l_économie égal à faux
+  définition autre_sans_opposition.opposition_du_ministre_du_budget égal à faux
+  définition autre_sans_opposition.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition autre_sans_opposition.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion autre_sans_opposition.délai_d_exécution_de_plein_droit = 15 jour
+  assertion autre_sans_opposition.approbation_préalable_requise = faux
+  assertion autre_sans_opposition.opposition_reçue = faux
+  assertion autre_sans_opposition.date_d_exécution = Présent contenu |2007-03-16|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit commun, opposition du ministre de l'économie : date non établie.
+  définition autre_opposition_économie.date_d_application égal à |2007-02-28|
+  définition autre_opposition_économie.catégorie_de_la_délibération égal à Autre
+  définition autre_opposition_économie.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition autre_opposition_économie.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Absent
+  définition autre_opposition_économie.opposition_du_ministre_de_l_économie égal à vrai
+  définition autre_opposition_économie.opposition_du_ministre_du_budget égal à faux
+  définition autre_opposition_économie.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition autre_opposition_économie.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion autre_opposition_économie.approbation_préalable_requise = faux
+  assertion autre_opposition_économie.opposition_reçue = vrai
+  assertion autre_opposition_économie.date_d_exécution = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit commun, seule opposition du ministre du budget : sans effet, 2007-03-16.
+  définition autre_opposition_budget_seule.date_d_application égal à |2007-02-28|
+  définition autre_opposition_budget_seule.catégorie_de_la_délibération égal à Autre
+  définition autre_opposition_budget_seule.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition autre_opposition_budget_seule.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-01|
+  définition autre_opposition_budget_seule.opposition_du_ministre_de_l_économie égal à faux
+  définition autre_opposition_budget_seule.opposition_du_ministre_du_budget égal à vrai
+  définition autre_opposition_budget_seule.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition autre_opposition_budget_seule.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion autre_opposition_budget_seule.approbation_préalable_requise = faux
+  assertion autre_opposition_budget_seule.opposition_reçue = faux
+  assertion autre_opposition_budget_seule.date_d_exécution = Présent contenu |2007-03-16|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit commun, réception inconnue : date non établie.
+  définition autre_réception_inconnue.date_d_application égal à |2007-02-28|
+  définition autre_réception_inconnue.catégorie_de_la_délibération égal à Autre
+  définition autre_réception_inconnue.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Absent
+  définition autre_réception_inconnue.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Absent
+  définition autre_réception_inconnue.opposition_du_ministre_de_l_économie égal à faux
+  définition autre_réception_inconnue.opposition_du_ministre_du_budget égal à faux
+  définition autre_réception_inconnue.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition autre_réception_inconnue.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion autre_réception_inconnue.approbation_préalable_requise = faux
+  assertion autre_réception_inconnue.opposition_reçue = faux
+  assertion autre_réception_inconnue.date_d_exécution = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, réceptions le 2007-03-01 et le 2007-03-05 : exécutoire le 2007-03-20.
+  définition budget_réception_budget_tardive.date_d_application égal à |2007-02-28|
+  définition budget_réception_budget_tardive.catégorie_de_la_délibération égal à BudgetComptesAnnuelsImmeubles
+  définition budget_réception_budget_tardive.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition budget_réception_budget_tardive.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-05|
+  définition budget_réception_budget_tardive.opposition_du_ministre_de_l_économie égal à faux
+  définition budget_réception_budget_tardive.opposition_du_ministre_du_budget égal à faux
+  définition budget_réception_budget_tardive.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition budget_réception_budget_tardive.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion budget_réception_budget_tardive.approbation_préalable_requise = faux
+  assertion budget_réception_budget_tardive.opposition_reçue = faux
+  assertion budget_réception_budget_tardive.date_d_exécution = Présent contenu |2007-03-20|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, réceptions le 2007-03-10 et le 2007-03-05 : exécutoire le 2007-03-25.
+  définition budget_réception_économie_tardive.date_d_application égal à |2007-02-28|
+  définition budget_réception_économie_tardive.catégorie_de_la_délibération égal à BudgetComptesAnnuelsImmeubles
+  définition budget_réception_économie_tardive.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-10|
+  définition budget_réception_économie_tardive.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-05|
+  définition budget_réception_économie_tardive.opposition_du_ministre_de_l_économie égal à faux
+  définition budget_réception_économie_tardive.opposition_du_ministre_du_budget égal à faux
+  définition budget_réception_économie_tardive.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition budget_réception_économie_tardive.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion budget_réception_économie_tardive.approbation_préalable_requise = faux
+  assertion budget_réception_économie_tardive.opposition_reçue = faux
+  assertion budget_réception_économie_tardive.date_d_exécution = Présent contenu |2007-03-25|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, deux réceptions le 2007-03-01 : exécutoire le 2007-03-16.
+  définition budget_réceptions_le_même_jour.date_d_application égal à |2007-02-28|
+  définition budget_réceptions_le_même_jour.catégorie_de_la_délibération égal à BudgetComptesAnnuelsImmeubles
+  définition budget_réceptions_le_même_jour.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition budget_réceptions_le_même_jour.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-01|
+  définition budget_réceptions_le_même_jour.opposition_du_ministre_de_l_économie égal à faux
+  définition budget_réceptions_le_même_jour.opposition_du_ministre_du_budget égal à faux
+  définition budget_réceptions_le_même_jour.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition budget_réceptions_le_même_jour.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion budget_réceptions_le_même_jour.approbation_préalable_requise = faux
+  assertion budget_réceptions_le_même_jour.opposition_reçue = faux
+  assertion budget_réceptions_le_même_jour.date_d_exécution = Présent contenu |2007-03-16|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, opposition du ministre du budget : date non établie.
+  définition budget_opposition_budget.date_d_application égal à |2007-02-28|
+  définition budget_opposition_budget.catégorie_de_la_délibération égal à BudgetComptesAnnuelsImmeubles
+  définition budget_opposition_budget.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition budget_opposition_budget.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-01|
+  définition budget_opposition_budget.opposition_du_ministre_de_l_économie égal à faux
+  définition budget_opposition_budget.opposition_du_ministre_du_budget égal à vrai
+  définition budget_opposition_budget.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition budget_opposition_budget.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion budget_opposition_budget.approbation_préalable_requise = faux
+  assertion budget_opposition_budget.opposition_reçue = vrai
+  assertion budget_opposition_budget.date_d_exécution = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, opposition du ministre de l'économie : date non établie.
+  définition budget_opposition_économie.date_d_application égal à |2007-02-28|
+  définition budget_opposition_économie.catégorie_de_la_délibération égal à BudgetComptesAnnuelsImmeubles
+  définition budget_opposition_économie.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition budget_opposition_économie.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-01|
+  définition budget_opposition_économie.opposition_du_ministre_de_l_économie égal à vrai
+  définition budget_opposition_économie.opposition_du_ministre_du_budget égal à faux
+  définition budget_opposition_économie.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition budget_opposition_économie.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion budget_opposition_économie.approbation_préalable_requise = faux
+  assertion budget_opposition_économie.opposition_reçue = vrai
+  assertion budget_opposition_économie.date_d_exécution = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, réception par le ministre du budget inconnue : date non établie.
+  définition budget_réception_budget_inconnue.date_d_application égal à |2007-02-28|
+  définition budget_réception_budget_inconnue.catégorie_de_la_délibération égal à BudgetComptesAnnuelsImmeubles
+  définition budget_réception_budget_inconnue.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition budget_réception_budget_inconnue.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Absent
+  définition budget_réception_budget_inconnue.opposition_du_ministre_de_l_économie égal à faux
+  définition budget_réception_budget_inconnue.opposition_du_ministre_du_budget égal à faux
+  définition budget_réception_budget_inconnue.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition budget_réception_budget_inconnue.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion budget_réception_budget_inconnue.approbation_préalable_requise = faux
+  assertion budget_réception_budget_inconnue.opposition_reçue = faux
+  assertion budget_réception_budget_inconnue.date_d_exécution = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2°, arrêté conjoint du 2007-04-02 : exécutoire le 2007-04-02, réception et opposition sans effet.
+  définition emprunt_approuvé.date_d_application égal à |2007-02-28|
+  définition emprunt_approuvé.catégorie_de_la_délibération égal à EmpruntsOuParticipationsFinancières
+  définition emprunt_approuvé.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition emprunt_approuvé.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-01|
+  définition emprunt_approuvé.opposition_du_ministre_de_l_économie égal à vrai
+  définition emprunt_approuvé.opposition_du_ministre_du_budget égal à vrai
+  définition emprunt_approuvé.date_d_approbation_par_arrêté_conjoint égal à Présent contenu |2007-04-02|
+  définition emprunt_approuvé.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion emprunt_approuvé.approbation_préalable_requise = vrai
+  assertion emprunt_approuvé.opposition_reçue = faux
+  assertion emprunt_approuvé.date_d_exécution = Présent contenu |2007-04-02|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2°, pas d'arrêté conjoint : date non établie.
+  définition emprunt_non_approuvé.date_d_application égal à |2007-02-28|
+  définition emprunt_non_approuvé.catégorie_de_la_délibération égal à EmpruntsOuParticipationsFinancières
+  définition emprunt_non_approuvé.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition emprunt_non_approuvé.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Présent contenu |2007-03-01|
+  définition emprunt_non_approuvé.opposition_du_ministre_de_l_économie égal à faux
+  définition emprunt_non_approuvé.opposition_du_ministre_du_budget égal à faux
+  définition emprunt_non_approuvé.date_d_approbation_par_arrêté_conjoint égal à Absent
+  définition emprunt_non_approuvé.date_d_approbation_expresse_du_ministre_de_l_économie égal à Présent contenu |2007-04-02|
+  assertion emprunt_non_approuvé.approbation_préalable_requise = vrai
+  assertion emprunt_non_approuvé.opposition_reçue = faux
+  assertion emprunt_non_approuvé.date_d_exécution = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3°, approbation expresse du 2007-04-03 : exécutoire le 2007-04-03.
+  définition délégation_approuvée.date_d_application égal à |2007-02-28|
+  définition délégation_approuvée.catégorie_de_la_délibération égal à DélégationAuPrésidentDirecteurGénéral
+  définition délégation_approuvée.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition délégation_approuvée.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Absent
+  définition délégation_approuvée.opposition_du_ministre_de_l_économie égal à faux
+  définition délégation_approuvée.opposition_du_ministre_du_budget égal à faux
+  définition délégation_approuvée.date_d_approbation_par_arrêté_conjoint égal à Présent contenu |2007-04-02|
+  définition délégation_approuvée.date_d_approbation_expresse_du_ministre_de_l_économie égal à Présent contenu |2007-04-03|
+  assertion délégation_approuvée.approbation_préalable_requise = vrai
+  assertion délégation_approuvée.opposition_reçue = faux
+  assertion délégation_approuvée.date_d_exécution = Présent contenu |2007-04-03|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3°, pas d'approbation expresse : date non établie.
+  définition délégation_non_approuvée.date_d_application égal à |2007-02-28|
+  définition délégation_non_approuvée.catégorie_de_la_délibération égal à DélégationAuPrésidentDirecteurGénéral
+  définition délégation_non_approuvée.date_de_réception_du_procès_verbal_par_le_ministre_de_l_économie égal à Présent contenu |2007-03-01|
+  définition délégation_non_approuvée.date_de_réception_du_procès_verbal_par_le_ministre_du_budget égal à Absent
+  définition délégation_non_approuvée.opposition_du_ministre_de_l_économie égal à faux
+  définition délégation_non_approuvée.opposition_du_ministre_du_budget égal à faux
+  définition délégation_non_approuvée.date_d_approbation_par_arrêté_conjoint égal à Présent contenu |2007-04-02|
+  définition délégation_non_approuvée.date_d_approbation_expresse_du_ministre_de_l_économie égal à Absent
+  assertion délégation_non_approuvée.approbation_préalable_requise = vrai
+  assertion délégation_non_approuvée.opposition_reçue = faux
+  assertion délégation_non_approuvée.date_d_exécution = Absent
+```

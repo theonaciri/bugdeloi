@@ -1,0 +1,150 @@
+#### Article R144-3|LEGIARTI000006679617
+
+L'exercice commence le 1er janvier et finit le 31 décembre. A la fin de l'exercice, le gouverneur arrête les comptes annuels, ainsi qu'un rapport écrit sur la situation de la Banque de France et l'activité de celle-ci pendant l'exercice écoulé. Ce rapport est transmis aux membres du conseil général, au censeur, à son suppléant et aux commissaires aux comptes quinze jours avant la réunion du conseil général prévue à l'alinéa suivant. Le conseil général est réuni dans les quatre mois de la clôture de l'exercice pour délibérer et statuer sur les comptes annuels de l'exercice écoulé. Après lecture de son rapport, le gouverneur présente au conseil général les comptes annuels. Les commissaires aux comptes relatent, dans leur rapport, l'accomplissement de leur mission. Les comptes annuels et le rapport des commissaires aux comptes sont transmis au comité central d'entreprise dans les trois jours qui suivent la réunion du conseil général qui délibère et statue sur les comptes.
+
+Interface `ApprobationComptesBanqueDeFrance@v1`. Version applicable à compter du 2007-05-16, sans date de fin connue.
+
+L'appelant fournit l'année de l'exercice et les dates effectives de la réunion du conseil général, de la transmission du rapport du gouverneur et de la transmission au comité central d'entreprise. Les sorties donnent les bornes de l'exercice et disent si chaque délai est respecté : rapport transmis au plus tard quinze jours avant la réunion, réunion au plus tard quatre mois après la clôture, transmission au comité après la réunion et au plus tard trois jours après, jour limite inclus. Pour ce dernier délai, la fiche retient que le jour de la réunion ne compte pas parmi les trois jours ; l'interface n'a pas d'entrée pour l'autre lecture.
+
+```catala
+déclaration champ d'application ApprobationComptesBanqueDeFrance:
+  entrée date_d_application contenu date
+  entrée année_de_l_exercice contenu entier
+  entrée date_de_la_réunion_du_conseil_général contenu date
+  entrée date_de_transmission_du_rapport_du_gouverneur contenu date
+  entrée date_de_transmission_au_comité_central_d_entreprise contenu date
+  résultat début_de_l_exercice contenu date
+  résultat fin_de_l_exercice contenu date
+  résultat réunion_tenue_dans_les_quatre_mois_de_la_clôture contenu booléen
+  résultat rapport_transmis_quinze_jours_avant_la_réunion contenu booléen
+  résultat comptes_transmis_au_comité_dans_les_trois_jours contenu booléen
+
+champ d'application ApprobationComptesBanqueDeFrance:
+  # LEGIARTI000006679617, version applicable à compter du 2007-05-16.
+  assertion date_d_application >= |2007-05-16|
+
+  # Article R144-3, première phrase : « L'exercice commence le 1er janvier ».
+  définition début_de_l_exercice égal à Date.depuis_année_mois_jour de année_de_l_exercice, 1, 1
+
+  # Article R144-3, première phrase : « et finit le 31 décembre ».
+  définition fin_de_l_exercice égal à Date.depuis_année_mois_jour de année_de_l_exercice, 12, 31
+
+  # Article R144-3, troisième phrase : rapport transmis « quinze jours avant la réunion », au plus
+  # tard ce jour-là (jour inclus).
+  définition rapport_transmis_quinze_jours_avant_la_réunion égal à
+    date_de_transmission_du_rapport_du_gouverneur + 15 jour <= date_de_la_réunion_du_conseil_général
+
+  # Article R144-3, quatrième phrase : réuni « dans les quatre mois de la clôture de l'exercice »,
+  # jour limite inclus.
+  définition réunion_tenue_dans_les_quatre_mois_de_la_clôture égal à
+    date_de_la_réunion_du_conseil_général
+    # Article R144-3, quatrième phrase : quatre mois après la clôture.
+    <= Date.ajout_arrondi_inférieur de fin_de_l_exercice, 4 mois
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. Le jour de la réunion compte-t-il parmi les trois
+  # jours ? La fiche retient qu'il ne compte pas (lecture a) ; une transmission le troisième jour
+  # après la réunion serait rejetée par la lecture b. L'interface n'a pas d'entrée d'appréciation.
+  # Article R144-3, septième phrase : « dans les trois jours qui suivent la réunion ».
+  définition comptes_transmis_au_comité_dans_les_trois_jours égal à
+    date_de_la_réunion_du_conseil_général < date_de_transmission_au_comité_central_d_entreprise
+    # Article R144-3, septième phrase : au plus tard trois jours après la réunion.
+    et date_de_transmission_au_comité_central_d_entreprise
+      <= date_de_la_réunion_du_conseil_général + 3 jour
+```
+
+```catala
+#[test]
+déclaration champ d'application TestApprobationComptesBanqueDeFrance:
+  délais_respectés_aux_bornes champ d'application ApprobationComptesBanqueDeFrance
+  réunion_un_jour_trop_tard champ d'application ApprobationComptesBanqueDeFrance
+  réunion_la_veille_de_la_borne champ d'application ApprobationComptesBanqueDeFrance
+  rapport_quatorze_jours_avant champ d'application ApprobationComptesBanqueDeFrance
+  comité_le_quatrième_jour champ d'application ApprobationComptesBanqueDeFrance
+  comité_le_jour_de_la_réunion champ d'application ApprobationComptesBanqueDeFrance
+  exercice_suivi_d_une_année_bissextile champ d'application ApprobationComptesBanqueDeFrance
+
+champ d'application TestApprobationComptesBanqueDeFrance:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice 2010 ; réunion le 2011-04-30 (dernier jour des quatre mois), rapport le 2011-04-15 (quinze jours avant), comité le 2011-05-03 (trois jours après).
+  définition délais_respectés_aux_bornes.date_d_application égal à |2007-05-16|
+  définition délais_respectés_aux_bornes.année_de_l_exercice égal à 2010
+  définition délais_respectés_aux_bornes.date_de_la_réunion_du_conseil_général égal à |2011-04-30|
+  définition délais_respectés_aux_bornes.date_de_transmission_du_rapport_du_gouverneur égal à |2011-04-15|
+  définition délais_respectés_aux_bornes.date_de_transmission_au_comité_central_d_entreprise égal à |2011-05-03|
+  assertion délais_respectés_aux_bornes.début_de_l_exercice = |2010-01-01|
+  assertion délais_respectés_aux_bornes.fin_de_l_exercice = |2010-12-31|
+  assertion délais_respectés_aux_bornes.réunion_tenue_dans_les_quatre_mois_de_la_clôture = vrai
+  assertion délais_respectés_aux_bornes.rapport_transmis_quinze_jours_avant_la_réunion = vrai
+  assertion délais_respectés_aux_bornes.comptes_transmis_au_comité_dans_les_trois_jours = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le 2011-05-01, rapport le 2011-04-16 (quinze jours avant), comité le 2011-05-02.
+  définition réunion_un_jour_trop_tard.date_d_application égal à |2007-05-16|
+  définition réunion_un_jour_trop_tard.année_de_l_exercice égal à 2010
+  définition réunion_un_jour_trop_tard.date_de_la_réunion_du_conseil_général égal à |2011-05-01|
+  définition réunion_un_jour_trop_tard.date_de_transmission_du_rapport_du_gouverneur égal à |2011-04-16|
+  définition réunion_un_jour_trop_tard.date_de_transmission_au_comité_central_d_entreprise égal à |2011-05-02|
+  assertion réunion_un_jour_trop_tard.début_de_l_exercice = |2010-01-01|
+  assertion réunion_un_jour_trop_tard.fin_de_l_exercice = |2010-12-31|
+  assertion réunion_un_jour_trop_tard.réunion_tenue_dans_les_quatre_mois_de_la_clôture = faux
+  assertion réunion_un_jour_trop_tard.rapport_transmis_quinze_jours_avant_la_réunion = vrai
+  assertion réunion_un_jour_trop_tard.comptes_transmis_au_comité_dans_les_trois_jours = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le 2011-04-29, rapport le 2011-04-13 (seize jours avant), comité le 2011-04-30.
+  définition réunion_la_veille_de_la_borne.date_d_application égal à |2007-05-16|
+  définition réunion_la_veille_de_la_borne.année_de_l_exercice égal à 2010
+  définition réunion_la_veille_de_la_borne.date_de_la_réunion_du_conseil_général égal à |2011-04-29|
+  définition réunion_la_veille_de_la_borne.date_de_transmission_du_rapport_du_gouverneur égal à |2011-04-13|
+  définition réunion_la_veille_de_la_borne.date_de_transmission_au_comité_central_d_entreprise égal à |2011-04-30|
+  assertion réunion_la_veille_de_la_borne.début_de_l_exercice = |2010-01-01|
+  assertion réunion_la_veille_de_la_borne.fin_de_l_exercice = |2010-12-31|
+  assertion réunion_la_veille_de_la_borne.réunion_tenue_dans_les_quatre_mois_de_la_clôture = vrai
+  assertion réunion_la_veille_de_la_borne.rapport_transmis_quinze_jours_avant_la_réunion = vrai
+  assertion réunion_la_veille_de_la_borne.comptes_transmis_au_comité_dans_les_trois_jours = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le 2011-04-30, rapport le 2011-04-16 (quatorze jours avant) : délai manqué.
+  définition rapport_quatorze_jours_avant.date_d_application égal à |2007-05-16|
+  définition rapport_quatorze_jours_avant.année_de_l_exercice égal à 2010
+  définition rapport_quatorze_jours_avant.date_de_la_réunion_du_conseil_général égal à |2011-04-30|
+  définition rapport_quatorze_jours_avant.date_de_transmission_du_rapport_du_gouverneur égal à |2011-04-16|
+  définition rapport_quatorze_jours_avant.date_de_transmission_au_comité_central_d_entreprise égal à |2011-05-01|
+  assertion rapport_quatorze_jours_avant.début_de_l_exercice = |2010-01-01|
+  assertion rapport_quatorze_jours_avant.fin_de_l_exercice = |2010-12-31|
+  assertion rapport_quatorze_jours_avant.réunion_tenue_dans_les_quatre_mois_de_la_clôture = vrai
+  assertion rapport_quatorze_jours_avant.rapport_transmis_quinze_jours_avant_la_réunion = faux
+  assertion rapport_quatorze_jours_avant.comptes_transmis_au_comité_dans_les_trois_jours = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le 2011-04-30, comité le 2011-05-04 (quatre jours après) : délai manqué.
+  définition comité_le_quatrième_jour.date_d_application égal à |2007-05-16|
+  définition comité_le_quatrième_jour.année_de_l_exercice égal à 2010
+  définition comité_le_quatrième_jour.date_de_la_réunion_du_conseil_général égal à |2011-04-30|
+  définition comité_le_quatrième_jour.date_de_transmission_du_rapport_du_gouverneur égal à |2011-04-15|
+  définition comité_le_quatrième_jour.date_de_transmission_au_comité_central_d_entreprise égal à |2011-05-04|
+  assertion comité_le_quatrième_jour.début_de_l_exercice = |2010-01-01|
+  assertion comité_le_quatrième_jour.fin_de_l_exercice = |2010-12-31|
+  assertion comité_le_quatrième_jour.réunion_tenue_dans_les_quatre_mois_de_la_clôture = vrai
+  assertion comité_le_quatrième_jour.rapport_transmis_quinze_jours_avant_la_réunion = vrai
+  assertion comité_le_quatrième_jour.comptes_transmis_au_comité_dans_les_trois_jours = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le 2011-04-30, comité le même jour : pas « qui suivent la réunion ».
+  définition comité_le_jour_de_la_réunion.date_d_application égal à |2007-05-16|
+  définition comité_le_jour_de_la_réunion.année_de_l_exercice égal à 2010
+  définition comité_le_jour_de_la_réunion.date_de_la_réunion_du_conseil_général égal à |2011-04-30|
+  définition comité_le_jour_de_la_réunion.date_de_transmission_du_rapport_du_gouverneur égal à |2011-04-15|
+  définition comité_le_jour_de_la_réunion.date_de_transmission_au_comité_central_d_entreprise égal à |2011-04-30|
+  assertion comité_le_jour_de_la_réunion.début_de_l_exercice = |2010-01-01|
+  assertion comité_le_jour_de_la_réunion.fin_de_l_exercice = |2010-12-31|
+  assertion comité_le_jour_de_la_réunion.réunion_tenue_dans_les_quatre_mois_de_la_clôture = vrai
+  assertion comité_le_jour_de_la_réunion.rapport_transmis_quinze_jours_avant_la_réunion = vrai
+  assertion comité_le_jour_de_la_réunion.comptes_transmis_au_comité_dans_les_trois_jours = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice 2011 ; clôture le 2011-12-31, limite le 2012-04-30 ; réunion le 2012-04-30, rapport le 2012-04-10, comité le 2012-05-01.
+  définition exercice_suivi_d_une_année_bissextile.date_d_application égal à |2007-05-16|
+  définition exercice_suivi_d_une_année_bissextile.année_de_l_exercice égal à 2011
+  définition exercice_suivi_d_une_année_bissextile.date_de_la_réunion_du_conseil_général égal à |2012-04-30|
+  définition exercice_suivi_d_une_année_bissextile.date_de_transmission_du_rapport_du_gouverneur égal à |2012-04-10|
+  définition exercice_suivi_d_une_année_bissextile.date_de_transmission_au_comité_central_d_entreprise égal à |2012-05-01|
+  assertion exercice_suivi_d_une_année_bissextile.début_de_l_exercice = |2011-01-01|
+  assertion exercice_suivi_d_une_année_bissextile.fin_de_l_exercice = |2011-12-31|
+  assertion exercice_suivi_d_une_année_bissextile.réunion_tenue_dans_les_quatre_mois_de_la_clôture = vrai
+  assertion exercice_suivi_d_une_année_bissextile.rapport_transmis_quinze_jours_avant_la_réunion = vrai
+  assertion exercice_suivi_d_une_année_bissextile.comptes_transmis_au_comité_dans_les_trois_jours = vrai
+```

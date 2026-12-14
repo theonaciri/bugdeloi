@@ -1,0 +1,254 @@
+#### Article R144-1|LEGIARTI000006679610
+
+Un budget de dépenses et un état prévisionnel de recettes sont préparés pour chaque exercice. Ils sont communiqués aux membres du conseil général, au censeur et à son suppléant deux semaines au moins avant la date de la séance au cours de laquelle le conseil général doit délibérer. Des états prévisionnels et des budgets rectificatifs peuvent être, en cas de besoin, établis et délibérés dans les mêmes conditions en cours d'exercice.
+
+Interface `CommunicationBudgetBanqueDeFrance@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la date de la séance du conseil général, la date de communication et les destinataires informés du budget de dépenses et de l'état prévisionnel de recettes, et chaque document rectificatif établi en cours d'exercice avec sa propre séance, sa date de communication et ses destinataires. `communication_régulière` est vraie si chaque document est communiqué aux membres du conseil général, au censeur et à son suppléant quatorze jours au moins avant sa séance ; `nombre_de_jours_d_avance` est le plus court de ces délais, en jours (négatif si une communication suit la séance).
+
+```catala
+déclaration énumération CommunicationBudgetBanqueDeFranceDestinataire:
+  -- MembresDuConseilGénéral
+  -- Censeur
+  -- SuppléantDuCenseur
+
+déclaration énumération CommunicationBudgetBanqueDeFranceDocument:
+  -- BudgetDeDépenses
+  -- ÉtatPrévisionnelDeRecettes
+
+déclaration structure CommunicationBudgetBanqueDeFranceRectificatif:
+  donnée document contenu CommunicationBudgetBanqueDeFranceDocument
+  donnée date_de_la_séance contenu date
+  donnée date_de_communication contenu date
+  donnée destinataires_informés contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+
+déclaration champ d'application CommunicationBudgetBanqueDeFrance:
+  entrée date_d_application contenu date
+  entrée date_de_la_séance_du_conseil_général contenu date
+  entrée date_de_communication_du_budget_de_dépenses contenu date
+  entrée date_de_communication_de_l_état_prévisionnel_de_recettes contenu date
+  entrée destinataires_informés_du_budget_de_dépenses contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+  entrée destinataires_informés_de_l_état_prévisionnel_de_recettes contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+  entrée communications_rectificatives contenu liste de CommunicationBudgetBanqueDeFranceRectificatif
+  résultat communication_régulière contenu booléen
+  résultat nombre_de_jours_d_avance contenu entier
+  interne jours_d_avance_par_document contenu liste de entier
+
+# Article R144-1, deuxième phrase : avance de la communication sur la séance, comptée en jours
+# (unité : le jour).
+déclaration jours_d_avance_r144_1 contenu entier
+  dépend de
+    séance contenu date,
+    communication contenu date
+  égal à
+    # Article R144-1, deuxième phrase : nombre de jours entre la communication et la séance.
+    entier de ((séance - communication) / 1 jour)
+
+# Article R144-1, deuxième phrase : communiqués « aux membres du conseil général, au censeur et à son
+# suppléant deux semaines au moins avant la date de la séance », soit quatorze jours.
+déclaration communication_d_un_document_régulière_r144_1 contenu booléen
+  dépend de
+    séance contenu date,
+    communication contenu date,
+    destinataires contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+  égal à
+    # Article R144-1, deuxième phrase : « deux semaines au moins », soit quatorze jours.
+    jours_d_avance_r144_1 de séance, communication >= 14
+    et destinataires contient MembresDuConseilGénéral
+    et destinataires contient Censeur
+    et destinataires contient SuppléantDuCenseur
+
+champ d'application CommunicationBudgetBanqueDeFrance:
+  # LEGIARTI000006679610, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R144-1, deuxième et troisième phrases : avance de chaque document initial ou rectificatif
+  # sur la séance où il est délibéré.
+  définition jours_d_avance_par_document égal à
+    [jours_d_avance_r144_1 de
+       date_de_la_séance_du_conseil_général, date_de_communication_du_budget_de_dépenses;
+     jours_d_avance_r144_1 de
+       date_de_la_séance_du_conseil_général,
+       date_de_communication_de_l_état_prévisionnel_de_recettes]
+    ++ (transforme chaque rectificatif parmi communications_rectificatives
+        en jours_d_avance_r144_1 de
+          rectificatif.date_de_la_séance, rectificatif.date_de_communication)
+
+  # Article R144-1, deuxième et troisième phrases : le délai le plus court conditionne la régularité.
+  # La liste contient toujours les deux documents initiaux : la valeur de repli ne sert jamais.
+  définition nombre_de_jours_d_avance égal à
+    minimum de jours_d_avance_par_document
+    ou si liste vide alors
+      jours_d_avance_r144_1 de
+        date_de_la_séance_du_conseil_général, date_de_communication_du_budget_de_dépenses
+
+  # Article R144-1, deuxième phrase : budget de dépenses et état prévisionnel de recettes ; troisième
+  # phrase : les rectificatifs, « dans les mêmes conditions », avant leur propre séance.
+  définition communication_régulière égal à
+    communication_d_un_document_régulière_r144_1 de
+      date_de_la_séance_du_conseil_général,
+      date_de_communication_du_budget_de_dépenses,
+      destinataires_informés_du_budget_de_dépenses
+    et communication_d_un_document_régulière_r144_1 de
+      date_de_la_séance_du_conseil_général,
+      date_de_communication_de_l_état_prévisionnel_de_recettes,
+      destinataires_informés_de_l_état_prévisionnel_de_recettes
+    et (pour tout rectificatif parmi communications_rectificatives on a
+      communication_d_un_document_régulière_r144_1 de
+        rectificatif.date_de_la_séance,
+        rectificatif.date_de_communication,
+        rectificatif.destinataires_informés)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCommunicationBudgetBanqueDeFrance:
+  délai_égal_à_quatorze_jours champ d'application CommunicationBudgetBanqueDeFrance
+  état_à_treize_jours champ d'application CommunicationBudgetBanqueDeFrance
+  délai_de_quinze_jours champ d'application CommunicationBudgetBanqueDeFrance
+  censeur_non_informé_du_budget champ d'application CommunicationBudgetBanqueDeFrance
+  suppléant_non_informé_de_l_état champ d'application CommunicationBudgetBanqueDeFrance
+  membres_non_informés_du_budget champ d'application CommunicationBudgetBanqueDeFrance
+  communication_après_la_séance champ d'application CommunicationBudgetBanqueDeFrance
+  rectificatif_régulier champ d'application CommunicationBudgetBanqueDeFrance
+  rectificatif_tardif champ d'application CommunicationBudgetBanqueDeFrance
+  rectificatif_destinataires_incomplets champ d'application CommunicationBudgetBanqueDeFrance
+
+champ d'application TestCommunicationBudgetBanqueDeFrance:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séance le 2026-03-01, budget communiqué le 2026-02-10 (19 jours), état le 2026-02-15 (14 jours) : régulière, 14.
+  définition délai_égal_à_quatorze_jours.date_d_application égal à |2005-08-25|
+  définition délai_égal_à_quatorze_jours.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition délai_égal_à_quatorze_jours.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition délai_égal_à_quatorze_jours.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition délai_égal_à_quatorze_jours.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition délai_égal_à_quatorze_jours.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition délai_égal_à_quatorze_jours.communications_rectificatives égal à []
+  assertion délai_égal_à_quatorze_jours.communication_régulière = vrai
+  assertion délai_égal_à_quatorze_jours.nombre_de_jours_d_avance = 14
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, budget à 14 jours (2026-02-15) et état à 13 jours (2026-02-16) : irrégulière, 13.
+  définition état_à_treize_jours.date_d_application égal à |2005-08-25|
+  définition état_à_treize_jours.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition état_à_treize_jours.date_de_communication_du_budget_de_dépenses égal à |2026-02-15|
+  définition état_à_treize_jours.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-16|
+  définition état_à_treize_jours.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition état_à_treize_jours.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition état_à_treize_jours.communications_rectificatives égal à []
+  assertion état_à_treize_jours.communication_régulière = faux
+  assertion état_à_treize_jours.nombre_de_jours_d_avance = 13
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; budget à 16 jours (2026-02-13), état à 15 jours (2026-02-14) : régulière, 15.
+  définition délai_de_quinze_jours.date_d_application égal à |2005-08-25|
+  définition délai_de_quinze_jours.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition délai_de_quinze_jours.date_de_communication_du_budget_de_dépenses égal à |2026-02-13|
+  définition délai_de_quinze_jours.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-14|
+  définition délai_de_quinze_jours.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition délai_de_quinze_jours.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition délai_de_quinze_jours.communications_rectificatives égal à []
+  assertion délai_de_quinze_jours.communication_régulière = vrai
+  assertion délai_de_quinze_jours.nombre_de_jours_d_avance = 15
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délais suffisants, censeur absent des destinataires du budget : irrégulière, 14.
+  définition censeur_non_informé_du_budget.date_d_application égal à |2005-08-25|
+  définition censeur_non_informé_du_budget.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition censeur_non_informé_du_budget.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition censeur_non_informé_du_budget.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition censeur_non_informé_du_budget.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; SuppléantDuCenseur]
+  définition censeur_non_informé_du_budget.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition censeur_non_informé_du_budget.communications_rectificatives égal à []
+  assertion censeur_non_informé_du_budget.communication_régulière = faux
+  assertion censeur_non_informé_du_budget.nombre_de_jours_d_avance = 14
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délais suffisants, suppléant absent des destinataires de l'état : irrégulière, 14.
+  définition suppléant_non_informé_de_l_état.date_d_application égal à |2005-08-25|
+  définition suppléant_non_informé_de_l_état.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition suppléant_non_informé_de_l_état.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition suppléant_non_informé_de_l_état.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition suppléant_non_informé_de_l_état.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition suppléant_non_informé_de_l_état.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [Censeur; MembresDuConseilGénéral]
+  définition suppléant_non_informé_de_l_état.communications_rectificatives égal à []
+  assertion suppléant_non_informé_de_l_état.communication_régulière = faux
+  assertion suppléant_non_informé_de_l_état.nombre_de_jours_d_avance = 14
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délais suffisants, membres du conseil absents des destinataires du budget : irrégulière, 14.
+  définition membres_non_informés_du_budget.date_d_application égal à |2005-08-25|
+  définition membres_non_informés_du_budget.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition membres_non_informés_du_budget.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition membres_non_informés_du_budget.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition membres_non_informés_du_budget.destinataires_informés_du_budget_de_dépenses égal à [Censeur; SuppléantDuCenseur]
+  définition membres_non_informés_du_budget.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition membres_non_informés_du_budget.communications_rectificatives égal à []
+  assertion membres_non_informés_du_budget.communication_régulière = faux
+  assertion membres_non_informés_du_budget.nombre_de_jours_d_avance = 14
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; budget communiqué le 2026-03-02, un jour après la séance : irrégulière, -1.
+  définition communication_après_la_séance.date_d_application égal à |2005-08-25|
+  définition communication_après_la_séance.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition communication_après_la_séance.date_de_communication_du_budget_de_dépenses égal à |2026-03-02|
+  définition communication_après_la_séance.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition communication_après_la_séance.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition communication_après_la_séance.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition communication_après_la_séance.communications_rectificatives égal à []
+  assertion communication_après_la_séance.communication_régulière = faux
+  assertion communication_après_la_séance.nombre_de_jours_d_avance = -1
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documents initiaux à 19 et 14 jours, rectificatif communiqué le 2026-09-01 pour une séance le 2026-09-15 (14 jours) : régulière, 14.
+  définition rectificatif_régulier.date_d_application égal à |2005-08-25|
+  définition rectificatif_régulier.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition rectificatif_régulier.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition rectificatif_régulier.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition rectificatif_régulier.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition rectificatif_régulier.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition rectificatif_régulier.communications_rectificatives égal à [
+    CommunicationBudgetBanqueDeFranceRectificatif {
+      -- document: BudgetDeDépenses
+      -- date_de_la_séance: |2026-09-15|
+      -- date_de_communication: |2026-09-01|
+      -- destinataires_informés: [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+    }
+  ]
+  assertion rectificatif_régulier.communication_régulière = vrai
+  assertion rectificatif_régulier.nombre_de_jours_d_avance = 14
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rectificatif communiqué le 2026-09-02 pour une séance le 2026-09-15 (13 jours) : irrégulière, 13.
+  définition rectificatif_tardif.date_d_application égal à |2005-08-25|
+  définition rectificatif_tardif.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition rectificatif_tardif.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition rectificatif_tardif.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-14|
+  définition rectificatif_tardif.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition rectificatif_tardif.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition rectificatif_tardif.communications_rectificatives égal à [
+    CommunicationBudgetBanqueDeFranceRectificatif {
+      -- document: BudgetDeDépenses
+      -- date_de_la_séance: |2026-09-15|
+      -- date_de_communication: |2026-09-01|
+      -- destinataires_informés: [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+    };
+    CommunicationBudgetBanqueDeFranceRectificatif {
+      -- document: ÉtatPrévisionnelDeRecettes
+      -- date_de_la_séance: |2026-09-15|
+      -- date_de_communication: |2026-09-02|
+      -- destinataires_informés: [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+    }
+  ]
+  assertion rectificatif_tardif.communication_régulière = faux
+  assertion rectificatif_tardif.nombre_de_jours_d_avance = 13
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rectificatif communiqué 45 jours avant sa séance mais sans le suppléant : irrégulière, 14.
+  définition rectificatif_destinataires_incomplets.date_d_application égal à |2005-08-25|
+  définition rectificatif_destinataires_incomplets.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition rectificatif_destinataires_incomplets.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition rectificatif_destinataires_incomplets.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition rectificatif_destinataires_incomplets.destinataires_informés_du_budget_de_dépenses égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition rectificatif_destinataires_incomplets.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+  définition rectificatif_destinataires_incomplets.communications_rectificatives égal à [
+    CommunicationBudgetBanqueDeFranceRectificatif {
+      -- document: BudgetDeDépenses
+      -- date_de_la_séance: |2026-09-15|
+      -- date_de_communication: |2026-08-01|
+      -- destinataires_informés: [MembresDuConseilGénéral; Censeur]
+    }
+  ]
+  assertion rectificatif_destinataires_incomplets.communication_régulière = faux
+  assertion rectificatif_destinataires_incomplets.nombre_de_jours_d_avance = 14
+```

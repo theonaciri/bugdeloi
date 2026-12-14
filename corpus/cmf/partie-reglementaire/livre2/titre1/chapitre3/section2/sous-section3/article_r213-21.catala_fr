@@ -1,0 +1,177 @@
+#### Article R213-21|LEGIARTI000006680356
+
+L'immatriculation au registre du commerce et des sociétés des associations mentionnées à l'article L. 213-8 ne peut intervenir qu'après qu'une décision d'émettre des obligations a été régulièrement prise par l'assemblée générale.
+
+Interface `MonnaieFinancierR213_21@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit l'appartenance de la personne à la catégorie d'associations de l'article L. 213-8 (renvoi non ingéré), la date de la décision de l'assemblée générale d'émettre des obligations, la date d'immatriculation envisagée et l'appréciation de la régularité de la décision. La sortie dit si l'immatriculation est possible (après une décision régulière), prématurée (le jour de la décision ou avant), exclue faute de décision régulière, hors champ, ou à qualifier (catégorie ou régularité non appréciée, date inconnue). Une décision irrégulière donne `DécisionIrrégulière` quelles que soient les dates.
+
+```catala
+déclaration énumération MonnaieFinancierR213_21AppartenanceÀLaCatégorieVisée:
+  -- AssociationMentionnéeÀLArticleL213_8
+  -- AutrePersonne
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR213_21RégularitéDeLaDécision:
+  -- Régulière
+  -- Irrégulière
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR213_21Immatriculation:
+  -- Possible
+  -- Prématurée
+  -- DécisionIrrégulière
+  -- HorsChamp
+  -- ÀQualifier
+
+déclaration champ d'application MonnaieFinancierR213_21:
+  entrée date_d_application contenu date
+  entrée appartenance_à_la_catégorie_visée contenu MonnaieFinancierR213_21AppartenanceÀLaCatégorieVisée
+  entrée date_de_la_décision_de_l_assemblée_générale contenu optionnel de date
+  entrée date_d_immatriculation_envisagée contenu optionnel de date
+  entrée appréciation_régularité_de_la_décision contenu MonnaieFinancierR213_21RégularitéDeLaDécision
+  résultat immatriculation_au_registre_possible contenu MonnaieFinancierR213_21Immatriculation
+  interne association_visée contenu booléen
+
+champ d'application MonnaieFinancierR213_21:
+  # LEGIARTI000006680356, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R213-21, alinéa unique : « associations mentionnées à l'article L. 213-8 » (renvoi :
+  # appartenance reçue en entrée).
+  définition association_visée égal à
+    appartenance_à_la_catégorie_visée sous forme AssociationMentionnéeÀLArticleL213_8
+
+  # Article R213-21, alinéa unique : l'article ne règle rien pour une autre personne.
+  définition immatriculation_au_registre_possible
+    sous condition appartenance_à_la_catégorie_visée sous forme AutrePersonne
+    conséquence égal à MonnaieFinancierR213_21Immatriculation.HorsChamp
+
+  # Article R213-21, alinéa unique : appartenance à la catégorie non appréciée.
+  définition immatriculation_au_registre_possible
+    sous condition appartenance_à_la_catégorie_visée sous forme MonnaieFinancierR213_21AppartenanceÀLaCatégorieVisée.ÀQualifier
+    conséquence égal à MonnaieFinancierR213_21Immatriculation.ÀQualifier
+
+  # Article R213-21, alinéa unique : la décision doit avoir été « régulièrement prise » ; une décision
+  # irrégulière exclut l'immatriculation au regard de cette condition.
+  définition immatriculation_au_registre_possible
+    sous condition association_visée et appréciation_régularité_de_la_décision sous forme Irrégulière
+    conséquence égal à MonnaieFinancierR213_21Immatriculation.DécisionIrrégulière
+
+  # Article R213-21, alinéa unique : régularité de la décision non appréciée.
+  définition immatriculation_au_registre_possible
+    sous condition
+      association_visée
+      et appréciation_régularité_de_la_décision sous forme MonnaieFinancierR213_21RégularitéDeLaDécision.ÀQualifier
+    conséquence égal à MonnaieFinancierR213_21Immatriculation.ÀQualifier
+
+  # Article R213-21, alinéa unique : l'immatriculation « ne peut intervenir qu'après » la décision ;
+  # le jour même ou avant, elle est prématurée. Une date inconnue laisse l'issue à qualifier.
+  définition immatriculation_au_registre_possible
+    sous condition association_visée et appréciation_régularité_de_la_décision sous forme Régulière
+    conséquence égal à
+      selon date_de_la_décision_de_l_assemblée_générale sous forme
+      -- Présent contenu date_de_décision :
+        (selon date_d_immatriculation_envisagée sous forme
+         -- Présent contenu date_envisagée :
+           si date_envisagée > date_de_décision alors MonnaieFinancierR213_21Immatriculation.Possible
+           sinon MonnaieFinancierR213_21Immatriculation.Prématurée
+         -- Absent : MonnaieFinancierR213_21Immatriculation.ÀQualifier)
+      -- Absent : MonnaieFinancierR213_21Immatriculation.ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMonnaieFinancierR213_21:
+  immatriculation_possible champ d'application MonnaieFinancierR213_21
+  immatriculation_le_lendemain champ d'application MonnaieFinancierR213_21
+  immatriculation_le_jour_même champ d'application MonnaieFinancierR213_21
+  immatriculation_la_veille champ d'application MonnaieFinancierR213_21
+  décision_irrégulière champ d'application MonnaieFinancierR213_21
+  régularité_à_qualifier champ d'application MonnaieFinancierR213_21
+  date_de_décision_inconnue champ d'application MonnaieFinancierR213_21
+  date_d_immatriculation_inconnue champ d'application MonnaieFinancierR213_21
+  autre_personne champ d'application MonnaieFinancierR213_21
+  catégorie_à_qualifier champ d'application MonnaieFinancierR213_21
+
+champ d'application TestMonnaieFinancierR213_21:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; association visée, décision régulière le 2025-06-01, immatriculation le 2025-07-01.
+  définition immatriculation_possible.date_d_application égal à |2005-08-25|
+  définition immatriculation_possible.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition immatriculation_possible.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition immatriculation_possible.date_d_immatriculation_envisagée égal à Présent contenu |2025-07-01|
+  définition immatriculation_possible.appréciation_régularité_de_la_décision égal à Régulière
+  assertion immatriculation_possible.immatriculation_au_registre_possible = Possible
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immatriculation le 2025-06-02, lendemain de la décision.
+  définition immatriculation_le_lendemain.date_d_application égal à |2005-08-25|
+  définition immatriculation_le_lendemain.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition immatriculation_le_lendemain.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition immatriculation_le_lendemain.date_d_immatriculation_envisagée égal à Présent contenu |2025-06-02|
+  définition immatriculation_le_lendemain.appréciation_régularité_de_la_décision égal à Régulière
+  assertion immatriculation_le_lendemain.immatriculation_au_registre_possible = Possible
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immatriculation le jour de la décision : pas « après ».
+  définition immatriculation_le_jour_même.date_d_application égal à |2005-08-25|
+  définition immatriculation_le_jour_même.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition immatriculation_le_jour_même.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition immatriculation_le_jour_même.date_d_immatriculation_envisagée égal à Présent contenu |2025-06-01|
+  définition immatriculation_le_jour_même.appréciation_régularité_de_la_décision égal à Régulière
+  assertion immatriculation_le_jour_même.immatriculation_au_registre_possible = Prématurée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immatriculation le 2025-05-31, veille de la décision.
+  définition immatriculation_la_veille.date_d_application égal à |2005-08-25|
+  définition immatriculation_la_veille.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition immatriculation_la_veille.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition immatriculation_la_veille.date_d_immatriculation_envisagée égal à Présent contenu |2025-05-31|
+  définition immatriculation_la_veille.appréciation_régularité_de_la_décision égal à Régulière
+  assertion immatriculation_la_veille.immatriculation_au_registre_possible = Prématurée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision irrégulière, immatriculation postérieure.
+  définition décision_irrégulière.date_d_application égal à |2005-08-25|
+  définition décision_irrégulière.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition décision_irrégulière.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition décision_irrégulière.date_d_immatriculation_envisagée égal à Présent contenu |2025-07-01|
+  définition décision_irrégulière.appréciation_régularité_de_la_décision égal à Irrégulière
+  assertion décision_irrégulière.immatriculation_au_registre_possible = DécisionIrrégulière
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régularité non appréciée.
+  définition régularité_à_qualifier.date_d_application égal à |2005-08-25|
+  définition régularité_à_qualifier.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition régularité_à_qualifier.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition régularité_à_qualifier.date_d_immatriculation_envisagée égal à Présent contenu |2025-07-01|
+  définition régularité_à_qualifier.appréciation_régularité_de_la_décision égal à MonnaieFinancierR213_21RégularitéDeLaDécision.ÀQualifier
+  assertion régularité_à_qualifier.immatriculation_au_registre_possible = MonnaieFinancierR213_21Immatriculation.ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision régulière de date inconnue.
+  définition date_de_décision_inconnue.date_d_application égal à |2005-08-25|
+  définition date_de_décision_inconnue.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition date_de_décision_inconnue.date_de_la_décision_de_l_assemblée_générale égal à Absent
+  définition date_de_décision_inconnue.date_d_immatriculation_envisagée égal à Présent contenu |2025-07-01|
+  définition date_de_décision_inconnue.appréciation_régularité_de_la_décision égal à Régulière
+  assertion date_de_décision_inconnue.immatriculation_au_registre_possible = MonnaieFinancierR213_21Immatriculation.ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'immatriculation envisagée inconnue.
+  définition date_d_immatriculation_inconnue.date_d_application égal à |2005-08-25|
+  définition date_d_immatriculation_inconnue.appartenance_à_la_catégorie_visée égal à AssociationMentionnéeÀLArticleL213_8
+  définition date_d_immatriculation_inconnue.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition date_d_immatriculation_inconnue.date_d_immatriculation_envisagée égal à Absent
+  définition date_d_immatriculation_inconnue.appréciation_régularité_de_la_décision égal à Régulière
+  assertion date_d_immatriculation_inconnue.immatriculation_au_registre_possible = MonnaieFinancierR213_21Immatriculation.ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne hors de la catégorie visée.
+  définition autre_personne.date_d_application égal à |2005-08-25|
+  définition autre_personne.appartenance_à_la_catégorie_visée égal à AutrePersonne
+  définition autre_personne.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition autre_personne.date_d_immatriculation_envisagée égal à Présent contenu |2025-07-01|
+  définition autre_personne.appréciation_régularité_de_la_décision égal à Régulière
+  assertion autre_personne.immatriculation_au_registre_possible = HorsChamp
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appartenance à la catégorie non appréciée.
+  définition catégorie_à_qualifier.date_d_application égal à |2005-08-25|
+  définition catégorie_à_qualifier.appartenance_à_la_catégorie_visée égal à MonnaieFinancierR213_21AppartenanceÀLaCatégorieVisée.ÀQualifier
+  définition catégorie_à_qualifier.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2025-06-01|
+  définition catégorie_à_qualifier.date_d_immatriculation_envisagée égal à Présent contenu |2025-07-01|
+  définition catégorie_à_qualifier.appréciation_régularité_de_la_décision égal à Régulière
+  assertion catégorie_à_qualifier.immatriculation_au_registre_possible = MonnaieFinancierR213_21Immatriculation.ÀQualifier
+```

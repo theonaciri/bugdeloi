@@ -1,0 +1,103 @@
+#### Article R163-1|LEGIARTI000006680064
+
+Le fait d'exiger ou de provoquer, par quelque moyen que ce soit, directement ou indirectement, pour le paiement d'une somme supérieure à 15 euros, la remise d'un ou plusieurs chèques d'un montant inférieur ou égal à 15 euros est puni de l'amende prévue pour les contraventions de la 5e classe. La récidive de la contravention prévue au présent article est réprimée conformément à l'article 132-11 du code pénal.
+
+Interface `ChèquesPetitsMontants@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L'appelant fournit la somme à payer, les montants des chèques remis et si leur remise a été exigée ou provoquée. La sortie dit si les éléments matériels de la contravention de la 5e classe sont réunis, et compte les chèques d'un montant inférieur ou égal à 15 euros ; le seuil s'apprécie chèque par chèque, non sur leur total. Le montant de l'amende et la récidive relèvent du code pénal et ne sont pas calculés.
+
+```catala
+déclaration champ d'application ChèquesPetitsMontants:
+  entrée date_d_application contenu date
+  entrée somme_à_payer contenu argent
+  entrée montants_des_chèques_remis contenu liste de argent
+  entrée remise_exigée_ou_provoquée contenu booléen
+  résultat contravention_constituée contenu booléen
+  résultat nombre_de_chèques_au_plus_15_euros contenu entier
+
+champ d'application ChèquesPetitsMontants:
+  # LEGIARTI000006680064, version applicable à compter du 2006-01-01.
+  assertion date_d_application >= |2006-01-01|
+
+  # Article R163-1, première phrase : chèques « d'un montant inférieur ou égal à 15 euros », chacun
+  # pris séparément.
+  définition nombre_de_chèques_au_plus_15_euros égal à
+    nombre de (liste de montant parmi montants_des_chèques_remis tel que montant <= 15 €)
+
+  # Article R163-1, première phrase : exiger ou provoquer, pour le paiement d'une somme supérieure à
+  # 15 euros, la remise d'un ou plusieurs chèques d'au plus 15 euros.
+  définition contravention_constituée égal à
+    somme_à_payer > 15 €
+    et remise_exigée_ou_provoquée
+    # Article R163-1, première phrase : « un ou plusieurs chèques », soit au moins un.
+    et nombre_de_chèques_au_plus_15_euros >= 1
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChèquesPetitsMontants:
+  exemple_de_la_fiche champ d'application ChèquesPetitsMontants
+  somme_égale_au_seuil champ d'application ChèquesPetitsMontants
+  somme_juste_au_dessus champ d'application ChèquesPetitsMontants
+  chèque_juste_au_dessus champ d'application ChèquesPetitsMontants
+  chèque_juste_en_dessous champ d'application ChèquesPetitsMontants
+  remise_ni_exigée_ni_provoquée champ d'application ChèquesPetitsMontants
+  aucun_chèque champ d'application ChèquesPetitsMontants
+
+champ d'application TestChèquesPetitsMontants:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, 100 € réglés par des chèques de 10 € et 20 € : constituée à raison du chèque de 10 €.
+  définition exemple_de_la_fiche.date_d_application égal à |2006-01-01|
+  définition exemple_de_la_fiche.somme_à_payer égal à 100 €
+  définition exemple_de_la_fiche.montants_des_chèques_remis égal à [10 €; 20 €]
+  définition exemple_de_la_fiche.remise_exigée_ou_provoquée égal à vrai
+  assertion exemple_de_la_fiche.contravention_constituée = vrai
+  assertion exemple_de_la_fiche.nombre_de_chèques_au_plus_15_euros = 1
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme de 15 € : pas supérieure à 15 euros.
+  définition somme_égale_au_seuil.date_d_application égal à |2006-01-01|
+  définition somme_égale_au_seuil.somme_à_payer égal à 15 €
+  définition somme_égale_au_seuil.montants_des_chèques_remis égal à [10 €; 5 €]
+  définition somme_égale_au_seuil.remise_exigée_ou_provoquée égal à vrai
+  assertion somme_égale_au_seuil.contravention_constituée = faux
+  assertion somme_égale_au_seuil.nombre_de_chèques_au_plus_15_euros = 2
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme de 15,01 € réglée par un chèque de 15 € (égal au seuil).
+  définition somme_juste_au_dessus.date_d_application égal à |2006-01-01|
+  définition somme_juste_au_dessus.somme_à_payer égal à 15,01 €
+  définition somme_juste_au_dessus.montants_des_chèques_remis égal à [15 €; 0,01 €]
+  définition somme_juste_au_dessus.remise_exigée_ou_provoquée égal à vrai
+  assertion somme_juste_au_dessus.contravention_constituée = vrai
+  assertion somme_juste_au_dessus.nombre_de_chèques_au_plus_15_euros = 2
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèques de 15,01 € et 84,99 € : aucun d'au plus 15 €.
+  définition chèque_juste_au_dessus.date_d_application égal à |2006-01-01|
+  définition chèque_juste_au_dessus.somme_à_payer égal à 100 €
+  définition chèque_juste_au_dessus.montants_des_chèques_remis égal à [15,01 €; 84,99 €]
+  définition chèque_juste_au_dessus.remise_exigée_ou_provoquée égal à vrai
+  assertion chèque_juste_au_dessus.contravention_constituée = faux
+  assertion chèque_juste_au_dessus.nombre_de_chèques_au_plus_15_euros = 0
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèque de 14,99 € et chèque de 85,01 €.
+  définition chèque_juste_en_dessous.date_d_application égal à |2006-01-01|
+  définition chèque_juste_en_dessous.somme_à_payer égal à 100 €
+  définition chèque_juste_en_dessous.montants_des_chèques_remis égal à [14,99 €; 85,01 €]
+  définition chèque_juste_en_dessous.remise_exigée_ou_provoquée égal à vrai
+  assertion chèque_juste_en_dessous.contravention_constituée = vrai
+  assertion chèque_juste_en_dessous.nombre_de_chèques_au_plus_15_euros = 1
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèques de 10 € et 20 € remis spontanément.
+  définition remise_ni_exigée_ni_provoquée.date_d_application égal à |2006-01-01|
+  définition remise_ni_exigée_ni_provoquée.somme_à_payer égal à 100 €
+  définition remise_ni_exigée_ni_provoquée.montants_des_chèques_remis égal à [10 €; 20 €]
+  définition remise_ni_exigée_ni_provoquée.remise_exigée_ou_provoquée égal à faux
+  assertion remise_ni_exigée_ni_provoquée.contravention_constituée = faux
+  assertion remise_ni_exigée_ni_provoquée.nombre_de_chèques_au_plus_15_euros = 1
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun chèque remis.
+  définition aucun_chèque.date_d_application égal à |2006-01-01|
+  définition aucun_chèque.somme_à_payer égal à 100 €
+  définition aucun_chèque.montants_des_chèques_remis égal à []
+  définition aucun_chèque.remise_exigée_ou_provoquée égal à vrai
+  assertion aucun_chèque.contravention_constituée = faux
+  assertion aucun_chèque.nombre_de_chèques_au_plus_15_euros = 0
+```

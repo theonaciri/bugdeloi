@@ -1,0 +1,216 @@
+#### Article R131-50|LEGIARTI000006679211
+
+Le tiré doit être en mesure de justifier, pendant deux ans, de la date à laquelle il a remis ou adressé les formules de chèque au titulaire du compte.
+
+Interface `MonnaieFinancierR131_50@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant fournit la remise (ou l'envoi) la plus récente des formules de chèque, la date d'observation et deux appréciations que le texte ne tranche pas : le jour anniversaire des deux ans est-il inclus, et quel jour sert d'anniversaire à une remise du 29 février. La sortie dit si l'obligation de justifier court encore (`Exigible`), est échue, est sans objet (aucune remise), indéterminée (date de remise inconnue) ou à qualifier ; quand les deux lectures d'une ambiguïté donnent le même résultat à la date d'observation, ce résultat est rendu sans appréciation.
+
+```catala
+déclaration énumération MonnaieFinancierR131_50Remise:
+  -- DateConnue contenu date
+  -- AucuneRemise
+  -- DateInconnue
+
+déclaration énumération MonnaieFinancierR131_50Obligation:
+  -- Exigible
+  -- Échue
+  -- SansObjet
+  -- Indéterminée
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR131_50BorneDuJourAnniversaire:
+  -- DernierJourInclus
+  -- PremierJourExclu
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR131_50AnniversaireDu29Février:
+  -- DernierJourDeFévrier
+  -- PremierJourDeMars
+  -- ÀQualifier
+
+déclaration champ d'application MonnaieFinancierR131_50:
+  entrée date_d_application contenu date
+  entrée remise_la_plus_récente_des_formules contenu MonnaieFinancierR131_50Remise
+  entrée date_d_observation contenu date
+  entrée appréciation_borne_du_jour_anniversaire contenu MonnaieFinancierR131_50BorneDuJourAnniversaire
+  entrée appréciation_anniversaire_du_29_février contenu MonnaieFinancierR131_50AnniversaireDu29Février
+  résultat obligation_de_preuve contenu MonnaieFinancierR131_50Obligation
+
+# Article R131-50 : état de l'obligation à la date d'observation pour une échéance donnée (jour
+# anniversaire des deux ans). Le texte ne dit pas si ce jour est inclus : l'appréciation le dit.
+déclaration statut_de_preuve_r131_50 contenu MonnaieFinancierR131_50Obligation
+  dépend de
+    échéance contenu date,
+    observation contenu date,
+    borne contenu MonnaieFinancierR131_50BorneDuJourAnniversaire
+  égal à
+    si observation < échéance alors Exigible
+    sinon si observation > échéance alors Échue
+    sinon
+      (selon borne sous forme
+       -- DernierJourInclus : Exigible
+       -- PremierJourExclu : Échue
+       -- MonnaieFinancierR131_50BorneDuJourAnniversaire.ÀQualifier : MonnaieFinancierR131_50Obligation.ÀQualifier)
+
+champ d'application MonnaieFinancierR131_50:
+  # LEGIARTI000006679211, version applicable à compter du 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-50, alinéa unique : sans remise, l'obligation ne porte sur rien.
+  définition obligation_de_preuve
+    sous condition remise_la_plus_récente_des_formules sous forme AucuneRemise
+    conséquence égal à SansObjet
+
+  # Article R131-50, alinéa unique : la date à justifier est inconnue (donnée manquante).
+  définition obligation_de_preuve
+    sous condition remise_la_plus_récente_des_formules sous forme DateInconnue
+    conséquence égal à Indéterminée
+
+  # TODO juridique : le texte ne dit pas si le jour anniversaire est inclus, ni quel jour est
+  # l'anniversaire d'une remise du 29 février ; les deux appréciations portent ces lectures.
+  # Article R131-50, alinéa unique : justifier « pendant deux ans » de la date de remise ou d'envoi.
+  # Les deux échéances ne diffèrent que pour une remise du 29 février (28 février ou 1er mars).
+  définition obligation_de_preuve
+    sous condition remise_la_plus_récente_des_formules sous forme DateConnue
+    conséquence égal à
+      selon remise_la_plus_récente_des_formules sous forme
+      -- DateConnue contenu date_de_remise :
+        (soit échéance_au_28_février égal à
+           # Article R131-50, alinéa unique : « pendant deux ans ».
+           Date.ajout_arrondi_inférieur de date_de_remise, 2 an
+         dans
+         soit échéance_au_1er_mars égal à
+           # Article R131-50, alinéa unique : « pendant deux ans ».
+           Date.ajout_arrondi_supérieur de date_de_remise, 2 an
+         dans
+         soit statut_au_28_février égal à
+           statut_de_preuve_r131_50 de
+             échéance_au_28_février, date_d_observation, appréciation_borne_du_jour_anniversaire
+         dans
+         soit statut_au_1er_mars égal à
+           statut_de_preuve_r131_50 de
+             échéance_au_1er_mars, date_d_observation, appréciation_borne_du_jour_anniversaire
+         dans
+         selon appréciation_anniversaire_du_29_février sous forme
+         -- DernierJourDeFévrier : statut_au_28_février
+         -- PremierJourDeMars : statut_au_1er_mars
+         -- MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier :
+           si statut_au_28_février = statut_au_1er_mars alors statut_au_28_février
+           sinon MonnaieFinancierR131_50Obligation.ÀQualifier)
+      -- n'importe quel : Indéterminée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMonnaieFinancierR131_50:
+  veille_de_l_anniversaire champ d'application MonnaieFinancierR131_50
+  lendemain_de_l_anniversaire champ d'application MonnaieFinancierR131_50
+  anniversaire_inclus champ d'application MonnaieFinancierR131_50
+  anniversaire_exclu champ d'application MonnaieFinancierR131_50
+  anniversaire_à_qualifier champ d'application MonnaieFinancierR131_50
+  aucune_remise champ d'application MonnaieFinancierR131_50
+  date_de_remise_inconnue champ d'application MonnaieFinancierR131_50
+  remise_29_février_lecture_28_février champ d'application MonnaieFinancierR131_50
+  remise_29_février_lecture_1er_mars champ d'application MonnaieFinancierR131_50
+  remise_29_février_à_qualifier champ d'application MonnaieFinancierR131_50
+  remise_29_février_lectures_concordantes_avant champ d'application MonnaieFinancierR131_50
+  remise_29_février_lectures_concordantes_après champ d'application MonnaieFinancierR131_50
+
+champ d'application TestMonnaieFinancierR131_50:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise le 2024-05-10, observation le 2026-05-09 : avant l'échéance du 2026-05-10 : Exigible.
+  définition veille_de_l_anniversaire.date_d_application égal à |2006-09-07|
+  définition veille_de_l_anniversaire.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-05-10|
+  définition veille_de_l_anniversaire.date_d_observation égal à |2026-05-09|
+  définition veille_de_l_anniversaire.appréciation_borne_du_jour_anniversaire égal à MonnaieFinancierR131_50BorneDuJourAnniversaire.ÀQualifier
+  définition veille_de_l_anniversaire.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion veille_de_l_anniversaire.obligation_de_preuve = Exigible
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise le 2024-05-10, observation le 2026-05-11 : après l'échéance : Échue.
+  définition lendemain_de_l_anniversaire.date_d_application égal à |2006-09-07|
+  définition lendemain_de_l_anniversaire.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-05-10|
+  définition lendemain_de_l_anniversaire.date_d_observation égal à |2026-05-11|
+  définition lendemain_de_l_anniversaire.appréciation_borne_du_jour_anniversaire égal à MonnaieFinancierR131_50BorneDuJourAnniversaire.ÀQualifier
+  définition lendemain_de_l_anniversaire.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion lendemain_de_l_anniversaire.obligation_de_preuve = Échue
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le jour anniversaire 2026-05-10, lecture « dernier jour inclus » : Exigible.
+  définition anniversaire_inclus.date_d_application égal à |2006-09-07|
+  définition anniversaire_inclus.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-05-10|
+  définition anniversaire_inclus.date_d_observation égal à |2026-05-10|
+  définition anniversaire_inclus.appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition anniversaire_inclus.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion anniversaire_inclus.obligation_de_preuve = Exigible
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le jour anniversaire 2026-05-10, lecture « premier jour exclu » : Échue.
+  définition anniversaire_exclu.date_d_application égal à |2006-09-07|
+  définition anniversaire_exclu.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-05-10|
+  définition anniversaire_exclu.date_d_observation égal à |2026-05-10|
+  définition anniversaire_exclu.appréciation_borne_du_jour_anniversaire égal à PremierJourExclu
+  définition anniversaire_exclu.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion anniversaire_exclu.obligation_de_preuve = Échue
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le jour anniversaire 2026-05-10, sans lecture de la borne : ÀQualifier.
+  définition anniversaire_à_qualifier.date_d_application égal à |2006-09-07|
+  définition anniversaire_à_qualifier.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-05-10|
+  définition anniversaire_à_qualifier.date_d_observation égal à |2026-05-10|
+  définition anniversaire_à_qualifier.appréciation_borne_du_jour_anniversaire égal à MonnaieFinancierR131_50BorneDuJourAnniversaire.ÀQualifier
+  définition anniversaire_à_qualifier.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion anniversaire_à_qualifier.obligation_de_preuve = MonnaieFinancierR131_50Obligation.ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune remise de formules : SansObjet.
+  définition aucune_remise.date_d_application égal à |2006-09-07|
+  définition aucune_remise.remise_la_plus_récente_des_formules égal à AucuneRemise
+  définition aucune_remise.date_d_observation égal à |2026-05-10|
+  définition aucune_remise.appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition aucune_remise.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion aucune_remise.obligation_de_preuve = SansObjet
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de remise inconnue : Indéterminée.
+  définition date_de_remise_inconnue.date_d_application égal à |2006-09-07|
+  définition date_de_remise_inconnue.remise_la_plus_récente_des_formules égal à DateInconnue
+  définition date_de_remise_inconnue.date_d_observation égal à |2026-05-10|
+  définition date_de_remise_inconnue.appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition date_de_remise_inconnue.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion date_de_remise_inconnue.obligation_de_preuve = Indéterminée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, remise le 2024-02-29, observation le 2026-03-01, borne incluse, échéance au 2026-02-28 : Échue.
+  définition remise_29_février_lecture_28_février.date_d_application égal à |2006-09-07|
+  définition remise_29_février_lecture_28_février.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-02-29|
+  définition remise_29_février_lecture_28_février.date_d_observation égal à |2026-03-01|
+  définition remise_29_février_lecture_28_février.appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition remise_29_février_lecture_28_février.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion remise_29_février_lecture_28_février.obligation_de_preuve = Échue
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche, même cas, échéance au 2026-03-01 incluse : Exigible.
+  définition remise_29_février_lecture_1er_mars.date_d_application égal à |2006-09-07|
+  définition remise_29_février_lecture_1er_mars.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-02-29|
+  définition remise_29_février_lecture_1er_mars.date_d_observation égal à |2026-03-01|
+  définition remise_29_février_lecture_1er_mars.appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition remise_29_février_lecture_1er_mars.appréciation_anniversaire_du_29_février égal à PremierJourDeMars
+  assertion remise_29_février_lecture_1er_mars.obligation_de_preuve = Exigible
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même cas sans lecture de l'anniversaire : les deux lectures diffèrent : ÀQualifier.
+  définition remise_29_février_à_qualifier.date_d_application égal à |2006-09-07|
+  définition remise_29_février_à_qualifier.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-02-29|
+  définition remise_29_février_à_qualifier.date_d_observation égal à |2026-03-01|
+  définition remise_29_février_à_qualifier.appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition remise_29_février_à_qualifier.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion remise_29_février_à_qualifier.obligation_de_preuve = MonnaieFinancierR131_50Obligation.ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise le 2024-02-29, observation le 2026-02-27 : exigible dans les deux lectures : Exigible.
+  définition remise_29_février_lectures_concordantes_avant.date_d_application égal à |2006-09-07|
+  définition remise_29_février_lectures_concordantes_avant.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-02-29|
+  définition remise_29_février_lectures_concordantes_avant.date_d_observation égal à |2026-02-27|
+  définition remise_29_février_lectures_concordantes_avant.appréciation_borne_du_jour_anniversaire égal à MonnaieFinancierR131_50BorneDuJourAnniversaire.ÀQualifier
+  définition remise_29_février_lectures_concordantes_avant.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion remise_29_février_lectures_concordantes_avant.obligation_de_preuve = Exigible
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise le 2024-02-29, observation le 2026-03-02 : échue dans les deux lectures : Échue.
+  définition remise_29_février_lectures_concordantes_après.date_d_application égal à |2006-09-07|
+  définition remise_29_février_lectures_concordantes_après.remise_la_plus_récente_des_formules égal à DateConnue contenu |2024-02-29|
+  définition remise_29_février_lectures_concordantes_après.date_d_observation égal à |2026-03-02|
+  définition remise_29_février_lectures_concordantes_après.appréciation_borne_du_jour_anniversaire égal à MonnaieFinancierR131_50BorneDuJourAnniversaire.ÀQualifier
+  définition remise_29_février_lectures_concordantes_après.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR131_50AnniversaireDu29Février.ÀQualifier
+  assertion remise_29_février_lectures_concordantes_après.obligation_de_preuve = Échue
+```
