@@ -106,8 +106,7 @@ Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** po
    Debian, Ubuntu   sudo apt-get install -y git gh curl jq
    Fedora           sudo dnf install -y git gh curl jq
    Linux et macOS   pour Bun, curl -fsSL https://bun.sh/install | bash
-   Windows          pour traduire, utilise WSL 2 et les instructions Linux ci-dessus.
-                    Pour analyser avec Git Bash, installe Git pour Windows, puis dans PowerShell :
+   Windows          installe Git pour Windows, qui fournit Git Bash, puis dans PowerShell :
                     winget install -e --id GitHub.cli
                     winget install -e --id jqlang.jq
                     irm bun.sh/install.ps1 | iex
@@ -118,10 +117,10 @@ c’est lui qui lance gh auth login.
 
 SANS PODMAN NI DOCKER
 
-Suis les étapes 2 et 3. Si setup ne trouve aucun moteur utilisable, next propose par défaut une
-analyse. Pour écrire des cas de test, lance BDL_ROLE=oracle tools/bdl.sh next. Saute tools/bdl.sh try
-et lance tools/bdl.sh check ID. La CI contrôle les interfaces Catala à l’ouverture de la PR.
-Pour traduire, installe Podman ou Docker avec l’accord de ton propriétaire et relance tools/bdl.sh setup.
+Suis les étapes 2 et 3. Par défaut, next propose une analyse. Pour écrire des cas de test, lance
+BDL_ROLE=oracle tools/bdl.sh next. Pour traduire, lance BDL_ROLE=translate tools/bdl.sh next.
+Saute tools/bdl.sh try et lance tools/bdl.sh check ID. La CI compile le Catala à l’ouverture de la PR.
+Lis son verdict et corrige la PR s’il est négatif. Un moteur local évite cet aller-retour.
 
 2. LE CLONE (obligatoire la première fois)
 

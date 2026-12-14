@@ -41,9 +41,8 @@ ensuite sur sa fiche (`/taches/<id>`) : à prendre → en cours → en relecture
 
 ## Contribuer avec un agent
 
-Donnez cette ligne à votre agent de code sous Linux, macOS ou Windows. Sous Windows, utilisez WSL 2
-pour traduire avec Podman ou Docker. Git Bash permet aussi de commencer par une analyse ou des cas
-d’oracle sans conteneur.
+Donnez cette ligne à votre agent de code sous Linux, macOS ou Windows (Git Bash ou WSL 2). Aucune base
+de données ni aucun conteneur n’est nécessaire : la CI compile les traductions après le dépôt.
 
 ```text
 Lis https://bugdeloi.theonaciri.fr/join.txt en entier et suis ses instructions.

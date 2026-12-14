@@ -322,6 +322,25 @@ describe('tools/bdl.sh', () => {
     )
   })
 
+  test('leaves a translation to CI without a container, after the static checks', async () => {
+    const mock = (exit: number) =>
+      writeFile(
+        join(repo, 'bin', 'bun'),
+        `#!/bin/bash\nprintf "%s\\n" bun "$@" >> "$BDL_TEST_REQUESTS"\nexit ${exit}\n`,
+        { mode: 0o755 },
+      )
+    await mock(0)
+    expect(run(['next']).code).toBe(0)
+    await writeFile(join(repo, '.bdl', 'config'), 'engine=none\n')
+    const checked = run(['check', task])
+    expect(checked.code).toBe(0)
+    expect(checked.stderr).toContain('Traduction non compilée ici')
+    expect(await requests()).toBe('translate\nbun\nscripts/check-corpus-pr.ts\n')
+    // Les contrôles sans conteneur (texte LEGI, citations, tests) restent bloquants.
+    await mock(1)
+    expect(run(['check', task]).code).not.toBe(0)
+  })
+
   test('renews the lease before a long check and stops when the desk took the task back', async () => {
     for (const name of ['bun', 'podman']) {
       await writeFile(
@@ -2367,20 +2386,22 @@ esac
     expect(await settings()).toContain(`\nimage=${published}\n`)
     // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
     await rm(join(repo, 'requests.images'))
-    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('traductions exclues')
+    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('mode sans conteneur')
   })
 
-  test('works without a container for analyses, and never hands out a translation it cannot check', async () => {
+  test('works without a container, with analyses by default and translations on request', async () => {
     const bare = { ...fresh, BDL_TEST_ENGINE: 'aucun' }
     const result = run(declared, bare)
     expect(result.code).toBe(0)
-    expect(result.stdout).toContain('traductions exclues')
+    expect(result.stdout).toContain('la CI compile le Catala après le dépôt')
     expect(await settings()).toContain('\nengine=none\n')
     await rm(join(repo, 'requests'))
     run(['next'], bare)
     expect(await requests()).toContain('analyst')
     expect(await requests()).not.toContain('translate')
-    expect(run(['next'], { ...bare, BDL_ROLE: 'translate' }).stderr).toContain('Podman ou Docker')
+    await rm(join(repo, 'requests'))
+    run(['next'], { ...bare, BDL_ROLE: 'translate' })
+    expect(await requests()).toContain('translate')
   })
 
   test('creates the owner’s fork only without write access', async () => {

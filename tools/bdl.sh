@@ -274,7 +274,7 @@ setup() {
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé (analyses et oracles prêts immédiatement, traductions exclues ; Catala vérifiera les interfaces en CI). Pour traduire aussi en local, installez Podman ou Docker puis relancez tools/bdl.sh setup.\n'
+    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé. Analyses, oracles et traductions sont ouverts et la CI compile le Catala après le dépôt. Par défaut, next propose une analyse ; pour traduire, ajoutez --role translate à setup.\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
@@ -604,9 +604,8 @@ next_tasks() {
   valid_family "$family" ||
     die "Famille de modèle non déclarée ou invalide. Lancez tools/bdl.sh setup --family <famille> --model <modèle>."
   valid_model "$model" || die "Modèle non déclaré ou invalide (une seule ligne). Lancez tools/bdl.sh setup."
-  # Sans conteneur, une traduction ne peut pas être contrôlée : analyse par défaut, refus si elle est demandée.
-  if [[ $role == translate ]] && ! find_engine >/dev/null; then
-    (( ! role_chosen )) || die "Une traduction se contrôle avec Podman ou Docker, absents ici. Prenez BDL_ROLE=analyst ou oracle."
+  # Sans conteneur, l'analyse est proposée par défaut. Une traduction demandée est compilée et testée par la CI.
+  if [[ $role == translate ]] && (( ! role_chosen )) && ! find_engine >/dev/null; then
     role=analyst
   fi
   need curl
@@ -1342,8 +1341,9 @@ check_task() {
       printf '[OK] Interface acceptée par Catala (%s fiche(s)).\n' "${#emitted_sheets[@]}"
     fi
   fi
-  if (( ${#catala_paths[@]} )); then
-    engine=$(container_engine)
+  if (( ${#catala_paths[@]} )) && ! engine=$(find_engine); then
+    printf 'Traduction non compilée ici, faute de Podman ou Docker : la CI lancera Catala et ses tests après le dépôt. Suivez le verdict de la PR.\n' >&2
+  elif (( ${#catala_paths[@]} )); then
     local corpus_dir=$PWD/corpus
     if [[ -n $(find corpus -mindepth 1 -type d -name '*-*' -print -quit) ]]; then
       # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh).
