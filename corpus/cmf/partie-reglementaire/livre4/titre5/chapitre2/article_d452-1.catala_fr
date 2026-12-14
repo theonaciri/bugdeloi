@@ -4,21 +4,27 @@ L'agrément des associations ayant pour objet statutaire explicite la défense d
 
 Interface `AgrémentAssociationInvestisseurs@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
 
+L'appelant fournit les dates de déclaration de l'association et de la demande d'agrément, les effectifs de membres cotisant individuellement par période, triés par date de début, la lecture retenue de la condition de 200 membres, et ses appréciations de l'objet statutaire et de l'activité. Les sorties disent si l'ancienneté et la condition de 200 membres sont remplies et si l'agrément peut être accordé.
+
 ```catala
+# Article D452-1
 déclaration structure AgrémentAssociationInvestisseursEffectif:
   donnée période contenu Période.Période
   donnée membres_cotisant_individuellement contenu entier
 
+# Article D452-1
 déclaration énumération AgrémentAssociationInvestisseursLectureDesMembres:
   -- AuMoinsUneFoisDansLesSixMois
   -- DeFaçonContinuePendantLesSixMois
   -- AuJourDeLaDemande
 
+# Article D452-1
 déclaration énumération AgrémentAssociationInvestisseursQualification:
   -- PeutÊtreAccordé
   -- NePeutPasÊtreAccordé
   -- ÀQualifier
 
+# Article D452-1
 déclaration champ d'application AgrémentAssociationInvestisseurs:
   entrée date_d_application contenu date
   entrée date_de_la_demande_d_agrément contenu date
@@ -33,65 +39,200 @@ déclaration champ d'application AgrémentAssociationInvestisseurs:
 ```
 
 ```catala
-# LEGIARTI000006641264
-déclaration NOMBRE_MINIMAL_DE_MEMBRES contenu entier
-définition NOMBRE_MINIMAL_DE_MEMBRES égal à 200
-
-# LEGIARTI000006641264
-déclaration DATE_DEBUT_APPLICATION contenu date
-définition DATE_DEBUT_APPLICATION égal à |2005-09-28|
-```
-
-```catala
 champ d'application AgrémentAssociationInvestisseurs:
-  # LEGIARTI000006641264, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006641264, début de validité de la version.
   assertion date_d_application >= |2005-09-28|
 
-  # LEGIARTI000006641264 : six mois d'existence à compter de la déclaration, à la date de la demande
+  # CMF, article D452-1, première phrase : association « justifiant, à la date de la demande d'agrément,
+  # de six mois d'existence à compter de sa déclaration ».
   définition ancienneté_de_six_mois_à_la_demande égal à
-    date_de_la_demande_d_agrément >= Date.ajout_arrondi_inférieur de date_de_la_déclaration_de_l_association, 6 mois
+    date_de_la_demande_d_agrément
+      # CMF, article D452-1, première phrase : six mois d'existence.
+      >= Date.ajout_arrondi_inférieur de date_de_la_déclaration_de_l_association, 6 mois
 
-  # LEGIARTI000006641264 : au moins 200 membres cotisant individuellement sur les six mois précédant la demande
+  # CMF, article D452-1, seconde phrase : « pendant les six mois précédant la date de la demande, d'au
+  # moins 200 membres cotisant individuellement ». La lecture de « pendant » vient de l'appelant. Une
+  # période d'effectif compte si elle touche la fenêtre ; la fenêtre est couverte si les périodes, triées,
+  # la recouvrent sans trou. Sans effectif suffisant pour conclure, la condition reste inconnue.
   définition condition_des_200_membres égal à
-    si lecture_des_membres = AuJourDeLaDemande alors
-      (si il existe e parmi effectifs tel que
-          date_de_la_demande_d_agrément est dans la période de e
-       alors (membres de e >= NOMBRE_MINIMAL_DE_MEMBRES) (# marquage de la lecture au jour de la demande)
-       sinon Absent)
-    sinon si lecture_des_membres = AuMoinsUneFoisDansLesSixMois alors
-      (si il existe e parmi effectifs tel que
-          période de e est dans la fenêtre des six mois et membres de e >= NOMBRE_MINIMAL_DE_MEMBRES
-       alors Présent (vrai)
-       sinon si la fenêtre des six mois est couverte par effectifs
-       alors Présent (faux)
-       sinon Absent)
-    sinon
-      (si la fenêtre des six mois est couverte par effectifs
-       alors (pour tout e parmi effectifs dans la fenêtre des six mois, membres de e >= NOMBRE_MINIMAL_DE_MEMBRES)
-       sinon Absent)
+    selon lecture_des_membres sous forme
+    -- AuJourDeLaDemande :
+      si existe effectif parmi effectifs tel que
+        effectif.période.début <= date_de_la_demande_d_agrément
+        et effectif.période.fin >= date_de_la_demande_d_agrément
+      alors
+        Présent contenu (existe effectif parmi effectifs tel que
+          effectif.période.début <= date_de_la_demande_d_agrément
+          et effectif.période.fin >= date_de_la_demande_d_agrément
+          # CMF, article D452-1, seconde phrase : au moins 200 membres.
+          et effectif.membres_cotisant_individuellement >= 200)
+      sinon Absent
+    -- AuMoinsUneFoisDansLesSixMois :
+      si existe effectif parmi effectifs tel que
+        effectif.période.début < date_de_la_demande_d_agrément
+        # CMF, article D452-1, seconde phrase : six mois précédant la demande, au moins 200 membres.
+        et effectif.période.fin >= (date_de_la_demande_d_agrément - 6 mois)
+        et effectif.membres_cotisant_individuellement >= 200
+      alors Présent contenu vrai
+      # CMF, article D452-1, seconde phrase : les six mois précédant la demande.
+      sinon si (combine tout effectif parmi effectifs
+           dans couvert_jusqu_au initialement (date_de_la_demande_d_agrément - 6 mois)
+           avec
+             (si effectif.période.début <= couvert_jusqu_au et effectif.période.fin >= couvert_jusqu_au
+              # CMF, article D452-1, seconde phrase : la couverture reprend au lendemain de la période.
+              alors effectif.période.fin + 1 jour
+              sinon couvert_jusqu_au)) >= date_de_la_demande_d_agrément
+      alors Présent contenu faux
+      sinon Absent
+    -- DeFaçonContinuePendantLesSixMois :
+      si existe effectif parmi effectifs tel que
+        effectif.période.début < date_de_la_demande_d_agrément
+        # CMF, article D452-1, seconde phrase : six mois précédant la demande, moins de 200 membres.
+        et effectif.période.fin >= (date_de_la_demande_d_agrément - 6 mois)
+        et effectif.membres_cotisant_individuellement < 200
+      alors Présent contenu faux
+      # CMF, article D452-1, seconde phrase : les six mois précédant la demande.
+      sinon si (combine tout effectif parmi effectifs
+           dans couvert_jusqu_au initialement (date_de_la_demande_d_agrément - 6 mois)
+           avec
+             (si effectif.période.début <= couvert_jusqu_au et effectif.période.fin >= couvert_jusqu_au
+              # CMF, article D452-1, seconde phrase : la couverture reprend au lendemain de la période.
+              alors effectif.période.fin + 1 jour
+              sinon couvert_jusqu_au)) >= date_de_la_demande_d_agrément
+      alors Présent contenu vrai
+      sinon Absent
 
-  # LEGIARTI000006641264 : objet statutaire explicite et activité effective et publique, appréciations reçues en entrée
+  # CMF, article D452-1 : l'agrément « peut être accordé » si toutes les conditions sont justifiées ;
+  # l'objet statutaire et l'activité effective et publique sont des appréciations de l'appelant.
   définition agrément_peut_être_accordé égal à
-    si ancienneté_de_six_mois_à_la_demande
-       et appréciation_objet_statutaire_explicite
-       et appréciation_activité_effective_et_publique
-       et condition_des_200_membres = Présent (vrai)
-    alors PeutÊtreAccordé
-    sinon si non ancienneté_de_six_mois_à_la_demande
-       ou non appréciation_objet_statutaire_explicite
-       ou non appréciation_activité_effective_et_publique
-       ou condition_des_200_membres = Présent (faux)
+    si non ancienneté_de_six_mois_à_la_demande
+      ou non appréciation_objet_statutaire_explicite
+      ou non appréciation_activité_effective_et_publique
+      ou condition_des_200_membres = Présent contenu faux
     alors NePeutPasÊtreAccordé
+    sinon si condition_des_200_membres = Présent contenu vrai alors PeutÊtreAccordé
     sinon ÀQualifier
 ```
 
 ```catala
 #[test]
-champ d'application AgrémentAssociationInvestisseurs:
-  définition date_d_application égal à |2026-07-01|
-  définition date_de_la_demande_d_agrément égal à |2026-07-01|
-  définition date_de_la_déclaration_de_l_association égal à |2026-01-01|
-  assertion ancienneté_de_six_mois_à_la_demande
-```
+déclaration champ d'application TestAgrémentAssociationInvestisseurs:
+  accorde champ d'application AgrémentAssociationInvestisseurs
+  trop_recente champ d'application AgrémentAssociationInvestisseurs
+  continu_insuffisant champ d'application AgrémentAssociationInvestisseurs
+  une_fois_suffit champ d'application AgrémentAssociationInvestisseurs
+  une_fois_jamais champ d'application AgrémentAssociationInvestisseurs
+  jour_de_la_demande champ d'application AgrémentAssociationInvestisseurs
+  fenetre_trouee champ d'application AgrémentAssociationInvestisseurs
+  sans_effectif_au_jour champ d'application AgrémentAssociationInvestisseurs
+  objet_non_explicite champ d'application AgrémentAssociationInvestisseurs
+  activite_non_publique champ d'application AgrémentAssociationInvestisseurs
 
-Note : je n'ai pas pu compiler ce fichier (aucun outil lancé, comme demandé). Les noms `Date.ajout_arrondi_inférieur`, `Période`, les quantificateurs de liste et les constructions `Présent`/`Absent` sont à vérifier contre la bibliothèque standard de Catala 1.3.2 avant publication ; la structure de la logique suit la fiche.
+champ d'application TestAgrémentAssociationInvestisseurs:
+  # LEGIARTI000006641264, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le 1er janvier 2026, demande le 1er juillet :
+  # six mois d'existence ; 210 puis 250 membres sur toute la fenêtre.
+  définition accorde.date_d_application égal à |2005-09-28|
+  définition accorde.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition accorde.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition accorde.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 210 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition accorde.lecture_des_membres égal à DeFaçonContinuePendantLesSixMois
+  définition accorde.appréciation_objet_statutaire_explicite égal à vrai
+  définition accorde.appréciation_activité_effective_et_publique égal à vrai
+  assertion accorde.ancienneté_de_six_mois_à_la_demande = vrai
+  assertion accorde.condition_des_200_membres = Présent contenu vrai
+  assertion accorde.agrément_peut_être_accordé = PeutÊtreAccordé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le 2 janvier 2026 : moins de six mois au 1er juillet.
+  définition trop_recente.date_d_application égal à |2005-09-28|
+  définition trop_recente.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition trop_recente.date_de_la_déclaration_de_l_association égal à |2026-01-02|
+  définition trop_recente.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 210 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition trop_recente.lecture_des_membres égal à DeFaçonContinuePendantLesSixMois
+  définition trop_recente.appréciation_objet_statutaire_explicite égal à vrai
+  définition trop_recente.appréciation_activité_effective_et_publique égal à vrai
+  assertion trop_recente.ancienneté_de_six_mois_à_la_demande = faux
+  assertion trop_recente.agrément_peut_être_accordé = NePeutPasÊtreAccordé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 190 membres de janvier à mars, lecture continue.
+  définition continu_insuffisant.date_d_application égal à |2005-09-28|
+  définition continu_insuffisant.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition continu_insuffisant.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition continu_insuffisant.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 190 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition continu_insuffisant.lecture_des_membres égal à DeFaçonContinuePendantLesSixMois
+  définition continu_insuffisant.appréciation_objet_statutaire_explicite égal à vrai
+  définition continu_insuffisant.appréciation_activité_effective_et_publique égal à vrai
+  assertion continu_insuffisant.condition_des_200_membres = Présent contenu faux
+  assertion continu_insuffisant.agrément_peut_être_accordé = NePeutPasÊtreAccordé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 190 puis 250 membres, lecture « au moins une fois ».
+  définition une_fois_suffit.date_d_application égal à |2005-09-28|
+  définition une_fois_suffit.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition une_fois_suffit.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition une_fois_suffit.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 190 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition une_fois_suffit.lecture_des_membres égal à AuMoinsUneFoisDansLesSixMois
+  définition une_fois_suffit.appréciation_objet_statutaire_explicite égal à vrai
+  définition une_fois_suffit.appréciation_activité_effective_et_publique égal à vrai
+  assertion une_fois_suffit.condition_des_200_membres = Présent contenu vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 190 puis 150 membres sur toute la fenêtre, lecture « au moins une fois ».
+  définition une_fois_jamais.date_d_application égal à |2005-09-28|
+  définition une_fois_jamais.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition une_fois_jamais.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition une_fois_jamais.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 190 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 150 }]
+  définition une_fois_jamais.lecture_des_membres égal à AuMoinsUneFoisDansLesSixMois
+  définition une_fois_jamais.appréciation_objet_statutaire_explicite égal à vrai
+  définition une_fois_jamais.appréciation_activité_effective_et_publique égal à vrai
+  assertion une_fois_jamais.condition_des_200_membres = Présent contenu faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 190 puis 250 membres, lecture « au jour de la demande ».
+  définition jour_de_la_demande.date_d_application égal à |2005-09-28|
+  définition jour_de_la_demande.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition jour_de_la_demande.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition jour_de_la_demande.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 190 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition jour_de_la_demande.lecture_des_membres égal à AuJourDeLaDemande
+  définition jour_de_la_demande.appréciation_objet_statutaire_explicite égal à vrai
+  définition jour_de_la_demande.appréciation_activité_effective_et_publique égal à vrai
+  assertion jour_de_la_demande.condition_des_200_membres = Présent contenu vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun effectif connu pour avril, lecture continue.
+  définition fenetre_trouee.date_d_application égal à |2005-09-28|
+  définition fenetre_trouee.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition fenetre_trouee.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition fenetre_trouee.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 210 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-05-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition fenetre_trouee.lecture_des_membres égal à DeFaçonContinuePendantLesSixMois
+  définition fenetre_trouee.appréciation_objet_statutaire_explicite égal à vrai
+  définition fenetre_trouee.appréciation_activité_effective_et_publique égal à vrai
+  assertion fenetre_trouee.condition_des_200_membres = Absent
+  assertion fenetre_trouee.agrément_peut_être_accordé = ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun effectif couvrant le 1er juillet, lecture « au jour de la demande ».
+  définition sans_effectif_au_jour.date_d_application égal à |2005-09-28|
+  définition sans_effectif_au_jour.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition sans_effectif_au_jour.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition sans_effectif_au_jour.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 210 }]
+  définition sans_effectif_au_jour.lecture_des_membres égal à AuJourDeLaDemande
+  définition sans_effectif_au_jour.appréciation_objet_statutaire_explicite égal à vrai
+  définition sans_effectif_au_jour.appréciation_activité_effective_et_publique égal à vrai
+  assertion sans_effectif_au_jour.condition_des_200_membres = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; objet statutaire jugé non explicite.
+  définition objet_non_explicite.date_d_application égal à |2005-09-28|
+  définition objet_non_explicite.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition objet_non_explicite.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition objet_non_explicite.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 210 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition objet_non_explicite.lecture_des_membres égal à DeFaçonContinuePendantLesSixMois
+  définition objet_non_explicite.appréciation_objet_statutaire_explicite égal à faux
+  définition objet_non_explicite.appréciation_activité_effective_et_publique égal à vrai
+  assertion objet_non_explicite.agrément_peut_être_accordé = NePeutPasÊtreAccordé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité jugée non effective ou non publique.
+  définition activite_non_publique.date_d_application égal à |2005-09-28|
+  définition activite_non_publique.date_de_la_demande_d_agrément égal à |2026-07-01|
+  définition activite_non_publique.date_de_la_déclaration_de_l_association égal à |2026-01-01|
+  définition activite_non_publique.effectifs égal à [AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-01-01| -- fin: |2026-03-31| } -- membres_cotisant_individuellement: 210 }; AgrémentAssociationInvestisseursEffectif { -- période: Période.Période { -- début: |2026-04-01| -- fin: |2026-07-31| } -- membres_cotisant_individuellement: 250 }]
+  définition activite_non_publique.lecture_des_membres égal à DeFaçonContinuePendantLesSixMois
+  définition activite_non_publique.appréciation_objet_statutaire_explicite égal à vrai
+  définition activite_non_publique.appréciation_activité_effective_et_publique égal à faux
+  assertion activite_non_publique.agrément_peut_être_accordé = NePeutPasÊtreAccordé
+```

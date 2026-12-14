@@ -4,17 +4,22 @@ En cas de cessation de l'activité de démarchage pour quelque motif que ce soit
 
 Interface `RestitutionCarteDémarchageD341_7@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date de cessation de l'activité de démarchage, la date de restitution de la carte et, s'il le souhaite, le délai qu'il admet encore comme « sans délai ». Les sorties disent si la restitution est requise et si l'obligation est respectée à la date d'application.
+
 ```catala
+# Article D341-7
 déclaration énumération RestitutionCarteCessation:
   -- RestitutionCarteAucuneCessation
   -- RestitutionCarteCessationLe contenu date
   -- RestitutionCarteCessationInconnue
 
+# Article D341-7
 déclaration énumération RestitutionCarteRemise:
   -- RestitutionCarteNonRemise
   -- RestitutionCarteRemiseLe contenu date
   -- RestitutionCarteRemiseInconnue
 
+# Article D341-7
 déclaration énumération RestitutionCarteDémarchageÉtat:
   -- RestitutionCarteSansObjet
   -- RestitutionCarteRestituéeSansDélai
@@ -23,6 +28,7 @@ déclaration énumération RestitutionCarteDémarchageÉtat:
   -- RestitutionCarteÀQualifier
   -- RestitutionCarteDonnéeInconnue
 
+# Article D341-7
 déclaration champ d'application RestitutionCarteDémarchageD341_7:
   entrée date_d_application contenu date
   entrée cessation_de_l_activité contenu RestitutionCarteCessation
@@ -30,51 +36,134 @@ déclaration champ d'application RestitutionCarteDémarchageD341_7:
   entrée appréciation_délai_maximal_admis_pour_une_restitution_sans_délai contenu optionnel de durée
   résultat restitution_requise contenu optionnel de booléen
   résultat état_de_l_obligation contenu RestitutionCarteDémarchageÉtat
+```
 
+```catala
 champ d'application RestitutionCarteDémarchageD341_7:
-  # Article D341-7 (LEGIARTI000006640695) : version applicable à compter du 2005-08-25
+  # LEGIARTI000006640695, début de validité de la version.
   assertion date_d_application >= |2005-08-25|
 
+  # CMF, article D341-7 : « En cas de cessation de l'activité de démarchage […] le titulaire de la carte
+  # […] restitue cette carte ». Une cessation postérieure à la date d'application ne l'impose pas encore.
   définition restitution_requise égal à
     selon cessation_de_l_activité sous forme
-    -- RestitutionCarteAucuneCessation :
-      Présent contenu faux
-    -- RestitutionCarteCessationInconnue :
-      Absent
+    -- RestitutionCarteAucuneCessation : Présent contenu faux
+    -- RestitutionCarteCessationInconnue : Absent
     -- RestitutionCarteCessationLe contenu date_cessation :
       si date_cessation > date_d_application alors Présent contenu faux
       sinon Présent contenu vrai
 
+  # CMF, article D341-7 : restitution « sans délai ». Une remise le jour même ou avant la cessation est
+  # sans délai ; au-delà, le délai encore admis comme « sans délai » vient de l'appelant.
   définition état_de_l_obligation égal à
     selon cessation_de_l_activité sous forme
-    -- RestitutionCarteAucuneCessation :
-      RestitutionCarteSansObjet
-    -- RestitutionCarteCessationInconnue :
-      RestitutionCarteDonnéeInconnue
+    -- RestitutionCarteAucuneCessation : RestitutionCarteSansObjet
+    -- RestitutionCarteCessationInconnue : RestitutionCarteDonnéeInconnue
     -- RestitutionCarteCessationLe contenu date_cessation :
       si date_cessation > date_d_application alors RestitutionCarteSansObjet
-      sinon selon restitution_de_la_carte sous forme
-        -- RestitutionCarteNonRemise :
-          RestitutionCarteNonRestituée
-        -- RestitutionCarteRemiseInconnue :
-          RestitutionCarteDonnéeInconnue
-        -- RestitutionCarteRemiseLe contenu date_restitution :
-          si date_restitution > date_d_application alors RestitutionCarteNonRestituée
-          sinon si date_restitution <= date_cessation alors RestitutionCarteRestituéeSansDélai
-          sinon selon appréciation_délai_maximal_admis_pour_une_restitution_sans_délai sous forme
-            -- Absent :
-              RestitutionCarteÀQualifier
-            -- Présent contenu délai_admis :
-              si (date_restitution - date_cessation) <= délai_admis
-              alors RestitutionCarteRestituéeSansDélai
-              sinon RestitutionCarteRestituéeTardivement
+      sinon
+        (selon restitution_de_la_carte sous forme
+         -- RestitutionCarteNonRemise : RestitutionCarteNonRestituée
+         -- RestitutionCarteRemiseInconnue : RestitutionCarteDonnéeInconnue
+         -- RestitutionCarteRemiseLe contenu date_restitution :
+           si date_restitution > date_d_application alors RestitutionCarteNonRestituée
+           sinon si date_restitution <= date_cessation alors RestitutionCarteRestituéeSansDélai
+           sinon
+             (selon appréciation_délai_maximal_admis_pour_une_restitution_sans_délai sous forme
+              -- Absent : RestitutionCarteÀQualifier
+              -- Présent contenu délai_admis :
+                si (date_restitution - date_cessation) <= délai_admis
+                alors RestitutionCarteRestituéeSansDélai
+                sinon RestitutionCarteRestituéeTardivement))
+```
 
+```catala
 #[test]
-champ d'application TestRestitutionTardive:
-  définition RestitutionCarteDémarchageD341_7.date_d_application égal à |2010-01-01|
-  définition RestitutionCarteDémarchageD341_7.cessation_de_l_activité égal à RestitutionCarteCessationLe |2009-01-01|
-  définition RestitutionCarteDémarchageD341_7.restitution_de_la_carte égal à RestitutionCarteRemiseLe |2009-03-01|
-  définition RestitutionCarteDémarchageD341_7.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Présent contenu 10 jours
-  assertion RestitutionCarteDémarchageD341_7.état_de_l_obligation = RestitutionCarteRestituéeTardivement
-  assertion RestitutionCarteDémarchageD341_7.restitution_requise = Présent contenu vrai
+déclaration champ d'application TestRestitutionCarteDémarchageD341_7:
+  debut champ d'application RestitutionCarteDémarchageD341_7
+  meme_jour champ d'application RestitutionCarteDémarchageD341_7
+  tardive champ d'application RestitutionCarteDémarchageD341_7
+  dans_le_delai_admis champ d'application RestitutionCarteDémarchageD341_7
+  sans_delai_admis champ d'application RestitutionCarteDémarchageD341_7
+  non_remise champ d'application RestitutionCarteDémarchageD341_7
+  remise_future champ d'application RestitutionCarteDémarchageD341_7
+  remise_inconnue champ d'application RestitutionCarteDémarchageD341_7
+  cessation_future champ d'application RestitutionCarteDémarchageD341_7
+  cessation_inconnue champ d'application RestitutionCarteDémarchageD341_7
+
+champ d'application TestRestitutionCarteDémarchageD341_7:
+  # LEGIARTI000006640695, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune cessation.
+  définition debut.date_d_application égal à |2005-08-25|
+  définition debut.cessation_de_l_activité égal à RestitutionCarteAucuneCessation
+  définition debut.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-01-01|
+  définition debut.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion debut.restitution_requise = Présent contenu faux
+  assertion debut.état_de_l_obligation = RestitutionCarteSansObjet
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation et restitution le 1er janvier 2009.
+  définition meme_jour.date_d_application égal à |2010-01-01|
+  définition meme_jour.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition meme_jour.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-01-01|
+  définition meme_jour.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion meme_jour.restitution_requise = Présent contenu vrai
+  assertion meme_jour.état_de_l_obligation = RestitutionCarteRestituéeSansDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; restitution 59 jours après la cessation, délai admis de 10 jours.
+  définition tardive.date_d_application égal à |2010-01-01|
+  définition tardive.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition tardive.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-03-01|
+  définition tardive.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Présent contenu 10 jour
+  assertion tardive.état_de_l_obligation = RestitutionCarteRestituéeTardivement
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; restitution 5 jours après la cessation, délai admis de 10 jours.
+  définition dans_le_delai_admis.date_d_application égal à |2010-01-01|
+  définition dans_le_delai_admis.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition dans_le_delai_admis.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-01-06|
+  définition dans_le_delai_admis.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Présent contenu 10 jour
+  assertion dans_le_delai_admis.état_de_l_obligation = RestitutionCarteRestituéeSansDélai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; restitution 5 jours après la cessation, délai admis non fourni.
+  définition sans_delai_admis.date_d_application égal à |2010-01-01|
+  définition sans_delai_admis.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition sans_delai_admis.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-01-06|
+  définition sans_delai_admis.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion sans_delai_admis.état_de_l_obligation = RestitutionCarteÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte jamais remise.
+  définition non_remise.date_d_application égal à |2010-01-01|
+  définition non_remise.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition non_remise.restitution_de_la_carte égal à RestitutionCarteNonRemise
+  définition non_remise.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion non_remise.état_de_l_obligation = RestitutionCarteNonRestituée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise prévue après la date d'application.
+  définition remise_future.date_d_application égal à |2010-01-01|
+  définition remise_future.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition remise_future.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2010-02-01|
+  définition remise_future.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion remise_future.état_de_l_obligation = RestitutionCarteNonRestituée
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise inconnue.
+  définition remise_inconnue.date_d_application égal à |2010-01-01|
+  définition remise_inconnue.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2009-01-01|
+  définition remise_inconnue.restitution_de_la_carte égal à RestitutionCarteRemiseInconnue
+  définition remise_inconnue.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion remise_inconnue.état_de_l_obligation = RestitutionCarteDonnéeInconnue
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation prévue après la date d'application.
+  définition cessation_future.date_d_application égal à |2010-01-01|
+  définition cessation_future.cessation_de_l_activité égal à RestitutionCarteCessationLe contenu |2010-06-01|
+  définition cessation_future.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-01-01|
+  définition cessation_future.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion cessation_future.restitution_requise = Présent contenu faux
+  assertion cessation_future.état_de_l_obligation = RestitutionCarteSansObjet
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation inconnue.
+  définition cessation_inconnue.date_d_application égal à |2010-01-01|
+  définition cessation_inconnue.cessation_de_l_activité égal à RestitutionCarteCessationInconnue
+  définition cessation_inconnue.restitution_de_la_carte égal à RestitutionCarteRemiseLe contenu |2009-01-01|
+  définition cessation_inconnue.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Absent
+  assertion cessation_inconnue.restitution_requise = Absent
+  assertion cessation_inconnue.état_de_l_obligation = RestitutionCarteDonnéeInconnue
 ```

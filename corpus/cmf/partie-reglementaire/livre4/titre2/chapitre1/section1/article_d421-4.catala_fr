@@ -4,16 +4,21 @@ La décision de nomination d'un mandataire précise la durée prévisible de la 
 
 Interface `MissionMandataireEntrepriseDeMarché@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
 
+L'appelant fournit la date de nomination du mandataire, la durée prévisible déclarée, les renouvellements décidés avec leur durée, en mois ou en années, et une date d'observation. Les sorties donnent l'échéance et la durée totale de la mission, signalent une durée de plus d'un an et disent où en est la mission.
+
 ```catala
+# Article D421-4
 déclaration structure MissionMandataireEntrepriseDeMarchéRenouvellement:
   donnée date_de_décision contenu date
   donnée durée_accordée contenu durée
 
+# Article D421-4
 déclaration énumération MissionMandataireEntrepriseDeMarchéÉtat:
   -- PasEncoreNommé
   -- EnCours
   -- Échue
 
+# Article D421-4
 déclaration champ d'application MissionMandataireEntrepriseDeMarché:
   entrée date_d_application contenu date
   entrée date_de_nomination contenu date
@@ -24,50 +29,112 @@ déclaration champ d'application MissionMandataireEntrepriseDeMarché:
   résultat durée_totale_de_la_mission contenu durée
   résultat une_durée_excède_un_an contenu booléen
   résultat état_à_la_date_d_observation contenu MissionMandataireEntrepriseDeMarchéÉtat
+```
 
+```catala
 champ d'application MissionMandataireEntrepriseDeMarché:
-  # LEGIARTI000006640918, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006640918, début de validité de la version.
   assertion date_d_application >= |2007-11-01|
 
-  # Article D421-4 (CMF, LEGIARTI000006640918) : durée maximum d'un an
-  définition durée_maximum égal à 1 an
-
-  # Article D421-4 (CMF, LEGIARTI000006640918) : seuls les renouvellements décidés au plus tard à l'observation comptent
-  définition renouvellements_retenus égal à
-    filtrer renouvellements avec fun r -> date_de_décision de r <= date_d_observation
-
+  # CMF, article D421-4 : mission « renouvelable […] par décision du collège » ; seuls les renouvellements
+  # décidés au plus tard à la date d'observation s'ajoutent à la durée prévisible.
   définition durée_totale_de_la_mission égal à
-    durée_prévisible_déclarée + somme_des_durées (
-      map (fun r -> durée_accordée de r) renouvellements_retenus )
+    combine tout renouvellement parmi
+      (liste de r parmi renouvellements tel que r.date_de_décision <= date_d_observation)
+    dans total initialement durée_prévisible_déclarée
+    avec total + renouvellement.durée_accordée
 
+  # CMF, article D421-4 : échéance de la mission, à partir de la nomination.
   définition échéance_de_la_mission égal à
-    date_de_nomination + durée_totale_de_la_mission
+    Date.ajout_arrondi_inférieur de date_de_nomination, durée_totale_de_la_mission
 
+  # CMF, article D421-4 : « une mission d'une durée maximum d'un an ». Le dépassement est signalé, sans
+  # changer l'échéance.
   définition une_durée_excède_un_an égal à
-    durée_prévisible_déclarée > durée_maximum
-    ou existe r dans renouvellements_retenus tel que durée_accordée de r > durée_maximum
+    durée_prévisible_déclarée > 1 an
+    ou (existe r parmi renouvellements tel que
+          # CMF, article D421-4 : un an au plus pour chaque renouvellement.
+          r.date_de_décision <= date_d_observation et r.durée_accordée > 1 an)
 
+  # CMF, article D421-4 : état de la mission à la date d'observation.
   définition état_à_la_date_d_observation égal à
-    si date_d_observation < date_de_nomination alors MissionMandataireEntrepriseDeMarchéÉtat.PasEncoreNommé
-    sinon si date_d_observation < échéance_de_la_mission alors MissionMandataireEntrepriseDeMarchéÉtat.EnCours
-    sinon MissionMandataireEntrepriseDeMarchéÉtat.Échue
+    si date_d_observation < date_de_nomination alors PasEncoreNommé
+    sinon si date_d_observation < échéance_de_la_mission alors EnCours
+    sinon Échue
 ```
 
 ```catala
 #[test]
-champ d'application MissionMandataireEntrepriseDeMarchéTestEnCours:
-  définition MissionMandataireEntrepriseDeMarché.date_d_application égal à |2007-11-01|
-  définition MissionMandataireEntrepriseDeMarché.date_de_nomination égal à |2026-03-01|
-  définition MissionMandataireEntrepriseDeMarché.durée_prévisible_déclarée égal à 1 an
-  définition MissionMandataireEntrepriseDeMarché.renouvellements égal à []
-  définition MissionMandataireEntrepriseDeMarché.date_d_observation égal à |2026-06-01|
-  assertion MissionMandataireEntrepriseDeMarché.échéance_de_la_mission = |2027-03-01|
-  assertion MissionMandataireEntrepriseDeMarché.état_à_la_date_d_observation = MissionMandataireEntrepriseDeMarchéÉtat.EnCours
-  assertion MissionMandataireEntrepriseDeMarché.une_durée_excède_un_an = faux
-```
+déclaration champ d'application TestMissionMandataireEntrepriseDeMarché:
+  en_cours champ d'application MissionMandataireEntrepriseDeMarché
+  pas_encore champ d'application MissionMandataireEntrepriseDeMarché
+  echue champ d'application MissionMandataireEntrepriseDeMarché
+  renouvelee champ d'application MissionMandataireEntrepriseDeMarché
+  renouvellement_futur champ d'application MissionMandataireEntrepriseDeMarché
+  duree_excessive champ d'application MissionMandataireEntrepriseDeMarché
+  renouvellement_excessif champ d'application MissionMandataireEntrepriseDeMarché
 
-Points à vérifier avant intégration, car je n'ai ni lancé le compilateur ni consulté la doc Catala 1.3.2 :
-- Les opérateurs de liste (`filtrer`, `map`, `somme_des_durées`, `existe ... tel que`) et la syntaxe des fonctions anonymes sont écrits de mémoire ; leurs noms exacts en dialecte français sont à confirmer avec `catala --version` 1.3.2 et son dialecte.
-- La comparaison `durée > 1 an` dépend de la normalisation des durées en mois ; le texte demande que les durées soient fournies en mois ou en années, ce qui reste à valider.
-- Le dépassement d'un an n'a pas d'effet sur l'échéance, conformément à la fiche : il est seulement signalé par `une_durée_excède_un_an`.
-- La rémunération et l'appréciation des circonstances ou de la majorité du collège ne sont pas modélisées.
+champ d'application TestMissionMandataireEntrepriseDeMarché:
+  # LEGIARTI000006640918, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nomination le 1er mars 2026 pour 12 mois : échéance le 1er mars 2027.
+  définition en_cours.date_d_application égal à |2007-11-01|
+  définition en_cours.date_de_nomination égal à |2026-03-01|
+  définition en_cours.durée_prévisible_déclarée égal à 12 mois
+  définition en_cours.renouvellements égal à []
+  définition en_cours.date_d_observation égal à |2026-06-01|
+  assertion en_cours.échéance_de_la_mission = |2027-03-01|
+  assertion en_cours.durée_totale_de_la_mission = 12 mois
+  assertion en_cours.une_durée_excède_un_an = faux
+  assertion en_cours.état_à_la_date_d_observation = EnCours
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le 1er février 2026, avant la nomination.
+  définition pas_encore.date_d_application égal à |2007-11-01|
+  définition pas_encore.date_de_nomination égal à |2026-03-01|
+  définition pas_encore.durée_prévisible_déclarée égal à 12 mois
+  définition pas_encore.renouvellements égal à []
+  définition pas_encore.date_d_observation égal à |2026-02-01|
+  assertion pas_encore.état_à_la_date_d_observation = PasEncoreNommé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le 1er mars 2027, jour de l'échéance.
+  définition echue.date_d_application égal à |2007-11-01|
+  définition echue.date_de_nomination égal à |2026-03-01|
+  définition echue.durée_prévisible_déclarée égal à 12 mois
+  définition echue.renouvellements égal à []
+  définition echue.date_d_observation égal à |2027-03-01|
+  assertion echue.état_à_la_date_d_observation = Échue
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement de 6 mois décidé le 1er février 2027 : échéance le 1er septembre 2027.
+  définition renouvelee.date_d_application égal à |2007-11-01|
+  définition renouvelee.date_de_nomination égal à |2026-03-01|
+  définition renouvelee.durée_prévisible_déclarée égal à 12 mois
+  définition renouvelee.renouvellements égal à [MissionMandataireEntrepriseDeMarchéRenouvellement { -- date_de_décision: |2027-02-01| -- durée_accordée: 6 mois }]
+  définition renouvelee.date_d_observation égal à |2027-04-01|
+  assertion renouvelee.durée_totale_de_la_mission = 18 mois
+  assertion renouvelee.échéance_de_la_mission = |2027-09-01|
+  assertion renouvelee.état_à_la_date_d_observation = EnCours
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement décidé après la date d'observation : non retenu.
+  définition renouvellement_futur.date_d_application égal à |2007-11-01|
+  définition renouvellement_futur.date_de_nomination égal à |2026-03-01|
+  définition renouvellement_futur.durée_prévisible_déclarée égal à 12 mois
+  définition renouvellement_futur.renouvellements égal à [MissionMandataireEntrepriseDeMarchéRenouvellement { -- date_de_décision: |2027-02-01| -- durée_accordée: 6 mois }]
+  définition renouvellement_futur.date_d_observation égal à |2026-06-01|
+  assertion renouvellement_futur.durée_totale_de_la_mission = 12 mois
+  assertion renouvellement_futur.échéance_de_la_mission = |2027-03-01|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée prévisible déclarée de 18 mois.
+  définition duree_excessive.date_d_application égal à |2007-11-01|
+  définition duree_excessive.date_de_nomination égal à |2026-03-01|
+  définition duree_excessive.durée_prévisible_déclarée égal à 18 mois
+  définition duree_excessive.renouvellements égal à []
+  définition duree_excessive.date_d_observation égal à |2026-06-01|
+  assertion duree_excessive.une_durée_excède_un_an = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement de 14 mois décidé le 1er février 2027.
+  définition renouvellement_excessif.date_d_application égal à |2007-11-01|
+  définition renouvellement_excessif.date_de_nomination égal à |2026-03-01|
+  définition renouvellement_excessif.durée_prévisible_déclarée égal à 12 mois
+  définition renouvellement_excessif.renouvellements égal à [MissionMandataireEntrepriseDeMarchéRenouvellement { -- date_de_décision: |2027-02-01| -- durée_accordée: 14 mois }]
+  définition renouvellement_excessif.date_d_observation égal à |2027-04-01|
+  assertion renouvellement_excessif.une_durée_excède_un_an = vrai
+```
