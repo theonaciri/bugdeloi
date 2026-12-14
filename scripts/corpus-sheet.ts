@@ -141,11 +141,11 @@ export function sheetConsistencyErrors(sheet: string, versionNum: number): strin
   // 3. Renvoi à « note LEGI » dans le classement sans texte reproduit dans la fiche.
   if (
     classification &&
-    /\bnote\s+legi\b/i.test(classification) &&
+    /(?<!\b(?:aucune|sans|pas\s+de|ni)\s+)\bnote\s+legi\b/i.test(classification) &&
     !/^(?:#{2,3}\s+)?note\s+legi\b/im.test(sheet)
   ) {
     errors.push(
-      'le classement renvoie à la note LEGI sans en reproduire le texte dans une section « Note LEGI ».',
+      'le classement contient les mots « note LEGI », mais la fiche n’a pas de section « Note LEGI » qui la reproduit. Sans note, retire ces mots.',
     )
   }
 
@@ -164,6 +164,91 @@ export function sheetConsistencyErrors(sheet: string, versionNum: number): strin
   return errors
 }
 
+/** Tournures qui posent souvent une condition, un délai, un seuil ou une mention à respecter. */
+const RULE_WORDING =
+  /(?<![\p{L}\p{N}_])(?:(?:lorsqu|en cas d)[’']|(?:lorsque|en cas de|sous réserve|à défaut|à condition|sauf|sans délai|préalablement|au plus tard|dans (?:un|le) délai|au moins|supérieure?s?|inférieure?s?|excède(?:nt)?|excéder|atteint|atteignent|doit|doivent|ne peu(?:t|vent)|mentionne(?:nt)?|indique(?:nt)?|précise(?:nt)?|comporte(?:nt)? les mentions)(?![\p{L}\p{N}_]))/iu
+
+/** Phrases du texte cité, sans couper les numéros d'articles (« L. 341-8 », « art. 2 »). */
+function sentences(text: string): string[] {
+  return text
+    .replace(/\s+/g, ' ')
+    .split(/(?<=[.;:])\s+(?=[A-ZÉÈÀÊÎÔ0-9«IVX])/)
+    .reduce<string[]>((all, part) => {
+      const last = all.at(-1)
+      if (last !== undefined && /\b(?:[LRDA]\*?|art|al)\.$/i.test(last))
+        all[all.length - 1] = `${last} ${part}`
+      else all.push(part)
+      return all
+    }, [])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+}
+
+/**
+ * Points à relire dans une fiche, tirés des défauts que la revue relève le plus souvent
+ * (docs/notes/retours-agents.md). Ce sont des indices, jamais des refus : un mot ne décide pas du sens d'un texte.
+ */
+export function sheetHints(sheet: string): string[] {
+  const hints: string[] = []
+  const block = interfaceBlock(sheet)
+  const text = sheet
+    .split('\n')
+    .filter((line) => line.startsWith('>'))
+    .map((line) => line.replace(/^>\s?/, ''))
+    .join('\n')
+  if (!block) {
+    const rules = sentences(text).filter((sentence) => RULE_WORDING.test(sentence))
+    for (const sentence of rules.slice(0, 4)) {
+      const shown = sentence.length > 160 ? `${sentence.slice(0, 157)}…` : sentence
+      hints.push(
+        `sans interface, dis pourquoi cette phrase ne calcule rien, ou donne-lui une entrée : « ${shown} »`,
+      )
+    }
+    if (rules.length > 4) hints.push(`même question pour ${rules.length - 4} autre(s) phrase(s).`)
+    return hints
+  }
+
+  // Variantes partagées : Catala refuse le nom seul dès que deux énumérations du même fichier le portent.
+  const owners = new Map<string, Set<string>>()
+  let current: string | null = null
+  for (const line of block.split('\n')) {
+    const head = /^déclaration\s+énumération\s+([^\s:]+)/.exec(line)
+    if (head?.[1]) current = head[1]
+    else if (/^\S/.test(line)) current = null
+    const variant = /^\s*--\s+([^\s#]+)/.exec(line)?.[1]
+    if (current && variant) owners.set(variant, (owners.get(variant) ?? new Set()).add(current))
+  }
+  for (const [variant, enums] of owners)
+    if (enums.size > 1)
+      hints.push(
+        `la variante « ${variant} » est dans ${[...enums].join(' et ')} : donne un nom propre à chacune.`,
+      )
+
+  const optionalDates = [
+    ...block.matchAll(/^\s+(?:entrée|donnée)\s+(\S+)\s+contenu\s+optionnel\s+de\s+date/gm),
+  ]
+    .map((match) => match[1])
+    .filter((name) => name !== undefined)
+  if (optionalDates.length)
+    hints.push(
+      `que vaut \`Absent\` pour ${optionalDates.join(', ')} : le fait n'a pas eu lieu, ou sa date est inconnue ? Si les deux sont possibles, il faut trois variantes.`,
+    )
+
+  if (/^###\s+Candidat\s+AMBIGUITE/im.test(sheet)) {
+    if (!/qualif/i.test(block))
+      hints.push(
+        'une ambiguïté est exposée, mais aucune sortie ne dit « à qualifier » quand les lectures divergent.',
+      )
+    if (!/^\s+entrée\s+\S*(?:appréciation|lecture)/im.test(block))
+      hints.push('une ambiguïté est exposée, mais aucune entrée ne permet de choisir la lecture.')
+  }
+  if (/\bplus\s+d(?:e|u|es|['’])/i.test(text) && /\battei(?:gn|nt)/i.test(text))
+    hints.push(
+      'le texte dit « plus de » et « atteindre » : le premier exclut l’égalité au seuil, le second l’inclut.',
+    )
+  return hints
+}
+
 /**
  * Vrai si le code porte, hors commentaires, « assertion date_d_application >= |date| ». Les assertions
  * des tests (« cas.date_d_application ») ne comptent pas.
@@ -177,6 +262,7 @@ export function boundsVersion(code: string, date: string): boolean {
 
 /** Bloc ```catala de la section « Interface proposée ». */
 export function interfaceBlock(sheet: string): string | null {
-  const section = sheet.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  return /```catala\n([\s\S]*?)```/.exec(section)?.[1] ?? null
+  const text = sheet.replace(/\r\n/g, '\n')
+  const section = text.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
+  return /```catala[ \t]*\n([\s\S]*?)```/.exec(section)?.[1] ?? null
 }

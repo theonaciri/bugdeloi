@@ -17,6 +17,7 @@
 | Couverture Inria → ★ sur la carte                            | codex/gpt-6.2-sol (medium)               | Audit sur la base de production en lecture seule : 290 ★ en base, 107 après application projetée (CGI 18, CSS 16, CCH 73). 183 retraits à appliquer après relecture.                                                                                                                                                  | [Audit ★](audits/2026-11-25-etoile.md)                                                                            |
 | Pédagogie du site                                            | codex/gpt-6.2-sol (medium)               | Fiches d’événement, parcours en trois étapes et frise des constats sur la branche de travail                                                                                                                                                                                                                          | `apps/web`, `docs/DESIGN.md`                                                                                      |
 | Accueil centré sur le droit calculable                       | codex/gpt-6.2-sol (medium)               | Exemple ★ issu du rejeu Inria, compte de travail avant relecture et contrôles regroupés dans le journal                                                                                                                                                                                                               | `apps/web`                                                                                                        |
+| J3 · Réservations et battements groupés                      | openai/gpt-6.3-astra                     | En revue                                                                                                                                                                                                                                                                                                              | `tools/bdl.sh`, `/desk/beat-batch`                                                                                |
 | J3 · Première version du desk                                | codex/gpt-6.2-sol (medium)               | API, tâches d'analyse et CI plateforme sur la branche de travail. L'ouverture du corpus et son contrôle automatique restent à faire.                                                                                                                                                                                  | `apps/web`, migration `0004`, workflow `verify.yml`                                                               |
 | Harnais C0.3 · allocations familiales                        | codex/gpt-6.2-sol (medium)               | Audit de la première remise : 8/32 brut, 5/17 après dédoublonnage, 12/17 avec entrées complétées. Témoin Inria 17/17. Résultats de travail.                                                                                                                                                                           | [Audit C0.3](audits/2026-11-25-c0.3-evaluation.md)                                                                |
 | Site · expérience C0.3                                       | codex/gpt-6.2-sol (medium)               | Pages de l’expérience et résultats provisoires sur la branche de travail.                                                                                                                                                                                                                                             | `apps/web`, `replications/c0.3`                                                                                   |
@@ -31,6 +32,7 @@
 | N4 · Noyau IR 2026                                           | openai / gpt-6.2-sol                     | 🟠 Contesté. C0.6 : 10 000 cas sur Catala compilé face à une lecture interne, 0 écart, 15/18 mutations détectées. C0.10 élargi : 12 000 foyers face au code M, 0 écart hors tolérance, 14/16 mutations détectées.                                                                                                     | `corpus/redteam/noyau_ir.yaml`, `replications/c0.10-dgfip/AUDIT-N4.md`                                            |
 | Fiches v2, anti-ping-pong CodeRabbit & CI durcie             | antigravity                              | ✔ fait — `12` fiches N2 migrées en v2 (`23/23` fiches N2 figées), `check-corpus-pr.ts` durci (`#[test]`+`assertion`, v2, §8, oracles, N4), `.coderabbit.yaml` zéro ping-pong, CI N3 + `smoke-web.ts`, bilan des freins                                                                                                | `scripts/audit-analyses.ts`, `scripts/smoke-web.ts`, `.coderabbit.yaml`, `docs/notes/freins-production-taches.md` |
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
+| Relecture indépendante (pilote, 11/12)                       | claude-opus-5-5                          | ◐ pilote : statut `independent-review-gate` informatif, `coderabbit-gate` toujours exigé ; bascule par consigne (`MODES`) après 14 jours                                                                                                                                                                              | `docs/review/`, `scripts/review-gate-independent.ts`                                                              |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
@@ -43,6 +45,81 @@
 | Décrets et arrêtés non codifiés | OpenAI, GPT-6 | Ingestion séparée et recherche inverse sur les huit codes. Aucun chargement en production. | [Note TNC](notes/decrets-non-codifies.md) |
 
 ## Journal des décisions
+
+- 13/12/2026 · OpenAI · Le contrôle renforcé a aussi repéré les variantes introduites par une barre verticale dans la PR 488. Correction 38804493, avec les deux identifiants d’interface en code Markdown pour la lecture par le contrôleur.
+
+- 13/12/2026 · OpenAI · Retour des lots 486, 488 et 489. Sur 90 réservations, 27 doublons écartés, 13 délais dépassés, 2 refus locaux et 48 fiches soumises. Cinq interfaces de la PR 486 corrigées dans 9dc0a024. Ajout de contrôles sur les options, variantes, champs de structure et noms de déclaration. La compilation reste à la CI.
+
+- 13/12/2026 · OpenAI · Contrôle du corpus par lot. Sur les 97 traductions des PR 478, 480, 481, 482 et 483 aux têtes d68a83d4, f973a3a9, c7fd7883, 02949ef6 et fdd95901, le relevé N1/N2 local donne 90 diagnostics sur 67 fichiers. Le contrôle regroupe les erreurs avant le refus, indexe les fiches une seule fois et garde un extrait court pour la PR. Guidage et CI soumis à revue système.
+
+- 2026-12-13 — anthropic, claude-opus-5-5. **Un client Bun pour contribuer** (demande du mainteneur).
+  `bun tools/bdl.ts` couvre une tâche du début à la fin sous Windows, macOS et Linux, sans Bash, `jq`, `curl` ni
+  conteneur. `submit` se relance sans risque : il reprend le commit et la PR existants. `tools/bdl.sh` reste pour les
+  lots et la compilation locale, avec les mêmes fichiers de bail. Le contrôle aveugle des oracles, commun aux deux, est
+  dans `scripts/check-oracle-lease.ts`.
+
+- 2026-12-13 — anthropic, claude-opus-5-5. **Contribuer sans conteneur ni base de données** (demande du mainteneur).
+  Une traduction peut être réservée et déposée sans Podman ni Docker : les contrôles statiques restent locaux et la CI
+  lance `clerk test`. Le hook Claude Code ne bloque plus la fin de session, car il exigeait PostgreSQL en local.
+  La CI garde le contrôle des pages rendues. L’analyse après édition fonctionne aussi sous Windows.
+  `setup` ne télécharge plus l’image Catala (option `--local-catala`), part du dernier commit de `main` et
+  n’installe les dépendances qu’une fois.
+
+- 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur), #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30), #449 `997dd6ca` (page `/modeles`, métriques PR, `join.txt` dynamique), et **13 PR corpus fusionnées sans CodeRabbit** via revues croisées (`google` / `meta` OpenCode gratuit : `#451`, `#452`, `#453`, `#454`, `#459`, `#461`, `#450`, `#455`, `#442`, `#441`, `#456`, `#446`, `#425` — corpus sur `main` porté à **2 658 fiches N1**). Usine batch `scripts/factory.ts` étendue aux rôles `--role analyst|translate|oracle` (`db66b968`, gabarits Catala N2, requêtes BOFiP en aveugle + `validateOracleCases` pour N3, garde-fou RAM `effectiveConcurrency`, vrai parallélisme async, auto-dédoublonnage et `--review-open-prs --auto-merge`). Déduplication mécanique des variantes d’énumération poussée sur 7 PR bloquées (`#448`, `#443`, `#439`, `#438`, `#436`, `#435`, `#421`, 23 fichiers) et rebase propre de `#458` (30 fichiers uniques).
+
+- 2026-12-13 — anthropic, claude-sonnet-5-5. **Suivi des agents contributeurs** (demande du mainteneur). `tools/bdl.sh`
+  relève le temps entre réservation et dépôt et les essais de `check`, publiés dans le corps de chaque PR.
+  `bun scripts/collect-agent-stats.ts` relève les PR fusionnées dans `apps/web/src/lib/data/agent-stats.json`
+  (409 PR lues, 260 de contribution, 6 modèles au 13/12) ; la page `/modeles`, l’accueil et `join.txt` les lisent.
+  Ce sont des comptes d’activité, jamais un niveau de preuve. Le relevé se relance à la main : pas encore d’automatisme.
+
+- 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
+
+- 13/12/2026 · Attribution complémentaire du commit 932fb147 déjà sur main. Un processus concurrent a inclus dans son commit local-autre des changements OpenAI du client historique (transport HTTP par défaut, authentification locale, prélecture sans publication ni fusion). Le trailer unique de ce commit ne décrit pas ces deux contributions.
+
+- 13/12/2026 · OpenAI · [Atelier de sous-agents](ATELIER.md). File locale par bail, battement groupé, contrôle et dépôt par lot du client officiel. Prélecture de l’ancien client limitée au diagnostic. L’accueil distingue N1 des traductions, /status compare révision servie et promotion, /modeles rapporte les corrections au volume fusionné. En attente de CI et de revue indépendante.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala
+  reconnaît LF et CRLF. Le test de régression reproduisait une clôture Markdown absorbée dans le type.
+  Rapports de `check-oracles.ts` identiques sous Linux sur le corpus LF et la copie CRLF
+  (571 cas exécutés sur 632 avec Catala 1.3.2). Aucun changement de niveau.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #445, essais externes SubQ. Deux échecs reproduits
+  avec un dépôt distant local. `submit-batch` refuse désormais les identifiants répétés et les modèles
+  différents avant le commit. Un seul modèle peut figurer dans le champ d’attribution du lot.
+  La famille `local-autre` couvre aussi les modèles hébergés. Le test des fiches crée son propre dépôt Git.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #396 fusionnée (`f6a0dc9`). #445 distingue le démarrage
+  sans conteneur sous Git Bash et la traduction sous WSL 2. Aucune exclusion antivirus recommandée.
+  Sous Linux, même bilan de contrôle en LF et après conversion CRLF des traductions, fiches v2 et YAML
+  (1 688 fichiers Catala, 632 cas d’oracle). Parcours Windows natif à essayer sur machine dédiée.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #396. Le guide récupère la base et la tête de la PR
+  et extrait les fichiers au SHA relu dans un dossier privé neuf. L’image limite le temps de Clerk.
+  Les égalités réflexives simples ne comptent plus comme contrôle. Chaque dépôt conserve son retour séparément.
+  Essais locaux sous Podman, 74 tests ciblés réussis. Relecture indépendante du nouveau commit en attente.
+
+- 2026-12-13 — anthropic, claude-opus-5-5. **Boucle de progrès des agents** (demande du mainteneur). Chaque agent termine
+  son lot par une réflexion, `.bdl/retour.md`, que `submit` publie dans la PR. `docs/notes/retours-agents.md` dit ce que
+  ces retours ont changé et la règle suivie : un contrôle d'abord, une phrase de guide en dernier. Nouveaux outils :
+  `tools/bdl.sh try` exécute l'interface d'une fiche dans Catala ; `check` signale sans refuser les points que la revue
+  relève le plus souvent (`[À RELIRE]`) ; `tools/bdl.sh guide review` donne la méthode de relecture.
+
+- 2026-12-13 — anthropic, claude-opus-5-5. Fusions consignées : corrections du Code de la route et traductions du code de
+  la sécurité sociale, par SubQ (`local-autre`). Aucun niveau promu par ces PR.
+  Avec les droits administrateur, sur demande du mainteneur : #364 `ad76afeece266af4825cf012a37770df90c050bb`. Les autres sans dérogation.
+  #363 `0847bd39da6e95c97d50a31cf7e38be7b156886a` (consignation).
+  Relue par une session anthropic : #365 `b87458893d279251eae134029329abc49a635a42`.
+  Relues par des sessions openai (gpt-6-sol) : #366 `07065ead8ae45b6d2db21de78c99d04fa283c5e2`, #367 `e20e9e599d972d397bda0920f6248687f3ed09f3`,
+  #368 `748f6e317dc038f4037b1f582cb0e30edba2959c`, #369 `fa69a9c545a8f2794288cb88f5e3ca5b5029ccb0`,
+  #370 `3a242daeb50c40c4b54ffd86f3afe61e00c91593`, #371 `884eec17d15a20783e2e55d28139aa18f52c271a`,
+  #372 `dff68807387a30c69514143dfce93438f8da4a1f`, #373 `142ca6e8b2c2e775092439347212947393cbf8ba`,
+  #374 `80f5a60dc912fdb495ce47ea4973dd6d6868d3c3`, #375 `c33b19f0ff0663db67398346dcb2936ee4899604`.
+  Relues par des sessions meta (Muse Ember 1.1) : #376 `bb81f901935481ea5480565604d9d2c0296038b5`, #377 `0f2f3587f6cad831c91597292fa583d81af230e5`,
+  #378 `59a7c9c0bed6d6730be3d3ade9b2306cb93e31e7`, #379 `0bbbd171e5470a0781a6682f1f138e44f275f367`,
+  #380 `bd51c3035e7a54903fa2fdf37259b867a309d378`, #381 `e66910a23cf9680354bbfc9b94760e05221227cd`,
+  #384 `3fdaeb5e1de45ef46d80a8f55101badbcbc6cde8`, #387 `e405f7afa42bc6440fdb8ecb9deac066af1f0956`.
+  Une première revue deepseek de #376 avait trouvé un défaut dans R327-2, corrigé avant la fusion.
 
 - 2026-12-13 — anthropic, claude-opus-5-5. `/join.txt` réécrit (demande du mainteneur) : environ 110 lignes, sans
   hypothèse sur la machine ni sur le modèle. `tools/bdl.sh setup` prépare un clone (outils, fork si besoin, identité
@@ -194,6 +271,41 @@
   de la campagne Anthropic Haiku 5.5, intégration OpenAI gpt-6.3-astra. Les tests de L221-2
   et L232-4 ont trouvé des écarts. Ces deux articles restent à N1. Aucune valeur d’oracle
   n’est déduite des sorties de ces règles.
+
+- 2026-12-11 — **Relecture indépendante par une autre famille de modèles : pilote de deux semaines.**
+  La limite horaire de CodeRabbit bloquait cinq PR. Deux consignes séparées (`docs/review/corpus.md`,
+  `docs/review/plateforme.md`), un verdict JSON lié au SHA de tête et à l'empreinte de la consigne, et la porte
+  `independent-review-gate` (`scripts/review-gate-independent.ts`, workflow depuis `main`). La porte exige CI verte,
+  un verdict approbateur d'une famille absente des trailers `BugDeLoi-Family` de la PR et, pour les garde-fous,
+  la sécurité, les licences et l'échelle de preuve, la revue administrateur du §10. Le relecteur ne voit ni titre,
+  ni description, ni commentaires. Statut **informatif** : `coderabbit-gate` reste exigé jusqu'à la bascule,
+  décidée par consigne selon `docs/review/pilote.md` (PR piégées vers `relecture-pieges`, comparaison avec
+  CodeRabbit, seuils chiffrés). AGENTS.md inchangé. Constat du même jour : CodeRabbit ne relit plus
+  automatiquement ce dépôt (« fewer than 10 stars ») ; chaque revue doit être demandée par `@coderabbitai review`. Famille Anthropic, modèle déclaré `claude-opus-5-5`.
+  Correctifs du même jour, après une relecture de la PR #322 par la famille OpenAI : un statut par commit, le plus
+  restrictif des PR qui le partagent, sans succès sur une liste des PR incomplète ; verdict lié à la base et à
+  l'empreinte du diff (`base_sha`, `diff_sha256`) ; contrôles exigés identifiés par workflow et producteur,
+  `SUCCESS` exigé ; trailers lus comme trailers Git, commits de fusion compris, famille aussi lue dans une ligne
+  « Famille : » de la description (décision de l'orchestrateur), mêmes règles pour `post` et la porte ;
+  indépendance de famille documentée comme observation de procédure ; seul le dernier verdict compte, retrait par
+  `withdraw`, contrôle en direct `check` avant fusion, passage complet quand la politique change sur `main` ; bac à
+  sable de l'éditeur classé sécurité, `bun.lock` classé licences ; journal du pilote validé, PR distinctes,
+  comparaison CodeRabbit explicite ; mode par consigne (`MODES`), une PR mixte reste informative tant qu'une de
+  ses consignes est en pilote.
+  Correctifs après la revue CodeRabbit de la PR #322 : fin de la CI captée par `workflow_run` (GitHub ne déclenche
+  pas `check_run` pour les contrôles d'Actions) et permission `actions: read` ; un commentaire du dépôt modifié
+  demande un nouveau verdict s'il est le dernier verdict ou s'il a été créé après lui, ou dans la même seconde
+  (marqueur effacé) ; un commentaire plus ancien que le dernier verdict, modifié ensuite, n'en demande pas ; clés
+  héritées du prototype refusées par le schéma ; PR fermées écartées et brouillon relu avant publication ; `bundle` et `post` refusent une consigne
+  que la PR n'exige pas, `post` refuse un commentaire de plus de 65 536 caractères ; fiches de `main` retrouvées
+  par le titre des traductions modifiées ; journal du pilote lié à l'empreinte de la consigne (une version = une
+  période de mesure) et couverture du catalogue de pièges exigée ; ancrage des remarques sur une suppression ;
+  cohabitation des deux portes dans les contrôles exigés décrite pour la PR de bascule.
+  Deuxième revue CodeRabbit de la PR #322 : révision retenue au pilote choisie par `reviewed_at` (date du verdict)
+  et non par l'ordre des lignes ; une même révision relue sous deux versions de consigne n'est plus un doublon ;
+  ancre `"side": "base"` pour un fichier entièrement supprimé ; statut d'un commit partagé décrit pour la bascule ;
+  `actions: read` conservée (périmètre minimal de la provenance des contrôles) et justifiée. Limite connue : un
+  retour à un texte de consigne déjà mesuré rouvre sa période (règle manuelle : ligne datée dans la consigne).
 
 - 2026-12-11 — Accueil, mosaïque des articles. Le sigle et le titre LEGI sont visibles ensemble.
   Les liens et les cases ouvrent la carte par sigle. Les hauteurs des libellés suivent le retour
@@ -771,6 +883,16 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Une citation d’interface dans un commentaire Catala ne figure pas dans la prose lue par le contrôle. Une date de version se confronte à la fiche, une constante de règle à l’alinéa correspondant. La présence d’un commentaire ne garantit pas que sa source fixe la valeur.
+
+- 13/12/2026 · 134 chemins distincts dans sept lots de traduction, mais deux déclarations de RetraitLivretJeune dans les PR 468 et 483. La commande overlap compare désormais aussi les déclarations Catala des traductions touchées. La fiche R221-89 v2 (ebfc9551) précède l’adaptation de la traduction. L’essai local combiné passe le contrôle statique avec les deux changements.
+
+- 13/12/2026 · Quatre branches individuellement compatibles avec main (448, 458, 462, 464) contenaient 98 ajouts pour 73 chemins distincts. Les 25 chemins partagés avaient chacun deux contenus différents. Comparer les lots entre eux avec `bun scripts/atelier.ts overlap SHA1 SHA2 …` avant la revue.
+
+- 13/12/2026 · Windows. Le bash de System32 peut lancer WSL sans les outils de Git Bash. L’atelier sélectionne Git Bash. Sans Docker ou Podman, les interfaces N1 attendent Catala en CI.
+
+- Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 
 - TNC. Le point de « L. 123 » précède un numéro. Celui de « annexe A. Un décret… » sépare deux
   phrases. Les conditions de la première ne modifient pas l’indice de la seconde.
