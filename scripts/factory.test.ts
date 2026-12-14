@@ -1,37 +1,56 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
+  assistantError,
+  assistantText,
   buildSkeletonHeader,
   buildTranslateHeader,
+  chooseTransport,
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
+  opencodeAuthHeaders,
   parseModelSpec,
+  parseServerInfo,
+  parseT3ThreadJson,
+  uncitedConstants,
   validateOracleYaml,
   validateTranslateContent,
 } from './factory.ts'
 
 describe('scripts/factory.ts', () => {
-  test('infère correctement la famille de chaque fournisseur/modèle', () => {
-    expect(inferFamily('opencode', 'opencode/deepseek-v4.1-flash-free')).toBe('deepseek')
-    expect(inferFamily('opencode', 'opencode/subq-savant-1.4-free')).toBe('local-autre')
-    expect(inferFamily('opencode', 'opencode/muse-ember-1.1-free')).toBe('meta')
-    expect(inferFamily('claude', 'claude-haiku-5-5')).toBe('anthropic')
-    expect(inferFamily('codex', 'gpt-6.3-astra')).toBe('openai')
-    expect(inferFamily('gemini', 'gemini-4-neon')).toBe('google')
+  test('infère correctement la famille de chaque modèle', () => {
+    expect(inferFamily('deepseek-v4.1-flash-free')).toBe('deepseek')
+    expect(inferFamily('subq-savant-1.4-free')).toBe('local-autre')
+    expect(inferFamily('muse-ember-1.1-free')).toBe('meta')
+    expect(inferFamily('claude-haiku-5-5')).toBe('anthropic')
+    expect(inferFamily('gpt-6.3-astra')).toBe('openai')
+    expect(inferFamily('gemini-4-neon')).toBe('google')
   })
 
-  test('parse les spécifications fournisseur:modèle et refuse les formats invalides', () => {
+  test('parse les références fournisseur/modèle et refuse les formats invalides', () => {
+    expect(parseModelSpec('opencode-go/muse-ember-1.1-free')).toEqual({
+      raw: 'opencode-go/muse-ember-1.1-free',
+      providerID: 'opencode-go',
+      model: 'muse-ember-1.1-free',
+      family: 'meta',
+    })
+    // Ancien format CLI accepté pour compatibilité : le préfixe est ignoré.
     expect(parseModelSpec('opencode:opencode/subq-savant-1.4-free')).toEqual({
       raw: 'opencode:opencode/subq-savant-1.4-free',
-      provider: 'opencode',
-      model: 'opencode/subq-savant-1.4-free',
+      providerID: 'opencode',
+      model: 'subq-savant-1.4-free',
       family: 'local-autre',
     })
     expect(() => parseModelSpec('invalide')).toThrow()
     expect(() => parseModelSpec('inconnu:modele')).toThrow()
+    expect(() => parseModelSpec('/modele')).toThrow()
+    expect(() => parseModelSpec('fournisseur/')).toThrow()
   })
 
   test('détecte les erreurs de plafond / quota pour la bascule automatique', () => {
@@ -40,8 +59,75 @@ describe('scripts/factory.ts', () => {
     expect(isQuotaError('Claude API rate limit reached.')).toBe(true)
     expect(isQuotaError('Error: Upstream request failed: Model is unavailable.')).toBe(true)
     expect(isQuotaError('Réservation refusée (HTTP 429).')).toBe(true)
+    expect(isQuotaError('Insufficient balance.')).toBe(true)
     expect(isQuotaError('Article L. 429-1 : montant de 429 €.')).toBe(false)
     expect(isQuotaError('syntax error in catala block')).toBe(false)
+  })
+
+  test('extrait l’URL du serveur de la réponse /api/info', () => {
+    expect(parseServerInfo('{"version":"2.5.1","urls":["http://127.0.0.1:28894"]}')).toBe(
+      'http://127.0.0.1:28894',
+    )
+    expect(parseServerInfo('{"urls":["http://127.0.0.1:28894/"]}')).toBe('http://127.0.0.1:28894')
+    expect(parseServerInfo('{"urls":[]}')).toBeNull()
+    expect(parseServerInfo('pas du json')).toBeNull()
+  })
+
+  test('choisit le transport natif et lit la sortie JSON de t3 thread', () => {
+    expect(chooseTransport('auto', 'C:/t3/t3.cmd')).toBe('http')
+    expect(chooseTransport('auto', null)).toBe('http')
+    expect(chooseTransport('http', 'C:/t3/t3.cmd')).toBe('http')
+    expect(chooseTransport('t3', null)).toBe('t3')
+    const raw = [
+      'some noise',
+      '{"threadId":"mcp:abc","runId":"run:abc","status":"completed","reply":"OK","error":null}',
+    ].join('\n')
+    expect(parseT3ThreadJson(raw)).toEqual({
+      threadId: 'mcp:abc',
+      runId: 'run:abc',
+      status: 'completed',
+      reply: 'OK',
+      error: null,
+    })
+    expect(parseT3ThreadJson('pas de json')).toBeNull()
+  })
+
+  test('lit l’authentification Basic du service OpenCode', () => {
+    expect(opencodeAuthHeaders('C:\\home-inexistant')).toEqual({})
+    const home = mkdtempSync(join(tmpdir(), 'bdl-auth-'))
+    mkdirSync(join(home, '.config', 'opencode'), { recursive: true })
+    writeFileSync(
+      join(home, '.config', 'opencode', 'service.json'),
+      JSON.stringify({ password: 'secret-de-test' }),
+      'utf8',
+    )
+    expect(opencodeAuthHeaders(home)).toEqual({
+      authorization: `Basic ${Buffer.from('opencode:secret-de-test').toString('base64')}`,
+    })
+  })
+
+  test('extrait le texte et l’erreur des messages assistant d’une session', () => {
+    const messages = [
+      { type: 'user', text: 'question' },
+      {
+        type: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'réflexion' },
+          { type: 'text', text: '## Interface proposée\n\nHors périmètre.' },
+        ],
+        finish: 'stop',
+      },
+      { type: 'assistant', content: [{ type: 'text', text: 'Suite.' }] },
+      { type: 'idle' },
+    ]
+    expect(assistantText(messages)).toBe('## Interface proposée\n\nHors périmètre.\nSuite.')
+    expect(assistantError(messages)).toBeNull()
+    expect(
+      assistantError([
+        { type: 'assistant', finish: 'error', error: { message: 'Free usage limit reached', status: 429 } },
+      ]),
+    ).toBe('Free usage limit reached')
+    expect(assistantError([{ type: 'assistant', finish: 'error' }])).toBe('erreur du modèle sans message')
   })
 
   test('nettoie les codes ANSI et le pied de page opencode dans extractSections', () => {
@@ -53,16 +139,16 @@ describe('scripts/factory.ts', () => {
   })
 
   test('regroupe les fiches par (famille, modèle) pour garantir 1 seul BugDeLoi-Family par commit', () => {
-    const m1 = parseModelSpec('opencode:opencode/muse-ember-1.1-free')
-    const m2 = parseModelSpec('opencode:opencode/subq-savant-1.4-free')
+    const m1 = parseModelSpec('opencode-go/muse-ember-1.1-free')
+    const m2 = parseModelSpec('opencode-go/subq-savant-1.4-free')
     const grouped = groupByFamilyModel([
       { id: 1, writer: m1 },
       { id: 2, writer: m2 },
       { id: 3, writer: m1 },
     ])
     expect(grouped.size).toBe(2)
-    expect(grouped.get('meta\0opencode/muse-ember-1.1-free')?.map((x) => x.id)).toEqual([1, 3])
-    expect(grouped.get('local-autre\0opencode/subq-savant-1.4-free')?.map((x) => x.id)).toEqual([2])
+    expect(grouped.get('meta\0muse-ember-1.1-free')?.map((x) => x.id)).toEqual([1, 3])
+    expect(grouped.get('local-autre\0subq-savant-1.4-free')?.map((x) => x.id)).toEqual([2])
   })
 
   test('plafonne la concurrence quand la RAM libre est faible', () => {
@@ -97,6 +183,39 @@ describe('scripts/factory.ts', () => {
       '```',
     ].join('\n')
     expect(validateTranslateContent(valid)).toEqual([])
+    const invalidSyntax = [
+      '```catala',
+      "champ d'application Test:",
+      '  variante Foo',
+      '  entrée a contenu optionnel date',
+      '  entrée b contenu liste entier',
+      '```',
+    ].join('\n')
+    const syntaxErrs = validateTranslateContent(invalidSyntax)
+    expect(syntaxErrs.some((e) => e.includes('variante'))).toBe(true)
+    expect(syntaxErrs.some((e) => e.includes('optionnel de date'))).toBe(true)
+    expect(syntaxErrs.some((e) => e.includes('liste de entier'))).toBe(true)
+    expect(validateTranslateContent('```catala\nchamp').some((e) => e.includes('non fermé'))).toBe(true)
+  })
+
+  test('refuse une constante non citée et un test sans assertion', () => {
+    const uncited = [
+      '```catala',
+      "champ d'application Calcul:",
+      '  définition montant égal à 750',
+      '```',
+    ].join('\n')
+    expect(uncitedConstants(uncited).length).toBe(1)
+    const cited = [
+      '```catala',
+      "champ d'application Calcul:",
+      '  # CGI, article 199 septies, alinéa 1 : plafond de 750 €.',
+      '  définition montant égal à 750',
+      '```',
+    ].join('\n')
+    expect(uncitedConstants(cited)).toEqual([])
+    const badTest = ['```catala', '#[test]', "déclaration champ d'application TestCas:", '```'].join('\n')
+    expect(validateTranslateContent(badTest).some((e) => e.includes('sans « assertion »'))).toBe(true)
   })
 
   test('extrait et valide un oracle YAML avec source non-LLM obligatoire', () => {
