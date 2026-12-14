@@ -596,11 +596,13 @@ metrics_check() {
   done
   updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || updated=
   tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null) || tmp=
-  if [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null; then
-    # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
-    mv -f "$tmp" "$file" 2>/dev/null || rm -f "$tmp" 2>/dev/null
-  elif [[ -n $tmp ]]; then
-    rm -f "$tmp" 2>/dev/null
+  # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
+  if ! { [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null &&
+    mv -f "$tmp" "$file" 2>/dev/null; }; then
+    [[ -z $tmp ]] || rm -f "$tmp" 2>/dev/null
+    # Essai perdu : invalider durablement le compteur avant de libérer le verrou. Si l'invalidation échoue
+    # aussi, le verrou reste en place et metrics_section publie « non mesuré ».
+    : > "$metrics_dir/$1.abandoned" 2>/dev/null || return 0
   fi
   rmdir "$lock" 2>/dev/null
   return 0

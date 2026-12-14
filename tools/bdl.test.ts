@@ -284,6 +284,14 @@ describe('tools/bdl.sh', () => {
       [`${task}.abandoned`, `${task}.json`].sort(),
     )
 
+    // Un essai qui ne peut pas être compté (relevé illisible) invalide le compteur avant de libérer le verrou.
+    await rm(join(repo, '.bdl', 'metrics', `${task}.abandoned`))
+    await writeFile(join(repo, '.bdl', 'metrics', `${task}.json`), '{illisible')
+    expect(run(['check', task]).code).toBe(0)
+    expect((await readdir(join(repo, '.bdl', 'metrics'))).sort()).toEqual(
+      [`${task}.abandoned`, `${task}.json`].sort(),
+    )
+
     // Sans relevé, check reste silencieux et n'en invente pas.
     await rm(join(repo, '.bdl', 'metrics'), { recursive: true })
     const checked = run(['check', task])
