@@ -4,6 +4,8 @@ Le fait, pour toute personne physique, de méconnaître l'une des incapacités p
 
 Interface `PeineL570_1@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
 
+L'appelant dit si l'auteur est une personne physique, si l'une des incapacités de l'article L. 500-1 (non traduit) lui est applicable et s'il l'a méconnue. La sortie dit si l'infraction est constituée et donne la peine encourue que fixe le texte, trois ans d'emprisonnement et 375 000 € d'amende ; hors du cas, les sorties de peine valent zéro par convention de calcul de l'interface, non une peine.
+
 ```catala
 déclaration champ d'application PeineL570_1:
   entrée date_d_application contenu date
@@ -15,31 +17,71 @@ déclaration champ d'application PeineL570_1:
   résultat amende_euros contenu argent
 
 champ d'application PeineL570_1:
-  # LEGIARTI000006658830, début de validité de la version.
+  # LEGIARTI000006658830, version applicable à compter du 2005-05-07.
   assertion date_d_application >= |2005-05-07|
 
-  # LEGIARTI000006658830
+  # Article L570-1, alinéa unique : le fait, pour une personne physique, de méconnaître l'une des
+  # incapacités prescrites par l'article L. 500-1 (reçue en entrée).
   définition infraction_constituee égal à
     personne_physique et soumis_a_une_incapacite_de_L500_1 et a_meconnu_cette_incapacite
 
-  # LEGIARTI000006658830
-  définition emprisonnement_ans égal à
-    si infraction_constituee alors 3 sinon 0
+  # Article L570-1, alinéa unique : « trois ans d'emprisonnement ».
+  définition emprisonnement_ans sous condition infraction_constituee
+  conséquence égal à 3
+  # Article L570-1, alinéa unique ; interface : zéro hors infraction, par convention de calcul.
+  définition emprisonnement_ans sous condition non infraction_constituee
+  conséquence égal à 0
 
-  # LEGIARTI000006658830
-  définition amende_euros égal à
-    si infraction_constituee alors 375000 € sinon 0 €
+  # Article L570-1, alinéa unique : « trois cent soixante quinze mille euros d'amende ».
+  définition amende_euros sous condition infraction_constituee
+  conséquence égal à 375 000 €
+  # Article L570-1, alinéa unique ; interface : zéro hors infraction, par convention de calcul.
+  définition amende_euros sous condition non infraction_constituee
+  conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
-champ d'application TestPeineL570_1_infraction:
-  définition PeineL570_1.date_d_application égal à |2020-01-01|
-  définition PeineL570_1.personne_physique égal à vrai
-  définition PeineL570_1.soumis_a_une_incapacite_de_L500_1 égal à vrai
-  définition PeineL570_1.a_meconnu_cette_incapacite égal à vrai
+déclaration champ d'application TestPeineL570_1:
+  infraction champ d'application PeineL570_1
+  personne_morale champ d'application PeineL570_1
+  sans_incapacité champ d'application PeineL570_1
+  incapacité_respectée champ d'application PeineL570_1
 
-  assertion PeineL570_1.infraction_constituee
-  assertion PeineL570_1.emprisonnement_ans = 3
-  assertion PeineL570_1.amende_euros = 375000 €
+champ d'application TestPeineL570_1:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne physique qui méconnaît une incapacité : 3 ans et 375 000 €.
+  définition infraction.date_d_application égal à |2005-05-07|
+  définition infraction.personne_physique égal à vrai
+  définition infraction.soumis_a_une_incapacite_de_L500_1 égal à vrai
+  définition infraction.a_meconnu_cette_incapacite égal à vrai
+  assertion infraction.infraction_constituee = vrai
+  assertion infraction.emprisonnement_ans = 3
+  assertion infraction.amende_euros = 375 000 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; auteur personne morale : hors du texte.
+  définition personne_morale.date_d_application égal à |2005-05-07|
+  définition personne_morale.personne_physique égal à faux
+  définition personne_morale.soumis_a_une_incapacite_de_L500_1 égal à vrai
+  définition personne_morale.a_meconnu_cette_incapacite égal à vrai
+  assertion personne_morale.infraction_constituee = faux
+  assertion personne_morale.emprisonnement_ans = 0
+  assertion personne_morale.amende_euros = 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune incapacité de L. 500-1 applicable.
+  définition sans_incapacité.date_d_application égal à |2005-05-07|
+  définition sans_incapacité.personne_physique égal à vrai
+  définition sans_incapacité.soumis_a_une_incapacite_de_L500_1 égal à faux
+  définition sans_incapacité.a_meconnu_cette_incapacite égal à vrai
+  assertion sans_incapacité.infraction_constituee = faux
+  assertion sans_incapacité.emprisonnement_ans = 0
+  assertion sans_incapacité.amende_euros = 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incapacité applicable mais respectée.
+  définition incapacité_respectée.date_d_application égal à |2005-05-07|
+  définition incapacité_respectée.personne_physique égal à vrai
+  définition incapacité_respectée.soumis_a_une_incapacite_de_L500_1 égal à vrai
+  définition incapacité_respectée.a_meconnu_cette_incapacite égal à faux
+  assertion incapacité_respectée.infraction_constituee = faux
+  assertion incapacité_respectée.emprisonnement_ans = 0
+  assertion incapacité_respectée.amende_euros = 0 €
 ```

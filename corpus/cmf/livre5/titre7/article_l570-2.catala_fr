@@ -4,6 +4,8 @@ Quiconque est condamné en application de l'article L. 570-1 ne peut plus être 
 
 Interface `IncapaciteL570_2@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
 
+L'appelant dit si la personne a été condamnée en application de l'article L. 570-1, si l'emploi en cause se situe dans l'organisme où elle exerçait des fonctions de direction, de gestion, d'administration ou de contrôle (ou dont elle avait la signature) ou dans une filiale, si elle est effectivement employée, et, pour l'employeur, s'il a agi en connaissance de cause (standard apprécié par l'appelant). Les sorties disent si l'emploi est interdit et si l'infraction de la personne physique ou celle de l'employeur est constituée ; les peines sont celles de l'article L. 570-1, non calculées ici.
+
 ```catala
 déclaration champ d'application IncapaciteL570_2:
   entrée date_d_application contenu date
@@ -18,43 +20,148 @@ déclaration champ d'application IncapaciteL570_2:
   résultat infraction_personne_physique contenu booléen
   résultat infraction_employeur contenu booléen
 
-# LEGIARTI000006658841
 champ d'application IncapaciteL570_2:
-  # LEGIARTI000006658841 : version applicable à compter du 2005-05-07
+  # LEGIARTI000006658841, version applicable à compter du 2005-05-07.
   assertion date_d_application >= |2005-05-07|
 
-  # LEGIARTI000006658841, premier alinéa : incapacité d'emploi
+  # Article L570-2, première phrase : le condamné en application de L. 570-1 ne peut plus être employé
+  # dans l'organisme où il exerçait ces fonctions ou dont il avait la signature, ni dans ses filiales.
   définition emploi_interdit égal à
-    condamne_en_application_de_L570_1 et emploi_effectif
+    condamne_en_application_de_L570_1
     et (emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature
-         ou emploi_dans_une_filiale_de_cet_organisme)
+        ou emploi_dans_une_filiale_de_cet_organisme)
 
-  # LEGIARTI000006658841, deuxième alinéa : infraction de la personne physique, peine renvoyée à L. 570-1
+  # Article L570-2, deuxième phrase : la personne physique qui méconnaît l'incapacité, en étant
+  # effectivement employée, est punie des peines de l'article L. 570-1.
   définition infraction_personne_physique égal à
-    personne_physique et emploi_interdit
+    personne_physique et emploi_effectif et emploi_interdit
 
-  # LEGIARTI000006658841, troisième alinéa : infraction de l'employeur en connaissance de cause, peine renvoyée à L. 570-1
+  # Article L570-2, troisième phrase : « l'employeur ayant agi en connaissance de cause ».
   définition infraction_employeur égal à
-    qualite_d_employeur et appréciation_connaissance_de_cause_de_l_employeur et emploi_interdit
+    qualite_d_employeur et appréciation_connaissance_de_cause_de_l_employeur
+    et emploi_effectif et emploi_interdit
 ```
 
 ```catala
 #[test]
-champ d'application TestIncapaciteL570_2:
-  interne r contenu IncapaciteL570_2
-  définition r égal à IncapaciteL570_2 {
-    -- date_d_application : |2010-01-01|
-    -- condamne_en_application_de_L570_1 : vrai
-    -- emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature : vrai
-    -- emploi_dans_une_filiale_de_cet_organisme : faux
-    -- emploi_effectif : vrai
-    -- personne_physique : vrai
-    -- qualite_d_employeur : faux
-    -- appréciation_connaissance_de_cause_de_l_employeur : faux
-  }
-  assertion r.emploi_interdit
-  assertion r.infraction_personne_physique
-  assertion non r.infraction_employeur
-```
+déclaration champ d'application TestIncapaciteL570_2:
+  salarié_condamné champ d'application IncapaciteL570_2
+  emploi_en_filiale champ d'application IncapaciteL570_2
+  autre_organisme champ d'application IncapaciteL570_2
+  non_condamné champ d'application IncapaciteL570_2
+  emploi_non_effectif champ d'application IncapaciteL570_2
+  personne_morale champ d'application IncapaciteL570_2
+  employeur_averti champ d'application IncapaciteL570_2
+  employeur_de_bonne_foi champ d'application IncapaciteL570_2
+  connaissance_sans_qualité_d_employeur champ d'application IncapaciteL570_2
 
-Note : cette suite n'a pas été compilée (aucun outil lancé). La syntaxe du bloc de test (appel de champ d'application et accès aux résultats) est à vérifier avec `catala` 1.3.2 avant fusion.
+champ d'application TestIncapaciteL570_2:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condamné employé dans l'organisme où il exerçait : emploi
+  # interdit, infraction de la personne physique.
+  définition salarié_condamné.date_d_application égal à |2005-05-07|
+  définition salarié_condamné.condamne_en_application_de_L570_1 égal à vrai
+  définition salarié_condamné.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition salarié_condamné.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition salarié_condamné.emploi_effectif égal à vrai
+  définition salarié_condamné.personne_physique égal à vrai
+  définition salarié_condamné.qualite_d_employeur égal à faux
+  définition salarié_condamné.appréciation_connaissance_de_cause_de_l_employeur égal à faux
+  assertion salarié_condamné.emploi_interdit = vrai
+  assertion salarié_condamné.infraction_personne_physique = vrai
+  assertion salarié_condamné.infraction_employeur = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condamné employé dans une filiale de l'organisme.
+  définition emploi_en_filiale.date_d_application égal à |2005-05-07|
+  définition emploi_en_filiale.condamne_en_application_de_L570_1 égal à vrai
+  définition emploi_en_filiale.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à faux
+  définition emploi_en_filiale.emploi_dans_une_filiale_de_cet_organisme égal à vrai
+  définition emploi_en_filiale.emploi_effectif égal à vrai
+  définition emploi_en_filiale.personne_physique égal à vrai
+  définition emploi_en_filiale.qualite_d_employeur égal à faux
+  définition emploi_en_filiale.appréciation_connaissance_de_cause_de_l_employeur égal à faux
+  assertion emploi_en_filiale.emploi_interdit = vrai
+  assertion emploi_en_filiale.infraction_personne_physique = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emploi ni dans l'organisme ni dans une filiale.
+  définition autre_organisme.date_d_application égal à |2005-05-07|
+  définition autre_organisme.condamne_en_application_de_L570_1 égal à vrai
+  définition autre_organisme.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à faux
+  définition autre_organisme.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition autre_organisme.emploi_effectif égal à vrai
+  définition autre_organisme.personne_physique égal à vrai
+  définition autre_organisme.qualite_d_employeur égal à faux
+  définition autre_organisme.appréciation_connaissance_de_cause_de_l_employeur égal à faux
+  assertion autre_organisme.emploi_interdit = faux
+  assertion autre_organisme.infraction_personne_physique = faux
+  assertion autre_organisme.infraction_employeur = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non condamnée en application de L. 570-1.
+  définition non_condamné.date_d_application égal à |2005-05-07|
+  définition non_condamné.condamne_en_application_de_L570_1 égal à faux
+  définition non_condamné.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition non_condamné.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition non_condamné.emploi_effectif égal à vrai
+  définition non_condamné.personne_physique égal à vrai
+  définition non_condamné.qualite_d_employeur égal à faux
+  définition non_condamné.appréciation_connaissance_de_cause_de_l_employeur égal à faux
+  assertion non_condamné.emploi_interdit = faux
+  assertion non_condamné.infraction_personne_physique = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'emploi n'est pas effectif : interdiction sans infraction.
+  définition emploi_non_effectif.date_d_application égal à |2005-05-07|
+  définition emploi_non_effectif.condamne_en_application_de_L570_1 égal à vrai
+  définition emploi_non_effectif.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition emploi_non_effectif.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition emploi_non_effectif.emploi_effectif égal à faux
+  définition emploi_non_effectif.personne_physique égal à vrai
+  définition emploi_non_effectif.qualite_d_employeur égal à vrai
+  définition emploi_non_effectif.appréciation_connaissance_de_cause_de_l_employeur égal à vrai
+  assertion emploi_non_effectif.emploi_interdit = vrai
+  assertion emploi_non_effectif.infraction_personne_physique = faux
+  assertion emploi_non_effectif.infraction_employeur = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne poursuivie n'est pas une personne physique.
+  définition personne_morale.date_d_application égal à |2005-05-07|
+  définition personne_morale.condamne_en_application_de_L570_1 égal à vrai
+  définition personne_morale.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition personne_morale.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition personne_morale.emploi_effectif égal à vrai
+  définition personne_morale.personne_physique égal à faux
+  définition personne_morale.qualite_d_employeur égal à faux
+  définition personne_morale.appréciation_connaissance_de_cause_de_l_employeur égal à faux
+  assertion personne_morale.infraction_personne_physique = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur ayant agi en connaissance de cause.
+  définition employeur_averti.date_d_application égal à |2005-05-07|
+  définition employeur_averti.condamne_en_application_de_L570_1 égal à vrai
+  définition employeur_averti.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition employeur_averti.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition employeur_averti.emploi_effectif égal à vrai
+  définition employeur_averti.personne_physique égal à vrai
+  définition employeur_averti.qualite_d_employeur égal à vrai
+  définition employeur_averti.appréciation_connaissance_de_cause_de_l_employeur égal à vrai
+  assertion employeur_averti.infraction_employeur = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur sans connaissance de cause.
+  définition employeur_de_bonne_foi.date_d_application égal à |2005-05-07|
+  définition employeur_de_bonne_foi.condamne_en_application_de_L570_1 égal à vrai
+  définition employeur_de_bonne_foi.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition employeur_de_bonne_foi.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition employeur_de_bonne_foi.emploi_effectif égal à vrai
+  définition employeur_de_bonne_foi.personne_physique égal à vrai
+  définition employeur_de_bonne_foi.qualite_d_employeur égal à vrai
+  définition employeur_de_bonne_foi.appréciation_connaissance_de_cause_de_l_employeur égal à faux
+  assertion employeur_de_bonne_foi.infraction_employeur = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; connaissance de cause, mais la personne poursuivie n'est pas
+  # l'employeur.
+  définition connaissance_sans_qualité_d_employeur.date_d_application égal à |2005-05-07|
+  définition connaissance_sans_qualité_d_employeur.condamne_en_application_de_L570_1 égal à vrai
+  définition connaissance_sans_qualité_d_employeur.emploi_dans_l_organisme_ou_il_exercait_des_fonctions_ou_avait_la_signature égal à vrai
+  définition connaissance_sans_qualité_d_employeur.emploi_dans_une_filiale_de_cet_organisme égal à faux
+  définition connaissance_sans_qualité_d_employeur.emploi_effectif égal à vrai
+  définition connaissance_sans_qualité_d_employeur.personne_physique égal à vrai
+  définition connaissance_sans_qualité_d_employeur.qualite_d_employeur égal à faux
+  définition connaissance_sans_qualité_d_employeur.appréciation_connaissance_de_cause_de_l_employeur égal à vrai
+  assertion connaissance_sans_qualité_d_employeur.infraction_employeur = faux
+```

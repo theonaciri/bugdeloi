@@ -4,31 +4,44 @@ Les juridictions et administrations ne peuvent autoriser ou ordonner des consign
 
 Interface `NulliteConsignation@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant dit si la consignation a été autorisée, ordonnée ou conservée auprès d'une personne physique ou d'un organisme autre que la Caisse des dépôts et consignations (y compris entre les mains d'un débiteur, d'un dépositaire ou d'un tiers saisi), en infraction au premier alinéa. La sortie vaut vrai quand le second alinéa attache à cette consignation la nullité et le caractère non libératoire.
+
 ```catala
 déclaration champ d'application NulliteConsignation:
   entrée date_d_application contenu date
   entrée consignation_auprès_d_un_organisme_autre_que_la_caisse contenu booléen
   résultat consignation_nulle_et_non_libératoire contenu booléen
 
-# LEGIARTI000006656930
 champ d'application NulliteConsignation:
+  # LEGIARTI000006656930, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  # LEGIARTI000006656930 (alinéa 2)
-  définition consignation_nulle_et_non_libératoire égal à
-    consignation_auprès_d_un_organisme_autre_que_la_caisse
+  # Article L518-19, second alinéa : les consignations faites en infraction au premier alinéa « sont
+  # nulles et non libératoires ».
+  définition consignation_nulle_et_non_libératoire
+    sous condition consignation_auprès_d_un_organisme_autre_que_la_caisse
+  conséquence égal à vrai
+
+  # Article L518-19, premier alinéa : une consignation auprès de la Caisse n'est pas en infraction.
+  définition consignation_nulle_et_non_libératoire
+    sous condition non consignation_auprès_d_un_organisme_autre_que_la_caisse
+  conséquence égal à faux
 ```
 
 ```catala
-# LEGIARTI000006656930
 #[test]
-champ d'application TestNulliteConsignation:
-  définition NulliteConsignation.date_d_application égal à |2002-06-01|
-  définition NulliteConsignation.consignation_auprès_d_un_organisme_autre_que_la_caisse égal à vrai
-  assertion NulliteConsignation.consignation_nulle_et_non_libératoire = vrai
-```
+déclaration champ d'application TestNulliteConsignation:
+  consignation_irrégulière champ d'application NulliteConsignation
+  consignation_à_la_caisse champ d'application NulliteConsignation
 
-Remarques :
-- Je n'ai pas pu compiler ce fichier (aucun outil lancé, comme demandé). La syntaxe des blocs `#[test]` et des définitions de champ d'application est à valider avec le compilateur Catala 1.3.2 avant intégration au guichet.
-- Le premier alinéa (prohibition) est reçu en entrée via `consignation_auprès_d_un_organisme_autre_que_la_caisse`, conformément à la fiche : seul le second alinéa (nullité et caractère non libératoire) est modélisé en sortie.
-- Le bloc `assertion` de date reprend la contrainte demandée ; la fiche ne précise pas de borne haute, donc aucune date de fin n'est imposée.
+champ d'application TestNulliteConsignation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consignation conservée par un tiers saisi : nulle.
+  définition consignation_irrégulière.date_d_application égal à |2001-01-01|
+  définition consignation_irrégulière.consignation_auprès_d_un_organisme_autre_que_la_caisse égal à vrai
+  assertion consignation_irrégulière.consignation_nulle_et_non_libératoire = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consignation faite à la Caisse : valable.
+  définition consignation_à_la_caisse.date_d_application égal à |2001-01-01|
+  définition consignation_à_la_caisse.consignation_auprès_d_un_organisme_autre_que_la_caisse égal à faux
+  assertion consignation_à_la_caisse.consignation_nulle_et_non_libératoire = faux
+```

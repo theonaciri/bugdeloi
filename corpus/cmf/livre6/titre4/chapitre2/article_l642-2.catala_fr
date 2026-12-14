@@ -4,6 +4,8 @@ Est puni d'un emprisonnement de deux ans et d'une amende de 300 000 euros le fai
 
 Interface `ObstacleAMissionAMF@v1`. Version applicable à compter du 2003-08-02, sans date de fin connue.
 
+L'appelant dit si une mission de contrôle ou d'enquête de l'Autorité a lieu dans les conditions des articles L. 621-9 à L. 621-9-2 (non traduits), et qualifie lui-même l'obstacle à la mission et la communication de renseignements inexacts. Les sorties disent si l'infraction est constituée et donnent les peines maximales que fixe le texte, deux ans d'emprisonnement et 300 000 € d'amende, ou zéro hors infraction, convention de la fiche. Comme la fiche, la branche des renseignements inexacts est rattachée à la mission ; le texte pourrait aussi se lire comme visant toute communication de renseignements inexacts à l'Autorité.
+
 ```catala
 déclaration champ d'application ObstacleAMissionAMF:
   entrée date_d_application contenu date
@@ -14,45 +16,94 @@ déclaration champ d'application ObstacleAMissionAMF:
   résultat infraction_constituée contenu booléen
   résultat emprisonnement_encouru contenu durée
   résultat amende_encourue contenu argent
-```
-
-```catala
-# Article L642-2 CMF : deux ans d'emprisonnement
-déclaration emprisonnement_maximal_infraction contenu durée égal à 2 an
-
-# Article L642-2 CMF : 300 000 euros d'amende
-déclaration amende_maximale_infraction contenu argent égal à 300000 €
 
 champ d'application ObstacleAMissionAMF:
-  # LEGIARTI000006661790, début de validité de la version.
+  # LEGIARTI000006661790, version applicable à compter du 2003-08-02.
   assertion date_d_application >= |2003-08-02|
 
+  # TODO juridique : le texte peut se lire comme punissant toute communication de renseignements
+  # inexacts à l'Autorité, même hors d'une mission ; la fiche rattache les deux branches à la mission
+  # et l'interface n'a pas d'entrée pour l'autre lecture.
+  # Article L642-2, alinéa unique : mettre obstacle à une mission de contrôle ou d'enquête effectuée
+  # dans les conditions des articles L. 621-9 à L. 621-9-2, ou lui communiquer des renseignements
+  # inexacts.
   définition infraction_constituée égal à
     mission_de_contrôle_ou_d_enquête_de_l_amf
     et mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2
     et (appréciation_obstacle_à_la_mission ou appréciation_renseignements_inexacts_communiqués)
 
-  définition emprisonnement_encouru égal à
-    # LEGIARTI000006661790 : aucune peine si l'infraction n'est pas constituée
-    si infraction_constituée alors emprisonnement_maximal_infraction sinon 0 jour
+  # Article L642-2, alinéa unique : « un emprisonnement de deux ans ».
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 2 an
+  # Article L642-2 ; fiche : zéro jour hors infraction, par convention de calcul.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
 
-  définition amende_encourue égal à
-    # LEGIARTI000006661790 : aucune amende si l'infraction n'est pas constituée
-    si infraction_constituée alors amende_maximale_infraction sinon 0 €
+  # Article L642-2, alinéa unique : « une amende de 300 000 euros ».
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 300 000 €
+  # Article L642-2 ; fiche : zéro euro hors infraction, par convention de calcul.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
 ```
 
 ```catala
 #[test]
-champ d'application TestObstacleAMissionAMFInfractionConstituee:
-  champ d'application ObstacleAMissionAMF
+déclaration champ d'application TestObstacleAMissionAMF:
+  obstacle champ d'application ObstacleAMissionAMF
+  renseignements_inexacts champ d'application ObstacleAMissionAMF
+  aucun_comportement champ d'application ObstacleAMissionAMF
+  sans_mission champ d'application ObstacleAMissionAMF
+  mission_hors_conditions champ d'application ObstacleAMissionAMF
 
-  définition ObstacleAMissionAMF.date_d_application égal à |2003-08-02|
-  définition ObstacleAMissionAMF.mission_de_contrôle_ou_d_enquête_de_l_amf égal à vrai
-  définition ObstacleAMissionAMF.mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2 égal à vrai
-  définition ObstacleAMissionAMF.appréciation_obstacle_à_la_mission égal à vrai
-  définition ObstacleAMissionAMF.appréciation_renseignements_inexacts_communiqués égal à faux
+champ d'application TestObstacleAMissionAMF:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obstacle à une mission régulière : deux ans et 300 000 €.
+  définition obstacle.date_d_application égal à |2003-08-02|
+  définition obstacle.mission_de_contrôle_ou_d_enquête_de_l_amf égal à vrai
+  définition obstacle.mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2 égal à vrai
+  définition obstacle.appréciation_obstacle_à_la_mission égal à vrai
+  définition obstacle.appréciation_renseignements_inexacts_communiqués égal à faux
+  assertion obstacle.infraction_constituée = vrai
+  assertion obstacle.emprisonnement_encouru = 2 an
+  assertion obstacle.amende_encourue = 300 000 €
 
-  assertion ObstacleAMissionAMF.infraction_constituée
-  assertion ObstacleAMissionAMF.emprisonnement_encouru = 2 an
-  assertion ObstacleAMissionAMF.amende_encourue = 300000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renseignements inexacts communiqués lors d'une mission.
+  définition renseignements_inexacts.date_d_application égal à |2003-08-02|
+  définition renseignements_inexacts.mission_de_contrôle_ou_d_enquête_de_l_amf égal à vrai
+  définition renseignements_inexacts.mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2 égal à vrai
+  définition renseignements_inexacts.appréciation_obstacle_à_la_mission égal à faux
+  définition renseignements_inexacts.appréciation_renseignements_inexacts_communiqués égal à vrai
+  assertion renseignements_inexacts.infraction_constituée = vrai
+  assertion renseignements_inexacts.emprisonnement_encouru = 2 an
+  assertion renseignements_inexacts.amende_encourue = 300 000 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mission régulière, ni obstacle ni renseignement inexact.
+  définition aucun_comportement.date_d_application égal à |2003-08-02|
+  définition aucun_comportement.mission_de_contrôle_ou_d_enquête_de_l_amf égal à vrai
+  définition aucun_comportement.mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2 égal à vrai
+  définition aucun_comportement.appréciation_obstacle_à_la_mission égal à faux
+  définition aucun_comportement.appréciation_renseignements_inexacts_communiqués égal à faux
+  assertion aucun_comportement.infraction_constituée = faux
+  assertion aucun_comportement.emprisonnement_encouru = 0 jour
+  assertion aucun_comportement.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obstacle allégué sans mission de contrôle ou d'enquête.
+  définition sans_mission.date_d_application égal à |2003-08-02|
+  définition sans_mission.mission_de_contrôle_ou_d_enquête_de_l_amf égal à faux
+  définition sans_mission.mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2 égal à vrai
+  définition sans_mission.appréciation_obstacle_à_la_mission égal à vrai
+  définition sans_mission.appréciation_renseignements_inexacts_communiqués égal à faux
+  assertion sans_mission.infraction_constituée = faux
+  assertion sans_mission.emprisonnement_encouru = 0 jour
+  assertion sans_mission.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mission hors des conditions des articles L. 621-9 à L. 621-9-2.
+  définition mission_hors_conditions.date_d_application égal à |2003-08-02|
+  définition mission_hors_conditions.mission_de_contrôle_ou_d_enquête_de_l_amf égal à vrai
+  définition mission_hors_conditions.mission_effectuée_dans_les_conditions_des_articles_l621_9_à_l621_9_2 égal à faux
+  définition mission_hors_conditions.appréciation_obstacle_à_la_mission égal à vrai
+  définition mission_hors_conditions.appréciation_renseignements_inexacts_communiqués égal à faux
+  assertion mission_hors_conditions.infraction_constituée = faux
+  assertion mission_hors_conditions.emprisonnement_encouru = 0 jour
+  assertion mission_hors_conditions.amende_encourue = 0 €
 ```

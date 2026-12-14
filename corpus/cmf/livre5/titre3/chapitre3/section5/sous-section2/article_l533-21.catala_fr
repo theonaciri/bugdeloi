@@ -4,6 +4,8 @@ Il est interdit aux sociétés de gestion de portefeuille de recevoir de leurs c
 
 Interface `InterdictionDepotsSGP@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
 
+L'appelant dit si la personne qui reçoit le dépôt est une société de gestion de portefeuille, si le dépôt vient d'un client et quelle est sa nature. La sortie vaut vrai quand la réception tombe sous l'interdiction (fonds, titres ou or) ; un `AutreDépôt` n'y entre pas. L'article ne fixe aucune sanction.
+
 ```catala
 déclaration énumération NatureDuDepot:
   -- DépôtDeFonds
@@ -17,31 +19,80 @@ déclaration champ d'application InterdictionDepotsSGP:
   entrée depot_recu_d_un_client contenu booléen
   entrée nature_du_depot contenu NatureDuDepot
   résultat reception_interdite contenu booléen
-```
+  interne dépôt_visé contenu booléen
 
-```catala
 champ d'application InterdictionDepotsSGP:
-  # LEGIARTI000006657978, début de validité de la version.
+  # LEGIARTI000006657978, version applicable à compter du 2007-11-01.
   assertion date_d_application >= |2007-11-01|
 
-  définition reception_interdite égal à
-    est_societe_de_gestion_de_portefeuille
-    et depot_recu_d_un_client
-    et (nature_du_depot = DépôtDeFonds
-         ou nature_du_depot = DépôtDeTitres
-         ou nature_du_depot = DépôtDOr)
+  # Article L533-21, alinéa unique : « des dépôts de fonds, de titres ou d'or ».
+  définition dépôt_visé égal à
+    selon nature_du_depot sous forme
+    -- AutreDépôt : faux
+    -- n'importe quel : vrai
+
+  # Article L533-21, alinéa unique : interdiction pour une société de gestion de portefeuille de
+  # recevoir de ses clients un dépôt visé.
+  définition reception_interdite sous condition
+    est_societe_de_gestion_de_portefeuille et depot_recu_d_un_client et dépôt_visé
+  conséquence égal à vrai
+
+  # Article L533-21, alinéa unique : hors de ces trois conditions, l'interdiction ne s'applique pas.
+  définition reception_interdite sous condition
+    non (est_societe_de_gestion_de_portefeuille et depot_recu_d_un_client et dépôt_visé)
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-champ d'application TestDepotFondsSGP:
-  définition résultat égal à
-    InterdictionDepotsSGP {
-      -- date_d_application contenu |2010-01-01|
-      -- est_societe_de_gestion_de_portefeuille contenu vrai
-      -- depot_recu_d_un_client contenu vrai
-      -- nature_du_depot contenu DépôtDeFonds
-    }.reception_interdite
+déclaration champ d'application TestInterdictionDepotsSGP:
+  dépôt_de_fonds champ d'application InterdictionDepotsSGP
+  dépôt_de_titres champ d'application InterdictionDepotsSGP
+  dépôt_d_or champ d'application InterdictionDepotsSGP
+  autre_dépôt champ d'application InterdictionDepotsSGP
+  autre_établissement champ d'application InterdictionDepotsSGP
+  dépôt_hors_clientèle champ d'application InterdictionDepotsSGP
 
-  assertion résultat
+champ d'application TestInterdictionDepotsSGP:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une société de gestion reçoit des fonds d'un client : interdit.
+  définition dépôt_de_fonds.date_d_application égal à |2007-11-01|
+  définition dépôt_de_fonds.est_societe_de_gestion_de_portefeuille égal à vrai
+  définition dépôt_de_fonds.depot_recu_d_un_client égal à vrai
+  définition dépôt_de_fonds.nature_du_depot égal à DépôtDeFonds
+  assertion dépôt_de_fonds.reception_interdite = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt de titres : interdit.
+  définition dépôt_de_titres.date_d_application égal à |2007-11-01|
+  définition dépôt_de_titres.est_societe_de_gestion_de_portefeuille égal à vrai
+  définition dépôt_de_titres.depot_recu_d_un_client égal à vrai
+  définition dépôt_de_titres.nature_du_depot égal à DépôtDeTitres
+  assertion dépôt_de_titres.reception_interdite = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt d'or : interdit.
+  définition dépôt_d_or.date_d_application égal à |2007-11-01|
+  définition dépôt_d_or.est_societe_de_gestion_de_portefeuille égal à vrai
+  définition dépôt_d_or.depot_recu_d_un_client égal à vrai
+  définition dépôt_d_or.nature_du_depot égal à DépôtDOr
+  assertion dépôt_d_or.reception_interdite = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt d'une autre nature : hors de l'interdiction.
+  définition autre_dépôt.date_d_application égal à |2007-11-01|
+  définition autre_dépôt.est_societe_de_gestion_de_portefeuille égal à vrai
+  définition autre_dépôt.depot_recu_d_un_client égal à vrai
+  définition autre_dépôt.nature_du_depot égal à AutreDépôt
+  assertion autre_dépôt.reception_interdite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le dépositaire n'est pas une société de gestion de portefeuille.
+  définition autre_établissement.date_d_application égal à |2007-11-01|
+  définition autre_établissement.est_societe_de_gestion_de_portefeuille égal à faux
+  définition autre_établissement.depot_recu_d_un_client égal à vrai
+  définition autre_établissement.nature_du_depot égal à DépôtDeFonds
+  assertion autre_établissement.reception_interdite = faux
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le dépôt ne vient pas d'un client.
+  définition dépôt_hors_clientèle.date_d_application égal à |2007-11-01|
+  définition dépôt_hors_clientèle.est_societe_de_gestion_de_portefeuille égal à vrai
+  définition dépôt_hors_clientèle.depot_recu_d_un_client égal à faux
+  définition dépôt_hors_clientèle.nature_du_depot égal à DépôtDeFonds
+  assertion dépôt_hors_clientèle.reception_interdite = faux
 ```

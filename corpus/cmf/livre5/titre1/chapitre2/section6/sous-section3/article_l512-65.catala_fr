@@ -4,6 +4,8 @@ Un commissaire du Gouvernement est désigné par le ministre chargé de l'écono
 
 Interface `Cmf512_65VetoCommissaire@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
+L'appelant fournit le jour d'évaluation (`date_d_application`), les faits datés du veto, de l'appel et de la décision du ministre, et les appréciations qui portent les trois lectures ouvertes par le texte : le jour du veto compte-t-il dans les huit jours, les quinze jours courent-ils depuis l'appel ou sa réception, une décision tardive produit-elle effet ; le sens de la décision est lui aussi une entrée. Sans appel, le veto subsiste (`Maintenu`) ; quand une lecture non qualifiée change le résultat, ou qu'une date utile manque, la sortie vaut `Indéterminé` ; quand les lectures concordent, leur résultat commun est rendu. Les huit jours se comptent à partir du veto (le jour du veto compté : échéance au septième jour suivant ; non compté : au huitième), les quinze jours à partir de l'appel ou de sa réception (échéance au quinzième jour suivant), comme dans les exemples de la fiche ; le veto levé faute de décision l'est à cette échéance.
+
 ```catala
 déclaration énumération Cmf512_65SortDuVeto:
   -- AucunVeto
@@ -11,14 +13,6 @@ déclaration énumération Cmf512_65SortDuVeto:
   -- LevéLe contenu date
   -- EnAttente
   -- Indéterminé
-
-# Article L512-65 CMF, phrase 4 : la société peut faire appel dans un délai de huit jours
-déclaration délai_appel_jours contenu entier
-définition délai_appel_jours égal à 8
-
-# Article L512-65 CMF, phrase 5 : le ministre est tenu de se prononcer dans les quinze jours
-déclaration délai_ministre_jours contenu entier
-définition délai_ministre_jours égal à 15
 
 déclaration champ d'application Cmf512_65VetoCommissaire:
   entrée date_d_application contenu date
@@ -34,90 +28,521 @@ déclaration champ d'application Cmf512_65VetoCommissaire:
   entrée appréciation_decision_tardive_effective contenu optionnel de booléen
   entrée appréciation_ministre_annule_le_veto contenu optionnel de booléen
   résultat sort_du_veto contenu Cmf512_65SortDuVeto
+  interne sort_si_appel_recevable contenu Cmf512_65SortDuVeto
+
+# Deux lectures non qualifiées : leur résultat commun quand elles concordent, sinon à qualifier.
+déclaration lectures_concordantes_l512_65 contenu Cmf512_65SortDuVeto
+  dépend de
+    première_lecture contenu Cmf512_65SortDuVeto,
+    seconde_lecture contenu Cmf512_65SortDuVeto
+  égal à
+    si première_lecture = seconde_lecture alors première_lecture sinon Indéterminé
+
+# Article L512-65, phrase 4 : le sens de la décision du ministre est une entrée d'appréciation.
+déclaration sens_de_la_décision_l512_65 contenu Cmf512_65SortDuVeto
+  dépend de
+    jour_de_la_décision contenu date,
+    ministre_annule contenu optionnel de booléen
+  égal à
+    selon ministre_annule sous forme
+    -- Absent : Indéterminé
+    -- Présent contenu annule :
+      si annule alors LevéLe contenu jour_de_la_décision sinon Maintenu
+
+# Article L512-65, phrases 5 et 6 : le ministre « est tenu de se prononcer dans les quinze jours.
+# A défaut, le veto est levé ». La fin du délai est calculée par l'appelant de ce calcul.
+déclaration sort_après_appel_l512_65 contenu Cmf512_65SortDuVeto
+  dépend de
+    fin_du_délai contenu date,
+    jour_d_évaluation contenu date,
+    ministre_statué contenu booléen,
+    jour_de_la_décision contenu optionnel de date,
+    décision_tardive_effective contenu optionnel de booléen,
+    ministre_annule contenu optionnel de booléen
+  égal à
+    si non ministre_statué alors
+      (si jour_d_évaluation <= fin_du_délai alors EnAttente
+       sinon LevéLe contenu fin_du_délai)
+    sinon
+      (selon jour_de_la_décision sous forme
+       -- Absent : Indéterminé
+       -- Présent contenu décision :
+         si décision <= fin_du_délai alors sens_de_la_décision_l512_65 de décision, ministre_annule
+         sinon
+           (selon décision_tardive_effective sous forme
+            -- Absent : Indéterminé
+            -- Présent contenu effective :
+              si effective alors sens_de_la_décision_l512_65 de décision, ministre_annule
+              sinon LevéLe contenu fin_du_délai))
 
 champ d'application Cmf512_65VetoCommissaire:
-  # LEGIARTI000006655571, début de validité de la version.
+  # LEGIARTI000006655571, version applicable à compter du 2001-01-01.
   assertion date_d_application >= |2001-01-01|
 
-  définition sort_du_veto égal à
-    si non veto_oppose alors AucunVeto
-    sinon filtrer date_veto avec pattern
-      Absent ⟶ Indéterminé
-    | Présent d_veto ⟶
-      si non appel_formé alors
-        si date_d_application <= d_veto + délai_appel_jours jours
-        alors EnAttente
-        sinon Maintenu
-      sinon filtrer date_appel avec pattern
-        Absent ⟶ Indéterminé
-      | Présent d_appel ⟶
-        filtrer appréciation_delai_ministre_depuis_reception avec pattern
-          Absent ⟶ Indéterminé
-        | Présent depuis_reception ⟶
-          filtrer date_reception_appel avec pattern
-            Absent ⟶ Indéterminé
-          | Présent d_reception ⟶
-            soit d_depart égal à (si depuis_reception alors d_reception sinon d_appel) dans
-            soit d_fin égal à d_depart + délai_ministre_jours jours dans
-            si ministre_a_statue alors
-              filtrer date_decision_ministre avec pattern
-                Absent ⟶ Indéterminé
-              | Présent d_decision ⟶
-                filtrer appréciation_ministre_annule_le_veto avec pattern
-                  Absent ⟶ Indéterminé
-                | Présent annule ⟶
-                  si d_decision <= d_fin alors
-                    (si annule alors LevéLe d_decision sinon Maintenu)
-                  sinon
-                    filtrer appréciation_decision_tardive_effective avec pattern
-                      Absent ⟶ Indéterminé
-                    | Présent effet ⟶
-                      si effet alors
-                        (si annule alors LevéLe d_decision sinon Maintenu)
-                      sinon LevéLe d_fin
-            sinon
-              si date_d_application <= d_fin alors EnAttente
-              sinon LevéLe d_fin
+  # Article L512-65, phrase 4 : sans veto, l'article n'a rien à régler.
+  définition sort_du_veto sous condition non veto_oppose
+  conséquence égal à AucunVeto
 
-#[test]
-champ d'application Test_Maintenu_sans_appel:
-  définition résultat_test égal à Cmf512_65VetoCommissaire {
-    -- date_d_application: |2026-12-13|
-    -- veto_oppose: vrai
-    -- date_veto: Présent |2026-12-01|
-    -- appel_formé: faux
-    -- date_appel: Absent
-    -- date_reception_appel: Absent
-    -- ministre_a_statue: faux
-    -- date_decision_ministre: Absent
-    -- appréciation_jour_du_veto_compte: Absent
-    -- appréciation_delai_ministre_depuis_reception: Absent
-    -- appréciation_decision_tardive_effective: Absent
-    -- appréciation_ministre_annule_le_veto: Absent
-  }
-  assertion résultat_test.sort_du_veto = Maintenu
+  # Article L512-65, phrases 4 et 5 : sans appel de la société, le veto subsiste.
+  définition sort_du_veto sous condition veto_oppose et non appel_formé
+  conséquence égal à Maintenu
 
-#[test]
-champ d'application Test_Levee_d_office:
-  définition résultat_test égal à Cmf512_65VetoCommissaire {
-    -- date_d_application: |2027-01-10|
-    -- veto_oppose: vrai
-    -- date_veto: Présent |2026-12-01|
-    -- appel_formé: vrai
-    -- date_appel: Présent |2026-12-03|
-    -- date_reception_appel: Présent |2026-12-04|
-    -- ministre_a_statue: faux
-    -- date_decision_ministre: Absent
-    -- appréciation_jour_du_veto_compte: Absent
-    -- appréciation_delai_ministre_depuis_reception: Présent vrai
-    -- appréciation_decision_tardive_effective: Absent
-    -- appréciation_ministre_annule_le_veto: Absent
-  }
-  assertion résultat_test.sort_du_veto = LevéLe |2026-12-19|
+  # Article L512-65, phrase 5 : quinze jours pour le ministre, depuis l'appel ou depuis sa réception
+  # (candidat AMBIGUITE de la fiche, porté par appréciation_delai_ministre_depuis_reception).
+  définition sort_si_appel_recevable égal à
+    selon date_appel sous forme
+    -- Absent : Indéterminé
+    -- Présent contenu jour_de_l_appel :
+      (selon appréciation_delai_ministre_depuis_reception sous forme
+       -- Présent contenu depuis_réception :
+         si depuis_réception alors
+           (selon date_reception_appel sous forme
+            -- Absent : Indéterminé
+            -- Présent contenu réception :
+              # Article L512-65, phrase 5 : « dans les quinze jours ».
+              sort_après_appel_l512_65 de (réception + 15 jour), date_d_application,
+                ministre_a_statue, date_decision_ministre,
+                appréciation_decision_tardive_effective, appréciation_ministre_annule_le_veto)
+         sinon
+           # Article L512-65, phrase 5 : « dans les quinze jours ».
+           sort_après_appel_l512_65 de (jour_de_l_appel + 15 jour), date_d_application,
+             ministre_a_statue, date_decision_ministre,
+             appréciation_decision_tardive_effective, appréciation_ministre_annule_le_veto
+       -- Absent :
+         (selon date_reception_appel sous forme
+          -- Absent : Indéterminé
+          -- Présent contenu réception :
+            lectures_concordantes_l512_65 de
+              # Article L512-65, phrase 5 : « dans les quinze jours », depuis l'appel.
+              (sort_après_appel_l512_65 de (jour_de_l_appel + 15 jour), date_d_application,
+                ministre_a_statue, date_decision_ministre,
+                appréciation_decision_tardive_effective, appréciation_ministre_annule_le_veto),
+              # Article L512-65, phrase 5 : « dans les quinze jours », depuis la réception.
+              (sort_après_appel_l512_65 de (réception + 15 jour), date_d_application,
+                ministre_a_statue, date_decision_ministre,
+                appréciation_decision_tardive_effective, appréciation_ministre_annule_le_veto)))
+
+  # Article L512-65, phrase 5 : la société peut faire appel « dans un délai de huit jours ». Le jour du
+  # veto compté, le délai expire sept jours après lui ; non compté, huit jours après (candidat
+  # AMBIGUITE de la fiche, porté par appréciation_jour_du_veto_compte). Un appel tardif laisse le veto.
+  définition sort_du_veto sous condition veto_oppose et appel_formé
+  conséquence égal à
+    selon date_veto sous forme
+    -- Absent : Indéterminé
+    -- Présent contenu jour_du_veto :
+      (selon date_appel sous forme
+       -- Absent : Indéterminé
+       -- Présent contenu jour_de_l_appel :
+         # Article L512-65, phrase 5 : huit jours, le jour du veto compté pour le premier.
+         si jour_de_l_appel <= jour_du_veto + 7 jour alors sort_si_appel_recevable
+         # Article L512-65, phrase 5 : huit jours, le jour du veto non compté.
+         sinon si jour_de_l_appel > jour_du_veto + 8 jour alors Maintenu
+         sinon
+           (selon appréciation_jour_du_veto_compte sous forme
+            -- Présent contenu jour_compté :
+              si jour_compté alors Maintenu sinon sort_si_appel_recevable
+            -- Absent : lectures_concordantes_l512_65 de Maintenu, sort_si_appel_recevable))
 ```
 
-Points à vérifier avant mise en production :
+```catala
+#[test]
+déclaration champ d'application TestCmf512_65VetoCommissaire:
+  aucun_veto champ d'application Cmf512_65VetoCommissaire
+  sans_appel champ d'application Cmf512_65VetoCommissaire
+  date_du_veto_inconnue champ d'application Cmf512_65VetoCommissaire
+  date_de_l_appel_inconnue champ d'application Cmf512_65VetoCommissaire
+  en_attente champ d'application Cmf512_65VetoCommissaire
+  levé_faute_de_décision champ d'application Cmf512_65VetoCommissaire
+  appel_tardif champ d'application Cmf512_65VetoCommissaire
+  jour_du_veto_à_qualifier champ d'application Cmf512_65VetoCommissaire
+  jour_du_veto_compté champ d'application Cmf512_65VetoCommissaire
+  jour_du_veto_non_compté champ d'application Cmf512_65VetoCommissaire
+  jour_du_veto_lectures_concordantes champ d'application Cmf512_65VetoCommissaire
+  départ_à_qualifier champ d'application Cmf512_65VetoCommissaire
+  départ_depuis_l_appel champ d'application Cmf512_65VetoCommissaire
+  départ_depuis_la_réception champ d'application Cmf512_65VetoCommissaire
+  départ_lectures_concordantes champ d'application Cmf512_65VetoCommissaire
+  réception_inconnue champ d'application Cmf512_65VetoCommissaire
+  décision_tardive_à_qualifier champ d'application Cmf512_65VetoCommissaire
+  décision_tardive_sans_effet champ d'application Cmf512_65VetoCommissaire
+  décision_tardive_maintien champ d'application Cmf512_65VetoCommissaire
+  décision_tardive_annulation champ d'application Cmf512_65VetoCommissaire
+  décision_le_jour_de_l_échéance champ d'application Cmf512_65VetoCommissaire
+  décision_le_lendemain champ d'application Cmf512_65VetoCommissaire
+  sens_de_la_décision_inconnu champ d'application Cmf512_65VetoCommissaire
+  date_de_décision_inconnue champ d'application Cmf512_65VetoCommissaire
 
-- **Non compilé.** Je n'ai lancé aucun outil. Le fichier n'a donc pas été passé dans le compilateur `catala` 1.3.2 et la syntaxe française exacte (mots-clés `filtrer … avec pattern`, `soit … dans`, arithmétique de dates `+ … jours`, forme des `#[test]` et des appels de sous-champ d'application) est à confirmer contre la référence de la version.
-- **Interprétation.** La branche « sans appel » renvoie `EnAttente` pendant les huit jours, puis `Maintenu`. Les drapeaux `appréciation_jour_du_veto_compte` et `appréciation_ministre_annule_le_veto` ne sont pas tous exploités : le premier n'intervient pas dans le calcul, ce qui reste à décider.
-- **Test de levée d'office.** La date `2026-12-19` provient de la règle « quinze jours depuis la réception » ; elle suppose que le drapeau de réception vaut vrai, comme dans le test.
+champ d'application TestCmf512_65VetoCommissaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun veto opposé.
+  définition aucun_veto.date_d_application égal à |2001-01-01|
+  définition aucun_veto.veto_oppose égal à faux
+  définition aucun_veto.date_veto égal à Absent
+  définition aucun_veto.appel_formé égal à faux
+  définition aucun_veto.date_appel égal à Absent
+  définition aucun_veto.date_reception_appel égal à Absent
+  définition aucun_veto.ministre_a_statue égal à faux
+  définition aucun_veto.date_decision_ministre égal à Absent
+  définition aucun_veto.appréciation_jour_du_veto_compte égal à Absent
+  définition aucun_veto.appréciation_delai_ministre_depuis_reception égal à Absent
+  définition aucun_veto.appréciation_decision_tardive_effective égal à Absent
+  définition aucun_veto.appréciation_ministre_annule_le_veto égal à Absent
+  assertion aucun_veto.sort_du_veto = AucunVeto
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veto du 2001-01-01, pas d'appel : maintenu.
+  définition sans_appel.date_d_application égal à |2001-01-01|
+  définition sans_appel.veto_oppose égal à vrai
+  définition sans_appel.date_veto égal à Présent contenu |2001-01-01|
+  définition sans_appel.appel_formé égal à faux
+  définition sans_appel.date_appel égal à Absent
+  définition sans_appel.date_reception_appel égal à Absent
+  définition sans_appel.ministre_a_statue égal à faux
+  définition sans_appel.date_decision_ministre égal à Absent
+  définition sans_appel.appréciation_jour_du_veto_compte égal à Absent
+  définition sans_appel.appréciation_delai_ministre_depuis_reception égal à Absent
+  définition sans_appel.appréciation_decision_tardive_effective égal à Absent
+  définition sans_appel.appréciation_ministre_annule_le_veto égal à Absent
+  assertion sans_appel.sort_du_veto = Maintenu
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appel formé, date du veto inconnue.
+  définition date_du_veto_inconnue.date_d_application égal à |2026-01-05|
+  définition date_du_veto_inconnue.veto_oppose égal à vrai
+  définition date_du_veto_inconnue.date_veto égal à Absent
+  définition date_du_veto_inconnue.appel_formé égal à vrai
+  définition date_du_veto_inconnue.date_appel égal à Présent contenu |2026-01-03|
+  définition date_du_veto_inconnue.date_reception_appel égal à Absent
+  définition date_du_veto_inconnue.ministre_a_statue égal à faux
+  définition date_du_veto_inconnue.date_decision_ministre égal à Absent
+  définition date_du_veto_inconnue.appréciation_jour_du_veto_compte égal à Absent
+  définition date_du_veto_inconnue.appréciation_delai_ministre_depuis_reception égal à Absent
+  définition date_du_veto_inconnue.appréciation_decision_tardive_effective égal à Absent
+  définition date_du_veto_inconnue.appréciation_ministre_annule_le_veto égal à Absent
+  assertion date_du_veto_inconnue.sort_du_veto = Indéterminé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appel formé sans date.
+  définition date_de_l_appel_inconnue.date_d_application égal à |2026-01-05|
+  définition date_de_l_appel_inconnue.veto_oppose égal à vrai
+  définition date_de_l_appel_inconnue.date_veto égal à Présent contenu |2026-01-01|
+  définition date_de_l_appel_inconnue.appel_formé égal à vrai
+  définition date_de_l_appel_inconnue.date_appel égal à Absent
+  définition date_de_l_appel_inconnue.date_reception_appel égal à Absent
+  définition date_de_l_appel_inconnue.ministre_a_statue égal à faux
+  définition date_de_l_appel_inconnue.date_decision_ministre égal à Absent
+  définition date_de_l_appel_inconnue.appréciation_jour_du_veto_compte égal à Absent
+  définition date_de_l_appel_inconnue.appréciation_delai_ministre_depuis_reception égal à Absent
+  définition date_de_l_appel_inconnue.appréciation_decision_tardive_effective égal à Absent
+  définition date_de_l_appel_inconnue.appréciation_ministre_annule_le_veto égal à Absent
+  assertion date_de_l_appel_inconnue.sort_du_veto = Indéterminé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veto 2026-01-01, appel 2026-01-08 (dans les deux lectures), délai depuis
+  # l'appel : échéance 2026-01-23 ; évaluation le jour de l'échéance, sans décision : en attente.
+  définition en_attente.date_d_application égal à |2026-01-23|
+  définition en_attente.veto_oppose égal à vrai
+  définition en_attente.date_veto égal à Présent contenu |2026-01-01|
+  définition en_attente.appel_formé égal à vrai
+  définition en_attente.date_appel égal à Présent contenu |2026-01-08|
+  définition en_attente.date_reception_appel égal à Absent
+  définition en_attente.ministre_a_statue égal à faux
+  définition en_attente.date_decision_ministre égal à Absent
+  définition en_attente.appréciation_jour_du_veto_compte égal à Absent
+  définition en_attente.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition en_attente.appréciation_decision_tardive_effective égal à Absent
+  définition en_attente.appréciation_ministre_annule_le_veto égal à Absent
+  assertion en_attente.sort_du_veto = EnAttente
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même cas, évaluation le 2026-01-24, lendemain de l'échéance :
+  # veto levé le 2026-01-23.
+  définition levé_faute_de_décision.date_d_application égal à |2026-01-24|
+  définition levé_faute_de_décision.veto_oppose égal à vrai
+  définition levé_faute_de_décision.date_veto égal à Présent contenu |2026-01-01|
+  définition levé_faute_de_décision.appel_formé égal à vrai
+  définition levé_faute_de_décision.date_appel égal à Présent contenu |2026-01-08|
+  définition levé_faute_de_décision.date_reception_appel égal à Absent
+  définition levé_faute_de_décision.ministre_a_statue égal à faux
+  définition levé_faute_de_décision.date_decision_ministre égal à Absent
+  définition levé_faute_de_décision.appréciation_jour_du_veto_compte égal à Absent
+  définition levé_faute_de_décision.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition levé_faute_de_décision.appréciation_decision_tardive_effective égal à Absent
+  définition levé_faute_de_décision.appréciation_ministre_annule_le_veto égal à Absent
+  assertion levé_faute_de_décision.sort_du_veto = LevéLe contenu |2026-01-23|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veto 2026-01-01, appel 2026-01-10, au-delà des deux lectures : maintenu.
+  définition appel_tardif.date_d_application égal à |2026-01-20|
+  définition appel_tardif.veto_oppose égal à vrai
+  définition appel_tardif.date_veto égal à Présent contenu |2026-01-01|
+  définition appel_tardif.appel_formé égal à vrai
+  définition appel_tardif.date_appel égal à Présent contenu |2026-01-10|
+  définition appel_tardif.date_reception_appel égal à Absent
+  définition appel_tardif.ministre_a_statue égal à faux
+  définition appel_tardif.date_decision_ministre égal à Absent
+  définition appel_tardif.appréciation_jour_du_veto_compte égal à Absent
+  définition appel_tardif.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition appel_tardif.appréciation_decision_tardive_effective égal à Absent
+  définition appel_tardif.appréciation_ministre_annule_le_veto égal à Absent
+  assertion appel_tardif.sort_du_veto = Maintenu
+
+  # Exemple de la fiche : veto 2026-01-01, appel 2026-01-09, sans appréciation du jour du veto ;
+  # recevable, l'appel laisse le ministre dans son délai (en attente le 2026-01-10) ; irrecevable,
+  # le veto est maintenu : à qualifier.
+  définition jour_du_veto_à_qualifier.date_d_application égal à |2026-01-10|
+  définition jour_du_veto_à_qualifier.veto_oppose égal à vrai
+  définition jour_du_veto_à_qualifier.date_veto égal à Présent contenu |2026-01-01|
+  définition jour_du_veto_à_qualifier.appel_formé égal à vrai
+  définition jour_du_veto_à_qualifier.date_appel égal à Présent contenu |2026-01-09|
+  définition jour_du_veto_à_qualifier.date_reception_appel égal à Absent
+  définition jour_du_veto_à_qualifier.ministre_a_statue égal à faux
+  définition jour_du_veto_à_qualifier.date_decision_ministre égal à Absent
+  définition jour_du_veto_à_qualifier.appréciation_jour_du_veto_compte égal à Absent
+  définition jour_du_veto_à_qualifier.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition jour_du_veto_à_qualifier.appréciation_decision_tardive_effective égal à Absent
+  définition jour_du_veto_à_qualifier.appréciation_ministre_annule_le_veto égal à Absent
+  assertion jour_du_veto_à_qualifier.sort_du_veto = Indéterminé
+
+  # Même exemple, jour du veto compté : délai expiré le 2026-01-08, appel irrecevable, maintenu.
+  définition jour_du_veto_compté.date_d_application égal à |2026-01-10|
+  définition jour_du_veto_compté.veto_oppose égal à vrai
+  définition jour_du_veto_compté.date_veto égal à Présent contenu |2026-01-01|
+  définition jour_du_veto_compté.appel_formé égal à vrai
+  définition jour_du_veto_compté.date_appel égal à Présent contenu |2026-01-09|
+  définition jour_du_veto_compté.date_reception_appel égal à Absent
+  définition jour_du_veto_compté.ministre_a_statue égal à faux
+  définition jour_du_veto_compté.date_decision_ministre égal à Absent
+  définition jour_du_veto_compté.appréciation_jour_du_veto_compte égal à Présent contenu vrai
+  définition jour_du_veto_compté.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition jour_du_veto_compté.appréciation_decision_tardive_effective égal à Absent
+  définition jour_du_veto_compté.appréciation_ministre_annule_le_veto égal à Absent
+  assertion jour_du_veto_compté.sort_du_veto = Maintenu
+
+  # Même exemple, jour du veto non compté : appel recevable, échéance du ministre 2026-01-24,
+  # en attente le 2026-01-10.
+  définition jour_du_veto_non_compté.date_d_application égal à |2026-01-10|
+  définition jour_du_veto_non_compté.veto_oppose égal à vrai
+  définition jour_du_veto_non_compté.date_veto égal à Présent contenu |2026-01-01|
+  définition jour_du_veto_non_compté.appel_formé égal à vrai
+  définition jour_du_veto_non_compté.date_appel égal à Présent contenu |2026-01-09|
+  définition jour_du_veto_non_compté.date_reception_appel égal à Absent
+  définition jour_du_veto_non_compté.ministre_a_statue égal à faux
+  définition jour_du_veto_non_compté.date_decision_ministre égal à Absent
+  définition jour_du_veto_non_compté.appréciation_jour_du_veto_compte égal à Présent contenu faux
+  définition jour_du_veto_non_compté.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition jour_du_veto_non_compté.appréciation_decision_tardive_effective égal à Absent
+  définition jour_du_veto_non_compté.appréciation_ministre_annule_le_veto égal à Absent
+  assertion jour_du_veto_non_compté.sort_du_veto = EnAttente
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appel 2026-01-09 sans appréciation du jour du veto, mais le
+  # ministre maintient le veto le 2026-01-15 : les deux lectures donnent maintenu.
+  définition jour_du_veto_lectures_concordantes.date_d_application égal à |2026-01-20|
+  définition jour_du_veto_lectures_concordantes.veto_oppose égal à vrai
+  définition jour_du_veto_lectures_concordantes.date_veto égal à Présent contenu |2026-01-01|
+  définition jour_du_veto_lectures_concordantes.appel_formé égal à vrai
+  définition jour_du_veto_lectures_concordantes.date_appel égal à Présent contenu |2026-01-09|
+  définition jour_du_veto_lectures_concordantes.date_reception_appel égal à Absent
+  définition jour_du_veto_lectures_concordantes.ministre_a_statue égal à vrai
+  définition jour_du_veto_lectures_concordantes.date_decision_ministre égal à Présent contenu |2026-01-15|
+  définition jour_du_veto_lectures_concordantes.appréciation_jour_du_veto_compte égal à Absent
+  définition jour_du_veto_lectures_concordantes.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition jour_du_veto_lectures_concordantes.appréciation_decision_tardive_effective égal à Absent
+  définition jour_du_veto_lectures_concordantes.appréciation_ministre_annule_le_veto égal à Présent contenu faux
+  assertion jour_du_veto_lectures_concordantes.sort_du_veto = Maintenu
+
+  # Exemple de la fiche : appel 2026-02-01, reçu 2026-02-03, décision d'annulation 2026-02-17, sans
+  # appréciation du point de départ ; depuis l'appel la décision est tardive (échéance 2026-02-16,
+  # sans effet : levé le 2026-02-16) ; depuis la réception elle lève le veto le 2026-02-17 : à qualifier.
+  définition départ_à_qualifier.date_d_application égal à |2026-02-20|
+  définition départ_à_qualifier.veto_oppose égal à vrai
+  définition départ_à_qualifier.date_veto égal à Présent contenu |2026-01-28|
+  définition départ_à_qualifier.appel_formé égal à vrai
+  définition départ_à_qualifier.date_appel égal à Présent contenu |2026-02-01|
+  définition départ_à_qualifier.date_reception_appel égal à Présent contenu |2026-02-03|
+  définition départ_à_qualifier.ministre_a_statue égal à vrai
+  définition départ_à_qualifier.date_decision_ministre égal à Présent contenu |2026-02-17|
+  définition départ_à_qualifier.appréciation_jour_du_veto_compte égal à Absent
+  définition départ_à_qualifier.appréciation_delai_ministre_depuis_reception égal à Absent
+  définition départ_à_qualifier.appréciation_decision_tardive_effective égal à Présent contenu faux
+  définition départ_à_qualifier.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion départ_à_qualifier.sort_du_veto = Indéterminé
+
+  # Même exemple, délai depuis l'appel : décision tardive sans effet, levé le 2026-02-16.
+  définition départ_depuis_l_appel.date_d_application égal à |2026-02-20|
+  définition départ_depuis_l_appel.veto_oppose égal à vrai
+  définition départ_depuis_l_appel.date_veto égal à Présent contenu |2026-01-28|
+  définition départ_depuis_l_appel.appel_formé égal à vrai
+  définition départ_depuis_l_appel.date_appel égal à Présent contenu |2026-02-01|
+  définition départ_depuis_l_appel.date_reception_appel égal à Présent contenu |2026-02-03|
+  définition départ_depuis_l_appel.ministre_a_statue égal à vrai
+  définition départ_depuis_l_appel.date_decision_ministre égal à Présent contenu |2026-02-17|
+  définition départ_depuis_l_appel.appréciation_jour_du_veto_compte égal à Absent
+  définition départ_depuis_l_appel.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition départ_depuis_l_appel.appréciation_decision_tardive_effective égal à Présent contenu faux
+  définition départ_depuis_l_appel.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion départ_depuis_l_appel.sort_du_veto = LevéLe contenu |2026-02-16|
+
+  # Même exemple, délai depuis la réception : échéance 2026-02-18, décision dans les délais,
+  # levé le 2026-02-17.
+  définition départ_depuis_la_réception.date_d_application égal à |2026-02-20|
+  définition départ_depuis_la_réception.veto_oppose égal à vrai
+  définition départ_depuis_la_réception.date_veto égal à Présent contenu |2026-01-28|
+  définition départ_depuis_la_réception.appel_formé égal à vrai
+  définition départ_depuis_la_réception.date_appel égal à Présent contenu |2026-02-01|
+  définition départ_depuis_la_réception.date_reception_appel égal à Présent contenu |2026-02-03|
+  définition départ_depuis_la_réception.ministre_a_statue égal à vrai
+  définition départ_depuis_la_réception.date_decision_ministre égal à Présent contenu |2026-02-17|
+  définition départ_depuis_la_réception.appréciation_jour_du_veto_compte égal à Absent
+  définition départ_depuis_la_réception.appréciation_delai_ministre_depuis_reception égal à Présent contenu vrai
+  définition départ_depuis_la_réception.appréciation_decision_tardive_effective égal à Présent contenu faux
+  définition départ_depuis_la_réception.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion départ_depuis_la_réception.sort_du_veto = LevéLe contenu |2026-02-17|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appel 2026-02-01, reçu 2026-02-03, maintien décidé le 2026-02-10,
+  # sans appréciation du point de départ : dans les délais des deux lectures, maintenu.
+  définition départ_lectures_concordantes.date_d_application égal à |2026-02-20|
+  définition départ_lectures_concordantes.veto_oppose égal à vrai
+  définition départ_lectures_concordantes.date_veto égal à Présent contenu |2026-01-28|
+  définition départ_lectures_concordantes.appel_formé égal à vrai
+  définition départ_lectures_concordantes.date_appel égal à Présent contenu |2026-02-01|
+  définition départ_lectures_concordantes.date_reception_appel égal à Présent contenu |2026-02-03|
+  définition départ_lectures_concordantes.ministre_a_statue égal à vrai
+  définition départ_lectures_concordantes.date_decision_ministre égal à Présent contenu |2026-02-10|
+  définition départ_lectures_concordantes.appréciation_jour_du_veto_compte égal à Absent
+  définition départ_lectures_concordantes.appréciation_delai_ministre_depuis_reception égal à Absent
+  définition départ_lectures_concordantes.appréciation_decision_tardive_effective égal à Absent
+  définition départ_lectures_concordantes.appréciation_ministre_annule_le_veto égal à Présent contenu faux
+  assertion départ_lectures_concordantes.sort_du_veto = Maintenu
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai depuis la réception, date de réception inconnue.
+  définition réception_inconnue.date_d_application égal à |2026-02-20|
+  définition réception_inconnue.veto_oppose égal à vrai
+  définition réception_inconnue.date_veto égal à Présent contenu |2026-01-28|
+  définition réception_inconnue.appel_formé égal à vrai
+  définition réception_inconnue.date_appel égal à Présent contenu |2026-02-01|
+  définition réception_inconnue.date_reception_appel égal à Absent
+  définition réception_inconnue.ministre_a_statue égal à faux
+  définition réception_inconnue.date_decision_ministre égal à Absent
+  définition réception_inconnue.appréciation_jour_du_veto_compte égal à Absent
+  définition réception_inconnue.appréciation_delai_ministre_depuis_reception égal à Présent contenu vrai
+  définition réception_inconnue.appréciation_decision_tardive_effective égal à Absent
+  définition réception_inconnue.appréciation_ministre_annule_le_veto égal à Absent
+  assertion réception_inconnue.sort_du_veto = Indéterminé
+
+  # Exemple de la fiche : appel 2026-03-01, échéance 2026-03-16, décision 2026-03-20, effet de la
+  # décision tardive non qualifié : à qualifier.
+  définition décision_tardive_à_qualifier.date_d_application égal à |2026-03-25|
+  définition décision_tardive_à_qualifier.veto_oppose égal à vrai
+  définition décision_tardive_à_qualifier.date_veto égal à Présent contenu |2026-02-25|
+  définition décision_tardive_à_qualifier.appel_formé égal à vrai
+  définition décision_tardive_à_qualifier.date_appel égal à Présent contenu |2026-03-01|
+  définition décision_tardive_à_qualifier.date_reception_appel égal à Absent
+  définition décision_tardive_à_qualifier.ministre_a_statue égal à vrai
+  définition décision_tardive_à_qualifier.date_decision_ministre égal à Présent contenu |2026-03-20|
+  définition décision_tardive_à_qualifier.appréciation_jour_du_veto_compte égal à Absent
+  définition décision_tardive_à_qualifier.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition décision_tardive_à_qualifier.appréciation_decision_tardive_effective égal à Absent
+  définition décision_tardive_à_qualifier.appréciation_ministre_annule_le_veto égal à Présent contenu faux
+  assertion décision_tardive_à_qualifier.sort_du_veto = Indéterminé
+
+  # Même exemple, lecture stricte de « à défaut » : levé le 2026-03-16.
+  définition décision_tardive_sans_effet.date_d_application égal à |2026-03-25|
+  définition décision_tardive_sans_effet.veto_oppose égal à vrai
+  définition décision_tardive_sans_effet.date_veto égal à Présent contenu |2026-02-25|
+  définition décision_tardive_sans_effet.appel_formé égal à vrai
+  définition décision_tardive_sans_effet.date_appel égal à Présent contenu |2026-03-01|
+  définition décision_tardive_sans_effet.date_reception_appel égal à Absent
+  définition décision_tardive_sans_effet.ministre_a_statue égal à vrai
+  définition décision_tardive_sans_effet.date_decision_ministre égal à Présent contenu |2026-03-20|
+  définition décision_tardive_sans_effet.appréciation_jour_du_veto_compte égal à Absent
+  définition décision_tardive_sans_effet.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition décision_tardive_sans_effet.appréciation_decision_tardive_effective égal à Présent contenu faux
+  définition décision_tardive_sans_effet.appréciation_ministre_annule_le_veto égal à Présent contenu faux
+  assertion décision_tardive_sans_effet.sort_du_veto = LevéLe contenu |2026-03-16|
+
+  # Même exemple, la décision tardive s'applique et maintient le veto.
+  définition décision_tardive_maintien.date_d_application égal à |2026-03-25|
+  définition décision_tardive_maintien.veto_oppose égal à vrai
+  définition décision_tardive_maintien.date_veto égal à Présent contenu |2026-02-25|
+  définition décision_tardive_maintien.appel_formé égal à vrai
+  définition décision_tardive_maintien.date_appel égal à Présent contenu |2026-03-01|
+  définition décision_tardive_maintien.date_reception_appel égal à Absent
+  définition décision_tardive_maintien.ministre_a_statue égal à vrai
+  définition décision_tardive_maintien.date_decision_ministre égal à Présent contenu |2026-03-20|
+  définition décision_tardive_maintien.appréciation_jour_du_veto_compte égal à Absent
+  définition décision_tardive_maintien.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition décision_tardive_maintien.appréciation_decision_tardive_effective égal à Présent contenu vrai
+  définition décision_tardive_maintien.appréciation_ministre_annule_le_veto égal à Présent contenu faux
+  assertion décision_tardive_maintien.sort_du_veto = Maintenu
+
+  # Même exemple, la décision tardive s'applique et annule le veto : levé le 2026-03-20.
+  définition décision_tardive_annulation.date_d_application égal à |2026-03-25|
+  définition décision_tardive_annulation.veto_oppose égal à vrai
+  définition décision_tardive_annulation.date_veto égal à Présent contenu |2026-02-25|
+  définition décision_tardive_annulation.appel_formé égal à vrai
+  définition décision_tardive_annulation.date_appel égal à Présent contenu |2026-03-01|
+  définition décision_tardive_annulation.date_reception_appel égal à Absent
+  définition décision_tardive_annulation.ministre_a_statue égal à vrai
+  définition décision_tardive_annulation.date_decision_ministre égal à Présent contenu |2026-03-20|
+  définition décision_tardive_annulation.appréciation_jour_du_veto_compte égal à Absent
+  définition décision_tardive_annulation.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition décision_tardive_annulation.appréciation_decision_tardive_effective égal à Présent contenu vrai
+  définition décision_tardive_annulation.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion décision_tardive_annulation.sort_du_veto = LevéLe contenu |2026-03-20|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appel 2026-03-01, annulation le 2026-03-16, jour de l'échéance :
+  # dans les délais, levé le 2026-03-16.
+  définition décision_le_jour_de_l_échéance.date_d_application égal à |2026-03-25|
+  définition décision_le_jour_de_l_échéance.veto_oppose égal à vrai
+  définition décision_le_jour_de_l_échéance.date_veto égal à Présent contenu |2026-02-25|
+  définition décision_le_jour_de_l_échéance.appel_formé égal à vrai
+  définition décision_le_jour_de_l_échéance.date_appel égal à Présent contenu |2026-03-01|
+  définition décision_le_jour_de_l_échéance.date_reception_appel égal à Absent
+  définition décision_le_jour_de_l_échéance.ministre_a_statue égal à vrai
+  définition décision_le_jour_de_l_échéance.date_decision_ministre égal à Présent contenu |2026-03-16|
+  définition décision_le_jour_de_l_échéance.appréciation_jour_du_veto_compte égal à Absent
+  définition décision_le_jour_de_l_échéance.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition décision_le_jour_de_l_échéance.appréciation_decision_tardive_effective égal à Absent
+  définition décision_le_jour_de_l_échéance.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion décision_le_jour_de_l_échéance.sort_du_veto = LevéLe contenu |2026-03-16|
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même cas, décision le 2026-03-17, lendemain de l'échéance, sans
+  # appréciation de l'effet d'une décision tardive : à qualifier.
+  définition décision_le_lendemain.date_d_application égal à |2026-03-25|
+  définition décision_le_lendemain.veto_oppose égal à vrai
+  définition décision_le_lendemain.date_veto égal à Présent contenu |2026-02-25|
+  définition décision_le_lendemain.appel_formé égal à vrai
+  définition décision_le_lendemain.date_appel égal à Présent contenu |2026-03-01|
+  définition décision_le_lendemain.date_reception_appel égal à Absent
+  définition décision_le_lendemain.ministre_a_statue égal à vrai
+  définition décision_le_lendemain.date_decision_ministre égal à Présent contenu |2026-03-17|
+  définition décision_le_lendemain.appréciation_jour_du_veto_compte égal à Absent
+  définition décision_le_lendemain.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition décision_le_lendemain.appréciation_decision_tardive_effective égal à Absent
+  définition décision_le_lendemain.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion décision_le_lendemain.sort_du_veto = Indéterminé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision dans les délais le 2026-03-10, sens inconnu.
+  définition sens_de_la_décision_inconnu.date_d_application égal à |2026-03-25|
+  définition sens_de_la_décision_inconnu.veto_oppose égal à vrai
+  définition sens_de_la_décision_inconnu.date_veto égal à Présent contenu |2026-02-25|
+  définition sens_de_la_décision_inconnu.appel_formé égal à vrai
+  définition sens_de_la_décision_inconnu.date_appel égal à Présent contenu |2026-03-01|
+  définition sens_de_la_décision_inconnu.date_reception_appel égal à Absent
+  définition sens_de_la_décision_inconnu.ministre_a_statue égal à vrai
+  définition sens_de_la_décision_inconnu.date_decision_ministre égal à Présent contenu |2026-03-10|
+  définition sens_de_la_décision_inconnu.appréciation_jour_du_veto_compte égal à Absent
+  définition sens_de_la_décision_inconnu.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition sens_de_la_décision_inconnu.appréciation_decision_tardive_effective égal à Absent
+  définition sens_de_la_décision_inconnu.appréciation_ministre_annule_le_veto égal à Absent
+  assertion sens_de_la_décision_inconnu.sort_du_veto = Indéterminé
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le ministre a statué, date de la décision inconnue.
+  définition date_de_décision_inconnue.date_d_application égal à |2026-03-25|
+  définition date_de_décision_inconnue.veto_oppose égal à vrai
+  définition date_de_décision_inconnue.date_veto égal à Présent contenu |2026-02-25|
+  définition date_de_décision_inconnue.appel_formé égal à vrai
+  définition date_de_décision_inconnue.date_appel égal à Présent contenu |2026-03-01|
+  définition date_de_décision_inconnue.date_reception_appel égal à Absent
+  définition date_de_décision_inconnue.ministre_a_statue égal à vrai
+  définition date_de_décision_inconnue.date_decision_ministre égal à Absent
+  définition date_de_décision_inconnue.appréciation_jour_du_veto_compte égal à Absent
+  définition date_de_décision_inconnue.appréciation_delai_ministre_depuis_reception égal à Présent contenu faux
+  définition date_de_décision_inconnue.appréciation_decision_tardive_effective égal à Absent
+  définition date_de_décision_inconnue.appréciation_ministre_annule_le_veto égal à Présent contenu vrai
+  assertion date_de_décision_inconnue.sort_du_veto = Indéterminé
+```

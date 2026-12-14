@@ -4,6 +4,8 @@ Le fait, pour toute personne physique, de méconnaître l'une des interdictions 
 
 Interface `PeinesPrestataireServicesInvestissementL531_11@v1`. Version applicable à compter du 2003-08-02, sans date de fin connue.
 
+L'appelant dit si la personne est une personne physique et apprécie lui-même si elle a méconnu l'une des interdictions de l'article L. 531-11 (non traduit). Les sorties donnent la peine que fixe la première phrase, trois ans d'emprisonnement et 375 000 € d'amende, lorsque l'infraction est établie, et restent `Absent` sinon ; l'affichage ou la diffusion de la décision, que le tribunal peut ordonner, n'est pas calculé.
+
 ```catala
 déclaration champ d'application PeinesPrestataireServicesInvestissementL531_11:
   entrée date_d_application contenu date
@@ -11,35 +13,59 @@ déclaration champ d'application PeinesPrestataireServicesInvestissementL531_11:
   entrée appréciation_méconnaissance_interdiction_L531_11 contenu booléen
   résultat emprisonnement_encouru contenu optionnel de durée
   résultat amende_encourue contenu optionnel de argent
-```
+  interne infraction_établie contenu booléen
 
-```catala
 champ d'application PeinesPrestataireServicesInvestissementL531_11:
-  # LEGIARTI000006659135, début de validité de la version.
+  # LEGIARTI000006659135, version applicable à compter du 2003-08-02.
   assertion date_d_application >= |2003-08-02|
 
-  # LEGIARTI000006659135
-  définition emprisonnement_encouru égal à
-    si qualité_de_personne_physique et appréciation_méconnaissance_interdiction_L531_11
-    alors Présent (3 an)
-    sinon Absent
+  # Article L573-2, première phrase : le fait, pour toute personne physique, de méconnaître l'une des
+  # interdictions prescrites par l'article L. 531-11.
+  définition infraction_établie égal à
+    qualité_de_personne_physique et appréciation_méconnaissance_interdiction_L531_11
 
-  # LEGIARTI000006659135
-  définition amende_encourue égal à
-    si qualité_de_personne_physique et appréciation_méconnaissance_interdiction_L531_11
-    alors Présent (375_000 €)
-    sinon Absent
+  # Article L573-2, première phrase : « trois ans d'emprisonnement ».
+  définition emprisonnement_encouru sous condition infraction_établie
+  conséquence égal à Présent contenu 3 an
+  # Article L573-2 ; interface : absent tant que l'infraction n'est pas établie.
+  définition emprisonnement_encouru sous condition non infraction_établie
+  conséquence égal à Absent
+
+  # Article L573-2, première phrase : « 375 000 euros d'amende ».
+  définition amende_encourue sous condition infraction_établie
+  conséquence égal à Présent contenu 375 000 €
+  # Article L573-2 ; interface : absent tant que l'infraction n'est pas établie.
+  définition amende_encourue sous condition non infraction_établie
+  conséquence égal à Absent
 ```
 
 ```catala
 #[test]
-champ d'application TestPeinesPersonnePhysiqueMéconnaissance:
-  définition résultat_test égal à
-    appel PeinesPrestataireServicesInvestissementL531_11 avec
-      { date_d_application := |2024-01-01|
-      ; qualité_de_personne_physique := vrai
-      ; appréciation_méconnaissance_interdiction_L531_11 := vrai }
+déclaration champ d'application TestPeinesPrestataireServicesInvestissementL531_11:
+  interdiction_méconnue champ d'application PeinesPrestataireServicesInvestissementL531_11
+  personne_morale champ d'application PeinesPrestataireServicesInvestissementL531_11
+  interdictions_respectées champ d'application PeinesPrestataireServicesInvestissementL531_11
 
-  assertion résultat_test.emprisonnement_encouru = Présent (3 an)
-  assertion résultat_test.amende_encourue = Présent (375_000 €)
+champ d'application TestPeinesPrestataireServicesInvestissementL531_11:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne physique qui méconnaît une interdiction : trois ans
+  # et 375 000 €.
+  définition interdiction_méconnue.date_d_application égal à |2003-08-02|
+  définition interdiction_méconnue.qualité_de_personne_physique égal à vrai
+  définition interdiction_méconnue.appréciation_méconnaissance_interdiction_L531_11 égal à vrai
+  assertion interdiction_méconnue.emprisonnement_encouru = Présent contenu 3 an
+  assertion interdiction_méconnue.amende_encourue = Présent contenu 375 000 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne mise en cause n'est pas une personne physique.
+  définition personne_morale.date_d_application égal à |2003-08-02|
+  définition personne_morale.qualité_de_personne_physique égal à faux
+  définition personne_morale.appréciation_méconnaissance_interdiction_L531_11 égal à vrai
+  assertion personne_morale.emprisonnement_encouru = Absent
+  assertion personne_morale.amende_encourue = Absent
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune interdiction méconnue.
+  définition interdictions_respectées.date_d_application égal à |2003-08-02|
+  définition interdictions_respectées.qualité_de_personne_physique égal à vrai
+  définition interdictions_respectées.appréciation_méconnaissance_interdiction_L531_11 égal à faux
+  assertion interdictions_respectées.emprisonnement_encouru = Absent
+  assertion interdictions_respectées.amende_encourue = Absent
 ```

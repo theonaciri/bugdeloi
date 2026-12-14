@@ -2,8 +2,9 @@
 
 Est puni de six mois d'emprisonnement et de 9 000 euros d'amende le fait, pour toute personne, d'ouvrir ou de tenir une maison de prêts sur gages ou nantissement sans autorisation légale. Est puni des mêmes peines le fait, pour une personne ayant une autorisation, de ne pas tenir un registre conforme aux règlements, contenant de suite, sans aucun blanc ni interligne, les sommes ou les objets prêtés, les noms, domicile et profession des emprunteurs, la nature, la qualité et la valeur des objets mis en nantissement. Est puni des mêmes peines le fait d'acheter ou de vendre de façon habituelle des récépissés de nantissement de caisses de crédit municipal.
 
-```
 Interface `PeineL571_12@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant décrit l'ouverture ou la tenue d'une maison de prêts sur gages, l'autorisation légale, la conformité du registre aux règlements (non traduits, appréciée par l'appelant) et le négoce habituel de récépissés de nantissement. Les sorties disent laquelle des trois infractions est constituée et donnent la peine commune que fixe le texte, six mois d'emprisonnement et 9 000 € d'amende ; hors des cas, les sorties de peine valent zéro par convention de calcul de l'interface. Le texte ne dit pas comment se cumulent plusieurs infractions : la peine reste celle d'une infraction.
 
 ```catala
 déclaration champ d'application PeineL571_12:
@@ -17,65 +18,127 @@ déclaration champ d'application PeineL571_12:
   résultat infraction_negoce_de_recepisses contenu booléen
   résultat emprisonnement_mois contenu entier
   résultat amende_euros contenu argent
-
-# LEGIARTI000006658991 - Art. L571-12, première phrase : six mois d'emprisonnement
-définition peine_emprisonnement_mois égal à 6
-
-# LEGIARTI000006658991 - Art. L571-12 : 9 000 euros d'amende
-définition peine_amende_euros égal à 9000 €
+  interne une_infraction_constituée contenu booléen
 
 champ d'application PeineL571_12:
-  # LEGIARTI000006658991, début de validité de la version.
+  # LEGIARTI000006658991, version applicable à compter du 2002-01-01.
   assertion date_d_application >= |2002-01-01|
 
-  # LEGIARTI000006658991 - Art. L571-12, première phrase : ouverture ou tenue sans autorisation
+  # Article L571-12, première phrase : ouvrir ou tenir une maison de prêts sur gages ou nantissement
+  # « sans autorisation légale ».
   définition infraction_ouverture_sans_autorisation égal à
     maison_de_prets_sur_gages_ouverte_ou_tenue et non autorisation_legale_detenue
 
-  # LEGIARTI000006658991 - Art. L571-12, deuxième phrase : registre non conforme (personne autorisée)
+  # TODO juridique : la fiche retient la seule autorisation, sans exiger que la maison soit ouverte ou
+  # tenue ; le texte vise « une personne ayant une autorisation ».
+  # Article L571-12, deuxième phrase : pour une personne ayant une autorisation, ne pas tenir un
+  # registre conforme aux règlements.
   définition infraction_tenue_du_registre égal à
     autorisation_legale_detenue et non registre_conforme_aux_reglements_tenu
 
-  # LEGIARTI000006658991 - Art. L571-12, troisième phrase : achat ou vente habituelle de récépissés
+  # Article L571-12, troisième phrase : acheter ou vendre de façon habituelle des récépissés de
+  # nantissement de caisses de crédit municipal.
   définition infraction_negoce_de_recepisses égal à
     achat_ou_vente_habituelle_de_recepisses_de_nantissement
 
-  définition emprisonnement_mois égal à
-    si infraction_ouverture_sans_autorisation
-       ou infraction_tenue_du_registre
-       ou infraction_negoce_de_recepisses
-    alors peine_emprisonnement_mois
-    # Article L571-12 : aucune peine si aucune infraction n'est constituée
-    sinon 0
+  # Article L571-12 : les trois infractions sont punies des mêmes peines.
+  définition une_infraction_constituée égal à
+    infraction_ouverture_sans_autorisation
+    ou infraction_tenue_du_registre
+    ou infraction_negoce_de_recepisses
 
-  définition amende_euros égal à
-    si infraction_ouverture_sans_autorisation
-       ou infraction_tenue_du_registre
-       ou infraction_negoce_de_recepisses
-    alors peine_amende_euros
-    # Article L571-12 : aucune amende si aucune infraction n'est constituée
-    sinon 0 €
+  # Article L571-12, première phrase : « six mois d'emprisonnement ».
+  définition emprisonnement_mois sous condition une_infraction_constituée
+  conséquence égal à 6
+  # Article L571-12 ; interface : zéro hors infraction, par convention de calcul.
+  définition emprisonnement_mois sous condition non une_infraction_constituée
+  conséquence égal à 0
 
+  # Article L571-12, première phrase : « 9 000 euros d'amende ».
+  définition amende_euros sous condition une_infraction_constituée
+  conséquence égal à 9 000 €
+  # Article L571-12 ; interface : zéro hors infraction, par convention de calcul.
+  définition amende_euros sous condition non une_infraction_constituée
+  conséquence égal à 0 €
+```
+
+```catala
 #[test]
-champ d'application TestOuvertureSansAutorisation:
-  définition resultat égal à PeineL571_12 {
-    -- date_d_application: |2010-01-01|
-    -- maison_de_prets_sur_gages_ouverte_ou_tenue: vrai
-    -- autorisation_legale_detenue: faux
-    -- registre_conforme_aux_reglements_tenu: vrai
-    -- achat_ou_vente_habituelle_de_recepisses_de_nantissement: faux
-  }
-  assertion resultat.infraction_ouverture_sans_autorisation = vrai
-  assertion resultat.emprisonnement_mois = 6
+déclaration champ d'application TestPeineL571_12:
+  ouverture_sans_autorisation champ d'application PeineL571_12
+  exploitation_régulière champ d'application PeineL571_12
+  sans_maison champ d'application PeineL571_12
+  registre_non_conforme champ d'application PeineL571_12
+  registre_sans_autorisation champ d'application PeineL571_12
+  négoce_de_récépissés champ d'application PeineL571_12
 
-#[test]
-champ d'application TestAucuneInfraction:
-  définition resultat égal à PeineL571_12 {
-    -- date_d_application: |2010-01-01|
-    -- maison_de_prets_sur_gages_ouverte_ou_tenue: faux
-    -- autorisation_legale_detenue: vrai
-    -- registre_conforme_aux_reglements_tenu: vrai
-    -- achat_ou_vente_habituelle_de_recepisses_de_nantissement: faux
-  }
-  assertion resultat.emprisonnement_mois = 0
+champ d'application TestPeineL571_12:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maison tenue sans autorisation : 6 mois et 9 000 €.
+  définition ouverture_sans_autorisation.date_d_application égal à |2002-01-01|
+  définition ouverture_sans_autorisation.maison_de_prets_sur_gages_ouverte_ou_tenue égal à vrai
+  définition ouverture_sans_autorisation.autorisation_legale_detenue égal à faux
+  définition ouverture_sans_autorisation.registre_conforme_aux_reglements_tenu égal à vrai
+  définition ouverture_sans_autorisation.achat_ou_vente_habituelle_de_recepisses_de_nantissement égal à faux
+  assertion ouverture_sans_autorisation.infraction_ouverture_sans_autorisation = vrai
+  assertion ouverture_sans_autorisation.infraction_tenue_du_registre = faux
+  assertion ouverture_sans_autorisation.infraction_negoce_de_recepisses = faux
+  assertion ouverture_sans_autorisation.emprisonnement_mois = 6
+  assertion ouverture_sans_autorisation.amende_euros = 9 000 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maison autorisée, registre conforme, pas de négoce : aucune
+  # infraction.
+  définition exploitation_régulière.date_d_application égal à |2002-01-01|
+  définition exploitation_régulière.maison_de_prets_sur_gages_ouverte_ou_tenue égal à vrai
+  définition exploitation_régulière.autorisation_legale_detenue égal à vrai
+  définition exploitation_régulière.registre_conforme_aux_reglements_tenu égal à vrai
+  définition exploitation_régulière.achat_ou_vente_habituelle_de_recepisses_de_nantissement égal à faux
+  assertion exploitation_régulière.infraction_ouverture_sans_autorisation = faux
+  assertion exploitation_régulière.infraction_tenue_du_registre = faux
+  assertion exploitation_régulière.infraction_negoce_de_recepisses = faux
+  assertion exploitation_régulière.emprisonnement_mois = 0
+  assertion exploitation_régulière.amende_euros = 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune maison ouverte ni tenue, sans autorisation.
+  définition sans_maison.date_d_application égal à |2002-01-01|
+  définition sans_maison.maison_de_prets_sur_gages_ouverte_ou_tenue égal à faux
+  définition sans_maison.autorisation_legale_detenue égal à faux
+  définition sans_maison.registre_conforme_aux_reglements_tenu égal à vrai
+  définition sans_maison.achat_ou_vente_habituelle_de_recepisses_de_nantissement égal à faux
+  assertion sans_maison.infraction_ouverture_sans_autorisation = faux
+  assertion sans_maison.infraction_tenue_du_registre = faux
+  assertion sans_maison.emprisonnement_mois = 0
+  assertion sans_maison.amende_euros = 0 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exploitant autorisé dont le registre n'est pas conforme.
+  définition registre_non_conforme.date_d_application égal à |2002-01-01|
+  définition registre_non_conforme.maison_de_prets_sur_gages_ouverte_ou_tenue égal à vrai
+  définition registre_non_conforme.autorisation_legale_detenue égal à vrai
+  définition registre_non_conforme.registre_conforme_aux_reglements_tenu égal à faux
+  définition registre_non_conforme.achat_ou_vente_habituelle_de_recepisses_de_nantissement égal à faux
+  assertion registre_non_conforme.infraction_tenue_du_registre = vrai
+  assertion registre_non_conforme.infraction_ouverture_sans_autorisation = faux
+  assertion registre_non_conforme.emprisonnement_mois = 6
+  assertion registre_non_conforme.amende_euros = 9 000 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre non conforme d'une maison non autorisée : seule la
+  # première infraction.
+  définition registre_sans_autorisation.date_d_application égal à |2002-01-01|
+  définition registre_sans_autorisation.maison_de_prets_sur_gages_ouverte_ou_tenue égal à vrai
+  définition registre_sans_autorisation.autorisation_legale_detenue égal à faux
+  définition registre_sans_autorisation.registre_conforme_aux_reglements_tenu égal à faux
+  définition registre_sans_autorisation.achat_ou_vente_habituelle_de_recepisses_de_nantissement égal à faux
+  assertion registre_sans_autorisation.infraction_tenue_du_registre = faux
+  assertion registre_sans_autorisation.infraction_ouverture_sans_autorisation = vrai
+  assertion registre_sans_autorisation.emprisonnement_mois = 6
+  assertion registre_sans_autorisation.amende_euros = 9 000 €
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achat ou vente habituelle de récépissés.
+  définition négoce_de_récépissés.date_d_application égal à |2002-01-01|
+  définition négoce_de_récépissés.maison_de_prets_sur_gages_ouverte_ou_tenue égal à faux
+  définition négoce_de_récépissés.autorisation_legale_detenue égal à vrai
+  définition négoce_de_récépissés.registre_conforme_aux_reglements_tenu égal à vrai
+  définition négoce_de_récépissés.achat_ou_vente_habituelle_de_recepisses_de_nantissement égal à vrai
+  assertion négoce_de_récépissés.infraction_negoce_de_recepisses = vrai
+  assertion négoce_de_récépissés.emprisonnement_mois = 6
+  assertion négoce_de_récépissés.amende_euros = 9 000 €
 ```
