@@ -136,15 +136,47 @@ export function requiresCodeRabbit(pull: PullState): boolean {
 // Ajouter un relecteur exige la revue des garde-fous sur main.
 const TRUSTED = new Set(['theonaciri'])
 const FAMILY = /^(anthropic|openai|google|mistral|meta|deepseek|qwen|local-autre|humain)$/
+/**
+ * Familles qui peuvent consigner la revue locale d'une PR du corpus qu'elles ont seulement corrigée
+ * (décision du mainteneur du 14/12/2026). La garde tourne depuis main : une PR ne peut pas étendre
+ * cette liste pour elle-même, et la changer passe par la revue « garde-fous approuvés » et CodeRabbit.
+ */
+export const SELF_CORRECTION_FAMILIES: readonly string[] = ['anthropic']
+const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
+
+/** Famille déclarée par un message de commit, ou null si la ligne manque, est répétée ou inconnue. */
+function declaredFamily(message: string): string | null {
+  const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
+  const family = lines[0]?.slice('BugDeLoi-Family:'.length).trim()
+  return lines.length === 1 && family && FAMILY.test(family) ? family : null
+}
+
+/**
+ * Vrai si la famille du relecteur n'a fait que corriger une PR du corpus écrite par une autre famille :
+ * chacun de ses commits porte « BugDeLoi-Role: correction », au moins un commit vient d'une autre famille
+ * et tous les fichiers, anciens chemins compris, sont sous `corpus/`.
+ */
+function correctedOnly(pull: PullState, messages: string[], reviewer: string): boolean {
+  if (!SELF_CORRECTION_FAMILIES.includes(reviewer)) return false
+  const inCorpus = (path: string) => path.startsWith('corpus/')
+  const moved = (f: PullState['files'][number]) => f.previousPath !== undefined && !inCorpus(f.previousPath)
+  if (!pull.files.every((f) => inCorpus(f.path) && !moved(f))) return false
+  let author = false
+  for (const message of messages) {
+    if (declaredFamily(message) !== reviewer) author = true
+    else if (!CORRECTION_ROLE.test(message)) return false
+  }
+  return author
+}
 
 function peerApproved(pull: PullState): boolean {
   const info = pull.contribution
   if (!info?.author || !info.messages?.length || pull.threads.some((t) => !t.resolved)) return false
+  const messages = info.messages
   const families = new Set<string>()
-  for (const message of info.messages) {
-    const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
-    const family = lines[0]?.slice('BugDeLoi-Family:'.length).trim()
-    if (lines.length !== 1 || !family || !FAMILY.test(family)) return false
+  for (const message of messages) {
+    const family = declaredFamily(message)
+    if (!family) return false
     families.add(family)
   }
   const decisions = pull.reviews.filter(
@@ -181,7 +213,7 @@ function peerApproved(pull: PullState): boolean {
         !!r.localFamily &&
         r.localFamily !== 'humain' &&
         FAMILY.test(r.localFamily) &&
-        !families.has(r.localFamily)
+        (!families.has(r.localFamily) || correctedOnly(pull, messages, r.localFamily))
       )
     }
     return (

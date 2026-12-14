@@ -626,7 +626,8 @@ de vérification listés dans `VERIFICATION_PATHS` exigent CodeRabbit. Une PR mi
 sur ces fichiers. Pour le frontend, les tâches du corpus et les autres fichiers hors liste, ne
 lance ni ne relance CodeRabbit. Chaque commit déclare sa famille avec `BugDeLoi-Family`. Un pair
 habilité indépendant relit la PR ou, pour une PR du mainteneur, une session distincte d’une
-famille absente de tous les commits en fait la revue. Le mainteneur ne consigne l’avis local
+famille absente de tous les commits en fait la revue. Exception : sur une PR du corpus, une famille listée dans `SELF_CORRECTION_FAMILIES` peut relire
+ses propres commits `BugDeLoi-Role: correction` ([conditions](docs/notes/review-gate.md)). Le mainteneur ne consigne l’avis local
 qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
 
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
