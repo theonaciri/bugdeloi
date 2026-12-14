@@ -1,0 +1,133 @@
+#### Article R221-86|LEGIARTI000006683580
+
+La capitalisation peut porter le solde du compte au-delà du plafond prévu à l'article R. 221-84.
+
+Interface `DépassementPlafondLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit le plafond de l'article R. 221-84 (renvoi non traduit), le solde avant capitalisation, les intérêts capitalisés et, pour un solde qui dépassait déjà le plafond, l'appréciation de la portée de « porter au-delà » (candidat AMBIGUITE de la fiche : vrai pour la lecture sur le solde résultant, faux pour la lecture sur le seul franchissement). La sortie donne le solde après capitalisation, s'il dépasse le plafond et, quand une capitalisation porte le solde au-delà, si l'article autorise ce dépassement ; `Absent` signifie qu'il n'y a rien à autoriser, non une interdiction.
+
+```catala
+déclaration champ d'application DépassementPlafondLivretJeune:
+  entrée date_d_application contenu date
+  entrée plafond contenu argent
+  entrée solde_avant_capitalisation contenu argent
+  entrée intérêts_capitalisés contenu argent
+  entrée appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond contenu booléen
+  résultat solde_après_capitalisation contenu argent
+  résultat dépassement_après_capitalisation contenu booléen
+  résultat dépassement_permis_par_r221_86 contenu optionnel de booléen
+  interne capitalisation_effective contenu booléen
+
+champ d'application DépassementPlafondLivretJeune:
+  # LEGIARTI000006683580, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-86 : le solde après capitalisation des intérêts.
+  définition solde_après_capitalisation égal à solde_avant_capitalisation + intérêts_capitalisés
+  # Article R221-86 : « au-delà du plafond prévu à l'article R. 221-84 », dépassement strict.
+  définition dépassement_après_capitalisation égal à solde_après_capitalisation > plafond
+  # Article R221-86 (fiche) : une capitalisation a lieu quand les intérêts sont au-dessus de 0 €.
+  définition capitalisation_effective égal à intérêts_capitalisés > 0 €
+
+  # Article R221-86 (fiche) : sans capitalisation ou sans dépassement, il n'y a rien à autoriser.
+  définition dépassement_permis_par_r221_86 sous condition
+    non capitalisation_effective ou non dépassement_après_capitalisation
+  conséquence égal à Absent
+  # Article R221-86 : « La capitalisation peut porter le solde du compte au-delà du plafond » ; la
+  # capitalisation fait franchir le plafond.
+  définition dépassement_permis_par_r221_86 sous condition
+    capitalisation_effective et dépassement_après_capitalisation
+    et solde_avant_capitalisation <= plafond
+  conséquence égal à Présent contenu vrai
+  # Article R221-86, candidat AMBIGUITE de la fiche : solde déjà au-dessus du plafond ; l'appréciation
+  # porte la lecture (vrai : solde résultant ; faux : seul le franchissement est visé).
+  définition dépassement_permis_par_r221_86 sous condition
+    capitalisation_effective et dépassement_après_capitalisation
+    et solde_avant_capitalisation > plafond
+  conséquence égal à
+    Présent contenu appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDépassementPlafondLivretJeune:
+  sans_dépassement champ d'application DépassementPlafondLivretJeune
+  solde_égal_au_plafond champ d'application DépassementPlafondLivretJeune
+  franchissement champ d'application DépassementPlafondLivretJeune
+  avant_égal_au_plafond champ d'application DépassementPlafondLivretJeune
+  déjà_au_dessus_lecture_solde champ d'application DépassementPlafondLivretJeune
+  déjà_au_dessus_lecture_franchissement champ d'application DépassementPlafondLivretJeune
+  sans_intérêts champ d'application DépassementPlafondLivretJeune
+
+champ d'application TestDépassementPlafondLivretJeune:
+  # Cas d'essai synthétique tiré de la fiche (cas 1) : plafond 100 €, solde 90 €, intérêts 5 € ;
+  # 95 € ≤ 100 €, rien à autoriser.
+  définition sans_dépassement.date_d_application égal à |2005-08-25|
+  définition sans_dépassement.plafond égal à 100 €
+  définition sans_dépassement.solde_avant_capitalisation égal à 90 €
+  définition sans_dépassement.intérêts_capitalisés égal à 5 €
+  définition sans_dépassement.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à vrai
+  assertion sans_dépassement.solde_après_capitalisation = 95 €
+  assertion sans_dépassement.dépassement_après_capitalisation = faux
+  assertion sans_dépassement.dépassement_permis_par_r221_86 = Absent
+
+  # Cas d'essai synthétique : 95 € + 5 € = 100 €, égal au plafond ; pas de dépassement.
+  définition solde_égal_au_plafond.date_d_application égal à |2005-08-25|
+  définition solde_égal_au_plafond.plafond égal à 100 €
+  définition solde_égal_au_plafond.solde_avant_capitalisation égal à 95 €
+  définition solde_égal_au_plafond.intérêts_capitalisés égal à 5 €
+  définition solde_égal_au_plafond.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à vrai
+  assertion solde_égal_au_plafond.solde_après_capitalisation = 100 €
+  assertion solde_égal_au_plafond.dépassement_après_capitalisation = faux
+  assertion solde_égal_au_plafond.dépassement_permis_par_r221_86 = Absent
+
+  # Cas d'essai synthétique : 98 € + 5 € = 103 € > 100 € ; la capitalisation fait franchir le plafond.
+  définition franchissement.date_d_application égal à |2005-08-25|
+  définition franchissement.plafond égal à 100 €
+  définition franchissement.solde_avant_capitalisation égal à 98 €
+  définition franchissement.intérêts_capitalisés égal à 5 €
+  définition franchissement.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à faux
+  assertion franchissement.solde_après_capitalisation = 103 €
+  assertion franchissement.dépassement_après_capitalisation = vrai
+  assertion franchissement.dépassement_permis_par_r221_86 = Présent contenu vrai
+
+  # Cas d'essai synthétique : solde avant égal au plafond, 100 € + 0,01 € ; franchissement permis.
+  définition avant_égal_au_plafond.date_d_application égal à |2005-08-25|
+  définition avant_égal_au_plafond.plafond égal à 100 €
+  définition avant_égal_au_plafond.solde_avant_capitalisation égal à 100 €
+  définition avant_égal_au_plafond.intérêts_capitalisés égal à 0,01 €
+  définition avant_égal_au_plafond.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à faux
+  assertion avant_égal_au_plafond.solde_après_capitalisation = 100,01 €
+  assertion avant_égal_au_plafond.dépassement_après_capitalisation = vrai
+  assertion avant_égal_au_plafond.dépassement_permis_par_r221_86 = Présent contenu vrai
+
+  # Cas d'essai synthétique tiré de la fiche (cas 2), lecture A : plafond 100 €, solde 105 €, intérêts
+  # 5 € ; 110 €, dépassement permis.
+  définition déjà_au_dessus_lecture_solde.date_d_application égal à |2005-08-25|
+  définition déjà_au_dessus_lecture_solde.plafond égal à 100 €
+  définition déjà_au_dessus_lecture_solde.solde_avant_capitalisation égal à 105 €
+  définition déjà_au_dessus_lecture_solde.intérêts_capitalisés égal à 5 €
+  définition déjà_au_dessus_lecture_solde.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à vrai
+  assertion déjà_au_dessus_lecture_solde.solde_après_capitalisation = 110 €
+  assertion déjà_au_dessus_lecture_solde.dépassement_après_capitalisation = vrai
+  assertion déjà_au_dessus_lecture_solde.dépassement_permis_par_r221_86 = Présent contenu vrai
+
+  # Même cas, lecture B : dépassement non autorisé par l'article.
+  définition déjà_au_dessus_lecture_franchissement.date_d_application égal à |2005-08-25|
+  définition déjà_au_dessus_lecture_franchissement.plafond égal à 100 €
+  définition déjà_au_dessus_lecture_franchissement.solde_avant_capitalisation égal à 105 €
+  définition déjà_au_dessus_lecture_franchissement.intérêts_capitalisés égal à 5 €
+  définition déjà_au_dessus_lecture_franchissement.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à faux
+  assertion déjà_au_dessus_lecture_franchissement.dépassement_après_capitalisation = vrai
+  assertion déjà_au_dessus_lecture_franchissement.dépassement_permis_par_r221_86 = Présent contenu faux
+
+  # Cas d'essai synthétique : solde 105 €, aucun intérêt (0 €) ; dépassement constaté, rien à autoriser.
+  définition sans_intérêts.date_d_application égal à |2005-08-25|
+  définition sans_intérêts.plafond égal à 100 €
+  définition sans_intérêts.solde_avant_capitalisation égal à 105 €
+  définition sans_intérêts.intérêts_capitalisés égal à 0 €
+  définition sans_intérêts.appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond égal à vrai
+  assertion sans_intérêts.solde_après_capitalisation = 105 €
+  assertion sans_intérêts.dépassement_après_capitalisation = vrai
+  assertion sans_intérêts.dépassement_permis_par_r221_86 = Absent
+```

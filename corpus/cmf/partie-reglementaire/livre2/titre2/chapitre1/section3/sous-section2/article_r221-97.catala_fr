@@ -1,0 +1,114 @@
+#### Article R221-97|LEGIARTI000006683683
+
+Aucuns frais ni commission d'aucune sorte ne sont perçus pour l'ouverture, la gestion ou la clôture du livret jeune.
+
+Interface `FraisLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la liste des frais et commissions perçus, chacun avec sa nature (ouverture, gestion, clôture ou autre) et son montant. La sortie donne leur total, simple résumé, la liste des frais dont le montant n'est pas nul, si aucun montant n'est négatif, et si la gratuité est respectée : elle ne l'est que sans aucun frais non nul et sans montant négatif, un total nul ne suffisant pas.
+
+```catala
+déclaration énumération FraisLivretJeuneNature:
+  -- Ouverture
+  -- Gestion
+  -- Clôture
+  -- AutreFrais
+
+déclaration structure FraisLivretJeuneFrais:
+  donnée nature contenu FraisLivretJeuneNature
+  donnée montant contenu argent
+
+déclaration champ d'application FraisLivretJeune:
+  entrée date_d_application contenu date
+  entrée frais_et_commissions_perçus contenu liste de FraisLivretJeuneFrais
+  résultat total_des_frais_et_commissions contenu argent
+  résultat frais_perçus_non_nuls contenu liste de FraisLivretJeuneFrais
+  résultat montants_positifs_ou_nuls contenu booléen
+  résultat gratuité_respectée contenu booléen
+
+champ d'application FraisLivretJeune:
+  # LEGIARTI000006683683, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-97 (fiche) : total des montants reçus, résumé sans valeur de preuve.
+  définition total_des_frais_et_commissions égal à
+    Argent.somme de (transforme chaque frais parmi frais_et_commissions_perçus en frais.montant)
+
+  # Article R221-97 : « Aucuns frais ni commission d'aucune sorte ne sont perçus » ; contrôle frais par
+  # frais, un montant différent de 0 € est retenu.
+  # TODO juridique : le texte vise les frais « pour l'ouverture, la gestion ou la clôture » ; la fiche
+  # étend l'interdiction aux frais de nature AutreFrais (« d'aucune sorte ») sans appréciation dans
+  # l'interface.
+  définition frais_perçus_non_nuls égal à
+    liste de frais parmi frais_et_commissions_perçus tel que frais.montant != 0 €
+
+  # Article R221-97 (fiche) : un montant sous 0 € n'est pas un frais perçu et rend l'entrée invalide.
+  définition montants_positifs_ou_nuls égal à
+    pour tout frais parmi frais_et_commissions_perçus on a frais.montant >= 0 €
+
+  # Article R221-97 : gratuité respectée si aucun frais non nul n'est perçu (0 retenu) et si l'entrée
+  # est valide.
+  définition gratuité_respectée sous condition
+    nombre de frais_perçus_non_nuls = 0 et montants_positifs_ou_nuls
+  conséquence égal à vrai
+  # Article R221-97 : un frais non nul (au moins 1) ou une entrée invalide.
+  définition gratuité_respectée sous condition
+    nombre de frais_perçus_non_nuls > 0 ou non montants_positifs_ou_nuls
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestFraisLivretJeune:
+  aucun_frais champ d'application FraisLivretJeune
+  frais_nuls champ d'application FraisLivretJeune
+  frais_de_gestion champ d'application FraisLivretJeune
+  autre_frais champ d'application FraisLivretJeune
+  total_nul_trompeur champ d'application FraisLivretJeune
+
+champ d'application TestFraisLivretJeune:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun frais perçu.
+  définition aucun_frais.date_d_application égal à |2005-08-25|
+  définition aucun_frais.frais_et_commissions_perçus égal à []
+  assertion aucun_frais.total_des_frais_et_commissions = 0 €
+  assertion nombre de aucun_frais.frais_perçus_non_nuls = 0
+  assertion aucun_frais.montants_positifs_ou_nuls = vrai
+  assertion aucun_frais.gratuité_respectée = vrai
+
+  # Cas d'essai synthétique : frais d'ouverture et de clôture à 0 €.
+  définition frais_nuls.date_d_application égal à |2005-08-25|
+  définition frais_nuls.frais_et_commissions_perçus égal à [
+    FraisLivretJeuneFrais { -- nature: Ouverture -- montant: 0 € };
+    FraisLivretJeuneFrais { -- nature: Clôture -- montant: 0 € }]
+  assertion frais_nuls.total_des_frais_et_commissions = 0 €
+  assertion nombre de frais_nuls.frais_perçus_non_nuls = 0
+  assertion frais_nuls.gratuité_respectée = vrai
+
+  # Cas d'essai synthétique : 0,01 € de frais de gestion, juste au-dessus de zéro ; gratuité méconnue.
+  définition frais_de_gestion.date_d_application égal à |2005-08-25|
+  définition frais_de_gestion.frais_et_commissions_perçus égal à [
+    FraisLivretJeuneFrais { -- nature: Ouverture -- montant: 0 € };
+    FraisLivretJeuneFrais { -- nature: Gestion -- montant: 0,01 € }]
+  assertion frais_de_gestion.total_des_frais_et_commissions = 0,01 €
+  assertion nombre de frais_de_gestion.frais_perçus_non_nuls = 1
+  assertion frais_de_gestion.montants_positifs_ou_nuls = vrai
+  assertion frais_de_gestion.gratuité_respectée = faux
+
+  # Cas d'essai synthétique : 3 € d'un autre frais ; gratuité méconnue selon la fiche.
+  définition autre_frais.date_d_application égal à |2005-08-25|
+  définition autre_frais.frais_et_commissions_perçus égal à [
+    FraisLivretJeuneFrais { -- nature: AutreFrais -- montant: 3 € }]
+  assertion autre_frais.total_des_frais_et_commissions = 3 €
+  assertion autre_frais.frais_perçus_non_nuls = [FraisLivretJeuneFrais { -- nature: AutreFrais -- montant: 3 € }]
+  assertion autre_frais.gratuité_respectée = faux
+
+  # Cas d'essai synthétique tiré de la fiche : +5 € et −5 € totalisent 0 € ; deux frais non nuls, entrée
+  # invalide, gratuité non établie.
+  définition total_nul_trompeur.date_d_application égal à |2005-08-25|
+  définition total_nul_trompeur.frais_et_commissions_perçus égal à [
+    FraisLivretJeuneFrais { -- nature: Gestion -- montant: 5 € };
+    FraisLivretJeuneFrais { -- nature: Clôture -- montant: -5 € }]
+  assertion total_nul_trompeur.total_des_frais_et_commissions = 0 €
+  assertion nombre de total_nul_trompeur.frais_perçus_non_nuls = 2
+  assertion total_nul_trompeur.montants_positifs_ou_nuls = faux
+  assertion total_nul_trompeur.gratuité_respectée = faux
+```

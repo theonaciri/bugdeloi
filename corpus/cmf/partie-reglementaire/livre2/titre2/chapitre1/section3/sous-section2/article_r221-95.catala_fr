@@ -1,0 +1,98 @@
+#### Article R221-95|LEGIARTI000006683681
+
+En cas de clôture du compte en cours d'année, l'intérêt acquis est crédité au jour de la clôture du compte.
+
+Interface `ClôtureLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit la date de clôture du compte, l'intérêt acquis, calculé selon d'autres articles, et la lecture d'une clôture le 31 décembre, jour de la capitalisation annuelle de l'article R. 221-94 (candidat AMBIGUITE de la fiche). La sortie dit si la clôture intervient en cours d'année et, dans ce cas, donne la date de crédit des intérêts, celle de la clôture, et l'intérêt crédité ; sinon ces deux sorties valent `Absent`, ce qui ne signifie pas des intérêts nuls.
+
+```catala
+déclaration énumération ClôtureLivretJeuneLectureDu31Décembre:
+  -- ExclusionDu31Décembre
+  -- ClôtureLe31DécembreIncluse
+
+déclaration champ d'application ClôtureLivretJeune:
+  entrée date_d_application contenu date
+  entrée date_de_clôture contenu date
+  entrée intérêt_acquis contenu argent
+  entrée lecture_du_31_décembre contenu ClôtureLivretJeuneLectureDu31Décembre
+  résultat clôture_en_cours_d_année contenu booléen
+  résultat date_de_crédit_des_intérêts contenu optionnel de date
+  résultat intérêts_crédités contenu optionnel de argent
+
+champ d'application ClôtureLivretJeune:
+  # LEGIARTI000006683681, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-95 : « en cours d'année » ; toute clôture à une autre date que le 31 décembre (mois
+  # 12, jour 31).
+  définition clôture_en_cours_d_année sous condition
+    non (Date.accès_mois de date_de_clôture = 12 et Date.accès_jour de date_de_clôture = 31)
+  conséquence égal à vrai
+  # Article R221-95, candidat AMBIGUITE de la fiche : une clôture le 31 décembre (mois 12, jour 31)
+  # relève de cet article ou de la capitalisation annuelle selon la lecture reçue.
+  définition clôture_en_cours_d_année sous condition
+    Date.accès_mois de date_de_clôture = 12 et Date.accès_jour de date_de_clôture = 31
+  conséquence égal à
+    selon lecture_du_31_décembre sous forme
+    -- ExclusionDu31Décembre : faux
+    -- ClôtureLe31DécembreIncluse : vrai
+
+  # Article R221-95 : « l'intérêt acquis est crédité au jour de la clôture du compte ».
+  définition date_de_crédit_des_intérêts sous condition clôture_en_cours_d_année
+  conséquence égal à Présent contenu date_de_clôture
+  définition intérêts_crédités sous condition clôture_en_cours_d_année
+  conséquence égal à Présent contenu intérêt_acquis
+  # Article R221-95 : hors d'une clôture en cours d'année, l'article ne s'applique pas.
+  définition date_de_crédit_des_intérêts sous condition non clôture_en_cours_d_année
+  conséquence égal à Absent
+  définition intérêts_crédités sous condition non clôture_en_cours_d_année
+  conséquence égal à Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestClôtureLivretJeune:
+  clôture_en_cours_d_année champ d'application ClôtureLivretJeune
+  clôture_le_30_décembre champ d'application ClôtureLivretJeune
+  clôture_le_31_décembre_exclue champ d'application ClôtureLivretJeune
+  clôture_le_31_décembre_incluse champ d'application ClôtureLivretJeune
+
+champ d'application TestClôtureLivretJeune:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; clôture le 2026-06-15,
+  # intérêt 12 € crédité ce jour.
+  définition clôture_en_cours_d_année.date_d_application égal à |2005-08-25|
+  définition clôture_en_cours_d_année.date_de_clôture égal à |2026-06-15|
+  définition clôture_en_cours_d_année.intérêt_acquis égal à 12 €
+  définition clôture_en_cours_d_année.lecture_du_31_décembre égal à ExclusionDu31Décembre
+  assertion clôture_en_cours_d_année.clôture_en_cours_d_année = vrai
+  assertion clôture_en_cours_d_année.date_de_crédit_des_intérêts = Présent contenu |2026-06-15|
+  assertion clôture_en_cours_d_année.intérêts_crédités = Présent contenu 12 €
+
+  # Cas d'essai synthétique : clôture le 2026-12-30, veille du 31 décembre ; en cours d'année.
+  définition clôture_le_30_décembre.date_d_application égal à |2005-08-25|
+  définition clôture_le_30_décembre.date_de_clôture égal à |2026-12-30|
+  définition clôture_le_30_décembre.intérêt_acquis égal à 48 €
+  définition clôture_le_30_décembre.lecture_du_31_décembre égal à ExclusionDu31Décembre
+  assertion clôture_le_30_décembre.clôture_en_cours_d_année = vrai
+  assertion clôture_le_30_décembre.date_de_crédit_des_intérêts = Présent contenu |2026-12-30|
+  assertion clôture_le_30_décembre.intérêts_crédités = Présent contenu 48 €
+
+  # Cas d'essai synthétique tiré de la fiche : clôture le 2026-12-31, intérêt 50 €, lecture d'exclusion.
+  définition clôture_le_31_décembre_exclue.date_d_application égal à |2005-08-25|
+  définition clôture_le_31_décembre_exclue.date_de_clôture égal à |2026-12-31|
+  définition clôture_le_31_décembre_exclue.intérêt_acquis égal à 50 €
+  définition clôture_le_31_décembre_exclue.lecture_du_31_décembre égal à ExclusionDu31Décembre
+  assertion clôture_le_31_décembre_exclue.clôture_en_cours_d_année = faux
+  assertion clôture_le_31_décembre_exclue.date_de_crédit_des_intérêts = Absent
+  assertion clôture_le_31_décembre_exclue.intérêts_crédités = Absent
+
+  # Même cas, lecture d'inclusion : 50 € crédités le 2026-12-31.
+  définition clôture_le_31_décembre_incluse.date_d_application égal à |2005-08-25|
+  définition clôture_le_31_décembre_incluse.date_de_clôture égal à |2026-12-31|
+  définition clôture_le_31_décembre_incluse.intérêt_acquis égal à 50 €
+  définition clôture_le_31_décembre_incluse.lecture_du_31_décembre égal à ClôtureLe31DécembreIncluse
+  assertion clôture_le_31_décembre_incluse.clôture_en_cours_d_année = vrai
+  assertion clôture_le_31_décembre_incluse.date_de_crédit_des_intérêts = Présent contenu |2026-12-31|
+  assertion clôture_le_31_décembre_incluse.intérêts_crédités = Présent contenu 50 €
+```
