@@ -426,7 +426,7 @@ async function main() {
   const started = Date.now()
   if (cmd === 'start') {
     const count = agent || '30'
-    if (!/^(?:[1-9][0-9]?|100)$/.test(count) || leases().length || !budget().limit)
+    if (!/^(?:[1-9][0-9]{0,2}|1000)$/.test(count) || leases().length || !budget().limit)
       throw Error('Vérifier taille du lot, mémoire et baux en cours.')
     client('next', count)
   }

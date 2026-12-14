@@ -645,7 +645,7 @@ desk_next() {
 
 next_tasks() {
   local count=$1
-  [[ $count =~ ^([1-9][0-9]?|100)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 100."
+  [[ $count =~ ^([1-9][0-9]{0,2}|1000)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 1000."
   local handle=${BDL_HANDLE:-} status response
   if [[ -z $handle ]] && command -v gh >/dev/null; then
     handle=$(gh api user --jq .login 2>/dev/null) || handle=

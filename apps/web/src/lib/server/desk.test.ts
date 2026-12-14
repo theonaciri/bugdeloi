@@ -16,7 +16,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { beatResults, claimTask, renewLeases, updateLease } from './desk.ts'
 import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts'
-import { createDeskRateLimiter } from './desk-http.ts'
+import { createDeskRateLimiter, MAX_REQUESTS } from './desk-http.ts'
 import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 import { frozenInterfaces } from './interfaces.ts'
 
@@ -101,7 +101,7 @@ describe('schémas du desk', () => {
       family: 'openai',
       limit: 5,
     })
-    for (const invalid of ['limit=0', 'limit=101', 'limit=abc', 'role=unknown', 'extra=1']) {
+    for (const invalid of ['limit=0', 'limit=1001', 'limit=abc', 'role=unknown', 'extra=1']) {
       expect(parseDeskNextInput(new URLSearchParams(invalid))).toBeNull()
     }
   })
@@ -126,7 +126,7 @@ describe('schémas du desk', () => {
 
 test('débit indépendant par IP, avec délai de reprise', () => {
   const limit = createDeskRateLimiter()
-  for (let i = 0; i < 30; i++) expect(limit('192.0.2.1', 0)).toBeNull()
+  for (let i = 0; i < MAX_REQUESTS; i++) expect(limit('192.0.2.1', 0)).toBeNull()
   const rejected = limit('192.0.2.1', 1000)
   expect(rejected?.status).toBe(429)
   expect(rejected?.headers.get('retry-after')).toBe('59')

@@ -2,7 +2,9 @@ import { isIP } from 'node:net'
 import { json } from '@sveltejs/kit'
 
 const WINDOW_MS = 60_000
-const MAX_REQUESTS = 30
+/** Débit par adresse et par minute. Une meute de cent agents enchaîne prises, battements groupés
+ *  et remises : 600 laisse de la marge sans ouvrir le guichet public à un martèlement. */
+export const MAX_REQUESTS = 600
 const MAX_CLIENTS = 4096
 
 export function deskError(status: number, error: string, headers?: HeadersInit) {
