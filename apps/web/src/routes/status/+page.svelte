@@ -23,7 +23,19 @@ const runLabel: Record<string, string> = {
 <section class="bg-bg">
   <div class="container-wide space-y-4 py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight sm:text-5xl">État du service</h1>
-    <p class="text-lg font-semibold">{h.database.ok ? 'Tout fonctionne normalement' : 'La base des textes est temporairement inaccessible'}</p>
+    <p class="text-lg font-semibold">{h.database.ok ? 'La base des textes est accessible' : 'La base des textes est temporairement inaccessible'}</p>
+    {#if data.deployment}
+      {@const d = data.deployment}
+      <p>Version du site <a href={`https://github.com/theonaciri/bugdeloi/commit/${d.served}`}>{d.served.slice(0, 8)}</a> ·
+        {#if d.promoted === d.served}
+          Le traitement du corpus est terminé pour cette version.
+        {:else if d.promoted}
+          Dernière version traitée pour le corpus <a href={`https://github.com/theonaciri/bugdeloi/commit/${d.promoted}`}>{d.promoted.slice(0, 8)}</a>.
+        {:else}
+          Le traitement du corpus reste à confirmer.
+        {/if}
+      </p>
+    {/if}
     <p class="text-sm text-muted">Relevé du <time datetime={data.generatedAt}>{formatDateTime(data.generatedAt)}</time> · <a href="/api/status.json">Données pour le suivi automatique</a></p>
   </div>
 </section>

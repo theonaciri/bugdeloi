@@ -21,7 +21,7 @@ concurrency:
 jobs:
   corpus-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
@@ -59,7 +59,15 @@ jobs:
             exit "$status"
           }
 
-          bun scripts/check-corpus-pr.ts > "$log" 2>&1 || finish REJECTED 'N1 · anti-doublon' "$?"
+          bun scripts/check-corpus-pr.ts > "$log" 2>&1 || {
+            status=$?
+            # Le commentaire reste court. Le journal donne aussi le début du lot en cas de troncature.
+            if (( $(wc -l < "$log") > 30 || $(wc -c < "$log") > 4000 )); then
+              head -c 65536 "$log" | tr -d '\r' | sed 's/^/| /'
+              printf '\nFin du relevé ci-dessous. Pour tout relire, lancer bun scripts/check-corpus-pr.ts.\n'
+            fi
+            finish REJECTED 'N1 · anti-doublon' "$status"
+          }
 
           IMAGE="ghcr.io/${REPOSITORY_OWNER,,}/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328"
           docker pull "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"
