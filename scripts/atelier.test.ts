@@ -8,10 +8,12 @@ import {
   capacity,
   chunks,
   commonDeclarations,
+  depositPlan,
   oldestBeat,
   overlaps,
   renewalDue,
   renewedIds,
+  settings,
   submittedIds,
   vmStatAvailable,
 } from './atelier.ts'
@@ -287,6 +289,151 @@ test('huit processus partagent la file, reprise, blocage et nouvelle réservatio
     rmSync(join(root, '.bdl', 'leases', 'b.json'))
     expect(await watch.exited).toBe(0)
     expect(await new Response(watch.stderr).text()).toContain('arrêter ces tâches : a')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30000)
+
+test('réglages d’attente et de dépôt : valeurs prudentes par défaut, 0 désactive, valeur invalide refusée', () => {
+  expect(settings({})).toEqual({ waitMs: 540000, submitBatch: 30, submitAfterMs: 1200000, staleMs: 1800000 })
+  expect(
+    settings({ BDL_TAKE_WAIT_MINUTES: '0', BDL_SUBMIT_BATCH: '90', BDL_STALE_MINUTES: '5' }),
+  ).toMatchObject({
+    waitMs: 0,
+    submitBatch: 30,
+    staleMs: 300000,
+  })
+  expect(() => settings({ BDL_SUBMIT_BATCH: '0' })).toThrow('BDL_SUBMIT_BATCH')
+  expect(() => settings({ BDL_STALE_MINUTES: 'vite' })).toThrow('BDL_STALE_MINUTES')
+})
+
+test('dépôt glissant : lot plein, attente trop longue ou fin de vague', () => {
+  const now = 10 * 3600000
+  const job = (id: string, phase: string | null, minutesAgo = 0) => ({
+    id,
+    phase,
+    since: now - minutesAgo * 60000,
+  })
+  const after = 20 * 60000
+  // Fin de vague : tout ce qui est prêt part, les bloquées restent à part.
+  expect(depositPlan([job('a', 'prêt'), job('b', 'bloqué')], now, 30, after)).toEqual({
+    ids: ['a'],
+    partial: false,
+  })
+  // Une tâche en cours et peu de fiches récentes : attendre, avec l'échéance.
+  const wait = depositPlan([job('a', 'prêt', 5), job('b', 'en cours')], now, 30, after)
+  expect(wait).toEqual({ wait: expect.stringContaining('dans 15 min') })
+  // La plus ancienne attend depuis 20 minutes : dépôt partiel, la plus ancienne d'abord.
+  expect(depositPlan([job('a', 'prêt', 1), job('b', 'prêt', 25), job('c', null)], now, 30, after)).toEqual({
+    ids: ['b', 'a'],
+    partial: true,
+  })
+  // Assez de fiches pour une PR : dépôt sans attendre.
+  expect(depositPlan([job('a', 'prêt'), job('b', 'prêt'), job('c', 'en cours')], now, 2, after)).toEqual({
+    ids: ['a', 'b'],
+    partial: true,
+  })
+  // Délai désactivé : seule la taille du lot déclenche.
+  expect('wait' in depositPlan([job('a', 'prêt', 600), job('b', 'en cours')], now, 30, 0)).toBe(true)
+  expect(depositPlan([job('b', 'en cours')], now, 30, after)).toEqual({ wait: 'Aucune fiche prête.' })
+})
+
+test('take distingue plafond et fin de file, et reprend une tâche sans écriture', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bdl-reprise-'))
+  const b = board(root)
+  try {
+    const tasks = Array.from({ length: 2 }, (_, i) => ({
+      id: 't' + i,
+      key: 'k' + i,
+      model: 'test',
+      family: 'openai',
+      role: 'analyst',
+      paths: [],
+      blind: [],
+    }))
+    const [t0] = tasks as [(typeof tasks)[0]]
+    b.confirmed(tasks, Date.now())
+    const one = () => 1
+    expect(b.take(tasks, 'A', one)?.id).toBe('t0')
+    // Plafond atteint alors que t1 attend : refus « place », l'agent doit patienter.
+    expect(b.take(tasks, 'B', one)).toBeNull()
+    expect(b.refusal()).toBe('place')
+    expect(b.take(tasks, 'B', () => 2)?.id).toBe('t1')
+    // Plus aucune tâche libre et des agents actifs : refus « fin ».
+    const recent = () => Date.now()
+    expect(b.take(tasks, 'C', () => 4, 60000, recent)).toBeNull()
+    expect(b.refusal()).toBe('fin')
+    // Sans écriture depuis plus d'une minute, la tâche de A revient à C. A ne peut plus la remettre.
+    const old = () => Date.now() - 120000
+    const since = Date.now()
+    while (Date.now() === since) {}
+    expect(b.take(tasks, 'C', () => 4, 1, old)?.id).toBe('t0')
+    expect(b.state(t0)?.agent).toBe('C')
+    expect(() => b.finish(t0, 'A', 'prêt')).toThrow('Affectation invalide')
+    // Reprise désactivée (0) : rien n'est repris.
+    expect(b.take(tasks, 'D', () => 4, 0, old)).toBeNull()
+  } finally {
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('un agent sans place attend et prend la tâche libérée par une remise', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bdl-attente-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const env = {
+    ...process.env,
+    BDL_AGENTS: '1',
+    BDL_AGENT_GIB: '0.01',
+    BDL_RESERVE_GIB: '0.01',
+    BDL_TAKE_WAIT_MINUTES: '0.5',
+  }
+  const run = (...args: string[]) =>
+    Bun.spawn([process.execPath, file, ...args], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+  try {
+    mkdirSync(join(root, '.bdl', 'leases'), { recursive: true })
+    mkdirSync(join(root, 'corpus', 'analyses'), { recursive: true })
+    const keys = ['a', 'b'].map((id) => {
+      writeFileSync(
+        join(root, '.bdl', 'leases', id + '.json'),
+        JSON.stringify({
+          task: { id, role: 'analyst', allowed_paths: ['analyses/' + id + '.md'] },
+          origin: 'https://example.org',
+          family: 'openai',
+          model: 'test',
+          lease: 'privé' + id,
+        }),
+      )
+      writeFileSync(join(root, 'corpus', 'analyses', id + '.md'), 'fiche')
+      return {
+        id,
+        key: Bun.SHA256.hash('privé' + id, 'hex'),
+        model: 'test',
+        family: 'openai',
+        role: 'analyst',
+        paths: [],
+        blind: [],
+      }
+    })
+    const b = board(join(root, '.bdl'))
+    b.confirmed(keys, Date.now())
+    b.close()
+    const first = run('take', 'A')
+    const taken = JSON.parse(await new Response(first.stdout).text()).id
+    expect(await first.exited).toBe(0)
+    const started = Date.now()
+    const waiting = run('take', 'B')
+    await Bun.sleep(1000)
+    expect(waiting.exitCode).toBeNull()
+    expect(await run('ready', 'A', taken).exited).toBe(0)
+    const out = await new Response(waiting.stdout).text()
+    expect(await waiting.exited).toBe(0)
+    expect(JSON.parse(out).id).toBe(taken === 'a' ? 'b' : 'a')
+    // Réveillé par l'écriture de la remise, sans attendre le délai d'une minute.
+    expect(Date.now() - started).toBeLessThan(20000)
+    // Plus rien de libre : fin immédiate, sans attendre.
+    const last = run('take', 'C')
+    expect(await new Response(last.stdout).text()).toContain('Plus aucune tâche libre')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
