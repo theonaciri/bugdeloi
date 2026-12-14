@@ -4,6 +4,8 @@ L'engagement de la caution mentionné dans l'article L. 131-40 est éteint aprè
 
 Interface `CautionChèqueL131_43@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit la date de l'engagement de la caution (`Absent` si elle n'est pas établie), la date d'observation, les demandes et poursuites en justice connues avec leur date, le caractère complet de ce relevé et, au besoin, l'appréciation de l'arrondi des six mois calendaires quand le quantième manque dans le sixième mois. La sortie donne l'échéance (le jour de l'échéance est le dernier jour du délai) et l'état de l'engagement : sans appréciation, les deux arrondis sont calculés, l'échéance est à qualifier quand ils divergent et l'extinction reste ferme seulement là où ils concordent (candidat AMBIGUITE de la fiche).
+
 ```catala
 déclaration énumération NatureActeL131_43:
   -- DemandeEnJustice
@@ -36,47 +38,364 @@ déclaration champ d'application CautionChèqueL131_43:
   entrée appréciation_arrondi_du_délai contenu optionnel de ArrondiDuDélaiL131_43
   résultat échéance_du_délai contenu ÉchéanceDuDélaiL131_43
   résultat extinction_de_l_engagement contenu ExtinctionCautionL131_43
-```
+  interne départ_connu contenu booléen
+  interne échéance_jour_précédent contenu optionnel de date
+  interne échéance_jour_suivant contenu optionnel de date
+  interne échéance_au_plus_tôt contenu optionnel de date
+  interne échéance_au_plus_tard contenu optionnel de date
+  interne acte_au_plus_tard_à_l_échéance_au_plus_tôt contenu booléen
+  interne acte_à_date_inconnue contenu booléen
+  interne acte_entre_les_deux_échéances contenu booléen
+  interne observation_au_plus_tard_à_l_échéance_au_plus_tôt contenu booléen
+  interne observation_entre_les_deux_échéances contenu booléen
+  interne observation_après_l_échéance_au_plus_tard contenu booléen
 
-```catala
+# Article L131-43 : un jour connu, au plus tard à une échéance connue (le jour de l'échéance compris).
+déclaration au_plus_tard_à_l131_43 contenu booléen
+  dépend de
+    jour_examiné contenu optionnel de date,
+    borne contenu optionnel de date
+  égal à
+    selon jour_examiné sous forme
+    -- Présent contenu j :
+      (selon borne sous forme
+       -- Présent contenu b : j <= b
+       -- Absent : faux)
+    -- Absent : faux
+
+# Article L131-43 : un jour connu, strictement après une échéance connue.
+déclaration strictement_après_l131_43 contenu booléen
+  dépend de
+    jour_examiné contenu optionnel de date,
+    borne contenu optionnel de date
+  égal à
+    selon jour_examiné sous forme
+    -- Présent contenu j :
+      (selon borne sous forme
+       -- Présent contenu b : j > b
+       -- Absent : faux)
+    -- Absent : faux
+
 champ d'application CautionChèqueL131_43:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645033
+  # LEGIARTI000006645033, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006645033 (art. L. 131-43, délai de six mois calendaires)
-  constante durée_du_délai_en_mois contenu entier égal à 6
+  # Article L131-43 : le point de départ est l'engagement de la caution (fiche d'analyse).
+  définition départ_connu égal à
+    selon date_de_l_engagement_de_la_caution sous forme
+    -- Présent contenu départ : vrai
+    -- Absent : faux
 
-  définition échéance_du_délai égal à
-    si date_de_l_engagement_de_la_caution = aucun alors
-      ÉchéanceInconnue
-    sinon
-      ÉchéanceÀQualifier
-      # TODO : calcul des six mois calendaires avec l'arrondi (appréciation_arrondi_du_délai),
-      # à compléter et vérifier avec le compilateur Catala 1.3.2 avant emploi
+  # Article L131-43 : « après six mois », mois calendaires ; quantième absent ramené au dernier jour
+  # du mois (lecture JourPrécédent).
+  définition échéance_jour_précédent égal à
+    selon date_de_l_engagement_de_la_caution sous forme
+    # Article L131-43 : « après six mois ».
+    -- Présent contenu départ : Présent contenu (Date.ajout_arrondi_inférieur de départ, 6 mois)
+    -- Absent : Absent
 
-  définition extinction_de_l_engagement égal à
-    si date_de_l_engagement_de_la_caution = aucun alors
-      ExtinctionÀQualifier
-    sinon
-      ExtinctionÀQualifier
-      # TODO : ordre des conditions (1) à (4) de la fiche N1, non encore traduit
+  # Article L131-43 : « après six mois » ; quantième absent reporté au premier jour du mois suivant
+  # (lecture JourSuivant).
+  définition échéance_jour_suivant égal à
+    selon date_de_l_engagement_de_la_caution sous forme
+    # Article L131-43 : « après six mois ».
+    -- Présent contenu départ : Présent contenu (Date.ajout_arrondi_supérieur de départ, 6 mois)
+    -- Absent : Absent
+
+  # Candidat AMBIGUITE de la fiche : l'appréciation retient une lecture ; sans elle, l'échéance au plus
+  # tôt est celle de la lecture JourPrécédent.
+  définition échéance_au_plus_tôt égal à
+    selon appréciation_arrondi_du_délai sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- JourPrécédent : échéance_jour_précédent
+       -- JourSuivant : échéance_jour_suivant)
+    -- Absent : échéance_jour_précédent
+
+  # Candidat AMBIGUITE de la fiche : sans appréciation, l'échéance au plus tard est celle de la
+  # lecture JourSuivant.
+  définition échéance_au_plus_tard égal à
+    selon appréciation_arrondi_du_délai sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- JourPrécédent : échéance_jour_précédent
+       -- JourSuivant : échéance_jour_suivant)
+    -- Absent : échéance_jour_suivant
+
+  # Article L131-43 : « ni demandes ni poursuites en justice » pendant le délai ; un seul acte suffit.
+  définition acte_au_plus_tard_à_l_échéance_au_plus_tôt égal à
+    existe acte parmi actes_judiciaires tel que
+      au_plus_tard_à_l131_43 de acte.date_de_l_acte, échéance_au_plus_tôt
+  définition acte_à_date_inconnue égal à
+    existe acte parmi actes_judiciaires tel que acte.date_de_l_acte = Absent
+  définition acte_entre_les_deux_échéances égal à
+    existe acte parmi actes_judiciaires tel que
+      strictement_après_l131_43 de acte.date_de_l_acte, échéance_au_plus_tôt
+      et au_plus_tard_à_l131_43 de acte.date_de_l_acte, échéance_au_plus_tard
+
+  # Article L131-43 : « après six mois » ; l'extinction ne se constate qu'après l'échéance.
+  définition observation_au_plus_tard_à_l_échéance_au_plus_tôt égal à
+    au_plus_tard_à_l131_43 de (Présent contenu date_d_observation), échéance_au_plus_tôt
+  définition observation_entre_les_deux_échéances égal à
+    strictement_après_l131_43 de (Présent contenu date_d_observation), échéance_au_plus_tôt
+    et au_plus_tard_à_l131_43 de (Présent contenu date_d_observation), échéance_au_plus_tard
+  définition observation_après_l_échéance_au_plus_tard égal à
+    strictement_après_l131_43 de (Présent contenu date_d_observation), échéance_au_plus_tard
+
+  # ---------- Échéance du délai ----------
+
+  # Fiche d'analyse : sans date de départ, l'échéance est inconnue.
+  définition échéance_du_délai sous condition
+    non départ_connu
+  conséquence égal à ÉchéanceInconnue
+
+  # Article L131-43 : six mois ; les deux lectures de l'arrondi concordent, ou l'appréciation en
+  # retient une.
+  définition échéance_du_délai sous condition
+    départ_connu et échéance_au_plus_tôt = échéance_au_plus_tard
+  conséquence égal à
+    selon échéance_au_plus_tôt sous forme
+    -- Présent contenu échéance : ÉchéanceConnue contenu échéance
+    -- Absent : ÉchéanceInconnue
+
+  # Candidat AMBIGUITE de la fiche : sans appréciation, les deux lectures divergent.
+  définition échéance_du_délai sous condition
+    départ_connu et échéance_au_plus_tôt != échéance_au_plus_tard
+  conséquence égal à ÉchéanceÀQualifier
+
+  # ---------- Extinction de l'engagement ----------
+
+  # TODO juridique : la fiche ne dit pas explicitement l'état de l'engagement quand la date de départ
+  # est inconnue ; aucun acte ni aucune observation ne peut alors être situé dans le délai, et l'état
+  # est laissé à qualifier, comme pour un acte à date inconnue (fiche, condition 3).
+  définition extinction_de_l_engagement sous condition
+    non départ_connu
+  conséquence égal à ExtinctionÀQualifier
+
+  # Article L131-43 : relevé complet, aucun acte dans le délai et observation après l'échéance :
+  # l'engagement est éteint (fiche, condition 4).
+  étiquette extinction_selon_le_relevé
+  définition extinction_de_l_engagement sous condition
+    départ_connu et relevé_des_actes_complet
+    et non acte_au_plus_tard_à_l_échéance_au_plus_tôt et non acte_à_date_inconnue
+    et non acte_entre_les_deux_échéances et observation_après_l_échéance_au_plus_tard
+  conséquence égal à EngagementÉteint
+
+  # Article L131-43 : acte à date inconnue, acte ou observation entre les deux échéances, ou relevé
+  # incomplet : l'extinction est à qualifier (fiche, condition 3).
+  étiquette extinction_selon_le_relevé
+  définition extinction_de_l_engagement sous condition
+    départ_connu
+    et (acte_à_date_inconnue ou acte_entre_les_deux_échéances
+        ou observation_entre_les_deux_échéances ou non relevé_des_actes_complet)
+  conséquence égal à ExtinctionÀQualifier
+
+  # Article L131-43 : une demande ou poursuite pendant le délai, ou un délai non encore écoulé,
+  # empêchent l'extinction (fiche, conditions 1 et 2, qui priment).
+  exception extinction_selon_le_relevé
+  définition extinction_de_l_engagement sous condition
+    départ_connu
+    et (acte_au_plus_tard_à_l_échéance_au_plus_tôt
+        ou observation_au_plus_tard_à_l_échéance_au_plus_tôt)
+  conséquence égal à EngagementNonÉteint
 ```
 
 ```catala
 #[test]
-champ d'application TestEngagementInconnuL131_43:
-  définition CautionChèqueL131_43.date_d_application égal à |2005-12-31|
-  définition CautionChèqueL131_43.date_de_l_engagement_de_la_caution égal à aucun
-  définition CautionChèqueL131_43.date_d_observation égal à |2025-03-01|
-  définition CautionChèqueL131_43.actes_judiciaires égal à []
-  définition CautionChèqueL131_43.relevé_des_actes_complet égal à vrai
-  définition CautionChèqueL131_43.appréciation_arrondi_du_délai égal à aucun
+déclaration champ d'application TestCautionChèqueL131_43:
+  éteint champ d'application CautionChèqueL131_43
+  observation_le_jour_de_l_échéance champ d'application CautionChèqueL131_43
+  observation_le_lendemain champ d'application CautionChèqueL131_43
+  demande_le_jour_de_l_échéance champ d'application CautionChèqueL131_43
+  poursuite_après_l_échéance champ d'application CautionChèqueL131_43
+  acte_sans_date champ d'application CautionChèqueL131_43
+  relevé_incomplet champ d'application CautionChèqueL131_43
+  relevé_incomplet_délai_non_écoulé champ d'application CautionChèqueL131_43
+  départ_inconnu champ d'application CautionChèqueL131_43
+  fin_de_mois_à_qualifier champ d'application CautionChèqueL131_43
+  fin_de_mois_jour_précédent champ d'application CautionChèqueL131_43
+  fin_de_mois_jour_suivant champ d'application CautionChèqueL131_43
+  fin_de_mois_après_les_deux champ d'application CautionChèqueL131_43
+  fin_de_mois_avant_les_deux champ d'application CautionChèqueL131_43
+  fin_de_mois_acte_entre_les_deux champ d'application CautionChèqueL131_43
 
-  assertion CautionChèqueL131_43.échéance_du_délai = ÉchéanceInconnue
+champ d'application TestCautionChèqueL131_43:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement le
+  # 2025-01-15, échéance 2025-07-15, observation 2025-07-20, aucun acte, relevé complet : éteint.
+  définition éteint.date_d_application égal à |2005-12-31|
+  définition éteint.date_de_l_engagement_de_la_caution égal à Présent contenu |2025-01-15|
+  définition éteint.date_d_observation égal à |2025-07-20|
+  définition éteint.actes_judiciaires égal à []
+  définition éteint.relevé_des_actes_complet égal à vrai
+  définition éteint.appréciation_arrondi_du_délai égal à Absent
+  assertion éteint.échéance_du_délai = ÉchéanceConnue contenu |2025-07-15|
+  assertion éteint.extinction_de_l_engagement = EngagementÉteint
+
+  # Cas d'essai synthétique : observation le jour de l'échéance, dernier jour du délai : non éteint.
+  définition observation_le_jour_de_l_échéance.date_d_application égal à |2005-12-31|
+  définition observation_le_jour_de_l_échéance.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2025-01-15|
+  définition observation_le_jour_de_l_échéance.date_d_observation égal à |2025-07-15|
+  définition observation_le_jour_de_l_échéance.actes_judiciaires égal à []
+  définition observation_le_jour_de_l_échéance.relevé_des_actes_complet égal à vrai
+  définition observation_le_jour_de_l_échéance.appréciation_arrondi_du_délai égal à Absent
+  assertion observation_le_jour_de_l_échéance.extinction_de_l_engagement = EngagementNonÉteint
+
+  # Cas d'essai synthétique : observation le lendemain de l'échéance : éteint.
+  définition observation_le_lendemain.date_d_application égal à |2005-12-31|
+  définition observation_le_lendemain.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2025-01-15|
+  définition observation_le_lendemain.date_d_observation égal à |2025-07-16|
+  définition observation_le_lendemain.actes_judiciaires égal à []
+  définition observation_le_lendemain.relevé_des_actes_complet égal à vrai
+  définition observation_le_lendemain.appréciation_arrondi_du_délai égal à Absent
+  assertion observation_le_lendemain.extinction_de_l_engagement = EngagementÉteint
+
+  # Cas d'essai synthétique : demande en justice le jour de l'échéance : non éteint.
+  définition demande_le_jour_de_l_échéance.date_d_application égal à |2005-12-31|
+  définition demande_le_jour_de_l_échéance.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2025-01-15|
+  définition demande_le_jour_de_l_échéance.date_d_observation égal à |2025-09-01|
+  définition demande_le_jour_de_l_échéance.actes_judiciaires égal à [
+    ActeJudiciaireL131_43 {
+      -- nature_de_l_acte: DemandeEnJustice
+      -- date_de_l_acte: Présent contenu |2025-07-15|
+    }
+  ]
+  définition demande_le_jour_de_l_échéance.relevé_des_actes_complet égal à vrai
+  définition demande_le_jour_de_l_échéance.appréciation_arrondi_du_délai égal à Absent
+  assertion demande_le_jour_de_l_échéance.extinction_de_l_engagement = EngagementNonÉteint
+
+  # Cas d'essai synthétique : poursuite le lendemain de l'échéance, hors délai : éteint.
+  définition poursuite_après_l_échéance.date_d_application égal à |2005-12-31|
+  définition poursuite_après_l_échéance.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2025-01-15|
+  définition poursuite_après_l_échéance.date_d_observation égal à |2025-09-01|
+  définition poursuite_après_l_échéance.actes_judiciaires égal à [
+    ActeJudiciaireL131_43 {
+      -- nature_de_l_acte: PoursuiteEnJustice
+      -- date_de_l_acte: Présent contenu |2025-07-16|
+    }
+  ]
+  définition poursuite_après_l_échéance.relevé_des_actes_complet égal à vrai
+  définition poursuite_après_l_échéance.appréciation_arrondi_du_délai égal à Absent
+  assertion poursuite_après_l_échéance.extinction_de_l_engagement = EngagementÉteint
+
+  # Cas d'essai synthétique : acte à date inconnue, observation après l'échéance : à qualifier.
+  définition acte_sans_date.date_d_application égal à |2005-12-31|
+  définition acte_sans_date.date_de_l_engagement_de_la_caution égal à Présent contenu |2025-01-15|
+  définition acte_sans_date.date_d_observation égal à |2025-09-01|
+  définition acte_sans_date.actes_judiciaires égal à [
+    ActeJudiciaireL131_43 {
+      -- nature_de_l_acte: DemandeEnJustice
+      -- date_de_l_acte: Absent
+    }
+  ]
+  définition acte_sans_date.relevé_des_actes_complet égal à vrai
+  définition acte_sans_date.appréciation_arrondi_du_délai égal à Absent
+  assertion acte_sans_date.extinction_de_l_engagement = ExtinctionÀQualifier
+
+  # Cas d'essai synthétique : relevé incomplet, aucun acte connu, observation après l'échéance.
+  définition relevé_incomplet.date_d_application égal à |2005-12-31|
+  définition relevé_incomplet.date_de_l_engagement_de_la_caution égal à Présent contenu |2025-01-15|
+  définition relevé_incomplet.date_d_observation égal à |2025-09-01|
+  définition relevé_incomplet.actes_judiciaires égal à []
+  définition relevé_incomplet.relevé_des_actes_complet égal à faux
+  définition relevé_incomplet.appréciation_arrondi_du_délai égal à Absent
+  assertion relevé_incomplet.extinction_de_l_engagement = ExtinctionÀQualifier
+
+  # Cas d'essai synthétique : relevé incomplet mais délai non écoulé : non éteint.
+  définition relevé_incomplet_délai_non_écoulé.date_d_application égal à |2005-12-31|
+  définition relevé_incomplet_délai_non_écoulé.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2025-01-15|
+  définition relevé_incomplet_délai_non_écoulé.date_d_observation égal à |2025-07-14|
+  définition relevé_incomplet_délai_non_écoulé.actes_judiciaires égal à []
+  définition relevé_incomplet_délai_non_écoulé.relevé_des_actes_complet égal à faux
+  définition relevé_incomplet_délai_non_écoulé.appréciation_arrondi_du_délai égal à Absent
+  assertion relevé_incomplet_délai_non_écoulé.extinction_de_l_engagement = EngagementNonÉteint
+
+  # Cas d'essai synthétique : date de l'engagement inconnue.
+  définition départ_inconnu.date_d_application égal à |2005-12-31|
+  définition départ_inconnu.date_de_l_engagement_de_la_caution égal à Absent
+  définition départ_inconnu.date_d_observation égal à |2025-09-01|
+  définition départ_inconnu.actes_judiciaires égal à []
+  définition départ_inconnu.relevé_des_actes_complet égal à vrai
+  définition départ_inconnu.appréciation_arrondi_du_délai égal à Absent
+  assertion départ_inconnu.échéance_du_délai = ÉchéanceInconnue
+  assertion départ_inconnu.extinction_de_l_engagement = ExtinctionÀQualifier
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE de la fiche : engagement le 2024-08-31,
+  # observation le 2025-03-01, aucun acte, relevé complet, sans appréciation : à qualifier.
+  définition fin_de_mois_à_qualifier.date_d_application égal à |2005-12-31|
+  définition fin_de_mois_à_qualifier.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2024-08-31|
+  définition fin_de_mois_à_qualifier.date_d_observation égal à |2025-03-01|
+  définition fin_de_mois_à_qualifier.actes_judiciaires égal à []
+  définition fin_de_mois_à_qualifier.relevé_des_actes_complet égal à vrai
+  définition fin_de_mois_à_qualifier.appréciation_arrondi_du_délai égal à Absent
+  assertion fin_de_mois_à_qualifier.échéance_du_délai = ÉchéanceÀQualifier
+  assertion fin_de_mois_à_qualifier.extinction_de_l_engagement = ExtinctionÀQualifier
+
+  # Même cas, lecture JourPrécédent : échéance le 2025-02-28, engagement éteint le 2025-03-01.
+  définition fin_de_mois_jour_précédent.date_d_application égal à |2005-12-31|
+  définition fin_de_mois_jour_précédent.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2024-08-31|
+  définition fin_de_mois_jour_précédent.date_d_observation égal à |2025-03-01|
+  définition fin_de_mois_jour_précédent.actes_judiciaires égal à []
+  définition fin_de_mois_jour_précédent.relevé_des_actes_complet égal à vrai
+  définition fin_de_mois_jour_précédent.appréciation_arrondi_du_délai égal à
+    Présent contenu JourPrécédent
+  assertion fin_de_mois_jour_précédent.échéance_du_délai = ÉchéanceConnue contenu |2025-02-28|
+  assertion fin_de_mois_jour_précédent.extinction_de_l_engagement = EngagementÉteint
+
+  # Même cas, lecture JourSuivant : échéance le 2025-03-01, dernier jour du délai : non éteint.
+  définition fin_de_mois_jour_suivant.date_d_application égal à |2005-12-31|
+  définition fin_de_mois_jour_suivant.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2024-08-31|
+  définition fin_de_mois_jour_suivant.date_d_observation égal à |2025-03-01|
+  définition fin_de_mois_jour_suivant.actes_judiciaires égal à []
+  définition fin_de_mois_jour_suivant.relevé_des_actes_complet égal à vrai
+  définition fin_de_mois_jour_suivant.appréciation_arrondi_du_délai égal à
+    Présent contenu JourSuivant
+  assertion fin_de_mois_jour_suivant.échéance_du_délai = ÉchéanceConnue contenu |2025-03-01|
+  assertion fin_de_mois_jour_suivant.extinction_de_l_engagement = EngagementNonÉteint
+
+  # Cas d'essai synthétique : sans appréciation, observation le 2025-03-02, après les deux échéances :
+  # les deux lectures concordent, éteint.
+  définition fin_de_mois_après_les_deux.date_d_application égal à |2005-12-31|
+  définition fin_de_mois_après_les_deux.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2024-08-31|
+  définition fin_de_mois_après_les_deux.date_d_observation égal à |2025-03-02|
+  définition fin_de_mois_après_les_deux.actes_judiciaires égal à []
+  définition fin_de_mois_après_les_deux.relevé_des_actes_complet égal à vrai
+  définition fin_de_mois_après_les_deux.appréciation_arrondi_du_délai égal à Absent
+  assertion fin_de_mois_après_les_deux.échéance_du_délai = ÉchéanceÀQualifier
+  assertion fin_de_mois_après_les_deux.extinction_de_l_engagement = EngagementÉteint
+
+  # Cas d'essai synthétique : sans appréciation, observation le 2025-02-28, au plus tard aux deux
+  # échéances : non éteint.
+  définition fin_de_mois_avant_les_deux.date_d_application égal à |2005-12-31|
+  définition fin_de_mois_avant_les_deux.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2024-08-31|
+  définition fin_de_mois_avant_les_deux.date_d_observation égal à |2025-02-28|
+  définition fin_de_mois_avant_les_deux.actes_judiciaires égal à []
+  définition fin_de_mois_avant_les_deux.relevé_des_actes_complet égal à vrai
+  définition fin_de_mois_avant_les_deux.appréciation_arrondi_du_délai égal à Absent
+  assertion fin_de_mois_avant_les_deux.extinction_de_l_engagement = EngagementNonÉteint
+
+  # Cas d'essai synthétique : sans appréciation, demande le 2025-03-01, entre les deux échéances,
+  # observation le 2025-04-01 : à qualifier.
+  définition fin_de_mois_acte_entre_les_deux.date_d_application égal à |2005-12-31|
+  définition fin_de_mois_acte_entre_les_deux.date_de_l_engagement_de_la_caution égal à
+    Présent contenu |2024-08-31|
+  définition fin_de_mois_acte_entre_les_deux.date_d_observation égal à |2025-04-01|
+  définition fin_de_mois_acte_entre_les_deux.actes_judiciaires égal à [
+    ActeJudiciaireL131_43 {
+      -- nature_de_l_acte: DemandeEnJustice
+      -- date_de_l_acte: Présent contenu |2025-03-01|
+    }
+  ]
+  définition fin_de_mois_acte_entre_les_deux.relevé_des_actes_complet égal à vrai
+  définition fin_de_mois_acte_entre_les_deux.appréciation_arrondi_du_délai égal à Absent
+  assertion fin_de_mois_acte_entre_les_deux.extinction_de_l_engagement = ExtinctionÀQualifier
 ```
-
-Points à vérifier avant emploi :
-
-- Je n'ai pas compilé ce fichier : la syntaxe exacte des constantes, des tests et des fonctions de date de Catala 1.3.2 doit être contrôlée avec le compilateur.
-- Le calcul des six mois calendaires, l'arrondi et l'ordre des conditions (1) à (4) ne sont pas encore traduits. Les branches marquées « TODO » ne sont pas une implémentation finale : ne pas fusionner en l'état.
-- Le test couvre seulement le cas « date d'engagement inconnue ». Le cas candidat AMBIGUITE (engagement le 31 août 2024, observation le 1er mars 2025) reste à ajouter une fois le calcul écrit.

@@ -4,6 +4,8 @@ Ni le décès du tireur ni son incapacité survenant après l'émission ne touch
 
 Interface `EffetsDécèsIncapacitéTireurL131_36@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant décrit séparément le décès et l'incapacité du tireur par leur moment par rapport à l'émission : aucun, établi postérieur, établi antérieur ou d'ordre non établi. Pour chaque événement, la sortie vaut `EffetsMaintenus` s'il est postérieur, `SansObjetAucunÉvénement` s'il n'a pas eu lieu, `ÉvénementAntérieurNonRégléParCetArticle` s'il est antérieur (cas que l'article ne règle pas) et `OrdreDeLÉvénementInconnu`, état à qualifier, quand l'ordre n'est pas établi.
+
 ```catala
 déclaration énumération EffetsDécèsIncapacitéTireurL131_36MomentDuDécès:
   -- PasDeDécès
@@ -23,9 +25,6 @@ déclaration énumération EffetsDécèsIncapacitéTireurL131_36Effet:
   -- ÉvénementAntérieurNonRégléParCetArticle
   -- OrdreDeLÉvénementInconnu
 
-# LEGIARTI000006644950
-définition date_de_version_L131_36 égal à |2005-12-31|
-
 déclaration champ d'application EffetsDécèsIncapacitéTireurL131_36:
   entrée date_d_application contenu date
   entrée moment_du_décès contenu EffetsDécèsIncapacitéTireurL131_36MomentDuDécès
@@ -34,36 +33,72 @@ déclaration champ d'application EffetsDécèsIncapacitéTireurL131_36:
   résultat effet_de_l_incapacité_sur_le_chèque contenu EffetsDécèsIncapacitéTireurL131_36Effet
 
 champ d'application EffetsDécèsIncapacitéTireurL131_36:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644950
+  # LEGIARTI000006644950, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006644950 : un décès ou une incapacité postérieur à l'émission ne touche pas aux effets du chèque
+  # Article L131-36 : le décès du tireur survenant après l'émission ne touche pas aux effets du
+  # chèque. Les autres moments ne sont pas réglés par l'article et restent visibles (fiche d'analyse).
   définition effet_du_décès_sur_le_chèque égal à
-    filtrer moment_du_décès avec pattern
-    | PasDeDécès ⟶ SansObjetAucunÉvénement
-    | DécèsPostérieurÀLÉmission ⟶ EffetsMaintenus
-    | DécèsAntérieurÀLÉmission ⟶ ÉvénementAntérieurNonRégléParCetArticle
-    | DécèsDOrdreInconnu ⟶ OrdreDeLÉvénementInconnu
+    selon moment_du_décès sous forme
+    -- PasDeDécès : SansObjetAucunÉvénement
+    -- DécèsPostérieurÀLÉmission : EffetsMaintenus
+    -- DécèsAntérieurÀLÉmission : ÉvénementAntérieurNonRégléParCetArticle
+    -- DécèsDOrdreInconnu : OrdreDeLÉvénementInconnu
 
-  # LEGIARTI000006644950 : même règle pour l'incapacité du tireur
+  # Article L131-36 : de même pour l'incapacité du tireur survenant après l'émission.
   définition effet_de_l_incapacité_sur_le_chèque égal à
-    filtrer moment_de_l_incapacité avec pattern
-    | PasDIncapacité ⟶ SansObjetAucunÉvénement
-    | IncapacitéPostérieureÀLÉmission ⟶ EffetsMaintenus
-    | IncapacitéAntérieureÀLÉmission ⟶ ÉvénementAntérieurNonRégléParCetArticle
-    | IncapacitéDOrdreInconnu ⟶ OrdreDeLÉvénementInconnu
+    selon moment_de_l_incapacité sous forme
+    -- PasDIncapacité : SansObjetAucunÉvénement
+    -- IncapacitéPostérieureÀLÉmission : EffetsMaintenus
+    -- IncapacitéAntérieureÀLÉmission : ÉvénementAntérieurNonRégléParCetArticle
+    -- IncapacitéDOrdreInconnu : OrdreDeLÉvénementInconnu
 ```
 
 ```catala
 #[test]
-champ d'application TestDécèsPostérieurÀLÉmission:
-  définition résultat égal à EffetsDécèsIncapacitéTireurL131_36 {
-    -- date_d_application: |2005-12-31|
-    -- moment_du_décès: DécèsPostérieurÀLÉmission
-    -- moment_de_l_incapacité: PasDIncapacité
-  }
-  assertion résultat.effet_du_décès_sur_le_chèque = EffetsMaintenus
-  assertion résultat.effet_de_l_incapacité_sur_le_chèque = SansObjetAucunÉvénement
-```
+déclaration champ d'application TestEffetsDécèsIncapacitéTireurL131_36:
+  postérieurs champ d'application EffetsDécèsIncapacitéTireurL131_36
+  aucun_événement champ d'application EffetsDécèsIncapacitéTireurL131_36
+  antérieurs champ d'application EffetsDécèsIncapacitéTireurL131_36
+  ordre_inconnu champ d'application EffetsDécèsIncapacitéTireurL131_36
+  décès_postérieur_incapacité_antérieure champ d'application EffetsDécèsIncapacitéTireurL131_36
 
-Remarque : ce fichier n'a pas été compilé (aucun outil lancé, comme demandé). L'opérateur `>=@` remplace `>=` car Catala 1.3.2 compare les dates avec les opérateurs `…@`. La syntaxe d'appel du sous-champ d'application dans le bloc de test est à vérifier avec `catala typecheck`.
+champ d'application TestEffetsDécèsIncapacitéTireurL131_36:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès et incapacité
+  # postérieurs à l'émission, les effets sont maintenus.
+  définition postérieurs.date_d_application égal à |2005-12-31|
+  définition postérieurs.moment_du_décès égal à DécèsPostérieurÀLÉmission
+  définition postérieurs.moment_de_l_incapacité égal à IncapacitéPostérieureÀLÉmission
+  assertion postérieurs.effet_du_décès_sur_le_chèque = EffetsMaintenus
+  assertion postérieurs.effet_de_l_incapacité_sur_le_chèque = EffetsMaintenus
+
+  # Cas d'essai synthétique : aucun événement.
+  définition aucun_événement.date_d_application égal à |2005-12-31|
+  définition aucun_événement.moment_du_décès égal à PasDeDécès
+  définition aucun_événement.moment_de_l_incapacité égal à PasDIncapacité
+  assertion aucun_événement.effet_du_décès_sur_le_chèque = SansObjetAucunÉvénement
+  assertion aucun_événement.effet_de_l_incapacité_sur_le_chèque = SansObjetAucunÉvénement
+
+  # Cas d'essai synthétique : événements antérieurs à l'émission, non réglés par l'article.
+  définition antérieurs.date_d_application égal à |2005-12-31|
+  définition antérieurs.moment_du_décès égal à DécèsAntérieurÀLÉmission
+  définition antérieurs.moment_de_l_incapacité égal à IncapacitéAntérieureÀLÉmission
+  assertion antérieurs.effet_du_décès_sur_le_chèque = ÉvénementAntérieurNonRégléParCetArticle
+  assertion antérieurs.effet_de_l_incapacité_sur_le_chèque = ÉvénementAntérieurNonRégléParCetArticle
+
+  # Cas d'essai synthétique : ordre non établi, à qualifier.
+  définition ordre_inconnu.date_d_application égal à |2005-12-31|
+  définition ordre_inconnu.moment_du_décès égal à DécèsDOrdreInconnu
+  définition ordre_inconnu.moment_de_l_incapacité égal à IncapacitéDOrdreInconnu
+  assertion ordre_inconnu.effet_du_décès_sur_le_chèque = OrdreDeLÉvénementInconnu
+  assertion ordre_inconnu.effet_de_l_incapacité_sur_le_chèque = OrdreDeLÉvénementInconnu
+
+  # Cas d'essai synthétique : les deux événements sont examinés séparément.
+  définition décès_postérieur_incapacité_antérieure.date_d_application égal à |2005-12-31|
+  définition décès_postérieur_incapacité_antérieure.moment_du_décès égal à DécèsPostérieurÀLÉmission
+  définition décès_postérieur_incapacité_antérieure.moment_de_l_incapacité égal à
+    IncapacitéAntérieureÀLÉmission
+  assertion décès_postérieur_incapacité_antérieure.effet_du_décès_sur_le_chèque = EffetsMaintenus
+  assertion décès_postérieur_incapacité_antérieure.effet_de_l_incapacité_sur_le_chèque =
+    ÉvénementAntérieurNonRégléParCetArticle
+```

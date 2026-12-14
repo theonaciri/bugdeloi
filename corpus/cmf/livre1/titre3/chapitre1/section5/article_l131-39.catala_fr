@@ -2,9 +2,9 @@
 
 Lorsqu'un chèque est stipulé payable en une monnaie n'ayant pas cours en France, le montant peut en être payé, dans le délai de présentation du chèque, d'après sa valeur en euros au jour du paiement. Si le paiement n'a pas été effectué à la présentation, le porteur peut, à son choix, demander que le montant du chèque soit payé en monnaie ayant cours en France d'après le cours, soit du jour de la présentation, soit du jour du paiement. Les usages français pour la cotation des différentes monnaies étrangères dans lesquelles sont libellés les chèques doivent être suivis pour déterminer la valeur de ces monnaies, en monnaie ayant cours en France. Toutefois, le tireur peut stipuler que la somme à payer sera calculée d'après un cours déterminé dans le chèque. Les règles ci-énoncées ne s'appliquent pas au cas où le tireur stipule une clause de paiement effectif en une monnaie étrangère. Si le montant du chèque est indiqué dans une monnaie ayant la même dénomination, mais une valeur différente, dans le pays d'émission et dans celui du paiement, on est présumé s'être référé à la monnaie du lieu du paiement.
 
-Je ne peux pas produire la suite complète à l'identique : la déclaration du champ d'application dans la fiche est tronquée à `entrée montant_indiqué_en_`, et le texte fourni ne permet pas de la reconstituer sans inventer des champs. Voici la partie fiable, avec les emplacements à compléter marqués.
-
 Interface `PaiementChèqueDeviseÉtrangèreL131_39@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant fournit le montant en unités de la devise, les cours (en euros par unité, établis selon les usages français de cotation) dont il dispose, les faits de paiement à la présentation et dans le délai de présentation de l'article L131-32, le choix éventuel du porteur, le cours stipulé et la clause de paiement effectif. La sortie donne l'état de la conversion, le cours et le montant en euros retenus (`Absent` seulement pour les causes que nomme l'état) et la monnaie de référence. Un paiement fait à la présentation mais hors du délai n'entre dans aucune des deux premières phrases : l'interface n'a pas d'entrée pour trancher le candidat AMBIGUITE de la fiche, et la sortie reste `PaiementHorsDélaiÀQualifier` ; `paiement_hors_délai_de_présentation` marque ce fait.
 
 ```catala
 déclaration énumération PaiementChèqueDeviseÉtrangèreL131_39MonnaieDeRéférence:
@@ -44,22 +44,459 @@ déclaration champ d'application PaiementChèqueDeviseÉtrangèreL131_39:
   résultat cours_retenu contenu optionnel de décimal
   résultat montant_en_euros_retenu contenu optionnel de argent
   résultat monnaie_de_référence contenu PaiementChèqueDeviseÉtrangèreL131_39MonnaieDeRéférence
+  interne dans_le_champ contenu booléen
+  interne cours_stipulé_reçu contenu booléen
+  interne cours_identiques_sans_choix contenu booléen
 
 champ d'application PaiementChèqueDeviseÉtrangèreL131_39:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644986
+  # LEGIARTI000006644986, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-# TODO juridique : test provisoire sur la borne de version, en attendant la déclaration complète de la fiche.
-#[test]
-champ d'application TestVersionApplicable:
-  définition date_d_application égal à |2005-12-31|
-  assertion date_d_application >= |2005-12-31|
+  # Article L131-39, première phrase : chèque « stipulé payable en une monnaie n'ayant pas cours en
+  # France ».
+  définition dans_le_champ égal à non monnaie_du_chèque_a_cours_en_France
+
+  # Article L131-39, quatrième phrase : cours « déterminé dans le chèque ».
+  définition cours_stipulé_reçu égal à
+    selon cours_stipulé_dans_le_chèque sous forme
+    -- Présent contenu cours_stipulé : vrai
+    -- Absent : faux
+
+  # Article L131-39, deuxième phrase : sans choix du porteur, les deux cours reçus et égaux ne laissent
+  # rien à choisir (interface).
+  définition cours_identiques_sans_choix égal à
+    choix_du_cours_par_le_porteur = Absent
+    et cours_de_la_devise_en_euros_au_jour_de_présentation =
+      cours_de_la_devise_en_euros_au_jour_de_paiement
+    et (selon cours_de_la_devise_en_euros_au_jour_de_présentation sous forme
+        -- Présent contenu cours_commun : vrai
+        -- Absent : faux)
+
+  # Article L131-39, première et deuxième phrases : un paiement fait à la présentation après le délai
+  # de présentation (candidat AMBIGUITE de la fiche).
+  définition paiement_hors_délai_de_présentation égal à
+    dans_le_champ et paiement_effectué_à_la_présentation et non dans_le_délai_de_présentation
+
+  # ---------- État de la conversion ----------
+
+  # Article L131-39, première phrase : hors du champ, l'article n'ouvre aucune conversion.
+  étiquette règles_de_base_état
+  définition état_de_la_conversion sous condition
+    non dans_le_champ
+  conséquence égal à AucuneConversionMonnaieAyantCoursEnFrance
+
+  # Article L131-39, première phrase : paiement dans le délai de présentation, d'après la valeur en
+  # euros au jour du paiement.
+  étiquette règles_de_base_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et dans_le_délai_de_présentation
+  conséquence égal à
+    selon cours_de_la_devise_en_euros_au_jour_de_paiement sous forme
+    -- Présent contenu cours_du_paiement : ConversionParCoursDuJourDePaiement
+    -- Absent : CoursNécessaireNonReçu
+
+  # TODO juridique : candidat AMBIGUITE de la fiche. Paiement à la présentation hors du délai : ni la
+  # première phrase (« dans le délai ») ni la deuxième (« n'a pas été effectué à la présentation ») ne
+  # s'applique littéralement ; l'interface n'a pas d'entrée d'appréciation, l'état reste à qualifier.
+  étiquette règles_de_base_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et paiement_effectué_à_la_présentation et non dans_le_délai_de_présentation
+  conséquence égal à PaiementHorsDélaiÀQualifier
+
+  # Article L131-39, deuxième phrase : paiement non effectué à la présentation, choix du porteur ; plus
+  # spécifique, elle prévaut sur la première phrase (fiche d'analyse).
+  étiquette seconde_règle_état exception règles_de_base_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation
+    et choix_du_cours_par_le_porteur = Présent contenu CoursDuJourDePrésentation
+  conséquence égal à
+    selon cours_de_la_devise_en_euros_au_jour_de_présentation sous forme
+    -- Présent contenu cours_de_présentation : ConversionParCoursDuJourDePrésentation
+    -- Absent : CoursNécessaireNonReçu
+  # Article L131-39, deuxième phrase : choix du cours du jour du paiement.
+  étiquette seconde_règle_état exception règles_de_base_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation
+    et choix_du_cours_par_le_porteur = Présent contenu CoursDuJourDePaiement
+  conséquence égal à
+    selon cours_de_la_devise_en_euros_au_jour_de_paiement sous forme
+    -- Présent contenu cours_du_paiement : ConversionParCoursDuJourDePaiement
+    -- Absent : CoursNécessaireNonReçu
+  # Article L131-39, deuxième phrase : sans choix et avec deux cours égaux, rien à choisir.
+  étiquette seconde_règle_état exception règles_de_base_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation et cours_identiques_sans_choix
+  conséquence égal à ConversionSansChoixCoursIdentiques
+  # Article L131-39, deuxième phrase : « à son choix » ; sans choix exprimé, le choix reste à faire.
+  étiquette seconde_règle_état exception règles_de_base_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation
+    et choix_du_cours_par_le_porteur = Absent et non cours_identiques_sans_choix
+  conséquence égal à ChoixDuCoursÀFaireParLePorteur
+
+  # Article L131-39, quatrième phrase : « Toutefois, le tireur peut stipuler » un cours déterminé dans
+  # le chèque.
+  étiquette cours_stipulé_état exception seconde_règle_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et cours_stipulé_reçu
+  conséquence égal à ConversionParCoursStipulé
+
+  # Article L131-39, cinquième phrase : la clause de paiement effectif écarte les règles ci-énoncées.
+  exception cours_stipulé_état
+  définition état_de_la_conversion sous condition
+    dans_le_champ et clause_de_paiement_effectif_en_devise_étrangère
+  conséquence égal à AucuneConversionClauseDePaiementEffectif
+
+  # ---------- Cours retenu ----------
+
+  # Article L131-39, première phrase : hors du champ, aucun cours.
+  étiquette règles_de_base_cours
+  définition cours_retenu sous condition
+    non dans_le_champ
+  conséquence égal à Absent
+
+  # Article L131-39, première phrase : cours du jour du paiement, dans le délai de présentation.
+  étiquette règles_de_base_cours
+  définition cours_retenu sous condition
+    dans_le_champ et dans_le_délai_de_présentation
+  conséquence égal à cours_de_la_devise_en_euros_au_jour_de_paiement
+
+  # TODO juridique : candidat AMBIGUITE de la fiche (paiement à la présentation hors du délai) ; aucun
+  # cours n'est retenu tant que le cas n'est pas qualifié.
+  étiquette règles_de_base_cours
+  définition cours_retenu sous condition
+    dans_le_champ et paiement_effectué_à_la_présentation et non dans_le_délai_de_présentation
+  conséquence égal à Absent
+
+  # Article L131-39, deuxième phrase : cours du jour de la présentation, au choix du porteur.
+  étiquette seconde_règle_cours exception règles_de_base_cours
+  définition cours_retenu sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation
+    et choix_du_cours_par_le_porteur = Présent contenu CoursDuJourDePrésentation
+  conséquence égal à cours_de_la_devise_en_euros_au_jour_de_présentation
+  # Article L131-39, deuxième phrase : cours du jour du paiement, au choix du porteur.
+  étiquette seconde_règle_cours exception règles_de_base_cours
+  définition cours_retenu sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation
+    et choix_du_cours_par_le_porteur = Présent contenu CoursDuJourDePaiement
+  conséquence égal à cours_de_la_devise_en_euros_au_jour_de_paiement
+  # Article L131-39, deuxième phrase : sans choix, deux cours égaux ; le cours commun.
+  étiquette seconde_règle_cours exception règles_de_base_cours
+  définition cours_retenu sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation et cours_identiques_sans_choix
+  conséquence égal à cours_de_la_devise_en_euros_au_jour_de_présentation
+  # Article L131-39, deuxième phrase : choix à faire, aucun cours retenu.
+  étiquette seconde_règle_cours exception règles_de_base_cours
+  définition cours_retenu sous condition
+    dans_le_champ et non paiement_effectué_à_la_présentation
+    et choix_du_cours_par_le_porteur = Absent et non cours_identiques_sans_choix
+  conséquence égal à Absent
+
+  # Article L131-39, quatrième phrase : le cours déterminé dans le chèque.
+  étiquette cours_stipulé_cours exception seconde_règle_cours
+  définition cours_retenu sous condition
+    dans_le_champ et cours_stipulé_reçu
+  conséquence égal à cours_stipulé_dans_le_chèque
+
+  # Article L131-39, cinquième phrase : la clause de paiement effectif ferme toute conversion.
+  exception cours_stipulé_cours
+  définition cours_retenu sous condition
+    dans_le_champ et clause_de_paiement_effectif_en_devise_étrangère
+  conséquence égal à Absent
+
+  # ---------- Montant en euros ----------
+
+  # Article L131-39, première et deuxième phrases : valeur en euros, montant en devise multiplié par le
+  # cours retenu.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition montant_en_euros_retenu égal à
+    selon cours_retenu sous forme
+    -- Présent contenu cours : Présent contenu (montant_indiqué_en_devise * cours)
+    -- Absent : Absent
+
+  # Article L131-39, sixième phrase : même dénomination, valeur différente ; présomption en faveur de
+  # la monnaie du lieu du paiement.
+  définition monnaie_de_référence sous condition
+    monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+  conséquence égal à MonnaieDuLieuDePaiementPrésumée
+  # Article L131-39, sixième phrase : hors de ce cas, la monnaie indiquée sur le chèque est retenue.
+  définition monnaie_de_référence sous condition
+    non monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+  conséquence égal à MonnaieIndiquéeSurLeChèqueRetenue
 ```
 
-Points bloquants avant de continuer :
+```catala
+#[test]
+déclaration champ d'application TestPaiementChèqueDeviseÉtrangèreL131_39:
+  paiement_dans_le_délai champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  cours_du_paiement_non_reçu champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  choix_présentation champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  choix_paiement_hors_délai champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  choix_présentation_cours_non_reçu champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  choix_à_faire champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  cours_identiques champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  hors_délai_à_qualifier champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  cours_stipulé champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  clause_de_paiement_effectif champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  monnaie_ayant_cours champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  même_dénomination champ d'application PaiementChèqueDeviseÉtrangèreL131_39
+  cas_arrondi champ d'application PaiementChèqueDeviseÉtrangèreL131_39
 
-1. **Déclaration d'interface incomplète.** Il manque la suite du champ d'application (montant, cours, clauses de paiement, dates, sortie). Sans elle, je ne peux pas la recopier à l'identique, ni écrire les règles et les `#[test]`.
-2. **Constantes et citations.** Aucune constante n'est encore écrite. Chacune devra être précédée de son commentaire de citation (`# LEGIARTI000006644986` ou `# Article L131-39`, selon le format retenu).
-3. **Test.** Le bloc `#[test]` avec une `assertion` vérifiable dépend du champ d'application complet. Je l'ajouterai dès que la déclaration sera disponible.
+champ d'application TestPaiementChèqueDeviseÉtrangèreL131_39:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 unités payées à la
+  # présentation dans le délai, cours du jour du paiement 1,20 : 100 × 1,20 = 120 €.
+  définition paiement_dans_le_délai.date_d_application égal à |2005-12-31|
+  définition paiement_dans_le_délai.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition paiement_dans_le_délai.montant_indiqué_en_devise égal à 100 €
+  définition paiement_dans_le_délai.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition paiement_dans_le_délai.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition paiement_dans_le_délai.paiement_effectué_à_la_présentation égal à vrai
+  définition paiement_dans_le_délai.dans_le_délai_de_présentation égal à vrai
+  définition paiement_dans_le_délai.choix_du_cours_par_le_porteur égal à Absent
+  définition paiement_dans_le_délai.cours_stipulé_dans_le_chèque égal à Absent
+  définition paiement_dans_le_délai.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition paiement_dans_le_délai.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion paiement_dans_le_délai.état_de_la_conversion = ConversionParCoursDuJourDePaiement
+  assertion paiement_dans_le_délai.paiement_hors_délai_de_présentation = faux
+  assertion paiement_dans_le_délai.cours_retenu = Présent contenu 1,20
+  assertion paiement_dans_le_délai.montant_en_euros_retenu = Présent contenu 120 €
+  assertion paiement_dans_le_délai.monnaie_de_référence = MonnaieIndiquéeSurLeChèqueRetenue
 
-Si vous me renvoyez la fiche complète (`corpus/analyses/LEGIARTI000006644986.md`), je termine la traduction dans le même format.
+  # Cas d'essai synthétique : même cas, cours du jour du paiement non reçu.
+  définition cours_du_paiement_non_reçu.date_d_application égal à |2005-12-31|
+  définition cours_du_paiement_non_reçu.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition cours_du_paiement_non_reçu.montant_indiqué_en_devise égal à 100 €
+  définition cours_du_paiement_non_reçu.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition cours_du_paiement_non_reçu.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Absent
+  définition cours_du_paiement_non_reçu.paiement_effectué_à_la_présentation égal à vrai
+  définition cours_du_paiement_non_reçu.dans_le_délai_de_présentation égal à vrai
+  définition cours_du_paiement_non_reçu.choix_du_cours_par_le_porteur égal à Absent
+  définition cours_du_paiement_non_reçu.cours_stipulé_dans_le_chèque égal à Absent
+  définition cours_du_paiement_non_reçu.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition cours_du_paiement_non_reçu.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion cours_du_paiement_non_reçu.état_de_la_conversion = CoursNécessaireNonReçu
+  assertion cours_du_paiement_non_reçu.cours_retenu = Absent
+  assertion cours_du_paiement_non_reçu.montant_en_euros_retenu = Absent
+
+  # Cas d'essai synthétique : paiement non effectué à la présentation, dans le délai, le porteur choisit
+  # le cours du jour de la présentation 1,10 : 110 €.
+  définition choix_présentation.date_d_application égal à |2005-12-31|
+  définition choix_présentation.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition choix_présentation.montant_indiqué_en_devise égal à 100 €
+  définition choix_présentation.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition choix_présentation.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition choix_présentation.paiement_effectué_à_la_présentation égal à faux
+  définition choix_présentation.dans_le_délai_de_présentation égal à vrai
+  définition choix_présentation.choix_du_cours_par_le_porteur égal à
+    Présent contenu CoursDuJourDePrésentation
+  définition choix_présentation.cours_stipulé_dans_le_chèque égal à Absent
+  définition choix_présentation.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition choix_présentation.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion choix_présentation.état_de_la_conversion = ConversionParCoursDuJourDePrésentation
+  assertion choix_présentation.cours_retenu = Présent contenu 1,10
+  assertion choix_présentation.montant_en_euros_retenu = Présent contenu 110 €
+
+  # Cas d'essai synthétique : paiement non effectué à la présentation, hors délai, choix du cours du
+  # jour du paiement 1,20 : 120 €.
+  définition choix_paiement_hors_délai.date_d_application égal à |2005-12-31|
+  définition choix_paiement_hors_délai.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition choix_paiement_hors_délai.montant_indiqué_en_devise égal à 100 €
+  définition choix_paiement_hors_délai.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition choix_paiement_hors_délai.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition choix_paiement_hors_délai.paiement_effectué_à_la_présentation égal à faux
+  définition choix_paiement_hors_délai.dans_le_délai_de_présentation égal à faux
+  définition choix_paiement_hors_délai.choix_du_cours_par_le_porteur égal à
+    Présent contenu CoursDuJourDePaiement
+  définition choix_paiement_hors_délai.cours_stipulé_dans_le_chèque égal à Absent
+  définition choix_paiement_hors_délai.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition choix_paiement_hors_délai.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion choix_paiement_hors_délai.état_de_la_conversion = ConversionParCoursDuJourDePaiement
+  assertion choix_paiement_hors_délai.paiement_hors_délai_de_présentation = faux
+  assertion choix_paiement_hors_délai.cours_retenu = Présent contenu 1,20
+  assertion choix_paiement_hors_délai.montant_en_euros_retenu = Présent contenu 120 €
+
+  # Cas d'essai synthétique : choix du cours du jour de la présentation, cours non reçu.
+  définition choix_présentation_cours_non_reçu.date_d_application égal à |2005-12-31|
+  définition choix_présentation_cours_non_reçu.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition choix_présentation_cours_non_reçu.montant_indiqué_en_devise égal à 100 €
+  définition choix_présentation_cours_non_reçu.cours_de_la_devise_en_euros_au_jour_de_présentation
+    égal à Absent
+  définition choix_présentation_cours_non_reçu.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition choix_présentation_cours_non_reçu.paiement_effectué_à_la_présentation égal à faux
+  définition choix_présentation_cours_non_reçu.dans_le_délai_de_présentation égal à vrai
+  définition choix_présentation_cours_non_reçu.choix_du_cours_par_le_porteur égal à
+    Présent contenu CoursDuJourDePrésentation
+  définition choix_présentation_cours_non_reçu.cours_stipulé_dans_le_chèque égal à Absent
+  définition choix_présentation_cours_non_reçu.clause_de_paiement_effectif_en_devise_étrangère égal à
+    faux
+  définition choix_présentation_cours_non_reçu.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion choix_présentation_cours_non_reçu.état_de_la_conversion = CoursNécessaireNonReçu
+  assertion choix_présentation_cours_non_reçu.cours_retenu = Absent
+  assertion choix_présentation_cours_non_reçu.montant_en_euros_retenu = Absent
+
+  # Cas d'essai synthétique : paiement non effectué à la présentation, cours différents, pas de choix.
+  définition choix_à_faire.date_d_application égal à |2005-12-31|
+  définition choix_à_faire.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition choix_à_faire.montant_indiqué_en_devise égal à 100 €
+  définition choix_à_faire.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition choix_à_faire.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition choix_à_faire.paiement_effectué_à_la_présentation égal à faux
+  définition choix_à_faire.dans_le_délai_de_présentation égal à vrai
+  définition choix_à_faire.choix_du_cours_par_le_porteur égal à Absent
+  définition choix_à_faire.cours_stipulé_dans_le_chèque égal à Absent
+  définition choix_à_faire.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition choix_à_faire.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion choix_à_faire.état_de_la_conversion = ChoixDuCoursÀFaireParLePorteur
+  assertion choix_à_faire.cours_retenu = Absent
+  assertion choix_à_faire.montant_en_euros_retenu = Absent
+
+  # Cas d'essai synthétique : pas de choix, deux cours égaux à 1,10 : 110 €.
+  définition cours_identiques.date_d_application égal à |2005-12-31|
+  définition cours_identiques.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition cours_identiques.montant_indiqué_en_devise égal à 100 €
+  définition cours_identiques.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition cours_identiques.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,10
+  définition cours_identiques.paiement_effectué_à_la_présentation égal à faux
+  définition cours_identiques.dans_le_délai_de_présentation égal à faux
+  définition cours_identiques.choix_du_cours_par_le_porteur égal à Absent
+  définition cours_identiques.cours_stipulé_dans_le_chèque égal à Absent
+  définition cours_identiques.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition cours_identiques.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion cours_identiques.état_de_la_conversion = ConversionSansChoixCoursIdentiques
+  assertion cours_identiques.cours_retenu = Présent contenu 1,10
+  assertion cours_identiques.montant_en_euros_retenu = Présent contenu 110 €
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE de la fiche : 100 unités, cours 1,10 et 1,20,
+  # paiement à la présentation hors du délai, choix du cours de la présentation ; à qualifier.
+  définition hors_délai_à_qualifier.date_d_application égal à |2005-12-31|
+  définition hors_délai_à_qualifier.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition hors_délai_à_qualifier.montant_indiqué_en_devise égal à 100 €
+  définition hors_délai_à_qualifier.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition hors_délai_à_qualifier.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition hors_délai_à_qualifier.paiement_effectué_à_la_présentation égal à vrai
+  définition hors_délai_à_qualifier.dans_le_délai_de_présentation égal à faux
+  définition hors_délai_à_qualifier.choix_du_cours_par_le_porteur égal à
+    Présent contenu CoursDuJourDePrésentation
+  définition hors_délai_à_qualifier.cours_stipulé_dans_le_chèque égal à Absent
+  définition hors_délai_à_qualifier.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition hors_délai_à_qualifier.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion hors_délai_à_qualifier.état_de_la_conversion = PaiementHorsDélaiÀQualifier
+  assertion hors_délai_à_qualifier.paiement_hors_délai_de_présentation = vrai
+  assertion hors_délai_à_qualifier.cours_retenu = Absent
+  assertion hors_délai_à_qualifier.montant_en_euros_retenu = Absent
+
+  # Cas d'essai synthétique : cours stipulé 1,15 ; il l'emporte sur le cours du jour du paiement :
+  # 100 × 1,15 = 115 €.
+  définition cours_stipulé.date_d_application égal à |2005-12-31|
+  définition cours_stipulé.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition cours_stipulé.montant_indiqué_en_devise égal à 100 €
+  définition cours_stipulé.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition cours_stipulé.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition cours_stipulé.paiement_effectué_à_la_présentation égal à vrai
+  définition cours_stipulé.dans_le_délai_de_présentation égal à vrai
+  définition cours_stipulé.choix_du_cours_par_le_porteur égal à Absent
+  définition cours_stipulé.cours_stipulé_dans_le_chèque égal à Présent contenu 1,15
+  définition cours_stipulé.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition cours_stipulé.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion cours_stipulé.état_de_la_conversion = ConversionParCoursStipulé
+  assertion cours_stipulé.cours_retenu = Présent contenu 1,15
+  assertion cours_stipulé.montant_en_euros_retenu = Présent contenu 115 €
+
+  # Cas d'essai synthétique : clause de paiement effectif, même avec un cours stipulé ; aucune
+  # conversion.
+  définition clause_de_paiement_effectif.date_d_application égal à |2005-12-31|
+  définition clause_de_paiement_effectif.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition clause_de_paiement_effectif.montant_indiqué_en_devise égal à 100 €
+  définition clause_de_paiement_effectif.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition clause_de_paiement_effectif.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition clause_de_paiement_effectif.paiement_effectué_à_la_présentation égal à vrai
+  définition clause_de_paiement_effectif.dans_le_délai_de_présentation égal à vrai
+  définition clause_de_paiement_effectif.choix_du_cours_par_le_porteur égal à Absent
+  définition clause_de_paiement_effectif.cours_stipulé_dans_le_chèque égal à Présent contenu 1,15
+  définition clause_de_paiement_effectif.clause_de_paiement_effectif_en_devise_étrangère égal à vrai
+  définition clause_de_paiement_effectif.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion clause_de_paiement_effectif.état_de_la_conversion =
+    AucuneConversionClauseDePaiementEffectif
+  assertion clause_de_paiement_effectif.cours_retenu = Absent
+  assertion clause_de_paiement_effectif.montant_en_euros_retenu = Absent
+
+  # Cas d'essai synthétique : monnaie ayant cours en France, l'article n'ouvre aucune conversion.
+  définition monnaie_ayant_cours.date_d_application égal à |2005-12-31|
+  définition monnaie_ayant_cours.monnaie_du_chèque_a_cours_en_France égal à vrai
+  définition monnaie_ayant_cours.montant_indiqué_en_devise égal à 100 €
+  définition monnaie_ayant_cours.cours_de_la_devise_en_euros_au_jour_de_présentation égal à Absent
+  définition monnaie_ayant_cours.cours_de_la_devise_en_euros_au_jour_de_paiement égal à Absent
+  définition monnaie_ayant_cours.paiement_effectué_à_la_présentation égal à vrai
+  définition monnaie_ayant_cours.dans_le_délai_de_présentation égal à faux
+  définition monnaie_ayant_cours.choix_du_cours_par_le_porteur égal à Absent
+  définition monnaie_ayant_cours.cours_stipulé_dans_le_chèque égal à Absent
+  définition monnaie_ayant_cours.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition monnaie_ayant_cours.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion monnaie_ayant_cours.état_de_la_conversion = AucuneConversionMonnaieAyantCoursEnFrance
+  assertion monnaie_ayant_cours.paiement_hors_délai_de_présentation = faux
+  assertion monnaie_ayant_cours.cours_retenu = Absent
+  assertion monnaie_ayant_cours.montant_en_euros_retenu = Absent
+
+  # Cas d'essai synthétique : même dénomination, valeur différente ; monnaie du lieu du paiement.
+  définition même_dénomination.date_d_application égal à |2005-12-31|
+  définition même_dénomination.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition même_dénomination.montant_indiqué_en_devise égal à 100 €
+  définition même_dénomination.cours_de_la_devise_en_euros_au_jour_de_présentation égal à
+    Présent contenu 1,10
+  définition même_dénomination.cours_de_la_devise_en_euros_au_jour_de_paiement égal à
+    Présent contenu 1,20
+  définition même_dénomination.paiement_effectué_à_la_présentation égal à vrai
+  définition même_dénomination.dans_le_délai_de_présentation égal à vrai
+  définition même_dénomination.choix_du_cours_par_le_porteur égal à Absent
+  définition même_dénomination.cours_stipulé_dans_le_chèque égal à Absent
+  définition même_dénomination.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition même_dénomination.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à vrai
+  assertion même_dénomination.monnaie_de_référence = MonnaieDuLieuDePaiementPrésumée
+  assertion même_dénomination.montant_en_euros_retenu = Présent contenu 120 €
+
+  # Cas d'essai synthétique : 100,01 unités au cours 1,105 = 110,51105, arrondi par Catala à 110,51 €.
+  définition cas_arrondi.date_d_application égal à |2005-12-31|
+  définition cas_arrondi.monnaie_du_chèque_a_cours_en_France égal à faux
+  définition cas_arrondi.montant_indiqué_en_devise égal à 100,01 €
+  définition cas_arrondi.cours_de_la_devise_en_euros_au_jour_de_présentation égal à Absent
+  définition cas_arrondi.cours_de_la_devise_en_euros_au_jour_de_paiement égal à Présent contenu 1,105
+  définition cas_arrondi.paiement_effectué_à_la_présentation égal à vrai
+  définition cas_arrondi.dans_le_délai_de_présentation égal à vrai
+  définition cas_arrondi.choix_du_cours_par_le_porteur égal à Absent
+  définition cas_arrondi.cours_stipulé_dans_le_chèque égal à Absent
+  définition cas_arrondi.clause_de_paiement_effectif_en_devise_étrangère égal à faux
+  définition cas_arrondi.monnaie_même_dénomination_valeur_différente_entre_émission_et_paiement
+    égal à faux
+  assertion cas_arrondi.montant_en_euros_retenu = Présent contenu 110,51 €
+```

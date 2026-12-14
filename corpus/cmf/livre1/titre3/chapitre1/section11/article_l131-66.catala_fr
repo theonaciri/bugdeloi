@@ -4,9 +4,9 @@ Aucune prorogation de délai, ni légale, ni judiciaire, n'est admise, sauf dans
 
 Interface `ProrogationDélaiProtêtChèque@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant indique l'origine de la prorogation envisagée (aucune, légale ou judiciaire) et si le cas relève de l'article L. 511-61 du code de commerce, dont le contenu n'est pas traduit ici. La sortie vaut vrai seulement lorsqu'une prorogation est envisagée et que le cas relève de L. 511-61 ; sans prorogation envisagée, elle vaut faux. Le texte ne laisse pas d'ambiguïté.
+
 ```catala
-# LEGIARTI000006645305
-# Article L131-66 (Code monétaire et financier) : aucune prorogation de délai, ni légale, ni judiciaire, n'est admise, sauf dans les cas prévus par l'article L. 511-61 du code de commerce.
 déclaration énumération ProrogationDélaiProtêtChèqueOrigine:
   -- AucuneProrogation
   -- ProrogationLégale
@@ -17,32 +17,74 @@ déclaration champ d'application ProrogationDélaiProtêtChèque:
   entrée origine_de_la_prorogation contenu ProrogationDélaiProtêtChèqueOrigine
   entrée cas_prévu_par_l_article_L511_61_du_code_de_commerce contenu booléen
   résultat prorogation_de_délai_admise contenu booléen
+  interne prorogation_envisagée contenu booléen
 
 champ d'application ProrogationDélaiProtêtChèque:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645305
+  # LEGIARTI000006645305, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
-  définition prorogation_de_délai_admise égal à
-    filtrer origine_de_la_prorogation avec
-    | AucuneProrogation → faux
-    | ProrogationLégale → cas_prévu_par_l_article_L511_61_du_code_de_commerce
-    | ProrogationJudiciaire → cas_prévu_par_l_article_L511_61_du_code_de_commerce
+
+  # Article L131-66 : prorogation « ni légale, ni judiciaire ».
+  définition prorogation_envisagée égal à
+    selon origine_de_la_prorogation sous forme
+    -- AucuneProrogation : faux
+    -- n'importe quel : vrai
+
+  # Sans prorogation envisagée, l'article n'a rien à admettre (fiche d'analyse).
+  définition prorogation_de_délai_admise sous condition
+    non prorogation_envisagée
+  conséquence égal à faux
+
+  # Article L131-66 : « Aucune prorogation de délai, ni légale, ni judiciaire, n'est admise ».
+  étiquette interdiction_de_principe
+  définition prorogation_de_délai_admise sous condition
+    prorogation_envisagée
+  conséquence égal à faux
+
+  # Article L131-66 : « sauf dans les cas prévus par l'article L. 511-61 du code de commerce ».
+  exception interdiction_de_principe
+  définition prorogation_de_délai_admise sous condition
+    prorogation_envisagée et cas_prévu_par_l_article_L511_61_du_code_de_commerce
+  conséquence égal à vrai
 ```
 
 ```catala
-# LEGIARTI000006645305
-# Article L131-66 : date d'entrée en vigueur de la version applicable.
-déclaration date_d_entree_en_vigueur contenu date égal à |2005-12-31|
-
 #[test]
-déclaration champ d'application TestSansProrogationEnvisagee:
-  résultat resultat contenu booléen
+déclaration champ d'application TestProrogationDélaiProtêtChèque:
+  légale_cas_l511_61 champ d'application ProrogationDélaiProtêtChèque
+  judiciaire_cas_l511_61 champ d'application ProrogationDélaiProtêtChèque
+  légale_hors_l511_61 champ d'application ProrogationDélaiProtêtChèque
+  judiciaire_hors_l511_61 champ d'application ProrogationDélaiProtêtChèque
+  sans_prorogation champ d'application ProrogationDélaiProtêtChèque
 
-champ d'application TestSansProrogationEnvisagee:
-  définition resultat égal à
-    ProrogationDélaiProtêtChèque (
-      date_d_application := |2026-12-13|,
-      origine_de_la_prorogation := AucuneProrogation,
-      cas_prévu_par_l_article_L511_61_du_code_de_commerce := vrai
-    ).prorogation_de_délai_admise
-  assertion resultat = faux
+champ d'application TestProrogationDélaiProtêtChèque:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prorogation légale dans
+  # un cas de L. 511-61, admise.
+  définition légale_cas_l511_61.date_d_application égal à |2005-12-31|
+  définition légale_cas_l511_61.origine_de_la_prorogation égal à ProrogationLégale
+  définition légale_cas_l511_61.cas_prévu_par_l_article_L511_61_du_code_de_commerce égal à vrai
+  assertion légale_cas_l511_61.prorogation_de_délai_admise = vrai
+
+  # Cas d'essai synthétique : prorogation judiciaire dans un cas de L. 511-61, admise.
+  définition judiciaire_cas_l511_61.date_d_application égal à |2005-12-31|
+  définition judiciaire_cas_l511_61.origine_de_la_prorogation égal à ProrogationJudiciaire
+  définition judiciaire_cas_l511_61.cas_prévu_par_l_article_L511_61_du_code_de_commerce égal à vrai
+  assertion judiciaire_cas_l511_61.prorogation_de_délai_admise = vrai
+
+  # Cas d'essai synthétique : prorogation légale hors des cas de L. 511-61, refusée.
+  définition légale_hors_l511_61.date_d_application égal à |2005-12-31|
+  définition légale_hors_l511_61.origine_de_la_prorogation égal à ProrogationLégale
+  définition légale_hors_l511_61.cas_prévu_par_l_article_L511_61_du_code_de_commerce égal à faux
+  assertion légale_hors_l511_61.prorogation_de_délai_admise = faux
+
+  # Cas d'essai synthétique : prorogation judiciaire hors des cas de L. 511-61, refusée.
+  définition judiciaire_hors_l511_61.date_d_application égal à |2005-12-31|
+  définition judiciaire_hors_l511_61.origine_de_la_prorogation égal à ProrogationJudiciaire
+  définition judiciaire_hors_l511_61.cas_prévu_par_l_article_L511_61_du_code_de_commerce égal à faux
+  assertion judiciaire_hors_l511_61.prorogation_de_délai_admise = faux
+
+  # Cas d'essai synthétique : aucune prorogation envisagée, même si le cas relève de L. 511-61 ; faux.
+  définition sans_prorogation.date_d_application égal à |2005-12-31|
+  définition sans_prorogation.origine_de_la_prorogation égal à AucuneProrogation
+  définition sans_prorogation.cas_prévu_par_l_article_L511_61_du_code_de_commerce égal à vrai
+  assertion sans_prorogation.prorogation_de_délai_admise = faux
 ```

@@ -4,6 +4,8 @@ Les chèques à porter en compte émis à l'étranger et payables sur le territo
 
 Interface `ChèqueÉtrangerL131_46@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant dit si le chèque est à porter en compte, s'il a été émis à l'étranger et s'il est payable sur le territoire français. La sortie dit si le régime du chèque barré lui est appliqué, ce qui suppose les trois conditions réunies ; les effets de ce régime (articles L131-44 et L131-45) ne sont pas traduits ici. Le texte ne laisse pas d'ambiguïté.
+
 ```catala
 déclaration champ d'application ChèqueÉtrangerL131_46:
   entrée date_d_application contenu date
@@ -11,44 +13,64 @@ déclaration champ d'application ChèqueÉtrangerL131_46:
   entrée chèque_émis_à_l_étranger contenu booléen
   entrée chèque_payable_sur_le_territoire_français contenu booléen
   résultat traité_comme_chèque_barré contenu booléen
-```
+  interne conditions_réunies contenu booléen
 
-```catala
 champ d'application ChèqueÉtrangerL131_46:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645073
+  # LEGIARTI000006645073, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006645073
-  définition traité_comme_chèque_barré égale
-    chèque_à_porter_en_compte
-    et chèque_émis_à_l_étranger
+  # Article L131-46 : chèque « à porter en compte », « émis à l'étranger » et « payable sur le
+  # territoire français ».
+  définition conditions_réunies égal à
+    chèque_à_porter_en_compte et chèque_émis_à_l_étranger
     et chèque_payable_sur_le_territoire_français
-```
 
-Il n'y a pas de constante numérique dans cet article : la date d'application est portée par l'assertion du champ d'application, avec le commentaire de citation ci-dessus pour la règle.
+  # Article L131-46 : ces chèques « sont traités comme chèques barrés ».
+  définition traité_comme_chèque_barré sous condition
+    conditions_réunies
+  conséquence égal à vrai
+
+  # Article L131-46 : hors de ces conditions, l'article ne s'applique pas.
+  définition traité_comme_chèque_barré sous condition
+    non conditions_réunies
+  conséquence égal à faux
+```
 
 ```catala
 #[test]
-champ d'application TestChèqueÉtrangerL131_46_cas_complet:
-  définition ChèqueÉtrangerL131_46 égale
-    ChèqueÉtrangerL131_46 {
-      -- date_d_application: |2026-01-01|
-      -- chèque_à_porter_en_compte: vrai
-      -- chèque_émis_à_l_étranger: vrai
-      -- chèque_payable_sur_le_territoire_français: vrai
-    }
-  assertion ChèqueÉtrangerL131_46.traité_comme_chèque_barré = vrai
+déclaration champ d'application TestChèqueÉtrangerL131_46:
+  traité_comme_barré champ d'application ChèqueÉtrangerL131_46
+  pas_à_porter_en_compte champ d'application ChèqueÉtrangerL131_46
+  émis_en_france champ d'application ChèqueÉtrangerL131_46
+  payable_hors_de_france champ d'application ChèqueÉtrangerL131_46
 
-#[test]
-champ d'application TestChèqueÉtrangerL131_46_non_à_porter_en_compte:
-  définition ChèqueÉtrangerL131_46 égale
-    ChèqueÉtrangerL131_46 {
-      -- date_d_application: |2026-01-01|
-      -- chèque_à_porter_en_compte: faux
-      -- chèque_émis_à_l_étranger: vrai
-      -- chèque_payable_sur_le_territoire_français: vrai
-    }
-  assertion ChèqueÉtrangerL131_46.traité_comme_chèque_barré = faux
+champ d'application TestChèqueÉtrangerL131_46:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions
+  # réunies.
+  définition traité_comme_barré.date_d_application égal à |2005-12-31|
+  définition traité_comme_barré.chèque_à_porter_en_compte égal à vrai
+  définition traité_comme_barré.chèque_émis_à_l_étranger égal à vrai
+  définition traité_comme_barré.chèque_payable_sur_le_territoire_français égal à vrai
+  assertion traité_comme_barré.traité_comme_chèque_barré = vrai
+
+  # Cas d'essai synthétique : chèque qui n'est pas à porter en compte.
+  définition pas_à_porter_en_compte.date_d_application égal à |2005-12-31|
+  définition pas_à_porter_en_compte.chèque_à_porter_en_compte égal à faux
+  définition pas_à_porter_en_compte.chèque_émis_à_l_étranger égal à vrai
+  définition pas_à_porter_en_compte.chèque_payable_sur_le_territoire_français égal à vrai
+  assertion pas_à_porter_en_compte.traité_comme_chèque_barré = faux
+
+  # Cas d'essai synthétique : chèque émis en France.
+  définition émis_en_france.date_d_application égal à |2005-12-31|
+  définition émis_en_france.chèque_à_porter_en_compte égal à vrai
+  définition émis_en_france.chèque_émis_à_l_étranger égal à faux
+  définition émis_en_france.chèque_payable_sur_le_territoire_français égal à vrai
+  assertion émis_en_france.traité_comme_chèque_barré = faux
+
+  # Cas d'essai synthétique : chèque payable hors du territoire français.
+  définition payable_hors_de_france.date_d_application égal à |2005-12-31|
+  définition payable_hors_de_france.chèque_à_porter_en_compte égal à vrai
+  définition payable_hors_de_france.chèque_émis_à_l_étranger égal à vrai
+  définition payable_hors_de_france.chèque_payable_sur_le_territoire_français égal à faux
+  assertion payable_hors_de_france.traité_comme_chèque_barré = faux
 ```
-
-Points à vérifier avant fusion, car je n'ai lancé aucun outil : la syntaxe exacte des tests et des appels de champ d'application en dialecte français de Catala 1.3.2 n'a pas été compilée, et l'empreinte SHA-256 de la fiche n'a pas été recalculée.

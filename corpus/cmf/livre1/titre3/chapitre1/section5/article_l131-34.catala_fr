@@ -4,6 +4,8 @@ La présentation à une chambre de compensation équivaut à la présentation au
 
 Interface `PrésentationChambreDeCompensationL131_34@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant dit si le chèque a été présenté au paiement et s'il a été présenté à une chambre de compensation, deux faits distincts. La sortie donne la voie retenue et dit si la présentation au paiement est réputée faite, ce qui est le cas dès qu'une des deux voies est remplie ; les deux voies ensemble ne font pas deux présentations. Le texte ne laisse pas d'ambiguïté.
+
 ```catala
 déclaration énumération PrésentationChambreDeCompensationL131_34VoieRetenue:
   -- PrésentationAuPaiementSeule
@@ -17,53 +19,72 @@ déclaration champ d'application PrésentationChambreDeCompensationL131_34:
   entrée présenté_à_une_chambre_de_compensation contenu booléen
   résultat voie_de_présentation_retenue contenu PrésentationChambreDeCompensationL131_34VoieRetenue
   résultat présentation_au_paiement_réputée_effectuée contenu booléen
-```
 
-Corps du champ d'application (logique, dans le même fichier) :
-
-```catala
-# LEGIARTI000006644906
 champ d'application PrésentationChambreDeCompensationL131_34:
+  # LEGIARTI000006644906, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  définition voie_de_présentation_retenue égal à
-    si présenté_au_paiement et présenté_à_une_chambre_de_compensation alors
-      PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationParLesDeuxVoies
-    sinon si présenté_au_paiement alors
-      PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationAuPaiementSeule
-    sinon si présenté_à_une_chambre_de_compensation alors
-      PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationParChambreDeCompensationSeule
-    sinon
-      PrésentationChambreDeCompensationL131_34VoieRetenue.AucunePrésentationRetenue
+  # Présentation directe au paiement, sans chambre de compensation.
+  définition voie_de_présentation_retenue sous condition
+    présenté_au_paiement et non présenté_à_une_chambre_de_compensation
+  conséquence égal à PrésentationAuPaiementSeule
 
-  # LEGIARTI000006644906
+  # Article L131-34 : la présentation à une chambre de compensation, seule.
+  définition voie_de_présentation_retenue sous condition
+    non présenté_au_paiement et présenté_à_une_chambre_de_compensation
+  conséquence égal à PrésentationParChambreDeCompensationSeule
+
+  # Les deux voies remplies : une seule présentation, par les deux voies.
+  définition voie_de_présentation_retenue sous condition
+    présenté_au_paiement et présenté_à_une_chambre_de_compensation
+  conséquence égal à PrésentationParLesDeuxVoies
+
+  # Aucune des deux voies : rien n'est présenté.
+  définition voie_de_présentation_retenue sous condition
+    non présenté_au_paiement et non présenté_à_une_chambre_de_compensation
+  conséquence égal à AucunePrésentationRetenue
+
+  # Article L131-34 : la présentation à une chambre de compensation « équivaut à la présentation au
+  # paiement ».
   définition présentation_au_paiement_réputée_effectuée égal à
     présenté_au_paiement ou présenté_à_une_chambre_de_compensation
 ```
 
-Tests (table de vérité, une ligne par cas) :
-
 ```catala
 #[test]
-champ d'application TestPaiementSeul:
-  définition PrésentationChambreDeCompensationL131_34 entrée date_d_application égal à |2005-12-31|
-  définition PrésentationChambreDeCompensationL131_34 entrée présenté_au_paiement égal à vrai
-  définition PrésentationChambreDeCompensationL131_34 entrée présenté_à_une_chambre_de_compensation égal à faux
-  assertion PrésentationChambreDeCompensationL131_34.présentation_au_paiement_réputée_effectuée
+déclaration champ d'application TestPrésentationChambreDeCompensationL131_34:
+  chambre_seule champ d'application PrésentationChambreDeCompensationL131_34
+  paiement_seul champ d'application PrésentationChambreDeCompensationL131_34
+  deux_voies champ d'application PrésentationChambreDeCompensationL131_34
+  aucune_présentation champ d'application PrésentationChambreDeCompensationL131_34
+
+champ d'application TestPrésentationChambreDeCompensationL131_34:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation à une
+  # chambre de compensation seule, la présentation au paiement est réputée faite.
+  définition chambre_seule.date_d_application égal à |2005-12-31|
+  définition chambre_seule.présenté_au_paiement égal à faux
+  définition chambre_seule.présenté_à_une_chambre_de_compensation égal à vrai
+  assertion chambre_seule.voie_de_présentation_retenue = PrésentationParChambreDeCompensationSeule
+  assertion chambre_seule.présentation_au_paiement_réputée_effectuée = vrai
+
+  # Cas d'essai synthétique : présentation au paiement seule.
+  définition paiement_seul.date_d_application égal à |2005-12-31|
+  définition paiement_seul.présenté_au_paiement égal à vrai
+  définition paiement_seul.présenté_à_une_chambre_de_compensation égal à faux
+  assertion paiement_seul.voie_de_présentation_retenue = PrésentationAuPaiementSeule
+  assertion paiement_seul.présentation_au_paiement_réputée_effectuée = vrai
+
+  # Cas d'essai synthétique : les deux voies ; une seule présentation réputée faite.
+  définition deux_voies.date_d_application égal à |2005-12-31|
+  définition deux_voies.présenté_au_paiement égal à vrai
+  définition deux_voies.présenté_à_une_chambre_de_compensation égal à vrai
+  assertion deux_voies.voie_de_présentation_retenue = PrésentationParLesDeuxVoies
+  assertion deux_voies.présentation_au_paiement_réputée_effectuée = vrai
+
+  # Cas d'essai synthétique : aucune présentation.
+  définition aucune_présentation.date_d_application égal à |2005-12-31|
+  définition aucune_présentation.présenté_au_paiement égal à faux
+  définition aucune_présentation.présenté_à_une_chambre_de_compensation égal à faux
+  assertion aucune_présentation.voie_de_présentation_retenue = AucunePrésentationRetenue
+  assertion aucune_présentation.présentation_au_paiement_réputée_effectuée = faux
 ```
-
-```catala
-#[test]
-champ d'application TestDeuxVoies:
-  définition PrésentationChambreDeCompensationL131_34 entrée date_d_application égal à |2005-12-31|
-  définition PrésentationChambreDeCompensationL131_34 entrée présenté_au_paiement égal à vrai
-  définition PrésentationChambreDeCompensationL131_34 entrée présenté_à_une_chambre_de_compensation égal à vrai
-  assertion PrésentationChambreDeCompensationL131_34.voie_de_présentation_retenue = PrésentationChambreDeCompensationL131_34VoieRetenue.PrésentationParLesDeuxVoies
-```
-
-Points à signaler avant relecture :
-
-- **Non compilé.** Je n'ai lancé aucun outil, donc la syntaxe (notamment les tests et l'`assertion` de test) n'est pas vérifiée avec Catala 1.3.2. Il faut la passer au compilateur.
-- **Conflit sur la déclaration.** La consigne demande de recopier la déclaration de la fiche à l'identique et d'ajouter l'`assertion` dans le champ d'application. Ces deux exigences ne tiennent pas ensemble dans un même bloc, donc j'ai placé l'`assertion` dans le corps du champ d'application, sans modifier la déclaration. Si l'interface doit porter l'assertion, il faudra décider où la mettre.
-- **Constante.** La seule constante du corps est un commentaire de citation `# LEGIARTI000006644906`, sans valeur propre. Si une constante de date est nécessaire, il faudra la définir avec son propre commentaire.
-- **Relecture.** La fiche indique que la relecture indépendante est en attente. Cette traduction ne doit pas être considérée comme validée avant cette relecture.

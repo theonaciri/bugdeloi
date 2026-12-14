@@ -4,6 +4,8 @@ Le protêt doit être fait avant l'expiration du délai de présentation. Si la 
 
 Interface `ProtêtL131_48@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit la date de présentation (`Absent` si elle n'est pas établie), le dernier jour du délai de présentation, le premier jour ouvrable qui le suit (calculé par lui, `Absent` s'il ne le connaît pas) et la date du protêt. La sortie donne la date limite du protêt (`Absent` quand elle ne peut être fixée faute de date de présentation ou de premier jour ouvrable) et l'issue : « avant l'expiration » se lit « au plus tard le dernier jour du délai » ; sans date de présentation, un protêt fait entre ce jour et le premier jour ouvrable suivant reste à qualifier.
+
 ```catala
 déclaration énumération IssueDélaiProtêtL131_48:
   -- ProtêtDansLeDélai
@@ -18,50 +20,206 @@ déclaration champ d'application ProtêtL131_48:
   entrée date_du_protêt contenu date
   résultat date_limite_du_protêt contenu optionnel de date
   résultat issue_du_délai_du_protêt contenu IssueDélaiProtêtL131_48
-```
+  interne présentation_connue contenu booléen
+  interne présentation_le_dernier_jour contenu booléen
+  interne premier_jour_ouvrable_connu contenu booléen
+  interne protêt_au_plus_tard_le_premier_jour_ouvrable contenu booléen
+  interne protêt_après_le_dernier_jour contenu booléen
 
-```catala
-# Article L131-48
 champ d'application ProtêtL131_48:
+  # LEGIARTI000006645105, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # Article L131-48, seconde phrase : prolongation au premier jour ouvrable suivant
-  # uniquement si la présentation a lieu le dernier jour du délai
-  définition date_limite_du_protêt égal à
-    filtrer date_de_présentation avec
-    | Absent → Présent(date_de_fin_du_délai_de_présentation)
-    | Présent(d) →
-      si d = date_de_fin_du_délai_de_présentation
-      alors premier_jour_ouvrable_suivant
-      sinon Présent(date_de_fin_du_délai_de_présentation)
+  # Interface : `Absent` signifie une date de présentation non établie.
+  définition présentation_connue égal à
+    selon date_de_présentation sous forme
+    -- Présent contenu présentée_le : vrai
+    -- Absent : faux
 
-  # Article L131-48, première phrase : le protêt doit être fait au plus tard le dernier jour du délai
-  définition issue_du_délai_du_protêt égal à
-    si date_de_présentation est Absent
-       et date_du_protêt > date_de_fin_du_délai_de_présentation
-       et premier_jour_ouvrable_suivant est Présent
-       et date_du_protêt <= premier_jour_ouvrable_suivant
-    alors DélaiÀQualifier
-    sinon
-      filtrer date_limite_du_protêt avec
-      | Absent → ProtêtHorsDélai
-      | Présent(l) →
-        si date_du_protêt <= l
-        alors ProtêtDansLeDélai
-        sinon ProtêtHorsDélai
+  # Article L131-48, seconde phrase : « Si la présentation a lieu le dernier jour du délai ».
+  définition présentation_le_dernier_jour égal à
+    date_de_présentation = Présent contenu date_de_fin_du_délai_de_présentation
+
+  # Interface : premier jour ouvrable suivant fourni ou non par l'appelant.
+  définition premier_jour_ouvrable_connu égal à
+    selon premier_jour_ouvrable_suivant sous forme
+    -- Présent contenu jour_ouvrable : vrai
+    -- Absent : faux
+
+  # Article L131-48, seconde phrase : protêt établi au plus tard le premier jour ouvrable suivant.
+  définition protêt_au_plus_tard_le_premier_jour_ouvrable égal à
+    selon premier_jour_ouvrable_suivant sous forme
+    -- Présent contenu jour_ouvrable : date_du_protêt <= jour_ouvrable
+    -- Absent : faux
+
+  # Article L131-48, première phrase : après le dernier jour, le délai de présentation est expiré.
+  définition protêt_après_le_dernier_jour égal à
+    date_du_protêt > date_de_fin_du_délai_de_présentation
+
+  # ---------- Date limite ----------
+
+  # Article L131-48, première phrase : la date limite est le dernier jour du délai de présentation.
+  définition date_limite_du_protêt sous condition
+    présentation_connue et non présentation_le_dernier_jour
+  conséquence égal à Présent contenu date_de_fin_du_délai_de_présentation
+
+  # Article L131-48, seconde phrase : présentation le dernier jour, la date limite est le premier jour
+  # ouvrable suivant (inconnue s'il n'est pas fourni).
+  définition date_limite_du_protêt sous condition
+    présentation_le_dernier_jour
+  conséquence égal à premier_jour_ouvrable_suivant
+
+  # Fiche d'analyse : sans date de présentation, la prolongation ne peut pas être décidée.
+  définition date_limite_du_protêt sous condition
+    non présentation_connue
+  conséquence égal à Absent
+
+  # ---------- Issue ----------
+
+  # Article L131-48, première phrase : protêt fait au plus tard le dernier jour du délai.
+  définition issue_du_délai_du_protêt sous condition
+    non protêt_après_le_dernier_jour
+  conséquence égal à ProtêtDansLeDélai
+
+  # Article L131-48, première phrase : présentation avant le dernier jour, protêt après l'expiration.
+  définition issue_du_délai_du_protêt sous condition
+    protêt_après_le_dernier_jour et présentation_connue et non présentation_le_dernier_jour
+  conséquence égal à ProtêtHorsDélai
+
+  # Article L131-48, seconde phrase : présentation le dernier jour, protêt au plus tard le premier jour
+  # ouvrable suivant.
+  définition issue_du_délai_du_protêt sous condition
+    protêt_après_le_dernier_jour et présentation_le_dernier_jour
+    et protêt_au_plus_tard_le_premier_jour_ouvrable
+  conséquence égal à ProtêtDansLeDélai
+
+  # Article L131-48, seconde phrase : présentation le dernier jour, protêt après le premier jour
+  # ouvrable suivant.
+  définition issue_du_délai_du_protêt sous condition
+    protêt_après_le_dernier_jour et présentation_le_dernier_jour
+    et premier_jour_ouvrable_connu et non protêt_au_plus_tard_le_premier_jour_ouvrable
+  conséquence égal à ProtêtHorsDélai
+
+  # TODO juridique : la fiche ne règle pas le cas d'une présentation le dernier jour et d'un premier
+  # jour ouvrable non fourni ; le protêt postérieur au dernier jour ne peut être situé, et l'issue est
+  # laissée à qualifier, comme pour une date de présentation inconnue.
+  définition issue_du_délai_du_protêt sous condition
+    protêt_après_le_dernier_jour et présentation_le_dernier_jour et non premier_jour_ouvrable_connu
+  conséquence égal à DélaiÀQualifier
+
+  # Fiche d'analyse : date de présentation inconnue et protêt entre le dernier jour et le premier jour
+  # ouvrable suivant (ou ce jour non fourni) : à qualifier.
+  définition issue_du_délai_du_protêt sous condition
+    protêt_après_le_dernier_jour et non présentation_connue
+    et (protêt_au_plus_tard_le_premier_jour_ouvrable ou non premier_jour_ouvrable_connu)
+  conséquence égal à DélaiÀQualifier
+
+  # Article L131-48 : date de présentation inconnue, protêt après le premier jour ouvrable suivant ;
+  # hors délai dans les deux hypothèses.
+  définition issue_du_délai_du_protêt sous condition
+    protêt_après_le_dernier_jour et non présentation_connue
+    et premier_jour_ouvrable_connu et non protêt_au_plus_tard_le_premier_jour_ouvrable
+  conséquence égal à ProtêtHorsDélai
 ```
 
 ```catala
 #[test]
-champ d'application TestProtêtLeDernierJourProlongé:
-  définition date_limite_du_protêt_test égal à
-    ProtêtL131_48 {
-      -- date_d_application: |2006-01-01|
-      -- date_de_présentation: Présent(|2006-03-10|)
-      -- date_de_fin_du_délai_de_présentation: |2006-03-10|
-      -- premier_jour_ouvrable_suivant: Présent(|2006-03-13|)
-      -- date_du_protêt: |2006-03-13|
-    }.date_limite_du_protêt
+déclaration champ d'application TestProtêtL131_48:
+  protêt_le_dernier_jour champ d'application ProtêtL131_48
+  protêt_la_veille champ d'application ProtêtL131_48
+  protêt_le_lendemain champ d'application ProtêtL131_48
+  dernier_jour_protêt_jour_ouvrable champ d'application ProtêtL131_48
+  dernier_jour_protêt_après_jour_ouvrable champ d'application ProtêtL131_48
+  dernier_jour_jour_ouvrable_inconnu champ d'application ProtêtL131_48
+  présentation_inconnue_entre_les_deux champ d'application ProtêtL131_48
+  présentation_inconnue_dans_le_délai champ d'application ProtêtL131_48
+  présentation_inconnue_après champ d'application ProtêtL131_48
 
-  assertion date_limite_du_protêt_test = Présent(|2006-03-13|)
+champ d'application TestProtêtL131_48:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai expirant le
+  # 2026-03-06 (vendredi), premier jour ouvrable suivant le 2026-03-09, présentation le 2026-03-02,
+  # protêt le 2026-03-06 : dans le délai.
+  définition protêt_le_dernier_jour.date_d_application égal à |2005-12-31|
+  définition protêt_le_dernier_jour.date_de_présentation égal à Présent contenu |2026-03-02|
+  définition protêt_le_dernier_jour.date_de_fin_du_délai_de_présentation égal à |2026-03-06|
+  définition protêt_le_dernier_jour.premier_jour_ouvrable_suivant égal à Présent contenu |2026-03-09|
+  définition protêt_le_dernier_jour.date_du_protêt égal à |2026-03-06|
+  assertion protêt_le_dernier_jour.date_limite_du_protêt = Présent contenu |2026-03-06|
+  assertion protêt_le_dernier_jour.issue_du_délai_du_protêt = ProtêtDansLeDélai
+
+  # Cas d'essai synthétique : protêt la veille du dernier jour.
+  définition protêt_la_veille.date_d_application égal à |2005-12-31|
+  définition protêt_la_veille.date_de_présentation égal à Présent contenu |2026-03-02|
+  définition protêt_la_veille.date_de_fin_du_délai_de_présentation égal à |2026-03-06|
+  définition protêt_la_veille.premier_jour_ouvrable_suivant égal à Présent contenu |2026-03-09|
+  définition protêt_la_veille.date_du_protêt égal à |2026-03-05|
+  assertion protêt_la_veille.issue_du_délai_du_protêt = ProtêtDansLeDélai
+
+  # Cas d'essai synthétique : protêt le lendemain du dernier jour, présentation antérieure : hors délai.
+  définition protêt_le_lendemain.date_d_application égal à |2005-12-31|
+  définition protêt_le_lendemain.date_de_présentation égal à Présent contenu |2026-03-02|
+  définition protêt_le_lendemain.date_de_fin_du_délai_de_présentation égal à |2026-03-06|
+  définition protêt_le_lendemain.premier_jour_ouvrable_suivant égal à Présent contenu |2026-03-09|
+  définition protêt_le_lendemain.date_du_protêt égal à |2026-03-07|
+  assertion protêt_le_lendemain.issue_du_délai_du_protêt = ProtêtHorsDélai
+
+  # Cas d'essai synthétique : présentation le dernier jour, protêt le premier jour ouvrable suivant.
+  définition dernier_jour_protêt_jour_ouvrable.date_d_application égal à |2005-12-31|
+  définition dernier_jour_protêt_jour_ouvrable.date_de_présentation égal à Présent contenu |2026-03-06|
+  définition dernier_jour_protêt_jour_ouvrable.date_de_fin_du_délai_de_présentation égal à |2026-03-06|
+  définition dernier_jour_protêt_jour_ouvrable.premier_jour_ouvrable_suivant égal à
+    Présent contenu |2026-03-09|
+  définition dernier_jour_protêt_jour_ouvrable.date_du_protêt égal à |2026-03-09|
+  assertion dernier_jour_protêt_jour_ouvrable.date_limite_du_protêt = Présent contenu |2026-03-09|
+  assertion dernier_jour_protêt_jour_ouvrable.issue_du_délai_du_protêt = ProtêtDansLeDélai
+
+  # Cas d'essai synthétique : présentation le dernier jour, protêt le lendemain du jour ouvrable.
+  définition dernier_jour_protêt_après_jour_ouvrable.date_d_application égal à |2005-12-31|
+  définition dernier_jour_protêt_après_jour_ouvrable.date_de_présentation égal à
+    Présent contenu |2026-03-06|
+  définition dernier_jour_protêt_après_jour_ouvrable.date_de_fin_du_délai_de_présentation égal à
+    |2026-03-06|
+  définition dernier_jour_protêt_après_jour_ouvrable.premier_jour_ouvrable_suivant égal à
+    Présent contenu |2026-03-09|
+  définition dernier_jour_protêt_après_jour_ouvrable.date_du_protêt égal à |2026-03-10|
+  assertion dernier_jour_protêt_après_jour_ouvrable.issue_du_délai_du_protêt = ProtêtHorsDélai
+
+  # Cas d'essai synthétique : présentation le dernier jour, premier jour ouvrable non fourni.
+  définition dernier_jour_jour_ouvrable_inconnu.date_d_application égal à |2005-12-31|
+  définition dernier_jour_jour_ouvrable_inconnu.date_de_présentation égal à Présent contenu |2026-03-06|
+  définition dernier_jour_jour_ouvrable_inconnu.date_de_fin_du_délai_de_présentation égal à |2026-03-06|
+  définition dernier_jour_jour_ouvrable_inconnu.premier_jour_ouvrable_suivant égal à Absent
+  définition dernier_jour_jour_ouvrable_inconnu.date_du_protêt égal à |2026-03-09|
+  assertion dernier_jour_jour_ouvrable_inconnu.date_limite_du_protêt = Absent
+  assertion dernier_jour_jour_ouvrable_inconnu.issue_du_délai_du_protêt = DélaiÀQualifier
+
+  # Cas d'essai synthétique : présentation inconnue, protêt le premier jour ouvrable suivant.
+  définition présentation_inconnue_entre_les_deux.date_d_application égal à |2005-12-31|
+  définition présentation_inconnue_entre_les_deux.date_de_présentation égal à Absent
+  définition présentation_inconnue_entre_les_deux.date_de_fin_du_délai_de_présentation égal à
+    |2026-03-06|
+  définition présentation_inconnue_entre_les_deux.premier_jour_ouvrable_suivant égal à
+    Présent contenu |2026-03-09|
+  définition présentation_inconnue_entre_les_deux.date_du_protêt égal à |2026-03-09|
+  assertion présentation_inconnue_entre_les_deux.date_limite_du_protêt = Absent
+  assertion présentation_inconnue_entre_les_deux.issue_du_délai_du_protêt = DélaiÀQualifier
+
+  # Cas d'essai synthétique : présentation inconnue, protêt le dernier jour : dans le délai.
+  définition présentation_inconnue_dans_le_délai.date_d_application égal à |2005-12-31|
+  définition présentation_inconnue_dans_le_délai.date_de_présentation égal à Absent
+  définition présentation_inconnue_dans_le_délai.date_de_fin_du_délai_de_présentation égal à
+    |2026-03-06|
+  définition présentation_inconnue_dans_le_délai.premier_jour_ouvrable_suivant égal à
+    Présent contenu |2026-03-09|
+  définition présentation_inconnue_dans_le_délai.date_du_protêt égal à |2026-03-06|
+  assertion présentation_inconnue_dans_le_délai.issue_du_délai_du_protêt = ProtêtDansLeDélai
+
+  # Cas d'essai synthétique : présentation inconnue, protêt après le premier jour ouvrable : hors délai.
+  définition présentation_inconnue_après.date_d_application égal à |2005-12-31|
+  définition présentation_inconnue_après.date_de_présentation égal à Absent
+  définition présentation_inconnue_après.date_de_fin_du_délai_de_présentation égal à |2026-03-06|
+  définition présentation_inconnue_après.premier_jour_ouvrable_suivant égal à
+    Présent contenu |2026-03-09|
+  définition présentation_inconnue_après.date_du_protêt égal à |2026-03-10|
+  assertion présentation_inconnue_après.issue_du_délai_du_protêt = ProtêtHorsDélai
 ```

@@ -4,8 +4,9 @@ Le porteur peut réclamer à celui contre lequel il exerce son recours : 1. Le m
 
 Interface `RéclamationDuPorteurL131_52@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit le montant du chèque non payé, la date de présentation, la date d'observation, le taux légal annuel, le nombre de jours de l'année retenu pour le décompte (le texte renvoie au taux légal sans fixer de base) et les trois catégories de frais. La sortie donne le nombre de jours d'intérêts (jour de présentation inclus, jour d'observation exclu, zéro si l'observation précède la présentation), les intérêts et le total réclamable : `MontantInconnu` si la date de présentation ou le taux manque, ce qui prime ; `MontantÀQualifier` si seule la base de décompte manque.
+
 ```catala
-# LEGIARTI000006645145
 déclaration énumération MontantDeLaRéclamationL131_52:
   -- MontantDéterminé contenu argent
   -- MontantÀQualifier
@@ -25,39 +26,194 @@ déclaration champ d'application RéclamationDuPorteurL131_52:
   résultat intérêts_courus contenu MontantDeLaRéclamationL131_52
   résultat total_réclamable contenu MontantDeLaRéclamationL131_52
 
-# LEGIARTI000006645145
+# Article L131-52, 2. : jours d'intérêts « à partir du jour de la présentation », ce jour inclus et le
+# jour d'observation exclu ; zéro jour si l'observation précède la présentation (fiche d'analyse).
+déclaration jours_d_intérêts_l131_52 contenu entier
+  dépend de
+    jour_de_présentation contenu date,
+    jour_d_observation contenu date
+  égal à
+    si jour_d_observation > jour_de_présentation
+    # Article L131-52, 2. : décompte en jours calendaires.
+    alors entier de (Décimal.troncature de ((jour_d_observation - jour_de_présentation) / 1 jour))
+    # Article L131-52, 2. (fiche d'analyse) : aucun jour d'intérêts avant la présentation.
+    sinon 0
+
 champ d'application RéclamationDuPorteurL131_52:
-assertion date_d_application >= |2005-12-31|
+  # LEGIARTI000006645145, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
 
-# LEGIARTI000006645145
-# Nombre de jours calendaires du jour de présentation inclus au jour d'observation exclu ; zéro si l'observation précède la présentation.
-définition nombre_de_jours_d_intérêts égal à
-  filtrer date_de_présentation avec
-  | présent contenu p →
-    # Article L131-52, 2° : les intérêts courent à partir du jour de la présentation ; zéro jour si l'observation précède.
-    si date_d_observation <= p alors contenu 0
-    sinon contenu jours_calendaires_entre(p, date_d_observation)
-  | absent → absent
+  # Article L131-52, 2. : sans date de présentation, le nombre de jours est inconnu.
+  définition nombre_de_jours_d_intérêts égal à
+    selon date_de_présentation sous forme
+    -- Présent contenu jour_de_présentation :
+      Présent contenu (jours_d_intérêts_l131_52 de jour_de_présentation, date_d_observation)
+    -- Absent : Absent
 
-# LEGIARTI000006645145
-# Base de décompte fournie par l'appelant : aucune valeur fixée par le texte. Absence => à qualifier ; absence de présentation ou de taux => inconnu (prime).
-définition intérêts_courus égal à
-  si (date_de_présentation est absent) ou (taux_légal_annuel est absent) alors MontantInconnu
-  sinon si nombre_de_jours_de_l_année_retenu est absent alors MontantÀQualifier
-  sinon MontantDéterminé (montant_du_chèque_non_payé *$ taux_légal_annuel *$ nombre_de_jours_d_intérêts / nombre_de_jours_de_l_année_retenu)
+  # Article L131-52, 2. : intérêts au taux légal ; date de présentation ou taux inconnus, montant
+  # inconnu (fiche d'analyse : cet état prime).
+  définition intérêts_courus sous condition
+    date_de_présentation = Absent ou taux_légal_annuel = Absent
+  conséquence égal à MontantInconnu
 
-# LEGIARTI000006645145
-# Total = montant du chèque + intérêts + frais de protêt + frais des avis + autres frais. Arrondi au centime non fixé par le texte (TODO juridique).
-définition total_réclamable égal à
-  filtrer intérêts_courus avec
-  | MontantInconnu → MontantInconnu
-  | MontantÀQualifier → MontantÀQualifier
-  | MontantDéterminé i →
-    MontantDéterminé (montant_du_chèque_non_payé +$ i +$ frais_de_protêt +$ frais_des_avis +$ autres_frais)
+  # Article L131-52, 2. : le texte ne fixe pas la base de décompte ; sans elle, à qualifier.
+  définition intérêts_courus sous condition
+    date_de_présentation != Absent et taux_légal_annuel != Absent
+    et nombre_de_jours_de_l_année_retenu = Absent
+  conséquence égal à MontantÀQualifier
 
+  # Article L131-52, 2. : montant du chèque non payé × taux légal annuel × jours / jours de l'année.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition intérêts_courus sous condition
+    date_de_présentation != Absent et taux_légal_annuel != Absent
+    et nombre_de_jours_de_l_année_retenu != Absent
+  conséquence égal à
+    selon taux_légal_annuel sous forme
+    -- Présent contenu taux :
+      (selon nombre_de_jours_d_intérêts sous forme
+       -- Présent contenu jours :
+         (selon nombre_de_jours_de_l_année_retenu sous forme
+          -- Présent contenu jours_de_l_année :
+            MontantDéterminé contenu
+              (montant_du_chèque_non_payé
+               * (taux * (décimal de jours) / (décimal de jours_de_l_année)))
+          -- Absent : MontantÀQualifier)
+       -- Absent : MontantInconnu)
+    -- Absent : MontantInconnu
+
+  # Article L131-52, 1., 2. et 3. : le montant du chèque non payé, les intérêts et les frais de
+  # protêt, des avis et autres ; le total suit l'état des intérêts.
+  définition total_réclamable égal à
+    selon intérêts_courus sous forme
+    -- MontantDéterminé contenu intérêts :
+      MontantDéterminé contenu
+        (montant_du_chèque_non_payé + intérêts + frais_de_protêt + frais_des_avis + autres_frais)
+    -- MontantÀQualifier : MontantÀQualifier
+    -- MontantInconnu : MontantInconnu
+```
+
+```catala
 #[test]
-# LEGIARTI000006645145
+déclaration champ d'application TestRéclamationDuPorteurL131_52:
+  intérêts_déterminés champ d'application RéclamationDuPorteurL131_52
+  arrondi_au_centime champ d'application RéclamationDuPorteurL131_52
+  observation_le_jour_de_présentation champ d'application RéclamationDuPorteurL131_52
+  observation_le_lendemain champ d'application RéclamationDuPorteurL131_52
+  observation_avant_présentation champ d'application RéclamationDuPorteurL131_52
+  base_non_fournie champ d'application RéclamationDuPorteurL131_52
+  taux_inconnu champ d'application RéclamationDuPorteurL131_52
+  présentation_inconnue champ d'application RéclamationDuPorteurL131_52
+
 champ d'application TestRéclamationDuPorteurL131_52:
-assertion date_d_application >= |2005-12-31|
-assertion nombre_de_jours_d_intérêts = contenu 31
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € présentés le
+  # 2025-01-01, observés le 2025-04-11 : 100 jours ; 10 000 × 0,0365 × 100 / 365 = 100 € ;
+  # total 10 000 + 100 + 50 + 10 + 5 = 10 165 €.
+  définition intérêts_déterminés.date_d_application égal à |2005-12-31|
+  définition intérêts_déterminés.montant_du_chèque_non_payé égal à 10 000 €
+  définition intérêts_déterminés.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition intérêts_déterminés.date_d_observation égal à |2025-04-11|
+  définition intérêts_déterminés.taux_légal_annuel égal à Présent contenu 0,0365
+  définition intérêts_déterminés.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition intérêts_déterminés.frais_de_protêt égal à 50 €
+  définition intérêts_déterminés.frais_des_avis égal à 10 €
+  définition intérêts_déterminés.autres_frais égal à 5 €
+  assertion intérêts_déterminés.nombre_de_jours_d_intérêts = Présent contenu 100
+  assertion intérêts_déterminés.intérêts_courus = MontantDéterminé contenu 100 €
+  assertion intérêts_déterminés.total_réclamable = MontantDéterminé contenu 10 165 €
+
+  # Cas d'essai synthétique : 1 000 € au taux 0,05 sur 10 jours en base 360 : 1,388…, arrondi par
+  # Catala à 1,39 € ; total 1 000 + 1,39 + 50 + 10 + 5 = 1 066,39 €.
+  définition arrondi_au_centime.date_d_application égal à |2005-12-31|
+  définition arrondi_au_centime.montant_du_chèque_non_payé égal à 1 000 €
+  définition arrondi_au_centime.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition arrondi_au_centime.date_d_observation égal à |2025-01-11|
+  définition arrondi_au_centime.taux_légal_annuel égal à Présent contenu 0,05
+  définition arrondi_au_centime.nombre_de_jours_de_l_année_retenu égal à Présent contenu 360
+  définition arrondi_au_centime.frais_de_protêt égal à 50 €
+  définition arrondi_au_centime.frais_des_avis égal à 10 €
+  définition arrondi_au_centime.autres_frais égal à 5 €
+  assertion arrondi_au_centime.nombre_de_jours_d_intérêts = Présent contenu 10
+  assertion arrondi_au_centime.intérêts_courus = MontantDéterminé contenu 1,39 €
+  assertion arrondi_au_centime.total_réclamable = MontantDéterminé contenu 1 066,39 €
+
+  # Cas d'essai synthétique : observation le jour de la présentation : 0 jour, 0 € d'intérêts.
+  définition observation_le_jour_de_présentation.date_d_application égal à |2005-12-31|
+  définition observation_le_jour_de_présentation.montant_du_chèque_non_payé égal à 10 000 €
+  définition observation_le_jour_de_présentation.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition observation_le_jour_de_présentation.date_d_observation égal à |2025-01-01|
+  définition observation_le_jour_de_présentation.taux_légal_annuel égal à Présent contenu 0,0365
+  définition observation_le_jour_de_présentation.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition observation_le_jour_de_présentation.frais_de_protêt égal à 50 €
+  définition observation_le_jour_de_présentation.frais_des_avis égal à 10 €
+  définition observation_le_jour_de_présentation.autres_frais égal à 5 €
+  assertion observation_le_jour_de_présentation.nombre_de_jours_d_intérêts = Présent contenu 0
+  assertion observation_le_jour_de_présentation.intérêts_courus = MontantDéterminé contenu 0 €
+  assertion observation_le_jour_de_présentation.total_réclamable = MontantDéterminé contenu 10 065 €
+
+  # Cas d'essai synthétique : observation le lendemain : 1 jour ; 10 000 × 0,0365 / 365 = 1 €.
+  définition observation_le_lendemain.date_d_application égal à |2005-12-31|
+  définition observation_le_lendemain.montant_du_chèque_non_payé égal à 10 000 €
+  définition observation_le_lendemain.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition observation_le_lendemain.date_d_observation égal à |2025-01-02|
+  définition observation_le_lendemain.taux_légal_annuel égal à Présent contenu 0,0365
+  définition observation_le_lendemain.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition observation_le_lendemain.frais_de_protêt égal à 50 €
+  définition observation_le_lendemain.frais_des_avis égal à 10 €
+  définition observation_le_lendemain.autres_frais égal à 5 €
+  assertion observation_le_lendemain.nombre_de_jours_d_intérêts = Présent contenu 1
+  assertion observation_le_lendemain.intérêts_courus = MontantDéterminé contenu 1 €
+
+  # Cas d'essai synthétique : observation la veille de la présentation : zéro jour.
+  définition observation_avant_présentation.date_d_application égal à |2005-12-31|
+  définition observation_avant_présentation.montant_du_chèque_non_payé égal à 10 000 €
+  définition observation_avant_présentation.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition observation_avant_présentation.date_d_observation égal à |2024-12-31|
+  définition observation_avant_présentation.taux_légal_annuel égal à Présent contenu 0,0365
+  définition observation_avant_présentation.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition observation_avant_présentation.frais_de_protêt égal à 50 €
+  définition observation_avant_présentation.frais_des_avis égal à 10 €
+  définition observation_avant_présentation.autres_frais égal à 5 €
+  assertion observation_avant_présentation.nombre_de_jours_d_intérêts = Présent contenu 0
+  assertion observation_avant_présentation.intérêts_courus = MontantDéterminé contenu 0 €
+
+  # Cas d'essai synthétique : nombre de jours de l'année non fourni : à qualifier.
+  définition base_non_fournie.date_d_application égal à |2005-12-31|
+  définition base_non_fournie.montant_du_chèque_non_payé égal à 10 000 €
+  définition base_non_fournie.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition base_non_fournie.date_d_observation égal à |2025-04-11|
+  définition base_non_fournie.taux_légal_annuel égal à Présent contenu 0,0365
+  définition base_non_fournie.nombre_de_jours_de_l_année_retenu égal à Absent
+  définition base_non_fournie.frais_de_protêt égal à 50 €
+  définition base_non_fournie.frais_des_avis égal à 10 €
+  définition base_non_fournie.autres_frais égal à 5 €
+  assertion base_non_fournie.nombre_de_jours_d_intérêts = Présent contenu 100
+  assertion base_non_fournie.intérêts_courus = MontantÀQualifier
+  assertion base_non_fournie.total_réclamable = MontantÀQualifier
+
+  # Cas d'essai synthétique : taux légal inconnu, base non fournie : inconnu prime.
+  définition taux_inconnu.date_d_application égal à |2005-12-31|
+  définition taux_inconnu.montant_du_chèque_non_payé égal à 10 000 €
+  définition taux_inconnu.date_de_présentation égal à Présent contenu |2025-01-01|
+  définition taux_inconnu.date_d_observation égal à |2025-04-11|
+  définition taux_inconnu.taux_légal_annuel égal à Absent
+  définition taux_inconnu.nombre_de_jours_de_l_année_retenu égal à Absent
+  définition taux_inconnu.frais_de_protêt égal à 50 €
+  définition taux_inconnu.frais_des_avis égal à 10 €
+  définition taux_inconnu.autres_frais égal à 5 €
+  assertion taux_inconnu.intérêts_courus = MontantInconnu
+  assertion taux_inconnu.total_réclamable = MontantInconnu
+
+  # Cas d'essai synthétique : date de présentation inconnue.
+  définition présentation_inconnue.date_d_application égal à |2005-12-31|
+  définition présentation_inconnue.montant_du_chèque_non_payé égal à 10 000 €
+  définition présentation_inconnue.date_de_présentation égal à Absent
+  définition présentation_inconnue.date_d_observation égal à |2025-04-11|
+  définition présentation_inconnue.taux_légal_annuel égal à Présent contenu 0,0365
+  définition présentation_inconnue.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition présentation_inconnue.frais_de_protêt égal à 50 €
+  définition présentation_inconnue.frais_des_avis égal à 10 €
+  définition présentation_inconnue.autres_frais égal à 5 €
+  assertion présentation_inconnue.nombre_de_jours_d_intérêts = Absent
+  assertion présentation_inconnue.intérêts_courus = MontantInconnu
+  assertion présentation_inconnue.total_réclamable = MontantInconnu
 ```

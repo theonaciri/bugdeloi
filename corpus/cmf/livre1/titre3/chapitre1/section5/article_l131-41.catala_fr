@@ -4,10 +4,9 @@ En cas de refus de paiement, sur la demande formée en vertu de l'article L. 131
 
 Interface `ProtestationChèquePerduL131_41@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
-```catala
-# LEGIARTI000006645006
-définition date_d_entree_en_vigueur égal à |2005-12-31|
+L'appelant fournit le refus de paiement, le fait que la demande a été formée en vertu de l'article L131-40, le premier jour ouvrable qui suit l'expiration du délai de présentation (établi par lui, jours fériés compris), la date de l'acte de protestation s'il a été fait (`Absent` : pas encore fait), la date d'évaluation et le respect des délais de L131-49 pour chacun des deux avis. La sortie donne la date limite, jour limite inclus, le sort des droits (conservés, encore conservables, perdus faute de protestation dans le délai, hors champ) et le fait que les deux avis ont été donnés dans les délais.
 
+```catala
 déclaration énumération ProtestationChèquePerduL131_41SortDesDroits:
   -- DroitsConservésParProtestation
   -- DroitsEncoreConservablesProtestationNonEncoreFaite
@@ -27,52 +26,179 @@ déclaration champ d'application ProtestationChèquePerduL131_41:
   résultat protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant contenu booléen
   résultat sort_des_droits contenu ProtestationChèquePerduL131_41SortDesDroits
   résultat tous_les_avis_donnés_dans_les_délais contenu booléen
-```
+  interne dans_le_champ contenu booléen
+  interne acte_fait contenu booléen
+  interne délai_expiré_à_l_évaluation contenu booléen
 
-```catala
 champ d'application ProtestationChèquePerduL131_41:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006645006
+  # LEGIARTI000006645006, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006645006
+  # Article L131-41, première phrase : refus de paiement sur la demande formée en vertu de L131-40.
+  définition dans_le_champ égal à refus_de_paiement et demande_formée_en_vertu_de_L131_40
+
+  # Article L131-41, deuxième phrase : « au plus tard le premier jour ouvrable qui suit l'expiration du
+  # délai de présentation » ; ce jour est reçu.
   définition date_limite_de_protestation égal à premier_jour_ouvrable_suivant_l_expiration
 
-  # LEGIARTI000006645006
+  # Article L131-41, deuxième phrase : l'acte fait au plus tard le jour limite, ce jour inclus.
   définition protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant égal à
-    filtrer date_de_l_acte_de_protestation avec pattern
-    -- Présent(d) : d <= date_limite_de_protestation
+    selon date_de_l_acte_de_protestation sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte <= date_limite_de_protestation
     -- Absent : faux
 
-  # LEGIARTI000006645006
+  # Interface : `Absent` signifie « acte non encore fait ».
+  définition acte_fait égal à
+    selon date_de_l_acte_de_protestation sous forme
+    -- Présent contenu date_de_l_acte : vrai
+    -- Absent : faux
+
+  # Article L131-41, deuxième phrase : après le jour limite, l'acte ne peut plus être fait dans le délai.
+  définition délai_expiré_à_l_évaluation égal à date_d_évaluation > date_limite_de_protestation
+
+  # Article L131-41, première phrase : hors refus de paiement sur une demande de L131-40.
+  définition sort_des_droits sous condition
+    non dans_le_champ
+  conséquence égal à HorsChampDuPrésentArticle
+
+  # Article L131-41, première et deuxième phrases : les droits sont conservés par l'acte de
+  # protestation fait dans le délai.
+  définition sort_des_droits sous condition
+    dans_le_champ et protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant
+  conséquence égal à DroitsConservésParProtestation
+
+  # Article L131-41, deuxième phrase : acte fait après le jour limite.
+  définition sort_des_droits sous condition
+    dans_le_champ et acte_fait et non protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant
+  conséquence égal à DroitsNonConservésFauteDeProtestationRecevable
+
+  # Article L131-41, deuxième phrase : acte non encore fait, jour limite non dépassé.
+  définition sort_des_droits sous condition
+    dans_le_champ et non acte_fait et non délai_expiré_à_l_évaluation
+  conséquence égal à DroitsEncoreConservablesProtestationNonEncoreFaite
+
+  # Article L131-41, deuxième phrase : acte non fait et jour limite dépassé.
+  définition sort_des_droits sous condition
+    dans_le_champ et non acte_fait et délai_expiré_à_l_évaluation
+  conséquence égal à DroitsNonConservésFauteDeProtestationRecevable
+
+  # Article L131-41, troisième phrase : les avis au tireur et aux endosseurs, tous deux requis.
   définition tous_les_avis_donnés_dans_les_délais égal à
     avis_donnés_au_tireur_dans_les_délais_de_L131_49
     et avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49
-
-  # LEGIARTI000006645006
-  définition sort_des_droits égal à
-    si non refus_de_paiement ou non demande_formée_en_vertu_de_L131_40
-    alors HorsChampDuPrésentArticle
-    sinon si date_de_l_acte_de_protestation est vide
-      alors (si date_d_évaluation > date_limite_de_protestation
-             alors DroitsNonConservésFauteDeProtestationRecevable
-             sinon DroitsEncoreConservablesProtestationNonEncoreFaite)
-    sinon si protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant
-      alors DroitsConservésParProtestation
-    sinon DroitsNonConservésFauteDeProtestationRecevable
-
-#[test]
-champ d'application TestProtestationDansLesDelais:
-  définition resultat égal à ProtestationChèquePerduL131_41 {
-    -- date_d_application: |2005-12-31|
-    -- refus_de_paiement: vrai
-    -- demande_formée_en_vertu_de_L131_40: vrai
-    -- premier_jour_ouvrable_suivant_l_expiration: |2026-12-14|
-    -- date_de_l_acte_de_protestation: Présent |2026-12-14|
-    -- date_d_évaluation: |2026-12-15|
-    -- avis_donnés_au_tireur_dans_les_délais_de_L131_49: vrai
-    -- avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49: vrai
-  }
-  assertion resultat.sort_des_droits = DroitsConservésParProtestation
 ```
 
-Note : ce fichier n'a pas été compilé (aucun outil lancé, comme demandé). La syntaxe des constructeurs `Présent`/`Absent`, de `est vide` et du filtrage devra être vérifiée avec `catala` 1.3.2 avant livraison.
+```catala
+#[test]
+déclaration champ d'application TestProtestationChèquePerduL131_41:
+  acte_le_jour_limite champ d'application ProtestationChèquePerduL131_41
+  acte_la_veille champ d'application ProtestationChèquePerduL131_41
+  acte_le_lendemain champ d'application ProtestationChèquePerduL131_41
+  sans_acte_le_jour_limite champ d'application ProtestationChèquePerduL131_41
+  sans_acte_le_lendemain champ d'application ProtestationChèquePerduL131_41
+  sans_refus champ d'application ProtestationChèquePerduL131_41
+  sans_demande_l131_40 champ d'application ProtestationChèquePerduL131_41
+  avis_aux_endosseurs_manquant champ d'application ProtestationChèquePerduL131_41
+
+champ d'application TestProtestationChèquePerduL131_41:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite
+  # 2026-03-02, acte ce jour-là : droits conservés.
+  définition acte_le_jour_limite.date_d_application égal à |2005-12-31|
+  définition acte_le_jour_limite.refus_de_paiement égal à vrai
+  définition acte_le_jour_limite.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition acte_le_jour_limite.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition acte_le_jour_limite.date_de_l_acte_de_protestation égal à Présent contenu |2026-03-02|
+  définition acte_le_jour_limite.date_d_évaluation égal à |2026-03-10|
+  définition acte_le_jour_limite.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition acte_le_jour_limite.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à vrai
+  assertion acte_le_jour_limite.date_limite_de_protestation = |2026-03-02|
+  assertion acte_le_jour_limite.protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant = vrai
+  assertion acte_le_jour_limite.sort_des_droits = DroitsConservésParProtestation
+  assertion acte_le_jour_limite.tous_les_avis_donnés_dans_les_délais = vrai
+
+  # Cas d'essai synthétique : acte la veille du jour limite.
+  définition acte_la_veille.date_d_application égal à |2005-12-31|
+  définition acte_la_veille.refus_de_paiement égal à vrai
+  définition acte_la_veille.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition acte_la_veille.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition acte_la_veille.date_de_l_acte_de_protestation égal à Présent contenu |2026-03-01|
+  définition acte_la_veille.date_d_évaluation égal à |2026-03-10|
+  définition acte_la_veille.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition acte_la_veille.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à vrai
+  assertion acte_la_veille.protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant = vrai
+  assertion acte_la_veille.sort_des_droits = DroitsConservésParProtestation
+
+  # Cas d'essai synthétique : acte le lendemain du jour limite, droits non conservés.
+  définition acte_le_lendemain.date_d_application égal à |2005-12-31|
+  définition acte_le_lendemain.refus_de_paiement égal à vrai
+  définition acte_le_lendemain.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition acte_le_lendemain.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition acte_le_lendemain.date_de_l_acte_de_protestation égal à Présent contenu |2026-03-03|
+  définition acte_le_lendemain.date_d_évaluation égal à |2026-03-10|
+  définition acte_le_lendemain.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition acte_le_lendemain.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à vrai
+  assertion acte_le_lendemain.protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant = faux
+  assertion acte_le_lendemain.sort_des_droits = DroitsNonConservésFauteDeProtestationRecevable
+
+  # Cas d'essai synthétique : pas d'acte, évaluation le jour limite ; encore conservables.
+  définition sans_acte_le_jour_limite.date_d_application égal à |2005-12-31|
+  définition sans_acte_le_jour_limite.refus_de_paiement égal à vrai
+  définition sans_acte_le_jour_limite.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition sans_acte_le_jour_limite.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition sans_acte_le_jour_limite.date_de_l_acte_de_protestation égal à Absent
+  définition sans_acte_le_jour_limite.date_d_évaluation égal à |2026-03-02|
+  définition sans_acte_le_jour_limite.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à faux
+  définition sans_acte_le_jour_limite.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à faux
+  assertion sans_acte_le_jour_limite.protestation_faite_au_plus_tard_le_premier_jour_ouvrable_suivant =
+    faux
+  assertion sans_acte_le_jour_limite.sort_des_droits =
+    DroitsEncoreConservablesProtestationNonEncoreFaite
+  assertion sans_acte_le_jour_limite.tous_les_avis_donnés_dans_les_délais = faux
+
+  # Cas d'essai synthétique : pas d'acte, évaluation le lendemain du jour limite ; droits perdus.
+  définition sans_acte_le_lendemain.date_d_application égal à |2005-12-31|
+  définition sans_acte_le_lendemain.refus_de_paiement égal à vrai
+  définition sans_acte_le_lendemain.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition sans_acte_le_lendemain.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition sans_acte_le_lendemain.date_de_l_acte_de_protestation égal à Absent
+  définition sans_acte_le_lendemain.date_d_évaluation égal à |2026-03-03|
+  définition sans_acte_le_lendemain.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition sans_acte_le_lendemain.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à vrai
+  assertion sans_acte_le_lendemain.sort_des_droits = DroitsNonConservésFauteDeProtestationRecevable
+
+  # Cas d'essai synthétique : pas de refus de paiement, hors champ.
+  définition sans_refus.date_d_application égal à |2005-12-31|
+  définition sans_refus.refus_de_paiement égal à faux
+  définition sans_refus.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition sans_refus.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition sans_refus.date_de_l_acte_de_protestation égal à Présent contenu |2026-03-02|
+  définition sans_refus.date_d_évaluation égal à |2026-03-10|
+  définition sans_refus.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition sans_refus.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à vrai
+  assertion sans_refus.sort_des_droits = HorsChampDuPrésentArticle
+
+  # Cas d'essai synthétique : demande non formée en vertu de L131-40, hors champ.
+  définition sans_demande_l131_40.date_d_application égal à |2005-12-31|
+  définition sans_demande_l131_40.refus_de_paiement égal à vrai
+  définition sans_demande_l131_40.demande_formée_en_vertu_de_L131_40 égal à faux
+  définition sans_demande_l131_40.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition sans_demande_l131_40.date_de_l_acte_de_protestation égal à Présent contenu |2026-03-02|
+  définition sans_demande_l131_40.date_d_évaluation égal à |2026-03-10|
+  définition sans_demande_l131_40.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition sans_demande_l131_40.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à vrai
+  assertion sans_demande_l131_40.sort_des_droits = HorsChampDuPrésentArticle
+
+  # Cas d'essai synthétique : avis au tireur donné, avis aux endosseurs manquant.
+  définition avis_aux_endosseurs_manquant.date_d_application égal à |2005-12-31|
+  définition avis_aux_endosseurs_manquant.refus_de_paiement égal à vrai
+  définition avis_aux_endosseurs_manquant.demande_formée_en_vertu_de_L131_40 égal à vrai
+  définition avis_aux_endosseurs_manquant.premier_jour_ouvrable_suivant_l_expiration égal à |2026-03-02|
+  définition avis_aux_endosseurs_manquant.date_de_l_acte_de_protestation égal à
+    Présent contenu |2026-03-02|
+  définition avis_aux_endosseurs_manquant.date_d_évaluation égal à |2026-03-10|
+  définition avis_aux_endosseurs_manquant.avis_donnés_au_tireur_dans_les_délais_de_L131_49 égal à vrai
+  définition avis_aux_endosseurs_manquant.avis_donnés_aux_endosseurs_dans_les_délais_de_L131_49 égal à
+    faux
+  assertion avis_aux_endosseurs_manquant.sort_des_droits = DroitsConservésParProtestation
+  assertion avis_aux_endosseurs_manquant.tous_les_avis_donnés_dans_les_délais = faux
+```

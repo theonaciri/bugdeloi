@@ -4,6 +4,8 @@ Le porteur peut exercer ses recours contre les endosseurs, le tireur et les autr
 
 Interface `RecoursPorteurL131_47@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit l'état de la présentation (sa qualification « en temps utile » vient d'autres articles et est reçue), du paiement et du protêt, chacun pouvant être inconnu. La sortie dit si le recours du porteur contre les endosseurs, le tireur et les autres obligés est ouvert : une condition établie comme manquante le ferme, une donnée inconnue sans condition manquante le laisse à qualifier ; un chèque partiellement payé compte comme non payé (fiche d'analyse).
+
 ```catala
 déclaration énumération PrésentationL131_47:
   -- PrésentéEnTempsUtile
@@ -33,37 +35,130 @@ déclaration champ d'application RecoursPorteurL131_47:
   entrée paiement_du_chèque contenu PaiementL131_47
   entrée protêt contenu ProtêtL131_47
   résultat recours_du_porteur contenu IssueRecoursL131_47
-```
+  interne condition_manquante contenu booléen
+  interne donnée_inconnue contenu booléen
 
-```catala
 champ d'application RecoursPorteurL131_47:
-  # LEGIARTI000006645095
+  # LEGIARTI000006645095, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
-  # LEGIARTI000006645095
-  définition recours_du_porteur égal à
-    si
-      présentation = PrésentéHorsDélai
-      ou présentation = NonPrésenté
-      ou paiement_du_chèque = ChèquePayé
-      ou protêt = AucunProtêt
-    alors RecoursFermé
-    sinon si
-      présentation = PrésentationInconnue
-      ou paiement_du_chèque = PaiementInconnu
-      ou protêt = ProtêtInconnu
-    alors RecoursÀQualifier
-    sinon RecoursOuvert
+  # Article L131-47 : une condition établie comme manquante, chèque non présenté en temps utile,
+  # payé, ou refus non constaté par protêt.
+  définition condition_manquante égal à
+    (selon présentation sous forme
+     -- PrésentéHorsDélai : vrai
+     -- NonPrésenté : vrai
+     -- n'importe quel : faux)
+    ou paiement_du_chèque = ChèquePayé
+    ou protêt = AucunProtêt
+
+  # Fiche d'analyse : une des trois données est inconnue.
+  définition donnée_inconnue égal à
+    présentation = PrésentationInconnue
+    ou paiement_du_chèque = PaiementInconnu
+    ou protêt = ProtêtInconnu
+
+  # Article L131-47 : chèque présenté en temps utile, non payé (un paiement partiel ne le paie pas),
+  # refus constaté par protêt : le porteur peut exercer ses recours.
+  définition recours_du_porteur sous condition
+    non condition_manquante et non donnée_inconnue
+  conséquence égal à RecoursOuvert
+
+  # Article L131-47 : une condition manque, le recours n'est pas ouvert, même si une autre donnée est
+  # inconnue (fiche d'analyse).
+  définition recours_du_porteur sous condition
+    condition_manquante
+  conséquence égal à RecoursFermé
+
+  # Fiche d'analyse : aucune condition établie comme manquante, mais une donnée inconnue.
+  définition recours_du_porteur sous condition
+    non condition_manquante et donnée_inconnue
+  conséquence égal à RecoursÀQualifier
 ```
 
 ```catala
 #[test]
-champ d'application TestRecoursOuvert:
-  # LEGIARTI000006645095
-  définition présentation égal à PrésentéEnTempsUtile
-  # LEGIARTI000006645095
-  définition paiement_du_chèque égal à ChèqueNonPayé
-  # LEGIARTI000006645095
-  définition protêt égal à ProtêtÉtabli
-  assertion recours_du_porteur = RecoursOuvert
+déclaration champ d'application TestRecoursPorteurL131_47:
+  recours_ouvert champ d'application RecoursPorteurL131_47
+  paiement_partiel champ d'application RecoursPorteurL131_47
+  hors_délai champ d'application RecoursPorteurL131_47
+  non_présenté champ d'application RecoursPorteurL131_47
+  payé champ d'application RecoursPorteurL131_47
+  sans_protêt champ d'application RecoursPorteurL131_47
+  présentation_inconnue champ d'application RecoursPorteurL131_47
+  paiement_inconnu champ d'application RecoursPorteurL131_47
+  protêt_inconnu champ d'application RecoursPorteurL131_47
+  manquante_et_inconnue champ d'application RecoursPorteurL131_47
+
+champ d'application TestRecoursPorteurL131_47:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions
+  # réunies.
+  définition recours_ouvert.date_d_application égal à |2005-12-31|
+  définition recours_ouvert.présentation égal à PrésentéEnTempsUtile
+  définition recours_ouvert.paiement_du_chèque égal à ChèqueNonPayé
+  définition recours_ouvert.protêt égal à ProtêtÉtabli
+  assertion recours_ouvert.recours_du_porteur = RecoursOuvert
+
+  # Cas d'essai synthétique : paiement partiel, le chèque n'est pas payé.
+  définition paiement_partiel.date_d_application égal à |2005-12-31|
+  définition paiement_partiel.présentation égal à PrésentéEnTempsUtile
+  définition paiement_partiel.paiement_du_chèque égal à ChèquePartiellementPayé
+  définition paiement_partiel.protêt égal à ProtêtÉtabli
+  assertion paiement_partiel.recours_du_porteur = RecoursOuvert
+
+  # Cas d'essai synthétique : présentation hors délai.
+  définition hors_délai.date_d_application égal à |2005-12-31|
+  définition hors_délai.présentation égal à PrésentéHorsDélai
+  définition hors_délai.paiement_du_chèque égal à ChèqueNonPayé
+  définition hors_délai.protêt égal à ProtêtÉtabli
+  assertion hors_délai.recours_du_porteur = RecoursFermé
+
+  # Cas d'essai synthétique : chèque non présenté.
+  définition non_présenté.date_d_application égal à |2005-12-31|
+  définition non_présenté.présentation égal à NonPrésenté
+  définition non_présenté.paiement_du_chèque égal à ChèqueNonPayé
+  définition non_présenté.protêt égal à ProtêtÉtabli
+  assertion non_présenté.recours_du_porteur = RecoursFermé
+
+  # Cas d'essai synthétique : chèque payé.
+  définition payé.date_d_application égal à |2005-12-31|
+  définition payé.présentation égal à PrésentéEnTempsUtile
+  définition payé.paiement_du_chèque égal à ChèquePayé
+  définition payé.protêt égal à ProtêtÉtabli
+  assertion payé.recours_du_porteur = RecoursFermé
+
+  # Cas d'essai synthétique : aucun protêt.
+  définition sans_protêt.date_d_application égal à |2005-12-31|
+  définition sans_protêt.présentation égal à PrésentéEnTempsUtile
+  définition sans_protêt.paiement_du_chèque égal à ChèqueNonPayé
+  définition sans_protêt.protêt égal à AucunProtêt
+  assertion sans_protêt.recours_du_porteur = RecoursFermé
+
+  # Cas d'essai synthétique : présentation inconnue, autres conditions réunies.
+  définition présentation_inconnue.date_d_application égal à |2005-12-31|
+  définition présentation_inconnue.présentation égal à PrésentationInconnue
+  définition présentation_inconnue.paiement_du_chèque égal à ChèqueNonPayé
+  définition présentation_inconnue.protêt égal à ProtêtÉtabli
+  assertion présentation_inconnue.recours_du_porteur = RecoursÀQualifier
+
+  # Cas d'essai synthétique : paiement inconnu.
+  définition paiement_inconnu.date_d_application égal à |2005-12-31|
+  définition paiement_inconnu.présentation égal à PrésentéEnTempsUtile
+  définition paiement_inconnu.paiement_du_chèque égal à PaiementInconnu
+  définition paiement_inconnu.protêt égal à ProtêtÉtabli
+  assertion paiement_inconnu.recours_du_porteur = RecoursÀQualifier
+
+  # Cas d'essai synthétique : protêt inconnu.
+  définition protêt_inconnu.date_d_application égal à |2005-12-31|
+  définition protêt_inconnu.présentation égal à PrésentéEnTempsUtile
+  définition protêt_inconnu.paiement_du_chèque égal à ChèqueNonPayé
+  définition protêt_inconnu.protêt égal à ProtêtInconnu
+  assertion protêt_inconnu.recours_du_porteur = RecoursÀQualifier
+
+  # Cas d'essai synthétique : protêt absent et présentation inconnue ; la condition manquante ferme.
+  définition manquante_et_inconnue.date_d_application égal à |2005-12-31|
+  définition manquante_et_inconnue.présentation égal à PrésentationInconnue
+  définition manquante_et_inconnue.paiement_du_chèque égal à ChèqueNonPayé
+  définition manquante_et_inconnue.protêt égal à AucunProtêt
+  assertion manquante_et_inconnue.recours_du_porteur = RecoursFermé
 ```

@@ -4,6 +4,8 @@ Celui qui a remboursé le chèque peut réclamer à ses garants : 1. La somme in
 
 Interface `RecoursDuRembourseurL131_53@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit la somme intégrale payée, la date du déboursement, la date d'observation, le taux légal annuel, le nombre de jours de l'année retenu pour le décompte (le texte renvoie au taux légal sans fixer de base) et les frais engagés. La sortie donne le nombre de jours d'intérêts (jour du déboursement inclus, jour d'observation exclu, zéro si l'observation précède le déboursement), les intérêts et le total réclamable aux garants : `MontantInconnu` si la date du déboursement ou le taux manque, ce qui prime ; `MontantÀQualifier` si seule la base de décompte manque.
+
 ```catala
 déclaration énumération MontantDuRecoursL131_53:
   -- MontantDéterminé contenu argent
@@ -21,62 +23,179 @@ déclaration champ d'application RecoursDuRembourseurL131_53:
   résultat nombre_de_jours_d_intérêts contenu optionnel de entier
   résultat intérêts_courus contenu MontantDuRecoursL131_53
   résultat total_réclamable contenu MontantDuRecoursL131_53
+
+# Article L131-53, 2. : jours d'intérêts « à partir du jour où il l'a déboursée », ce jour inclus et le
+# jour d'observation exclu ; zéro jour si l'observation précède le déboursement (fiche d'analyse).
+déclaration jours_d_intérêts_l131_53 contenu entier
+  dépend de
+    jour_du_déboursement contenu date,
+    jour_d_observation contenu date
+  égal à
+    si jour_d_observation > jour_du_déboursement
+    # Article L131-53, 2. : décompte en jours calendaires.
+    alors entier de (Décimal.troncature de ((jour_d_observation - jour_du_déboursement) / 1 jour))
+    # Article L131-53, 2. (fiche d'analyse) : aucun jour d'intérêts avant le déboursement.
+    sinon 0
+
+champ d'application RecoursDuRembourseurL131_53:
+  # LEGIARTI000006645152, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-53, 2. : sans date du déboursement, le nombre de jours est inconnu.
+  définition nombre_de_jours_d_intérêts égal à
+    selon date_du_déboursement sous forme
+    -- Présent contenu jour_du_déboursement :
+      Présent contenu (jours_d_intérêts_l131_53 de jour_du_déboursement, date_d_observation)
+    -- Absent : Absent
+
+  # Article L131-53, 2. : intérêts au taux légal ; date du déboursement ou taux inconnus, montant
+  # inconnu (fiche d'analyse : cet état prime).
+  définition intérêts_courus sous condition
+    date_du_déboursement = Absent ou taux_légal_annuel = Absent
+  conséquence égal à MontantInconnu
+
+  # Article L131-53, 2. : le texte ne fixe pas la base de décompte ; sans elle, à qualifier.
+  définition intérêts_courus sous condition
+    date_du_déboursement != Absent et taux_légal_annuel != Absent
+    et nombre_de_jours_de_l_année_retenu = Absent
+  conséquence égal à MontantÀQualifier
+
+  # Article L131-53, 2. : somme intégrale payée × taux légal annuel × jours / jours de l'année.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition intérêts_courus sous condition
+    date_du_déboursement != Absent et taux_légal_annuel != Absent
+    et nombre_de_jours_de_l_année_retenu != Absent
+  conséquence égal à
+    selon taux_légal_annuel sous forme
+    -- Présent contenu taux :
+      (selon nombre_de_jours_d_intérêts sous forme
+       -- Présent contenu jours :
+         (selon nombre_de_jours_de_l_année_retenu sous forme
+          -- Présent contenu jours_de_l_année :
+            MontantDéterminé contenu
+              (somme_intégrale_payée
+               * (taux * (décimal de jours) / (décimal de jours_de_l_année)))
+          -- Absent : MontantÀQualifier)
+       -- Absent : MontantInconnu)
+    -- Absent : MontantInconnu
+
+  # Article L131-53, 1., 2. et 3. : la somme intégrale payée, les intérêts et les frais faits ; le
+  # total suit l'état des intérêts.
+  définition total_réclamable égal à
+    selon intérêts_courus sous forme
+    -- MontantDéterminé contenu intérêts :
+      MontantDéterminé contenu (somme_intégrale_payée + intérêts + frais_engagés)
+    -- MontantÀQualifier : MontantÀQualifier
+    -- MontantInconnu : MontantInconnu
 ```
 
 ```catala
-# LEGIARTI000006645152
-champ d'application RecoursDuRembourseurL131_53:
-  assertion date_d_application >= |2005-12-31|
-
-  # LEGIARTI000006645152, 2° : nombre de jours calendaires, jour du déboursement inclus, jour d'observation exclu ; zéro si l'observation est antérieure au déboursement
-  définition nombre_de_jours_d_intérêts égal à
-    selon date_du_déboursement sous forme
-    -- aucun :
-      aucun
-    -- contenu d :
-      # Article L131-53, 2° : intérêts à partir du jour du déboursement ; zéro si l'observation précède.
-      si date_d_observation <= d alors contenu 0 sinon contenu (jours_entre d date_d_observation)
-
-  # LEGIARTI000006645152, 2° : intérêts au taux légal ; base de décompte fournie par l'appelant
-  # TODO juridique : l'arrondi au centime n'est pas fixé par le texte ; l'écart possible reste sous 1 €.
-  définition intérêts_courus égal à
-    si date_du_déboursement est aucun ou taux_légal_annuel est aucun alors
-      MontantInconnu
-    sinon si nombre_de_jours_de_l_année_retenu est aucun alors
-      MontantÀQualifier
-    sinon
-      selon nombre_de_jours_d_intérêts sous forme
-      -- aucun :
-        MontantInconnu
-      -- contenu j :
-        MontantDéterminé (somme_intégrale_payée *$ (taux_légal_annuel *. (j / nombre_de_jours_de_l_année_retenu)))
-
-  # LEGIARTI000006645152, 1° à 3° : somme intégrale, intérêts et frais, total des trois chefs
-  définition total_réclamable égal à
-    selon intérêts_courus sous forme
-    -- MontantInconnu :
-      MontantInconnu
-    -- MontantÀQualifier :
-      MontantÀQualifier
-    -- MontantDéterminé i :
-      MontantDéterminé (somme_intégrale_payée +$ i +$ frais_engagés)
-
-# Test : déboursement le 2026-01-01, observation le 2026-01-31, taux 3 %, base 365, somme 1000 € et frais 50 €
 #[test]
-champ d'application Test_RecoursDuRembourseurL131_53_Complet:
-  définition date_d_application égal à |2026-01-01|
-  définition somme_intégrale_payée égal à 1000 €
-  définition date_du_déboursement égal à contenu |2026-01-01|
-  définition date_d_observation égal à |2026-01-31|
-  définition taux_légal_annuel égal à contenu 0.03
-  définition nombre_de_jours_de_l_année_retenu égal à contenu 365
-  définition frais_engagés égal à 50 €
-  assertion nombre_de_jours_d_intérêts = contenu 30
-  assertion intérêts_courus = MontantDéterminé (2,47 €)
-  assertion total_réclamable = MontantDéterminé (1052,47 €)
-```
+déclaration champ d'application TestRecoursDuRembourseurL131_53:
+  intérêts_déterminés champ d'application RecoursDuRembourseurL131_53
+  arrondi_au_centime champ d'application RecoursDuRembourseurL131_53
+  observation_le_jour_du_déboursement champ d'application RecoursDuRembourseurL131_53
+  observation_le_lendemain champ d'application RecoursDuRembourseurL131_53
+  observation_avant_déboursement champ d'application RecoursDuRembourseurL131_53
+  base_non_fournie champ d'application RecoursDuRembourseurL131_53
+  taux_inconnu champ d'application RecoursDuRembourseurL131_53
+  déboursement_inconnu champ d'application RecoursDuRembourseurL131_53
 
-Notes pour la relecture (non compilé, je n'ai lancé aucun outil) :
-- Aucune constante n'est déclarée ; la seule citation est le commentaire `# LEGIARTI000006645152` placé avant le champ d'application.
-- `jours_entre` (calcul du nombre de jours entre deux dates) doit être remplacé par la fonction de dates de la bibliothèque Catala 1.3.2, et les opérateurs (`*$`, `*.`, `/`, `+$`, comparaisons de dates) doivent être vérifiés avec `catala typecheck` / `catala test`.
-- Le montant attendu du test (2,47 € d'intérêts sur 30 jours à 3 %, base 365) est arrondi ; il faut vérifier la valeur exacte produite par le compilateur.
+champ d'application TestRecoursDuRembourseurL131_53:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 165 € déboursés le
+  # 2025-02-01, observés le 2025-05-12 : 100 jours ; 10 165 × 0,0365 × 100 / 365 = 101,65 € ;
+  # total 10 165 + 101,65 + 35 = 10 301,65 €.
+  définition intérêts_déterminés.date_d_application égal à |2005-12-31|
+  définition intérêts_déterminés.somme_intégrale_payée égal à 10 165 €
+  définition intérêts_déterminés.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition intérêts_déterminés.date_d_observation égal à |2025-05-12|
+  définition intérêts_déterminés.taux_légal_annuel égal à Présent contenu 0,0365
+  définition intérêts_déterminés.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition intérêts_déterminés.frais_engagés égal à 35 €
+  assertion intérêts_déterminés.nombre_de_jours_d_intérêts = Présent contenu 100
+  assertion intérêts_déterminés.intérêts_courus = MontantDéterminé contenu 101,65 €
+  assertion intérêts_déterminés.total_réclamable = MontantDéterminé contenu 10 301,65 €
+
+  # Cas d'essai synthétique : 1 000 € au taux 0,05 sur 10 jours en base 360 : 1,388…, arrondi par
+  # Catala à 1,39 € ; total 1 000 + 1,39 + 35 = 1 036,39 €.
+  définition arrondi_au_centime.date_d_application égal à |2005-12-31|
+  définition arrondi_au_centime.somme_intégrale_payée égal à 1 000 €
+  définition arrondi_au_centime.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition arrondi_au_centime.date_d_observation égal à |2025-02-11|
+  définition arrondi_au_centime.taux_légal_annuel égal à Présent contenu 0,05
+  définition arrondi_au_centime.nombre_de_jours_de_l_année_retenu égal à Présent contenu 360
+  définition arrondi_au_centime.frais_engagés égal à 35 €
+  assertion arrondi_au_centime.nombre_de_jours_d_intérêts = Présent contenu 10
+  assertion arrondi_au_centime.intérêts_courus = MontantDéterminé contenu 1,39 €
+  assertion arrondi_au_centime.total_réclamable = MontantDéterminé contenu 1 036,39 €
+
+  # Cas d'essai synthétique : observation le jour du déboursement : 0 jour, 0 € d'intérêts.
+  définition observation_le_jour_du_déboursement.date_d_application égal à |2005-12-31|
+  définition observation_le_jour_du_déboursement.somme_intégrale_payée égal à 10 165 €
+  définition observation_le_jour_du_déboursement.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition observation_le_jour_du_déboursement.date_d_observation égal à |2025-02-01|
+  définition observation_le_jour_du_déboursement.taux_légal_annuel égal à Présent contenu 0,0365
+  définition observation_le_jour_du_déboursement.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition observation_le_jour_du_déboursement.frais_engagés égal à 35 €
+  assertion observation_le_jour_du_déboursement.nombre_de_jours_d_intérêts = Présent contenu 0
+  assertion observation_le_jour_du_déboursement.intérêts_courus = MontantDéterminé contenu 0 €
+  assertion observation_le_jour_du_déboursement.total_réclamable = MontantDéterminé contenu 10 200 €
+
+  # Cas d'essai synthétique : observation le lendemain : 1 jour ; 10 165 × 0,0365 / 365 = 1,0165,
+  # arrondi à 1,02 €.
+  définition observation_le_lendemain.date_d_application égal à |2005-12-31|
+  définition observation_le_lendemain.somme_intégrale_payée égal à 10 165 €
+  définition observation_le_lendemain.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition observation_le_lendemain.date_d_observation égal à |2025-02-02|
+  définition observation_le_lendemain.taux_légal_annuel égal à Présent contenu 0,0365
+  définition observation_le_lendemain.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition observation_le_lendemain.frais_engagés égal à 35 €
+  assertion observation_le_lendemain.nombre_de_jours_d_intérêts = Présent contenu 1
+  assertion observation_le_lendemain.intérêts_courus = MontantDéterminé contenu 1,02 €
+
+  # Cas d'essai synthétique : observation la veille du déboursement : zéro jour.
+  définition observation_avant_déboursement.date_d_application égal à |2005-12-31|
+  définition observation_avant_déboursement.somme_intégrale_payée égal à 10 165 €
+  définition observation_avant_déboursement.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition observation_avant_déboursement.date_d_observation égal à |2025-01-31|
+  définition observation_avant_déboursement.taux_légal_annuel égal à Présent contenu 0,0365
+  définition observation_avant_déboursement.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition observation_avant_déboursement.frais_engagés égal à 35 €
+  assertion observation_avant_déboursement.nombre_de_jours_d_intérêts = Présent contenu 0
+  assertion observation_avant_déboursement.intérêts_courus = MontantDéterminé contenu 0 €
+
+  # Cas d'essai synthétique : nombre de jours de l'année non fourni : à qualifier.
+  définition base_non_fournie.date_d_application égal à |2005-12-31|
+  définition base_non_fournie.somme_intégrale_payée égal à 10 165 €
+  définition base_non_fournie.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition base_non_fournie.date_d_observation égal à |2025-05-12|
+  définition base_non_fournie.taux_légal_annuel égal à Présent contenu 0,0365
+  définition base_non_fournie.nombre_de_jours_de_l_année_retenu égal à Absent
+  définition base_non_fournie.frais_engagés égal à 35 €
+  assertion base_non_fournie.nombre_de_jours_d_intérêts = Présent contenu 100
+  assertion base_non_fournie.intérêts_courus = MontantÀQualifier
+  assertion base_non_fournie.total_réclamable = MontantÀQualifier
+
+  # Cas d'essai synthétique : taux légal inconnu, base non fournie : inconnu prime.
+  définition taux_inconnu.date_d_application égal à |2005-12-31|
+  définition taux_inconnu.somme_intégrale_payée égal à 10 165 €
+  définition taux_inconnu.date_du_déboursement égal à Présent contenu |2025-02-01|
+  définition taux_inconnu.date_d_observation égal à |2025-05-12|
+  définition taux_inconnu.taux_légal_annuel égal à Absent
+  définition taux_inconnu.nombre_de_jours_de_l_année_retenu égal à Absent
+  définition taux_inconnu.frais_engagés égal à 35 €
+  assertion taux_inconnu.intérêts_courus = MontantInconnu
+  assertion taux_inconnu.total_réclamable = MontantInconnu
+
+  # Cas d'essai synthétique : date du déboursement inconnue.
+  définition déboursement_inconnu.date_d_application égal à |2005-12-31|
+  définition déboursement_inconnu.somme_intégrale_payée égal à 10 165 €
+  définition déboursement_inconnu.date_du_déboursement égal à Absent
+  définition déboursement_inconnu.date_d_observation égal à |2025-05-12|
+  définition déboursement_inconnu.taux_légal_annuel égal à Présent contenu 0,0365
+  définition déboursement_inconnu.nombre_de_jours_de_l_année_retenu égal à Présent contenu 365
+  définition déboursement_inconnu.frais_engagés égal à 35 €
+  assertion déboursement_inconnu.nombre_de_jours_d_intérêts = Absent
+  assertion déboursement_inconnu.intérêts_courus = MontantInconnu
+  assertion déboursement_inconnu.total_réclamable = MontantInconnu
+```

@@ -4,6 +4,8 @@ Celui qui paie un chèque sans opposition est présumé valablement libéré. Le
 
 Interface `PaiementChèqueEndossementsL131_38@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
+L'appelant fournit le fait du paiement, le fait que le payeur est le tiré, l'existence d'une opposition à la date du paiement, le caractère endossable du chèque et les vérifications faites. Les sorties donnent l'état de la présomption de libération (présumée, écartée par une opposition, sans objet faute de paiement), l'obligation du tiré qui paie un chèque endossable de vérifier la suite des endossements et l'état de cette vérification, et l'absence d'obligation de vérifier les signatures. La contestation de la présomption n'est pas réglée par le texte et n'est pas modélisée.
+
 ```catala
 déclaration énumération PaiementChèqueEndossementsL131_38PrésomptionDeLibération:
   -- PaiementSansOppositionPrésuméLibératoire
@@ -27,61 +29,134 @@ déclaration champ d'application PaiementChèqueEndossementsL131_38:
   résultat vérification_de_la_suite_obligatoire contenu booléen
   résultat état_de_la_vérification_de_la_suite contenu PaiementChèqueEndossementsL131_38ÉtatDeLaVérification
   résultat vérification_des_signatures_obligatoire contenu booléen
-```
 
-# LEGIARTI000006644975
-
-```catala
 champ d'application PaiementChèqueEndossementsL131_38:
-# Début de version LEGI 2005-12-31 · LEGIARTI000006644975
-assertion date_d_application >= |2005-12-31|
+  # LEGIARTI000006644975, version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
 
-définition présomption_de_libération égal à
-  si non paiement_effectué
-  alors PaiementChèqueEndossementsL131_38PrésomptionDeLibération.AucunPaiementPrésomptionSansObjet
-  sinon si opposition_faite_à_la_date_du_paiement
-  alors PaiementChèqueEndossementsL131_38PrésomptionDeLibération.PaiementAvecOppositionPrésomptionÉcartée
-  sinon PaiementChèqueEndossementsL131_38PrésomptionDeLibération.PaiementSansOppositionPrésuméLibératoire
+  # Article L131-38, première phrase : « Celui qui paie un chèque sans opposition est présumé
+  # valablement libéré ».
+  définition présomption_de_libération sous condition
+    paiement_effectué et non opposition_faite_à_la_date_du_paiement
+  conséquence égal à PaiementSansOppositionPrésuméLibératoire
+  # Article L131-38, première phrase : une opposition à la date du paiement écarte la présomption.
+  définition présomption_de_libération sous condition
+    paiement_effectué et opposition_faite_à_la_date_du_paiement
+  conséquence égal à PaiementAvecOppositionPrésomptionÉcartée
+  # Article L131-38, première phrase : sans paiement, la présomption est sans objet.
+  définition présomption_de_libération sous condition
+    non paiement_effectué
+  conséquence égal à AucunPaiementPrésomptionSansObjet
 
-définition vérification_de_la_suite_obligatoire égal à
-  paiement_effectué et payeur_est_le_tiré et chèque_endossable
+  # Article L131-38, seconde phrase : « Le tiré qui paie un chèque endossable est obligé de vérifier
+  # la régularité de la suite des endossements ».
+  définition vérification_de_la_suite_obligatoire égal à
+    paiement_effectué et payeur_est_le_tiré et chèque_endossable
 
-définition état_de_la_vérification_de_la_suite égal à
-  si non vérification_de_la_suite_obligatoire
-  alors PaiementChèqueEndossementsL131_38ÉtatDeLaVérification.VérificationSansObjet
-  sinon si suite_des_endossements_vérifiée
-  alors PaiementChèqueEndossementsL131_38ÉtatDeLaVérification.VérificationFaite
-  sinon PaiementChèqueEndossementsL131_38ÉtatDeLaVérification.VérificationNonFaite
+  # Article L131-38, seconde phrase : sans obligation, la vérification est sans objet.
+  définition état_de_la_vérification_de_la_suite sous condition
+    non vérification_de_la_suite_obligatoire
+  conséquence égal à VérificationSansObjet
+  # Article L131-38, seconde phrase : obligation remplie.
+  définition état_de_la_vérification_de_la_suite sous condition
+    vérification_de_la_suite_obligatoire et suite_des_endossements_vérifiée
+  conséquence égal à VérificationFaite
+  # Article L131-38, seconde phrase : obligation non remplie.
+  définition état_de_la_vérification_de_la_suite sous condition
+    vérification_de_la_suite_obligatoire et non suite_des_endossements_vérifiée
+  conséquence égal à VérificationNonFaite
 
-définition vérification_des_signatures_obligatoire égal à faux
+  # Article L131-38, seconde phrase : « mais non la signature des endosseurs ».
+  définition vérification_des_signatures_obligatoire égal à faux
 ```
-
-# LEGIARTI000006644975
 
 ```catala
 #[test]
-champ d'application TestOppositionÉcarteLaPrésomption:
-définition résultat égal à PaiementChèqueEndossementsL131_38 {
-  -- date_d_application : |2026-01-01|
-  -- paiement_effectué : vrai
-  -- payeur_est_le_tiré : vrai
-  -- opposition_faite_à_la_date_du_paiement : vrai
-  -- chèque_endossable : vrai
-  -- suite_des_endossements_vérifiée : faux
-  -- signatures_des_endosseurs_vérifiées : faux
-}
-assertion résultat.présomption_de_libération = PaiementChèqueEndossementsL131_38PrésomptionDeLibération.PaiementAvecOppositionPrésomptionÉcartée
+déclaration champ d'application TestPaiementChèqueEndossementsL131_38:
+  tiré_vérifie champ d'application PaiementChèqueEndossementsL131_38
+  tiré_ne_vérifie_pas champ d'application PaiementChèqueEndossementsL131_38
+  avec_opposition champ d'application PaiementChèqueEndossementsL131_38
+  sans_paiement champ d'application PaiementChèqueEndossementsL131_38
+  payeur_autre_que_le_tiré champ d'application PaiementChèqueEndossementsL131_38
+  chèque_non_endossable champ d'application PaiementChèqueEndossementsL131_38
 
-#[test]
-champ d'application TestPaiementParAutreQueLeTiréSansObjet:
-définition résultat égal à PaiementChèqueEndossementsL131_38 {
-  -- date_d_application : |2026-01-01|
-  -- paiement_effectué : vrai
-  -- payeur_est_le_tiré : faux
-  -- opposition_faite_à_la_date_du_paiement : faux
-  -- chèque_endossable : vrai
-  -- suite_des_endossements_vérifiée : faux
-  -- signatures_des_endosseurs_vérifiées : faux
-}
-assertion résultat.état_de_la_vérification_de_la_suite = PaiementChèqueEndossementsL131_38ÉtatDeLaVérification.VérificationSansObjet
+champ d'application TestPaiementChèqueEndossementsL131_38:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le tiré paie sans
+  # opposition un chèque endossable et vérifie la suite des endossements.
+  définition tiré_vérifie.date_d_application égal à |2005-12-31|
+  définition tiré_vérifie.paiement_effectué égal à vrai
+  définition tiré_vérifie.payeur_est_le_tiré égal à vrai
+  définition tiré_vérifie.opposition_faite_à_la_date_du_paiement égal à faux
+  définition tiré_vérifie.chèque_endossable égal à vrai
+  définition tiré_vérifie.suite_des_endossements_vérifiée égal à vrai
+  définition tiré_vérifie.signatures_des_endosseurs_vérifiées égal à faux
+  assertion tiré_vérifie.présomption_de_libération = PaiementSansOppositionPrésuméLibératoire
+  assertion tiré_vérifie.vérification_de_la_suite_obligatoire = vrai
+  assertion tiré_vérifie.état_de_la_vérification_de_la_suite = VérificationFaite
+  assertion tiré_vérifie.vérification_des_signatures_obligatoire = faux
+
+  # Cas d'essai synthétique : même paiement, suite non vérifiée.
+  définition tiré_ne_vérifie_pas.date_d_application égal à |2005-12-31|
+  définition tiré_ne_vérifie_pas.paiement_effectué égal à vrai
+  définition tiré_ne_vérifie_pas.payeur_est_le_tiré égal à vrai
+  définition tiré_ne_vérifie_pas.opposition_faite_à_la_date_du_paiement égal à faux
+  définition tiré_ne_vérifie_pas.chèque_endossable égal à vrai
+  définition tiré_ne_vérifie_pas.suite_des_endossements_vérifiée égal à faux
+  définition tiré_ne_vérifie_pas.signatures_des_endosseurs_vérifiées égal à vrai
+  assertion tiré_ne_vérifie_pas.présomption_de_libération = PaiementSansOppositionPrésuméLibératoire
+  assertion tiré_ne_vérifie_pas.vérification_de_la_suite_obligatoire = vrai
+  assertion tiré_ne_vérifie_pas.état_de_la_vérification_de_la_suite = VérificationNonFaite
+  assertion tiré_ne_vérifie_pas.vérification_des_signatures_obligatoire = faux
+
+  # Cas d'essai synthétique : opposition à la date du paiement, présomption écartée.
+  définition avec_opposition.date_d_application égal à |2005-12-31|
+  définition avec_opposition.paiement_effectué égal à vrai
+  définition avec_opposition.payeur_est_le_tiré égal à vrai
+  définition avec_opposition.opposition_faite_à_la_date_du_paiement égal à vrai
+  définition avec_opposition.chèque_endossable égal à vrai
+  définition avec_opposition.suite_des_endossements_vérifiée égal à vrai
+  définition avec_opposition.signatures_des_endosseurs_vérifiées égal à faux
+  assertion avec_opposition.présomption_de_libération = PaiementAvecOppositionPrésomptionÉcartée
+  assertion avec_opposition.vérification_de_la_suite_obligatoire = vrai
+  assertion avec_opposition.état_de_la_vérification_de_la_suite = VérificationFaite
+
+  # Cas d'essai synthétique : aucun paiement ; tout est sans objet.
+  définition sans_paiement.date_d_application égal à |2005-12-31|
+  définition sans_paiement.paiement_effectué égal à faux
+  définition sans_paiement.payeur_est_le_tiré égal à vrai
+  définition sans_paiement.opposition_faite_à_la_date_du_paiement égal à faux
+  définition sans_paiement.chèque_endossable égal à vrai
+  définition sans_paiement.suite_des_endossements_vérifiée égal à faux
+  définition sans_paiement.signatures_des_endosseurs_vérifiées égal à faux
+  assertion sans_paiement.présomption_de_libération = AucunPaiementPrésomptionSansObjet
+  assertion sans_paiement.vérification_de_la_suite_obligatoire = faux
+  assertion sans_paiement.état_de_la_vérification_de_la_suite = VérificationSansObjet
+  assertion sans_paiement.vérification_des_signatures_obligatoire = faux
+
+  # Cas d'essai synthétique : paiement par un autre que le tiré ; la présomption joue, l'obligation de
+  # vérifier la suite est sans objet.
+  définition payeur_autre_que_le_tiré.date_d_application égal à |2005-12-31|
+  définition payeur_autre_que_le_tiré.paiement_effectué égal à vrai
+  définition payeur_autre_que_le_tiré.payeur_est_le_tiré égal à faux
+  définition payeur_autre_que_le_tiré.opposition_faite_à_la_date_du_paiement égal à faux
+  définition payeur_autre_que_le_tiré.chèque_endossable égal à vrai
+  définition payeur_autre_que_le_tiré.suite_des_endossements_vérifiée égal à faux
+  définition payeur_autre_que_le_tiré.signatures_des_endosseurs_vérifiées égal à faux
+  assertion payeur_autre_que_le_tiré.présomption_de_libération =
+    PaiementSansOppositionPrésuméLibératoire
+  assertion payeur_autre_que_le_tiré.vérification_de_la_suite_obligatoire = faux
+  assertion payeur_autre_que_le_tiré.état_de_la_vérification_de_la_suite = VérificationSansObjet
+
+  # Cas d'essai synthétique : chèque non endossable payé par le tiré.
+  définition chèque_non_endossable.date_d_application égal à |2005-12-31|
+  définition chèque_non_endossable.paiement_effectué égal à vrai
+  définition chèque_non_endossable.payeur_est_le_tiré égal à vrai
+  définition chèque_non_endossable.opposition_faite_à_la_date_du_paiement égal à faux
+  définition chèque_non_endossable.chèque_endossable égal à faux
+  définition chèque_non_endossable.suite_des_endossements_vérifiée égal à faux
+  définition chèque_non_endossable.signatures_des_endosseurs_vérifiées égal à faux
+  assertion chèque_non_endossable.présomption_de_libération =
+    PaiementSansOppositionPrésuméLibératoire
+  assertion chèque_non_endossable.vérification_de_la_suite_obligatoire = faux
+  assertion chèque_non_endossable.état_de_la_vérification_de_la_suite = VérificationSansObjet
 ```

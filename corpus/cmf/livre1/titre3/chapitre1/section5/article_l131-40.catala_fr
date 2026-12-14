@@ -4,7 +4,7 @@ En cas de perte du chèque, celui à qui il appartient peut en poursuivre le pai
 
 Interface `ChèquePerduL131_40@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
 
-Les blocs ci-dessous n'ont pas été compilés : je n'ai lancé aucun outil, conformément à votre consigne. La syntaxe des définitions et du bloc `#[test]` est à valider avec `catala` 1.3.2 avant intégration.
+L'appelant fournit la cause de la disparition, le fait que le second chèque (ou le suivant) peut être représenté, la justification de la propriété par les livres et la caution donnée ; l'obtention du second chèque (article L131-42) et l'ordonnance elle-même, qui appartient au juge, ne sont pas calculées. La sortie dit si le régime de la perte s'applique (perte ou vol), si les conditions de la demande d'ordonnance sont réunies, et quelle voie l'article ouvre ; `AucuneVoieAuTitreDuPrésentArticle` ne dit rien des voies ouvertes par d'autres textes.
 
 ```catala
 déclaration énumération ChèquePerduL131_40CauseDeLaDisparition:
@@ -28,57 +28,112 @@ déclaration champ d'application ChèquePerduL131_40:
   résultat voie_de_paiement_ouverte contenu ChèquePerduL131_40VoieDePaiementOuverte
 
 champ d'application ChèquePerduL131_40:
-  # Début de version LEGI 2005-12-31 · LEGIARTI000006644997
+  # LEGIARTI000006644997, version applicable à compter du 2005-12-31.
   assertion date_d_application >= |2005-12-31|
 
+  # Article L131-40, première et troisième phrases : la perte, et le vol qui lui est assimilé.
   définition régime_de_la_perte_applicable égal à
-    cause_de_la_disparition = ChèquePerduL131_40CauseDeLaDisparition.Perte
-    ou cause_de_la_disparition = ChèquePerduL131_40CauseDeLaDisparition.Vol
+    selon cause_de_la_disparition sous forme
+    -- Perte : vrai
+    -- Vol : vrai
+    -- AutreCause : faux
 
+  # Article L131-40, deuxième phrase : le second chèque ne peut être représenté, la propriété est
+  # justifiée par les livres et caution est donnée.
   définition conditions_de_l_ordonnance_réunies égal à
-    propriété_justifiée_par_les_livres et caution_donnée
+    régime_de_la_perte_applicable et non second_chèque_peut_être_représenté
+    et propriété_justifiée_par_les_livres et caution_donnée
 
-  définition voie_de_paiement_ouverte égal à
-    si non régime_de_la_perte_applicable alors
-      ChèquePerduL131_40VoieDePaiementOuverte.AucuneVoieAuTitreDuPrésentArticle
-    sinon si second_chèque_peut_être_représenté alors
-      ChèquePerduL131_40VoieDePaiementOuverte.PaiementSurUnSecondChèque
-    sinon si conditions_de_l_ordonnance_réunies alors
-      ChèquePerduL131_40VoieDePaiementOuverte.DemandeDOrdonnanceAuJugeRecevable
-    sinon
-      ChèquePerduL131_40VoieDePaiementOuverte.AucuneVoieAuTitreDuPrésentArticle
+  # Article L131-40, troisième phrase : hors perte ou vol, l'article n'ouvre aucune voie.
+  définition voie_de_paiement_ouverte sous condition
+    non régime_de_la_perte_applicable
+  conséquence égal à AucuneVoieAuTitreDuPrésentArticle
+
+  # Article L131-40, première phrase : paiement poursuivi sur un second chèque.
+  définition voie_de_paiement_ouverte sous condition
+    régime_de_la_perte_applicable et second_chèque_peut_être_représenté
+  conséquence égal à PaiementSurUnSecondChèque
+
+  # Article L131-40, deuxième phrase : demande d'ordonnance au juge, conditions réunies.
+  définition voie_de_paiement_ouverte sous condition
+    régime_de_la_perte_applicable et non second_chèque_peut_être_représenté
+    et conditions_de_l_ordonnance_réunies
+  conséquence égal à DemandeDOrdonnanceAuJugeRecevable
+
+  # Article L131-40, deuxième phrase : sans livres ou sans caution, la demande n'est pas ouverte par
+  # l'article.
+  définition voie_de_paiement_ouverte sous condition
+    régime_de_la_perte_applicable et non second_chèque_peut_être_représenté
+    et non conditions_de_l_ordonnance_réunies
+  conséquence égal à AucuneVoieAuTitreDuPrésentArticle
 ```
-
-Test de la perte avec second chèque représentable, et test du vol sans représentation mais avec les deux conditions réunies :
 
 ```catala
 #[test]
-champ d'application TestPerteSecondChèque:
-  définition ChèquePerduL131_40 sous forme
-    -- date_d_application: |2005-12-31|
-    -- cause_de_la_disparition: ChèquePerduL131_40CauseDeLaDisparition.Perte
-    -- second_chèque_peut_être_représenté: vrai
-    -- propriété_justifiée_par_les_livres: faux
-    -- caution_donnée: faux
+déclaration champ d'application TestChèquePerduL131_40:
+  perte_second_chèque champ d'application ChèquePerduL131_40
+  vol_ordonnance champ d'application ChèquePerduL131_40
+  perte_sans_livres champ d'application ChèquePerduL131_40
+  perte_sans_caution champ d'application ChèquePerduL131_40
+  autre_cause champ d'application ChèquePerduL131_40
+  perte_ordonnance champ d'application ChèquePerduL131_40
 
-  assertion ChèquePerduL131_40.voie_de_paiement_ouverte
-    = ChèquePerduL131_40VoieDePaiementOuverte.PaiementSurUnSecondChèque
+champ d'application TestChèquePerduL131_40:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; perte, second chèque
+  # représentable.
+  définition perte_second_chèque.date_d_application égal à |2005-12-31|
+  définition perte_second_chèque.cause_de_la_disparition égal à Perte
+  définition perte_second_chèque.second_chèque_peut_être_représenté égal à vrai
+  définition perte_second_chèque.propriété_justifiée_par_les_livres égal à vrai
+  définition perte_second_chèque.caution_donnée égal à vrai
+  assertion perte_second_chèque.régime_de_la_perte_applicable = vrai
+  assertion perte_second_chèque.conditions_de_l_ordonnance_réunies = faux
+  assertion perte_second_chèque.voie_de_paiement_ouverte = PaiementSurUnSecondChèque
 
-#[test]
-champ d'application TestVolOrdonnance:
-  définition ChèquePerduL131_40 sous forme
-    -- date_d_application: |2005-12-31|
-    -- cause_de_la_disparition: ChèquePerduL131_40CauseDeLaDisparition.Vol
-    -- second_chèque_peut_être_représenté: faux
-    -- propriété_justifiée_par_les_livres: vrai
-    -- caution_donnée: vrai
+  # Cas d'essai synthétique : vol, second chèque non représentable, livres et caution.
+  définition vol_ordonnance.date_d_application égal à |2005-12-31|
+  définition vol_ordonnance.cause_de_la_disparition égal à Vol
+  définition vol_ordonnance.second_chèque_peut_être_représenté égal à faux
+  définition vol_ordonnance.propriété_justifiée_par_les_livres égal à vrai
+  définition vol_ordonnance.caution_donnée égal à vrai
+  assertion vol_ordonnance.régime_de_la_perte_applicable = vrai
+  assertion vol_ordonnance.conditions_de_l_ordonnance_réunies = vrai
+  assertion vol_ordonnance.voie_de_paiement_ouverte = DemandeDOrdonnanceAuJugeRecevable
 
-  assertion ChèquePerduL131_40.voie_de_paiement_ouverte
-    = ChèquePerduL131_40VoieDePaiementOuverte.DemandeDOrdonnanceAuJugeRecevable
+  # Cas d'essai synthétique : perte, second chèque non représentable, livres et caution.
+  définition perte_ordonnance.date_d_application égal à |2005-12-31|
+  définition perte_ordonnance.cause_de_la_disparition égal à Perte
+  définition perte_ordonnance.second_chèque_peut_être_représenté égal à faux
+  définition perte_ordonnance.propriété_justifiée_par_les_livres égal à vrai
+  définition perte_ordonnance.caution_donnée égal à vrai
+  assertion perte_ordonnance.conditions_de_l_ordonnance_réunies = vrai
+  assertion perte_ordonnance.voie_de_paiement_ouverte = DemandeDOrdonnanceAuJugeRecevable
+
+  # Cas d'essai synthétique : propriété non justifiée par les livres.
+  définition perte_sans_livres.date_d_application égal à |2005-12-31|
+  définition perte_sans_livres.cause_de_la_disparition égal à Perte
+  définition perte_sans_livres.second_chèque_peut_être_représenté égal à faux
+  définition perte_sans_livres.propriété_justifiée_par_les_livres égal à faux
+  définition perte_sans_livres.caution_donnée égal à vrai
+  assertion perte_sans_livres.conditions_de_l_ordonnance_réunies = faux
+  assertion perte_sans_livres.voie_de_paiement_ouverte = AucuneVoieAuTitreDuPrésentArticle
+
+  # Cas d'essai synthétique : caution non donnée.
+  définition perte_sans_caution.date_d_application égal à |2005-12-31|
+  définition perte_sans_caution.cause_de_la_disparition égal à Perte
+  définition perte_sans_caution.second_chèque_peut_être_représenté égal à faux
+  définition perte_sans_caution.propriété_justifiée_par_les_livres égal à vrai
+  définition perte_sans_caution.caution_donnée égal à faux
+  assertion perte_sans_caution.conditions_de_l_ordonnance_réunies = faux
+  assertion perte_sans_caution.voie_de_paiement_ouverte = AucuneVoieAuTitreDuPrésentArticle
+
+  # Cas d'essai synthétique : autre cause de disparition, le régime de la perte ne s'applique pas.
+  définition autre_cause.date_d_application égal à |2005-12-31|
+  définition autre_cause.cause_de_la_disparition égal à AutreCause
+  définition autre_cause.second_chèque_peut_être_représenté égal à faux
+  définition autre_cause.propriété_justifiée_par_les_livres égal à vrai
+  définition autre_cause.caution_donnée égal à vrai
+  assertion autre_cause.régime_de_la_perte_applicable = faux
+  assertion autre_cause.conditions_de_l_ordonnance_réunies = faux
+  assertion autre_cause.voie_de_paiement_ouverte = AucuneVoieAuTitreDuPrésentArticle
 ```
-
-Points à signaler pour la relecture :
-- Les conditions « livres » et « caution » sont calculées séparément, puis combinées par « et ». L'ordonnance elle-même n'est pas modélisée : la sortie indique seulement qu'une demande est recevable.
-- `AucuneVoieAuTitreDuPrésentArticle` signifie uniquement que cet article n'ouvre aucune voie. Il ne dit pas que le paiement est impossible par ailleurs.
-- La fiche ne traite pas la condition d'obtention du second chèque (L131-42) : elle reste un renvoi.
-- La relecture indépendante par une autre famille de modèle ou par un humain reste en attente, comme indiqué dans la fiche.
