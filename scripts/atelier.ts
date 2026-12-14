@@ -225,6 +225,8 @@ function consistentLot(tasks: Task[]): Task[] {
     planBuild(
       tasks.map((t) => t.id),
       true,
+      readLease,
+      tasks.length,
     )
     return tasks
   } catch (error) {
