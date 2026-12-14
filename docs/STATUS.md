@@ -46,6 +46,8 @@
 
 ## Journal des décisions
 
+- 13/12/2026 · OpenAI · Contrôle du corpus par lot. Sur les 97 traductions des PR 478, 480, 481, 482 et 483 aux têtes d68a83d4, f973a3a9, c7fd7883, 02949ef6 et fdd95901, le relevé N1/N2 local donne 90 diagnostics sur 67 fichiers. Le contrôle regroupe les erreurs avant le refus, indexe les fiches une seule fois et garde un extrait court pour la PR. Guidage et CI soumis à revue système.
+
 - 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur), #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30), #449 `997dd6ca` (page `/modeles`, métriques PR, `join.txt` dynamique), et **13 PR corpus fusionnées sans CodeRabbit** via revues croisées (`google` / `meta` OpenCode gratuit : `#451`, `#452`, `#453`, `#454`, `#459`, `#461`, `#450`, `#455`, `#442`, `#441`, `#456`, `#446`, `#425` — corpus sur `main` porté à **2 658 fiches N1**). Usine batch `scripts/factory.ts` étendue aux rôles `--role analyst|translate|oracle` (`db66b968`, gabarits Catala N2, requêtes BOFiP en aveugle + `validateOracleCases` pour N3, garde-fou RAM `effectiveConcurrency`, vrai parallélisme async, auto-dédoublonnage et `--review-open-prs --auto-merge`). Déduplication mécanique des variantes d’énumération poussée sur 7 PR bloquées (`#448`, `#443`, `#439`, `#438`, `#436`, `#435`, `#421`, 23 fichiers) et rebase propre de `#458` (30 fichiers uniques).
 
 - 2026-12-13 — anthropic, claude-sonnet-5-5. **Suivi des agents contributeurs** (demande du mainteneur). `tools/bdl.sh`
@@ -860,6 +862,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Une citation d’interface dans un commentaire Catala ne figure pas dans la prose lue par le contrôle. Une date de version se confronte à la fiche, une constante de règle à l’alinéa correspondant. La présence d’un commentaire ne garantit pas que sa source fixe la valeur.
 
 - Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 

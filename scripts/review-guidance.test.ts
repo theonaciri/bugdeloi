@@ -30,5 +30,15 @@ test('isole la plateforme et ignore les pannes sans diagnostic reconnu', () => {
     '.github/PULL_REQUEST_TEMPLATE.md',
   ])
   expect(results('FAULT (docker pull)').changed.size).toBe(0)
+  expect(results('constante sans citation').changed.size).toBe(0)
+  expect(
+    results("[N2 ECHEC] a.catala_fr : champ d'application #[test] sans « assertion » : TestA").changed.get(
+      'AGENTS.md',
+    ),
+  ).toContain('résultat attendu')
+  const citation = results(
+    '[N2 ECHEC] a.catala_fr : constante sans citation dans les trois lignes au-dessus (AGENTS.md §8).',
+  )
+  expect(citation.changed.get('tools/bdl.guide-pr.md')).toContain('l’alinéa qui fixe la valeur')
   expect(results('REJECTED (N3 · oracles, code 1)').changed.size).toBe(0)
 })

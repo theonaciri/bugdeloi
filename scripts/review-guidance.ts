@@ -17,11 +17,25 @@ const rules = [
       'Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.',
   },
   {
+    id: 'assertion-test',
+    pattern: /\[N2 ECHEC\] [^\r\n]+\.catala_fr : champ d'application #\[test\] sans « assertion »/,
+    corpus: true,
+    advice:
+      'Dans chaque champ #[test], contrôle le résultat attendu avec une assertion fondée sur le cas décrit. Une assertion de date dans la règle ne contrôle pas le résultat du test.',
+  },
+  {
+    id: 'constante',
+    pattern: /\[N2 ECHEC\] [^\r\n]+\.catala_fr : constante sans citation dans les trois lignes au-dessus/,
+    corpus: true,
+    advice:
+      'Pour chaque constante signalée, retrouve l’alinéa qui fixe la valeur ou la date de version de la fiche pour la borne d’application. Cite cette source au plus près de la règle. Si elle manque, signale le blocage sans inventer de référence.',
+  },
+  {
     id: 'interface',
     pattern: /\[N2 ECHEC\].*(?:déclaration figée|interface figée)/,
     corpus: true,
     advice:
-      'Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse.',
+      'Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse. Cite Interface `Nom@vN` dans la prose hors des blocs Catala.',
   },
   {
     id: 'legi',
