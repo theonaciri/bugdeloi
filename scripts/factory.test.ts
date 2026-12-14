@@ -18,6 +18,7 @@ import {
   parseModelSpec,
   parseServerInfo,
   parseT3ThreadJson,
+  uncitedConstants,
   validateOracleYaml,
   validateTranslateContent,
 } from './factory.ts'
@@ -73,7 +74,7 @@ describe('scripts/factory.ts', () => {
   })
 
   test('choisit le transport natif et lit la sortie JSON de t3 thread', () => {
-    expect(chooseTransport('auto', 'C:/t3/t3.cmd')).toBe('t3')
+    expect(chooseTransport('auto', 'C:/t3/t3.cmd')).toBe('http')
     expect(chooseTransport('auto', null)).toBe('http')
     expect(chooseTransport('http', 'C:/t3/t3.cmd')).toBe('http')
     expect(chooseTransport('t3', null)).toBe('t3')
@@ -195,6 +196,26 @@ describe('scripts/factory.ts', () => {
     expect(syntaxErrs.some((e) => e.includes('optionnel de date'))).toBe(true)
     expect(syntaxErrs.some((e) => e.includes('liste de entier'))).toBe(true)
     expect(validateTranslateContent('```catala\nchamp').some((e) => e.includes('non fermé'))).toBe(true)
+  })
+
+  test('refuse une constante non citée et un test sans assertion', () => {
+    const uncited = [
+      '```catala',
+      "champ d'application Calcul:",
+      '  définition montant égal à 750',
+      '```',
+    ].join('\n')
+    expect(uncitedConstants(uncited).length).toBe(1)
+    const cited = [
+      '```catala',
+      "champ d'application Calcul:",
+      '  # CGI, article 199 septies, alinéa 1 : plafond de 750 €.',
+      '  définition montant égal à 750',
+      '```',
+    ].join('\n')
+    expect(uncitedConstants(cited)).toEqual([])
+    const badTest = ['```catala', '#[test]', "déclaration champ d'application TestCas:", '```'].join('\n')
+    expect(validateTranslateContent(badTest).some((e) => e.includes('sans « assertion »'))).toBe(true)
   })
 
   test('extrait et valide un oracle YAML avec source non-LLM obligatoire', () => {

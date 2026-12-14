@@ -1,10 +1,8 @@
 #!/usr/bin/env bun
 /**
- * Usine batch native BugDeLoi : pilote les interfaces natives disponibles sur la
- * machine, sans agent interactif par article.
- *
+ * Client historique. Pour coordonner des sous-agents, voir docs/ATELIER.md.
  * Deux transports natifs :
- * - `t3` (par défaut si le CLI T3 est présent) : `t3 thread start <projet> - --wait --json`,
+ * - `t3` (sur demande explicite uniquement) : `t3 thread start <projet> - --wait --json`,
  *   un thread T3 visible dans l'interface par article ;
  * - `http` : l'API HTTP du serveur OpenCode (`POST /api/session`, prompt, wait, messages),
  *   la plus légère quand le serveur est joignable (`OPENCODE_SERVER`).
@@ -12,7 +10,7 @@
  * Exemples :
  *   bun scripts/factory.ts --count 30 --concurrency 6 --submit --loop
  *   bun scripts/factory.ts --transport http --writers opencode-go/muse-ember-1.1-free --submit
- *   bun scripts/factory.ts --review-open-prs --reviewer opencode-go/muse-ember-1.1-free --auto-merge
+ *   bun scripts/factory.ts --review-open-prs --reviewer opencode-go/muse-ember-1.1-free
  *
  * Fonctionnement :
  * 1. Découvre le serveur OpenCode (`OPENCODE_SERVER` ou `opencode api get /api/info`).
@@ -28,12 +26,13 @@
  * 7. Avec `--submit`, crée un worktree propre sur `origin/main`, 1 commit par `(famille, modèle)`
  *    (strictement conforme à `scripts/review-gate.ts`), ouvre la PR par API REST GitHub et libère les baux.
  * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
- *    (`verify=success` + `corpus-check=success`), consigne `BugDeLoi-Local-Review: <famille>` et peut fusionner.
+ *    en lecture seule. L’échantillon ne vaut jamais avis de revue.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
+import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { sheetErrors } from './check-sheets.ts'
 
 export type DeskRole = 'analyst' | 'translate' | 'oracle'
@@ -178,9 +177,9 @@ export function resolveT3Bin(): string | null {
   return null
 }
 
-export function chooseTransport(requested: 'auto' | Transport, t3Bin: string | null): Transport {
+export function chooseTransport(requested: 'auto' | Transport, _t3Bin: string | null): Transport {
   if (requested !== 'auto') return requested
-  return t3Bin ? 't3' : 'http'
+  return 'http'
 }
 
 /** Ligne JSON finale d'une sortie `t3 thread start --wait --json`. */
@@ -321,9 +320,11 @@ async function call(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
-  const headers: Record<string, string> = { ...opencodeAuthHeaders() }
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(server).hostname)
+  const headers: Record<string, string> = local ? opencodeAuthHeaders() : {}
   if (body !== undefined) headers['content-type'] = 'application/json'
   return fetch(`${server}${path}`, {
+    redirect: 'error',
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -447,7 +448,7 @@ export interface Runner {
   server: string | null
 }
 
-/** Exécute un prompt par le transport natif disponible (T3 en priorité). */
+/** Le transport T3 qui crée un fil par article exige une sélection explicite. */
 export async function runModel(
   runner: Runner,
   spec: ModelSpec,
@@ -515,6 +516,44 @@ export function buildTranslateHeader(task: DeskTask): string {
   return `#### Article ${num}|${u.legiarti}\n\n${text}`
 }
 
+/**
+ * AGENTS.md §8 : une constante de la règle (montant, taux, seuil, durée, date, rang)
+ * est précédée, dans les trois lignes au-dessus (ou sur sa ligne), d'un commentaire
+ * qui cite sa source. Les champs d'application de test en sont dispensés.
+ */
+const NUMBER_RE = /(?<![\p{L}\p{N}_])\d/u
+const CITATION_RE = /#.*(CGI|CSS|CCH|CMF|LEGIARTI|[Aa]rticle|Source|interface)/
+export function uncitedConstants(raw: string): { line: number; text: string }[] {
+  const found: { line: number; text: string }[] = []
+  for (const block of raw.matchAll(/```catala\n([\s\S]*?)```/g)) {
+    const first = raw.slice(0, block.index).split('\n').length + 1
+    const lines = (block[1] ?? '').split('\n')
+    let inTest = false
+    let nextIsTest = false
+    lines.forEach((line, i) => {
+      if (/^#\[test\]/.test(line)) {
+        nextIsTest = true
+        return
+      }
+      const head = /^(?:déclaration\s+)?(?:champ d'application|structure|énumération)\s+(\S+?):?\s*$/.exec(
+        line,
+      )
+      if (head) {
+        inTest = nextIsTest || (head[1] ?? '').startsWith('Test')
+        nextIsTest = false
+        return
+      }
+      const code = line.replace(/#.*/, '')
+      if (inTest || !NUMBER_RE.test(code) || /^\s*(entrée|résultat|interne|contexte|donnée)\b/.test(code))
+        return
+      if (!lines.slice(Math.max(0, i - 3), i + 1).some((l) => CITATION_RE.test(l))) {
+        found.push({ line: first + i, text: line.trim() })
+      }
+    })
+  }
+  return found
+}
+
 export function validateTranslateContent(content: string): string[] {
   const errs: string[] = []
   if (content.includes('\uFFFD') || /\bappr\?\?ciation/i.test(content)) {
@@ -543,6 +582,17 @@ export function validateTranslateContent(content: string): string[] {
     if (opt?.[1]) errs.push(`« optionnel ${opt[1]} » doit s’écrire « optionnel de ${opt[1]} ».`)
     const lst = /\bcontenu\s+liste\s+(?!de\b)(\S+)/.exec(line)
     if (lst?.[1]) errs.push(`« liste ${lst[1]} » doit s’écrire « liste de ${lst[1]} ».`)
+  }
+  const codeBlocks = [...content.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
+  const emptyTests = testsWithoutAssertion(codeBlocks.join('\n'))
+  if (emptyTests.length > 0) {
+    errs.push(`champ d'application #[test] sans « assertion » : ${emptyTests.join(', ')} (AGENTS.md §8).`)
+  }
+  const uncited = uncitedConstants(content)
+  if (uncited.length > 0) {
+    errs.push(
+      `constante sans citation dans les trois lignes au-dessus (AGENTS.md §8), ligne ${uncited[0]?.line} : ${uncited[0]?.text}`,
+    )
   }
   return errs
 }
@@ -815,13 +865,7 @@ function listOpenPrFiles(ghBin: string | null, repo: string): Set<string> {
   return files
 }
 
-async function reviewOpenCorpusPrs(
-  runner: Runner,
-  ghBin: string | null,
-  repo: string,
-  reviewer: ModelSpec,
-  autoMerge: boolean,
-) {
+async function reviewOpenCorpusPrs(runner: Runner, ghBin: string | null, repo: string, reviewer: ModelSpec) {
   if (!ghBin) throw new Error('Binaire `gh` introuvable pour --review-open-prs.')
   const prsRes = Bun.spawnSync([ghBin, 'api', `repos/${repo}/pulls?state=open&per_page=100`])
   if (prsRes.exitCode !== 0) throw new Error(prsRes.stderr.toString())
@@ -877,31 +921,17 @@ async function reviewOpenCorpusPrs(
       }
       const gate = st.statuses.find((s) => s.context === 'coderabbit-gate')
       if (gate?.state === 'success') {
-        if (autoMerge) {
-          const m = Bun.spawnSync([
-            ghBin,
-            'api',
-            `repos/${repo}/pulls/${pr.number}/merge`,
-            '--method',
-            'PUT',
-            '-f',
-            'merge_method=squash',
-          ])
-          console.log(`[review] PR #${pr.number} déjà approuvée -> fusion exit=${m.exitCode}`)
-        }
+        console.log(`[review] PR #${pr.number} porte verte, contrôler le SHA et les fils avant fusion.`)
         continue
       }
     }
 
-    Bun.spawnSync(['git', 'fetch', '--quiet', 'origin', `pull/${pr.number}/head:refs/review/pr-${pr.number}`])
+    const fetchHead = Bun.spawnSync(['git', 'fetch', '--quiet', 'origin', pr.head.sha])
+    if (fetchHead.exitCode !== 0) continue
     let mechErrors = 0
     const samples: string[] = []
     for (const f of files) {
-      const content = Bun.spawnSync([
-        'git',
-        'show',
-        `refs/review/pr-${pr.number}:${f.filename}`,
-      ]).stdout.toString()
+      const content = Bun.spawnSync(['git', 'show', `${pr.head.sha}:${f.filename}`]).stdout.toString()
       const errs = sheetErrors(f.filename, content, undefined, true)
       if (errs.length > 0) {
         mechErrors += errs.length
@@ -931,30 +961,10 @@ async function reviewOpenCorpusPrs(
       if (res.quota) break
       continue
     }
-    const cleanOut = extractSections(res.out)
-    const approved =
-      (/\bAPPROVE\b/i.test(cleanOut) && !/\bREQUEST_CHANGES\b/i.test(cleanOut)) ||
-      (/^\s*APPROVE\b/im.test(cleanOut) && !/^\s*REQUEST_CHANGES\b/im.test(cleanOut))
-    if (approved) {
-      const post = Bun.spawnSync([
-        ghBin,
-        'api',
-        `repos/${repo}/pulls/${pr.number}/reviews`,
-        '--method',
-        'POST',
-        '-f',
-        `commit_id=${pr.head.sha}`,
-        '-f',
-        'event=COMMENT',
-        '-f',
-        `body=BugDeLoi-Local-Review: ${reviewer.family}`,
-      ])
-      console.log(
-        `[review] PR #${pr.number} APPROUVÉE par ${reviewer.family} (${reviewer.model}) -> review exit=${post.exitCode}`,
-      )
-    } else {
-      console.log(`[review] PR #${pr.number} retenue par ${reviewer.model} : ${cleanOut.slice(0, 160)}`)
-    }
+    console.log(
+      `[prélecture] PR #${pr.number} sur ${pr.head.sha} · échantillon de ${samples.length}/${files.length} · aucun avis publié`,
+      extractSections(res.out).slice(0, 400),
+    )
   }
 }
 
@@ -972,7 +982,6 @@ function parseArgs(argv: string[]) {
     dryRun: false,
     loop: 1,
     reviewOpenPrs: false,
-    autoMerge: false,
     transport: 'auto' as 'auto' | Transport,
   }
   for (let i = 0; i < argv.length; i++) {
@@ -996,7 +1005,8 @@ function parseArgs(argv: string[]) {
     else if (a === '--submit') opts.submit = true
     else if (a === '--dry-run') opts.dryRun = true
     else if (a === '--review-open-prs') opts.reviewOpenPrs = true
-    else if (a === '--auto-merge') opts.autoMerge = true
+    else if (a === '--auto-merge')
+      throw Error('Fusion sur échantillon retirée. Suivre le protocole docs/notes/review-gate.md.')
     else if (a === '--transport') {
       const t = String(argv[++i]) as 'auto' | Transport
       if (!['auto', 't3', 'http'].includes(t))
@@ -1013,7 +1023,7 @@ function parseArgs(argv: string[]) {
     } else if (a === '--help' || a === '-h') {
       console.log(
         'Usage: bun scripts/factory.ts [--role analyst|translate|oracle] [--count 30] [--concurrency 6] [--writers p/m,p/m] [--transport auto|t3|http] [--submit] [--loop [N]] [--dry-run]\n' +
-          '       bun scripts/factory.ts --review-open-prs --reviewer p/m [--auto-merge] [--transport auto|t3|http]',
+          '       bun scripts/factory.ts --review-open-prs --reviewer p/m [--transport auto|t3|http]',
       )
       process.exit(0)
     }
@@ -1335,14 +1345,14 @@ async function main() {
   const runner: Runner = {
     transport,
     t3Bin,
-    server: transport === 'http' ? discoverServer() : null,
+    server: transport === 'http' && !opts.dryRun ? discoverServer() : null,
   }
 
-  if (opts.reviewOpenPrs) {
+  if (opts.reviewOpenPrs && !opts.dryRun) {
     if (!opts.reviewer) {
       throw new Error('--review-open-prs exige --reviewer <fournisseur/modèle>.')
     }
-    await reviewOpenCorpusPrs(runner, ghBin, opts.repo, opts.reviewer, opts.autoMerge)
+    await reviewOpenCorpusPrs(runner, ghBin, opts.repo, opts.reviewer)
     return
   }
 

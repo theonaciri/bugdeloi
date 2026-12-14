@@ -86,6 +86,28 @@ describe('statistiques des agents', () => {
     expect(modelStats(dataset).map((s) => s.family)).not.toContain('google')
   })
 
+  test('rapporte les corrections au volume fusionné en pondérant par les tâches de chaque rôle', () => {
+    const lots: AgentStatsDataset = {
+      ...dataset,
+      models: [
+        {
+          family: 'openai',
+          model: 'lots',
+          roles: {
+            analyst: totals({ pulls: 3, articles: 90, fix_commits: 2 }),
+            translate: totals({ pulls: 5, articles: 10, fix_commits: 12 }),
+          },
+        },
+        { family: 'openai', model: 'petits-lots', roles: { analyst: totals({}) } },
+      ],
+    }
+    const all = modelStats(lots)
+    expect(all[0]).toMatchObject({ tasksPerPull: 12.5, fixCommitsPer100Tasks: 14 })
+    expect(modelStats(lots, 'translate')[0]).toMatchObject({ tasksPerPull: 2, fixCommitsPer100Tasks: 120 })
+    expect(rankModels(all, 'batch')[0]?.model).toBe('lots')
+    expect(rankModels(all, 'fixes_per_100')[0]?.model).toBe('lots')
+  })
+
   test('distingue « non relu » et « non mesuré » de zéro', () => {
     const free = modelStats(dataset).find((s) => s.model === 'petit-1-free')
     if (!free) throw new Error('modèle absent')
@@ -151,6 +173,6 @@ describe('statistiques des agents', () => {
       }
     }
     expect(pulls).toBe(AGENT_STATS.task_pulls)
-    expect(METRICS.map((m) => m.id)).toHaveLength(6)
+    expect(METRICS.map((m) => m.id)).toHaveLength(8)
   })
 })
