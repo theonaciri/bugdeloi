@@ -169,12 +169,24 @@ else
 fi
 
 publish_corpus() {
-  log "rejeu et promotion du corpus de $SHORT"
+  local prev_promoted=""
+  if [[ -f "$PROMOTED" ]]; then
+    prev_promoted="$(<"$PROMOTED")"
+  fi
+  if [[ "$prev_promoted" =~ ^[0-9a-f]{40}$ ]] &&
+    git -C "$REPO" cat-file -e "$prev_promoted^{commit}" 2>/dev/null &&
+    git -C "$REPO" diff --quiet "$prev_promoted" "$SHA" -- corpus/; then
+    log "corpus inchangé depuis ${prev_promoted:0:12}, promotion ignorée"
+    printf '%s\n' "$SHA" > "$PROMOTED.tmp"
+    mv -f "$PROMOTED.tmp" "$PROMOTED"
+    return 0
+  fi
+  log "promotion du corpus de $SHORT (--skip-clerk, vérifié en CI)"
   # Le marqueur disparaît pendant la promotion : une promotion échouée ou interrompue ne laisse
   # pas croire au comparateur nocturne que la base correspond encore à l'ancienne révision.
   # Absent, il fait aussi retenter la promotion au passage suivant de la minuterie.
   rm -f -- "$PROMOTED"
-  (cd "$DEST" && nice -n 10 "$BUN" scripts/promote-corpus.ts)
+  (cd "$DEST" && nice -n 10 "$BUN" scripts/promote-corpus.ts --skip-clerk)
   printf '%s\n' "$SHA" > "$PROMOTED.tmp"
   mv -f "$PROMOTED.tmp" "$PROMOTED"
 }
