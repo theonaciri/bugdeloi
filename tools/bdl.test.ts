@@ -302,8 +302,21 @@ describe('tools/bdl.sh', () => {
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
     expect(await isDir(lock)).toBe(true)
-    await rm(`${lock}.recover`, { recursive: true })
-    await rm(lock, { recursive: true })
+    // Un verrou de récupération ancien garde son propriétaire vivant : il est préservé, car ce
+    // propriétaire peut reprendre et supprimerait sinon un verrou actif.
+    await writeFile(join(`${lock}.recover`, 'pid'), `${process.pid}\n`)
+    Bun.spawnSync(['touch', '-d', '10 minutes ago', `${lock}.recover`])
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
+    expect(await isDir(`${lock}.recover`)).toBe(true)
+    // Un verrou de récupération au propriétaire disparu est retiré, puis la récupération suit.
+    await writeFile(join(`${lock}.recover`, 'pid'), '999999\n')
+    expect(run(['check', task]).code).toBe(0)
+    expect(await isDir(`${lock}.recover`)).toBe(false)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 5 })
+    expect(await isDir(lock)).toBe(false)
     // Deux récupérations concurrentes ne suppriment jamais le verrou actif de l'autre.
     await mkdir(lock, { recursive: true })
     await writeFile(join(lock, 'pid'), '999999\n')
@@ -312,8 +325,8 @@ describe('tools/bdl.sh', () => {
     )
     expect(codes).toEqual([0, 0])
     const concurrent = (await metrics()).check_attempts
-    expect(concurrent).toBeGreaterThanOrEqual(5)
-    expect(concurrent).toBeLessThanOrEqual(6)
+    expect(concurrent).toBeGreaterThanOrEqual(6)
+    expect(concurrent).toBeLessThanOrEqual(7)
     expect(await isDir(lock)).toBe(false)
     expect(await isDir(`${lock}.recover`)).toBe(false)
     // Ni verrou ni fichier temporaire ne restent, et le relevé est toujours un JSON entier.

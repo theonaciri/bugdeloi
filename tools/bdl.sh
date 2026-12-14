@@ -590,9 +590,18 @@ metrics_check() {
       (( recovered == 0 )) || return 0
       recovered=1
       if ! mkdir "$lock.recover" 2>/dev/null; then
-        [[ -n $(find "$lock.recover" -maxdepth 0 -mmin +1 2>/dev/null) ]] && rmdir "$lock.recover" 2>/dev/null
+        # Ne retire le verrou de récupération que si son propriétaire a disparu : un
+        # propriétaire suspendu peut reprendre et supprimerait sinon un verrou actif.
+        pid=$(cat "$lock.recover/pid" 2>/dev/null) || pid=
+        if [[ -n $pid ]] && ! kill -0 "$pid" 2>/dev/null; then
+          rm -f "$lock.recover/pid" 2>/dev/null
+          rmdir "$lock.recover" 2>/dev/null
+        elif [[ -z $pid ]] && [[ -n $(find "$lock.recover" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+          rmdir "$lock.recover" 2>/dev/null
+        fi
         return 0
       fi
+      printf '%s\n' "$$" > "$lock.recover/pid" 2>/dev/null
       pid=$(cat "$lock/pid" 2>/dev/null) || pid=
       old=$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) || old=
       if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then
@@ -601,6 +610,7 @@ metrics_check() {
         rm -f "$lock/pid" 2>/dev/null
         rmdir "$lock" 2>/dev/null
       fi
+      rm -f "$lock.recover/pid" 2>/dev/null
       rmdir "$lock.recover" 2>/dev/null
       tries=0
       continue
