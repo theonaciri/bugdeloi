@@ -1432,18 +1432,48 @@ github_slug() {
   printf '%s/%s\n' "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]%.git}"
 }
 
-# open_pr <base> <branche> <titre> <corps>. Depuis un fork, la PR vise le dépôt d’origine et nomme la branche
-# « propriétaire:branche » par l’API REST : « gh pr create --head » n’accepte pas un fork d’organisation.
+# open_pr <base> <branche> <titre> <corps>. Ouvre la PR par l’API REST (POST /pulls) : « gh pr create » passe par
+# GraphQL, dont le quota s’épuise quand des dizaines d’agents déposent en même temps. Depuis un fork, la PR vise le
+# dépôt d’origine et nomme la branche « propriétaire:branche ». Un refus de quota ou une erreur passagère du serveur
+# est retenté BDL_PR_ATTEMPTS fois (4 par défaut) après BDL_PR_RETRY_SECONDS secondes (60), délai doublé à chaque
+# essai et plafonné à 15 minutes ; toute autre erreur arrête aussitôt. Une PR déjà ouverte pour cette branche (un
+# essai précédent a abouti sans réponse) est reprise telle quelle.
 open_pr() {
-  local base=$1 branch=$2 title=$3 body=$4 target fork
-  if [[ $base != upstream/* ]]; then
-    gh pr create --base "${base#*/}" --head "$branch" --title "$title" --body "$body"
-    return
+  local base=$1 branch=$2 title=$3 body=$4 target='{owner}/{repo}' head owner fork
+  local attempts=${BDL_PR_ATTEMPTS:-4} delay=${BDL_PR_RETRY_SECONDS:-60} attempt err url owner_placeholder='{owner}'
+  [[ $attempts =~ ^[1-9][0-9]*$ ]] || attempts=4
+  [[ $delay =~ ^[0-9]+$ ]] || delay=60
+  if [[ $base == upstream/* ]]; then
+    target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
+    owner=${fork%%/*}
+    body+=$'\n\nRelecture externe du corpus'
   fi
-  target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
-  body+=$'\n\nRelecture externe du corpus'
-  gh api "repos/$target/pulls" --method POST \
-    -f "head=${fork%%/*}:$branch" -f "base=${base#upstream/}" -f "title=$title" -f "body=$body" --jq .html_url
+  head=${owner:+$owner:}$branch
+  err=$(mktemp) || return 1
+  for (( attempt = 1; ; attempt++ )); do
+    if url=$(gh api "repos/$target/pulls" --method POST \
+      -f "head=$head" -f "base=${base#*/}" -f "title=$title" -f "body=$body" --jq .html_url 2>"$err"); then
+      rm -f -- "$err"
+      printf '%s\n' "$url"
+      return 0
+    fi
+    cat -- "$err" >&2
+    if grep -qiE 'pull request already exists' "$err"; then
+      rm -f -- "$err"
+      gh api "repos/$target/pulls?state=open&head=${owner:-$owner_placeholder}:$branch" --jq '.[0].html_url // empty' |
+        grep . || return 1
+      return 0
+    fi
+    if (( attempt >= attempts )) ||
+      ! grep -qiE 'rate limit|HTTP (429|5[0-9][0-9])|timed? ?out|connection (reset|refused)|EOF' "$err"; then
+      rm -f -- "$err"
+      return 1
+    fi
+    printf 'Ouverture de la PR refusée ou interrompue (essai %s sur %s) : nouvel essai dans %s s.\n' \
+      "$attempt" "$attempts" "$delay" >&2
+    sleep "$delay" || { rm -f -- "$err"; return 1; }
+    delay=$(( delay * 2 > 900 ? 900 : delay * 2 ))
+  done
 }
 
 pr_notes_section() {

@@ -71,6 +71,23 @@ describe('contrôle des fiches', () => {
     // Une entrée d'appréciation avec mise en forme Markdown exige aussi un bloc Catala.
     const boldAppreciation = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre : renvoi.\n- **Entrée** d’appréciation : résidence principale.\n`
     expect(sheetErrors(path, boldAppreciation, record, true)).toHaveLength(1)
+    // Une entrée d'appréciation niée dit qu'il n'y en a pas : la fiche hors périmètre reste sans bloc.
+    for (const negation of [
+      'aucune entrée d’appréciation',
+      "sans entrée d'appréciation",
+      'pas d’entrée d’appréciation',
+      'ni calcul ni entrée d’appréciation',
+      'pas de **entrée** d’appréciation',
+    ]) {
+      const negated = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Alinéa unique, hors périmètre : ${negation}.\n`
+      expect(sheetErrors(path, negated, record, true)).toEqual([])
+    }
+    // Une négation ailleurs dans la phrase ne masque pas une entrée d'appréciation annoncée.
+    const annoncée = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre : aucun calcul, mais une entrée d’appréciation reçue.\n`
+    expect(sheetErrors(path, annoncée, record, true)).toHaveLength(1)
+    // Une entrée `appréciation_…` nommée exige toujours un bloc, même après une négation.
+    const nommée = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre, sans entrée \`appréciation_résidence\`.\n`
+    expect(sheetErrors(path, nommée, record, true)).toHaveLength(1)
   })
 
   test('signale une variante HorsChamp non décrite, une appréciation omise, une note LEGI non reproduite ou une v2 sans diff', () => {
