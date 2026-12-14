@@ -4,6 +4,8 @@ Sont considérés comme appartenant au milieu rural les communes de moins de 7 5
 
 Interface `MilieuRuralR512_3@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la population agglomérée au chef-lieu, l'appartenance de la commune à une agglomération, la population de celle-ci si elle est connue, et la lecture des bornes de « comprise entre 2 001 et 7 500 habitants » (candidat AMBIGUITE de la fiche). La sortie dit si la commune appartient au milieu rural ; elle reste à qualifier quand la population de l'agglomération, inconnue, déciderait du résultat. Les seuils « moins de 7 500 » et « plus de 65 000 » sont stricts : une commune de 7 500 habitants n'est jamais rurale, quelle que soit la lecture des bornes.
+
 ```catala
 déclaration énumération StatutMilieuRuralR512_3:
   -- MilieuRural
@@ -17,54 +19,189 @@ déclaration champ d'application MilieuRuralR512_3:
   entrée population_de_l_agglomération contenu optionnel de entier
   entrée appréciation_bornes_de_l_intervalle_incluses contenu booléen
   résultat appartient_au_milieu_rural contenu StatutMilieuRuralR512_3
-```
+  interne dans_l_intervalle contenu booléen
 
-```catala
 champ d'application MilieuRuralR512_3:
-  # LEGIARTI000006684476, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006684476, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # LEGIARTI000006684476 : seuil strict « moins de 7 500 habitants agglomérés au chef-lieu »
-  définition seuil_milieu_rural égal à 7500
+  # Article R512-3 : « comprise entre 2 001 et 7 500 habitants », bornes incluses (candidat AMBIGUITE).
+  définition dans_l_intervalle sous condition appréciation_bornes_de_l_intervalle_incluses
+  conséquence égal à
+    population_agglomérée_au_chef_lieu >= 2001 et population_agglomérée_au_chef_lieu <= 7500
+  # Article R512-3 : « comprise entre 2 001 et 7 500 habitants », bornes exclues (candidat AMBIGUITE).
+  définition dans_l_intervalle sous condition non appréciation_bornes_de_l_intervalle_incluses
+  conséquence égal à
+    population_agglomérée_au_chef_lieu > 2001 et population_agglomérée_au_chef_lieu < 7500
 
-  # LEGIARTI000006684476 : borne basse de « comprise entre 2 001 et 7 500 habitants »
-  définition seuil_borne_basse égal à 2001
+  # Article R512-3 : « les communes de moins de 7 500 habitants agglomérés au chef-lieu » appartiennent
+  # au milieu rural.
+  étiquette commune_rurale
+  définition appartient_au_milieu_rural sous condition population_agglomérée_au_chef_lieu < 7500
+  conséquence égal à MilieuRural
 
-  # LEGIARTI000006684476 : seuil strict « agglomérations de plus de 65 000 habitants »
-  définition seuil_agglomeration égal à 65000
+  # Article R512-3 : « à l'exception des communes […] qui font partie d'agglomérations de plus de
+  # 65 000 habitants ».
+  exception commune_rurale
+  définition appartient_au_milieu_rural sous condition
+    dans_l_intervalle et commune_fait_partie_d_une_agglomération
+    et (selon population_de_l_agglomération sous forme
+        # Article R512-3 : agglomérations « de plus de 65 000 habitants ».
+        -- Présent contenu population : population > 65000
+        -- Absent : faux)
+  conséquence égal à HorsMilieuRural
 
-  # Article R512-3 : bornes de l'intervalle selon l'appréciation reçue en entrée
-  # Note : la borne haute n'a pas d'effet, car toute population >= 7 500 est déjà HorsMilieuRural
-  # (fiche N1, « atteint 7 500 »). La fiche (Candidat AMBIGUITE) dit le contraire pour 7 500 en lecture
-  # exclue : à faire trancher avant validation.
-  définition dans_intervalle égal à
-    si appréciation_bornes_de_l_intervalle_incluses
-    alors population_agglomérée_au_chef_lieu >= seuil_borne_basse
-    sinon population_agglomérée_au_chef_lieu > seuil_borne_basse
+  # Article R512-3 : la population de l'agglomération, inconnue, décide de l'exception ; le résultat
+  # reste à qualifier.
+  exception commune_rurale
+  définition appartient_au_milieu_rural sous condition
+    dans_l_intervalle et commune_fait_partie_d_une_agglomération
+    et population_de_l_agglomération = Absent
+  conséquence égal à ÀQualifier
 
-  définition appartient_au_milieu_rural égal à
-    si population_agglomérée_au_chef_lieu >= seuil_milieu_rural
-    alors HorsMilieuRural
-    sinon si non commune_fait_partie_d_une_agglomération ou non dans_intervalle
-    alors MilieuRural
-    sinon selon population_de_l_agglomération sous forme
-      -- Absent : ÀQualifier
-      -- Présent p :
-        si p > seuil_agglomeration
-        alors HorsMilieuRural
-        sinon MilieuRural
+  # Article R512-3 : à partir de 7 500 habitants agglomérés au chef-lieu, la commune n'est pas du
+  # milieu rural.
+  définition appartient_au_milieu_rural sous condition population_agglomérée_au_chef_lieu >= 7500
+  conséquence égal à HorsMilieuRural
 ```
 
 ```catala
 #[test]
-champ d'application TestAgglomerationInconnue:
-  appel MilieuRuralR512_3 avec
-    date_d_application égal à |2010-01-01|,
-    population_agglomérée_au_chef_lieu égal à 5000,
-    commune_fait_partie_d_une_agglomération égal à vrai,
-    population_de_l_agglomération égal à Absent,
-    appréciation_bornes_de_l_intervalle_incluses égal à vrai
-  assertion résultat.appartient_au_milieu_rural égal à ÀQualifier
-```
+déclaration champ d'application TestMilieuRuralR512_3:
+  commune_isolée champ d'application MilieuRuralR512_3
+  juste_sous_le_seuil champ d'application MilieuRuralR512_3
+  au_seuil champ d'application MilieuRuralR512_3
+  au_dessus_du_seuil champ d'application MilieuRuralR512_3
+  grande_agglomération champ d'application MilieuRuralR512_3
+  agglomération_au_seuil champ d'application MilieuRuralR512_3
+  agglomération_au_dessus_du_seuil champ d'application MilieuRuralR512_3
+  agglomération_inconnue champ d'application MilieuRuralR512_3
+  hors_agglomération_population_fournie champ d'application MilieuRuralR512_3
+  borne_basse_incluse champ d'application MilieuRuralR512_3
+  borne_basse_exclue champ d'application MilieuRuralR512_3
+  sous_la_borne_basse champ d'application MilieuRuralR512_3
+  au_dessus_de_la_borne_basse_exclue champ d'application MilieuRuralR512_3
+  borne_haute_exclue champ d'application MilieuRuralR512_3
+  sous_la_borne_haute_exclue champ d'application MilieuRuralR512_3
 
-Note : ce bloc n'a pas été compilé (aucun outil autorisé). À valider avec le compilateur Catala 1.3.2 avant intégration.
+champ d'application TestMilieuRuralR512_3:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commune de 5 000 habitants agglomérés hors agglomération : milieu rural.
+  définition commune_isolée.date_d_application égal à |2005-08-25|
+  définition commune_isolée.population_agglomérée_au_chef_lieu égal à 5000
+  définition commune_isolée.commune_fait_partie_d_une_agglomération égal à faux
+  définition commune_isolée.population_de_l_agglomération égal à Absent
+  définition commune_isolée.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion commune_isolée.appartient_au_milieu_rural = MilieuRural
+
+  # Cas d'essai synthétique : 7 499 habitants, hors agglomération : moins de 7 500, milieu rural.
+  définition juste_sous_le_seuil.date_d_application égal à |2005-08-25|
+  définition juste_sous_le_seuil.population_agglomérée_au_chef_lieu égal à 7499
+  définition juste_sous_le_seuil.commune_fait_partie_d_une_agglomération égal à faux
+  définition juste_sous_le_seuil.population_de_l_agglomération égal à Absent
+  définition juste_sous_le_seuil.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion juste_sous_le_seuil.appartient_au_milieu_rural = MilieuRural
+
+  # Cas d'essai synthétique : 7 500 habitants, hors agglomération : pas « moins de 7 500 », hors milieu rural.
+  définition au_seuil.date_d_application égal à |2005-08-25|
+  définition au_seuil.population_agglomérée_au_chef_lieu égal à 7500
+  définition au_seuil.commune_fait_partie_d_une_agglomération égal à faux
+  définition au_seuil.population_de_l_agglomération égal à Absent
+  définition au_seuil.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion au_seuil.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : 7 501 habitants : hors milieu rural.
+  définition au_dessus_du_seuil.date_d_application égal à |2005-08-25|
+  définition au_dessus_du_seuil.population_agglomérée_au_chef_lieu égal à 7501
+  définition au_dessus_du_seuil.commune_fait_partie_d_une_agglomération égal à faux
+  définition au_dessus_du_seuil.population_de_l_agglomération égal à Absent
+  définition au_dessus_du_seuil.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion au_dessus_du_seuil.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : 5 000 habitants dans une agglomération de 70 000 : exception, hors milieu rural.
+  définition grande_agglomération.date_d_application égal à |2005-08-25|
+  définition grande_agglomération.population_agglomérée_au_chef_lieu égal à 5000
+  définition grande_agglomération.commune_fait_partie_d_une_agglomération égal à vrai
+  définition grande_agglomération.population_de_l_agglomération égal à Présent contenu 70000
+  définition grande_agglomération.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion grande_agglomération.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : 5 000 habitants dans une agglomération de 65 000 : pas « plus de 65 000 », milieu rural.
+  définition agglomération_au_seuil.date_d_application égal à |2005-08-25|
+  définition agglomération_au_seuil.population_agglomérée_au_chef_lieu égal à 5000
+  définition agglomération_au_seuil.commune_fait_partie_d_une_agglomération égal à vrai
+  définition agglomération_au_seuil.population_de_l_agglomération égal à Présent contenu 65000
+  définition agglomération_au_seuil.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion agglomération_au_seuil.appartient_au_milieu_rural = MilieuRural
+
+  # Cas d'essai synthétique : 5 000 habitants dans une agglomération de 65 001 : hors milieu rural.
+  définition agglomération_au_dessus_du_seuil.date_d_application égal à |2005-08-25|
+  définition agglomération_au_dessus_du_seuil.population_agglomérée_au_chef_lieu égal à 5000
+  définition agglomération_au_dessus_du_seuil.commune_fait_partie_d_une_agglomération égal à vrai
+  définition agglomération_au_dessus_du_seuil.population_de_l_agglomération égal à Présent contenu 65001
+  définition agglomération_au_dessus_du_seuil.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion agglomération_au_dessus_du_seuil.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : 5 000 habitants dans une agglomération de population inconnue : à qualifier.
+  définition agglomération_inconnue.date_d_application égal à |2005-08-25|
+  définition agglomération_inconnue.population_agglomérée_au_chef_lieu égal à 5000
+  définition agglomération_inconnue.commune_fait_partie_d_une_agglomération égal à vrai
+  définition agglomération_inconnue.population_de_l_agglomération égal à Absent
+  définition agglomération_inconnue.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion agglomération_inconnue.appartient_au_milieu_rural = ÀQualifier
+
+  # Cas d'essai synthétique : 5 000 habitants, commune hors agglomération, population d'agglomération fournie : milieu rural.
+  définition hors_agglomération_population_fournie.date_d_application égal à |2005-08-25|
+  définition hors_agglomération_population_fournie.population_agglomérée_au_chef_lieu égal à 5000
+  définition hors_agglomération_population_fournie.commune_fait_partie_d_une_agglomération égal à faux
+  définition hors_agglomération_population_fournie.population_de_l_agglomération égal à Présent contenu 70000
+  définition hors_agglomération_population_fournie.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion hors_agglomération_population_fournie.appartient_au_milieu_rural = MilieuRural
+
+  # Cas d'essai synthétique : candidat AMBIGUITE : 2 001 habitants, agglomération de 70 000, bornes incluses : hors milieu rural.
+  définition borne_basse_incluse.date_d_application égal à |2005-08-25|
+  définition borne_basse_incluse.population_agglomérée_au_chef_lieu égal à 2001
+  définition borne_basse_incluse.commune_fait_partie_d_une_agglomération égal à vrai
+  définition borne_basse_incluse.population_de_l_agglomération égal à Présent contenu 70000
+  définition borne_basse_incluse.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion borne_basse_incluse.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : même cas, bornes exclues : 2 001 hors de l'intervalle, milieu rural.
+  définition borne_basse_exclue.date_d_application égal à |2005-08-25|
+  définition borne_basse_exclue.population_agglomérée_au_chef_lieu égal à 2001
+  définition borne_basse_exclue.commune_fait_partie_d_une_agglomération égal à vrai
+  définition borne_basse_exclue.population_de_l_agglomération égal à Présent contenu 70000
+  définition borne_basse_exclue.appréciation_bornes_de_l_intervalle_incluses égal à faux
+  assertion borne_basse_exclue.appartient_au_milieu_rural = MilieuRural
+
+  # Cas d'essai synthétique : 2 000 habitants, agglomération de 70 000, bornes incluses : hors de l'intervalle, milieu rural.
+  définition sous_la_borne_basse.date_d_application égal à |2005-08-25|
+  définition sous_la_borne_basse.population_agglomérée_au_chef_lieu égal à 2000
+  définition sous_la_borne_basse.commune_fait_partie_d_une_agglomération égal à vrai
+  définition sous_la_borne_basse.population_de_l_agglomération égal à Présent contenu 70000
+  définition sous_la_borne_basse.appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion sous_la_borne_basse.appartient_au_milieu_rural = MilieuRural
+
+  # Cas d'essai synthétique : 2 002 habitants, agglomération de 70 000, bornes exclues : dans l'intervalle, hors milieu rural.
+  définition au_dessus_de_la_borne_basse_exclue.date_d_application égal à |2005-08-25|
+  définition au_dessus_de_la_borne_basse_exclue.population_agglomérée_au_chef_lieu égal à 2002
+  définition au_dessus_de_la_borne_basse_exclue.commune_fait_partie_d_une_agglomération égal à vrai
+  définition au_dessus_de_la_borne_basse_exclue.population_de_l_agglomération égal à Présent contenu 70000
+  définition au_dessus_de_la_borne_basse_exclue.appréciation_bornes_de_l_intervalle_incluses égal à faux
+  assertion au_dessus_de_la_borne_basse_exclue.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : candidat AMBIGUITE de la fiche : 7 500 habitants, agglomération de 70 000, bornes exclues ; 7 500 n'est pas « moins de 7 500 », hors milieu rural dans les deux lectures.
+  définition borne_haute_exclue.date_d_application égal à |2005-08-25|
+  définition borne_haute_exclue.population_agglomérée_au_chef_lieu égal à 7500
+  définition borne_haute_exclue.commune_fait_partie_d_une_agglomération égal à vrai
+  définition borne_haute_exclue.population_de_l_agglomération égal à Présent contenu 70000
+  définition borne_haute_exclue.appréciation_bornes_de_l_intervalle_incluses égal à faux
+  assertion borne_haute_exclue.appartient_au_milieu_rural = HorsMilieuRural
+
+  # Cas d'essai synthétique : 7 499 habitants, agglomération inconnue, bornes exclues : dans l'intervalle, à qualifier.
+  définition sous_la_borne_haute_exclue.date_d_application égal à |2005-08-25|
+  définition sous_la_borne_haute_exclue.population_agglomérée_au_chef_lieu égal à 7499
+  définition sous_la_borne_haute_exclue.commune_fait_partie_d_une_agglomération égal à vrai
+  définition sous_la_borne_haute_exclue.population_de_l_agglomération égal à Absent
+  définition sous_la_borne_haute_exclue.appréciation_bornes_de_l_intervalle_incluses égal à faux
+  assertion sous_la_borne_haute_exclue.appartient_au_milieu_rural = ÀQualifier
+```

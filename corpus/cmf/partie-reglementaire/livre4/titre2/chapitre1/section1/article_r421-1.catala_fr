@@ -4,6 +4,8 @@ Lorsqu'elle a désigné un mandataire sans procédure contradictoire, conformém
 
 Interface `MesureProvisoireAmfR421_1@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
 
+L'appelant fournit la date d'évaluation, la date de désignation du mandataire sans procédure contradictoire, la date de confirmation par l'Autorité des marchés financiers si elle est intervenue, et la lecture retenue du dernier jour du délai (candidat AMBIGUITE de la fiche : le texte ne dit pas si le jour d'expiration est inclus). La sortie donne la date limite (désignation plus trois mois, de quantième à quantième), dit si la confirmation est intervenue dans le délai et si, à la date d'évaluation, la mesure provisoire a cessé de produire ses effets. La procédure contradictoire, définie par décret, et l'avertissement de l'entreprise de marché ne sont pas calculés.
+
 ```catala
 déclaration champ d'application MesureProvisoireAmfR421_1:
   entrée date_d_application contenu date
@@ -13,50 +15,139 @@ déclaration champ d'application MesureProvisoireAmfR421_1:
   résultat date_limite_de_confirmation contenu date
   résultat confirmation_intervenue_dans_le_délai contenu booléen
   résultat mesure_provisoire_cesse_de_produire_ses_effets contenu booléen
-```
 
-```catala
 champ d'application MesureProvisoireAmfR421_1:
-  # Article R421-1, précondition de version (applicable à compter du 2007-11-01)
+  # LEGIARTI000006684348, version applicable à compter du 2007-11-01.
   assertion date_d_application >= |2007-11-01|
 
-  # Article R421-1, première phrase : délai de trois mois, de quantième à quantième
+  # TODO juridique : le texte ne dit pas comment compter trois mois depuis un quantième absent du
+  # mois d'arrivée (31 août) ; Catala ramène au dernier jour du mois.
+  # Article R421-1, première phrase : « un délai de trois mois » depuis la désignation.
   définition date_limite_de_confirmation égal à
-    date_désignation_du_mandataire +@ 3 mois
+    Date.ajout_arrondi_inférieur de date_désignation_du_mandataire, 3 mois
 
-  # Article R421-1, première phrase : confirmation dans le délai
-  # (le dernier jour est inclus ou exclu selon l'entrée reçue, cf. Candidat AMBIGUITE)
-  définition confirmation_intervenue_dans_le_délai égal à
-    selon date_confirmation_par_l_amf sauf
-    | Présent d alors
-        si appréciation_dernier_jour_du_délai_inclus
-        alors d <= date_limite_de_confirmation
-        sinon d < date_limite_de_confirmation
-    | Absent alors faux
+  # Article R421-1, première phrase, lecture « dernier jour inclus » (candidat AMBIGUITE) : la
+  # confirmation faite au plus tard le jour limite est dans le délai.
+  définition confirmation_intervenue_dans_le_délai sous condition
+    appréciation_dernier_jour_du_délai_inclus
+  conséquence égal à
+    selon date_confirmation_par_l_amf sous forme
+    -- Présent contenu date_de_confirmation : date_de_confirmation <= date_limite_de_confirmation
+    -- Absent : faux
 
-  # Article R421-1, seconde phrase : la mesure cesse de produire ses effets
-  # si elle n'a pas été confirmée dans le délai de trois mois
-  définition mesure_provisoire_cesse_de_produire_ses_effets égal à
-    si confirmation_intervenue_dans_le_délai alors faux
-    sinon
-      si appréciation_dernier_jour_du_délai_inclus
-      alors date_d_application > date_limite_de_confirmation
-      sinon date_d_application >= date_limite_de_confirmation
+  # Article R421-1, première phrase, lecture « dernier jour exclu » (candidat AMBIGUITE) : la
+  # confirmation doit précéder le jour limite.
+  définition confirmation_intervenue_dans_le_délai sous condition
+    non appréciation_dernier_jour_du_délai_inclus
+  conséquence égal à
+    selon date_confirmation_par_l_amf sous forme
+    -- Présent contenu date_de_confirmation : date_de_confirmation < date_limite_de_confirmation
+    -- Absent : faux
+
+  # Article R421-1, seconde phrase : la mesure cesse de produire ses effets si elle n'a pas été
+  # confirmée dans le délai, une fois ce délai écoulé (après le jour limite s'il est inclus).
+  définition mesure_provisoire_cesse_de_produire_ses_effets sous condition
+    appréciation_dernier_jour_du_délai_inclus
+  conséquence égal à
+    date_d_application > date_limite_de_confirmation
+    et non confirmation_intervenue_dans_le_délai
+
+  # Article R421-1, seconde phrase, lecture « dernier jour exclu » : le délai est écoulé dès le jour
+  # limite.
+  définition mesure_provisoire_cesse_de_produire_ses_effets sous condition
+    non appréciation_dernier_jour_du_délai_inclus
+  conséquence égal à
+    date_d_application >= date_limite_de_confirmation
+    et non confirmation_intervenue_dans_le_délai
 ```
 
 ```catala
 #[test]
-champ d'application TestConfirmationLeDernierJourInclus:
-  # Article R421-1, cas daté du Candidat AMBIGUITE : désignation le 2026-01-15,
-  # confirmation le 2026-04-15, dernier jour inclus
-  définition MesureProvisoireAmfR421_1.date_d_application égal à |2026-04-15|
-  définition MesureProvisoireAmfR421_1.date_désignation_du_mandataire égal à |2026-01-15|
-  définition MesureProvisoireAmfR421_1.date_confirmation_par_l_amf égal à Présent |2026-04-15|
-  définition MesureProvisoireAmfR421_1.appréciation_dernier_jour_du_délai_inclus égal à vrai
+déclaration champ d'application TestMesureProvisoireAmfR421_1:
+  sans_confirmation champ d'application MesureProvisoireAmfR421_1
+  confirmée_dans_le_délai champ d'application MesureProvisoireAmfR421_1
+  jour_limite_inclus champ d'application MesureProvisoireAmfR421_1
+  jour_limite_exclu champ d'application MesureProvisoireAmfR421_1
+  lendemain_du_jour_limite champ d'application MesureProvisoireAmfR421_1
+  délai_en_cours_jour_limite_inclus champ d'application MesureProvisoireAmfR421_1
+  délai_écoulé_jour_limite_exclu champ d'application MesureProvisoireAmfR421_1
+  délai_écoulé_lendemain champ d'application MesureProvisoireAmfR421_1
+  fin_de_mois champ d'application MesureProvisoireAmfR421_1
 
-  assertion MesureProvisoireAmfR421_1.date_limite_de_confirmation = |2026-04-15|
-  assertion MesureProvisoireAmfR421_1.confirmation_intervenue_dans_le_délai
-  assertion MesureProvisoireAmfR421_1.mesure_provisoire_cesse_de_produire_ses_effets = faux
+champ d'application TestMesureProvisoireAmfR421_1:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation le
+  # 2007-07-15, limite le 2007-10-15, aucune confirmation au 2007-11-01 : la mesure cesse.
+  définition sans_confirmation.date_d_application égal à |2007-11-01|
+  définition sans_confirmation.date_désignation_du_mandataire égal à |2007-07-15|
+  définition sans_confirmation.date_confirmation_par_l_amf égal à Absent
+  définition sans_confirmation.appréciation_dernier_jour_du_délai_inclus égal à vrai
+  assertion sans_confirmation.date_limite_de_confirmation = |2007-10-15|
+  assertion sans_confirmation.confirmation_intervenue_dans_le_délai = faux
+  assertion sans_confirmation.mesure_provisoire_cesse_de_produire_ses_effets = vrai
+
+  # Cas d'essai synthétique : même désignation, confirmation le 2007-09-01 : la mesure ne cesse pas.
+  définition confirmée_dans_le_délai.date_d_application égal à |2007-11-01|
+  définition confirmée_dans_le_délai.date_désignation_du_mandataire égal à |2007-07-15|
+  définition confirmée_dans_le_délai.date_confirmation_par_l_amf égal à Présent contenu |2007-09-01|
+  définition confirmée_dans_le_délai.appréciation_dernier_jour_du_délai_inclus égal à faux
+  assertion confirmée_dans_le_délai.confirmation_intervenue_dans_le_délai = vrai
+  assertion confirmée_dans_le_délai.mesure_provisoire_cesse_de_produire_ses_effets = faux
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : désignation le 2026-01-15, confirmation le
+  # 2026-04-15, jour limite inclus : dans le délai, la mesure ne cesse pas.
+  définition jour_limite_inclus.date_d_application égal à |2026-05-01|
+  définition jour_limite_inclus.date_désignation_du_mandataire égal à |2026-01-15|
+  définition jour_limite_inclus.date_confirmation_par_l_amf égal à Présent contenu |2026-04-15|
+  définition jour_limite_inclus.appréciation_dernier_jour_du_délai_inclus égal à vrai
+  assertion jour_limite_inclus.date_limite_de_confirmation = |2026-04-15|
+  assertion jour_limite_inclus.confirmation_intervenue_dans_le_délai = vrai
+  assertion jour_limite_inclus.mesure_provisoire_cesse_de_produire_ses_effets = faux
+
+  # Même cas, jour limite exclu : hors délai, la mesure cesse.
+  définition jour_limite_exclu.date_d_application égal à |2026-05-01|
+  définition jour_limite_exclu.date_désignation_du_mandataire égal à |2026-01-15|
+  définition jour_limite_exclu.date_confirmation_par_l_amf égal à Présent contenu |2026-04-15|
+  définition jour_limite_exclu.appréciation_dernier_jour_du_délai_inclus égal à faux
+  assertion jour_limite_exclu.confirmation_intervenue_dans_le_délai = faux
+  assertion jour_limite_exclu.mesure_provisoire_cesse_de_produire_ses_effets = vrai
+
+  # Cas d'essai synthétique : confirmation le 2026-04-16, lendemain du jour limite inclus : hors délai.
+  définition lendemain_du_jour_limite.date_d_application égal à |2026-05-01|
+  définition lendemain_du_jour_limite.date_désignation_du_mandataire égal à |2026-01-15|
+  définition lendemain_du_jour_limite.date_confirmation_par_l_amf égal à Présent contenu |2026-04-16|
+  définition lendemain_du_jour_limite.appréciation_dernier_jour_du_délai_inclus égal à vrai
+  assertion lendemain_du_jour_limite.confirmation_intervenue_dans_le_délai = faux
+  assertion lendemain_du_jour_limite.mesure_provisoire_cesse_de_produire_ses_effets = vrai
+
+  # Cas d'essai synthétique : désignation le 2007-08-01, limite le 2007-11-01, évaluation ce jour-là
+  # sans confirmation, jour limite inclus : le délai court encore.
+  définition délai_en_cours_jour_limite_inclus.date_d_application égal à |2007-11-01|
+  définition délai_en_cours_jour_limite_inclus.date_désignation_du_mandataire égal à |2007-08-01|
+  définition délai_en_cours_jour_limite_inclus.date_confirmation_par_l_amf égal à Absent
+  définition délai_en_cours_jour_limite_inclus.appréciation_dernier_jour_du_délai_inclus égal à vrai
+  assertion délai_en_cours_jour_limite_inclus.date_limite_de_confirmation = |2007-11-01|
+  assertion délai_en_cours_jour_limite_inclus.mesure_provisoire_cesse_de_produire_ses_effets = faux
+
+  # Même cas, jour limite exclu : le délai est écoulé, la mesure cesse.
+  définition délai_écoulé_jour_limite_exclu.date_d_application égal à |2007-11-01|
+  définition délai_écoulé_jour_limite_exclu.date_désignation_du_mandataire égal à |2007-08-01|
+  définition délai_écoulé_jour_limite_exclu.date_confirmation_par_l_amf égal à Absent
+  définition délai_écoulé_jour_limite_exclu.appréciation_dernier_jour_du_délai_inclus égal à faux
+  assertion délai_écoulé_jour_limite_exclu.mesure_provisoire_cesse_de_produire_ses_effets = vrai
+
+  # Cas d'essai synthétique : même désignation, évaluation le 2007-11-02, jour limite inclus : cesse.
+  définition délai_écoulé_lendemain.date_d_application égal à |2007-11-02|
+  définition délai_écoulé_lendemain.date_désignation_du_mandataire égal à |2007-08-01|
+  définition délai_écoulé_lendemain.date_confirmation_par_l_amf égal à Absent
+  définition délai_écoulé_lendemain.appréciation_dernier_jour_du_délai_inclus égal à vrai
+  assertion délai_écoulé_lendemain.mesure_provisoire_cesse_de_produire_ses_effets = vrai
+
+  # Cas d'essai synthétique : désignation le 2007-08-31 ; le 31 novembre n'existe pas, limite ramenée
+  # au 2007-11-30.
+  définition fin_de_mois.date_d_application égal à |2007-11-01|
+  définition fin_de_mois.date_désignation_du_mandataire égal à |2007-08-31|
+  définition fin_de_mois.date_confirmation_par_l_amf égal à Absent
+  définition fin_de_mois.appréciation_dernier_jour_du_délai_inclus égal à vrai
+  assertion fin_de_mois.date_limite_de_confirmation = |2007-11-30|
+  assertion fin_de_mois.mesure_provisoire_cesse_de_produire_ses_effets = faux
 ```
-
-Points à vérifier avant publication : la syntaxe exacte de l'addition de trois mois (`+@ 3 mois`), la forme des constantes et la syntaxe des tests `#[test]` doivent être contrôlées avec le compilateur Catala 1.3.2, car je n'ai pas pu les exécuter ici.

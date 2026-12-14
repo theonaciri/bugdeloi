@@ -4,6 +4,8 @@ Dans le second mois de l'année qui suit chaque exercice, le directeur général
 
 Interface `ComptesAnnuelsCaisseDépôts@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date de clôture de l'exercice, la date d'envoi des comptes annuels si elle est connue, et les lectures retenues de « l'année qui suit » (année civile suivante, ou période de douze mois ouverte à la clôture) et du « mois suivant » (mois civil suivant l'envoi, ou un mois de quantième à quantième). La sortie donne le terme de l'envoi (dernier jour du second mois selon la lecture) et le terme du renvoi ; sans lecture choisie, le terme n'est déterminé que si les deux lectures donnent la même date, et il reste à qualifier sinon (candidats AMBIGUITE de la fiche). L'arrêté des comptes et leur jonction au compte général ne se calculent pas.
+
 ```catala
 déclaration énumération ComptesAnnuelsCaisseDépôtsLectureDuDélai:
   -- MoisCivilSuivant
@@ -31,60 +33,167 @@ déclaration champ d'application ComptesAnnuelsCaisseDépôts:
   entrée appréciation_lecture_du_mois_suivant contenu optionnel de ComptesAnnuelsCaisseDépôtsLectureDuDélai
   résultat date_limite_d_envoi contenu ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi
   résultat date_limite_de_renvoi contenu ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi
+  interne terme_lecture_année_civile contenu date
+  interne terme_lecture_douze_mois contenu date
+
+# Article R518-12, deuxième phrase, lecture MoisCivilSuivant : dernier jour du mois civil qui suit
+# celui de l'envoi (1 mois plus tard).
+déclaration renvoi_mois_civil_suivant_r518_12 contenu date
+  dépend de envoi contenu date
+  égal à
+    Date.dernier_jour_du_mois de
+      # Article R518-12, deuxième phrase : le mois civil suivant (1 mois).
+      (Date.ajout_arrondi_inférieur de (Date.premier_jour_du_mois de envoi), 1 mois)
+
+# Article R518-12, deuxième phrase, lecture UnMoisAprèsLEnvoi : même quantième 1 mois plus tard,
+# ramené au dernier jour du mois quand ce quantième n'existe pas.
+déclaration renvoi_un_mois_après_r518_12 contenu date
+  dépend de envoi contenu date
+  # Article R518-12, deuxième phrase : « dans le mois suivant » (1 mois).
+  égal à Date.ajout_arrondi_inférieur de envoi, 1 mois
+
+champ d'application ComptesAnnuelsCaisseDépôts:
+  # LEGIARTI000006685175, version applicable à compter du 2005-08-25.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R518-12, première phrase, lecture AnnéeCivileSuivante : « le second mois de l'année qui
+  # suit » est février (mois 2) de l'année civile suivant la clôture (année + 1).
+  définition terme_lecture_année_civile égal à
+    Date.dernier_jour_du_mois de
+      # Article R518-12, première phrase : février (2), premier jour (1), de l'année suivante (+ 1).
+      (Date.depuis_année_mois_jour de ((Date.accès_année de date_de_clôture_de_l_exercice) + 1), 2, 1)
+
+  # Article R518-12, première phrase, lecture DouzeMoisAprèsLaClôture : second mois de la période
+  # ouverte à la clôture, soit le mois situé 2 mois après celui de la clôture (fiche).
+  définition terme_lecture_douze_mois égal à
+    Date.dernier_jour_du_mois de
+      # Article R518-12, première phrase : « second mois » (2 mois après celui de la clôture).
+      (Date.ajout_arrondi_inférieur de (Date.premier_jour_du_mois de date_de_clôture_de_l_exercice), 2 mois)
+
+  # Article R518-12, première phrase : la lecture choisie donne le terme de l'envoi.
+  définition date_limite_d_envoi sous condition
+    appréciation_lecture_de_l_année_qui_suit != Absent
+  conséquence égal à
+    selon appréciation_lecture_de_l_année_qui_suit sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- AnnéeCivileSuivante :
+         ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu terme_lecture_année_civile
+       -- DouzeMoisAprèsLaClôture :
+         ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu terme_lecture_douze_mois)
+    -- Absent : ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.ÀQualifier
+  # Article R518-12, première phrase : sans lecture choisie, les deux lectures donnent le même terme.
+  définition date_limite_d_envoi sous condition
+    appréciation_lecture_de_l_année_qui_suit = Absent
+    et terme_lecture_année_civile = terme_lecture_douze_mois
+  conséquence égal à
+    ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu terme_lecture_année_civile
+  # Article R518-12, première phrase : sans lecture choisie, les deux lectures divergent (candidat
+  # AMBIGUITE) ; le terme reste à qualifier.
+  définition date_limite_d_envoi sous condition
+    appréciation_lecture_de_l_année_qui_suit = Absent
+    et terme_lecture_année_civile != terme_lecture_douze_mois
+  conséquence égal à ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.ÀQualifier
+
+  # Article R518-12, deuxième phrase : « renvoyés dans le mois suivant » l'envoi ; sans date d'envoi,
+  # le terme ne se calcule pas.
+  définition date_limite_de_renvoi sous condition date_d_envoi_aux_administrateurs = Absent
+  conséquence égal à ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.EnvoiInconnu
+
+  # Article R518-12, deuxième phrase : envoi connu ; la lecture choisie donne le terme, et sans elle
+  # le terme est déterminé si les deux lectures coïncident, à qualifier sinon (candidat AMBIGUITE).
+  définition date_limite_de_renvoi sous condition date_d_envoi_aux_administrateurs != Absent
+  conséquence égal à
+    selon date_d_envoi_aux_administrateurs sous forme
+    -- Présent contenu envoi :
+      (selon appréciation_lecture_du_mois_suivant sous forme
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- MoisCivilSuivant :
+            ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu
+              (renvoi_mois_civil_suivant_r518_12 de envoi)
+          -- UnMoisAprèsLEnvoi :
+            ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu
+              (renvoi_un_mois_après_r518_12 de envoi))
+       -- Absent :
+         (si renvoi_mois_civil_suivant_r518_12 de envoi = renvoi_un_mois_après_r518_12 de envoi
+          alors ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu
+            (renvoi_un_mois_après_r518_12 de envoi)
+          sinon ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.ÀQualifier))
+    -- Absent : ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.EnvoiInconnu
 ```
 
 ```catala
-champ d'application ComptesAnnuelsCaisseDépôts:
-  # LEGIARTI000006685175, date de début de la version : borne du champ d'application.
-  assertion date_d_application >= |2005-08-25|
-
-  # Article R518-12 : « dans le second mois de l'année qui suit chaque exercice »
-  # lecture AnnéeCivileSuivante : dernier jour de février de l'année civile suivant la clôture
-  # lecture DouzeMoisAprèsLaClôture : dernier jour du deuxième mois après la clôture
-  # TODO technique : les helpers de calendrier (dernier_jour_de_février_de, dernier_jour_du_mois_après, un_mois_après) sont à fournir ou à vérifier contre le module Dates de Catala 1.3.2.
-  définition date_limite_d_envoi égal à
-    selon appréciation_lecture_de_l_année_qui_suit sous forme
-    -- Présent lecture :
-      selon lecture sous forme
-      -- AnnéeCivileSuivante :
-        Déterminée (dernier_jour_de_février_de (année_de date_de_clôture_de_l_exercice + 1)) # Article R518-12
-      -- DouzeMoisAprèsLaClôture :
-        Déterminée (dernier_jour_du_mois_après date_de_clôture_de_l_exercice 2) # Article R518-12
-    -- Absent :
-      # Article R518-12 : les deux lectures coïncident-elles ?
-      si dernier_jour_de_février_de (année_de date_de_clôture_de_l_exercice + 1) # Article R518-12
-         = dernier_jour_du_mois_après date_de_clôture_de_l_exercice 2 # Article R518-12
-      alors Déterminée (dernier_jour_de_février_de (année_de date_de_clôture_de_l_exercice + 1)) # Article R518-12
-      sinon ÀQualifier
-
-  # Article R518-12 : « renvoyés dans le mois suivant au directeur général »
-  # lecture MoisCivilSuivant : dernier jour du mois civil qui suit le mois de l'envoi
-  # lecture UnMoisAprèsLEnvoi : même quantième un mois plus tard, ramené au dernier jour du mois si besoin
-  # Le renvoi suit l'arrêté des comptes : la date d'arrêté n'est pas une entrée et ne fixe aucun terme.
-  définition date_limite_de_renvoi égal à
-    selon date_d_envoi_aux_administrateurs sous forme
-    -- Absent : EnvoiInconnu
-    -- Présent envoi :
-      selon appréciation_lecture_du_mois_suivant sous forme
-      -- Présent lecture :
-        selon lecture sous forme
-        -- MoisCivilSuivant : Déterminée (dernier_jour_du_mois_après envoi 1) # Article R518-12
-        -- UnMoisAprèsLEnvoi : Déterminée (un_mois_après envoi)
-      -- Absent :
-        # Article R518-12 : même terme si les deux lectures coïncident.
-        si dernier_jour_du_mois_après envoi 1 = un_mois_après envoi
-        alors Déterminée (un_mois_après envoi)
-        sinon ÀQualifier
-
 #[test]
-champ d'application TestRenvoiUnMoisAprèsLEnvoi:
-  définition ComptesAnnuelsCaisseDépôts.date_d_application égal à |2005-08-25|
-  définition ComptesAnnuelsCaisseDépôts.date_de_clôture_de_l_exercice égal à |2025-06-30|
-  définition ComptesAnnuelsCaisseDépôts.date_d_envoi_aux_administrateurs égal à Présent contenu |2026-02-10|
-  définition ComptesAnnuelsCaisseDépôts.appréciation_lecture_de_l_année_qui_suit égal à Présent contenu AnnéeCivileSuivante
-  définition ComptesAnnuelsCaisseDépôts.appréciation_lecture_du_mois_suivant égal à Présent contenu UnMoisAprèsLEnvoi
-  assertion ComptesAnnuelsCaisseDépôts.date_limite_d_envoi = Déterminée |2026-02-28|
-  assertion ComptesAnnuelsCaisseDépôts.date_limite_de_renvoi = Déterminée |2026-03-10|
-```
+déclaration champ d'application TestComptesAnnuelsCaisseDépôts:
+  année_civile_suivante champ d'application ComptesAnnuelsCaisseDépôts
+  douze_mois_après_la_clôture champ d'application ComptesAnnuelsCaisseDépôts
+  lectures_non_choisies champ d'application ComptesAnnuelsCaisseDépôts
+  lectures_concordantes champ d'application ComptesAnnuelsCaisseDépôts
+  année_bissextile champ d'application ComptesAnnuelsCaisseDépôts
+  un_mois_fin_de_mois champ d'application ComptesAnnuelsCaisseDépôts
+  envoi_inconnu champ d'application ComptesAnnuelsCaisseDépôts
 
-Points à vérifier avant compilation : la syntaxe `Présent`/`Absent` des contenus optionnels, et les helpers de calendrier (`dernier_jour_de_février_de`, `dernier_jour_du_mois_après`, `un_mois_après`, `année_de`) qui ne sont pas encore définis. Je n'ai pas compilé ce fichier avec Catala 1.3.2.
+champ d'application TestComptesAnnuelsCaisseDépôts:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat AMBIGUITE de la fiche : exercice clos le 2025-06-30, lecture année civile suivante : terme d'envoi le 2026-02-28 ; envoi le 2026-02-10, lecture mois civil suivant : renvoi le 2026-03-31.
+  définition année_civile_suivante.date_d_application égal à |2005-08-25|
+  définition année_civile_suivante.date_de_clôture_de_l_exercice égal à |2025-06-30|
+  définition année_civile_suivante.date_d_envoi_aux_administrateurs égal à Présent contenu |2026-02-10|
+  définition année_civile_suivante.appréciation_lecture_de_l_année_qui_suit égal à Présent contenu AnnéeCivileSuivante
+  définition année_civile_suivante.appréciation_lecture_du_mois_suivant égal à Présent contenu MoisCivilSuivant
+  assertion année_civile_suivante.date_limite_d_envoi = ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu |2026-02-28|
+  assertion année_civile_suivante.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu |2026-03-31|
+
+  # Cas d'essai synthétique : même exercice, lecture douze mois après la clôture : terme le 2025-08-31 ; lecture un mois après l'envoi : renvoi le 2026-03-10.
+  définition douze_mois_après_la_clôture.date_d_application égal à |2005-08-25|
+  définition douze_mois_après_la_clôture.date_de_clôture_de_l_exercice égal à |2025-06-30|
+  définition douze_mois_après_la_clôture.date_d_envoi_aux_administrateurs égal à Présent contenu |2026-02-10|
+  définition douze_mois_après_la_clôture.appréciation_lecture_de_l_année_qui_suit égal à Présent contenu DouzeMoisAprèsLaClôture
+  définition douze_mois_après_la_clôture.appréciation_lecture_du_mois_suivant égal à Présent contenu UnMoisAprèsLEnvoi
+  assertion douze_mois_après_la_clôture.date_limite_d_envoi = ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu |2025-08-31|
+  assertion douze_mois_après_la_clôture.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu |2026-03-10|
+
+  # Cas d'essai synthétique : même exercice et même envoi, sans appréciation : les lectures divergent, envoi et renvoi à qualifier.
+  définition lectures_non_choisies.date_d_application égal à |2005-08-25|
+  définition lectures_non_choisies.date_de_clôture_de_l_exercice égal à |2025-06-30|
+  définition lectures_non_choisies.date_d_envoi_aux_administrateurs égal à Présent contenu |2026-02-10|
+  définition lectures_non_choisies.appréciation_lecture_de_l_année_qui_suit égal à Absent
+  définition lectures_non_choisies.appréciation_lecture_du_mois_suivant égal à Absent
+  assertion lectures_non_choisies.date_limite_d_envoi = ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.ÀQualifier
+  assertion lectures_non_choisies.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.ÀQualifier
+
+  # Cas d'essai synthétique : exercice clos le 2025-12-31, envoi le 2026-01-31, sans appréciation : les deux lectures donnent le 2026-02-28 pour l'envoi comme pour le renvoi.
+  définition lectures_concordantes.date_d_application égal à |2005-08-25|
+  définition lectures_concordantes.date_de_clôture_de_l_exercice égal à |2025-12-31|
+  définition lectures_concordantes.date_d_envoi_aux_administrateurs égal à Présent contenu |2026-01-31|
+  définition lectures_concordantes.appréciation_lecture_de_l_année_qui_suit égal à Absent
+  définition lectures_concordantes.appréciation_lecture_du_mois_suivant égal à Absent
+  assertion lectures_concordantes.date_limite_d_envoi = ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu |2026-02-28|
+  assertion lectures_concordantes.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu |2026-02-28|
+
+  # Cas d'essai synthétique : exercice clos le 2027-12-31, lecture année civile suivante : terme le 2028-02-29.
+  définition année_bissextile.date_d_application égal à |2005-08-25|
+  définition année_bissextile.date_de_clôture_de_l_exercice égal à |2027-12-31|
+  définition année_bissextile.date_d_envoi_aux_administrateurs égal à Présent contenu |2028-02-15|
+  définition année_bissextile.appréciation_lecture_de_l_année_qui_suit égal à Présent contenu AnnéeCivileSuivante
+  définition année_bissextile.appréciation_lecture_du_mois_suivant égal à Présent contenu MoisCivilSuivant
+  assertion année_bissextile.date_limite_d_envoi = ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu |2028-02-29|
+  assertion année_bissextile.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu |2028-03-31|
+
+  # Cas d'essai synthétique : envoi le 2026-01-31, lecture un mois après l'envoi : le 31 février n'existe pas, renvoi le 2026-02-28.
+  définition un_mois_fin_de_mois.date_d_application égal à |2005-08-25|
+  définition un_mois_fin_de_mois.date_de_clôture_de_l_exercice égal à |2025-12-31|
+  définition un_mois_fin_de_mois.date_d_envoi_aux_administrateurs égal à Présent contenu |2026-01-31|
+  définition un_mois_fin_de_mois.appréciation_lecture_de_l_année_qui_suit égal à Présent contenu AnnéeCivileSuivante
+  définition un_mois_fin_de_mois.appréciation_lecture_du_mois_suivant égal à Présent contenu UnMoisAprèsLEnvoi
+  assertion un_mois_fin_de_mois.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.Déterminée contenu |2026-02-28|
+
+  # Cas d'essai synthétique : date d'envoi inconnue : terme de renvoi non calculable.
+  définition envoi_inconnu.date_d_application égal à |2005-08-25|
+  définition envoi_inconnu.date_de_clôture_de_l_exercice égal à |2025-12-31|
+  définition envoi_inconnu.date_d_envoi_aux_administrateurs égal à Absent
+  définition envoi_inconnu.appréciation_lecture_de_l_année_qui_suit égal à Présent contenu AnnéeCivileSuivante
+  définition envoi_inconnu.appréciation_lecture_du_mois_suivant égal à Présent contenu MoisCivilSuivant
+  assertion envoi_inconnu.date_limite_de_renvoi = ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi.EnvoiInconnu
+  assertion envoi_inconnu.date_limite_d_envoi = ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi.Déterminée contenu |2026-02-28|
+```

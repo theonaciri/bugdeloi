@@ -4,6 +4,8 @@ Les personnes physiques pouvant être sociétaires des caisses régionales de cr
 
 Interface `SocietariatCreditMaritimeMutuel@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la catégorie de la personne physique (la catégorie « marin pêcheur en activité » porte déjà la qualification de pêche à titre d'activité professionnelle principale), les années de pêche principale, l'incapacité physique, la pension de la caisse générale de prévoyance des marins français, les appréciations de l'activité principale au sens de l'article L. 512-68 et du lien avec une personne mentionnée aux 1° à 3°, les âges révolus et la lecture de la fin du 4° (candidat AMBIGUITE de la fiche : majorité de chaque orphelin ou du plus jeune). La sortie dit si la personne peut être sociétaire ; elle est à qualifier quand une appréciation, une durée, un âge ou la lecture manque et décide du résultat.
+
 ```catala
 déclaration énumération CategorieDePersonne:
   -- MarinPecheurEnActivite
@@ -36,80 +38,491 @@ déclaration champ d'application SocietariatCreditMaritimeMutuel:
   entrée age_du_plus_jeune_orphelin contenu optionnel de entier
   entrée lecture_de_la_majorité contenu LectureDeLaMajoriteDesOrphelins
   résultat eligibilite_au_societariat contenu EligibiliteAuSocietariat
-```
 
-```catala
 champ d'application SocietariatCreditMaritimeMutuel:
-  # LEGIARTI000006684688, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006684688, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R512-27, 2°
-  définition seuil_annees_peche_principale égal à 5,0
+  # Article R512-27, 1° : « Les marins pêcheurs pratiquant la pêche maritime à titre d'activité
+  # professionnelle principale ».
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme MarinPecheurEnActivite
+  conséquence égal à Eligible
 
-  # Article R512-27, 4°
-  définition age_majorite égal à 18
+  # Article R512-27, 2° : ancien marin pêcheur ayant pratiqué pendant 5 ans au moins, ou ayant cessé
+  # pour incapacité physique, ou pensionné de la caisse générale de prévoyance des marins français.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme AncienMarinPecheur
+    et (incapacité_physique ou pensionné_caisse_générale_prévoyance_marins_français
+        ou (selon années_de_pêche_principale sous forme
+            # Article R512-27, 2° : « pendant cinq ans au moins ».
+            -- Présent contenu années : années >= 5,0
+            -- Absent : faux))
+  conséquence égal à Eligible
+  # Article R512-27, 2° : moins de 5 ans sans autre motif.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme AncienMarinPecheur
+    et non incapacité_physique et non pensionné_caisse_générale_prévoyance_marins_français
+    et (selon années_de_pêche_principale sous forme
+        # Article R512-27, 2° : moins de « cinq ans ».
+        -- Présent contenu années : années < 5,0
+        -- Absent : faux)
+  conséquence égal à NonEligible
+  # Article R512-27, 2° : durée inconnue sans autre motif, l'éligibilité reste à qualifier.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme AncienMarinPecheur
+    et non incapacité_physique et non pensionné_caisse_générale_prévoyance_marins_français
+    et années_de_pêche_principale = Absent
+  conséquence égal à AQualifier
 
-  définition eligibilite_au_societariat égal à
-    selon catégorie_de_la_personne sous forme
-    -- MarinPecheurEnActivite :
-      si appréciation_activité_principale_au_sens_de_L512_68 est vide alors AQualifier
-      sinon si contenu appréciation_activité_principale_au_sens_de_L512_68 alors Eligible
-      sinon NonEligible
-    -- AncienMarinPecheur :
-      si années_de_pêche_principale est vide alors
-        si incapacité_physique ou pensionné_caisse_générale_prévoyance_marins_français alors Eligible
-        sinon AQualifier
-      sinon si contenu années_de_pêche_principale >= seuil_annees_peche_principale
-        ou incapacité_physique
-        ou pensionné_caisse_générale_prévoyance_marins_français alors Eligible
-      sinon NonEligible
-    -- AutrePersonneMaritime :
-      si incapacité_physique alors Eligible
-      sinon si appréciation_activité_principale_au_sens_de_L512_68 est vide alors AQualifier
-      sinon si contenu appréciation_activité_principale_au_sens_de_L512_68 alors Eligible
-      sinon NonEligible
-    -- Ascendant :
-      si appréciation_lien_avec_une_personne_mentionnée est vide alors AQualifier
-      sinon si contenu appréciation_lien_avec_une_personne_mentionnée alors Eligible
-      sinon NonEligible
-    -- Veuve :
-      si appréciation_lien_avec_une_personne_mentionnée est vide alors AQualifier
-      sinon si contenu appréciation_lien_avec_une_personne_mentionnée alors Eligible
-      sinon NonEligible
-    -- Orphelin :
-      si appréciation_lien_avec_une_personne_mentionnée est vide alors AQualifier
-      sinon si non contenu appréciation_lien_avec_une_personne_mentionnée alors NonEligible
-      sinon selon lecture_de_la_majorité sous forme
-      -- SansObjet :
-        AQualifier
-      -- MajoriteDeChaqueOrphelin :
-        si age_de_l_orphelin est vide alors AQualifier
-        sinon si contenu age_de_l_orphelin < age_majorite alors Eligible
-        sinon NonEligible
-      -- MajoriteDuPlusJeune :
-        si age_du_plus_jeune_orphelin est vide alors AQualifier
-        sinon si contenu age_du_plus_jeune_orphelin < age_majorite alors Eligible
-        sinon NonEligible
-    -- HorsCategorie :
-      NonEligible
+  # Article R512-27, 3° : les personnes qui, pour cause d'incapacité physique, ont cessé d'exercer.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme AutrePersonneMaritime et incapacité_physique
+  conséquence égal à Eligible
+  # Article R512-27, 3° : les personnes qui, à titre principal, procèdent par elles-mêmes aux
+  # opérations et activités du premier alinéa de l'article L. 512-68 (appréciation reçue).
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme AutrePersonneMaritime et non incapacité_physique
+  conséquence égal à
+    selon appréciation_activité_principale_au_sens_de_L512_68 sous forme
+    -- Présent contenu à_titre_principal :
+      (si à_titre_principal alors Eligible sinon NonEligible)
+    -- Absent : AQualifier
+
+  # Article R512-27, 4° : « Les ascendants, les veuves » des personnes mentionnées ci-dessus (lien
+  # reçu en appréciation).
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme Ascendant ou catégorie_de_la_personne sous forme Veuve
+  conséquence égal à
+    selon appréciation_lien_avec_une_personne_mentionnée sous forme
+    -- Présent contenu lien_établi : (si lien_établi alors Eligible sinon NonEligible)
+    -- Absent : AQualifier
+
+  # Article R512-27, 4° : orphelin sans lien établi, ou lien non apprécié.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme Orphelin
+    et non (appréciation_lien_avec_une_personne_mentionnée = Présent contenu vrai)
+  conséquence égal à
+    selon appréciation_lien_avec_une_personne_mentionnée sous forme
+    -- Présent contenu lien_établi : NonEligible
+    -- Absent : AQualifier
+
+  # TODO juridique : candidat AMBIGUITE de la fiche, « jusqu'à la majorité du plus jeune, les
+  # orphelins » ; sans lecture choisie, l'éligibilité de l'orphelin reste à qualifier.
+  # Article R512-27, 4°.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme Orphelin
+    et appréciation_lien_avec_une_personne_mentionnée = Présent contenu vrai
+    et lecture_de_la_majorité sous forme SansObjet
+  conséquence égal à AQualifier
+  # Article R512-27, 4°, lecture (a) : chaque orphelin jusqu'à sa propre majorité (18 ans révolus,
+  # selon la fiche).
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme Orphelin
+    et appréciation_lien_avec_une_personne_mentionnée = Présent contenu vrai
+    et lecture_de_la_majorité sous forme MajoriteDeChaqueOrphelin
+  conséquence égal à
+    selon age_de_l_orphelin sous forme
+    # Article R512-27, 4° : mineur avant 18 ans révolus (fiche).
+    -- Présent contenu âge : (si âge < 18 alors Eligible sinon NonEligible)
+    -- Absent : AQualifier
+  # Article R512-27, 4°, lecture (b) : tous les orphelins jusqu'à la majorité du plus jeune.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme Orphelin
+    et appréciation_lien_avec_une_personne_mentionnée = Présent contenu vrai
+    et lecture_de_la_majorité sous forme MajoriteDuPlusJeune
+  conséquence égal à
+    selon age_du_plus_jeune_orphelin sous forme
+    # Article R512-27, 4° : mineur avant 18 ans révolus (fiche).
+    -- Présent contenu âge : (si âge < 18 alors Eligible sinon NonEligible)
+    -- Absent : AQualifier
+
+  # Article R512-27 : la personne n'appartient à aucune des catégories 1° à 4°.
+  définition eligibilite_au_societariat sous condition
+    catégorie_de_la_personne sous forme HorsCategorie
+  conséquence égal à NonEligible
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestAncienMarinCinqAns:
-  cas champ d'application SocietariatCreditMaritimeMutuel
+déclaration champ d'application TestSocietariatCreditMaritimeMutuel:
+  marin_en_activité champ d'application SocietariatCreditMaritimeMutuel
+  ancien_cinq_ans champ d'application SocietariatCreditMaritimeMutuel
+  ancien_juste_sous_cinq_ans champ d'application SocietariatCreditMaritimeMutuel
+  ancien_au_delà_de_cinq_ans champ d'application SocietariatCreditMaritimeMutuel
+  ancien_durée_inconnue champ d'application SocietariatCreditMaritimeMutuel
+  ancien_incapacité champ d'application SocietariatCreditMaritimeMutuel
+  ancien_pensionné champ d'application SocietariatCreditMaritimeMutuel
+  autre_activité_principale champ d'application SocietariatCreditMaritimeMutuel
+  autre_activité_accessoire champ d'application SocietariatCreditMaritimeMutuel
+  autre_activité_inconnue champ d'application SocietariatCreditMaritimeMutuel
+  autre_incapacité champ d'application SocietariatCreditMaritimeMutuel
+  ascendant_lien_établi champ d'application SocietariatCreditMaritimeMutuel
+  ascendant_sans_lien champ d'application SocietariatCreditMaritimeMutuel
+  ascendant_lien_inconnu champ d'application SocietariatCreditMaritimeMutuel
+  veuve_lien_établi champ d'application SocietariatCreditMaritimeMutuel
+  veuve_sans_lien champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_majorité_de_chacun champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_majorité_du_plus_jeune champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_sans_lecture champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_dix_huit_ans champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_dix_sept_ans champ d'application SocietariatCreditMaritimeMutuel
+  plus_jeune_dix_huit_ans champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_âge_inconnu champ d'application SocietariatCreditMaritimeMutuel
+  plus_jeune_âge_inconnu champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_sans_lien champ d'application SocietariatCreditMaritimeMutuel
+  orphelin_lien_inconnu champ d'application SocietariatCreditMaritimeMutuel
+  hors_catégorie champ d'application SocietariatCreditMaritimeMutuel
 
-champ d'application TestAncienMarinCinqAns:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancien marin pêcheur avec cinq années de pêche principale.
-  définition cas.date_d_application égal à |2026-01-01|
-  définition cas.catégorie_de_la_personne égal à AncienMarinPecheur
-  définition cas.années_de_pêche_principale égal à Présent contenu 5,0
-  définition cas.incapacité_physique égal à faux
-  définition cas.pensionné_caisse_générale_prévoyance_marins_français égal à faux
-  définition cas.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
-  définition cas.appréciation_lien_avec_une_personne_mentionnée égal à Absent
-  définition cas.age_de_l_orphelin égal à Absent
-  définition cas.age_du_plus_jeune_orphelin égal à Absent
-  définition cas.lecture_de_la_majorité égal à SansObjet
-  assertion cas.eligibilite_au_societariat = Eligible
+champ d'application TestSocietariatCreditMaritimeMutuel:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; marin pêcheur pratiquant la pêche à titre principal (1°) : éligible.
+  définition marin_en_activité.date_d_application égal à |2005-08-25|
+  définition marin_en_activité.catégorie_de_la_personne égal à MarinPecheurEnActivite
+  définition marin_en_activité.années_de_pêche_principale égal à Absent
+  définition marin_en_activité.incapacité_physique égal à faux
+  définition marin_en_activité.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition marin_en_activité.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition marin_en_activité.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition marin_en_activité.age_de_l_orphelin égal à Absent
+  définition marin_en_activité.age_du_plus_jeune_orphelin égal à Absent
+  définition marin_en_activité.lecture_de_la_majorité égal à SansObjet
+  assertion marin_en_activité.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : ancien marin pêcheur, 5 ans de pêche principale (2°) : éligible.
+  définition ancien_cinq_ans.date_d_application égal à |2005-08-25|
+  définition ancien_cinq_ans.catégorie_de_la_personne égal à AncienMarinPecheur
+  définition ancien_cinq_ans.années_de_pêche_principale égal à Présent contenu 5,0
+  définition ancien_cinq_ans.incapacité_physique égal à faux
+  définition ancien_cinq_ans.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ancien_cinq_ans.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ancien_cinq_ans.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ancien_cinq_ans.age_de_l_orphelin égal à Absent
+  définition ancien_cinq_ans.age_du_plus_jeune_orphelin égal à Absent
+  définition ancien_cinq_ans.lecture_de_la_majorité égal à SansObjet
+  assertion ancien_cinq_ans.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : ancien marin pêcheur, 4,99 ans, sans autre motif : non éligible.
+  définition ancien_juste_sous_cinq_ans.date_d_application égal à |2005-08-25|
+  définition ancien_juste_sous_cinq_ans.catégorie_de_la_personne égal à AncienMarinPecheur
+  définition ancien_juste_sous_cinq_ans.années_de_pêche_principale égal à Présent contenu 4,99
+  définition ancien_juste_sous_cinq_ans.incapacité_physique égal à faux
+  définition ancien_juste_sous_cinq_ans.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ancien_juste_sous_cinq_ans.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ancien_juste_sous_cinq_ans.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ancien_juste_sous_cinq_ans.age_de_l_orphelin égal à Absent
+  définition ancien_juste_sous_cinq_ans.age_du_plus_jeune_orphelin égal à Absent
+  définition ancien_juste_sous_cinq_ans.lecture_de_la_majorité égal à SansObjet
+  assertion ancien_juste_sous_cinq_ans.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : ancien marin pêcheur, 5,01 ans : éligible.
+  définition ancien_au_delà_de_cinq_ans.date_d_application égal à |2005-08-25|
+  définition ancien_au_delà_de_cinq_ans.catégorie_de_la_personne égal à AncienMarinPecheur
+  définition ancien_au_delà_de_cinq_ans.années_de_pêche_principale égal à Présent contenu 5,01
+  définition ancien_au_delà_de_cinq_ans.incapacité_physique égal à faux
+  définition ancien_au_delà_de_cinq_ans.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ancien_au_delà_de_cinq_ans.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ancien_au_delà_de_cinq_ans.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ancien_au_delà_de_cinq_ans.age_de_l_orphelin égal à Absent
+  définition ancien_au_delà_de_cinq_ans.age_du_plus_jeune_orphelin égal à Absent
+  définition ancien_au_delà_de_cinq_ans.lecture_de_la_majorité égal à SansObjet
+  assertion ancien_au_delà_de_cinq_ans.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : ancien marin pêcheur, durée inconnue, sans autre motif : à qualifier.
+  définition ancien_durée_inconnue.date_d_application égal à |2005-08-25|
+  définition ancien_durée_inconnue.catégorie_de_la_personne égal à AncienMarinPecheur
+  définition ancien_durée_inconnue.années_de_pêche_principale égal à Absent
+  définition ancien_durée_inconnue.incapacité_physique égal à faux
+  définition ancien_durée_inconnue.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ancien_durée_inconnue.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ancien_durée_inconnue.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ancien_durée_inconnue.age_de_l_orphelin égal à Absent
+  définition ancien_durée_inconnue.age_du_plus_jeune_orphelin égal à Absent
+  définition ancien_durée_inconnue.lecture_de_la_majorité égal à SansObjet
+  assertion ancien_durée_inconnue.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : ancien marin pêcheur, durée inconnue, cessation pour incapacité physique : éligible.
+  définition ancien_incapacité.date_d_application égal à |2005-08-25|
+  définition ancien_incapacité.catégorie_de_la_personne égal à AncienMarinPecheur
+  définition ancien_incapacité.années_de_pêche_principale égal à Absent
+  définition ancien_incapacité.incapacité_physique égal à vrai
+  définition ancien_incapacité.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ancien_incapacité.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ancien_incapacité.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ancien_incapacité.age_de_l_orphelin égal à Absent
+  définition ancien_incapacité.age_du_plus_jeune_orphelin égal à Absent
+  définition ancien_incapacité.lecture_de_la_majorité égal à SansObjet
+  assertion ancien_incapacité.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : ancien marin pêcheur, 2 ans, pensionné de la caisse générale de prévoyance : éligible.
+  définition ancien_pensionné.date_d_application égal à |2005-08-25|
+  définition ancien_pensionné.catégorie_de_la_personne égal à AncienMarinPecheur
+  définition ancien_pensionné.années_de_pêche_principale égal à Présent contenu 2,0
+  définition ancien_pensionné.incapacité_physique égal à faux
+  définition ancien_pensionné.pensionné_caisse_générale_prévoyance_marins_français égal à vrai
+  définition ancien_pensionné.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ancien_pensionné.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ancien_pensionné.age_de_l_orphelin égal à Absent
+  définition ancien_pensionné.age_du_plus_jeune_orphelin égal à Absent
+  définition ancien_pensionné.lecture_de_la_majorité égal à SansObjet
+  assertion ancien_pensionné.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : autre personne procédant à titre principal aux activités de l'article L. 512-68 (3°) : éligible.
+  définition autre_activité_principale.date_d_application égal à |2005-08-25|
+  définition autre_activité_principale.catégorie_de_la_personne égal à AutrePersonneMaritime
+  définition autre_activité_principale.années_de_pêche_principale égal à Absent
+  définition autre_activité_principale.incapacité_physique égal à faux
+  définition autre_activité_principale.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition autre_activité_principale.appréciation_activité_principale_au_sens_de_L512_68 égal à Présent contenu vrai
+  définition autre_activité_principale.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition autre_activité_principale.age_de_l_orphelin égal à Absent
+  définition autre_activité_principale.age_du_plus_jeune_orphelin égal à Absent
+  définition autre_activité_principale.lecture_de_la_majorité égal à SansObjet
+  assertion autre_activité_principale.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : autre personne, activité non principale : non éligible.
+  définition autre_activité_accessoire.date_d_application égal à |2005-08-25|
+  définition autre_activité_accessoire.catégorie_de_la_personne égal à AutrePersonneMaritime
+  définition autre_activité_accessoire.années_de_pêche_principale égal à Absent
+  définition autre_activité_accessoire.incapacité_physique égal à faux
+  définition autre_activité_accessoire.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition autre_activité_accessoire.appréciation_activité_principale_au_sens_de_L512_68 égal à Présent contenu faux
+  définition autre_activité_accessoire.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition autre_activité_accessoire.age_de_l_orphelin égal à Absent
+  définition autre_activité_accessoire.age_du_plus_jeune_orphelin égal à Absent
+  définition autre_activité_accessoire.lecture_de_la_majorité égal à SansObjet
+  assertion autre_activité_accessoire.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : autre personne, activité principale non appréciée : à qualifier.
+  définition autre_activité_inconnue.date_d_application égal à |2005-08-25|
+  définition autre_activité_inconnue.catégorie_de_la_personne égal à AutrePersonneMaritime
+  définition autre_activité_inconnue.années_de_pêche_principale égal à Absent
+  définition autre_activité_inconnue.incapacité_physique égal à faux
+  définition autre_activité_inconnue.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition autre_activité_inconnue.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition autre_activité_inconnue.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition autre_activité_inconnue.age_de_l_orphelin égal à Absent
+  définition autre_activité_inconnue.age_du_plus_jeune_orphelin égal à Absent
+  définition autre_activité_inconnue.lecture_de_la_majorité égal à SansObjet
+  assertion autre_activité_inconnue.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : autre personne ayant cessé pour incapacité physique : éligible.
+  définition autre_incapacité.date_d_application égal à |2005-08-25|
+  définition autre_incapacité.catégorie_de_la_personne égal à AutrePersonneMaritime
+  définition autre_incapacité.années_de_pêche_principale égal à Absent
+  définition autre_incapacité.incapacité_physique égal à vrai
+  définition autre_incapacité.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition autre_incapacité.appréciation_activité_principale_au_sens_de_L512_68 égal à Présent contenu faux
+  définition autre_incapacité.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition autre_incapacité.age_de_l_orphelin égal à Absent
+  définition autre_incapacité.age_du_plus_jeune_orphelin égal à Absent
+  définition autre_incapacité.lecture_de_la_majorité égal à SansObjet
+  assertion autre_incapacité.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : ascendant d'une personne mentionnée (4°) : éligible.
+  définition ascendant_lien_établi.date_d_application égal à |2005-08-25|
+  définition ascendant_lien_établi.catégorie_de_la_personne égal à Ascendant
+  définition ascendant_lien_établi.années_de_pêche_principale égal à Absent
+  définition ascendant_lien_établi.incapacité_physique égal à faux
+  définition ascendant_lien_établi.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ascendant_lien_établi.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ascendant_lien_établi.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition ascendant_lien_établi.age_de_l_orphelin égal à Absent
+  définition ascendant_lien_établi.age_du_plus_jeune_orphelin égal à Absent
+  définition ascendant_lien_établi.lecture_de_la_majorité égal à SansObjet
+  assertion ascendant_lien_établi.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : ascendant sans lien établi : non éligible.
+  définition ascendant_sans_lien.date_d_application égal à |2005-08-25|
+  définition ascendant_sans_lien.catégorie_de_la_personne égal à Ascendant
+  définition ascendant_sans_lien.années_de_pêche_principale égal à Absent
+  définition ascendant_sans_lien.incapacité_physique égal à faux
+  définition ascendant_sans_lien.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ascendant_sans_lien.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ascendant_sans_lien.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu faux
+  définition ascendant_sans_lien.age_de_l_orphelin égal à Absent
+  définition ascendant_sans_lien.age_du_plus_jeune_orphelin égal à Absent
+  définition ascendant_sans_lien.lecture_de_la_majorité égal à SansObjet
+  assertion ascendant_sans_lien.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : ascendant, lien non apprécié : à qualifier.
+  définition ascendant_lien_inconnu.date_d_application égal à |2005-08-25|
+  définition ascendant_lien_inconnu.catégorie_de_la_personne égal à Ascendant
+  définition ascendant_lien_inconnu.années_de_pêche_principale égal à Absent
+  définition ascendant_lien_inconnu.incapacité_physique égal à faux
+  définition ascendant_lien_inconnu.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition ascendant_lien_inconnu.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition ascendant_lien_inconnu.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition ascendant_lien_inconnu.age_de_l_orphelin égal à Absent
+  définition ascendant_lien_inconnu.age_du_plus_jeune_orphelin égal à Absent
+  définition ascendant_lien_inconnu.lecture_de_la_majorité égal à SansObjet
+  assertion ascendant_lien_inconnu.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : veuve d'une personne mentionnée : éligible.
+  définition veuve_lien_établi.date_d_application égal à |2005-08-25|
+  définition veuve_lien_établi.catégorie_de_la_personne égal à Veuve
+  définition veuve_lien_établi.années_de_pêche_principale égal à Absent
+  définition veuve_lien_établi.incapacité_physique égal à faux
+  définition veuve_lien_établi.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition veuve_lien_établi.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition veuve_lien_établi.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition veuve_lien_établi.age_de_l_orphelin égal à Absent
+  définition veuve_lien_établi.age_du_plus_jeune_orphelin égal à Absent
+  définition veuve_lien_établi.lecture_de_la_majorité égal à SansObjet
+  assertion veuve_lien_établi.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : veuve sans lien établi : non éligible.
+  définition veuve_sans_lien.date_d_application égal à |2005-08-25|
+  définition veuve_sans_lien.catégorie_de_la_personne égal à Veuve
+  définition veuve_sans_lien.années_de_pêche_principale égal à Absent
+  définition veuve_sans_lien.incapacité_physique égal à faux
+  définition veuve_sans_lien.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition veuve_sans_lien.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition veuve_sans_lien.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu faux
+  définition veuve_sans_lien.age_de_l_orphelin égal à Absent
+  définition veuve_sans_lien.age_du_plus_jeune_orphelin égal à Absent
+  définition veuve_sans_lien.lecture_de_la_majorité égal à SansObjet
+  assertion veuve_sans_lien.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : candidat AMBIGUITE de la fiche : orphelin de 21 ans, plus jeune de 15 ans, lecture (a) : non éligible.
+  définition orphelin_majorité_de_chacun.date_d_application égal à |2005-08-25|
+  définition orphelin_majorité_de_chacun.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_majorité_de_chacun.années_de_pêche_principale égal à Absent
+  définition orphelin_majorité_de_chacun.incapacité_physique égal à faux
+  définition orphelin_majorité_de_chacun.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_majorité_de_chacun.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_majorité_de_chacun.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition orphelin_majorité_de_chacun.age_de_l_orphelin égal à Présent contenu 21
+  définition orphelin_majorité_de_chacun.age_du_plus_jeune_orphelin égal à Présent contenu 15
+  définition orphelin_majorité_de_chacun.lecture_de_la_majorité égal à MajoriteDeChaqueOrphelin
+  assertion orphelin_majorité_de_chacun.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : même cas, lecture (b) : éligible.
+  définition orphelin_majorité_du_plus_jeune.date_d_application égal à |2005-08-25|
+  définition orphelin_majorité_du_plus_jeune.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_majorité_du_plus_jeune.années_de_pêche_principale égal à Absent
+  définition orphelin_majorité_du_plus_jeune.incapacité_physique égal à faux
+  définition orphelin_majorité_du_plus_jeune.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_majorité_du_plus_jeune.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_majorité_du_plus_jeune.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition orphelin_majorité_du_plus_jeune.age_de_l_orphelin égal à Présent contenu 21
+  définition orphelin_majorité_du_plus_jeune.age_du_plus_jeune_orphelin égal à Présent contenu 15
+  définition orphelin_majorité_du_plus_jeune.lecture_de_la_majorité égal à MajoriteDuPlusJeune
+  assertion orphelin_majorité_du_plus_jeune.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : même cas, lecture non choisie : à qualifier.
+  définition orphelin_sans_lecture.date_d_application égal à |2005-08-25|
+  définition orphelin_sans_lecture.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_sans_lecture.années_de_pêche_principale égal à Absent
+  définition orphelin_sans_lecture.incapacité_physique égal à faux
+  définition orphelin_sans_lecture.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_sans_lecture.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_sans_lecture.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition orphelin_sans_lecture.age_de_l_orphelin égal à Présent contenu 21
+  définition orphelin_sans_lecture.age_du_plus_jeune_orphelin égal à Présent contenu 15
+  définition orphelin_sans_lecture.lecture_de_la_majorité égal à SansObjet
+  assertion orphelin_sans_lecture.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : orphelin de 18 ans, lecture (a) : majeur, non éligible.
+  définition orphelin_dix_huit_ans.date_d_application égal à |2005-08-25|
+  définition orphelin_dix_huit_ans.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_dix_huit_ans.années_de_pêche_principale égal à Absent
+  définition orphelin_dix_huit_ans.incapacité_physique égal à faux
+  définition orphelin_dix_huit_ans.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_dix_huit_ans.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_dix_huit_ans.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition orphelin_dix_huit_ans.age_de_l_orphelin égal à Présent contenu 18
+  définition orphelin_dix_huit_ans.age_du_plus_jeune_orphelin égal à Présent contenu 18
+  définition orphelin_dix_huit_ans.lecture_de_la_majorité égal à MajoriteDeChaqueOrphelin
+  assertion orphelin_dix_huit_ans.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : orphelin de 17 ans, lecture (a) : mineur, éligible.
+  définition orphelin_dix_sept_ans.date_d_application égal à |2005-08-25|
+  définition orphelin_dix_sept_ans.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_dix_sept_ans.années_de_pêche_principale égal à Absent
+  définition orphelin_dix_sept_ans.incapacité_physique égal à faux
+  définition orphelin_dix_sept_ans.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_dix_sept_ans.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_dix_sept_ans.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition orphelin_dix_sept_ans.age_de_l_orphelin égal à Présent contenu 17
+  définition orphelin_dix_sept_ans.age_du_plus_jeune_orphelin égal à Présent contenu 17
+  définition orphelin_dix_sept_ans.lecture_de_la_majorité égal à MajoriteDeChaqueOrphelin
+  assertion orphelin_dix_sept_ans.eligibilite_au_societariat = Eligible
+
+  # Cas d'essai synthétique : plus jeune orphelin de 18 ans, lecture (b) : non éligible.
+  définition plus_jeune_dix_huit_ans.date_d_application égal à |2005-08-25|
+  définition plus_jeune_dix_huit_ans.catégorie_de_la_personne égal à Orphelin
+  définition plus_jeune_dix_huit_ans.années_de_pêche_principale égal à Absent
+  définition plus_jeune_dix_huit_ans.incapacité_physique égal à faux
+  définition plus_jeune_dix_huit_ans.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition plus_jeune_dix_huit_ans.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition plus_jeune_dix_huit_ans.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition plus_jeune_dix_huit_ans.age_de_l_orphelin égal à Présent contenu 20
+  définition plus_jeune_dix_huit_ans.age_du_plus_jeune_orphelin égal à Présent contenu 18
+  définition plus_jeune_dix_huit_ans.lecture_de_la_majorité égal à MajoriteDuPlusJeune
+  assertion plus_jeune_dix_huit_ans.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : orphelin d'âge inconnu, lecture (a) : à qualifier.
+  définition orphelin_âge_inconnu.date_d_application égal à |2005-08-25|
+  définition orphelin_âge_inconnu.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_âge_inconnu.années_de_pêche_principale égal à Absent
+  définition orphelin_âge_inconnu.incapacité_physique égal à faux
+  définition orphelin_âge_inconnu.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_âge_inconnu.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_âge_inconnu.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition orphelin_âge_inconnu.age_de_l_orphelin égal à Absent
+  définition orphelin_âge_inconnu.age_du_plus_jeune_orphelin égal à Absent
+  définition orphelin_âge_inconnu.lecture_de_la_majorité égal à MajoriteDeChaqueOrphelin
+  assertion orphelin_âge_inconnu.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : âge du plus jeune inconnu, lecture (b) : à qualifier.
+  définition plus_jeune_âge_inconnu.date_d_application égal à |2005-08-25|
+  définition plus_jeune_âge_inconnu.catégorie_de_la_personne égal à Orphelin
+  définition plus_jeune_âge_inconnu.années_de_pêche_principale égal à Absent
+  définition plus_jeune_âge_inconnu.incapacité_physique égal à faux
+  définition plus_jeune_âge_inconnu.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition plus_jeune_âge_inconnu.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition plus_jeune_âge_inconnu.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition plus_jeune_âge_inconnu.age_de_l_orphelin égal à Présent contenu 10
+  définition plus_jeune_âge_inconnu.age_du_plus_jeune_orphelin égal à Absent
+  définition plus_jeune_âge_inconnu.lecture_de_la_majorité égal à MajoriteDuPlusJeune
+  assertion plus_jeune_âge_inconnu.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : orphelin sans lien établi : non éligible.
+  définition orphelin_sans_lien.date_d_application égal à |2005-08-25|
+  définition orphelin_sans_lien.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_sans_lien.années_de_pêche_principale égal à Absent
+  définition orphelin_sans_lien.incapacité_physique égal à faux
+  définition orphelin_sans_lien.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_sans_lien.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_sans_lien.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu faux
+  définition orphelin_sans_lien.age_de_l_orphelin égal à Présent contenu 10
+  définition orphelin_sans_lien.age_du_plus_jeune_orphelin égal à Présent contenu 10
+  définition orphelin_sans_lien.lecture_de_la_majorité égal à MajoriteDeChaqueOrphelin
+  assertion orphelin_sans_lien.eligibilite_au_societariat = NonEligible
+
+  # Cas d'essai synthétique : orphelin, lien non apprécié : à qualifier.
+  définition orphelin_lien_inconnu.date_d_application égal à |2005-08-25|
+  définition orphelin_lien_inconnu.catégorie_de_la_personne égal à Orphelin
+  définition orphelin_lien_inconnu.années_de_pêche_principale égal à Absent
+  définition orphelin_lien_inconnu.incapacité_physique égal à faux
+  définition orphelin_lien_inconnu.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition orphelin_lien_inconnu.appréciation_activité_principale_au_sens_de_L512_68 égal à Absent
+  définition orphelin_lien_inconnu.appréciation_lien_avec_une_personne_mentionnée égal à Absent
+  définition orphelin_lien_inconnu.age_de_l_orphelin égal à Présent contenu 10
+  définition orphelin_lien_inconnu.age_du_plus_jeune_orphelin égal à Présent contenu 10
+  définition orphelin_lien_inconnu.lecture_de_la_majorité égal à MajoriteDeChaqueOrphelin
+  assertion orphelin_lien_inconnu.eligibilite_au_societariat = AQualifier
+
+  # Cas d'essai synthétique : personne hors des catégories : non éligible.
+  définition hors_catégorie.date_d_application égal à |2005-08-25|
+  définition hors_catégorie.catégorie_de_la_personne égal à HorsCategorie
+  définition hors_catégorie.années_de_pêche_principale égal à Absent
+  définition hors_catégorie.incapacité_physique égal à faux
+  définition hors_catégorie.pensionné_caisse_générale_prévoyance_marins_français égal à faux
+  définition hors_catégorie.appréciation_activité_principale_au_sens_de_L512_68 égal à Présent contenu vrai
+  définition hors_catégorie.appréciation_lien_avec_une_personne_mentionnée égal à Présent contenu vrai
+  définition hors_catégorie.age_de_l_orphelin égal à Absent
+  définition hors_catégorie.age_du_plus_jeune_orphelin égal à Absent
+  définition hors_catégorie.lecture_de_la_majorité égal à SansObjet
+  assertion hors_catégorie.eligibilite_au_societariat = NonEligible
 ```

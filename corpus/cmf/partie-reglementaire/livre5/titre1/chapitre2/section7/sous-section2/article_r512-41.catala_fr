@@ -4,6 +4,8 @@ Le total des fonds correspondant à des avances de l'Etat détenues par une cais
 
 Interface `PlafondDesAvancesDeLEtat@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit le total des avances de l'État détenues par la caisse régionale ou l'union, son capital versé et l'état du fonds de garantie ouvert dans ses livres (aucun, ouvert pour un montant, ou à qualifier). La sortie donne le plafond, dix fois le capital versé augmenté le cas échéant du fonds de garantie, et dit si les avances tiennent dans cette limite ; un fonds de garantie inconnu laisse le plafond absent et l'état à qualifier.
+
 ```catala
 déclaration énumération FondsDeGarantieDesAvances:
   -- SansFondsDeGarantie
@@ -22,62 +24,97 @@ déclaration champ d'application PlafondDesAvancesDeLEtat:
   entrée fonds_de_garantie contenu FondsDeGarantieDesAvances
   résultat plafond_des_avances contenu optionnel de argent
   résultat etat_des_avances contenu EtatDesAvances
-```
 
-```catala
 champ d'application PlafondDesAvancesDeLEtat:
-  # LEGIARTI000006684710, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006684710, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R512-41
-  # LEGIARTI000006684710
-  définition facteur_de_plafond égal à 10
+  # Article R512-41 : le total des avances ne peut excéder « dix fois le total de son capital versé
+  # et, le cas échéant, du fonds de garantie ouvert dans ses livres ».
+  définition plafond_des_avances sous condition
+    non (fonds_de_garantie sous forme FondsDeGarantieAQualifier)
+  conséquence égal à
+    selon fonds_de_garantie sous forme
+    # Article R512-41 : dix fois le capital versé, augmenté du fonds de garantie.
+    -- AvecFondsDeGarantie contenu fonds : Présent contenu ((capital_verse + fonds) * 10,0)
+    # Article R512-41 : sans fonds de garantie ouvert, dix fois le capital versé.
+    -- SansFondsDeGarantie : Présent contenu (capital_verse * 10,0)
+    -- FondsDeGarantieAQualifier : Absent
+  # Article R512-41 : fonds de garantie non connu, le total, donc le plafond, est inconnu.
+  définition plafond_des_avances sous condition
+    fonds_de_garantie sous forme FondsDeGarantieAQualifier
+  conséquence égal à Absent
 
-  règle montant_du_fonds contenu optionnel de argent
-    si fonds_de_garantie est SansFondsDeGarantie alors aucun
-    sinon si fonds_de_garantie est AvecFondsDeGarantie alors contenu de fonds_de_garantie
-    sinon aucun
-
-  règle total contenu optionnel de argent
-    si fonds_de_garantie est FondsDeGarantieAQualifier alors aucun
-    sinon si fonds_de_garantie est SansFondsDeGarantie alors capital_verse
-    sinon capital_verse + contenu de montant_du_fonds
-
-  règle plafond_des_avances contenu optionnel de argent
-    si total est aucun alors aucun
-    sinon facteur_de_plafond * contenu de total
-
-  règle etat_des_avances contenu EtatDesAvances
-    si fonds_de_garantie est FondsDeGarantieAQualifier alors AvancesAQualifier
-    sinon si total est aucun alors AvancesAQualifier
-    sinon si avances_de_l_etat <= contenu de plafond_des_avances alors AvancesDansLaLimite
-    sinon AvancesAuDelaDeLaLimite
+  # Article R512-41 : « ne peut excéder » ; des avances égales au plafond sont dans la limite.
+  définition etat_des_avances sous condition
+    (selon plafond_des_avances sous forme
+     -- Présent contenu plafond : avances_de_l_etat <= plafond
+     -- Absent : faux)
+  conséquence égal à AvancesDansLaLimite
+  # Article R512-41 : des avances supérieures au plafond l'excèdent.
+  définition etat_des_avances sous condition
+    (selon plafond_des_avances sous forme
+     -- Présent contenu plafond : avances_de_l_etat > plafond
+     -- Absent : faux)
+  conséquence égal à AvancesAuDelaDeLaLimite
+  # Article R512-41 : plafond inconnu, l'état reste à qualifier.
+  définition etat_des_avances sous condition plafond_des_avances = Absent
+  conséquence égal à AvancesAQualifier
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestAvancesDansLaLimite:
-  cas champ d'application PlafondDesAvancesDeLEtat
+déclaration champ d'application TestPlafondDesAvancesDeLEtat:
+  dans_la_limite champ d'application PlafondDesAvancesDeLEtat
+  égal_au_plafond champ d'application PlafondDesAvancesDeLEtat
+  juste_au_dessus champ d'application PlafondDesAvancesDeLEtat
+  juste_en_dessous champ d'application PlafondDesAvancesDeLEtat
+  sans_fonds_de_garantie champ d'application PlafondDesAvancesDeLEtat
+  fonds_à_qualifier champ d'application PlafondDesAvancesDeLEtat
 
-champ d'application TestAvancesDansLaLimite:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capital versé 50 € et fonds de garantie 50 €, soit un plafond de 1 000 €.
-  définition cas.date_d_application égal à |2006-01-01|
-  définition cas.avances_de_l_etat égal à 900 €
-  définition cas.capital_verse égal à 50 €
-  définition cas.fonds_de_garantie égal à AvecFondsDeGarantie contenu 50 €
-  assertion cas.plafond_des_avances = Présent contenu 1 000 €
-  assertion cas.etat_des_avances = AvancesDansLaLimite
+champ d'application TestPlafondDesAvancesDeLEtat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capital versé 50 € et fonds de garantie 50 € : plafond 10 × 100 = 1 000 € ; avances de 900 € dans la limite.
+  définition dans_la_limite.date_d_application égal à |2005-08-25|
+  définition dans_la_limite.avances_de_l_etat égal à 900 €
+  définition dans_la_limite.capital_verse égal à 50 €
+  définition dans_la_limite.fonds_de_garantie égal à AvecFondsDeGarantie contenu 50 €
+  assertion dans_la_limite.plafond_des_avances = Présent contenu 1 000 €
+  assertion dans_la_limite.etat_des_avances = AvancesDansLaLimite
 
-#[test]
-déclaration champ d'application TestFondsInconnu:
-  cas champ d'application PlafondDesAvancesDeLEtat
+  # Cas d'essai synthétique : avances de 1 000 €, égales au plafond : dans la limite.
+  définition égal_au_plafond.date_d_application égal à |2005-08-25|
+  définition égal_au_plafond.avances_de_l_etat égal à 1 000 €
+  définition égal_au_plafond.capital_verse égal à 50 €
+  définition égal_au_plafond.fonds_de_garantie égal à AvecFondsDeGarantie contenu 50 €
+  assertion égal_au_plafond.etat_des_avances = AvancesDansLaLimite
 
-champ d'application TestFondsInconnu:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fonds de garantie à qualifier.
-  définition cas.date_d_application égal à |2006-01-01|
-  définition cas.avances_de_l_etat égal à 900 €
-  définition cas.capital_verse égal à 50 €
-  définition cas.fonds_de_garantie égal à FondsDeGarantieAQualifier
-  assertion cas.plafond_des_avances = Absent
-  assertion cas.etat_des_avances = AvancesAQualifier
+  # Cas d'essai synthétique : avances de 1 000,01 € : au-delà de la limite.
+  définition juste_au_dessus.date_d_application égal à |2005-08-25|
+  définition juste_au_dessus.avances_de_l_etat égal à 1 000,01 €
+  définition juste_au_dessus.capital_verse égal à 50 €
+  définition juste_au_dessus.fonds_de_garantie égal à AvecFondsDeGarantie contenu 50 €
+  assertion juste_au_dessus.etat_des_avances = AvancesAuDelaDeLaLimite
+
+  # Cas d'essai synthétique : avances de 999,99 € : dans la limite.
+  définition juste_en_dessous.date_d_application égal à |2005-08-25|
+  définition juste_en_dessous.avances_de_l_etat égal à 999,99 €
+  définition juste_en_dessous.capital_verse égal à 50 €
+  définition juste_en_dessous.fonds_de_garantie égal à AvecFondsDeGarantie contenu 50 €
+  assertion juste_en_dessous.etat_des_avances = AvancesDansLaLimite
+
+  # Cas d'essai synthétique : capital versé 80 €, aucun fonds de garantie : plafond 800 € ; avances de 900 € au-delà.
+  définition sans_fonds_de_garantie.date_d_application égal à |2005-08-25|
+  définition sans_fonds_de_garantie.avances_de_l_etat égal à 900 €
+  définition sans_fonds_de_garantie.capital_verse égal à 80 €
+  définition sans_fonds_de_garantie.fonds_de_garantie égal à SansFondsDeGarantie
+  assertion sans_fonds_de_garantie.plafond_des_avances = Présent contenu 800 €
+  assertion sans_fonds_de_garantie.etat_des_avances = AvancesAuDelaDeLaLimite
+
+  # Cas d'essai synthétique : fonds de garantie inconnu : pas de plafond, état à qualifier.
+  définition fonds_à_qualifier.date_d_application égal à |2005-08-25|
+  définition fonds_à_qualifier.avances_de_l_etat égal à 900 €
+  définition fonds_à_qualifier.capital_verse égal à 80 €
+  définition fonds_à_qualifier.fonds_de_garantie égal à FondsDeGarantieAQualifier
+  assertion fonds_à_qualifier.plafond_des_avances = Absent
+  assertion fonds_à_qualifier.etat_des_avances = AvancesAQualifier
 ```

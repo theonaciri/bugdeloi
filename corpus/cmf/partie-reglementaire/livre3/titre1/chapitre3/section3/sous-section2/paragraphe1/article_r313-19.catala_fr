@@ -4,11 +4,9 @@ La disposition du deuxième alinéa de l'article L. 313-25, selon laquelle la da
 
 Interface `CessionCréanceFinancièreDateDeCession@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
-```catala
-# LEGIARTI000006684186
-déclaration date_d_entree_en_vigueur contenu date
-définition date_d_entree_en_vigueur égal à |2005-08-25|
+L'appelant fournit, en appréciation, si la règle du deuxième alinéa de l'article L. 313-25 (date de cession ou de nantissement apposée par le cessionnaire) s'applique à la cession de créance financière ou si la faculté de l'écarter est mise en œuvre. La sortie dit si la date de cession est requise, et reste à qualifier sans appréciation : le texte ne dit ni qui exerce la faculté ni sur quelle condition. La seconde phrase (forme de l'acte d'acceptation) n'est pas un calcul et n'est pas traduite.
 
+```catala
 déclaration énumération CessionCréanceFinancièreDateDeCessionSituation:
   -- Requise
   -- NonRequise
@@ -21,31 +19,49 @@ déclaration champ d'application CessionCréanceFinancièreDateDeCession:
   résultat situation_de_la_date_de_cession contenu CessionCréanceFinancièreDateDeCessionSituation
 
 champ d'application CessionCréanceFinancièreDateDeCession:
-  # LEGIARTI000006684186, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006684186, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  définition situation_de_la_date_de_cession égal à
-    selon appréciation_application_de_la_date_de_cession sous forme
-    -- Présent contenu b :
-      si b alors Requise sinon NonRequise
-    -- Absent :
-      ÀQualifier
+  # Article R313-19, première phrase : la disposition du deuxième alinéa de l'article L. 313-25
+  # s'applique ; la date de cession est apposée.
+  définition situation_de_la_date_de_cession sous condition
+    appréciation_application_de_la_date_de_cession = Présent contenu vrai
+  conséquence égal à Requise
+
+  # Article R313-19, première phrase : la disposition « peut ne pas s'appliquer » ; écartée, la date
+  # de cession n'est pas requise.
+  définition situation_de_la_date_de_cession sous condition
+    appréciation_application_de_la_date_de_cession = Présent contenu faux
+  conséquence égal à NonRequise
+
+  # TODO juridique : le texte ne désigne ni le titulaire de la faculté ni sa condition ; sans
+  # appréciation, la situation reste à qualifier (Article R313-19, première phrase).
+  définition situation_de_la_date_de_cession sous condition
+    appréciation_application_de_la_date_de_cession = Absent
+  conséquence égal à ÀQualifier
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestDateRequise:
-  cas champ d'application CessionCréanceFinancièreDateDeCession
+déclaration champ d'application TestCessionCréanceFinancièreDateDeCession:
+  date_requise champ d'application CessionCréanceFinancièreDateDeCession
+  date_écartée champ d'application CessionCréanceFinancièreDateDeCession
+  sans_appréciation champ d'application CessionCréanceFinancièreDateDeCession
 
-champ d'application TestDateRequise:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de cession s'applique.
-  définition cas.date_d_application égal à |2006-01-01|
-  définition cas.appréciation_application_de_la_date_de_cession égal à Présent contenu vrai
-  assertion cas.situation_de_la_date_de_cession = Requise
+champ d'application TestCessionCréanceFinancièreDateDeCession:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la règle de
+  # l'article L. 313-25 s'applique : date requise.
+  définition date_requise.date_d_application égal à |2005-08-25|
+  définition date_requise.appréciation_application_de_la_date_de_cession égal à Présent contenu vrai
+  assertion date_requise.situation_de_la_date_de_cession = Requise
+
+  # Cas d'essai synthétique : la faculté de l'écarter est mise en œuvre : date non requise.
+  définition date_écartée.date_d_application égal à |2005-08-25|
+  définition date_écartée.appréciation_application_de_la_date_de_cession égal à Présent contenu faux
+  assertion date_écartée.situation_de_la_date_de_cession = NonRequise
+
+  # Cas d'essai synthétique : sans appréciation : à qualifier.
+  définition sans_appréciation.date_d_application égal à |2005-08-25|
+  définition sans_appréciation.appréciation_application_de_la_date_de_cession égal à Absent
+  assertion sans_appréciation.situation_de_la_date_de_cession = ÀQualifier
 ```
-
-Points à vérifier avant de considérer ce fichier valide :
-- Le code n'a pas été compilé : aucun outil n'était autorisé. La syntaxe des constructions `selon … sous forme`, `Présent de vrai` et des tests `#[test]` est à confirmer contre la grammaire Catala 1.3.2 (`catala typecheck` / `catala test`).
-- La déclaration d'interface est recopiée telle quelle depuis la fiche N1, y compris le commentaire TODO juridique.
-- La constante `date_d_entree_en_vigueur` est ajoutée pour porter la citation LEGIARTI ; elle n'est pas utilisée par le champ d'application, qui s'appuie sur l'assertion littérale.
-- Le cas `NonRequise` (appréciation fausse) n'est pas couvert par le test. Un second test devrait être ajouté.

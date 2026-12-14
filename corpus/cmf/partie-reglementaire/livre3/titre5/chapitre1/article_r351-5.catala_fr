@@ -4,11 +4,9 @@ Le fait, pour toute personne chargée à un titre quelconque de la direction ou 
 
 Interface `SanctionR351_5@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
 
-```catala
-# LEGIARTI000006684336
-déclaration date_version_min contenu date
-définition date_version_min égal à |2006-01-01|
+L'appelant fournit l'établissement dirigé, la qualité de dirigeant ou d'administrateur de la personne, la vocation du compte à recevoir des opérations initiées par des tiers et la présence de l'IBAN et du BIC sur le relevé ou son annexe. La sortie dit si la méconnaissance est punie de l'amende des contraventions de la 1re classe, dont le montant relève du code pénal ; le Trésor public, bien que mentionné à l'article L. 518-1, est excepté.
 
+```catala
 déclaration énumération ÉtablissementR351_5:
   -- ÉtablissementDeCrédit
   -- ÉtablissementOuServiceL518_1
@@ -24,34 +22,115 @@ déclaration champ d'application SanctionR351_5:
   résultat contravention_première_classe contenu booléen
 
 champ d'application SanctionR351_5:
-  # LEGIARTI000006684336, date de début de la version : borne du champ d'application.
+  # LEGIARTI000006684336, version applicable à compter du 2006-01-01.
   assertion date_d_application >= |2006-01-01|
 
-  # LEGIARTI000006684336
-  définition contravention_première_classe égal à
-    si date_d_application >= date_version_min
-    alors
-      selon établissement_dirigé sous forme
-      -- ÉtablissementDeCrédit : exerce_direction_ou_administration
-         et compte_ayant_vocation_opérations_initiées_par_des_tiers
-         et non iban_et_bic_indiqués_sur_relevé_ou_annexe
-      -- ÉtablissementOuServiceL518_1 : exerce_direction_ou_administration
-         et compte_ayant_vocation_opérations_initiées_par_des_tiers
-         et non iban_et_bic_indiqués_sur_relevé_ou_annexe
-      -- TrésorPublic : faux
-      -- Autre : faux
-    sinon faux
+  # Article R351-5 : la personne chargée de la direction ou de l'administration d'un établissement de
+  # crédit ou d'un établissement ou service de l'article L. 518-1 qui n'indique pas l'IBAN et le BIC
+  # sur le relevé d'un compte ayant vocation à recevoir des opérations initiées par des tiers est
+  # punie de l'amende de la 1re classe.
+  étiquette contravention_constituée
+  définition contravention_première_classe sous condition
+    (établissement_dirigé sous forme ÉtablissementDeCrédit
+     ou établissement_dirigé sous forme ÉtablissementOuServiceL518_1
+     ou établissement_dirigé sous forme TrésorPublic)
+    et exerce_direction_ou_administration
+    et compte_ayant_vocation_opérations_initiées_par_des_tiers
+    et non iban_et_bic_indiqués_sur_relevé_ou_annexe
+  conséquence égal à vrai
 
+  # Article R351-5 : « à l'exception du Trésor public ».
+  exception contravention_constituée
+  définition contravention_première_classe sous condition
+    établissement_dirigé sous forme TrésorPublic
+  conséquence égal à faux
+
+  # Article R351-5 : hors de ces conditions, la contravention n'est pas constituée (le Trésor public
+  # relève de l'exception ci-dessus).
+  définition contravention_première_classe sous condition
+    non (établissement_dirigé sous forme TrésorPublic)
+    et (établissement_dirigé sous forme Autre
+    ou non exerce_direction_ou_administration
+    ou non compte_ayant_vocation_opérations_initiées_par_des_tiers
+    ou iban_et_bic_indiqués_sur_relevé_ou_annexe)
+  conséquence égal à faux
+```
+
+```catala
 #[test]
-déclaration champ d'application TestSanctionR351_5Constatée:
-  cas champ d'application SanctionR351_5
+déclaration champ d'application TestSanctionR351_5:
+  établissement_de_crédit champ d'application SanctionR351_5
+  établissement_l518_1 champ d'application SanctionR351_5
+  trésor_public champ d'application SanctionR351_5
+  autre_établissement champ d'application SanctionR351_5
+  sans_fonction_de_direction champ d'application SanctionR351_5
+  compte_sans_opérations_de_tiers champ d'application SanctionR351_5
+  iban_et_bic_indiqués champ d'application SanctionR351_5
+  trésor_public_iban_indiqués champ d'application SanctionR351_5
 
-champ d'application TestSanctionR351_5Constatée:
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; IBAN et BIC omis sur le relevé.
-  définition cas.date_d_application égal à |2026-12-13|
-  définition cas.établissement_dirigé égal à ÉtablissementDeCrédit
-  définition cas.exerce_direction_ou_administration égal à vrai
-  définition cas.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
-  définition cas.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
-  assertion cas.contravention_première_classe
+champ d'application TestSanctionR351_5:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dirigeant d'un
+  # établissement de crédit, compte visé, IBAN et BIC absents : contravention.
+  définition établissement_de_crédit.date_d_application égal à |2006-01-01|
+  définition établissement_de_crédit.établissement_dirigé égal à ÉtablissementDeCrédit
+  définition établissement_de_crédit.exerce_direction_ou_administration égal à vrai
+  définition établissement_de_crédit.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition établissement_de_crédit.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
+  assertion établissement_de_crédit.contravention_première_classe = vrai
+
+  # Cas d'essai synthétique : même cas pour un établissement ou service de l'article L. 518-1.
+  définition établissement_l518_1.date_d_application égal à |2006-01-01|
+  définition établissement_l518_1.établissement_dirigé égal à ÉtablissementOuServiceL518_1
+  définition établissement_l518_1.exerce_direction_ou_administration égal à vrai
+  définition établissement_l518_1.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition établissement_l518_1.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
+  assertion établissement_l518_1.contravention_première_classe = vrai
+
+  # Cas d'essai synthétique : même cas pour le Trésor public, excepté : pas de contravention.
+  définition trésor_public.date_d_application égal à |2006-01-01|
+  définition trésor_public.établissement_dirigé égal à TrésorPublic
+  définition trésor_public.exerce_direction_ou_administration égal à vrai
+  définition trésor_public.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition trésor_public.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
+  assertion trésor_public.contravention_première_classe = faux
+
+  # Cas d'essai synthétique : autre établissement : pas de contravention.
+  définition autre_établissement.date_d_application égal à |2006-01-01|
+  définition autre_établissement.établissement_dirigé égal à Autre
+  définition autre_établissement.exerce_direction_ou_administration égal à vrai
+  définition autre_établissement.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition autre_établissement.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
+  assertion autre_établissement.contravention_première_classe = faux
+
+  # Cas d'essai synthétique : personne sans fonction de direction ou d'administration.
+  définition sans_fonction_de_direction.date_d_application égal à |2006-01-01|
+  définition sans_fonction_de_direction.établissement_dirigé égal à ÉtablissementDeCrédit
+  définition sans_fonction_de_direction.exerce_direction_ou_administration égal à faux
+  définition sans_fonction_de_direction.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition sans_fonction_de_direction.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
+  assertion sans_fonction_de_direction.contravention_première_classe = faux
+
+  # Cas d'essai synthétique : compte sans vocation à recevoir des opérations initiées par des tiers.
+  définition compte_sans_opérations_de_tiers.date_d_application égal à |2006-01-01|
+  définition compte_sans_opérations_de_tiers.établissement_dirigé égal à ÉtablissementDeCrédit
+  définition compte_sans_opérations_de_tiers.exerce_direction_ou_administration égal à vrai
+  définition compte_sans_opérations_de_tiers.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à faux
+  définition compte_sans_opérations_de_tiers.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à faux
+  assertion compte_sans_opérations_de_tiers.contravention_première_classe = faux
+
+  # Cas d'essai synthétique : IBAN et BIC indiqués : obligation respectée.
+  définition iban_et_bic_indiqués.date_d_application égal à |2006-01-01|
+  définition iban_et_bic_indiqués.établissement_dirigé égal à ÉtablissementDeCrédit
+  définition iban_et_bic_indiqués.exerce_direction_ou_administration égal à vrai
+  définition iban_et_bic_indiqués.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition iban_et_bic_indiqués.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à vrai
+  assertion iban_et_bic_indiqués.contravention_première_classe = faux
+
+  # Cas d'essai synthétique : Trésor public, IBAN et BIC indiqués : pas de contravention.
+  définition trésor_public_iban_indiqués.date_d_application égal à |2006-01-01|
+  définition trésor_public_iban_indiqués.établissement_dirigé égal à TrésorPublic
+  définition trésor_public_iban_indiqués.exerce_direction_ou_administration égal à vrai
+  définition trésor_public_iban_indiqués.compte_ayant_vocation_opérations_initiées_par_des_tiers égal à vrai
+  définition trésor_public_iban_indiqués.iban_et_bic_indiqués_sur_relevé_ou_annexe égal à vrai
+  assertion trésor_public_iban_indiqués.contravention_première_classe = faux
 ```
