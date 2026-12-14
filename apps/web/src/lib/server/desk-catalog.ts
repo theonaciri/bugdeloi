@@ -44,13 +44,13 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
   if (role === 'translate') {
     const specs = [...frozenInterfaces().values()]
     if (specs.length === 0) return sql`false`
-    const pairs = sql.join(
-      specs.map((s) => sql`(${s.legiarti}, ${s.hash})`),
-      sql`, `,
-    )
+    // Une seule donnée JSON {LEGIARTI: empreinte} au lieu d'une liste de milliers de paires : la
+    // requête paramétrée garde un plan stable quand le corpus grandit (la liste en `values`
+    // dépassait le statement_timeout de 10 s au-delà de ~5 000 interfaces).
+    const hashes = JSON.stringify(Object.fromEntries(specs.map((s) => [s.legiarti, s.hash])))
     return and(
       articleInForce(),
-      sql`(${legalArticle.id}, ${legalArticle.textSha256}) in (values ${pairs})`,
+      sql`${legalArticle.textSha256} = (${hashes}::jsonb ->> ${legalArticle.id})`,
       sql`not exists (select 1 from ${deskTask}
         where ${deskTask.role} = 'translate' and ${deskTask.payload}->>'node' = ${legalArticle.id})`,
       sql`not ${translationIntegrated(legalArticle.id)}`,
