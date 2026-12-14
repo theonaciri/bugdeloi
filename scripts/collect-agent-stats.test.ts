@@ -19,6 +19,18 @@ const pull = (over: Partial<RawPull> = {}): RawPull => ({
 })
 
 describe('relevé des PR', () => {
+  test('ne crédite pas un seul modèle pour les tâches de deux rédacteurs', () => {
+    expect(
+      parsePull(
+        pull({
+          commits: [
+            commit(submission),
+            commit(submission.replace('gpt-x', 'gpt-y').replace('translate-A', 'translate-C')),
+          ],
+        }),
+      ),
+    ).toBe('ignored')
+  })
   test('compte les tâches, les corrections et les échanges CodeRabbit', () => {
     const record = parsePull(
       pull({
