@@ -46,6 +46,8 @@
 
 ## Journal des décisions
 
+- 14/12/2026 · OpenAI · PR #676, retour de revue. Les fiches illisibles sont signalées avant les appels LEGI. Le test CLI couvre un lot entièrement refusé et un lot mixte où seule la fiche lisible est envoyée.
+
 - 14/12/2026 · OpenAI · `bdl check` regroupe jusqu’à 100 identifiants par appel à `/api/legi` et revient à MCP sur 404 ou 405. Cache SHA-256 du contrôle global local pour les fiches, sans conserver les réponses LEGI. Les fiches demandées et N4 sont rejoués, la CI reste exhaustive. Médianes sur trois passages à chaud face à db0c137e, avec une API locale simulant 100 ms par appel, de 1,251 à 0,288 s pour LEGIARTI000006302202 et de 2,192 à 0,354 s pour dix fiches. Hors ligne, premier passage de 1,380 s puis médiane de 0,174 s pour une fiche.
 
 - 13/12/2026 · OpenAI · Le contrôle renforcé a aussi repéré les variantes introduites par une barre verticale dans la PR 488. Correction 38804493, avec les deux identifiants d’interface en code Markdown pour la lecture par le contrôleur.

@@ -357,7 +357,23 @@ if (import.meta.main) {
   }
   const errors: string[] = []
   const hints: string[] = []
-  const ids = changes.flatMap(({ path }) => sheetName.exec(basename(path))?.[1] ?? [])
+  const readable = []
+  for (const { status, path } of changes) {
+    // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
+    let sheet: string
+    try {
+      if (!lstatSync(path).isFile()) throw new Error('pas un fichier ordinaire')
+      sheet = readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+    } catch (error) {
+      console.error(
+        `[N1 ECHEC] ${path} : fiche illisible (${error instanceof Error ? error.message : String(error)}).`,
+      )
+      continue
+    }
+    const legiarti = sheetName.exec(basename(path))?.[1]
+    readable.push({ status, path, sheet, legiarti })
+  }
+  const ids = readable.flatMap(({ legiarti }) => legiarti ?? [])
   let records: Map<string, LegiRecord | null>
   try {
     records = await fetchRecords(origin, offline ? [] : ids)
@@ -366,17 +382,7 @@ if (import.meta.main) {
     console.error(`[N1 PANNE] Texte LEGI injoignable : ${error.message}`)
     process.exit(2)
   }
-  for (const { status, path } of changes) {
-    // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
-    let sheet: string
-    try {
-      if (!lstatSync(path).isFile()) throw new Error('pas un fichier ordinaire')
-      sheet = readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
-    } catch (error) {
-      errors.push(`${path} : fiche illisible (${error instanceof Error ? error.message : String(error)}).`)
-      continue
-    }
-    const legiarti = sheetName.exec(basename(path))?.[1]
+  for (const { status, path, sheet, legiarti } of readable) {
     const record = offline ? undefined : (records.get(legiarti ?? '') ?? null)
     // Une fiche reclassée sur place de « hors périmètre » vers calculable/mixte doit aussi déclarer son bloc Catala.
     let requiresBlock = status === 'A'
@@ -402,7 +408,7 @@ if (import.meta.main) {
     console.error(
       'Ces points sont des indices, pas des refus : corrige la fiche, ou écris-y pourquoi elle est juste.',
     )
-  if (errors.length) {
+  if (errors.length || readable.length !== changes.length) {
     for (const error of errors) console.error(`[N1 ECHEC] ${error}`)
     process.exit(1)
   }
