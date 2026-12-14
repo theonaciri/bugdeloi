@@ -4,6 +4,8 @@ La méconnaissance, par le titulaire, des conditions fixées à l'ouverture de s
 
 Interface `ClôturePourMéconnaissanceLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit l'appréciation de la méconnaissance, par le titulaire, des conditions fixées à l'ouverture du livret (établie, absente ou à qualifier) et, si elle est connue, la désignation d'un autre compte par le titulaire. La sortie dit si le livret est clos, maintenu ou si la clôture reste à qualifier, et donne la destination des sommes selon le deuxième alinéa de l'article R. 221-79 (compte désigné, sinon compte d'attente), qui n'est calculée qu'en cas de clôture.
+
 ```catala
 déclaration énumération ClôturePourMéconnaissanceLivretJeuneMéconnaissance:
   -- MéconnaissanceÉtablie
@@ -28,45 +30,84 @@ déclaration champ d'application ClôturePourMéconnaissanceLivretJeune:
   entrée un_autre_compte_a_été_désigné_par_le_titulaire contenu optionnel de booléen
   résultat issue_de_la_clôture contenu ClôturePourMéconnaissanceLivretJeuneIssue
   résultat destination_des_sommes contenu ClôturePourMéconnaissanceLivretJeuneDestination
-```
-
-```catala
-# LEGIARTI000006683531
-définition date_minimale_d_application égal à |2005-08-25|
 
 champ d'application ClôturePourMéconnaissanceLivretJeune:
-  # LEGIARTI000006683531, début de validité de la version.
+  # LEGIARTI000006683531, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  définition issue_de_la_clôture égal à
-    selon appréciation_méconnaissance_des_conditions_d_ouverture avec
-    | MéconnaissanceÉtablie ⇒ LivretClos
-    | AucuneMéconnaissance ⇒ LivretMaintenu
-    | MéconnaissanceÀQualifier ⇒ ClôtureÀQualifier
+  # Article R221-80, première phrase : « La méconnaissance … des conditions fixées à l'ouverture … entraîne
+  # la clôture du livret. »
+  définition issue_de_la_clôture sous condition
+    appréciation_méconnaissance_des_conditions_d_ouverture = MéconnaissanceÉtablie
+  conséquence égal à LivretClos
+  # Article R221-80, première phrase : sans méconnaissance, pas de clôture à ce titre.
+  définition issue_de_la_clôture sous condition
+    appréciation_méconnaissance_des_conditions_d_ouverture = AucuneMéconnaissance
+  conséquence égal à LivretMaintenu
+  # Article R221-80, première phrase (fiche) : méconnaissance à qualifier.
+  définition issue_de_la_clôture sous condition
+    appréciation_méconnaissance_des_conditions_d_ouverture = MéconnaissanceÀQualifier
+  conséquence égal à ClôtureÀQualifier
 
-  # LEGIARTI000006683531
-  définition destination_des_sommes égal à
-    selon issue_de_la_clôture avec
-    | LivretClos ⇒
-      selon un_autre_compte_a_été_désigné_par_le_titulaire avec
-      | Absent ⇒ DestinationIndéterminée
-      | Présent b ⇒ si b alors CompteDésignéParLeTitulaire sinon CompteDAttente
-    | LivretMaintenu ⇒ AucuneClôture
-    | ClôtureÀQualifier ⇒ DestinationÀQualifier
+  # Article R221-80, seconde phrase : « Dans ce cas, l'établissement … applique les dispositions du
+  # deuxième alinéa de l'article R. 221-79 » : compte désigné par le titulaire, sinon compte d'attente.
+  définition destination_des_sommes sous condition issue_de_la_clôture = LivretClos
+  conséquence égal à
+    selon un_autre_compte_a_été_désigné_par_le_titulaire sous forme
+    -- Présent contenu désigné :
+      si désigné alors CompteDésignéParLeTitulaire sinon CompteDAttente
+    -- Absent : DestinationIndéterminée
+  # Article R221-80, seconde phrase : « Dans ce cas » ; livret maintenu, aucune clôture.
+  définition destination_des_sommes sous condition issue_de_la_clôture = LivretMaintenu
+  conséquence égal à AucuneClôture
+  # Article R221-80, seconde phrase (fiche) : clôture à qualifier, destination à qualifier.
+  définition destination_des_sommes sous condition issue_de_la_clôture = ClôtureÀQualifier
+  conséquence égal à DestinationÀQualifier
 ```
 
 ```catala
 #[test]
-champ d'application TestClôtureMéconnaissanceÉtablieSansAutreCompte:
-  # LEGIARTI000006683531
-  définition date_d_application égal à |2026-12-13|
-  définition appréciation_méconnaissance_des_conditions_d_ouverture égal à MéconnaissanceÉtablie
-  définition un_autre_compte_a_été_désigné_par_le_titulaire égal à Absent
-  assertion issue_de_la_clôture = LivretClos
-  assertion destination_des_sommes = DestinationIndéterminée
-```
+déclaration champ d'application TestClôturePourMéconnaissanceLivretJeune:
+  clos_compte_désigné champ d'application ClôturePourMéconnaissanceLivretJeune
+  clos_compte_d_attente champ d'application ClôturePourMéconnaissanceLivretJeune
+  clos_désignation_inconnue champ d'application ClôturePourMéconnaissanceLivretJeune
+  maintenu champ d'application ClôturePourMéconnaissanceLivretJeune
+  à_qualifier champ d'application ClôturePourMéconnaissanceLivretJeune
 
-Points à vérifier avant intégration :
-- Je n'ai pas pu compiler ce fichier : la syntaxe Catala 1.3.2 (notamment `selon … avec`, `Présent`/`Absent`, et la forme des tests `#[test]`) est à valider avec le compilateur `catala`.
-- La fiche ne dit pas explicitement si une constante doit être nommée d'une façon particulière ; `date_minimale_d_application` est mon choix.
-- Le texte du deuxième alinéa de l'article R. 221-79 n'est pas fourni : la règle de destination reprend uniquement ce que la fiche décrit (compte désigné, sinon compte d'attente, sinon indéterminée).
+champ d'application TestClôturePourMéconnaissanceLivretJeune:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; méconnaissance établie,
+  # autre compte désigné.
+  définition clos_compte_désigné.date_d_application égal à |2005-08-25|
+  définition clos_compte_désigné.appréciation_méconnaissance_des_conditions_d_ouverture égal à MéconnaissanceÉtablie
+  définition clos_compte_désigné.un_autre_compte_a_été_désigné_par_le_titulaire égal à Présent contenu vrai
+  assertion clos_compte_désigné.issue_de_la_clôture = LivretClos
+  assertion clos_compte_désigné.destination_des_sommes = CompteDésignéParLeTitulaire
+
+  # Cas d'essai synthétique : méconnaissance établie, aucun compte désigné.
+  définition clos_compte_d_attente.date_d_application égal à |2005-08-25|
+  définition clos_compte_d_attente.appréciation_méconnaissance_des_conditions_d_ouverture égal à MéconnaissanceÉtablie
+  définition clos_compte_d_attente.un_autre_compte_a_été_désigné_par_le_titulaire égal à Présent contenu faux
+  assertion clos_compte_d_attente.issue_de_la_clôture = LivretClos
+  assertion clos_compte_d_attente.destination_des_sommes = CompteDAttente
+
+  # Cas d'essai synthétique : méconnaissance établie, désignation inconnue.
+  définition clos_désignation_inconnue.date_d_application égal à |2005-08-25|
+  définition clos_désignation_inconnue.appréciation_méconnaissance_des_conditions_d_ouverture égal à MéconnaissanceÉtablie
+  définition clos_désignation_inconnue.un_autre_compte_a_été_désigné_par_le_titulaire égal à Absent
+  assertion clos_désignation_inconnue.issue_de_la_clôture = LivretClos
+  assertion clos_désignation_inconnue.destination_des_sommes = DestinationIndéterminée
+
+  # Cas d'essai synthétique : aucune méconnaissance, compte désigné ; livret maintenu.
+  définition maintenu.date_d_application égal à |2005-08-25|
+  définition maintenu.appréciation_méconnaissance_des_conditions_d_ouverture égal à AucuneMéconnaissance
+  définition maintenu.un_autre_compte_a_été_désigné_par_le_titulaire égal à Présent contenu vrai
+  assertion maintenu.issue_de_la_clôture = LivretMaintenu
+  assertion maintenu.destination_des_sommes = AucuneClôture
+
+  # Cas d'essai synthétique : méconnaissance à qualifier, compte désigné.
+  définition à_qualifier.date_d_application égal à |2005-08-25|
+  définition à_qualifier.appréciation_méconnaissance_des_conditions_d_ouverture égal à MéconnaissanceÀQualifier
+  définition à_qualifier.un_autre_compte_a_été_désigné_par_le_titulaire égal à Présent contenu vrai
+  assertion à_qualifier.issue_de_la_clôture = ClôtureÀQualifier
+  assertion à_qualifier.destination_des_sommes = DestinationÀQualifier
+```

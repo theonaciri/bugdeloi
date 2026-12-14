@@ -4,6 +4,8 @@ Les versements sont limités à 92 000 euros par plan.
 
 Interface `PlafondVersementsPlanÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit les versements déjà effectués sur le plan, le versement envisagé et le traitement d'un versement qui dépasse le solde disponible, que le texte ne fixe pas (candidat AMBIGUITE de la fiche : refus total ou admission à concurrence du solde). La sortie donne le plafond de 92 000 euros, le solde disponible, la part admise et la part refusée du versement envisagé, et l'état du versement ; un montant négatif donne `MontantsInvalides` sans calcul.
+
 ```catala
 déclaration énumération PlafondVersementsPlanÉpargnePopulaireTraitementDuDépassement:
   -- RefusTotal
@@ -27,57 +29,219 @@ déclaration champ d'application PlafondVersementsPlanÉpargnePopulaire:
   résultat montant_admis contenu argent
   résultat montant_refusé contenu argent
   résultat état_du_versement contenu PlafondVersementsPlanÉpargnePopulaireÉtat
-```
+  interne montants_invalides contenu booléen
 
-```catala
 champ d'application PlafondVersementsPlanÉpargnePopulaire:
-  # LEGIARTI000006683405, début de validité de la version.
+  # LEGIARTI000006683405, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # LEGIARTI000006683405 : Article R221-68, plafond de 92 000 euros par plan
-  définition plafond_des_versements égal à 92000 €
+  # Article R221-68 : « Les versements sont limités à 92 000 euros par plan. »
+  définition plafond_des_versements égal à 92 000 €
 
-  # Source : zéro euro = aucun montant ; plafond de 92 000 euros (article R221-68)
-  définition solde_disponible égal à
-    si versements_déjà_effectués < 0 € ou versement_envisagé < 0 € alors 0 €
-    sinon si plafond_des_versements - versements_déjà_effectués > 0 € alors plafond_des_versements - versements_déjà_effectués
-    # Source : zéro euro = aucun montant disponible
-    sinon 0 €
+  # Article R221-68 (fiche) : versements positifs ou nuls ; un montant sous 0 € est une entrée invalide.
+  définition montants_invalides égal à
+    versements_déjà_effectués < 0 € ou versement_envisagé < 0 €
 
-  # Source : zéro euro = aucun montant ; plafond de 92 000 euros (article R221-68)
-  définition état_du_versement égal à
-    si versements_déjà_effectués < 0 € ou versement_envisagé < 0 € alors MontantsInvalides
-    sinon si versement_envisagé = 0 € alors AucunVersementEnvisagé
-    # Source : zéro euro = aucun montant disponible
-    sinon si solde_disponible = 0 € alors PlafondAtteint
-    sinon si versement_envisagé <= solde_disponible alors VersementAdmisEnTotalité
-    sinon si traitement_du_dépassement = RefusTotal alors VersementRefuséEnTotalité
-    sinon VersementPartiellementAdmis
+  # Article R221-68 : solde disponible, plafond diminué des versements déjà effectués, jamais sous 0 €.
+  définition solde_disponible sous condition non montants_invalides
+  conséquence égal à Argent.positif de (plafond_des_versements - versements_déjà_effectués)
+  # Article R221-68 (fiche) : aucun calcul sur une entrée invalide, solde de 0 €.
+  définition solde_disponible sous condition montants_invalides
+  conséquence égal à 0 €
 
-  # Source : zéro euro = aucun montant ; plafond de 92 000 euros (article R221-68)
-  définition montant_admis égal à
-    si état_du_versement = MontantsInvalides ou état_du_versement = AucunVersementEnvisagé
-       ou état_du_versement = PlafondAtteint ou état_du_versement = VersementRefuséEnTotalité alors 0 €
-    sinon si état_du_versement = VersementAdmisEnTotalité alors versement_envisagé
-    sinon solde_disponible
+  # Article R221-68 (fiche) : entrée invalide, rien n'est admis ni refusé (0 €).
+  définition état_du_versement sous condition montants_invalides
+  conséquence égal à MontantsInvalides
+  définition montant_admis sous condition montants_invalides
+  # Article R221-68 (fiche) : entrée invalide, 0 € admis.
+  conséquence égal à 0 €
+  définition montant_refusé sous condition montants_invalides
+  # Article R221-68 (fiche) : entrée invalide, 0 € refusé.
+  conséquence égal à 0 €
 
-  # Source : zéro euro = aucun montant ; plafond de 92 000 euros (article R221-68)
-  définition montant_refusé égal à
-    si état_du_versement = MontantsInvalides ou état_du_versement = AucunVersementEnvisagé then 0 €
-    sinon si état_du_versement = PlafondAtteint ou état_du_versement = VersementRefuséEnTotalité alors versement_envisagé
-    # Source : zéro euro = aucun montant refusé
-    sinon si état_du_versement = VersementAdmisEnTotalité alors 0 €
-    sinon versement_envisagé - solde_disponible
+  # Article R221-68 (fiche) : aucun versement envisagé (0 €).
+  définition état_du_versement sous condition
+    non montants_invalides et versement_envisagé = 0 €
+  conséquence égal à AucunVersementEnvisagé
+  # Article R221-68 (fiche) : aucun versement envisagé, 0 € admis et 0 € refusé.
+  définition montant_admis sous condition
+    non montants_invalides et versement_envisagé = 0 €
+  conséquence égal à 0 €
+  définition montant_refusé sous condition
+    # Article R221-68 (fiche) : aucun versement envisagé (0 €), 0 € refusé.
+    non montants_invalides et versement_envisagé = 0 €
+  conséquence égal à 0 €
+
+  # Article R221-68 : plafond atteint (solde de 0 €), le versement envisagé est refusé en entier ; les
+  # deux lectures du dépassement coïncident.
+  définition état_du_versement sous condition
+    non montants_invalides et versement_envisagé > 0 € et solde_disponible = 0 €
+  conséquence égal à PlafondAtteint
+  # Article R221-68 : plafond atteint, 0 € admis.
+  définition montant_admis sous condition
+    non montants_invalides et versement_envisagé > 0 € et solde_disponible = 0 €
+  conséquence égal à 0 €
+  # Article R221-68 : plafond atteint (solde de 0 €), tout est refusé.
+  définition montant_refusé sous condition
+    non montants_invalides et versement_envisagé > 0 € et solde_disponible = 0 €
+  conséquence égal à versement_envisagé
+
+  # Article R221-68 : versement qui tient dans le solde (au-dessus de 0 €), admis en totalité.
+  définition état_du_versement sous condition
+    non montants_invalides et versement_envisagé > 0 € et solde_disponible > 0 €
+    et versement_envisagé <= solde_disponible
+  conséquence égal à VersementAdmisEnTotalité
+  # Article R221-68 : versement admis en totalité (solde au-dessus de 0 €).
+  définition montant_admis sous condition
+    non montants_invalides et versement_envisagé > 0 € et solde_disponible > 0 €
+    et versement_envisagé <= solde_disponible
+  conséquence égal à versement_envisagé
+  # Article R221-68 : versement admis en totalité, 0 € refusé.
+  définition montant_refusé sous condition
+    non montants_invalides et versement_envisagé > 0 € et solde_disponible > 0 €
+    et versement_envisagé <= solde_disponible
+  # Article R221-68 : 0 € refusé.
+  conséquence égal à 0 €
+
+  # Article R221-68, candidat AMBIGUITE de la fiche : versement qui dépasse un solde non nul (au-dessus
+  # de 0 €) ; l'entrée traitement_du_dépassement porte la lecture.
+  définition état_du_versement sous condition
+    non montants_invalides et solde_disponible > 0 € et versement_envisagé > solde_disponible
+  conséquence égal à
+    selon traitement_du_dépassement sous forme
+    -- RefusTotal : VersementRefuséEnTotalité
+    -- AdmissionÀConcurrenceDuSolde : VersementPartiellementAdmis
+  # Article R221-68, candidat AMBIGUITE : 0 € admis en refus total, le solde sinon.
+  définition montant_admis sous condition
+    non montants_invalides et solde_disponible > 0 € et versement_envisagé > solde_disponible
+  conséquence égal à
+    selon traitement_du_dépassement sous forme
+    # Article R221-68, lecture refus total : 0 € admis.
+    -- RefusTotal : 0 €
+    -- AdmissionÀConcurrenceDuSolde : solde_disponible
+  # Article R221-68, candidat AMBIGUITE : part refusée (solde au-dessus de 0 €).
+  définition montant_refusé sous condition
+    non montants_invalides et solde_disponible > 0 € et versement_envisagé > solde_disponible
+  conséquence égal à
+    selon traitement_du_dépassement sous forme
+    -- RefusTotal : versement_envisagé
+    -- AdmissionÀConcurrenceDuSolde : versement_envisagé - solde_disponible
 ```
 
 ```catala
 #[test]
-champ d'application TestAdmissionPartielle:
-  définition PlafondVersementsPlanÉpargnePopulaire.date_d_application égal à |2006-01-01|
-  définition PlafondVersementsPlanÉpargnePopulaire.versements_déjà_effectués égal à 90000 €
-  définition PlafondVersementsPlanÉpargnePopulaire.versement_envisagé égal à 5000 €
-  définition PlafondVersementsPlanÉpargnePopulaire.traitement_du_dépassement égal à AdmissionÀConcurrenceDuSolde
-  assertion PlafondVersementsPlanÉpargnePopulaire.état_du_versement = VersementPartiellementAdmis
-  assertion PlafondVersementsPlanÉpargnePopulaire.montant_admis = 2000 €
-  assertion PlafondVersementsPlanÉpargnePopulaire.montant_refusé = 3000 €
+déclaration champ d'application TestPlafondVersementsPlanÉpargnePopulaire:
+  admis_en_totalité champ d'application PlafondVersementsPlanÉpargnePopulaire
+  égal_au_solde champ d'application PlafondVersementsPlanÉpargnePopulaire
+  dépassement_refus_total champ d'application PlafondVersementsPlanÉpargnePopulaire
+  dépassement_admission_partielle champ d'application PlafondVersementsPlanÉpargnePopulaire
+  dépassement_d_un_centime champ d'application PlafondVersementsPlanÉpargnePopulaire
+  plafond_atteint champ d'application PlafondVersementsPlanÉpargnePopulaire
+  plafond_dépassé champ d'application PlafondVersementsPlanÉpargnePopulaire
+  aucun_versement champ d'application PlafondVersementsPlanÉpargnePopulaire
+  versement_négatif champ d'application PlafondVersementsPlanÉpargnePopulaire
+  versements_antérieurs_négatifs champ d'application PlafondVersementsPlanÉpargnePopulaire
+
+champ d'application TestPlafondVersementsPlanÉpargnePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 92 000 − 50 000 =
+  # 42 000 € de solde, 10 000 € admis.
+  définition admis_en_totalité.date_d_application égal à |2005-08-25|
+  définition admis_en_totalité.versements_déjà_effectués égal à 50 000 €
+  définition admis_en_totalité.versement_envisagé égal à 10 000 €
+  définition admis_en_totalité.traitement_du_dépassement égal à RefusTotal
+  assertion admis_en_totalité.plafond_des_versements = 92 000 €
+  assertion admis_en_totalité.solde_disponible = 42 000 €
+  assertion admis_en_totalité.montant_admis = 10 000 €
+  assertion admis_en_totalité.montant_refusé = 0 €
+  assertion admis_en_totalité.état_du_versement = VersementAdmisEnTotalité
+
+  # Cas d'essai synthétique : 90 000 € versés, 2 000 € envisagés, égal au solde : admis en totalité.
+  définition égal_au_solde.date_d_application égal à |2005-08-25|
+  définition égal_au_solde.versements_déjà_effectués égal à 90 000 €
+  définition égal_au_solde.versement_envisagé égal à 2 000 €
+  définition égal_au_solde.traitement_du_dépassement égal à RefusTotal
+  assertion égal_au_solde.solde_disponible = 2 000 €
+  assertion égal_au_solde.montant_admis = 2 000 €
+  assertion égal_au_solde.montant_refusé = 0 €
+  assertion égal_au_solde.état_du_versement = VersementAdmisEnTotalité
+
+  # Cas d'essai synthétique tiré de la fiche : 90 000 € versés, 5 000 € envisagés, lecture refus total :
+  # 0 € admis, 5 000 € refusés.
+  définition dépassement_refus_total.date_d_application égal à |2005-08-25|
+  définition dépassement_refus_total.versements_déjà_effectués égal à 90 000 €
+  définition dépassement_refus_total.versement_envisagé égal à 5 000 €
+  définition dépassement_refus_total.traitement_du_dépassement égal à RefusTotal
+  assertion dépassement_refus_total.solde_disponible = 2 000 €
+  assertion dépassement_refus_total.montant_admis = 0 €
+  assertion dépassement_refus_total.montant_refusé = 5 000 €
+  assertion dépassement_refus_total.état_du_versement = VersementRefuséEnTotalité
+
+  # Même cas, lecture admission à concurrence du solde : 2 000 € admis, 3 000 € refusés.
+  définition dépassement_admission_partielle.date_d_application égal à |2005-08-25|
+  définition dépassement_admission_partielle.versements_déjà_effectués égal à 90 000 €
+  définition dépassement_admission_partielle.versement_envisagé égal à 5 000 €
+  définition dépassement_admission_partielle.traitement_du_dépassement égal à AdmissionÀConcurrenceDuSolde
+  assertion dépassement_admission_partielle.solde_disponible = 2 000 €
+  assertion dépassement_admission_partielle.montant_admis = 2 000 €
+  assertion dépassement_admission_partielle.montant_refusé = 3 000 €
+  assertion dépassement_admission_partielle.état_du_versement = VersementPartiellementAdmis
+
+  # Cas d'essai synthétique : 2 000,01 € envisagés pour un solde de 2 000 €, admission partielle :
+  # 2 000 € admis, 0,01 € refusé.
+  définition dépassement_d_un_centime.date_d_application égal à |2005-08-25|
+  définition dépassement_d_un_centime.versements_déjà_effectués égal à 90 000 €
+  définition dépassement_d_un_centime.versement_envisagé égal à 2 000,01 €
+  définition dépassement_d_un_centime.traitement_du_dépassement égal à AdmissionÀConcurrenceDuSolde
+  assertion dépassement_d_un_centime.montant_admis = 2 000 €
+  assertion dépassement_d_un_centime.montant_refusé = 0,01 €
+  assertion dépassement_d_un_centime.état_du_versement = VersementPartiellementAdmis
+
+  # Cas d'essai synthétique : 92 000 € déjà versés, solde nul ; 1 000 € envisagés, tout est refusé
+  # même en lecture d'admission partielle.
+  définition plafond_atteint.date_d_application égal à |2005-08-25|
+  définition plafond_atteint.versements_déjà_effectués égal à 92 000 €
+  définition plafond_atteint.versement_envisagé égal à 1 000 €
+  définition plafond_atteint.traitement_du_dépassement égal à AdmissionÀConcurrenceDuSolde
+  assertion plafond_atteint.solde_disponible = 0 €
+  assertion plafond_atteint.montant_admis = 0 €
+  assertion plafond_atteint.montant_refusé = 1 000 €
+  assertion plafond_atteint.état_du_versement = PlafondAtteint
+
+  # Cas d'essai synthétique : 92 000,01 € déjà versés, solde ramené à 0 € ; 1 000 € refusés.
+  définition plafond_dépassé.date_d_application égal à |2005-08-25|
+  définition plafond_dépassé.versements_déjà_effectués égal à 92 000,01 €
+  définition plafond_dépassé.versement_envisagé égal à 1 000 €
+  définition plafond_dépassé.traitement_du_dépassement égal à RefusTotal
+  assertion plafond_dépassé.solde_disponible = 0 €
+  assertion plafond_dépassé.montant_admis = 0 €
+  assertion plafond_dépassé.montant_refusé = 1 000 €
+  assertion plafond_dépassé.état_du_versement = PlafondAtteint
+
+  # Cas d'essai synthétique : aucun versement envisagé.
+  définition aucun_versement.date_d_application égal à |2005-08-25|
+  définition aucun_versement.versements_déjà_effectués égal à 50 000 €
+  définition aucun_versement.versement_envisagé égal à 0 €
+  définition aucun_versement.traitement_du_dépassement égal à RefusTotal
+  assertion aucun_versement.solde_disponible = 42 000 €
+  assertion aucun_versement.montant_admis = 0 €
+  assertion aucun_versement.montant_refusé = 0 €
+  assertion aucun_versement.état_du_versement = AucunVersementEnvisagé
+
+  # Cas d'essai synthétique : versement envisagé de −10 € : entrée invalide.
+  définition versement_négatif.date_d_application égal à |2005-08-25|
+  définition versement_négatif.versements_déjà_effectués égal à 50 000 €
+  définition versement_négatif.versement_envisagé égal à -10 €
+  définition versement_négatif.traitement_du_dépassement égal à RefusTotal
+  assertion versement_négatif.solde_disponible = 0 €
+  assertion versement_négatif.montant_admis = 0 €
+  assertion versement_négatif.montant_refusé = 0 €
+  assertion versement_négatif.état_du_versement = MontantsInvalides
+
+  # Cas d'essai synthétique : versements antérieurs de −1 € : entrée invalide.
+  définition versements_antérieurs_négatifs.date_d_application égal à |2005-08-25|
+  définition versements_antérieurs_négatifs.versements_déjà_effectués égal à -1 €
+  définition versements_antérieurs_négatifs.versement_envisagé égal à 100 €
+  définition versements_antérieurs_négatifs.traitement_du_dépassement égal à AdmissionÀConcurrenceDuSolde
+  assertion versements_antérieurs_négatifs.solde_disponible = 0 €
+  assertion versements_antérieurs_négatifs.état_du_versement = MontantsInvalides
 ```

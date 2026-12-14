@@ -4,6 +4,8 @@ La date d'ouverture du plan d'épargne populaire est celle du premier versement 
 
 Interface `DateOuverturePlanEpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la liste exhaustive des versements effectués sur le compte ou au titre du contrat d'assurance, chacun avec sa date si elle est connue. La sortie donne la date d'ouverture, celle du premier versement, avec l'état `Ouvert` ; une date de versement inconnue empêche de la fixer (`DateDeVersementInconnue`), et une liste vide, que l'article ne règle pas, laisse l'ouverture à qualifier (`ÀQualifier`), sans constater que le plan n'est pas ouvert.
+
 ```catala
 déclaration énumération DateOuverturePlanEpargnePopulaireÉtat:
   -- Ouvert
@@ -18,48 +20,99 @@ déclaration champ d'application DateOuverturePlanEpargnePopulaire:
   entrée versements contenu liste de DateOuverturePlanEpargnePopulaireVersement
   résultat date_d_ouverture contenu optionnel de date
   résultat état_d_ouverture contenu DateOuverturePlanEpargnePopulaireÉtat
-```
-
-```catala
-# LEGIARTI000006683415
-déclaration constante DateOuverturePlanEpargnePopulaireDébutVersion contenu date égal à |2005-08-25|
+  interne liste_vide contenu booléen
+  interne date_manquante contenu booléen
+  interne premier_versement contenu optionnel de date
 
 champ d'application DateOuverturePlanEpargnePopulaire:
-  # LEGIARTI000006683415, début de validité de la version.
+  # LEGIARTI000006683415, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  définition état_d_ouverture égal à
-    si versements est vide alors ÀQualifier
-    sinon si il existe v dans versements tel que date_du_versement de v est Absent
-      alors DateDeVersementInconnue
-    sinon Ouvert
+  # Article R221-69 (fiche) : aucun versement reçu.
+  définition liste_vide égal à nombre de versements = 0
+  # Article R221-69 (fiche) : au moins une date de versement inconnue.
+  définition date_manquante égal à
+    existe versement parmi versements tel que versement.date_du_versement = Absent
+  # Article R221-69 : « celle du premier versement », la plus ancienne des dates connues.
+  définition premier_versement égal à
+    combine tout versement parmi versements
+    dans plus_ancienne initialement Absent
+    avec (selon versement.date_du_versement sous forme
+      -- Absent : plus_ancienne
+      -- Présent contenu versé_le :
+        (selon plus_ancienne sous forme
+         -- Absent : Présent contenu versé_le
+         -- Présent contenu retenue :
+           si versé_le < retenue alors Présent contenu versé_le sinon Présent contenu retenue))
 
-  définition date_d_ouverture égal à
-    si état_d_ouverture est Ouvert
-      alors Présent (minimum de (date_du_versement de v pour v dans versements))
-    sinon Absent
+  # Article R221-69 : « La date d'ouverture du plan d'épargne populaire est celle du premier versement
+  # effectué sur le compte ou au titre du contrat d'assurance. »
+  définition date_d_ouverture sous condition non liste_vide et non date_manquante
+  conséquence égal à premier_versement
+  définition état_d_ouverture sous condition non liste_vide et non date_manquante
+  conséquence égal à Ouvert
+
+  # Article R221-69 (fiche) : une date inconnue peut précéder les dates connues ; la date d'ouverture
+  # n'est pas fixée.
+  définition date_d_ouverture sous condition non liste_vide et date_manquante
+  conséquence égal à Absent
+  définition état_d_ouverture sous condition non liste_vide et date_manquante
+  conséquence égal à DateDeVersementInconnue
+
+  # TODO juridique : candidat VIDE ; l'article ne dit rien d'un plan sans versement (fiche). La
+  # date n'est pas fixée et l'ouverture reste à qualifier.
+  définition date_d_ouverture sous condition liste_vide
+  conséquence égal à Absent
+  définition état_d_ouverture sous condition liste_vide
+  conséquence égal à ÀQualifier
 ```
 
 ```catala
-# LEGIARTI000006683415
 #[test]
-champ d'application TestDateOuverturePlanEpargnePopulaireDateConnue:
-  définition DateOuverturePlanEpargnePopulaire.date_d_application égal à |2012-01-01|
-  définition DateOuverturePlanEpargnePopulaire.versements égal à
-    [ DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Présent (|2010-05-10|) }
-    ; DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Présent (|2008-03-01|) } ]
-  assertion DateOuverturePlanEpargnePopulaire.date_d_ouverture = Présent (|2008-03-01|)
-  assertion DateOuverturePlanEpargnePopulaire.état_d_ouverture = Ouvert
+déclaration champ d'application TestDateOuverturePlanEpargnePopulaire:
+  plusieurs_versements champ d'application DateOuverturePlanEpargnePopulaire
+  versement_unique champ d'application DateOuverturePlanEpargnePopulaire
+  dates_égales champ d'application DateOuverturePlanEpargnePopulaire
+  date_inconnue champ d'application DateOuverturePlanEpargnePopulaire
+  aucun_versement champ d'application DateOuverturePlanEpargnePopulaire
 
-# LEGIARTI000006683415
-#[test]
-champ d'application TestDateOuverturePlanEpargnePopulaireDateInconnue:
-  définition DateOuverturePlanEpargnePopulaire.date_d_application égal à |2012-01-01|
-  définition DateOuverturePlanEpargnePopulaire.versements égal à
-    [ DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Présent (|2010-05-10|) }
-    ; DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Absent } ]
-  assertion DateOuverturePlanEpargnePopulaire.date_d_ouverture = Absent
-  assertion DateOuverturePlanEpargnePopulaire.état_d_ouverture = DateDeVersementInconnue
+champ d'application TestDateOuverturePlanEpargnePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versements du
+  # 2020-05-10, du 2019-03-01 et du 2021-01-15 ; le premier est le 2019-03-01.
+  définition plusieurs_versements.date_d_application égal à |2005-08-25|
+  définition plusieurs_versements.versements égal à [
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2020-05-10| };
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2019-03-01| };
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2021-01-15| }]
+  assertion plusieurs_versements.date_d_ouverture = Présent contenu |2019-03-01|
+  assertion plusieurs_versements.état_d_ouverture = Ouvert
+
+  # Cas d'essai synthétique : un seul versement, le 2010-06-30.
+  définition versement_unique.date_d_application égal à |2005-08-25|
+  définition versement_unique.versements égal à [
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2010-06-30| }]
+  assertion versement_unique.date_d_ouverture = Présent contenu |2010-06-30|
+  assertion versement_unique.état_d_ouverture = Ouvert
+
+  # Cas d'essai synthétique : deux versements le même jour, 2012-02-01.
+  définition dates_égales.date_d_application égal à |2005-08-25|
+  définition dates_égales.versements égal à [
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2012-02-01| };
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2012-02-01| }]
+  assertion dates_égales.date_d_ouverture = Présent contenu |2012-02-01|
+  assertion dates_égales.état_d_ouverture = Ouvert
+
+  # Cas d'essai synthétique tiré de la fiche : un versement du 10 mai et un sans date ; date non fixée.
+  définition date_inconnue.date_d_application égal à |2005-08-25|
+  définition date_inconnue.versements égal à [
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Présent contenu |2020-05-10| };
+    DateOuverturePlanEpargnePopulaireVersement { -- date_du_versement: Absent }]
+  assertion date_inconnue.date_d_ouverture = Absent
+  assertion date_inconnue.état_d_ouverture = DateDeVersementInconnue
+
+  # Cas d'essai synthétique : aucun versement ; ouverture à qualifier.
+  définition aucun_versement.date_d_application égal à |2005-08-25|
+  définition aucun_versement.versements égal à []
+  assertion aucun_versement.date_d_ouverture = Absent
+  assertion aucun_versement.état_d_ouverture = ÀQualifier
 ```
-
-Remarque : ce fragment n'a pas été compilé avec Catala 1.3.2 (aucun outil lancé). La syntaxe des listes, des constructeurs `Présent`/`Absent`, de `minimum de` et des compréhensions de liste est à vérifier au compilateur avant intégration au corpus.

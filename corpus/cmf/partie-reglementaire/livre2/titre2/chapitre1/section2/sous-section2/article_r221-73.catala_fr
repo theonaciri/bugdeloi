@@ -4,6 +4,8 @@ En cas de versement dépassant la somme prévue à l'article R. 221-68, la total
 
 Interface `MesureSurPlanÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date d'ouverture du plan, le plafond de l'article R. 221-68 (renvoi non traduit), le cumul déjà versé, le montant et la date du versement, l'existence d'un retrait antérieur et l'appréciation de la preuve du caractère involontaire. La sortie dit si le versement dépasse le plafond, si plus de dix ans séparent l'ouverture du versement (`Absent` le jour du dixième anniversaire, et pour une ouverture un 29 février les jours entre le 28 février et le 1er mars, candidat AMBIGUITE de la fiche), et si la totalité des sommes est réputée retirée. Le dépassement est mesuré sur le cumul plus le versement, lecture retenue par la fiche ; la lecture où le versement seul est comparé au plafond n'a pas d'entrée dans l'interface et est signalée en `TODO juridique`.
+
 ```catala
 déclaration énumération MesureSurPlanÉpargnePopulaireIssue:
   -- AucuneMesure
@@ -27,64 +29,297 @@ déclaration champ d'application MesureSurPlanÉpargnePopulaire:
   résultat dépassement_du_plafond contenu booléen
   résultat plus_de_dix_ans_à_la_date_du_versement contenu optionnel de booléen
   résultat mesure_appliquée contenu MesureSurPlanÉpargnePopulaireIssue
-```
+  interne second_déclencheur contenu optionnel de booléen
+  interne déclencheur contenu optionnel de booléen
 
-```catala
 champ d'application MesureSurPlanÉpargnePopulaire:
-  # LEGIARTI000006683449, début de validité de la version.
+  # LEGIARTI000006683449, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R221-73 (lecture cumulative : cumul déjà versé plus versement, strictement supérieur au plafond)
+  # Article R221-73, première phrase : « En cas de versement dépassant la somme prévue à l'article
+  # R. 221-68 » ; lecture cumulative retenue par la fiche, « dépassant » est strict.
+  # TODO juridique : candidat AMBIGUITE de la fiche ; la lecture où seul le versement est comparé au
+  # plafond n'a pas d'appréciation dans l'interface.
   définition dépassement_du_plafond égal à
     cumul_des_versements_avant_le_versement + montant_du_versement > plafond_de_versement_R221_68
 
-  # LEGIARTI000006683449 (dix ans après l'ouverture du plan, borne au dixième anniversaire : Absent)
-  définition plus_de_dix_ans_à_la_date_du_versement égal à
-    si date_du_versement > Date.ajout_arrondi_inférieur date_d_ouverture_du_plan 10 an alors
-      Présent de vrai
-    # LEGIARTI000006683449 : dix ans après l'ouverture du plan
-    sinon si date_du_versement = Date.ajout_arrondi_inférieur date_d_ouverture_du_plan 10 an alors
-      Absent
-    sinon
-      Présent de faux
+  # Article R221-73, deuxième phrase : « plus de dix ans après l'ouverture ». Après le dixième
+  # anniversaire (10 an) : vrai ; avant : faux.
+  définition plus_de_dix_ans_à_la_date_du_versement sous condition
+    date_du_versement > Date.ajout_arrondi_supérieur de date_d_ouverture_du_plan, 10 an
+  conséquence égal à Présent contenu vrai
+  # Article R221-73, deuxième phrase : versement avant le dixième anniversaire (10 an).
+  définition plus_de_dix_ans_à_la_date_du_versement sous condition
+    date_du_versement < Date.ajout_arrondi_inférieur de date_d_ouverture_du_plan, 10 an
+  conséquence égal à Présent contenu faux
+  # TODO juridique : candidat AMBIGUITE de la fiche (article R221-73, deuxième phrase) ; le jour du
+  # dixième anniversaire (10 an), et pour une ouverture un 29 février les jours entre le 28 février et
+  # le 1er mars, « plus de dix ans » n'est pas tranché.
+  définition plus_de_dix_ans_à_la_date_du_versement sous condition
+    # Article R221-73, deuxième phrase : entre les deux lectures du dixième anniversaire (10 an).
+    date_du_versement >= Date.ajout_arrondi_inférieur de date_d_ouverture_du_plan, 10 an
+    et date_du_versement <= Date.ajout_arrondi_supérieur de date_d_ouverture_du_plan, 10 an
+  conséquence égal à Absent
 
-  # LEGIARTI000006683449 (déclencheur de retrait : retrait antérieur et plus de dix ans)
-  définition déclencheur_retrait égal à
-    selon plus_de_dix_ans_à_la_date_du_versement dans
-    | Absent ->
-      si un_retrait_a_été_opéré_avant_le_versement alors Absent sinon Présent de faux
-    | Présent de p ->
-      Présent de (un_retrait_a_été_opéré_avant_le_versement et p)
+  # Article R221-73, deuxième phrase : « un versement est effectué après qu'un retrait a été opéré »,
+  # plus de dix ans après l'ouverture ; faux dès qu'une condition est fausse.
+  définition second_déclencheur égal à
+    si non un_retrait_a_été_opéré_avant_le_versement alors Présent contenu faux
+    sinon plus_de_dix_ans_à_la_date_du_versement
 
-  # LEGIARTI000006683449 (mesure non appliquée si preuve établie du caractère involontaire)
-  définition mesure_appliquée égal à
-    si dépassement_du_plafond alors
-      selon appréciation_caractère_involontaire_du_dépassement_ou_du_versement dans
-      | PreuveÉtablie -> AucuneMesure
-      | AucunePreuve -> SommesRéputéesRetirées
-      | PreuveÀQualifier -> ÀQualifier
-    sinon si déclencheur_retrait est Absent alors
-      ÀQualifier
-    sinon si déclencheur_retrait = Présent de vrai alors
-      selon appréciation_caractère_involontaire_du_dépassement_ou_du_versement dans
-      | PreuveÉtablie -> AucuneMesure
-      | AucunePreuve -> SommesRéputéesRetirées
-      | PreuveÀQualifier -> ÀQualifier
-    sinon
-      AucuneMesure
+  # Article R221-73, première et deuxième phrases : un des deux déclencheurs suffit.
+  définition déclencheur sous condition
+    dépassement_du_plafond ou second_déclencheur = Présent contenu vrai
+  conséquence égal à Présent contenu vrai
+  définition déclencheur sous condition
+    non dépassement_du_plafond et second_déclencheur = Présent contenu faux
+  conséquence égal à Présent contenu faux
+  définition déclencheur sous condition
+    non dépassement_du_plafond et second_déclencheur = Absent
+  conséquence égal à Absent
+
+  # Article R221-73, première et deuxième phrases : « la totalité des sommes figurant sur le plan
+  # d'épargne populaire est réputée retirée immédiatement ».
+  étiquette mesure
+  définition mesure_appliquée sous condition déclencheur = Présent contenu vrai
+  conséquence égal à SommesRéputéesRetirées
+  # Article R221-73 : aucun déclencheur, aucune mesure.
+  étiquette mesure
+  définition mesure_appliquée sous condition déclencheur = Présent contenu faux
+  conséquence égal à AucuneMesure
+  # Article R221-73, deuxième phrase : déclencheur à qualifier (jour du dixième anniversaire).
+  étiquette mesure
+  définition mesure_appliquée sous condition déclencheur = Absent
+  conséquence égal à MesureSurPlanÉpargnePopulaireIssue.ÀQualifier
+
+  # Article R221-73, troisième phrase : « Toutefois, cette mesure n'est pas appliquée si l'intéressé
+  # fait la preuve que le dépassement ou le versement a été involontaire. » La preuve établie écarte la
+  # mesure quelle que soit la lecture du déclencheur à qualifier.
+  exception mesure
+  définition mesure_appliquée sous condition
+    non (déclencheur = Présent contenu faux)
+    et appréciation_caractère_involontaire_du_dépassement_ou_du_versement = PreuveÉtablie
+  conséquence égal à AucuneMesure
+  # Article R221-73, troisième phrase : preuve à qualifier, la mesure n'est ni appliquée ni écartée.
+  exception mesure
+  définition mesure_appliquée sous condition
+    déclencheur = Présent contenu vrai
+    et appréciation_caractère_involontaire_du_dépassement_ou_du_versement = PreuveÀQualifier
+  conséquence égal à MesureSurPlanÉpargnePopulaireIssue.ÀQualifier
 ```
 
 ```catala
 #[test]
-champ d'application TestVersementAuDelàDuPlafondSansPreuve:
-  définition date_d_application égal à |2005-09-01|
-  définition date_d_ouverture_du_plan égal à |2005-09-01|
-  définition plafond_de_versement_R221_68 égal à 6000 €
-  définition cumul_des_versements_avant_le_versement égal à 5000 €
-  définition montant_du_versement égal à 1500 €
-  définition date_du_versement égal à |2006-01-15|
-  définition un_retrait_a_été_opéré_avant_le_versement égal à faux
-  définition appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
-  assertion dépassement_du_plafond
-  assertion mesure_appliquée = SommesRéputéesRetirées
+déclaration champ d'application TestMesureSurPlanÉpargnePopulaire:
+  dépassement_cumulatif champ d'application MesureSurPlanÉpargnePopulaire
+  cumul_égal_au_plafond champ d'application MesureSurPlanÉpargnePopulaire
+  cumul_un_centime_au_dessus champ d'application MesureSurPlanÉpargnePopulaire
+  dépassement_involontaire champ d'application MesureSurPlanÉpargnePopulaire
+  dépassement_preuve_à_qualifier champ d'application MesureSurPlanÉpargnePopulaire
+  retrait_puis_versement_après_dix_ans champ d'application MesureSurPlanÉpargnePopulaire
+  versement_après_dix_ans_sans_retrait champ d'application MesureSurPlanÉpargnePopulaire
+  retrait_puis_versement_avant_dix_ans champ d'application MesureSurPlanÉpargnePopulaire
+  versement_au_dixième_anniversaire champ d'application MesureSurPlanÉpargnePopulaire
+  dixième_anniversaire_preuve_établie champ d'application MesureSurPlanÉpargnePopulaire
+  dixième_anniversaire_et_dépassement champ d'application MesureSurPlanÉpargnePopulaire
+  ouverture_29_février_1er_mars champ d'application MesureSurPlanÉpargnePopulaire
+  ouverture_29_février_28_février champ d'application MesureSurPlanÉpargnePopulaire
+  ouverture_29_février_2_mars champ d'application MesureSurPlanÉpargnePopulaire
+  ouverture_29_février_27_février champ d'application MesureSurPlanÉpargnePopulaire
+
+champ d'application TestMesureSurPlanÉpargnePopulaire:
+  # Cas d'essai synthétique tiré de la fiche : plafond 1 000 €, cumul 800 €, versement 300 € ; 1 100 € > 1 000 €, dépassement, sommes réputées retirées.
+  définition dépassement_cumulatif.date_d_application égal à |2005-08-25|
+  définition dépassement_cumulatif.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition dépassement_cumulatif.plafond_de_versement_R221_68 égal à 1 000 €
+  définition dépassement_cumulatif.cumul_des_versements_avant_le_versement égal à 800 €
+  définition dépassement_cumulatif.montant_du_versement égal à 300 €
+  définition dépassement_cumulatif.date_du_versement égal à |2020-01-10|
+  définition dépassement_cumulatif.un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition dépassement_cumulatif.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion dépassement_cumulatif.dépassement_du_plafond = vrai
+  assertion dépassement_cumulatif.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion dépassement_cumulatif.mesure_appliquée = SommesRéputéesRetirées
+
+  # Cas d'essai synthétique : 700 € + 300 € = 1 000 €, égal au plafond, pas de dépassement.
+  définition cumul_égal_au_plafond.date_d_application égal à |2005-08-25|
+  définition cumul_égal_au_plafond.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition cumul_égal_au_plafond.plafond_de_versement_R221_68 égal à 1 000 €
+  définition cumul_égal_au_plafond.cumul_des_versements_avant_le_versement égal à 700 €
+  définition cumul_égal_au_plafond.montant_du_versement égal à 300 €
+  définition cumul_égal_au_plafond.date_du_versement égal à |2020-01-10|
+  définition cumul_égal_au_plafond.un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition cumul_égal_au_plafond.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion cumul_égal_au_plafond.dépassement_du_plafond = faux
+  assertion cumul_égal_au_plafond.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion cumul_égal_au_plafond.mesure_appliquée = AucuneMesure
+
+  # Cas d'essai synthétique : 700,01 € + 300 € = 1 000,01 €, juste au-dessus du plafond.
+  définition cumul_un_centime_au_dessus.date_d_application égal à |2005-08-25|
+  définition cumul_un_centime_au_dessus.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition cumul_un_centime_au_dessus.plafond_de_versement_R221_68 égal à 1 000 €
+  définition cumul_un_centime_au_dessus.cumul_des_versements_avant_le_versement égal à 700,01 €
+  définition cumul_un_centime_au_dessus.montant_du_versement égal à 300 €
+  définition cumul_un_centime_au_dessus.date_du_versement égal à |2020-01-10|
+  définition cumul_un_centime_au_dessus.un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition cumul_un_centime_au_dessus.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion cumul_un_centime_au_dessus.dépassement_du_plafond = vrai
+  assertion cumul_un_centime_au_dessus.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion cumul_un_centime_au_dessus.mesure_appliquée = SommesRéputéesRetirées
+
+  # Cas d'essai synthétique : dépassement, preuve du caractère involontaire établie ; aucune mesure.
+  définition dépassement_involontaire.date_d_application égal à |2005-08-25|
+  définition dépassement_involontaire.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition dépassement_involontaire.plafond_de_versement_R221_68 égal à 1 000 €
+  définition dépassement_involontaire.cumul_des_versements_avant_le_versement égal à 800 €
+  définition dépassement_involontaire.montant_du_versement égal à 300 €
+  définition dépassement_involontaire.date_du_versement égal à |2020-01-10|
+  définition dépassement_involontaire.un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition dépassement_involontaire.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à PreuveÉtablie
+  assertion dépassement_involontaire.dépassement_du_plafond = vrai
+  assertion dépassement_involontaire.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion dépassement_involontaire.mesure_appliquée = AucuneMesure
+
+  # Cas d'essai synthétique : dépassement, preuve à qualifier ; mesure à qualifier.
+  définition dépassement_preuve_à_qualifier.date_d_application égal à |2005-08-25|
+  définition dépassement_preuve_à_qualifier.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition dépassement_preuve_à_qualifier.plafond_de_versement_R221_68 égal à 1 000 €
+  définition dépassement_preuve_à_qualifier.cumul_des_versements_avant_le_versement égal à 800 €
+  définition dépassement_preuve_à_qualifier.montant_du_versement égal à 300 €
+  définition dépassement_preuve_à_qualifier.date_du_versement égal à |2020-01-10|
+  définition dépassement_preuve_à_qualifier.un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition dépassement_preuve_à_qualifier.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à PreuveÀQualifier
+  assertion dépassement_preuve_à_qualifier.dépassement_du_plafond = vrai
+  assertion dépassement_preuve_à_qualifier.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion dépassement_preuve_à_qualifier.mesure_appliquée = MesureSurPlanÉpargnePopulaireIssue.ÀQualifier
+
+  # Cas d'essai synthétique : ouverture le 2016-05-20, versement le 2026-05-21 après un retrait ; plus de dix ans, sommes réputées retirées.
+  définition retrait_puis_versement_après_dix_ans.date_d_application égal à |2005-08-25|
+  définition retrait_puis_versement_après_dix_ans.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition retrait_puis_versement_après_dix_ans.plafond_de_versement_R221_68 égal à 92 000 €
+  définition retrait_puis_versement_après_dix_ans.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition retrait_puis_versement_après_dix_ans.montant_du_versement égal à 100 €
+  définition retrait_puis_versement_après_dix_ans.date_du_versement égal à |2026-05-21|
+  définition retrait_puis_versement_après_dix_ans.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition retrait_puis_versement_après_dix_ans.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion retrait_puis_versement_après_dix_ans.dépassement_du_plafond = faux
+  assertion retrait_puis_versement_après_dix_ans.plus_de_dix_ans_à_la_date_du_versement = Présent contenu vrai
+  assertion retrait_puis_versement_après_dix_ans.mesure_appliquée = SommesRéputéesRetirées
+
+  # Cas d'essai synthétique : même versement sans retrait antérieur ; aucune mesure.
+  définition versement_après_dix_ans_sans_retrait.date_d_application égal à |2005-08-25|
+  définition versement_après_dix_ans_sans_retrait.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition versement_après_dix_ans_sans_retrait.plafond_de_versement_R221_68 égal à 92 000 €
+  définition versement_après_dix_ans_sans_retrait.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition versement_après_dix_ans_sans_retrait.montant_du_versement égal à 100 €
+  définition versement_après_dix_ans_sans_retrait.date_du_versement égal à |2026-05-21|
+  définition versement_après_dix_ans_sans_retrait.un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition versement_après_dix_ans_sans_retrait.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion versement_après_dix_ans_sans_retrait.dépassement_du_plafond = faux
+  assertion versement_après_dix_ans_sans_retrait.plus_de_dix_ans_à_la_date_du_versement = Présent contenu vrai
+  assertion versement_après_dix_ans_sans_retrait.mesure_appliquée = AucuneMesure
+
+  # Cas d'essai synthétique : versement le 2026-05-19, veille du dixième anniversaire, après un retrait ; aucune mesure.
+  définition retrait_puis_versement_avant_dix_ans.date_d_application égal à |2005-08-25|
+  définition retrait_puis_versement_avant_dix_ans.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition retrait_puis_versement_avant_dix_ans.plafond_de_versement_R221_68 égal à 92 000 €
+  définition retrait_puis_versement_avant_dix_ans.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition retrait_puis_versement_avant_dix_ans.montant_du_versement égal à 100 €
+  définition retrait_puis_versement_avant_dix_ans.date_du_versement égal à |2026-05-19|
+  définition retrait_puis_versement_avant_dix_ans.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition retrait_puis_versement_avant_dix_ans.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion retrait_puis_versement_avant_dix_ans.dépassement_du_plafond = faux
+  assertion retrait_puis_versement_avant_dix_ans.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion retrait_puis_versement_avant_dix_ans.mesure_appliquée = AucuneMesure
+
+  # Cas d'essai synthétique tiré du candidat AMBIGUITE : ouverture le 2016-05-20, versement le 2026-05-20 après un retrait ; à qualifier.
+  définition versement_au_dixième_anniversaire.date_d_application égal à |2005-08-25|
+  définition versement_au_dixième_anniversaire.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition versement_au_dixième_anniversaire.plafond_de_versement_R221_68 égal à 92 000 €
+  définition versement_au_dixième_anniversaire.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition versement_au_dixième_anniversaire.montant_du_versement égal à 100 €
+  définition versement_au_dixième_anniversaire.date_du_versement égal à |2026-05-20|
+  définition versement_au_dixième_anniversaire.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition versement_au_dixième_anniversaire.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion versement_au_dixième_anniversaire.dépassement_du_plafond = faux
+  assertion versement_au_dixième_anniversaire.plus_de_dix_ans_à_la_date_du_versement = Absent
+  assertion versement_au_dixième_anniversaire.mesure_appliquée = MesureSurPlanÉpargnePopulaireIssue.ÀQualifier
+
+  # Cas d'essai synthétique : même cas, preuve du caractère involontaire établie ; aucune mesure sous les deux lectures.
+  définition dixième_anniversaire_preuve_établie.date_d_application égal à |2005-08-25|
+  définition dixième_anniversaire_preuve_établie.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition dixième_anniversaire_preuve_établie.plafond_de_versement_R221_68 égal à 92 000 €
+  définition dixième_anniversaire_preuve_établie.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition dixième_anniversaire_preuve_établie.montant_du_versement égal à 100 €
+  définition dixième_anniversaire_preuve_établie.date_du_versement égal à |2026-05-20|
+  définition dixième_anniversaire_preuve_établie.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition dixième_anniversaire_preuve_établie.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à PreuveÉtablie
+  assertion dixième_anniversaire_preuve_établie.dépassement_du_plafond = faux
+  assertion dixième_anniversaire_preuve_établie.plus_de_dix_ans_à_la_date_du_versement = Absent
+  assertion dixième_anniversaire_preuve_établie.mesure_appliquée = AucuneMesure
+
+  # Cas d'essai synthétique : jour du dixième anniversaire, mais dépassement du plafond ; sommes réputées retirées.
+  définition dixième_anniversaire_et_dépassement.date_d_application égal à |2005-08-25|
+  définition dixième_anniversaire_et_dépassement.date_d_ouverture_du_plan égal à |2016-05-20|
+  définition dixième_anniversaire_et_dépassement.plafond_de_versement_R221_68 égal à 1 000 €
+  définition dixième_anniversaire_et_dépassement.cumul_des_versements_avant_le_versement égal à 800 €
+  définition dixième_anniversaire_et_dépassement.montant_du_versement égal à 300 €
+  définition dixième_anniversaire_et_dépassement.date_du_versement égal à |2026-05-20|
+  définition dixième_anniversaire_et_dépassement.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition dixième_anniversaire_et_dépassement.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion dixième_anniversaire_et_dépassement.dépassement_du_plafond = vrai
+  assertion dixième_anniversaire_et_dépassement.plus_de_dix_ans_à_la_date_du_versement = Absent
+  assertion dixième_anniversaire_et_dépassement.mesure_appliquée = SommesRéputéesRetirées
+
+  # Cas d'essai synthétique : ouverture le 2016-02-29, versement le 2026-03-01 après un retrait ; jour de compensation, à qualifier.
+  définition ouverture_29_février_1er_mars.date_d_application égal à |2005-08-25|
+  définition ouverture_29_février_1er_mars.date_d_ouverture_du_plan égal à |2016-02-29|
+  définition ouverture_29_février_1er_mars.plafond_de_versement_R221_68 égal à 92 000 €
+  définition ouverture_29_février_1er_mars.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition ouverture_29_février_1er_mars.montant_du_versement égal à 100 €
+  définition ouverture_29_février_1er_mars.date_du_versement égal à |2026-03-01|
+  définition ouverture_29_février_1er_mars.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition ouverture_29_février_1er_mars.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion ouverture_29_février_1er_mars.dépassement_du_plafond = faux
+  assertion ouverture_29_février_1er_mars.plus_de_dix_ans_à_la_date_du_versement = Absent
+  assertion ouverture_29_février_1er_mars.mesure_appliquée = MesureSurPlanÉpargnePopulaireIssue.ÀQualifier
+
+  # Cas d'essai synthétique : même ouverture, versement le 2026-02-28 ; à qualifier.
+  définition ouverture_29_février_28_février.date_d_application égal à |2005-08-25|
+  définition ouverture_29_février_28_février.date_d_ouverture_du_plan égal à |2016-02-29|
+  définition ouverture_29_février_28_février.plafond_de_versement_R221_68 égal à 92 000 €
+  définition ouverture_29_février_28_février.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition ouverture_29_février_28_février.montant_du_versement égal à 100 €
+  définition ouverture_29_février_28_février.date_du_versement égal à |2026-02-28|
+  définition ouverture_29_février_28_février.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition ouverture_29_février_28_février.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion ouverture_29_février_28_février.dépassement_du_plafond = faux
+  assertion ouverture_29_février_28_février.plus_de_dix_ans_à_la_date_du_versement = Absent
+  assertion ouverture_29_février_28_février.mesure_appliquée = MesureSurPlanÉpargnePopulaireIssue.ÀQualifier
+
+  # Cas d'essai synthétique : même ouverture, versement le 2026-03-02 ; plus de dix ans.
+  définition ouverture_29_février_2_mars.date_d_application égal à |2005-08-25|
+  définition ouverture_29_février_2_mars.date_d_ouverture_du_plan égal à |2016-02-29|
+  définition ouverture_29_février_2_mars.plafond_de_versement_R221_68 égal à 92 000 €
+  définition ouverture_29_février_2_mars.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition ouverture_29_février_2_mars.montant_du_versement égal à 100 €
+  définition ouverture_29_février_2_mars.date_du_versement égal à |2026-03-02|
+  définition ouverture_29_février_2_mars.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition ouverture_29_février_2_mars.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion ouverture_29_février_2_mars.dépassement_du_plafond = faux
+  assertion ouverture_29_février_2_mars.plus_de_dix_ans_à_la_date_du_versement = Présent contenu vrai
+  assertion ouverture_29_février_2_mars.mesure_appliquée = SommesRéputéesRetirées
+
+  # Cas d'essai synthétique : même ouverture, versement le 2026-02-27 ; moins de dix ans.
+  définition ouverture_29_février_27_février.date_d_application égal à |2005-08-25|
+  définition ouverture_29_février_27_février.date_d_ouverture_du_plan égal à |2016-02-29|
+  définition ouverture_29_février_27_février.plafond_de_versement_R221_68 égal à 92 000 €
+  définition ouverture_29_février_27_février.cumul_des_versements_avant_le_versement égal à 10 000 €
+  définition ouverture_29_février_27_février.montant_du_versement égal à 100 €
+  définition ouverture_29_février_27_février.date_du_versement égal à |2026-02-27|
+  définition ouverture_29_février_27_février.un_retrait_a_été_opéré_avant_le_versement égal à vrai
+  définition ouverture_29_février_27_février.appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion ouverture_29_février_27_février.dépassement_du_plafond = faux
+  assertion ouverture_29_février_27_février.plus_de_dix_ans_à_la_date_du_versement = Présent contenu faux
+  assertion ouverture_29_février_27_février.mesure_appliquée = AucuneMesure
 ```

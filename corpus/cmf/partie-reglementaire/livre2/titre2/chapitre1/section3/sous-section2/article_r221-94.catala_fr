@@ -4,6 +4,8 @@ Au 31 décembre de chaque année, l'intérêt acquis s'ajoute au capital et devi
 
 Interface `CapitalisationLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit l'année de capitalisation, le capital avant capitalisation et l'intérêt acquis, calculé selon les articles qui fixent le taux. La sortie donne la date de capitalisation, le 31 décembre de cette année, et le capital augmenté de l'intérêt acquis, qui devient la base productive de l'année suivante.
+
 ```catala
 déclaration champ d'application CapitalisationLivretJeune:
   entrée date_d_application contenu date
@@ -12,25 +14,48 @@ déclaration champ d'application CapitalisationLivretJeune:
   entrée intérêt_acquis contenu argent
   résultat date_de_capitalisation contenu date
   résultat capital_après_capitalisation contenu argent
-```
 
-```catala
 champ d'application CapitalisationLivretJeune:
-  # LEGIARTI000006683680, début de validité de la version.
+  # LEGIARTI000006683680, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R221-94
-  définition capital_après_capitalisation égal à
-    capital_avant_capitalisation +$ intérêt_acquis
+  # Article R221-94 : « Au 31 décembre de chaque année » (mois 12, jour 31).
+  définition date_de_capitalisation égal à
+    Date.depuis_année_mois_jour de année_de_capitalisation, 12, 31
+  # Article R221-94 : « l'intérêt acquis s'ajoute au capital et devient lui-même productif d'intérêts ».
+  définition capital_après_capitalisation égal à capital_avant_capitalisation + intérêt_acquis
 ```
 
 ```catala
 #[test]
-champ d'application TestCapitalisationLivretJeune:
-  assertion CapitalisationLivretJeune.capital_après_capitalisation =$ 115,50 €
-```
+déclaration champ d'application TestCapitalisationLivretJeune:
+  capitalisation_annuelle champ d'application CapitalisationLivretJeune
+  année_suivante champ d'application CapitalisationLivretJeune
+  intérêt_nul champ d'application CapitalisationLivretJeune
 
-Points à vérifier avant intégration :
-- Je n'ai pas pu compiler avec Catala 1.3.2 : la syntaxe du bloc de test et l'opérateur monétaire `+$` sont à confirmer.
-- `date_de_capitalisation` n'a pas de définition. Catala 1.3.2 ne sait pas, à ma connaissance, construire une date à partir de `année_de_capitalisation` ; sans cette définition, la compilation échouera. Il faut soit une règle explicite par année, soit une entrée supplémentaire.
-- Le texte ne fixe aucune constante : pas de bloc de constante, donc pas de commentaire de citation sur une constante.
+champ d'application TestCapitalisationLivretJeune:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année 2025, capital
+  # 1 000 €, intérêt 20 € ; 1 020 € au 2025-12-31.
+  définition capitalisation_annuelle.date_d_application égal à |2005-08-25|
+  définition capitalisation_annuelle.année_de_capitalisation égal à 2025
+  définition capitalisation_annuelle.capital_avant_capitalisation égal à 1 000 €
+  définition capitalisation_annuelle.intérêt_acquis égal à 20 €
+  assertion capitalisation_annuelle.date_de_capitalisation = |2025-12-31|
+  assertion capitalisation_annuelle.capital_après_capitalisation = 1 020 €
+
+  # Cas d'essai synthétique : l'année suivante part du capital capitalisé, 1 020 € + 20,40 € = 1 040,40 €.
+  définition année_suivante.date_d_application égal à |2005-08-25|
+  définition année_suivante.année_de_capitalisation égal à 2026
+  définition année_suivante.capital_avant_capitalisation égal à 1 020 €
+  définition année_suivante.intérêt_acquis égal à 20,40 €
+  assertion année_suivante.date_de_capitalisation = |2026-12-31|
+  assertion année_suivante.capital_après_capitalisation = 1 040,40 €
+
+  # Cas d'essai synthétique : aucun intérêt acquis, capital inchangé.
+  définition intérêt_nul.date_d_application égal à |2005-08-25|
+  définition intérêt_nul.année_de_capitalisation égal à 2005
+  définition intérêt_nul.capital_avant_capitalisation égal à 500 €
+  définition intérêt_nul.intérêt_acquis égal à 0 €
+  assertion intérêt_nul.date_de_capitalisation = |2005-12-31|
+  assertion intérêt_nul.capital_après_capitalisation = 500 €
+```

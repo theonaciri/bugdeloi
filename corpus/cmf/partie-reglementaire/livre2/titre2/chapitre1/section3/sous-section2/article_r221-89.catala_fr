@@ -2,33 +2,42 @@
 
 Seul le titulaire du livret jeune peut procéder aux opérations de retrait.
 
-Interface `RetraitLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+Interface `RetraitTitulaireLivretJeuneR22189@v2`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant indique si la personne qui effectue l'opération de retrait est le titulaire du livret jeune, qualité reçue comme un fait. La sortie dit si le retrait est autorisé au titre de cet article : il ne l'est que par le titulaire. La notification de l'autorisation de retrait et de l'opposition du représentant légal relève de l'article R. 221-90 et n'est pas traitée ici.
 
 ```catala
-déclaration champ d'application RetraitLivretJeune:
+déclaration champ d'application RetraitTitulaireLivretJeuneR22189:
   entrée date_d_application contenu date
   entrée opérateur_est_titulaire_du_livret contenu booléen
   résultat retrait_autorisé contenu booléen
 
-champ d'application RetraitLivretJeune:
-  # LEGIARTI000006683642, début de validité de la version.
+champ d'application RetraitTitulaireLivretJeuneR22189:
+  # LEGIARTI000006683642, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
-  # LEGIARTI000006683642 : « Seul le titulaire du livret jeune peut procéder aux opérations de retrait. »
-  définition retrait_autorisé égal à opérateur_est_titulaire_du_livret
+
+  # Article R221-89 : « Seul le titulaire du livret jeune peut procéder aux opérations de retrait. »
+  définition retrait_autorisé sous condition opérateur_est_titulaire_du_livret
+  conséquence égal à vrai
+  # Article R221-89 : « Seul le titulaire » ; toute autre personne ne peut procéder au retrait.
+  définition retrait_autorisé sous condition non opérateur_est_titulaire_du_livret
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-champ d'application TestRetraitParTitulaire:
-  définition RetraitLivretJeune.date_d_application égal à |2006-01-01|
-  définition RetraitLivretJeune.opérateur_est_titulaire_du_livret égal à vrai
-  assertion RetraitLivretJeune.retrait_autorisé
-```
+déclaration champ d'application TestRetraitTitulaireLivretJeuneR22189:
+  par_le_titulaire champ d'application RetraitTitulaireLivretJeuneR22189
+  par_un_tiers champ d'application RetraitTitulaireLivretJeuneR22189
 
-```catala
-#[test]
-champ d'application TestRetraitParNonTitulaire:
-  définition RetraitLivretJeune.date_d_application égal à |2006-01-01|
-  définition RetraitLivretJeune.opérateur_est_titulaire_du_livret égal à faux
-  assertion non RetraitLivretJeune.retrait_autorisé
+champ d'application TestRetraitTitulaireLivretJeuneR22189:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait par le titulaire.
+  définition par_le_titulaire.date_d_application égal à |2005-08-25|
+  définition par_le_titulaire.opérateur_est_titulaire_du_livret égal à vrai
+  assertion par_le_titulaire.retrait_autorisé = vrai
+
+  # Cas d'essai synthétique : retrait par une autre personne.
+  définition par_un_tiers.date_d_application égal à |2005-08-25|
+  définition par_un_tiers.opérateur_est_titulaire_du_livret égal à faux
+  assertion par_un_tiers.retrait_autorisé = faux
 ```

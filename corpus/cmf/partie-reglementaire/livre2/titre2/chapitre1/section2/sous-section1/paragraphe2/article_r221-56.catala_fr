@@ -4,6 +4,8 @@ En cas d'inobservation des engagements souscrits en application de l'article R. 
 
 Interface `SanctionHabilitationÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit l'appréciation de l'inobservation des engagements souscrits en application de l'article R. 221-61 et le fait que l'établissement ou l'organisme a été mis en mesure de présenter ses observations, chacun pouvant être inconnu (`Absent`). La sortie dit si un retrait de l'habilitation est possible ; la décision de retirer et le choix entre retrait total ou partiel restent une faculté de l'autorité administrative et ne sont pas calculés.
+
 ```catala
 déclaration énumération SanctionHabilitationÉpargnePopulaireIssue:
   -- HorsChamp
@@ -17,52 +19,75 @@ déclaration champ d'application SanctionHabilitationÉpargnePopulaire:
   entrée appréciation_engagements_souscrits_non_respectés contenu optionnel de booléen
   entrée établissement_mis_en_mesure_de_présenter_ses_observations contenu optionnel de booléen
   résultat issue_du_retrait contenu SanctionHabilitationÉpargnePopulaireIssue
-```
 
-```catala
 champ d'application SanctionHabilitationÉpargnePopulaire:
-
-  # LEGIARTI000006683268
+  # LEGIARTI000006683268, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # LEGIARTI000006683268
-  règle issue_du_retrait égale à
-    selon appréciation_engagements_souscrits_non_respectés sous forme
-    -- Absent
-      EngagementsNonQualifiés
-    -- Présent apprécié:
-      si apprécié = faux alors
-        HorsChamp
-      sinon selon établissement_mis_en_mesure_de_présenter_ses_observations sous forme
-        -- Absent
-          MiseEnMesureInconnue
-        -- Présent mise_en_mesure:
-          si mise_en_mesure alors
-            RetraitPossible
-          sinon
-            RetraitImpossible
+  # Article R221-56 : « En cas d'inobservation des engagements … » ; inobservation non qualifiée.
+  définition issue_du_retrait sous condition
+    appréciation_engagements_souscrits_non_respectés = Absent
+  conséquence égal à EngagementsNonQualifiés
+  # Article R221-56 : engagements respectés, la sanction ne s'applique pas.
+  définition issue_du_retrait sous condition
+    appréciation_engagements_souscrits_non_respectés = Présent contenu faux
+  conséquence égal à HorsChamp
+  # Article R221-56 : inobservation acquise, mise en mesure de présenter des observations inconnue.
+  définition issue_du_retrait sous condition
+    appréciation_engagements_souscrits_non_respectés = Présent contenu vrai
+    et établissement_mis_en_mesure_de_présenter_ses_observations = Absent
+  conséquence égal à MiseEnMesureInconnue
+  # Article R221-56 : l'autorité « peut, après avoir mis l'établissement … en mesure de présenter ses
+  # observations, procéder à un retrait total ou partiel de l'habilitation ».
+  définition issue_du_retrait sous condition
+    appréciation_engagements_souscrits_non_respectés = Présent contenu vrai
+    et établissement_mis_en_mesure_de_présenter_ses_observations = Présent contenu vrai
+  conséquence égal à RetraitPossible
+  # Article R221-56 : sans mise en mesure préalable, le retrait n'est pas possible.
+  définition issue_du_retrait sous condition
+    appréciation_engagements_souscrits_non_respectés = Présent contenu vrai
+    et établissement_mis_en_mesure_de_présenter_ses_observations = Présent contenu faux
+  conséquence égal à RetraitImpossible
 ```
 
 ```catala
 #[test]
-champ d'application TestRetraitPossible:
-  sous-champ sanction contenu SanctionHabilitationÉpargnePopulaire
-  définition sanction.date_d_application égale à |2026-01-01|
-  définition sanction.appréciation_engagements_souscrits_non_respectés égale à présent de vrai
-  définition sanction.établissement_mis_en_mesure_de_présenter_ses_observations égale à présent de vrai
-  assertion sanction.issue_du_retrait = RetraitPossible
+déclaration champ d'application TestSanctionHabilitationÉpargnePopulaire:
+  retrait_possible champ d'application SanctionHabilitationÉpargnePopulaire
+  sans_mise_en_mesure champ d'application SanctionHabilitationÉpargnePopulaire
+  mise_en_mesure_inconnue champ d'application SanctionHabilitationÉpargnePopulaire
+  engagements_respectés champ d'application SanctionHabilitationÉpargnePopulaire
+  engagements_non_qualifiés champ d'application SanctionHabilitationÉpargnePopulaire
 
-#[test]
-champ d'application TestRetraitImpossibleSansMiseEnMesure:
-  sous-champ sanction contenu SanctionHabilitationÉpargnePopulaire
-  définition sanction.date_d_application égale à |2026-01-01|
-  définition sanction.appréciation_engagements_souscrits_non_respectés égale à présent de vrai
-  définition sanction.établissement_mis_en_mesure_de_présenter_ses_observations égale à présent de faux
-  assertion sanction.issue_du_retrait = RetraitImpossible
+champ d'application TestSanctionHabilitationÉpargnePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inobservation et mise
+  # en mesure, retrait possible.
+  définition retrait_possible.date_d_application égal à |2005-08-25|
+  définition retrait_possible.appréciation_engagements_souscrits_non_respectés égal à Présent contenu vrai
+  définition retrait_possible.établissement_mis_en_mesure_de_présenter_ses_observations égal à Présent contenu vrai
+  assertion retrait_possible.issue_du_retrait = RetraitPossible
 
-#[test]
-champ d'application TestEngagementsNonQualifiés:
-  sous-champ sanction contenu SanctionHabilitationÉpargnePopulaire
-  définition sanction.date_d_application égale à |2026-01-01|
-  assertion sanction.issue_du_retrait = EngagementsNonQualifiés
+  # Cas d'essai synthétique : inobservation, pas de mise en mesure ; retrait impossible.
+  définition sans_mise_en_mesure.date_d_application égal à |2005-08-25|
+  définition sans_mise_en_mesure.appréciation_engagements_souscrits_non_respectés égal à Présent contenu vrai
+  définition sans_mise_en_mesure.établissement_mis_en_mesure_de_présenter_ses_observations égal à Présent contenu faux
+  assertion sans_mise_en_mesure.issue_du_retrait = RetraitImpossible
+
+  # Cas d'essai synthétique : inobservation, mise en mesure inconnue.
+  définition mise_en_mesure_inconnue.date_d_application égal à |2005-08-25|
+  définition mise_en_mesure_inconnue.appréciation_engagements_souscrits_non_respectés égal à Présent contenu vrai
+  définition mise_en_mesure_inconnue.établissement_mis_en_mesure_de_présenter_ses_observations égal à Absent
+  assertion mise_en_mesure_inconnue.issue_du_retrait = MiseEnMesureInconnue
+
+  # Cas d'essai synthétique : engagements respectés, mise en mesure faite ; hors champ.
+  définition engagements_respectés.date_d_application égal à |2005-08-25|
+  définition engagements_respectés.appréciation_engagements_souscrits_non_respectés égal à Présent contenu faux
+  définition engagements_respectés.établissement_mis_en_mesure_de_présenter_ses_observations égal à Présent contenu vrai
+  assertion engagements_respectés.issue_du_retrait = HorsChamp
+
+  # Cas d'essai synthétique : inobservation non qualifiée, mise en mesure faite.
+  définition engagements_non_qualifiés.date_d_application égal à |2005-08-25|
+  définition engagements_non_qualifiés.appréciation_engagements_souscrits_non_respectés égal à Absent
+  définition engagements_non_qualifiés.établissement_mis_en_mesure_de_présenter_ses_observations égal à Présent contenu vrai
+  assertion engagements_non_qualifiés.issue_du_retrait = EngagementsNonQualifiés
 ```

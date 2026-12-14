@@ -4,6 +4,8 @@ Le titulaire d'un livret jeune est tenu d'en demander la clôture au plus tard l
 
 Interface `ClôtureParÂgeLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date de naissance du titulaire, le dépôt et la date d'une demande de clôture (chacun pouvant être inconnu), la désignation d'un autre compte par le titulaire et le fait que le compte a été soldé. La sortie donne l'année des vingt-cinq ans, la date limite de la demande et l'échéance du solde d'office (le 31 décembre de cette année), si cette échéance est atteinte à la date d'application, l'état de la demande et la destination des sommes. Le texte ne dit rien des sommes d'un compte non soldé : la sortie `SommesMaintenuesSurLeLivret` est l'inférence de la fiche, signalée en `TODO juridique`.
+
 ```catala
 déclaration énumération ClôtureParÂgeLivretJeuneÉtatDeLaDemande:
   -- DemandeÀTemps
@@ -33,62 +35,147 @@ déclaration champ d'application ClôtureParÂgeLivretJeune:
   résultat destination_des_sommes contenu ClôtureParÂgeLivretJeuneDestinationDesSommes
 
 champ d'application ClôtureParÂgeLivretJeune:
-  # LEGIARTI000006683521, début de validité de la version.
+  # LEGIARTI000006683521, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R221-79
-  définition année_des_vingt_cinq_ans égal à
-    Date.accès_année de date_de_naissance_du_titulaire + 25
-
-  # Article R221-79
+  # Article R221-79, première phrase : « l'année de son 25e anniversaire » (année de naissance + 25).
+  définition année_des_vingt_cinq_ans égal à Date.accès_année de date_de_naissance_du_titulaire + 25
+  # Article R221-79, première phrase : « au plus tard le 31 décembre » (mois 12, jour 31).
   définition date_limite_de_demande_de_clôture égal à
     Date.depuis_année_mois_jour de année_des_vingt_cinq_ans, 12, 31
-
-  # Article R221-79
+  # Article R221-79, deuxième phrase : « solder d'office au 31 décembre les comptes des titulaires ayant
+  # atteint dans l'année l'âge de vingt-cinq ans ».
   définition date_du_solde_d_office égal à date_limite_de_demande_de_clôture
-
-  # Article R221-79
+  # Article R221-79, deuxième phrase (fiche) : l'échéance est atteinte à la date d'application.
   définition solde_d_office_échu_à_date_d_application égal à
     date_d_application >= date_du_solde_d_office
 
-  # Article R221-79
-  définition état_de_la_demande égal à
-    selon une_demande_de_clôture_a_été_déposée
-    sous forme
-      -- Absent ⇒ DépôtDeDemandeInconnu
-      -- Présent de déposée ⇒
-        si déposée alors
-          selon date_de_la_demande_de_clôture
-          sous forme
-            -- Absent ⇒ DateDeDemandeInconnue
-            -- Présent de d ⇒
-              si d <= date_limite_de_demande_de_clôture
-              alors DemandeÀTemps
-              sinon DemandeTardive
-        sinon AucuneDemandeDéposée
+  # Article R221-79, première phrase (fiche) : dépôt de la demande inconnu.
+  définition état_de_la_demande sous condition une_demande_de_clôture_a_été_déposée = Absent
+  conséquence égal à DépôtDeDemandeInconnu
+  # Article R221-79, première phrase : aucune demande de clôture déposée.
+  définition état_de_la_demande sous condition
+    une_demande_de_clôture_a_été_déposée = Présent contenu faux
+  conséquence égal à AucuneDemandeDéposée
+  # Article R221-79, première phrase : demande déposée, comparée à la date limite ; sans date reçue,
+  # elle reste à dater.
+  définition état_de_la_demande sous condition
+    une_demande_de_clôture_a_été_déposée = Présent contenu vrai
+  conséquence égal à
+    selon date_de_la_demande_de_clôture sous forme
+    -- Absent : DateDeDemandeInconnue
+    -- Présent contenu demandée_le :
+      si demandée_le <= date_limite_de_demande_de_clôture alors DemandeÀTemps sinon DemandeTardive
 
-  # Article R221-79
-  # Alinéa 3 : le fichier source est tronqué après « inco » ; la branche
-  # DestinationIndéterminée est reconstituée d'après la fiche (état inconnu = Absent).
-  définition destination_des_sommes égal à
-    selon le_compte_a_été_soldé_à_date_d_application
-    sous forme
-      -- Absent ⇒ DestinationIndéterminée
-      -- Présent de soldé ⇒
-        si soldé alors
-          si un_autre_compte_a_été_désigné_par_le_titulaire
-          alors CompteDésignéParLeTitulaire
-          sinon CompteDAttente
-        sinon SommesMaintenuesSurLeLivret
-
-#[test]
-champ d'application TestSoldeNonÉchuCasDaté:
-  assertion ClôtureParÂgeLivretJeune {
-    -- date_d_application: |2025-06-01|
-    -- date_de_naissance_du_titulaire: |2000-07-01|
-  }.solde_d_office_échu_à_date_d_application = faux
+  # Article R221-79, troisième phrase : « Les sommes figurant au crédit de compte soldé sont transférées
+  # sur un autre compte désigné par le titulaire du livret jeune ».
+  définition destination_des_sommes sous condition
+    le_compte_a_été_soldé_à_date_d_application = Présent contenu vrai
+    et un_autre_compte_a_été_désigné_par_le_titulaire
+  conséquence égal à CompteDésignéParLeTitulaire
+  # Article R221-79, troisième phrase : « ou, à défaut, sur un compte d'attente ».
+  définition destination_des_sommes sous condition
+    le_compte_a_été_soldé_à_date_d_application = Présent contenu vrai
+    et non un_autre_compte_a_été_désigné_par_le_titulaire
+  conséquence égal à CompteDAttente
+  # TODO juridique : candidat VIDE ; l'article ne dit pas ce que deviennent les sommes d'un compte non
+  # soldé (fiche) : elles restent sur le livret par inférence.
+  définition destination_des_sommes sous condition
+    le_compte_a_été_soldé_à_date_d_application = Présent contenu faux
+  conséquence égal à SommesMaintenuesSurLeLivret
+  # Article R221-79, troisième phrase (fiche) : état du compte inconnu.
+  définition destination_des_sommes sous condition
+    le_compte_a_été_soldé_à_date_d_application = Absent
+  conséquence égal à DestinationIndéterminée
 ```
 
-Points à vérifier avant intégration :
-- Le texte de la fiche N1 est tronqué à l'alinéa 3 (« …l'état du compte est inco »). La branche `DestinationIndéterminée` est reconstituée, à valider contre la source complète.
-- Je n'ai pas compilé ce code : la syntaxe française exacte (`Date.accès_année`, `sous forme`, `⇒`, appel de champ d'application dans le test) est à confirmer avec `catala` 1.3.2.
+```catala
+#[test]
+déclaration champ d'application TestClôtureParÂgeLivretJeune:
+  demande_à_temps champ d'application ClôtureParÂgeLivretJeune
+  demande_le_dernier_jour champ d'application ClôtureParÂgeLivretJeune
+  demande_tardive champ d'application ClôtureParÂgeLivretJeune
+  aucune_demande_compte_d_attente champ d'application ClôtureParÂgeLivretJeune
+  dépôt_inconnu champ d'application ClôtureParÂgeLivretJeune
+  date_de_demande_inconnue champ d'application ClôtureParÂgeLivretJeune
+  naissance_un_31_décembre champ d'application ClôtureParÂgeLivretJeune
+
+champ d'application TestClôtureParÂgeLivretJeune:
+  # Cas d'essai synthétique tiré de la fiche : né le 2000-07-01, application le 2025-06-01 ; échéance
+  # 2025-12-31 non échue ; demande le 2025-05-15, à temps ; compte non soldé.
+  définition demande_à_temps.date_d_application égal à |2025-06-01|
+  définition demande_à_temps.date_de_naissance_du_titulaire égal à |2000-07-01|
+  définition demande_à_temps.une_demande_de_clôture_a_été_déposée égal à Présent contenu vrai
+  définition demande_à_temps.date_de_la_demande_de_clôture égal à Présent contenu |2025-05-15|
+  définition demande_à_temps.un_autre_compte_a_été_désigné_par_le_titulaire égal à vrai
+  définition demande_à_temps.le_compte_a_été_soldé_à_date_d_application égal à Présent contenu faux
+  assertion demande_à_temps.année_des_vingt_cinq_ans = 2025
+  assertion demande_à_temps.date_limite_de_demande_de_clôture = |2025-12-31|
+  assertion demande_à_temps.date_du_solde_d_office = |2025-12-31|
+  assertion demande_à_temps.solde_d_office_échu_à_date_d_application = faux
+  assertion demande_à_temps.état_de_la_demande = DemandeÀTemps
+  assertion demande_à_temps.destination_des_sommes = SommesMaintenuesSurLeLivret
+
+  # Cas d'essai synthétique : demande le 2025-12-31, dernier jour ; application ce jour, échéance
+  # atteinte ; compte soldé, autre compte désigné.
+  définition demande_le_dernier_jour.date_d_application égal à |2025-12-31|
+  définition demande_le_dernier_jour.date_de_naissance_du_titulaire égal à |2000-07-01|
+  définition demande_le_dernier_jour.une_demande_de_clôture_a_été_déposée égal à Présent contenu vrai
+  définition demande_le_dernier_jour.date_de_la_demande_de_clôture égal à Présent contenu |2025-12-31|
+  définition demande_le_dernier_jour.un_autre_compte_a_été_désigné_par_le_titulaire égal à vrai
+  définition demande_le_dernier_jour.le_compte_a_été_soldé_à_date_d_application égal à Présent contenu vrai
+  assertion demande_le_dernier_jour.solde_d_office_échu_à_date_d_application = vrai
+  assertion demande_le_dernier_jour.état_de_la_demande = DemandeÀTemps
+  assertion demande_le_dernier_jour.destination_des_sommes = CompteDésignéParLeTitulaire
+
+  # Cas d'essai synthétique : demande le 2026-01-01, lendemain de la date limite ; tardive.
+  définition demande_tardive.date_d_application égal à |2026-01-02|
+  définition demande_tardive.date_de_naissance_du_titulaire égal à |2000-07-01|
+  définition demande_tardive.une_demande_de_clôture_a_été_déposée égal à Présent contenu vrai
+  définition demande_tardive.date_de_la_demande_de_clôture égal à Présent contenu |2026-01-01|
+  définition demande_tardive.un_autre_compte_a_été_désigné_par_le_titulaire égal à faux
+  définition demande_tardive.le_compte_a_été_soldé_à_date_d_application égal à Absent
+  assertion demande_tardive.solde_d_office_échu_à_date_d_application = vrai
+  assertion demande_tardive.état_de_la_demande = DemandeTardive
+  assertion demande_tardive.destination_des_sommes = DestinationIndéterminée
+
+  # Cas d'essai synthétique : aucune demande ; compte soldé, aucun compte désigné : compte d'attente.
+  définition aucune_demande_compte_d_attente.date_d_application égal à |2026-01-02|
+  définition aucune_demande_compte_d_attente.date_de_naissance_du_titulaire égal à |2000-07-01|
+  définition aucune_demande_compte_d_attente.une_demande_de_clôture_a_été_déposée égal à Présent contenu faux
+  définition aucune_demande_compte_d_attente.date_de_la_demande_de_clôture égal à Absent
+  définition aucune_demande_compte_d_attente.un_autre_compte_a_été_désigné_par_le_titulaire égal à faux
+  définition aucune_demande_compte_d_attente.le_compte_a_été_soldé_à_date_d_application égal à Présent contenu vrai
+  assertion aucune_demande_compte_d_attente.état_de_la_demande = AucuneDemandeDéposée
+  assertion aucune_demande_compte_d_attente.destination_des_sommes = CompteDAttente
+
+  # Cas d'essai synthétique : dépôt de demande inconnu.
+  définition dépôt_inconnu.date_d_application égal à |2025-06-01|
+  définition dépôt_inconnu.date_de_naissance_du_titulaire égal à |2000-07-01|
+  définition dépôt_inconnu.une_demande_de_clôture_a_été_déposée égal à Absent
+  définition dépôt_inconnu.date_de_la_demande_de_clôture égal à Absent
+  définition dépôt_inconnu.un_autre_compte_a_été_désigné_par_le_titulaire égal à faux
+  définition dépôt_inconnu.le_compte_a_été_soldé_à_date_d_application égal à Présent contenu faux
+  assertion dépôt_inconnu.état_de_la_demande = DépôtDeDemandeInconnu
+
+  # Cas d'essai synthétique : demande déposée sans date reçue.
+  définition date_de_demande_inconnue.date_d_application égal à |2025-06-01|
+  définition date_de_demande_inconnue.date_de_naissance_du_titulaire égal à |2000-07-01|
+  définition date_de_demande_inconnue.une_demande_de_clôture_a_été_déposée égal à Présent contenu vrai
+  définition date_de_demande_inconnue.date_de_la_demande_de_clôture égal à Absent
+  définition date_de_demande_inconnue.un_autre_compte_a_été_désigné_par_le_titulaire égal à faux
+  définition date_de_demande_inconnue.le_compte_a_été_soldé_à_date_d_application égal à Présent contenu faux
+  assertion date_de_demande_inconnue.état_de_la_demande = DateDeDemandeInconnue
+
+  # Cas d'essai synthétique : né le 1980-12-31 ; 25e anniversaire le 2005-12-31, date limite le même
+  # jour ; application le 2005-08-25, début de la version, échéance non atteinte.
+  définition naissance_un_31_décembre.date_d_application égal à |2005-08-25|
+  définition naissance_un_31_décembre.date_de_naissance_du_titulaire égal à |1980-12-31|
+  définition naissance_un_31_décembre.une_demande_de_clôture_a_été_déposée égal à Présent contenu faux
+  définition naissance_un_31_décembre.date_de_la_demande_de_clôture égal à Absent
+  définition naissance_un_31_décembre.un_autre_compte_a_été_désigné_par_le_titulaire égal à faux
+  définition naissance_un_31_décembre.le_compte_a_été_soldé_à_date_d_application égal à Présent contenu faux
+  assertion naissance_un_31_décembre.année_des_vingt_cinq_ans = 2005
+  assertion naissance_un_31_décembre.date_limite_de_demande_de_clôture = |2005-12-31|
+  assertion naissance_un_31_décembre.solde_d_office_échu_à_date_d_application = faux
+```

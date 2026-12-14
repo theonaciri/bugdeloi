@@ -4,9 +4,9 @@ La radiation de l'immatriculation est demandée par l'association émettrice d'o
 
 Interface `MonnaieFinancierR213_22@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
-```catala
-# Note : la fiche d'analyse est tronquée après le premier alinéa ; ce fichier n'a pas été compilé.
+L'appelant fournit le remboursement de toutes les obligations, la décision de l'assemblée générale d'émettre, la date de la première émission, la demande de radiation (chacun daté, non survenu ou de date inconnue) et la date d'observation. La sortie dit si la radiation est requise (`Due`, `NonDue` ou `ÀQualifier`) et donne, pour chacun des deux motifs, son déclenchement, son échéance et l'état de la demande. Trois points que le texte ne tranche pas sont reçus en appréciation et, sans elle, l'échéance reste non établie : la borne du jour anniversaire après remboursement, le délai de demande propre à l'absence d'émission et l'anniversaire d'une date de départ au 29 février. Une émission intervenue le jour même de l'anniversaire de la décision est lue comme éteignant le second motif (« aucune émission n'est intervenue » à cette date) ; ce point est signalé en `TODO juridique`.
 
+```catala
 déclaration énumération MonnaieFinancierR213_22Événement:
   -- SurvenuLe contenu date
   -- NonSurvenu
@@ -66,106 +66,606 @@ déclaration champ d'application MonnaieFinancierR213_22:
   entrée appréciation_anniversaire_du_29_février contenu MonnaieFinancierR213_22AnniversaireDu29Février
   résultat radiation_requise contenu MonnaieFinancierR213_22Radiation
   résultat délais_de_demande contenu liste de MonnaieFinancierR213_22DélaiDeDemande
+  interne motif_remboursement contenu MonnaieFinancierR213_22Radiation
+  interne échéance_remboursement contenu optionnel de date
+  interne anniversaire_de_la_décision contenu optionnel de date
+  interne motif_absence_d_émission contenu MonnaieFinancierR213_22Radiation
+  interne échéance_absence_d_émission contenu optionnel de date
+
+# Article R213-22 : « dans l'année qui suit » et « un an après » se lisent comme l'anniversaire de la
+# date de départ (fiche LEGIARTI000006680365). Une date de départ au 29 février n'a pas d'anniversaire
+# l'année suivante : l'appréciation retient le 28 février ou le 1er mars, sinon l'anniversaire reste
+# non établi.
+déclaration anniversaire_r213_22 contenu optionnel de date
+  dépend de
+    départ contenu date,
+    lecture contenu MonnaieFinancierR213_22AnniversaireDu29Février
+  égal à
+    # Article R213-22 (LEGIARTI000006680365) : départ au 29 février (mois 2, jour 29).
+    si Date.accès_mois de départ = 2 et Date.accès_jour de départ = 29 alors
+      (selon lecture sous forme
+       # Article R213-22, fiche : lecture « 28 février » de l'année suivante (1 an après).
+       -- DernierJourDeFévrier :
+         Présent contenu (Date.depuis_année_mois_jour de ((Date.accès_année de départ) + 1), 2, 28)
+       # Article R213-22, fiche : lecture « 1er mars » de l'année suivante (1 an après).
+       -- PremierJourDeMars :
+         Présent contenu (Date.depuis_année_mois_jour de ((Date.accès_année de départ) + 1), 3, 1)
+       -- MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier : Absent)
+    # Article R213-22 : « dans l'année qui suit », « un an après ».
+    sinon Présent contenu (Date.ajout_arrondi_inférieur de départ, 1 an)
+
+# Article R213-22 (fiche LEGIARTI000006680365) : état de la demande pour un motif. Non applicable si le
+# motif n'est pas établi ; à qualifier si une date déterminante manque ; dans le délai si la demande est
+# déposée au plus tard à l'échéance ; hors délai si elle l'est après, ou si aucune demande n'est déposée
+# alors que l'observation dépasse l'échéance ; en cours sinon.
+déclaration état_de_la_demande_r213_22 contenu MonnaieFinancierR213_22Demande
+  dépend de
+    motif_établi contenu MonnaieFinancierR213_22Radiation,
+    échéance contenu optionnel de date,
+    demande contenu MonnaieFinancierR213_22Événement,
+    observation contenu date
+  égal à
+    selon motif_établi sous forme
+    -- NonDue : NonApplicable
+    -- MonnaieFinancierR213_22Radiation.ÀQualifier : MonnaieFinancierR213_22Demande.ÀQualifier
+    -- Due :
+      (selon échéance sous forme
+       -- Absent : MonnaieFinancierR213_22Demande.ÀQualifier
+       -- Présent contenu limite :
+         (selon demande sous forme
+          -- SurvenuLe contenu dépôt : si dépôt <= limite alors DansLeDélai sinon HorsDélai
+          -- NonSurvenu : si observation <= limite alors EnCours sinon HorsDélai
+          -- DateInconnue : MonnaieFinancierR213_22Demande.ÀQualifier))
 
 champ d'application MonnaieFinancierR213_22:
-  # LEGIARTI000006680365, début de validité de la version.
+  # LEGIARTI000006680365, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # LEGIARTI000006680365
-  # Délai d'un an : constante du texte.
-  définition durée_en_années égal à 1
+  # Article R213-22, première phrase : le remboursement de toutes les obligations émises, survenu au
+  # plus tard à la date d'observation, établit le motif.
+  définition motif_remboursement sous condition
+    (selon remboursement_intégral_des_obligations sous forme
+     -- SurvenuLe contenu remboursé_le : remboursé_le <= date_d_observation
+     -- n'importe quel : faux)
+  conséquence égal à Due
+  # Article R213-22, première phrase : remboursement non survenu, ou postérieur à l'observation.
+  définition motif_remboursement sous condition
+    (selon remboursement_intégral_des_obligations sous forme
+     -- SurvenuLe contenu remboursé_le : remboursé_le > date_d_observation
+     -- NonSurvenu : vrai
+     -- DateInconnue : faux)
+  conséquence égal à NonDue
+  # Article R213-22, première phrase (fiche) : une date de remboursement inconnue rend le motif à
+  # qualifier, jamais non dû.
+  définition motif_remboursement sous condition
+    remboursement_intégral_des_obligations sous forme DateInconnue
+  conséquence égal à MonnaieFinancierR213_22Radiation.ÀQualifier
 
-  # LEGIARTI000006680365
-  # Bissextile : année divisible par 4, sauf séculaires non divisibles par 400.
-  définition est_bissextile(année) égal à
-    (année % 4 = 0 et année % 100 != 0) ou année % 400 = 0
-
-  # LEGIARTI000006680365
-  # Motif 1 : déclenchement = date du dernier remboursement ; échéance = anniversaire un an après.
-  # PremierJourExclu : la demande est dans le délai si elle est strictement antérieure à l'anniversaire.
-  définition délai_remboursement égal à
+  # Article R213-22, première phrase : la demande est faite « dans l'année qui suit le remboursement ».
+  # TODO juridique : le texte ne dit pas si le jour anniversaire est inclus dans le délai ;
+  # l'appréciation porte la lecture, sans elle l'échéance reste non établie.
+  définition échéance_remboursement sous condition motif_remboursement = Due conséquence égal à
     selon remboursement_intégral_des_obligations sous forme
-    -- SurvenuLe d :
-      soit anniv égal à date_of_numbers (date_year d + durée_en_années) (date_month d) (date_day d) dans
-      # LEGIARTI000006680365
-      si date_month d = 2 et date_day d = 29 et non est_bissextile(date_year d + durée_en_années) alors
-        selon appréciation_anniversaire_du_29_février sous forme
-        # LEGIARTI000006680365
-        -- DernierJourDeFévrier : date_of_numbers (date_year d + durée_en_années) 2 28
-        # LEGIARTI000006680365
-        -- PremierJourDeMars : date_of_numbers (date_year d + durée_en_années) 3 1
-        -- ÀQualifier : aucun
-      sinon contenu anniv
-    -- NonSurvenu : aucun
-    -- DateInconnue : aucun
+    -- SurvenuLe contenu remboursé_le :
+      (soit anniversaire_du_remboursement égal à
+         anniversaire_r213_22 de remboursé_le, appréciation_anniversaire_du_29_février
+       dans
+       selon anniversaire_du_remboursement sous forme
+       -- Absent : Absent
+       -- Présent contenu anniversaire :
+         (selon appréciation_borne_du_délai_après_remboursement sous forme
+          -- DernierJourInclus : Présent contenu anniversaire
+          # Article R213-22, première phrase (fiche) : jour anniversaire exclu, l'échéance est la
+          # veille (1 jour avant).
+          -- PremierJourExclu : Présent contenu (anniversaire - 1 jour)
+          -- MonnaieFinancierR213_22BorneDuDélaiAprèsRemboursement.ÀQualifier : Absent))
+    -- n'importe quel : Absent
+  # Article R213-22, première phrase (fiche) : sans motif établi, pas d'échéance.
+  définition échéance_remboursement sous condition non (motif_remboursement = Due)
+  conséquence égal à Absent
 
-  # LEGIARTI000006680365
-  # Motif 2 : déclenchement = date de la décision ; aucune émission ; échéance = anniversaire ou an suivant selon la lecture.
-  définition délai_absence_émission égal à
+  # Article R213-22, seconde phrase : « un an après la décision de l'assemblée générale ».
+  définition anniversaire_de_la_décision égal à
     selon décision_de_l_assemblée_générale_d_émettre sous forme
-    -- SurvenuLe d :
-      selon émission_intervenue_depuis_la_décision sous forme
-      -- AucuneÉmission :
-        soit anniv égal à date_of_numbers (date_year d + durée_en_années) (date_month d) (date_day d) dans
-        selon appréciation_délai_pour_absence_d_émission sous forme
-        -- DèsLAnniversaire : contenu anniv
-        -- DansLAnnéeQuiSuitLAnniversaire : contenu date_of_numbers (date_year anniv + durée_en_années) (date_month anniv) (date_day anniv)
-        -- ÀQualifier : aucun
-      -- ÉmissionIntervenueLe _ : aucun
-      -- ÉmissionInconnue : aucun
-    -- NonSurvenu : aucun
-    -- DateInconnue : aucun
+    -- SurvenuLe contenu décidé_le : anniversaire_r213_22 de décidé_le, appréciation_anniversaire_du_29_février
+    -- n'importe quel : Absent
 
-  # LEGIARTI000006680365
-  # État de la demande : comparaison de la date de dépôt à l'échéance, ou date d'observation si non déposée.
-  définition état_demande égal à
-    selon demande_de_radiation_déposée sous forme
-    -- SurvenuLe dd :
-      selon échéance_du_motif sous forme
-      -- contenu e : si dd <= e alors DansLeDélai sinon HorsDélai
-      -- aucun : ÀQualifier
-    -- NonSurvenu :
-      selon échéance_du_motif sous forme
-      -- contenu e : si date_d_observation <= e alors EnCours sinon HorsDélai
-      -- aucun : ÀQualifier
-    -- DateInconnue : ÀQualifier
+  # Article R213-22, seconde phrase : sans décision d'émettre, le motif n'existe pas.
+  définition motif_absence_d_émission sous condition
+    décision_de_l_assemblée_générale_d_émettre sous forme NonSurvenu
+  conséquence égal à NonDue
+  # Article R213-22, seconde phrase (fiche) : une date de décision inconnue rend le motif à qualifier.
+  définition motif_absence_d_émission sous condition
+    décision_de_l_assemblée_générale_d_émettre sous forme DateInconnue
+  conséquence égal à MonnaieFinancierR213_22Radiation.ÀQualifier
+  # Article R213-22, seconde phrase : « si, un an après la décision …, aucune émission n'est
+  # intervenue ». Une émission postérieure à l'anniversaire n'éteint pas le motif ; une émission de date
+  # inconnue ou un anniversaire non établi le rendent à qualifier.
+  # TODO juridique : une émission intervenue le jour même de l'anniversaire est lue comme intervenue « un
+  # an après la décision » et éteint le motif ; l'interface n'a pas d'appréciation pour ce cas limite.
+  définition motif_absence_d_émission sous condition
+    décision_de_l_assemblée_générale_d_émettre sous forme SurvenuLe
+  conséquence égal à
+    selon anniversaire_de_la_décision sous forme
+    -- Absent : MonnaieFinancierR213_22Radiation.ÀQualifier
+    -- Présent contenu anniversaire :
+      (selon émission_intervenue_depuis_la_décision sous forme
+       -- ÉmissionInconnue : MonnaieFinancierR213_22Radiation.ÀQualifier
+       -- ÉmissionIntervenueLe contenu émise_le :
+         si émise_le <= anniversaire alors NonDue
+         sinon (si anniversaire <= date_d_observation alors Due sinon NonDue)
+       -- AucuneÉmission : si anniversaire <= date_d_observation alors Due sinon NonDue)
 
+  # Article R213-22, seconde phrase : le texte ne fixe pas de fenêtre de demande pour ce motif ;
+  # l'appréciation la porte, sans elle l'échéance reste non établie.
+  définition échéance_absence_d_émission sous condition motif_absence_d_émission = Due
+  conséquence égal à
+    selon anniversaire_de_la_décision sous forme
+    -- Absent : Absent
+    -- Présent contenu anniversaire :
+      (selon appréciation_délai_pour_absence_d_émission sous forme
+       -- DèsLAnniversaire : Présent contenu anniversaire
+       # Article R213-22, seconde phrase (fiche) : lecture « dans l'année qui suit l'anniversaire »,
+       # échéance 1 an plus tard.
+       -- DansLAnnéeQuiSuitLAnniversaire :
+         Présent contenu (Date.ajout_arrondi_inférieur de anniversaire, 1 an)
+       -- MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier : Absent)
+  # Article R213-22, seconde phrase (fiche) : sans motif établi, pas d'échéance.
+  définition échéance_absence_d_émission sous condition non (motif_absence_d_émission = Due)
+  conséquence égal à Absent
+
+  # Article R213-22 (fiche) : la radiation est requise dès qu'un motif est établi.
+  définition radiation_requise sous condition
+    motif_remboursement = Due ou motif_absence_d_émission = Due
+  conséquence égal à Due
+  # Article R213-22 (fiche) : aucun motif établi ni à qualifier.
+  définition radiation_requise sous condition
+    motif_remboursement = NonDue et motif_absence_d_émission = NonDue
+  conséquence égal à NonDue
+  # Article R213-22 (fiche) : aucun motif établi et au moins un motif à qualifier.
+  définition radiation_requise sous condition
+    non (motif_remboursement = Due ou motif_absence_d_émission = Due)
+    et non (motif_remboursement = NonDue et motif_absence_d_émission = NonDue)
+  conséquence égal à MonnaieFinancierR213_22Radiation.ÀQualifier
+
+  # Article R213-22 (fiche) : un élément par motif ; le déclenchement est absent si le motif n'est pas
+  # établi.
   définition délais_de_demande égal à
-    [
-      MonnaieFinancierR213_22DélaiDeDemande {
-        -- motif égal à RemboursementIntégralDesObligations
-        -- déclenchement égal à remboursement_intégral_des_obligations
-        -- échéance égal à délai_remboursement
-        -- état_de_la_demande égal à état_demande
-      } ;
-      MonnaieFinancierR213_22DélaiDeDemande {
-        -- motif égal à AucuneÉmissionUnAnAprèsLaDécision
-        -- déclenchement égal à décision_de_l_assemblée_générale_d_émettre
-        -- échéance égal à délai_absence_émission
-        -- état_de_la_demande égal à état_demande
-      }
-    ]
+    [MonnaieFinancierR213_22DélaiDeDemande {
+       -- motif: RemboursementIntégralDesObligations
+       -- déclenchement:
+         (selon remboursement_intégral_des_obligations sous forme
+          -- SurvenuLe contenu remboursé_le :
+            si motif_remboursement = Due alors Présent contenu remboursé_le sinon Absent
+          -- n'importe quel : Absent)
+       -- échéance: échéance_remboursement
+       -- état_de_la_demande:
+         état_de_la_demande_r213_22 de motif_remboursement, échéance_remboursement,
+           demande_de_radiation_déposée, date_d_observation
+     };
+     MonnaieFinancierR213_22DélaiDeDemande {
+       -- motif: AucuneÉmissionUnAnAprèsLaDécision
+       -- déclenchement:
+         si motif_absence_d_émission = Due alors anniversaire_de_la_décision sinon Absent
+       -- échéance: échéance_absence_d_émission
+       -- état_de_la_demande:
+         état_de_la_demande_r213_22 de motif_absence_d_émission, échéance_absence_d_émission,
+           demande_de_radiation_déposée, date_d_observation
+     }]
+```
 
-  # LEGIARTI000006680365
-  # Radiation requise si une échéance est atteinte par la date d'observation ; ÀQualifier si une donnée manque.
-  définition radiation_requise égal à
-    si demande_de_radiation_déposée = SurvenuLe _ alors Due
-    sinon si remboursement_intégral_des_obligations = SurvenuLe _ alors Due
-    sinon si décision_de_l_assemblée_générale_d_émettre = SurvenuLe _ et
-            émission_intervenue_depuis_la_décision = AucuneÉmission alors ÀQualifier
-    sinon NonDue
-
+```catala
 #[test]
-champ d'application TestRemboursementDansLeDélai:
-  définition résultat égal à MonnaieFinancierR213_22
-    entrée date_d_application égal à |2025-01-01|
-    entrée remboursement_intégral_des_obligations égal à SurvenuLe |2025-03-01|
-    entrée décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
-    entrée émission_intervenue_depuis_la_décision égal à ÉmissionInconnue
-    entrée demande_de_radiation_déposée égal à SurvenuLe |2026-02-28|
-    entrée date_d_observation égal à |2026-03-01|
-    entrée appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
-    entrée appréciation_délai_pour_absence_d_émission égal à ÀQualifier
-    entrée appréciation_anniversaire_du_29_février égal à ÀQualifier
-  assertion résultat.radiation_requise = Due
+déclaration champ d'application TestMonnaieFinancierR213_22:
+  remboursement_borne_incluse champ d'application MonnaieFinancierR213_22
+  remboursement_borne_exclue champ d'application MonnaieFinancierR213_22
+  remboursement_borne_à_qualifier champ d'application MonnaieFinancierR213_22
+  remboursement_en_cours champ d'application MonnaieFinancierR213_22
+  remboursement_sans_demande_hors_délai champ d'application MonnaieFinancierR213_22
+  remboursement_29_février_au_28 champ d'application MonnaieFinancierR213_22
+  remboursement_29_février_au_1er_mars champ d'application MonnaieFinancierR213_22
+  remboursement_29_février_à_qualifier champ d'application MonnaieFinancierR213_22
+  remboursement_postérieur_à_l_observation champ d'application MonnaieFinancierR213_22
+  remboursement_date_inconnue champ d'application MonnaieFinancierR213_22
+  demande_date_inconnue champ d'application MonnaieFinancierR213_22
+  aucune_émission_dès_l_anniversaire champ d'application MonnaieFinancierR213_22
+  aucune_émission_année_suivante champ d'application MonnaieFinancierR213_22
+  aucune_émission_délai_à_qualifier champ d'application MonnaieFinancierR213_22
+  émission_antérieure champ d'application MonnaieFinancierR213_22
+  émission_le_jour_anniversaire champ d'application MonnaieFinancierR213_22
+  émission_postérieure champ d'application MonnaieFinancierR213_22
+  émission_inconnue champ d'application MonnaieFinancierR213_22
+  anniversaire_non_atteint champ d'application MonnaieFinancierR213_22
+  décision_date_inconnue champ d'application MonnaieFinancierR213_22
+  décision_29_février_à_qualifier champ d'application MonnaieFinancierR213_22
+
+champ d'application TestMonnaieFinancierR213_22:
+  # Cas d'essai synthétique tiré de la fiche : remboursement le 2025-03-01, demande le 2026-03-01,
+  # jour anniversaire inclus ; échéance 2026-03-01, dans le délai.
+  définition remboursement_borne_incluse.date_d_application égal à |2005-08-25|
+  définition remboursement_borne_incluse.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_borne_incluse.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_borne_incluse.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_borne_incluse.demande_de_radiation_déposée égal à SurvenuLe contenu |2026-03-01|
+  définition remboursement_borne_incluse.date_d_observation égal à |2026-04-01|
+  définition remboursement_borne_incluse.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_borne_incluse.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_borne_incluse.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion remboursement_borne_incluse.radiation_requise = Due
+  assertion remboursement_borne_incluse.délais_de_demande = [
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2025-03-01|
+      -- échéance: Présent contenu |2026-03-01|
+      -- état_de_la_demande: DansLeDélai };
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable }]
+
+  # Même cas, jour anniversaire exclu : échéance la veille, 2026-02-28 ; la demande du 2026-03-01 est
+  # hors délai.
+  définition remboursement_borne_exclue.date_d_application égal à |2005-08-25|
+  définition remboursement_borne_exclue.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_borne_exclue.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_borne_exclue.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_borne_exclue.demande_de_radiation_déposée égal à SurvenuLe contenu |2026-03-01|
+  définition remboursement_borne_exclue.date_d_observation égal à |2026-04-01|
+  définition remboursement_borne_exclue.appréciation_borne_du_délai_après_remboursement égal à PremierJourExclu
+  définition remboursement_borne_exclue.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_borne_exclue.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion remboursement_borne_exclue.radiation_requise = Due
+  assertion remboursement_borne_exclue.délais_de_demande = [
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2025-03-01|
+      -- échéance: Présent contenu |2026-02-28|
+      -- état_de_la_demande: HorsDélai };
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable }]
+
+  # Même cas sans appréciation de la borne : radiation due, échéance non établie, demande à qualifier.
+  définition remboursement_borne_à_qualifier.date_d_application égal à |2005-08-25|
+  définition remboursement_borne_à_qualifier.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_borne_à_qualifier.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_borne_à_qualifier.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_borne_à_qualifier.demande_de_radiation_déposée égal à SurvenuLe contenu |2026-03-01|
+  définition remboursement_borne_à_qualifier.date_d_observation égal à |2026-04-01|
+  définition remboursement_borne_à_qualifier.appréciation_borne_du_délai_après_remboursement égal à MonnaieFinancierR213_22BorneDuDélaiAprèsRemboursement.ÀQualifier
+  définition remboursement_borne_à_qualifier.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_borne_à_qualifier.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion remboursement_borne_à_qualifier.radiation_requise = Due
+  assertion remboursement_borne_à_qualifier.délais_de_demande = [
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2025-03-01|
+      -- échéance: Absent
+      -- état_de_la_demande: MonnaieFinancierR213_22Demande.ÀQualifier };
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable }]
+
+  # Cas d'essai synthétique : remboursement le 2025-03-01, pas de demande, observation le 2026-03-01
+  # (échéance incluse 2026-03-01) : en cours.
+  définition remboursement_en_cours.date_d_application égal à |2005-08-25|
+  définition remboursement_en_cours.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_en_cours.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_en_cours.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_en_cours.demande_de_radiation_déposée égal à NonSurvenu
+  définition remboursement_en_cours.date_d_observation égal à |2026-03-01|
+  définition remboursement_en_cours.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_en_cours.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_en_cours.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion remboursement_en_cours.radiation_requise = Due
+  assertion (Liste.premier_élément de remboursement_en_cours.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2025-03-01|
+      -- échéance: Présent contenu |2026-03-01|
+      -- état_de_la_demande: EnCours }
+
+  # Même cas, observation le 2026-03-02, lendemain de l'échéance, sans demande : hors délai.
+  définition remboursement_sans_demande_hors_délai.date_d_application égal à |2005-08-25|
+  définition remboursement_sans_demande_hors_délai.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_sans_demande_hors_délai.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_sans_demande_hors_délai.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_sans_demande_hors_délai.demande_de_radiation_déposée égal à NonSurvenu
+  définition remboursement_sans_demande_hors_délai.date_d_observation égal à |2026-03-02|
+  définition remboursement_sans_demande_hors_délai.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_sans_demande_hors_délai.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_sans_demande_hors_délai.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion remboursement_sans_demande_hors_délai.radiation_requise = Due
+  assertion (Liste.premier_élément de remboursement_sans_demande_hors_délai.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2025-03-01|
+      -- échéance: Présent contenu |2026-03-01|
+      -- état_de_la_demande: HorsDélai }
+
+  # Cas d'essai synthétique tiré de la fiche : remboursement le 2024-02-29, demande le 2025-03-01,
+  # anniversaire au 28 février, borne incluse : échéance 2025-02-28, hors délai.
+  définition remboursement_29_février_au_28.date_d_application égal à |2005-08-25|
+  définition remboursement_29_février_au_28.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2024-02-29|
+  définition remboursement_29_février_au_28.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_29_février_au_28.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_29_février_au_28.demande_de_radiation_déposée égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_29_février_au_28.date_d_observation égal à |2025-04-01|
+  définition remboursement_29_février_au_28.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_29_février_au_28.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_29_février_au_28.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion remboursement_29_février_au_28.radiation_requise = Due
+  assertion (Liste.premier_élément de remboursement_29_février_au_28.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2024-02-29|
+      -- échéance: Présent contenu |2025-02-28|
+      -- état_de_la_demande: HorsDélai }
+
+  # Même cas, anniversaire au 1er mars : échéance 2025-03-01, dans le délai.
+  définition remboursement_29_février_au_1er_mars.date_d_application égal à |2005-08-25|
+  définition remboursement_29_février_au_1er_mars.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2024-02-29|
+  définition remboursement_29_février_au_1er_mars.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_29_février_au_1er_mars.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_29_février_au_1er_mars.demande_de_radiation_déposée égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_29_février_au_1er_mars.date_d_observation égal à |2025-04-01|
+  définition remboursement_29_février_au_1er_mars.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_29_février_au_1er_mars.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_29_février_au_1er_mars.appréciation_anniversaire_du_29_février égal à PremierJourDeMars
+  assertion remboursement_29_février_au_1er_mars.radiation_requise = Due
+  assertion (Liste.premier_élément de remboursement_29_février_au_1er_mars.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2024-02-29|
+      -- échéance: Présent contenu |2025-03-01|
+      -- état_de_la_demande: DansLeDélai }
+
+  # Même cas sans appréciation du 29 février : échéance non établie, demande à qualifier.
+  définition remboursement_29_février_à_qualifier.date_d_application égal à |2005-08-25|
+  définition remboursement_29_février_à_qualifier.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2024-02-29|
+  définition remboursement_29_février_à_qualifier.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_29_février_à_qualifier.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_29_février_à_qualifier.demande_de_radiation_déposée égal à SurvenuLe contenu |2025-03-01|
+  définition remboursement_29_février_à_qualifier.date_d_observation égal à |2025-04-01|
+  définition remboursement_29_février_à_qualifier.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_29_février_à_qualifier.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition remboursement_29_février_à_qualifier.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion remboursement_29_février_à_qualifier.radiation_requise = Due
+  assertion (Liste.premier_élément de remboursement_29_février_à_qualifier.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2024-02-29|
+      -- échéance: Absent
+      -- état_de_la_demande: MonnaieFinancierR213_22Demande.ÀQualifier }
+
+  # Cas d'essai synthétique : remboursement le 2026-05-01, observation le 2026-04-30 : motif non établi,
+  # aucun motif, radiation non due.
+  définition remboursement_postérieur_à_l_observation.date_d_application égal à |2005-08-25|
+  définition remboursement_postérieur_à_l_observation.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2026-05-01|
+  définition remboursement_postérieur_à_l_observation.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_postérieur_à_l_observation.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_postérieur_à_l_observation.demande_de_radiation_déposée égal à NonSurvenu
+  définition remboursement_postérieur_à_l_observation.date_d_observation égal à |2026-04-30|
+  définition remboursement_postérieur_à_l_observation.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_postérieur_à_l_observation.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition remboursement_postérieur_à_l_observation.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion remboursement_postérieur_à_l_observation.radiation_requise = NonDue
+  assertion remboursement_postérieur_à_l_observation.délais_de_demande = [
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable };
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable }]
+
+  # Cas d'essai synthétique : remboursement de date inconnue, pas de décision : radiation à qualifier.
+  définition remboursement_date_inconnue.date_d_application égal à |2005-08-25|
+  définition remboursement_date_inconnue.remboursement_intégral_des_obligations égal à DateInconnue
+  définition remboursement_date_inconnue.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition remboursement_date_inconnue.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition remboursement_date_inconnue.demande_de_radiation_déposée égal à NonSurvenu
+  définition remboursement_date_inconnue.date_d_observation égal à |2026-04-30|
+  définition remboursement_date_inconnue.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition remboursement_date_inconnue.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition remboursement_date_inconnue.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion remboursement_date_inconnue.radiation_requise = MonnaieFinancierR213_22Radiation.ÀQualifier
+  assertion (Liste.premier_élément de remboursement_date_inconnue.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: MonnaieFinancierR213_22Demande.ÀQualifier }
+
+  # Cas d'essai synthétique : remboursement le 2025-03-01, demande déposée à une date inconnue : à
+  # qualifier.
+  définition demande_date_inconnue.date_d_application égal à |2005-08-25|
+  définition demande_date_inconnue.remboursement_intégral_des_obligations égal à SurvenuLe contenu |2025-03-01|
+  définition demande_date_inconnue.décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+  définition demande_date_inconnue.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition demande_date_inconnue.demande_de_radiation_déposée égal à DateInconnue
+  définition demande_date_inconnue.date_d_observation égal à |2026-04-01|
+  définition demande_date_inconnue.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition demande_date_inconnue.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition demande_date_inconnue.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion demande_date_inconnue.radiation_requise = Due
+  assertion (Liste.premier_élément de demande_date_inconnue.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Présent contenu |2025-03-01|
+      -- échéance: Présent contenu |2026-03-01|
+      -- état_de_la_demande: MonnaieFinancierR213_22Demande.ÀQualifier }
+
+  # Cas d'essai synthétique : décision le 2024-06-10, aucune émission, observation le 2025-07-01,
+  # demande le 2025-06-20 ; échéance à l'anniversaire 2025-06-10 : hors délai.
+  définition aucune_émission_dès_l_anniversaire.date_d_application égal à |2005-08-25|
+  définition aucune_émission_dès_l_anniversaire.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition aucune_émission_dès_l_anniversaire.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition aucune_émission_dès_l_anniversaire.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition aucune_émission_dès_l_anniversaire.demande_de_radiation_déposée égal à SurvenuLe contenu |2025-06-20|
+  définition aucune_émission_dès_l_anniversaire.date_d_observation égal à |2025-07-01|
+  définition aucune_émission_dès_l_anniversaire.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition aucune_émission_dès_l_anniversaire.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition aucune_émission_dès_l_anniversaire.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion aucune_émission_dès_l_anniversaire.radiation_requise = Due
+  assertion aucune_émission_dès_l_anniversaire.délais_de_demande = [
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: RemboursementIntégralDesObligations
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable };
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Présent contenu |2025-06-10|
+      -- échéance: Présent contenu |2025-06-10|
+      -- état_de_la_demande: HorsDélai }]
+
+  # Même cas, délai « dans l'année qui suit l'anniversaire » : échéance 2026-06-10, dans le délai.
+  définition aucune_émission_année_suivante.date_d_application égal à |2005-08-25|
+  définition aucune_émission_année_suivante.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition aucune_émission_année_suivante.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition aucune_émission_année_suivante.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition aucune_émission_année_suivante.demande_de_radiation_déposée égal à SurvenuLe contenu |2025-06-20|
+  définition aucune_émission_année_suivante.date_d_observation égal à |2025-07-01|
+  définition aucune_émission_année_suivante.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition aucune_émission_année_suivante.appréciation_délai_pour_absence_d_émission égal à DansLAnnéeQuiSuitLAnniversaire
+  définition aucune_émission_année_suivante.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion aucune_émission_année_suivante.radiation_requise = Due
+  assertion (Liste.dernier_élément de aucune_émission_année_suivante.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Présent contenu |2025-06-10|
+      -- échéance: Présent contenu |2026-06-10|
+      -- état_de_la_demande: DansLeDélai }
+
+  # Même cas sans appréciation du délai : échéance non établie, demande à qualifier.
+  définition aucune_émission_délai_à_qualifier.date_d_application égal à |2005-08-25|
+  définition aucune_émission_délai_à_qualifier.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition aucune_émission_délai_à_qualifier.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition aucune_émission_délai_à_qualifier.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition aucune_émission_délai_à_qualifier.demande_de_radiation_déposée égal à SurvenuLe contenu |2025-06-20|
+  définition aucune_émission_délai_à_qualifier.date_d_observation égal à |2025-07-01|
+  définition aucune_émission_délai_à_qualifier.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition aucune_émission_délai_à_qualifier.appréciation_délai_pour_absence_d_émission égal à MonnaieFinancierR213_22DélaiPourAbsenceDÉmission.ÀQualifier
+  définition aucune_émission_délai_à_qualifier.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion aucune_émission_délai_à_qualifier.radiation_requise = Due
+  assertion (Liste.dernier_élément de aucune_émission_délai_à_qualifier.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Présent contenu |2025-06-10|
+      -- échéance: Absent
+      -- état_de_la_demande: MonnaieFinancierR213_22Demande.ÀQualifier }
+
+  # Cas d'essai synthétique : décision le 2024-06-10, émission le 2025-06-09, veille de l'anniversaire :
+  # motif éteint, radiation non due.
+  définition émission_antérieure.date_d_application égal à |2005-08-25|
+  définition émission_antérieure.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition émission_antérieure.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition émission_antérieure.émission_intervenue_depuis_la_décision égal à ÉmissionIntervenueLe contenu |2025-06-09|
+  définition émission_antérieure.demande_de_radiation_déposée égal à NonSurvenu
+  définition émission_antérieure.date_d_observation égal à |2025-07-01|
+  définition émission_antérieure.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition émission_antérieure.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition émission_antérieure.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion émission_antérieure.radiation_requise = NonDue
+  assertion (Liste.dernier_élément de émission_antérieure.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: NonApplicable }
+
+  # Même cas, émission le 2025-06-10, jour de l'anniversaire : motif éteint (lecture du TODO juridique).
+  définition émission_le_jour_anniversaire.date_d_application égal à |2005-08-25|
+  définition émission_le_jour_anniversaire.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition émission_le_jour_anniversaire.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition émission_le_jour_anniversaire.émission_intervenue_depuis_la_décision égal à ÉmissionIntervenueLe contenu |2025-06-10|
+  définition émission_le_jour_anniversaire.demande_de_radiation_déposée égal à NonSurvenu
+  définition émission_le_jour_anniversaire.date_d_observation égal à |2025-07-01|
+  définition émission_le_jour_anniversaire.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition émission_le_jour_anniversaire.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition émission_le_jour_anniversaire.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion émission_le_jour_anniversaire.radiation_requise = NonDue
+
+  # Même cas, émission le 2025-06-11, lendemain de l'anniversaire : motif établi ; sans demande et
+  # observation le 2025-07-01 après l'échéance 2025-06-10 : hors délai.
+  définition émission_postérieure.date_d_application égal à |2005-08-25|
+  définition émission_postérieure.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition émission_postérieure.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition émission_postérieure.émission_intervenue_depuis_la_décision égal à ÉmissionIntervenueLe contenu |2025-06-11|
+  définition émission_postérieure.demande_de_radiation_déposée égal à NonSurvenu
+  définition émission_postérieure.date_d_observation égal à |2025-07-01|
+  définition émission_postérieure.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition émission_postérieure.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition émission_postérieure.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion émission_postérieure.radiation_requise = Due
+  assertion (Liste.dernier_élément de émission_postérieure.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Présent contenu |2025-06-10|
+      -- échéance: Présent contenu |2025-06-10|
+      -- état_de_la_demande: HorsDélai }
+
+  # Même décision, émission de date inconnue : radiation à qualifier.
+  définition émission_inconnue.date_d_application égal à |2005-08-25|
+  définition émission_inconnue.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition émission_inconnue.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition émission_inconnue.émission_intervenue_depuis_la_décision égal à ÉmissionInconnue
+  définition émission_inconnue.demande_de_radiation_déposée égal à NonSurvenu
+  définition émission_inconnue.date_d_observation égal à |2025-07-01|
+  définition émission_inconnue.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition émission_inconnue.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition émission_inconnue.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion émission_inconnue.radiation_requise = MonnaieFinancierR213_22Radiation.ÀQualifier
+  assertion (Liste.dernier_élément de émission_inconnue.délais_de_demande) = Présent contenu
+    MonnaieFinancierR213_22DélaiDeDemande {
+      -- motif: AucuneÉmissionUnAnAprèsLaDécision
+      -- déclenchement: Absent
+      -- échéance: Absent
+      -- état_de_la_demande: MonnaieFinancierR213_22Demande.ÀQualifier }
+
+  # Même décision, aucune émission, observation le 2025-06-09, veille de l'anniversaire : non établi.
+  définition anniversaire_non_atteint.date_d_application égal à |2005-08-25|
+  définition anniversaire_non_atteint.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition anniversaire_non_atteint.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-06-10|
+  définition anniversaire_non_atteint.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition anniversaire_non_atteint.demande_de_radiation_déposée égal à NonSurvenu
+  définition anniversaire_non_atteint.date_d_observation égal à |2025-06-09|
+  définition anniversaire_non_atteint.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition anniversaire_non_atteint.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition anniversaire_non_atteint.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion anniversaire_non_atteint.radiation_requise = NonDue
+
+  # Cas d'essai synthétique : décision de date inconnue, remboursement non survenu : à qualifier.
+  définition décision_date_inconnue.date_d_application égal à |2005-08-25|
+  définition décision_date_inconnue.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition décision_date_inconnue.décision_de_l_assemblée_générale_d_émettre égal à DateInconnue
+  définition décision_date_inconnue.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition décision_date_inconnue.demande_de_radiation_déposée égal à NonSurvenu
+  définition décision_date_inconnue.date_d_observation égal à |2025-07-01|
+  définition décision_date_inconnue.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition décision_date_inconnue.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition décision_date_inconnue.appréciation_anniversaire_du_29_février égal à DernierJourDeFévrier
+  assertion décision_date_inconnue.radiation_requise = MonnaieFinancierR213_22Radiation.ÀQualifier
+
+  # Cas d'essai synthétique : décision le 2024-02-29, aucune émission, sans appréciation du 29 février :
+  # anniversaire non établi, radiation à qualifier.
+  définition décision_29_février_à_qualifier.date_d_application égal à |2005-08-25|
+  définition décision_29_février_à_qualifier.remboursement_intégral_des_obligations égal à NonSurvenu
+  définition décision_29_février_à_qualifier.décision_de_l_assemblée_générale_d_émettre égal à SurvenuLe contenu |2024-02-29|
+  définition décision_29_février_à_qualifier.émission_intervenue_depuis_la_décision égal à AucuneÉmission
+  définition décision_29_février_à_qualifier.demande_de_radiation_déposée égal à NonSurvenu
+  définition décision_29_février_à_qualifier.date_d_observation égal à |2025-07-01|
+  définition décision_29_février_à_qualifier.appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+  définition décision_29_février_à_qualifier.appréciation_délai_pour_absence_d_émission égal à DèsLAnniversaire
+  définition décision_29_février_à_qualifier.appréciation_anniversaire_du_29_février égal à MonnaieFinancierR213_22AnniversaireDu29Février.ÀQualifier
+  assertion décision_29_février_à_qualifier.radiation_requise = MonnaieFinancierR213_22Radiation.ÀQualifier
 ```

@@ -4,6 +4,8 @@ Lorsqu'en application du deuxième alinéa de l'article L. 221-26, l'autorité a
 
 Interface `ProcédureSanctionLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date de notification, la date de la réponse de l'intéressé (observations ou acceptation) si elle est connue, l'état des observations et, en appréciation, la date de départ du délai de trente jours et le décompte du jour de notification, que le texte ne fixe pas. La sortie donne le terme du délai (`Absent` sans ces appréciations), la situation de la réponse (`ÀQualifier` sans point de départ, ou entre les deux termes possibles sans décompte choisi, candidat AMBIGUITE de la fiche) et l'exigence de motivation d'une décision qui écarte des observations.
+
 ```catala
 déclaration énumération ProcédureSanctionLivretJeuneDécompteDuDélai:
   -- JourDeNotificationExclu
@@ -31,66 +33,183 @@ déclaration champ d'application ProcédureSanctionLivretJeune:
   résultat date_limite_de_réponse contenu optionnel de date
   résultat situation_de_la_réponse contenu ProcédureSanctionLivretJeuneSituationDeLaRéponse
   résultat motivation_exigée contenu booléen
-```
 
-```catala
-# Article R221-81 LEGIARTI000006683535
-définition délai_de_trente_jours_exclu égal à 30 jours
-
-# Article R221-81 LEGIARTI000006683535
-définition délai_jour_inclus_après_départ égal à 29 jours
+# Article R221-81, première phrase : « dans un délai de trente jours » ; terme selon le décompte du jour
+# de notification (fiche) : départ + 30 jours s'il est exclu, + 29 jours s'il est inclus.
+déclaration terme_du_délai_r221_81 contenu date
+  dépend de
+    départ contenu date,
+    décompte contenu ProcédureSanctionLivretJeuneDécompteDuDélai
+  égal à
+    selon décompte sous forme
+    # Article R221-81, première phrase : trente jours, jour de notification exclu (30 jour).
+    -- JourDeNotificationExclu : départ + 30 jour
+    # Article R221-81, première phrase : trente jours, jour de notification inclus (29 jour).
+    -- JourDeNotificationInclus : départ + 29 jour
 
 champ d'application ProcédureSanctionLivretJeune:
-  # Article R221-81 LEGIARTI000006683535
+  # LEGIARTI000006683535, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
+  # Article R221-81, première phrase : terme du délai de trente jours, connu seulement quand le point de
+  # départ et le décompte sont qualifiés.
+  # TODO juridique : le texte ne dit ni à quelle date le délai commence, ni si le jour de notification
+  # compte, ni si un terme non ouvrable est reporté ; ce report n'est pas appliqué.
   définition date_limite_de_réponse égal à
     selon appréciation_date_de_départ_du_délai sous forme
-    -- Présent départ :
-      selon appréciation_décompte_du_délai sous forme
-      -- Présent décompte :
-        Présent (si décompte = JourDeNotificationExclu
-                 alors départ + délai_de_trente_jours_exclu
-                 sinon départ + délai_jour_inclus_après_départ)
-      -- Absent : Absent
     -- Absent : Absent
+    -- Présent contenu départ :
+      (selon appréciation_décompte_du_délai sous forme
+       -- Absent : Absent
+       -- Présent contenu décompte : Présent contenu (terme_du_délai_r221_81 de départ, décompte))
 
-  définition situation_de_la_réponse égal à
+  # Article R221-81, première phrase (fiche) : réponse non datée.
+  définition situation_de_la_réponse sous condition date_de_réponse = Absent
+  conséquence égal à DateDeRéponseInconnue
+  # Article R221-81, première phrase : réponse datée, comparée au terme ; le jour du terme est inclus.
+  # Sans point de départ, la situation reste à qualifier ; sans décompte, une réponse comprise entre
+  # les deux termes possibles reste à qualifier (candidat AMBIGUITE de la fiche).
+  définition situation_de_la_réponse sous condition non (date_de_réponse = Absent)
+  conséquence égal à
     selon date_de_réponse sous forme
     -- Absent : DateDeRéponseInconnue
-    -- Présent réponse :
-      selon appréciation_date_de_départ_du_délai sous forme
-      -- Absent : ÀQualifier
-      -- Présent départ :
-        selon appréciation_décompte_du_délai sous forme
-        -- Présent décompte :
-          si réponse <= (si décompte = JourDeNotificationExclu
-                         alors départ + délai_de_trente_jours_exclu
-                         sinon départ + délai_jour_inclus_après_départ)
-          alors DansLeDélai
-          sinon HorsDuDélai
-        -- Absent :
-          si réponse <= (départ + délai_jour_inclus_après_départ)
-          alors DansLeDélai
-          sinon si réponse > (départ + délai_de_trente_jours_exclu)
-          alors HorsDuDélai
-          sinon ÀQualifier
+    -- Présent contenu répondu_le :
+      (selon appréciation_date_de_départ_du_délai sous forme
+       -- Absent : ProcédureSanctionLivretJeuneSituationDeLaRéponse.ÀQualifier
+       -- Présent contenu départ :
+         (selon appréciation_décompte_du_délai sous forme
+          -- Présent contenu décompte :
+            si répondu_le <= terme_du_délai_r221_81 de départ, décompte alors DansLeDélai
+            sinon HorsDuDélai
+          -- Absent :
+            si répondu_le <= terme_du_délai_r221_81 de départ, JourDeNotificationInclus
+            alors DansLeDélai
+            sinon si répondu_le > terme_du_délai_r221_81 de départ, JourDeNotificationExclu
+            alors HorsDuDélai
+            sinon ProcédureSanctionLivretJeuneSituationDeLaRéponse.ÀQualifier))
 
-  définition motivation_exigée égal à
-    observations = FormuléesÉcartées
+  # Article R221-81, deuxième phrase : « Lorsque l'autorité administrative compétente écarte ces
+  # observations, sa décision doit être motivée. »
+  définition motivation_exigée sous condition observations = FormuléesÉcartées
+  conséquence égal à vrai
+  # Article R221-81, deuxième phrase : sans observations écartées, l'obligation ne naît pas.
+  définition motivation_exigée sous condition non (observations = FormuléesÉcartées)
+  conséquence égal à faux
 ```
 
 ```catala
 #[test]
-déclaration champ d'application TestTermeDuDélai:
-  résultat terme_exclu_conforme contenu booléen
-  résultat terme_inclus_conforme contenu booléen
+déclaration champ d'application TestProcédureSanctionLivretJeune:
+  exclu_dans_le_délai champ d'application ProcédureSanctionLivretJeune
+  inclus_hors_du_délai champ d'application ProcédureSanctionLivretJeune
+  exclu_lendemain_du_terme champ d'application ProcédureSanctionLivretJeune
+  inclus_au_terme champ d'application ProcédureSanctionLivretJeune
+  sans_décompte_entre_les_termes champ d'application ProcédureSanctionLivretJeune
+  sans_décompte_avant_les_termes champ d'application ProcédureSanctionLivretJeune
+  sans_décompte_après_les_termes champ d'application ProcédureSanctionLivretJeune
+  sans_point_de_départ champ d'application ProcédureSanctionLivretJeune
+  réponse_non_datée champ d'application ProcédureSanctionLivretJeune
+  observations_non_écartées champ d'application ProcédureSanctionLivretJeune
 
-champ d'application TestTermeDuDélai:
-  # Article R221-81 LEGIARTI000006683535
-  définition terme_exclu_conforme égal à |2026-01-10| + délai_de_trente_jours_exclu = |2026-02-09|
-  # Article R221-81 LEGIARTI000006683535
-  définition terme_inclus_conforme égal à |2026-01-10| + délai_jour_inclus_après_départ = |2026-02-08|
-  assertion terme_exclu_conforme
-  assertion terme_inclus_conforme
+champ d'application TestProcédureSanctionLivretJeune:
+  # Cas d'essai synthétique tiré de la fiche : départ le 2026-06-01, réponse le 2026-07-01, jour exclu ;
+  # terme le 2026-07-01, dans le délai ; observations écartées, motivation exigée.
+  définition exclu_dans_le_délai.date_d_application égal à |2005-08-25|
+  définition exclu_dans_le_délai.date_de_notification égal à |2026-06-01|
+  définition exclu_dans_le_délai.date_de_réponse égal à Présent contenu |2026-07-01|
+  définition exclu_dans_le_délai.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition exclu_dans_le_délai.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationExclu
+  définition exclu_dans_le_délai.observations égal à FormuléesÉcartées
+  assertion exclu_dans_le_délai.date_limite_de_réponse = Présent contenu |2026-07-01|
+  assertion exclu_dans_le_délai.situation_de_la_réponse = DansLeDélai
+  assertion exclu_dans_le_délai.motivation_exigée = vrai
+
+  # Même cas, jour inclus : terme le 2026-06-30, hors du délai ; aucune observation.
+  définition inclus_hors_du_délai.date_d_application égal à |2005-08-25|
+  définition inclus_hors_du_délai.date_de_notification égal à |2026-06-01|
+  définition inclus_hors_du_délai.date_de_réponse égal à Présent contenu |2026-07-01|
+  définition inclus_hors_du_délai.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition inclus_hors_du_délai.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationInclus
+  définition inclus_hors_du_délai.observations égal à Aucune
+  assertion inclus_hors_du_délai.date_limite_de_réponse = Présent contenu |2026-06-30|
+  assertion inclus_hors_du_délai.situation_de_la_réponse = HorsDuDélai
+  assertion inclus_hors_du_délai.motivation_exigée = faux
+
+  # Cas d'essai synthétique : jour exclu, réponse le 2026-07-02, lendemain du terme : hors du délai.
+  définition exclu_lendemain_du_terme.date_d_application égal à |2005-08-25|
+  définition exclu_lendemain_du_terme.date_de_notification égal à |2026-06-01|
+  définition exclu_lendemain_du_terme.date_de_réponse égal à Présent contenu |2026-07-02|
+  définition exclu_lendemain_du_terme.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition exclu_lendemain_du_terme.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationExclu
+  définition exclu_lendemain_du_terme.observations égal à Aucune
+  assertion exclu_lendemain_du_terme.situation_de_la_réponse = HorsDuDélai
+
+  # Cas d'essai synthétique : jour inclus, réponse le 2026-06-30, au terme : dans le délai.
+  définition inclus_au_terme.date_d_application égal à |2005-08-25|
+  définition inclus_au_terme.date_de_notification égal à |2026-06-01|
+  définition inclus_au_terme.date_de_réponse égal à Présent contenu |2026-06-30|
+  définition inclus_au_terme.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition inclus_au_terme.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationInclus
+  définition inclus_au_terme.observations égal à Aucune
+  assertion inclus_au_terme.situation_de_la_réponse = DansLeDélai
+
+  # Cas d'essai synthétique tiré de la fiche : sans décompte, réponse le 2026-07-01, après le terme jour
+  # inclus (2026-06-30) et au terme jour exclu (2026-07-01) : à qualifier ; terme absent.
+  définition sans_décompte_entre_les_termes.date_d_application égal à |2005-08-25|
+  définition sans_décompte_entre_les_termes.date_de_notification égal à |2026-06-01|
+  définition sans_décompte_entre_les_termes.date_de_réponse égal à Présent contenu |2026-07-01|
+  définition sans_décompte_entre_les_termes.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition sans_décompte_entre_les_termes.appréciation_décompte_du_délai égal à Absent
+  définition sans_décompte_entre_les_termes.observations égal à Aucune
+  assertion sans_décompte_entre_les_termes.date_limite_de_réponse = Absent
+  assertion sans_décompte_entre_les_termes.situation_de_la_réponse = ProcédureSanctionLivretJeuneSituationDeLaRéponse.ÀQualifier
+
+  # Cas d'essai synthétique : sans décompte, réponse le 2026-06-30, au plus tôt des deux termes.
+  définition sans_décompte_avant_les_termes.date_d_application égal à |2005-08-25|
+  définition sans_décompte_avant_les_termes.date_de_notification égal à |2026-06-01|
+  définition sans_décompte_avant_les_termes.date_de_réponse égal à Présent contenu |2026-06-30|
+  définition sans_décompte_avant_les_termes.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition sans_décompte_avant_les_termes.appréciation_décompte_du_délai égal à Absent
+  définition sans_décompte_avant_les_termes.observations égal à Aucune
+  assertion sans_décompte_avant_les_termes.situation_de_la_réponse = DansLeDélai
+
+  # Cas d'essai synthétique : sans décompte, réponse le 2026-07-02, après le plus tard des deux termes.
+  définition sans_décompte_après_les_termes.date_d_application égal à |2005-08-25|
+  définition sans_décompte_après_les_termes.date_de_notification égal à |2026-06-01|
+  définition sans_décompte_après_les_termes.date_de_réponse égal à Présent contenu |2026-07-02|
+  définition sans_décompte_après_les_termes.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition sans_décompte_après_les_termes.appréciation_décompte_du_délai égal à Absent
+  définition sans_décompte_après_les_termes.observations égal à Aucune
+  assertion sans_décompte_après_les_termes.situation_de_la_réponse = HorsDuDélai
+
+  # Cas d'essai synthétique : point de départ non qualifié ; terme absent, situation à qualifier.
+  définition sans_point_de_départ.date_d_application égal à |2005-08-25|
+  définition sans_point_de_départ.date_de_notification égal à |2026-06-01|
+  définition sans_point_de_départ.date_de_réponse égal à Présent contenu |2026-06-10|
+  définition sans_point_de_départ.appréciation_date_de_départ_du_délai égal à Absent
+  définition sans_point_de_départ.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationExclu
+  définition sans_point_de_départ.observations égal à Aucune
+  assertion sans_point_de_départ.date_limite_de_réponse = Absent
+  assertion sans_point_de_départ.situation_de_la_réponse = ProcédureSanctionLivretJeuneSituationDeLaRéponse.ÀQualifier
+
+  # Cas d'essai synthétique : réponse non datée.
+  définition réponse_non_datée.date_d_application égal à |2005-08-25|
+  définition réponse_non_datée.date_de_notification égal à |2026-06-01|
+  définition réponse_non_datée.date_de_réponse égal à Absent
+  définition réponse_non_datée.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition réponse_non_datée.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationExclu
+  définition réponse_non_datée.observations égal à FormuléesNonÉcartées
+  assertion réponse_non_datée.date_limite_de_réponse = Présent contenu |2026-07-01|
+  assertion réponse_non_datée.situation_de_la_réponse = DateDeRéponseInconnue
+  assertion réponse_non_datée.motivation_exigée = faux
+
+  # Cas d'essai synthétique : observations formulées et non écartées ; pas de motivation exigée.
+  définition observations_non_écartées.date_d_application égal à |2005-08-25|
+  définition observations_non_écartées.date_de_notification égal à |2026-06-01|
+  définition observations_non_écartées.date_de_réponse égal à Présent contenu |2026-06-15|
+  définition observations_non_écartées.appréciation_date_de_départ_du_délai égal à Présent contenu |2026-06-01|
+  définition observations_non_écartées.appréciation_décompte_du_délai égal à Présent contenu JourDeNotificationExclu
+  définition observations_non_écartées.observations égal à FormuléesNonÉcartées
+  assertion observations_non_écartées.situation_de_la_réponse = DansLeDélai
+  assertion observations_non_écartées.motivation_exigée = faux
 ```

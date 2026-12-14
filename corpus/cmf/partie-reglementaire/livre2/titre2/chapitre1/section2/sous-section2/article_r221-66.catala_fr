@@ -4,6 +4,8 @@ Cette convention type précise les obligations des organismes en matière d'info
 
 Interface `PlanÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit le nombre de titulaires du plan d'épargne populaire, éventuellement inconnu (`Absent`). La sortie dit si la contrainte « un seul titulaire » est respectée (`TitulaireUnique`), violée (`PlusieursTitulaires`), sans objet faute de titulaire (`AucunTitulaire`), ou si le nombre est inconnu ou négatif ; la convention type et l'affectation des versements ne sont pas calculées.
+
 ```catala
 déclaration énumération PlanÉpargnePopulaireTitularité:
   -- TitulaireUnique
@@ -16,39 +18,59 @@ déclaration champ d'application PlanÉpargnePopulaire:
   entrée date_d_application contenu date
   entrée nombre_de_titulaires contenu optionnel de entier
   résultat titularité contenu PlanÉpargnePopulaireTitularité
-```
-
-```catala
-# LEGIARTI000006683389
-constante date_de_debut_de_version contenu date égal à |2005-08-25|
 
 champ d'application PlanÉpargnePopulaire:
-  # LEGIARTI000006683389, début de validité de la version.
+  # LEGIARTI000006683389, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
+  # Article R221-66, deuxième phrase : « Un plan d'épargne populaire ne peut avoir qu'un seul
+  # titulaire » ; le nombre reçu est rangé selon cette contrainte, le nombre non reçu reste inconnu.
   définition titularité égal à
-    selon nombre_de_titulaires:
-      cas Absent : NombreDeTitulairesInconnu
-      cas Présent n:
-        # Article R221-66 : un seul titulaire possible ; 0, 1 ou plusieurs, un nombre négatif est invalide
-        si n inférieur à 0 alors NombreDeTitulairesInvalide
-        sinon si n égal à 0 alors AucunTitulaire
-        sinon si n égal à 1 alors TitulaireUnique
-        sinon PlusieursTitulaires
+    selon nombre_de_titulaires sous forme
+    -- Absent : NombreDeTitulairesInconnu
+    -- Présent contenu compte_reçu :
+      # Article R221-66, deuxième phrase (fiche) : un compte négatif (sous 0) est une entrée invalide.
+      si compte_reçu < 0 alors NombreDeTitulairesInvalide
+      # Article R221-66, deuxième phrase (fiche) : 0 titulaire, hors champ de la contrainte.
+      sinon si compte_reçu = 0 alors AucunTitulaire
+      # Article R221-66, deuxième phrase : « un seul titulaire » (1).
+      sinon si compte_reçu = 1 alors TitulaireUnique
+      # Article R221-66, deuxième phrase : plus d'un titulaire, contrainte violée.
+      sinon PlusieursTitulaires
 ```
 
 ```catala
 #[test]
-champ d'application TestPlusieursTitulaires:
-  définition PlanÉpargnePopulaire(
-    date_d_application égal à |2026-12-13|,
-    nombre_de_titulaires égal à Présent 2)
-  assertion titularité de PlanÉpargnePopulaire égal à PlusieursTitulaires
+déclaration champ d'application TestPlanÉpargnePopulaire:
+  titulaire_unique champ d'application PlanÉpargnePopulaire
+  deux_titulaires champ d'application PlanÉpargnePopulaire
+  aucun_titulaire champ d'application PlanÉpargnePopulaire
+  nombre_négatif champ d'application PlanÉpargnePopulaire
+  nombre_inconnu champ d'application PlanÉpargnePopulaire
 
-#[test]
-champ d'application TestTitulaireUnique:
-  définition PlanÉpargnePopulaire(
-    date_d_application égal à |2026-12-13|,
-    nombre_de_titulaires égal à Présent 1)
-  assertion titularité de PlanÉpargnePopulaire égal à TitulaireUnique
+champ d'application TestPlanÉpargnePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 titulaire.
+  définition titulaire_unique.date_d_application égal à |2005-08-25|
+  définition titulaire_unique.nombre_de_titulaires égal à Présent contenu 1
+  assertion titulaire_unique.titularité = TitulaireUnique
+
+  # Cas d'essai synthétique : 2 titulaires, juste au-dessus d'un seul.
+  définition deux_titulaires.date_d_application égal à |2005-08-25|
+  définition deux_titulaires.nombre_de_titulaires égal à Présent contenu 2
+  assertion deux_titulaires.titularité = PlusieursTitulaires
+
+  # Cas d'essai synthétique : 0 titulaire, juste en dessous d'un seul.
+  définition aucun_titulaire.date_d_application égal à |2005-08-25|
+  définition aucun_titulaire.nombre_de_titulaires égal à Présent contenu 0
+  assertion aucun_titulaire.titularité = AucunTitulaire
+
+  # Cas d'essai synthétique : -1, entrée invalide.
+  définition nombre_négatif.date_d_application égal à |2005-08-25|
+  définition nombre_négatif.nombre_de_titulaires égal à Présent contenu -1
+  assertion nombre_négatif.titularité = NombreDeTitulairesInvalide
+
+  # Cas d'essai synthétique : nombre non reçu.
+  définition nombre_inconnu.date_d_application égal à |2005-08-25|
+  définition nombre_inconnu.nombre_de_titulaires égal à Absent
+  assertion nombre_inconnu.titularité = NombreDeTitulairesInconnu
 ```

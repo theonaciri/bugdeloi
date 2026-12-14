@@ -4,8 +4,9 @@ L'autorisation de retrait mentionnée au deuxième alinéa de l'article L. 221-2
 
 Interface `NotificationRetraitLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant indique si l'autorisation de retrait ou l'opposition du représentant légal, visées au deuxième alinéa de l'article L. 221-24 (renvoi non traduit), a été notifiée par lettre recommandée avec demande d'avis de réception et si elle l'a été à l'établissement ou à l'organisme dépositaire. La sortie dit si la notification est régulière : il faut les deux conditions, quel que soit l'objet notifié.
+
 ```catala
-# Article R221-90 (LEGIARTI000006683661)
 déclaration champ d'application NotificationRetraitLivretJeune:
   entrée date_d_application contenu date
   entrée notifiée_par_lettre_recommandée_avec_avis_de_réception contenu booléen
@@ -13,37 +14,46 @@ déclaration champ d'application NotificationRetraitLivretJeune:
   résultat notification_régulière contenu booléen
 
 champ d'application NotificationRetraitLivretJeune:
-  # Article R221-90 : la règle ne s'applique qu'à partir du 2005-08-25
+  # LEGIARTI000006683661, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R221-90 (LEGIARTI000006683661) : autorisation de retrait ou opposition
-  # du représentant légal, notifiée à l'établissement ou à l'organisme dépositaire
-  # par lettre recommandée avec demande d'avis de réception (deux conditions cumulatives)
-  définition notification_régulière égale à
+  # Article R221-90 : l'autorisation ou l'opposition « est notifiée à l'établissement ou à l'organisme
+  # dépositaire par lettre recommandée avec demande d'avis de réception ».
+  définition notification_régulière sous condition
     notifiée_par_lettre_recommandée_avec_avis_de_réception
     et destinataire_est_l_établissement_ou_l_organisme_dépositaire
+  conséquence égal à vrai
+  # Article R221-90 : un autre mode ou un autre destinataire ne répond pas à l'article.
+  définition notification_régulière sous condition
+    non notifiée_par_lettre_recommandée_avec_avis_de_réception
+    ou non destinataire_est_l_établissement_ou_l_organisme_dépositaire
+  conséquence égal à faux
 ```
-
-Test de contrôle :
 
 ```catala
 #[test]
-champ d'application TestNotificationRecommandeeAuDepositaire:
-  définition NotificationRetraitLivretJeune.date_d_application égale à |2010-06-01|
-  définition NotificationRetraitLivretJeune.notifiée_par_lettre_recommandée_avec_avis_de_réception égale à vrai
-  définition NotificationRetraitLivretJeune.destinataire_est_l_établissement_ou_l_organisme_dépositaire égale à vrai
-  assertion NotificationRetraitLivretJeune.notification_régulière
+déclaration champ d'application TestNotificationRetraitLivretJeune:
+  régulière champ d'application NotificationRetraitLivretJeune
+  sans_lettre_recommandée champ d'application NotificationRetraitLivretJeune
+  autre_destinataire champ d'application NotificationRetraitLivretJeune
 
-#[test]
-champ d'application TestNotificationSansLettreRecommandee:
-  définition NotificationRetraitLivretJeune.date_d_application égale à |2010-06-01|
-  définition NotificationRetraitLivretJeune.notifiée_par_lettre_recommandée_avec_avis_de_réception égale à faux
-  définition NotificationRetraitLivretJeune.destinataire_est_l_établissement_ou_l_organisme_dépositaire égale à vrai
-  assertion non NotificationRetraitLivretJeune.notification_régulière
+champ d'application TestNotificationRetraitLivretJeune:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lettre recommandée avec
+  # avis de réception adressée à l'établissement dépositaire.
+  définition régulière.date_d_application égal à |2005-08-25|
+  définition régulière.notifiée_par_lettre_recommandée_avec_avis_de_réception égal à vrai
+  définition régulière.destinataire_est_l_établissement_ou_l_organisme_dépositaire égal à vrai
+  assertion régulière.notification_régulière = vrai
+
+  # Cas d'essai synthétique : autre mode de notification, bon destinataire.
+  définition sans_lettre_recommandée.date_d_application égal à |2005-08-25|
+  définition sans_lettre_recommandée.notifiée_par_lettre_recommandée_avec_avis_de_réception égal à faux
+  définition sans_lettre_recommandée.destinataire_est_l_établissement_ou_l_organisme_dépositaire égal à vrai
+  assertion sans_lettre_recommandée.notification_régulière = faux
+
+  # Cas d'essai synthétique : lettre recommandée adressée à un autre destinataire.
+  définition autre_destinataire.date_d_application égal à |2005-08-25|
+  définition autre_destinataire.notifiée_par_lettre_recommandée_avec_avis_de_réception égal à vrai
+  définition autre_destinataire.destinataire_est_l_établissement_ou_l_organisme_dépositaire égal à faux
+  assertion autre_destinataire.notification_régulière = faux
 ```
-
-Points à vérifier avant publication :
-- Je n'ai pas pu compiler ce fichier (aucun outil lancé, comme demandé). La syntaxe des blocs `#[test]` et des appels de champ d'application est écrite de mémoire et doit être validée avec `catala` 1.3.2.
-- Les deux tests utilisent une syntaxe d'appel (`définition NotificationRetraitLivretJeune.xxx`) qui peut nécessiter une réécriture selon la grammaire exacte de Catala 1.3.2.
-- Aucune constante n'a été ajoutée : la date `2005-08-25` figure directement dans l'assertion, comme demandé.
-- La fiche N1 reste en attente de relecture indépendante ; cette traduction ne vaut pas validation juridique.

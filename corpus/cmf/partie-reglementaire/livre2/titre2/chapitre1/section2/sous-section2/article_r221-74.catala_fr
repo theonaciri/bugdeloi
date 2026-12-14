@@ -4,6 +4,8 @@ L'opération de transfert d'un plan d'épargne populaire d'un organisme gestionn
 
 Interface `TransfertPlanÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la remise du certificat d'identification au gestionnaire, les sommes du compte de dépôt, le capital acquis au titre du contrat d'assurance et la provision mathématique constituée par les primes versées dans le plan. La sortie qualifie le transfert (`NonRetrait` avec certificat ; `NonQualifié` sans certificat, car le texte ne dit pas que l'opération est alors un retrait, candidat AMBIGUITE de la fiche), donne les sommes du compte de dépôt virées dans le cas du certificat (`Absent` sinon) et le capital d'assurance transféré, plafonné à la provision mathématique.
+
 ```catala
 déclaration énumération TransfertPlanÉpargnePopulaireQualification:
   -- NonRetrait
@@ -19,38 +21,84 @@ déclaration champ d'application TransfertPlanÉpargnePopulaire:
   résultat qualification_du_transfert contenu TransfertPlanÉpargnePopulaireQualification
   résultat montant_du_compte_de_dépôt_transféré contenu optionnel de argent
   résultat montant_du_capital_d_assurance_transféré contenu argent
-```
 
-```catala
-# Article R221-74
 champ d'application TransfertPlanÉpargnePopulaire:
+  # LEGIARTI000006683459, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R221-74, alinéa 1
-  définition qualification_du_transfert égal à
-    si certificat_d_identification_remis_au_gestionnaire_entrant
-    alors NonRetrait
-    sinon NonQualifié
+  # Article R221-74, première phrase : le transfert « ne constitue pas un retrait, si le titulaire remet
+  # … un certificat d'identification ».
+  définition qualification_du_transfert sous condition
+    certificat_d_identification_remis_au_gestionnaire_entrant
+  conséquence égal à NonRetrait
+  # TODO juridique : candidat AMBIGUITE de la fiche ; sans certificat, la lecture a contrario
+  # (retrait) n'a pas d'appréciation dans l'interface. Le texte ne qualifie pas l'opération.
+  définition qualification_du_transfert sous condition
+    non certificat_d_identification_remis_au_gestionnaire_entrant
+  conséquence égal à NonQualifié
 
-  # Article R221-74, alinéa 2 (« En ce cas » : certificat remis)
-  définition montant_du_compte_de_dépôt_transféré égal à
-    si certificat_d_identification_remis_au_gestionnaire_entrant
-    alors Présent sommes_sur_le_compte_de_dépôt
-    sinon Absent
+  # Article R221-74, deuxième phrase : « En ce cas, … les sommes figurant sur un compte de dépôt dans le
+  # premier organisme sont transférées par virement ».
+  définition montant_du_compte_de_dépôt_transféré sous condition
+    certificat_d_identification_remis_au_gestionnaire_entrant
+  conséquence égal à Présent contenu sommes_sur_le_compte_de_dépôt
+  # Article R221-74, deuxième phrase (fiche) : le virement n'est énoncé que dans le cas du certificat.
+  définition montant_du_compte_de_dépôt_transféré sous condition
+    non certificat_d_identification_remis_au_gestionnaire_entrant
+  conséquence égal à Absent
 
-  # Article R221-74, alinéa 3 (« à concurrence de » la provision)
+  # Article R221-74, troisième phrase : le capital acquis « est transféré à concurrence du montant de la
+  # provision mathématique constituée au moyen des primes versées dans le cadre du plan ».
   définition montant_du_capital_d_assurance_transféré égal à
-    Argent.min capital_acquis_du_contrat_d_assurance
+    Argent.min de capital_acquis_du_contrat_d_assurance,
       provision_mathématique_constituée_par_les_primes_versées_dans_le_plan
 ```
 
 ```catala
-# Article R221-74
 #[test]
-champ d'application TestTransfertAvecCertificat:
-  assertion qualification_du_transfert = NonRetrait
-  assertion montant_du_compte_de_dépôt_transféré = Présent 1000 €
-  assertion montant_du_capital_d_assurance_transféré = 500 €
-```
+déclaration champ d'application TestTransfertPlanÉpargnePopulaire:
+  avec_certificat champ d'application TransfertPlanÉpargnePopulaire
+  sans_certificat champ d'application TransfertPlanÉpargnePopulaire
+  capital_égal_à_la_provision champ d'application TransfertPlanÉpargnePopulaire
+  capital_inférieur_à_la_provision champ d'application TransfertPlanÉpargnePopulaire
 
-Le test ci-dessus est une ébauche : sa syntaxe n'a pas été compilée avec Catala 1.3.2 et reste à valider avec le compilateur.
+champ d'application TestTransfertPlanÉpargnePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; certificat remis,
+  # 5 000 € virés ; capital 12 000 € plafonné à la provision de 10 000 €.
+  définition avec_certificat.date_d_application égal à |2005-08-25|
+  définition avec_certificat.certificat_d_identification_remis_au_gestionnaire_entrant égal à vrai
+  définition avec_certificat.sommes_sur_le_compte_de_dépôt égal à 5 000 €
+  définition avec_certificat.capital_acquis_du_contrat_d_assurance égal à 12 000 €
+  définition avec_certificat.provision_mathématique_constituée_par_les_primes_versées_dans_le_plan égal à 10 000 €
+  assertion avec_certificat.qualification_du_transfert = NonRetrait
+  assertion avec_certificat.montant_du_compte_de_dépôt_transféré = Présent contenu 5 000 €
+  assertion avec_certificat.montant_du_capital_d_assurance_transféré = 10 000 €
+
+  # Cas d'essai synthétique : même cas sans certificat ; transfert non qualifié, virement non énoncé.
+  définition sans_certificat.date_d_application égal à |2005-08-25|
+  définition sans_certificat.certificat_d_identification_remis_au_gestionnaire_entrant égal à faux
+  définition sans_certificat.sommes_sur_le_compte_de_dépôt égal à 5 000 €
+  définition sans_certificat.capital_acquis_du_contrat_d_assurance égal à 12 000 €
+  définition sans_certificat.provision_mathématique_constituée_par_les_primes_versées_dans_le_plan égal à 10 000 €
+  assertion sans_certificat.qualification_du_transfert = NonQualifié
+  assertion sans_certificat.montant_du_compte_de_dépôt_transféré = Absent
+  assertion sans_certificat.montant_du_capital_d_assurance_transféré = 10 000 €
+
+  # Cas d'essai synthétique : capital de 10 000 € égal à la provision ; 10 000 € transférés.
+  définition capital_égal_à_la_provision.date_d_application égal à |2005-08-25|
+  définition capital_égal_à_la_provision.certificat_d_identification_remis_au_gestionnaire_entrant égal à vrai
+  définition capital_égal_à_la_provision.sommes_sur_le_compte_de_dépôt égal à 0 €
+  définition capital_égal_à_la_provision.capital_acquis_du_contrat_d_assurance égal à 10 000 €
+  définition capital_égal_à_la_provision.provision_mathématique_constituée_par_les_primes_versées_dans_le_plan égal à 10 000 €
+  assertion capital_égal_à_la_provision.montant_du_compte_de_dépôt_transféré = Présent contenu 0 €
+  assertion capital_égal_à_la_provision.montant_du_capital_d_assurance_transféré = 10 000 €
+
+  # Cas d'essai synthétique : capital de 9 999,99 € sous la provision de 10 000 € ; 9 999,99 € transférés.
+  définition capital_inférieur_à_la_provision.date_d_application égal à |2005-08-25|
+  définition capital_inférieur_à_la_provision.certificat_d_identification_remis_au_gestionnaire_entrant égal à vrai
+  définition capital_inférieur_à_la_provision.sommes_sur_le_compte_de_dépôt égal à 2 500 €
+  définition capital_inférieur_à_la_provision.capital_acquis_du_contrat_d_assurance égal à 9 999,99 €
+  définition capital_inférieur_à_la_provision.provision_mathématique_constituée_par_les_primes_versées_dans_le_plan égal à 10 000 €
+  assertion capital_inférieur_à_la_provision.montant_du_compte_de_dépôt_transféré = Présent contenu 2 500 €
+  assertion capital_inférieur_à_la_provision.montant_du_capital_d_assurance_transféré = 9 999,99 €
+```

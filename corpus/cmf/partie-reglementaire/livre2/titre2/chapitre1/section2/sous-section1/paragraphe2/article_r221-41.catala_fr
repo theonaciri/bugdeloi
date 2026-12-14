@@ -4,6 +4,8 @@ Le versement initial opéré sur un compte sur livret d'épargne populaire doit 
 
 Interface `VersementInitialLivretEpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit le montant du versement initial opéré sur le compte sur livret d'épargne populaire. La sortie vaut `Conforme` si ce versement atteint le plancher de 30 euros (l'égalité est admise : « au moins égal »), `Insuffisant` sinon ; l'article ne règle pas la conséquence d'un versement insuffisant.
+
 ```catala
 déclaration énumération VersementInitialLivretEpargnePopulaireConformité:
   -- Conforme
@@ -13,32 +15,39 @@ déclaration champ d'application VersementInitialLivretEpargnePopulaire:
   entrée date_d_application contenu date
   entrée versement_initial contenu argent
   résultat conformité_du_versement_initial contenu VersementInitialLivretEpargnePopulaireConformité
-```
-
-```catala
-# Article R221-41
-déclaration plancher_versement_initial contenu argent égal à 30 €
 
 champ d'application VersementInitialLivretEpargnePopulaire:
-  # Article R221-41
+  # LEGIARTI000006683137, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  définition conformité_du_versement_initial égal à
-    si versement_initial ≥ plancher_versement_initial
-    alors Conforme
-    sinon Insuffisant
+  # Article R221-41 : le versement initial « doit être au moins égal à 30 euros ».
+  définition conformité_du_versement_initial sous condition versement_initial >= 30 €
+  conséquence égal à Conforme
+  # Article R221-41 : versement initial inférieur à 30 euros.
+  définition conformité_du_versement_initial sous condition versement_initial < 30 €
+  conséquence égal à Insuffisant
 ```
 
 ```catala
 #[test]
-champ d'application TestVersementInitialConformeAuPlancher:
-  définition versement_initial égal à 30 €
-  définition date_d_application égal à |2005-08-25|
-  assertion conformité_du_versement_initial = Conforme
+déclaration champ d'application TestVersementInitialLivretEpargnePopulaire:
+  versement_égal_au_plancher champ d'application VersementInitialLivretEpargnePopulaire
+  versement_juste_en_dessous champ d'application VersementInitialLivretEpargnePopulaire
+  versement_juste_au_dessus champ d'application VersementInitialLivretEpargnePopulaire
 
-#[test]
-champ d'application TestVersementInitialInsuffisant:
-  définition versement_initial égal à 29,99 €
-  définition date_d_application égal à |2005-08-25|
-  assertion conformité_du_versement_initial = Insuffisant
+champ d'application TestVersementInitialLivretEpargnePopulaire:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 € = 30 €, conforme.
+  définition versement_égal_au_plancher.date_d_application égal à |2005-08-25|
+  définition versement_égal_au_plancher.versement_initial égal à 30 €
+  assertion versement_égal_au_plancher.conformité_du_versement_initial = Conforme
+
+  # Cas d'essai synthétique : 29,99 € < 30 €, insuffisant.
+  définition versement_juste_en_dessous.date_d_application égal à |2005-08-25|
+  définition versement_juste_en_dessous.versement_initial égal à 29,99 €
+  assertion versement_juste_en_dessous.conformité_du_versement_initial = Insuffisant
+
+  # Cas d'essai synthétique : 30,01 € > 30 €, conforme.
+  définition versement_juste_au_dessus.date_d_application égal à |2005-08-25|
+  définition versement_juste_au_dessus.versement_initial égal à 30,01 €
+  assertion versement_juste_au_dessus.conformité_du_versement_initial = Conforme
 ```

@@ -4,6 +4,8 @@ Les versements portent intérêt à compter du premier jour de la quinzaine suiv
 
 Interface `IntérêtsLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit la date du dépôt, la date du remboursement et la convention de quinzaine qu'il retient, que le texte ne définit pas (candidat AMBIGUITE de la fiche : demi-mois calendaire, du 1er au 15 et du 16 à la fin du mois, ou tranches de quinze jours glissant depuis le dépôt). La sortie donne, sous cette convention, le premier jour de la quinzaine suivant le dépôt, le dernier jour de la quinzaine qui précède le jour du remboursement (inclus) et le nombre de quinzaines entières productrices, nul quand la fin précède le début ; l'article ne fixe aucun taux.
+
 ```catala
 déclaration énumération ConventionQuinzaine:
   -- DemiMoisCalendaire
@@ -19,55 +21,160 @@ déclaration champ d'application IntérêtsLivretJeune:
   résultat fin_de_la_période_productrice contenu date
   résultat nombre_de_quinzaines_productrices contenu entier
 
+# Article R221-93, lecture « demi-mois calendaire » (fiche) : rang d'une quinzaine, 24 par an, 2 par
+# mois, la seconde commençant le 16 (jour au-delà de 15).
+déclaration rang_de_quinzaine_calendaire_r221_93 contenu entier
+  dépend de jour_retenu contenu date
+  égal à
+    # Article R221-93 (fiche) : 24 quinzaines par an, 2 par mois.
+    (Date.accès_année de jour_retenu) * 24 + ((Date.accès_mois de jour_retenu) - 1) * 2
+    # Article R221-93 (fiche) : seconde quinzaine du mois après le 15.
+    + (si Date.accès_jour de jour_retenu > 15 alors 1 sinon 0)
+
+# Article R221-93, lecture « quinze jours glissants » (fiche) : nombre de tranches de 15 jours entières
+# écoulées entre le dépôt et le jour du remboursement.
+déclaration tranches_écoulées_r221_93 contenu entier
+  dépend de
+    dépôt contenu date,
+    remboursement contenu date
+  égal à
+    # Article R221-93 (fiche) : tranches de 15 jours depuis le dépôt.
+    entier de (Décimal.troncature de ((remboursement - dépôt) / 15 jour))
+
 champ d'application IntérêtsLivretJeune:
-  # LEGIARTI000006683679
+  # LEGIARTI000006683679, version applicable à compter du 2005-08-25.
   assertion date_d_application >= |2005-08-25|
 
-  # LEGIARTI000006683679, alinéa 1, première phrase
-  # Demi-mois : dépôt jusqu'au 15 -> début le 16 du même mois ; dépôt après le 15 -> 1er du mois suivant.
-  # Glissant : début = dépôt + 15 jours.
-  # TODO : fonctions de date (jour, mois, année, dates à partir de nombres, arithmétique de jours) à vérifier dans la bibliothèque standard Catala 1.3.2.
+  # Article R221-93, première phrase : « Les versements portent intérêt à compter du premier jour de la
+  # quinzaine suivant le dépôt. »
   définition début_de_la_période_productrice égal à
-    si appréciation_convention_quinzaine = DemiMoisCalendaire alors
-      # Article R221-93 : demi-mois, le 15 sépare les quinzaines (dépôt jusqu'au 15 -> début le 16)
-      si jour_du_mois(date_du_dépôt) <= 15
-      alors date_de_nombres(année(date_du_dépôt), mois(date_du_dépôt), 16)
-      sinon premier_jour_du_mois_suivant(date_du_dépôt)
-    # Article R221-93 : quinzaine glissante de 15 jours
-    sinon ajouter_jours(date_du_dépôt, 15)
+    selon appréciation_convention_quinzaine sous forme
+    -- DemiMoisCalendaire :
+      # Article R221-93 (fiche) : dépôt au plus tard le 15, début le 16 du mois.
+      si Date.accès_jour de date_du_dépôt <= 15 alors
+        Date.depuis_année_mois_jour de (Date.accès_année de date_du_dépôt),
+          (Date.accès_mois de date_du_dépôt), 16
+      # Article R221-93 (fiche) : dépôt après le 15, début le 1er du mois suivant (1 jour après la fin du mois).
+      sinon (Date.dernier_jour_du_mois de date_du_dépôt) + 1 jour
+    # Article R221-93 (fiche) : la quinzaine suivante commence 15 jours après le dépôt.
+    -- QuinzeJoursGlissantsDepuisLeDépôt : date_du_dépôt + 15 jour
 
-  # LEGIARTI000006683679, alinéa 1, seconde phrase
-  # Demi-mois : remboursement jusqu'au 15 -> fin le dernier jour du mois précédent ; après le 15 -> fin le 15.
-  # Glissant : fin = dépôt + 15 × (quinzaine du remboursement) − 1 jour.
-  # TODO : à vérifier avec la même bibliothèque de dates.
+  # Article R221-93, seconde phrase : les intérêts « cessent de courir à la fin de la quinzaine qui
+  # précède le jour du remboursement » ; ce dernier jour est inclus.
   définition fin_de_la_période_productrice égal à
-    si appréciation_convention_quinzaine = DemiMoisCalendaire alors
-      # Article R221-93 : demi-mois, fin au 15 (remboursement après le 15 -> fin le 15)
-      si jour_du_mois(date_du_remboursement) <= 15
-      alors dernier_jour_du_mois_précédent(date_du_remboursement)
-      sinon date_de_nombres(année(date_du_remboursement), mois(date_du_remboursement), 15)
-    # Article R221-93 : quinzaine glissante de 15 jours, bornes incluses
-    sinon ajouter_jours(date_du_dépôt, 15 × quinzaine_glissante(date_du_dépôt, date_du_remboursement) − 1)
+    selon appréciation_convention_quinzaine sous forme
+    -- DemiMoisCalendaire :
+      # Article R221-93 (fiche) : remboursement au plus tard le 15, fin la veille du 1er du mois (1 jour).
+      si Date.accès_jour de date_du_remboursement <= 15 alors
+        (Date.premier_jour_du_mois de date_du_remboursement) - 1 jour
+      # Article R221-93 (fiche) : remboursement après le 15, fin le 15 du mois.
+      sinon Date.depuis_année_mois_jour de (Date.accès_année de date_du_remboursement),
+        (Date.accès_mois de date_du_remboursement), 15
+    # Article R221-93 (fiche) : veille (1 jour) du début de la tranche de 15 jours qui contient le
+    # remboursement.
+    -- QuinzeJoursGlissantsDepuisLeDépôt :
+      date_du_dépôt + (15 jour * (tranches_écoulées_r221_93 de date_du_dépôt, date_du_remboursement))
+      # Article R221-93 (fiche) : veille, 1 jour avant.
+      - 1 jour
 
-  # LEGIARTI000006683679, alinéa 1 et Hypothèse d'analyse
-  # Compte les quinzaines entières bornes incluses ; zéro si la fin précède le début.
-  définition nombre_de_quinzaines_productrices égal à
-    si appréciation_convention_quinzaine = DemiMoisCalendaire alors
-      # Article R221-93 : comptage bornes incluses, zéro si la fin précède le début
-      max(0, indice_quinzaine(date_du_remboursement) − indice_quinzaine(date_du_dépôt) − 1)
-    # Article R221-93 : comptage bornes incluses, zéro si la fin précède le début
-    sinon max(0, quinzaine_glissante(date_du_dépôt, date_du_remboursement) − 1)
-
-#[test]
-champ d'application TestCasAmbiguïté:
-  # Cas daté du Candidat AMBIGUITE, lecture A (demi-mois calendaire)
-  définition date_d_application égal à |2026-01-01|
-  définition date_du_dépôt égal à |2026-03-10|
-  définition date_du_remboursement égal à |2026-04-20|
-  définition appréciation_convention_quinzaine égal à DemiMoisCalendaire
-  assertion début_de_la_période_productrice = |2026-03-16|
-  assertion fin_de_la_période_productrice = |2026-04-15|
-  assertion nombre_de_quinzaines_productrices = 2
+  # Article R221-93 (fiche) : quinzaines entières de la période, bornes incluses ; aucune (0) quand la
+  # fin précède le début.
+  définition nombre_de_quinzaines_productrices sous condition
+    fin_de_la_période_productrice < début_de_la_période_productrice
+  # Article R221-93 (fiche) : aucune quinzaine productrice (0).
+  conséquence égal à 0
+  # Article R221-93 (fiche) : compte des quinzaines sous la convention retenue (1 par rang).
+  définition nombre_de_quinzaines_productrices sous condition
+    fin_de_la_période_productrice >= début_de_la_période_productrice
+  conséquence égal à
+    selon appréciation_convention_quinzaine sous forme
+    -- DemiMoisCalendaire :
+      # Article R221-93 (fiche) : de la quinzaine du début à celle de la fin, incluses (+ 1).
+      rang_de_quinzaine_calendaire_r221_93 de fin_de_la_période_productrice
+      - rang_de_quinzaine_calendaire_r221_93 de début_de_la_période_productrice + 1
+    -- QuinzeJoursGlissantsDepuisLeDépôt :
+      # Article R221-93 (fiche) : tranches écoulées moins celle du dépôt (1).
+      tranches_écoulées_r221_93 de date_du_dépôt, date_du_remboursement - 1
 ```
 
-Réserve : ce fichier n'a pas été compilé (aucun outil lancé, comme demandé). Les fonctions de date (`jour_du_mois`, `date_de_nombres`, `ajouter_jours`, `indice_quinzaine`, `quinzaine_glissante`, etc.) sont des noms de substitution à vérifier dans la bibliothèque standard de Catala 1.3.2 ; la syntaxe du bloc `#[test]` et la forme des constantes sont également à valider au compilateur. La logique suit la fiche N1 et le cas daté du Candidat AMBIGUITE (lecture A : 2026-03-16 / 2026-04-15 / 2 quinzaines ; lecture B : 2026-03-25 / 2026-04-08 / 1 quinzaine, non testée ici).
+```catala
+#[test]
+déclaration champ d'application TestIntérêtsLivretJeune:
+  calendaire_cas_de_la_fiche champ d'application IntérêtsLivretJeune
+  glissant_cas_de_la_fiche champ d'application IntérêtsLivretJeune
+  calendaire_dépôt_le_15 champ d'application IntérêtsLivretJeune
+  calendaire_dépôt_le_16 champ d'application IntérêtsLivretJeune
+  calendaire_même_quinzaine champ d'application IntérêtsLivretJeune
+  glissant_dépôt_du_3_mars champ d'application IntérêtsLivretJeune
+  glissant_même_quinzaine champ d'application IntérêtsLivretJeune
+
+champ d'application TestIntérêtsLivretJeune:
+  # Cas d'essai synthétique tiré de la fiche, lecture A : dépôt le 2026-03-10, remboursement le
+  # 2026-04-20 ; début 2026-03-16, fin 2026-04-15, deux quinzaines.
+  définition calendaire_cas_de_la_fiche.date_d_application égal à |2005-08-25|
+  définition calendaire_cas_de_la_fiche.date_du_dépôt égal à |2026-03-10|
+  définition calendaire_cas_de_la_fiche.date_du_remboursement égal à |2026-04-20|
+  définition calendaire_cas_de_la_fiche.appréciation_convention_quinzaine égal à DemiMoisCalendaire
+  assertion calendaire_cas_de_la_fiche.début_de_la_période_productrice = |2026-03-16|
+  assertion calendaire_cas_de_la_fiche.fin_de_la_période_productrice = |2026-04-15|
+  assertion calendaire_cas_de_la_fiche.nombre_de_quinzaines_productrices = 2
+
+  # Même cas, lecture B : début 2026-03-25, fin 2026-04-08, une quinzaine.
+  définition glissant_cas_de_la_fiche.date_d_application égal à |2005-08-25|
+  définition glissant_cas_de_la_fiche.date_du_dépôt égal à |2026-03-10|
+  définition glissant_cas_de_la_fiche.date_du_remboursement égal à |2026-04-20|
+  définition glissant_cas_de_la_fiche.appréciation_convention_quinzaine égal à QuinzeJoursGlissantsDepuisLeDépôt
+  assertion glissant_cas_de_la_fiche.début_de_la_période_productrice = |2026-03-25|
+  assertion glissant_cas_de_la_fiche.fin_de_la_période_productrice = |2026-04-08|
+  assertion glissant_cas_de_la_fiche.nombre_de_quinzaines_productrices = 1
+
+  # Cas d'essai synthétique, lecture A : dépôt le 2026-03-15, remboursement le 2026-04-10 ; début
+  # 2026-03-16, fin 2026-03-31 (exemple de la fiche), une quinzaine.
+  définition calendaire_dépôt_le_15.date_d_application égal à |2005-08-25|
+  définition calendaire_dépôt_le_15.date_du_dépôt égal à |2026-03-15|
+  définition calendaire_dépôt_le_15.date_du_remboursement égal à |2026-04-10|
+  définition calendaire_dépôt_le_15.appréciation_convention_quinzaine égal à DemiMoisCalendaire
+  assertion calendaire_dépôt_le_15.début_de_la_période_productrice = |2026-03-16|
+  assertion calendaire_dépôt_le_15.fin_de_la_période_productrice = |2026-03-31|
+  assertion calendaire_dépôt_le_15.nombre_de_quinzaines_productrices = 1
+
+  # Cas d'essai synthétique, lecture A : dépôt le 2026-03-16, remboursement le 2026-06-16 ; début
+  # 2026-04-01, fin 2026-06-15, cinq quinzaines (avril, mai, première de juin).
+  définition calendaire_dépôt_le_16.date_d_application égal à |2005-08-25|
+  définition calendaire_dépôt_le_16.date_du_dépôt égal à |2026-03-16|
+  définition calendaire_dépôt_le_16.date_du_remboursement égal à |2026-06-16|
+  définition calendaire_dépôt_le_16.appréciation_convention_quinzaine égal à DemiMoisCalendaire
+  assertion calendaire_dépôt_le_16.début_de_la_période_productrice = |2026-04-01|
+  assertion calendaire_dépôt_le_16.fin_de_la_période_productrice = |2026-06-15|
+  assertion calendaire_dépôt_le_16.nombre_de_quinzaines_productrices = 5
+
+  # Cas d'essai synthétique, lecture A : dépôt le 2026-03-03 et remboursement le 2026-03-20 ; début
+  # 2026-03-16, fin 2026-03-15 : aucune quinzaine.
+  définition calendaire_même_quinzaine.date_d_application égal à |2005-08-25|
+  définition calendaire_même_quinzaine.date_du_dépôt égal à |2026-03-03|
+  définition calendaire_même_quinzaine.date_du_remboursement égal à |2026-03-20|
+  définition calendaire_même_quinzaine.appréciation_convention_quinzaine égal à DemiMoisCalendaire
+  assertion calendaire_même_quinzaine.début_de_la_période_productrice = |2026-03-16|
+  assertion calendaire_même_quinzaine.fin_de_la_période_productrice = |2026-03-15|
+  assertion calendaire_même_quinzaine.nombre_de_quinzaines_productrices = 0
+
+  # Cas d'essai synthétique, lecture B : dépôt le 2026-03-03 (exemple de la fiche, début 2026-03-18),
+  # remboursement le 2026-04-17, 45 jours plus tard ; trois tranches écoulées, fin 2026-04-16, deux
+  # quinzaines.
+  définition glissant_dépôt_du_3_mars.date_d_application égal à |2005-08-25|
+  définition glissant_dépôt_du_3_mars.date_du_dépôt égal à |2026-03-03|
+  définition glissant_dépôt_du_3_mars.date_du_remboursement égal à |2026-04-17|
+  définition glissant_dépôt_du_3_mars.appréciation_convention_quinzaine égal à QuinzeJoursGlissantsDepuisLeDépôt
+  assertion glissant_dépôt_du_3_mars.début_de_la_période_productrice = |2026-03-18|
+  assertion glissant_dépôt_du_3_mars.fin_de_la_période_productrice = |2026-04-16|
+  assertion glissant_dépôt_du_3_mars.nombre_de_quinzaines_productrices = 2
+
+  # Cas d'essai synthétique, lecture B : remboursement le 2026-03-17, 14 jours après le dépôt ; fin
+  # 2026-03-02 avant le début 2026-03-18 : aucune quinzaine.
+  définition glissant_même_quinzaine.date_d_application égal à |2005-08-25|
+  définition glissant_même_quinzaine.date_du_dépôt égal à |2026-03-03|
+  définition glissant_même_quinzaine.date_du_remboursement égal à |2026-03-17|
+  définition glissant_même_quinzaine.appréciation_convention_quinzaine égal à QuinzeJoursGlissantsDepuisLeDépôt
+  assertion glissant_même_quinzaine.fin_de_la_période_productrice = |2026-03-02|
+  assertion glissant_même_quinzaine.nombre_de_quinzaines_productrices = 0
+```
