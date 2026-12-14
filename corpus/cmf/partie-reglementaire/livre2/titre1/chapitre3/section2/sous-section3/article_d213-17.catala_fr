@@ -4,6 +4,8 @@ Le document d'information mentionné à l'article L. 213-11 est établi préalab
 
 Interface `D213_17DocumentDInformation@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
+L'appelant fournit les dates d'établissement du document d'information et d'émission, la lecture retenue de « préalablement » quand le document est établi le jour même, et la liste des personnes dont la souscription est sollicitée avec le mode de transmission. Les sorties disent si le document a été établi préalablement et quelles personnes ne l'ont pas reçu.
+
 ```catala
 # Article D213-17
 déclaration énumération D213_17LectureDePréalablement:
@@ -47,42 +49,134 @@ déclaration champ d'application D213_17DocumentDInformation:
   résultat personnes_non_destinataires contenu liste de entier
   résultat toutes_personnes_destinataires contenu booléen
 
-# LEGIARTI000006639578
 champ d'application D213_17DocumentDInformation:
+  # LEGIARTI000006639578, début de validité de la version.
   assertion date_d_application >= |2005-08-25|
 
+  # CMF, article D213-17, première phrase : document « établi préalablement à toute émission ».
   définition issue_du_préalable égal à
-    si date_d_établissement est vide ou date_d_émission est vide alors DatesIncomplètes
-    sinon si date_d_établissement < date_d_émission alors ÉtabliAvantLÉmission
-    sinon si date_d_établissement = date_d_émission alors ÉtabliLeJourDeLÉmission
-    sinon ÉtabliAprèsLÉmission
+    selon date_d_établissement sous forme
+    -- Absent : DatesIncomplètes
+    -- Présent contenu établissement :
+      (selon date_d_émission sous forme
+       -- Absent : DatesIncomplètes
+       -- Présent contenu émission :
+         si établissement < émission alors ÉtabliAvantLÉmission
+         sinon si établissement = émission alors ÉtabliLeJourDeLÉmission
+         sinon ÉtabliAprèsLÉmission)
 
+  # CMF, article D213-17, première phrase : un document établi le jour de l'émission dépend de la
+  # lecture de « préalablement », fournie par l'appelant.
   définition respect_du_préalable égal à
-    selon issue_du_préalable:
-    -- DatesIncomplètes alors Inconnu
-    -- ÉtabliAvantLÉmission alors Respecté
-    -- ÉtabliAprèsLÉmission alors NonRespecté
-    -- ÉtabliLeJourDeLÉmission alors
-         si appréciation_lecture_de_préalablement est vide alors ÀQualifier
-         sinon selon appréciation_lecture_de_préalablement:
-         -- AvantLeJourDeLÉmission alors NonRespecté
-         -- AuPlusTardLeJourDeLÉmission alors Respecté
+    selon issue_du_préalable sous forme
+    -- DatesIncomplètes : Inconnu
+    -- ÉtabliAvantLÉmission : Respecté
+    -- ÉtabliAprèsLÉmission : NonRespecté
+    -- ÉtabliLeJourDeLÉmission :
+      (selon appréciation_lecture_de_préalablement sous forme
+       -- Absent : ÀQualifier
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- AvantLeJourDeLÉmission : NonRespecté
+          -- AuPlusTardLeJourDeLÉmission : Respecté))
 
+  # CMF, article D213-17, seconde phrase : le document « est remis ou adressé à toute personne dont
+  # la souscription est sollicitée ».
   définition personnes_non_destinataires égal à
-    liste des identifiant de p pour p dans
-      (filtre personnes_sollicitées selon p.transmission = Aucune)
+    transforme chaque personne parmi
+      (liste de p parmi personnes_sollicitées tel que p.transmission = Aucune)
+    en personne.identifiant
 
+  # CMF, article D213-17, seconde phrase : toutes les personnes sollicitées ont reçu le document.
   définition toutes_personnes_destinataires égal à
-    personnes_non_destinataires est vide
+    (nombre de personnes_non_destinataires) = 0
 ```
 
 ```catala
 #[test]
-champ d'application TestDocumentDInformationAvantÉmission:
-  résultat doc contenu D213_17DocumentDInformation
-  assertion doc.issue_du_préalable = ÉtabliAvantLÉmission
-  assertion doc.respect_du_préalable = Respecté
-  assertion doc.toutes_personnes_destinataires = vrai
-```
+déclaration champ d'application TestD213_17DocumentDInformation:
+  avant champ d'application D213_17DocumentDInformation
+  apres champ d'application D213_17DocumentDInformation
+  meme_jour_sans_lecture champ d'application D213_17DocumentDInformation
+  meme_jour_avant_le_jour champ d'application D213_17DocumentDInformation
+  meme_jour_au_plus_tard champ d'application D213_17DocumentDInformation
+  etablissement_inconnu champ d'application D213_17DocumentDInformation
+  emission_inconnue champ d'application D213_17DocumentDInformation
+  personne_oubliee champ d'application D213_17DocumentDInformation
 
-Points à vérifier avant intégration : je n'ai pas pu compiler ce fichier (aucun outil lancé). La syntaxe des appels de champ d'application dans les tests, les opérateurs « est vide » sur options et le filtre de liste sont à confirmer avec `catala` 1.3.2. Les commentaires de citation utilisent `# Article D213-17` ; à adapter si vous voulez `# CGI`, `# CSS` ou `# LEGIARTI` selon la convention du corpus.
+champ d'application TestD213_17DocumentDInformation:
+  # LEGIARTI000006639578, date de début de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document établi le 2 mars,
+  # émission le 10 mars, deux personnes sollicitées, l'une par remise, l'autre par envoi.
+  définition avant.date_d_application égal à |2005-08-25|
+  définition avant.date_d_établissement égal à Présent contenu |2026-03-02|
+  définition avant.date_d_émission égal à Présent contenu |2026-03-10|
+  définition avant.appréciation_lecture_de_préalablement égal à Absent
+  définition avant.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion avant.issue_du_préalable = ÉtabliAvantLÉmission
+  assertion avant.respect_du_préalable = Respecté
+  assertion (nombre de avant.personnes_non_destinataires) = 0
+  assertion avant.toutes_personnes_destinataires = vrai
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document établi le 12 mars, après l'émission du 10 mars.
+  définition apres.date_d_application égal à |2005-08-25|
+  définition apres.date_d_établissement égal à Présent contenu |2026-03-12|
+  définition apres.date_d_émission égal à Présent contenu |2026-03-10|
+  définition apres.appréciation_lecture_de_préalablement égal à Absent
+  définition apres.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion apres.issue_du_préalable = ÉtabliAprèsLÉmission
+  assertion apres.respect_du_préalable = NonRespecté
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document établi le jour de l'émission, lecture de « préalablement »
+  # non choisie : à qualifier.
+  définition meme_jour_sans_lecture.date_d_application égal à |2005-08-25|
+  définition meme_jour_sans_lecture.date_d_établissement égal à Présent contenu |2026-03-10|
+  définition meme_jour_sans_lecture.date_d_émission égal à Présent contenu |2026-03-10|
+  définition meme_jour_sans_lecture.appréciation_lecture_de_préalablement égal à Absent
+  définition meme_jour_sans_lecture.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion meme_jour_sans_lecture.issue_du_préalable = ÉtabliLeJourDeLÉmission
+  assertion meme_jour_sans_lecture.respect_du_préalable = ÀQualifier
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, lecture « avant le jour de l'émission » : non respecté.
+  définition meme_jour_avant_le_jour.date_d_application égal à |2005-08-25|
+  définition meme_jour_avant_le_jour.date_d_établissement égal à Présent contenu |2026-03-10|
+  définition meme_jour_avant_le_jour.date_d_émission égal à Présent contenu |2026-03-10|
+  définition meme_jour_avant_le_jour.appréciation_lecture_de_préalablement égal à Présent contenu AvantLeJourDeLÉmission
+  définition meme_jour_avant_le_jour.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion meme_jour_avant_le_jour.respect_du_préalable = NonRespecté
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, lecture « au plus tard le jour de l'émission » : respecté.
+  définition meme_jour_au_plus_tard.date_d_application égal à |2005-08-25|
+  définition meme_jour_au_plus_tard.date_d_établissement égal à Présent contenu |2026-03-10|
+  définition meme_jour_au_plus_tard.date_d_émission égal à Présent contenu |2026-03-10|
+  définition meme_jour_au_plus_tard.appréciation_lecture_de_préalablement égal à Présent contenu AuPlusTardLeJourDeLÉmission
+  définition meme_jour_au_plus_tard.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion meme_jour_au_plus_tard.respect_du_préalable = Respecté
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'établissement inconnue.
+  définition etablissement_inconnu.date_d_application égal à |2005-08-25|
+  définition etablissement_inconnu.date_d_établissement égal à Absent
+  définition etablissement_inconnu.date_d_émission égal à Présent contenu |2026-03-10|
+  définition etablissement_inconnu.appréciation_lecture_de_préalablement égal à Absent
+  définition etablissement_inconnu.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion etablissement_inconnu.issue_du_préalable = DatesIncomplètes
+  assertion etablissement_inconnu.respect_du_préalable = Inconnu
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'émission inconnue.
+  définition emission_inconnue.date_d_application égal à |2005-08-25|
+  définition emission_inconnue.date_d_établissement égal à Présent contenu |2026-03-02|
+  définition emission_inconnue.date_d_émission égal à Absent
+  définition emission_inconnue.appréciation_lecture_de_préalablement égal à Absent
+  définition emission_inconnue.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: RemiseEnMainPropre }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Envoi }]
+  assertion emission_inconnue.issue_du_préalable = DatesIncomplètes
+  assertion emission_inconnue.respect_du_préalable = Inconnu
+
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne 2 n'a reçu le document ni par remise ni par envoi.
+  définition personne_oubliee.date_d_application égal à |2005-08-25|
+  définition personne_oubliee.date_d_établissement égal à Présent contenu |2026-03-02|
+  définition personne_oubliee.date_d_émission égal à Présent contenu |2026-03-10|
+  définition personne_oubliee.appréciation_lecture_de_préalablement égal à Absent
+  définition personne_oubliee.personnes_sollicitées égal à [D213_17PersonneSollicitée { -- identifiant: 1 -- transmission: Envoi }; D213_17PersonneSollicitée { -- identifiant: 2 -- transmission: Aucune }]
+  assertion (nombre de personne_oubliee.personnes_non_destinataires) = 1
+  assertion personne_oubliee.toutes_personnes_destinataires = faux
+```
