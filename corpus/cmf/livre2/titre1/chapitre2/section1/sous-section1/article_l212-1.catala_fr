@@ -1,0 +1,185 @@
+#### Article L212-1|LEGIARTI000006646682
+
+Les différentes formes d'actions sont définies par l'article L. 228-7 du code de commerce reproduit ci-après : " Art.L. 228-7.-Les actions de numéraire sont celles dont le montant est libéré en espèces ou par compensation, celles qui sont émises par suite d'une incorporation au capital de réserves, bénéfices ou primes d'émission, et celles dont le montant résulte pour partie d'une incorporation de réserves, bénéfices ou primes d'émission et pour partie d'une libération en espèces. Ces dernières doivent être intégralement libérées lors de la souscription. Sous réserve des règles spécifiques applicables aux actions résultant d'une fusion ou d'une scission, toutes les autres actions sont des actions d'apport. "
+Interface `FormesActions@v1`. Version applicable à compter du 2004-06-26, sans date de fin connue.
+
+L'appelant indique lequel des trois critères de numéraire de l'article L. 228-7 du code de commerce reproduit l'action remplit, si elle a été intégralement libérée lors de la souscription et si elle résulte d'une fusion ou d'une scission. La sortie donne la forme de l'action et signale le manquement à la libération intégrale des actions mixtes. Les règles spécifiques aux actions issues d'une fusion ou d'une scission ne sont pas dans le lot : ces actions restent à qualifier quand aucun critère de numéraire n'est rempli, et l'entrée `appréciation_réserve_fusion_scission_couvre_toutes_les_actions` porte la lecture, étroite ou large, de la réserve pour celles qui en remplissent un.
+
+```catala
+déclaration énumération FormesActionsForme:
+  -- ActionDeNuméraire
+  -- ActionDApport
+  -- ÀQualifier
+
+déclaration champ d'application FormesActions:
+  entrée date_d_application contenu date
+  entrée liberation_en_especes_ou_par_compensation contenu booléen
+  entrée emission_par_incorporation_de_reserves_benefices_ou_primes contenu booléen
+  entrée liberation_partielle_en_especes_et_pour_partie_incorporation contenu booléen
+  entrée integralement_liberee_lors_de_la_souscription contenu booléen
+  entrée action_resulte_d_une_fusion_ou_d_une_scission contenu booléen
+  entrée appréciation_réserve_fusion_scission_couvre_toutes_les_actions contenu booléen
+  résultat forme_action contenu FormesActionsForme
+  résultat manquement_a_la_liberation_integrale contenu booléen
+  interne critère_de_numéraire_rempli contenu booléen
+
+champ d'application FormesActions:
+  # LEGIARTI000006646682, version applicable à compter du 2004-06-26.
+  assertion date_d_application >= |2004-06-26|
+
+  # Article L212-1, art. L. 228-7 reproduit, première phrase : l'un des trois critères suffit.
+  définition critère_de_numéraire_rempli égal à
+    liberation_en_especes_ou_par_compensation
+    ou emission_par_incorporation_de_reserves_benefices_ou_primes
+    ou liberation_partielle_en_especes_et_pour_partie_incorporation
+
+  # Article L212-1, art. L. 228-7 reproduit, deuxième phrase : « Ces dernières doivent être
+  # intégralement libérées lors de la souscription ».
+  définition manquement_a_la_liberation_integrale sous condition
+    liberation_partielle_en_especes_et_pour_partie_incorporation
+  conséquence égal à non integralement_liberee_lors_de_la_souscription
+  # Article L212-1 : l'obligation ne vise que la troisième catégorie d'actions de numéraire.
+  définition manquement_a_la_liberation_integrale sous condition
+    non liberation_partielle_en_especes_et_pour_partie_incorporation
+  conséquence égal à faux
+
+  # Article L212-1, art. L. 228-7 reproduit, première phrase : actions de numéraire.
+  étiquette numéraire
+  définition forme_action sous condition critère_de_numéraire_rempli
+  conséquence égal à ActionDeNuméraire
+
+  # Article L212-1, art. L. 228-7 reproduit, troisième phrase, lecture large de la réserve : les
+  # actions issues d'une fusion ou d'une scission relèvent de leurs règles spécifiques, absentes du lot.
+  exception numéraire
+  définition forme_action sous condition
+    critère_de_numéraire_rempli
+    et action_resulte_d_une_fusion_ou_d_une_scission
+    et appréciation_réserve_fusion_scission_couvre_toutes_les_actions
+  conséquence égal à ÀQualifier
+
+  # Article L212-1, art. L. 228-7 reproduit, troisième phrase : « toutes les autres actions sont des
+  # actions d'apport ».
+  étiquette apport
+  définition forme_action sous condition non critère_de_numéraire_rempli
+  conséquence égal à ActionDApport
+
+  # Article L212-1, art. L. 228-7 reproduit, troisième phrase : « Sous réserve des règles spécifiques
+  # applicables aux actions résultant d'une fusion ou d'une scission » ; ces règles ne sont pas dans le
+  # lot, la forme reste à qualifier.
+  exception apport
+  définition forme_action sous condition
+    non critère_de_numéraire_rempli et action_resulte_d_une_fusion_ou_d_une_scission
+  conséquence égal à ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestFormesActions:
+  numéraire_en_espèces champ d'application FormesActions
+  numéraire_par_incorporation champ d'application FormesActions
+  mixte_intégralement_libérée champ d'application FormesActions
+  mixte_non_intégralement_libérée champ d'application FormesActions
+  apport champ d'application FormesActions
+  apport_lecture_large_sans_fusion champ d'application FormesActions
+  apport_issue_de_fusion champ d'application FormesActions
+  numéraire_scission_lecture_étroite champ d'application FormesActions
+  numéraire_scission_lecture_large champ d'application FormesActions
+
+champ d'application TestFormesActions:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération en espèces,
+  # sans fusion : action de numéraire, aucun manquement.
+  définition numéraire_en_espèces.date_d_application égal à |2004-06-26|
+  définition numéraire_en_espèces.liberation_en_especes_ou_par_compensation égal à vrai
+  définition numéraire_en_espèces.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition numéraire_en_espèces.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition numéraire_en_espèces.integralement_liberee_lors_de_la_souscription égal à faux
+  définition numéraire_en_espèces.action_resulte_d_une_fusion_ou_d_une_scission égal à faux
+  définition numéraire_en_espèces.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion numéraire_en_espèces.forme_action = ActionDeNuméraire
+  assertion numéraire_en_espèces.manquement_a_la_liberation_integrale = faux
+
+  # Cas d'essai synthétique : seule l'incorporation de réserves est vraie : action de numéraire.
+  définition numéraire_par_incorporation.date_d_application égal à |2004-06-26|
+  définition numéraire_par_incorporation.liberation_en_especes_ou_par_compensation égal à faux
+  définition numéraire_par_incorporation.emission_par_incorporation_de_reserves_benefices_ou_primes égal à vrai
+  définition numéraire_par_incorporation.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition numéraire_par_incorporation.integralement_liberee_lors_de_la_souscription égal à faux
+  définition numéraire_par_incorporation.action_resulte_d_une_fusion_ou_d_une_scission égal à faux
+  définition numéraire_par_incorporation.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion numéraire_par_incorporation.forme_action = ActionDeNuméraire
+  assertion numéraire_par_incorporation.manquement_a_la_liberation_integrale = faux
+
+  # Cas d'essai synthétique : action mixte intégralement libérée : numéraire, aucun manquement.
+  définition mixte_intégralement_libérée.date_d_application égal à |2004-06-26|
+  définition mixte_intégralement_libérée.liberation_en_especes_ou_par_compensation égal à faux
+  définition mixte_intégralement_libérée.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition mixte_intégralement_libérée.liberation_partielle_en_especes_et_pour_partie_incorporation égal à vrai
+  définition mixte_intégralement_libérée.integralement_liberee_lors_de_la_souscription égal à vrai
+  définition mixte_intégralement_libérée.action_resulte_d_une_fusion_ou_d_une_scission égal à faux
+  définition mixte_intégralement_libérée.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion mixte_intégralement_libérée.forme_action = ActionDeNuméraire
+  assertion mixte_intégralement_libérée.manquement_a_la_liberation_integrale = faux
+
+  # Cas d'essai synthétique : action mixte non intégralement libérée : numéraire, manquement.
+  définition mixte_non_intégralement_libérée.date_d_application égal à |2004-06-26|
+  définition mixte_non_intégralement_libérée.liberation_en_especes_ou_par_compensation égal à faux
+  définition mixte_non_intégralement_libérée.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition mixte_non_intégralement_libérée.liberation_partielle_en_especes_et_pour_partie_incorporation égal à vrai
+  définition mixte_non_intégralement_libérée.integralement_liberee_lors_de_la_souscription égal à faux
+  définition mixte_non_intégralement_libérée.action_resulte_d_une_fusion_ou_d_une_scission égal à faux
+  définition mixte_non_intégralement_libérée.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion mixte_non_intégralement_libérée.forme_action = ActionDeNuméraire
+  assertion mixte_non_intégralement_libérée.manquement_a_la_liberation_integrale = vrai
+
+  # Cas d'essai synthétique : aucun critère de numéraire, sans fusion : action d'apport.
+  définition apport.date_d_application égal à |2004-06-26|
+  définition apport.liberation_en_especes_ou_par_compensation égal à faux
+  définition apport.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition apport.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition apport.integralement_liberee_lors_de_la_souscription égal à faux
+  définition apport.action_resulte_d_une_fusion_ou_d_une_scission égal à faux
+  définition apport.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion apport.forme_action = ActionDApport
+  assertion apport.manquement_a_la_liberation_integrale = faux
+
+  # Cas d'essai synthétique : même cas sous la lecture large, sans fusion : toujours action d'apport.
+  définition apport_lecture_large_sans_fusion.date_d_application égal à |2004-06-26|
+  définition apport_lecture_large_sans_fusion.liberation_en_especes_ou_par_compensation égal à faux
+  définition apport_lecture_large_sans_fusion.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition apport_lecture_large_sans_fusion.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition apport_lecture_large_sans_fusion.integralement_liberee_lors_de_la_souscription égal à faux
+  définition apport_lecture_large_sans_fusion.action_resulte_d_une_fusion_ou_d_une_scission égal à faux
+  définition apport_lecture_large_sans_fusion.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à vrai
+  assertion apport_lecture_large_sans_fusion.forme_action = ActionDApport
+
+  # Cas d'essai synthétique : aucun critère de numéraire, action issue d'une fusion : à qualifier.
+  définition apport_issue_de_fusion.date_d_application égal à |2004-06-26|
+  définition apport_issue_de_fusion.liberation_en_especes_ou_par_compensation égal à faux
+  définition apport_issue_de_fusion.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition apport_issue_de_fusion.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition apport_issue_de_fusion.integralement_liberee_lors_de_la_souscription égal à faux
+  définition apport_issue_de_fusion.action_resulte_d_une_fusion_ou_d_une_scission égal à vrai
+  définition apport_issue_de_fusion.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion apport_issue_de_fusion.forme_action = ÀQualifier
+
+  # Cas d'essai synthétique tiré de la fiche : action libérée en espèces issue d'une scission, lecture
+  # étroite : action de numéraire.
+  définition numéraire_scission_lecture_étroite.date_d_application égal à |2004-06-26|
+  définition numéraire_scission_lecture_étroite.liberation_en_especes_ou_par_compensation égal à vrai
+  définition numéraire_scission_lecture_étroite.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition numéraire_scission_lecture_étroite.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition numéraire_scission_lecture_étroite.integralement_liberee_lors_de_la_souscription égal à faux
+  définition numéraire_scission_lecture_étroite.action_resulte_d_une_fusion_ou_d_une_scission égal à vrai
+  définition numéraire_scission_lecture_étroite.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à faux
+  assertion numéraire_scission_lecture_étroite.forme_action = ActionDeNuméraire
+
+  # Même cas, lecture large : à qualifier.
+  définition numéraire_scission_lecture_large.date_d_application égal à |2004-06-26|
+  définition numéraire_scission_lecture_large.liberation_en_especes_ou_par_compensation égal à vrai
+  définition numéraire_scission_lecture_large.emission_par_incorporation_de_reserves_benefices_ou_primes égal à faux
+  définition numéraire_scission_lecture_large.liberation_partielle_en_especes_et_pour_partie_incorporation égal à faux
+  définition numéraire_scission_lecture_large.integralement_liberee_lors_de_la_souscription égal à faux
+  définition numéraire_scission_lecture_large.action_resulte_d_une_fusion_ou_d_une_scission égal à vrai
+  définition numéraire_scission_lecture_large.appréciation_réserve_fusion_scission_couvre_toutes_les_actions égal à vrai
+  assertion numéraire_scission_lecture_large.forme_action = ÀQualifier
+```

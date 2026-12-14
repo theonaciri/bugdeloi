@@ -1,0 +1,136 @@
+#### Article L154-3|LEGIARTI000006646600
+
+Toute infraction aux dispositions des articles L. 148-1 à L. 148-3 est punie d'une amende de 3750 euros et, en cas de récidive, d'une amende de 7500 euros.
+Interface `AmendeInfractionsÉconomats@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant indique l'article du chapitre des économats que vise l'infraction (ou l'absence d'infraction) et si la récidive est établie. La sortie dit si l'article est en vigueur pour cette infraction, la note LEGI ne le maintenant après le 1er mars 2008 que pour les infractions aux articles L. 148-2 et L. 148-3 du code du travail, et donne l'amende encourue, 3 750 € ou 7 500 € en cas de récidive ; `Absent` quand aucune peine n'est encourue.
+
+```catala
+déclaration énumération AmendeInfractionsÉconomatsArticle:
+  -- AucuneInfraction
+  -- L148_1
+  -- L148_2
+  -- L148_3
+
+déclaration énumération AmendeInfractionsÉconomatsVigueur:
+  -- SansInfraction
+  -- EnVigueur
+  -- Abrogée
+
+déclaration champ d'application AmendeInfractionsÉconomats:
+  entrée date_d_application contenu date
+  entrée article_transgresse contenu AmendeInfractionsÉconomatsArticle
+  entrée recidive contenu booléen
+  résultat vigueur_pour_l_infraction contenu AmendeInfractionsÉconomatsVigueur
+  résultat amende_euros contenu optionnel de argent
+
+champ d'application AmendeInfractionsÉconomats:
+  # LEGIARTI000006646600, version applicable à compter du 2002-01-01.
+  assertion date_d_application >= |2002-01-01|
+
+  # Article L154-3 : sans infraction aux articles L. 148-1 à L. 148-3, rien à punir.
+  définition vigueur_pour_l_infraction sous condition article_transgresse = AucuneInfraction
+  conséquence égal à SansInfraction
+  # Article L154-3, note LEGI (ordonnance 2007-329, art. 12 I et 13) : maintenu après le 1er mars 2008
+  # pour les infractions aux articles L148-2 et L148-3.
+  définition vigueur_pour_l_infraction sous condition
+    article_transgresse = L148_2 ou article_transgresse = L148_3
+  conséquence égal à EnVigueur
+  # Article L154-3 : infraction à l'article L. 148-1 avant l'abrogation du 1er mars 2008 (note LEGI).
+  définition vigueur_pour_l_infraction sous condition
+    article_transgresse = L148_1 et date_d_application < |2008-03-01|
+  conséquence égal à EnVigueur
+  # Article L154-3, note LEGI (ordonnance 2007-329, art. 12 I et 13) : abrogé à compter du 1er mars 2008
+  # pour les infractions à l'article L148-1.
+  définition vigueur_pour_l_infraction sous condition
+    article_transgresse = L148_1 et date_d_application >= |2008-03-01|
+  conséquence égal à Abrogée
+
+  # Article L154-3 : « punie d'une amende de 3750 euros ».
+  étiquette amende_simple
+  définition amende_euros sous condition vigueur_pour_l_infraction = EnVigueur
+  conséquence égal à Présent contenu 3 750 €
+  # Article L154-3 : « et, en cas de récidive, d'une amende de 7500 euros ».
+  exception amende_simple
+  définition amende_euros sous condition vigueur_pour_l_infraction = EnVigueur et recidive
+  conséquence égal à Présent contenu 7 500 €
+  # Article L154-3 (fiche) : aucune peine encourue sans infraction ou pour une disposition abrogée.
+  définition amende_euros sous condition non (vigueur_pour_l_infraction = EnVigueur)
+  conséquence égal à Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAmendeInfractionsÉconomats:
+  infraction_l148_2 champ d'application AmendeInfractionsÉconomats
+  récidive champ d'application AmendeInfractionsÉconomats
+  infraction_l148_3 champ d'application AmendeInfractionsÉconomats
+  aucune_infraction champ d'application AmendeInfractionsÉconomats
+  l148_1_avant_abrogation champ d'application AmendeInfractionsÉconomats
+  l148_1_veille_de_l_abrogation champ d'application AmendeInfractionsÉconomats
+  l148_1_jour_de_l_abrogation champ d'application AmendeInfractionsÉconomats
+  l148_1_lendemain_de_l_abrogation champ d'application AmendeInfractionsÉconomats
+  l148_2_après_2008 champ d'application AmendeInfractionsÉconomats
+
+champ d'application TestAmendeInfractionsÉconomats:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction à L. 148-2 :
+  # en vigueur, 3 750 €.
+  définition infraction_l148_2.date_d_application égal à |2002-01-01|
+  définition infraction_l148_2.article_transgresse égal à L148_2
+  définition infraction_l148_2.recidive égal à faux
+  assertion infraction_l148_2.vigueur_pour_l_infraction = EnVigueur
+  assertion infraction_l148_2.amende_euros = Présent contenu 3 750 €
+
+  # Cas d'essai synthétique : même infraction en récidive : 7 500 €.
+  définition récidive.date_d_application égal à |2002-01-01|
+  définition récidive.article_transgresse égal à L148_2
+  définition récidive.recidive égal à vrai
+  assertion récidive.amende_euros = Présent contenu 7 500 €
+
+  # Cas d'essai synthétique : infraction à L. 148-3 : 3 750 €.
+  définition infraction_l148_3.date_d_application égal à |2002-01-01|
+  définition infraction_l148_3.article_transgresse égal à L148_3
+  définition infraction_l148_3.recidive égal à faux
+  assertion infraction_l148_3.vigueur_pour_l_infraction = EnVigueur
+  assertion infraction_l148_3.amende_euros = Présent contenu 3 750 €
+
+  # Cas d'essai synthétique : aucune infraction : sans infraction, aucune amende.
+  définition aucune_infraction.date_d_application égal à |2002-01-01|
+  définition aucune_infraction.article_transgresse égal à AucuneInfraction
+  définition aucune_infraction.recidive égal à faux
+  assertion aucune_infraction.vigueur_pour_l_infraction = SansInfraction
+  assertion aucune_infraction.amende_euros = Absent
+
+  # Cas d'essai synthétique : infraction à L. 148-1 le 2002-01-01 : en vigueur, 3 750 €.
+  définition l148_1_avant_abrogation.date_d_application égal à |2002-01-01|
+  définition l148_1_avant_abrogation.article_transgresse égal à L148_1
+  définition l148_1_avant_abrogation.recidive égal à faux
+  assertion l148_1_avant_abrogation.vigueur_pour_l_infraction = EnVigueur
+  assertion l148_1_avant_abrogation.amende_euros = Présent contenu 3 750 €
+
+  # Cas d'essai synthétique : infraction à L. 148-1 le 2008-02-29, veille de l'abrogation : en vigueur.
+  définition l148_1_veille_de_l_abrogation.date_d_application égal à |2008-02-29|
+  définition l148_1_veille_de_l_abrogation.article_transgresse égal à L148_1
+  définition l148_1_veille_de_l_abrogation.recidive égal à faux
+  assertion l148_1_veille_de_l_abrogation.vigueur_pour_l_infraction = EnVigueur
+
+  # Cas d'essai synthétique : infraction à L. 148-1 le 2008-03-01 : abrogée, aucune amende.
+  définition l148_1_jour_de_l_abrogation.date_d_application égal à |2008-03-01|
+  définition l148_1_jour_de_l_abrogation.article_transgresse égal à L148_1
+  définition l148_1_jour_de_l_abrogation.recidive égal à vrai
+  assertion l148_1_jour_de_l_abrogation.vigueur_pour_l_infraction = Abrogée
+  assertion l148_1_jour_de_l_abrogation.amende_euros = Absent
+
+  # Cas d'essai synthétique : infraction à L. 148-1 le 2008-03-02 : abrogée.
+  définition l148_1_lendemain_de_l_abrogation.date_d_application égal à |2008-03-02|
+  définition l148_1_lendemain_de_l_abrogation.article_transgresse égal à L148_1
+  définition l148_1_lendemain_de_l_abrogation.recidive égal à faux
+  assertion l148_1_lendemain_de_l_abrogation.vigueur_pour_l_infraction = Abrogée
+
+  # Cas d'essai synthétique : infraction à L. 148-2 le 2008-03-01 : toujours en vigueur.
+  définition l148_2_après_2008.date_d_application égal à |2008-03-01|
+  définition l148_2_après_2008.article_transgresse égal à L148_2
+  définition l148_2_après_2008.recidive égal à faux
+  assertion l148_2_après_2008.vigueur_pour_l_infraction = EnVigueur
+  assertion l148_2_après_2008.amende_euros = Présent contenu 3 750 €
+```

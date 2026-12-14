@@ -1,0 +1,107 @@
+#### Article L231-19|LEGIARTI000006652019
+
+Est puni d'un emprisonnement de cinq ans et d'une amende de 18 000 euros le fait, pour les dirigeants de la société de gestion ou toute personne au service de la société, de mettre obstacle aux vérifications ou contrôles des commissaires aux comptes ou de leur refuser la communication sur place de toutes les pièces utiles à l'exercice de leur mission.
+Interface `ObstacleAuxContrôlesDesCommissaires231_19@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant fournit, pour une personne et un contrôle des commissaires aux comptes, sa qualité (dirigeant de la société de gestion ou personne au service de la société) et les faits d'obstacle aux vérifications ou de refus de communication sur place des pièces utiles, dont l'utilité est appréciée en amont. Les sorties disent si la qualité est visée, si l'infraction est constituée et les peines maximales encourues, cinq ans d'emprisonnement et 18 000 € d'amende, zéro sinon.
+
+```catala
+déclaration champ d'application ObstacleAuxContrôlesDesCommissaires231_19:
+  entrée date_d_application contenu date
+  entrée est_dirigeant_de_la_société_de_gestion contenu booléen
+  entrée est_au_service_de_la_société contenu booléen
+  entrée mise_en_obstacle_aux_vérifications_ou_contrôles contenu booléen
+  entrée refus_de_communication_sur_place_des_pièces_utiles contenu booléen
+  résultat qualité_visée contenu booléen
+  résultat infraction_constituée contenu booléen
+  résultat emprisonnement_encouru contenu durée
+  résultat amende_encourue contenu argent
+
+champ d'application ObstacleAuxContrôlesDesCommissaires231_19:
+  # LEGIARTI000006652019, version applicable à compter du 2002-01-01.
+  assertion date_d_application >= |2002-01-01|
+
+  # Article L231-19 : « les dirigeants de la société de gestion ou toute personne au service de la société ».
+  définition qualité_visée égal à est_dirigeant_de_la_société_de_gestion ou est_au_service_de_la_société
+
+  # Article L231-19 : « mettre obstacle aux vérifications ou contrôles » ou « refuser la communication sur
+  # place de toutes les pièces utiles ».
+  définition infraction_constituée égal à
+    qualité_visée
+    et (mise_en_obstacle_aux_vérifications_ou_contrôles
+        ou refus_de_communication_sur_place_des_pièces_utiles)
+
+  # Article L231-19 : « un emprisonnement de cinq ans ».
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 5 an
+  # Article L231-19 (fiche) : sans infraction, aucune peine encourue.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
+
+  # Article L231-19 : « une amende de 18 000 euros ».
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 18 000 €
+  # Article L231-19 (fiche) : sans infraction, aucune amende encourue.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestObstacleAuxContrôlesDesCommissaires231_19:
+  obstacle_par_un_dirigeant champ d'application ObstacleAuxContrôlesDesCommissaires231_19
+  sans_qualité champ d'application ObstacleAuxContrôlesDesCommissaires231_19
+  préposé champ d'application ObstacleAuxContrôlesDesCommissaires231_19
+  refus_de_communication champ d'application ObstacleAuxContrôlesDesCommissaires231_19
+  aucun_manquement champ d'application ObstacleAuxContrôlesDesCommissaires231_19
+
+champ d'application TestObstacleAuxContrôlesDesCommissaires231_19:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dirigeant qui fait
+  # obstacle aux contrôles : infraction, 5 ans et 18 000 €.
+  définition obstacle_par_un_dirigeant.date_d_application égal à |2002-01-01|
+  définition obstacle_par_un_dirigeant.est_dirigeant_de_la_société_de_gestion égal à vrai
+  définition obstacle_par_un_dirigeant.est_au_service_de_la_société égal à faux
+  définition obstacle_par_un_dirigeant.mise_en_obstacle_aux_vérifications_ou_contrôles égal à vrai
+  définition obstacle_par_un_dirigeant.refus_de_communication_sur_place_des_pièces_utiles égal à faux
+  assertion obstacle_par_un_dirigeant.qualité_visée = vrai
+  assertion obstacle_par_un_dirigeant.infraction_constituée = vrai
+  assertion obstacle_par_un_dirigeant.emprisonnement_encouru = 5 an
+  assertion obstacle_par_un_dirigeant.amende_encourue = 18 000 €
+
+  # Cas d'essai synthétique : ni dirigeant ni au service de la société : pas d'infraction.
+  définition sans_qualité.date_d_application égal à |2002-01-01|
+  définition sans_qualité.est_dirigeant_de_la_société_de_gestion égal à faux
+  définition sans_qualité.est_au_service_de_la_société égal à faux
+  définition sans_qualité.mise_en_obstacle_aux_vérifications_ou_contrôles égal à vrai
+  définition sans_qualité.refus_de_communication_sur_place_des_pièces_utiles égal à faux
+  assertion sans_qualité.qualité_visée = faux
+  assertion sans_qualité.infraction_constituée = faux
+  assertion sans_qualité.emprisonnement_encouru = 0 jour
+  assertion sans_qualité.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : personne au service de la société qui fait obstacle : infraction.
+  définition préposé.date_d_application égal à |2002-01-01|
+  définition préposé.est_dirigeant_de_la_société_de_gestion égal à faux
+  définition préposé.est_au_service_de_la_société égal à vrai
+  définition préposé.mise_en_obstacle_aux_vérifications_ou_contrôles égal à vrai
+  définition préposé.refus_de_communication_sur_place_des_pièces_utiles égal à faux
+  assertion préposé.qualité_visée = vrai
+  assertion préposé.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : refus de communication sur place des pièces utiles : infraction.
+  définition refus_de_communication.date_d_application égal à |2002-01-01|
+  définition refus_de_communication.est_dirigeant_de_la_société_de_gestion égal à vrai
+  définition refus_de_communication.est_au_service_de_la_société égal à faux
+  définition refus_de_communication.mise_en_obstacle_aux_vérifications_ou_contrôles égal à faux
+  définition refus_de_communication.refus_de_communication_sur_place_des_pièces_utiles égal à vrai
+  assertion refus_de_communication.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : dirigeant sans obstacle ni refus : pas d'infraction.
+  définition aucun_manquement.date_d_application égal à |2002-01-01|
+  définition aucun_manquement.est_dirigeant_de_la_société_de_gestion égal à vrai
+  définition aucun_manquement.est_au_service_de_la_société égal à faux
+  définition aucun_manquement.mise_en_obstacle_aux_vérifications_ou_contrôles égal à faux
+  définition aucun_manquement.refus_de_communication_sur_place_des_pièces_utiles égal à faux
+  assertion aucun_manquement.infraction_constituée = faux
+  assertion aucun_manquement.amende_encourue = 0 €
+```

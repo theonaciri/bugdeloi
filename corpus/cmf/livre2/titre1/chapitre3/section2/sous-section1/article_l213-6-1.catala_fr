@@ -1,0 +1,114 @@
+#### Article L213-6-1|LEGIARTI000006647700
+
+Tout acte qui interrompt la prescription des intérêts à l'égard de l'un des porteurs d'obligations émises en France par toute collectivité privée ou publique, société commerciale ou civile, française ou étrangère, profite aux autres obligataires du même emprunt. Ce même acte interrompt également au profit du Trésor la prescription des impôts et taxes qui peuvent lui être dus sur les intérêts visés au premier alinéa.
+Interface `InterruptionPrescriptionObligations@v1`. Version applicable à compter du 2006-04-01, sans date de fin connue.
+
+L'appelant indique si l'emprunt a été émis en France par un émetteur visé, si un acte a interrompu la prescription des intérêts à l'égard d'un porteur, si l'obligataire examiné relève du même emprunt (le porteur lui-même compris) et si des impôts ou taxes sont dus au Trésor sur ces intérêts. Les sorties disent si la prescription des intérêts de cet obligataire et celle des impôts du Trésor sont interrompues ; hors des emprunts émis en France par les émetteurs visés, l'article ne s'applique pas (`HorsChamp`).
+
+```catala
+déclaration énumération InterruptionPrescriptionEffet:
+  -- EffetInterrompu
+  -- EffetNonInterrompu
+  -- HorsChamp
+
+déclaration champ d'application InterruptionPrescriptionObligations:
+  entrée date_d_application contenu date
+  entrée obligations_émises_en_france contenu booléen
+  entrée acte_interruptif_à_l_égard_d_un_porteur contenu booléen
+  entrée obligataire_du_même_emprunt contenu booléen
+  entrée impôts_et_taxes_dus_au_trésor_sur_les_intérêts contenu booléen
+  résultat prescription_des_intérêts contenu InterruptionPrescriptionEffet
+  résultat prescription_des_impôts_du_trésor contenu InterruptionPrescriptionEffet
+
+champ d'application InterruptionPrescriptionObligations:
+  # LEGIARTI000006647700, version applicable à compter du 2006-04-01.
+  assertion date_d_application >= |2006-04-01|
+
+  # Article L213-6-1, premier alinéa : seules les obligations émises en France par les émetteurs visés.
+  définition prescription_des_intérêts sous condition non obligations_émises_en_france
+  conséquence égal à HorsChamp
+  # Article L213-6-1, premier alinéa, première phrase : l'acte « profite aux autres obligataires du
+  # même emprunt ».
+  définition prescription_des_intérêts sous condition
+    obligations_émises_en_france
+    et acte_interruptif_à_l_égard_d_un_porteur et obligataire_du_même_emprunt
+  conséquence égal à EffetInterrompu
+  # Article L213-6-1, premier alinéa, première phrase : sans acte, ou pour un autre emprunt, la règle
+  # ne joue pas (fiche, interface).
+  définition prescription_des_intérêts sous condition
+    obligations_émises_en_france
+    et non (acte_interruptif_à_l_égard_d_un_porteur et obligataire_du_même_emprunt)
+  conséquence égal à EffetNonInterrompu
+
+  # Article L213-6-1, premier alinéa : seules les obligations émises en France par les émetteurs visés.
+  définition prescription_des_impôts_du_trésor sous condition non obligations_émises_en_france
+  conséquence égal à HorsChamp
+  # Article L213-6-1, premier alinéa, seconde phrase : « Ce même acte interrompt également au profit du
+  # Trésor la prescription des impôts et taxes ».
+  définition prescription_des_impôts_du_trésor sous condition
+    obligations_émises_en_france
+    et acte_interruptif_à_l_égard_d_un_porteur et impôts_et_taxes_dus_au_trésor_sur_les_intérêts
+  conséquence égal à EffetInterrompu
+  # Article L213-6-1, seconde phrase : sans acte, ou sans impôt dû, rien n'est interrompu (fiche).
+  définition prescription_des_impôts_du_trésor sous condition
+    obligations_émises_en_france
+    et non (acte_interruptif_à_l_égard_d_un_porteur et impôts_et_taxes_dus_au_trésor_sur_les_intérêts)
+  conséquence égal à EffetNonInterrompu
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInterruptionPrescriptionObligations:
+  interruption champ d'application InterruptionPrescriptionObligations
+  hors_champ champ d'application InterruptionPrescriptionObligations
+  sans_acte champ d'application InterruptionPrescriptionObligations
+  autre_emprunt champ d'application InterruptionPrescriptionObligations
+  sans_impôt_dû champ d'application InterruptionPrescriptionObligations
+
+champ d'application TestInterruptionPrescriptionObligations:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte interruptif, même
+  # emprunt, impôts dus : les deux prescriptions sont interrompues.
+  définition interruption.date_d_application égal à |2006-04-01|
+  définition interruption.obligations_émises_en_france égal à vrai
+  définition interruption.acte_interruptif_à_l_égard_d_un_porteur égal à vrai
+  définition interruption.obligataire_du_même_emprunt égal à vrai
+  définition interruption.impôts_et_taxes_dus_au_trésor_sur_les_intérêts égal à vrai
+  assertion interruption.prescription_des_intérêts = EffetInterrompu
+  assertion interruption.prescription_des_impôts_du_trésor = EffetInterrompu
+
+  # Cas d'essai synthétique : emprunt non émis en France : hors champ.
+  définition hors_champ.date_d_application égal à |2006-04-01|
+  définition hors_champ.obligations_émises_en_france égal à faux
+  définition hors_champ.acte_interruptif_à_l_égard_d_un_porteur égal à vrai
+  définition hors_champ.obligataire_du_même_emprunt égal à vrai
+  définition hors_champ.impôts_et_taxes_dus_au_trésor_sur_les_intérêts égal à vrai
+  assertion hors_champ.prescription_des_intérêts = HorsChamp
+  assertion hors_champ.prescription_des_impôts_du_trésor = HorsChamp
+
+  # Cas d'essai synthétique : aucun acte interruptif : rien n'est interrompu.
+  définition sans_acte.date_d_application égal à |2006-04-01|
+  définition sans_acte.obligations_émises_en_france égal à vrai
+  définition sans_acte.acte_interruptif_à_l_égard_d_un_porteur égal à faux
+  définition sans_acte.obligataire_du_même_emprunt égal à vrai
+  définition sans_acte.impôts_et_taxes_dus_au_trésor_sur_les_intérêts égal à vrai
+  assertion sans_acte.prescription_des_intérêts = EffetNonInterrompu
+  assertion sans_acte.prescription_des_impôts_du_trésor = EffetNonInterrompu
+
+  # Cas d'essai synthétique : obligataire d'un autre emprunt ; le Trésor reste interrompu.
+  définition autre_emprunt.date_d_application égal à |2006-04-01|
+  définition autre_emprunt.obligations_émises_en_france égal à vrai
+  définition autre_emprunt.acte_interruptif_à_l_égard_d_un_porteur égal à vrai
+  définition autre_emprunt.obligataire_du_même_emprunt égal à faux
+  définition autre_emprunt.impôts_et_taxes_dus_au_trésor_sur_les_intérêts égal à vrai
+  assertion autre_emprunt.prescription_des_intérêts = EffetNonInterrompu
+  assertion autre_emprunt.prescription_des_impôts_du_trésor = EffetInterrompu
+
+  # Cas d'essai synthétique : aucun impôt dû au Trésor ; les intérêts restent interrompus.
+  définition sans_impôt_dû.date_d_application égal à |2006-04-01|
+  définition sans_impôt_dû.obligations_émises_en_france égal à vrai
+  définition sans_impôt_dû.acte_interruptif_à_l_égard_d_un_porteur égal à vrai
+  définition sans_impôt_dû.obligataire_du_même_emprunt égal à vrai
+  définition sans_impôt_dû.impôts_et_taxes_dus_au_trésor_sur_les_intérêts égal à faux
+  assertion sans_impôt_dû.prescription_des_intérêts = EffetInterrompu
+  assertion sans_impôt_dû.prescription_des_impôts_du_trésor = EffetNonInterrompu
+```

@@ -1,0 +1,75 @@
+#### Article L213-6|LEGIARTI000006647676
+
+L'émission d'obligations à lots doit être autorisée par la loi. Toute émission faite en violation des dispositions du présent article est nulle. Sans préjudice de l'action en responsabilité contre les mandataires sociaux, le ministère public ainsi que tout intéressé peut exercer l'action en nullité.
+Interface `EmissionObligationsALots@v1`. Version applicable à compter du 2003-08-02, sans date de fin connue.
+
+L'appelant qualifie l'émission (obligations à lots ou non) et indique si elle a été autorisée par la loi. La sortie dit si l'autorisation légale est requise et si l'émission est nulle ou valide ; une émission qui ne porte pas sur des obligations à lots est hors du champ de l'article. L'action en nullité (troisième phrase) relève de la procédure et n'est pas traduite.
+
+```catala
+déclaration énumération EmissionObligationsALotsStatut:
+  -- ÉmissionNulle
+  -- ÉmissionValide
+  -- HorsChamp
+
+déclaration champ d'application EmissionObligationsALots:
+  entrée date_d_application contenu date
+  entrée emission_obligations_a_lots contenu booléen
+  entrée autorisation_par_la_loi contenu booléen
+  résultat autorisation_legale_requise contenu optionnel de booléen
+  résultat statut_emission contenu EmissionObligationsALotsStatut
+
+champ d'application EmissionObligationsALots:
+  # LEGIARTI000006647676, version applicable à compter du 2003-08-02.
+  assertion date_d_application >= |2003-08-02|
+
+  # Article L213-6, première phrase : « L'émission d'obligations à lots doit être autorisée par la loi ».
+  définition autorisation_legale_requise sous condition emission_obligations_a_lots
+  conséquence égal à Présent contenu vrai
+  # Article L213-6 : hors des obligations à lots, l'article ne fixe aucune autorisation.
+  définition autorisation_legale_requise sous condition non emission_obligations_a_lots
+  conséquence égal à Absent
+
+  # Article L213-6, deuxième phrase : « Toute émission faite en violation des dispositions du présent
+  # article est nulle ».
+  définition statut_emission sous condition
+    emission_obligations_a_lots et non autorisation_par_la_loi
+  conséquence égal à ÉmissionNulle
+  # Article L213-6, première phrase : l'émission autorisée par la loi respecte l'article.
+  définition statut_emission sous condition
+    emission_obligations_a_lots et autorisation_par_la_loi
+  conséquence égal à ÉmissionValide
+  # Article L213-6 : hors des obligations à lots, l'article ne s'applique pas.
+  définition statut_emission sous condition non emission_obligations_a_lots
+  conséquence égal à HorsChamp
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEmissionObligationsALots:
+  émission_nulle champ d'application EmissionObligationsALots
+  émission_autorisée champ d'application EmissionObligationsALots
+  hors_champ champ d'application EmissionObligationsALots
+
+champ d'application TestEmissionObligationsALots:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligations à lots non
+  # autorisées par la loi : autorisation requise, émission nulle.
+  définition émission_nulle.date_d_application égal à |2003-08-02|
+  définition émission_nulle.emission_obligations_a_lots égal à vrai
+  définition émission_nulle.autorisation_par_la_loi égal à faux
+  assertion émission_nulle.autorisation_legale_requise = Présent contenu vrai
+  assertion émission_nulle.statut_emission = ÉmissionNulle
+
+  # Cas d'essai synthétique : obligations à lots autorisées par la loi : émission valide.
+  définition émission_autorisée.date_d_application égal à |2003-08-02|
+  définition émission_autorisée.emission_obligations_a_lots égal à vrai
+  définition émission_autorisée.autorisation_par_la_loi égal à vrai
+  assertion émission_autorisée.autorisation_legale_requise = Présent contenu vrai
+  assertion émission_autorisée.statut_emission = ÉmissionValide
+
+  # Cas d'essai synthétique : émission qui ne porte pas sur des obligations à lots : hors champ.
+  définition hors_champ.date_d_application égal à |2003-08-02|
+  définition hors_champ.emission_obligations_a_lots égal à faux
+  définition hors_champ.autorisation_par_la_loi égal à faux
+  assertion hors_champ.autorisation_legale_requise = Absent
+  assertion hors_champ.statut_emission = HorsChamp
+```

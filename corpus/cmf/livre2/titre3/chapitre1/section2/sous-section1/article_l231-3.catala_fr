@@ -1,0 +1,149 @@
+#### Article L231-3|LEGIARTI000006651983
+
+Est puni d'un emprisonnement de deux ans et d'une amende de 750 000 euros le fait de diriger en droit ou en fait un organisme qui procède à des placements collectifs en valeurs mobilières sans avoir été agréé ou qui poursuit son activité malgré un retrait d'agrément.
+Interface `DirectionSansAgrement231_3@v1`. Version applicable à compter du 2007-06-01, sans date de fin connue.
+
+L'appelant fournit, pour une personne et l'organisme qu'elle dirige à une même date, la direction en droit ou en fait, la qualification de l'activité de placements collectifs en valeurs mobilières, la situation de l'agrément et la poursuite de l'activité depuis un retrait. La sortie dit si l'infraction est constituée et donne les peines maximales encourues (deux ans d'emprisonnement et 750 000 € d'amende), zéro sinon ; la modulation par le juge est hors du champ.
+
+```catala
+déclaration énumération SituationDeLAgrément231_3:
+  -- JamaisDélivré
+  -- DélivréEtEnVigueur
+  -- Retiré
+
+déclaration champ d'application DirectionSansAgrement231_3:
+  entrée date_d_application contenu date
+  entrée direction_en_droit contenu booléen
+  entrée direction_en_fait contenu booléen
+  entrée activité_de_placements_collectifs_en_valeurs_mobilières contenu booléen
+  entrée situation_de_l_agrément contenu SituationDeLAgrément231_3
+  entrée activité_poursuivie_depuis_le_retrait contenu booléen
+  résultat direction_exercée contenu booléen
+  résultat poursuite_malgré_retrait contenu booléen
+  résultat infraction_constituée contenu booléen
+  résultat emprisonnement_encouru contenu durée
+  résultat amende_encourue contenu argent
+
+champ d'application DirectionSansAgrement231_3:
+  # LEGIARTI000006651983, version applicable à compter du 2007-06-01.
+  assertion date_d_application >= |2007-06-01|
+  # Cohérence des entrées (interface) : la poursuite depuis le retrait suppose un agrément retiré.
+  assertion situation_de_l_agrément = Retiré ou non activité_poursuivie_depuis_le_retrait
+
+  # Article L231-3 : « diriger en droit ou en fait » ; un mode suffit.
+  définition direction_exercée égal à direction_en_droit ou direction_en_fait
+
+  # Article L231-3 : « qui poursuit son activité malgré un retrait d'agrément ».
+  définition poursuite_malgré_retrait égal à
+    situation_de_l_agrément = Retiré et activité_poursuivie_depuis_le_retrait
+
+  # Article L231-3 : direction d'un organisme de placements collectifs en valeurs mobilières « sans avoir
+  # été agréé » ou qui poursuit son activité malgré un retrait d'agrément.
+  définition infraction_constituée égal à
+    direction_exercée
+    et activité_de_placements_collectifs_en_valeurs_mobilières
+    et (situation_de_l_agrément = JamaisDélivré ou poursuite_malgré_retrait)
+
+  # Article L231-3 : « un emprisonnement de deux ans ».
+  définition emprisonnement_encouru sous condition infraction_constituée
+  conséquence égal à 2 an
+  # Article L231-3 (fiche) : sans infraction, aucune peine encourue.
+  définition emprisonnement_encouru sous condition non infraction_constituée
+  conséquence égal à 0 jour
+
+  # Article L231-3 : « une amende de 750 000 euros ».
+  définition amende_encourue sous condition infraction_constituée
+  conséquence égal à 750 000 €
+  # Article L231-3 (fiche) : sans infraction, aucune amende encourue.
+  définition amende_encourue sous condition non infraction_constituée
+  conséquence égal à 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDirectionSansAgrement231_3:
+  sans_agrément champ d'application DirectionSansAgrement231_3
+  dirigeant_de_fait champ d'application DirectionSansAgrement231_3
+  sans_direction champ d'application DirectionSansAgrement231_3
+  autre_activité champ d'application DirectionSansAgrement231_3
+  agrément_en_vigueur champ d'application DirectionSansAgrement231_3
+  poursuite_après_retrait champ d'application DirectionSansAgrement231_3
+  retrait_sans_poursuite champ d'application DirectionSansAgrement231_3
+
+champ d'application TestDirectionSansAgrement231_3:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dirigeant de droit d'un
+  # organisme jamais agréé : infraction, 2 ans et 750 000 €.
+  définition sans_agrément.date_d_application égal à |2007-06-01|
+  définition sans_agrément.direction_en_droit égal à vrai
+  définition sans_agrément.direction_en_fait égal à faux
+  définition sans_agrément.activité_de_placements_collectifs_en_valeurs_mobilières égal à vrai
+  définition sans_agrément.situation_de_l_agrément égal à JamaisDélivré
+  définition sans_agrément.activité_poursuivie_depuis_le_retrait égal à faux
+  assertion sans_agrément.direction_exercée = vrai
+  assertion sans_agrément.poursuite_malgré_retrait = faux
+  assertion sans_agrément.infraction_constituée = vrai
+  assertion sans_agrément.emprisonnement_encouru = 2 an
+  assertion sans_agrément.amende_encourue = 750 000 €
+
+  # Cas d'essai synthétique : dirigeant de fait seulement : infraction constituée.
+  définition dirigeant_de_fait.date_d_application égal à |2007-06-01|
+  définition dirigeant_de_fait.direction_en_droit égal à faux
+  définition dirigeant_de_fait.direction_en_fait égal à vrai
+  définition dirigeant_de_fait.activité_de_placements_collectifs_en_valeurs_mobilières égal à vrai
+  définition dirigeant_de_fait.situation_de_l_agrément égal à JamaisDélivré
+  définition dirigeant_de_fait.activité_poursuivie_depuis_le_retrait égal à faux
+  assertion dirigeant_de_fait.direction_exercée = vrai
+  assertion dirigeant_de_fait.infraction_constituée = vrai
+
+  # Cas d'essai synthétique : ni direction en droit ni en fait : pas d'infraction, aucune peine.
+  définition sans_direction.date_d_application égal à |2007-06-01|
+  définition sans_direction.direction_en_droit égal à faux
+  définition sans_direction.direction_en_fait égal à faux
+  définition sans_direction.activité_de_placements_collectifs_en_valeurs_mobilières égal à vrai
+  définition sans_direction.situation_de_l_agrément égal à JamaisDélivré
+  définition sans_direction.activité_poursuivie_depuis_le_retrait égal à faux
+  assertion sans_direction.direction_exercée = faux
+  assertion sans_direction.infraction_constituée = faux
+  assertion sans_direction.emprisonnement_encouru = 0 jour
+  assertion sans_direction.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : organisme sans activité de placements collectifs : pas d'infraction.
+  définition autre_activité.date_d_application égal à |2007-06-01|
+  définition autre_activité.direction_en_droit égal à vrai
+  définition autre_activité.direction_en_fait égal à faux
+  définition autre_activité.activité_de_placements_collectifs_en_valeurs_mobilières égal à faux
+  définition autre_activité.situation_de_l_agrément égal à JamaisDélivré
+  définition autre_activité.activité_poursuivie_depuis_le_retrait égal à faux
+  assertion autre_activité.infraction_constituée = faux
+  assertion autre_activité.amende_encourue = 0 €
+
+  # Cas d'essai synthétique : agrément délivré et en vigueur : pas d'infraction.
+  définition agrément_en_vigueur.date_d_application égal à |2007-06-01|
+  définition agrément_en_vigueur.direction_en_droit égal à vrai
+  définition agrément_en_vigueur.direction_en_fait égal à faux
+  définition agrément_en_vigueur.activité_de_placements_collectifs_en_valeurs_mobilières égal à vrai
+  définition agrément_en_vigueur.situation_de_l_agrément égal à DélivréEtEnVigueur
+  définition agrément_en_vigueur.activité_poursuivie_depuis_le_retrait égal à faux
+  assertion agrément_en_vigueur.infraction_constituée = faux
+
+  # Cas d'essai synthétique : agrément retiré, activité poursuivie : infraction.
+  définition poursuite_après_retrait.date_d_application égal à |2007-06-01|
+  définition poursuite_après_retrait.direction_en_droit égal à vrai
+  définition poursuite_après_retrait.direction_en_fait égal à faux
+  définition poursuite_après_retrait.activité_de_placements_collectifs_en_valeurs_mobilières égal à vrai
+  définition poursuite_après_retrait.situation_de_l_agrément égal à Retiré
+  définition poursuite_après_retrait.activité_poursuivie_depuis_le_retrait égal à vrai
+  assertion poursuite_après_retrait.poursuite_malgré_retrait = vrai
+  assertion poursuite_après_retrait.infraction_constituée = vrai
+  assertion poursuite_après_retrait.emprisonnement_encouru = 2 an
+
+  # Cas d'essai synthétique : agrément retiré, activité cessée : pas d'infraction.
+  définition retrait_sans_poursuite.date_d_application égal à |2007-06-01|
+  définition retrait_sans_poursuite.direction_en_droit égal à vrai
+  définition retrait_sans_poursuite.direction_en_fait égal à faux
+  définition retrait_sans_poursuite.activité_de_placements_collectifs_en_valeurs_mobilières égal à vrai
+  définition retrait_sans_poursuite.situation_de_l_agrément égal à Retiré
+  définition retrait_sans_poursuite.activité_poursuivie_depuis_le_retrait égal à faux
+  assertion retrait_sans_poursuite.poursuite_malgré_retrait = faux
+  assertion retrait_sans_poursuite.infraction_constituée = faux
+```
