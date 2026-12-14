@@ -46,6 +46,8 @@
 
 ## Journal des décisions
 
+- 14/12/2026 · OpenAI · CI N1 sur PR. Comparer la fusion GitHub à son premier parent après contrôle du second parent contre la tête de la PR. Rejeu hors ligne à profondeur 2 sur les fusions 92155358 (#554) et ca742ca2 (#584), 30 fiches chacune, 8 et 26 interfaces émises. Depuis l’ancêtre commun, le diff aurait inclus respectivement 2 970 et 2 070 fiches. N2 et N3 restent exhaustifs.
+
 - 13/12/2026 · OpenAI · Le contrôle renforcé a aussi repéré les variantes introduites par une barre verticale dans la PR 488. Correction 38804493, avec les deux identifiants d’interface en code Markdown pour la lecture par le contrôleur.
 
 - 13/12/2026 · OpenAI · Retour des lots 486, 488 et 489. Sur 90 réservations, 27 doublons écartés, 13 délais dépassés, 2 refus locaux et 48 fiches soumises. Cinq interfaces de la PR 486 corrigées dans 9dc0a024. Ajout de contrôles sur les options, variantes, champs de structure et noms de déclaration. La compilation reste à la CI.
