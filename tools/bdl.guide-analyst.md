@@ -53,15 +53,17 @@ Une fiche « calculable » ou « mixte » ouvre la traduction de l'article. Pour
 nouvelle fiche `corpus/analyses/<LEGIARTI>.v2.md` (puis `v3`) qui déclare `Nom@v2` et explique ce qui change. La fiche
 précédente reste telle quelle.
 
-## Essayer l'interface
+## Essayer l'interface (facultatif, avec Podman ou Docker)
 
-`tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
-même commande : elle l'exécute dans Catala, avec Podman ou Docker. Chaque résultat doit être contrôlé par un cas. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
+Sans Podman ni Docker, saute cette étape : `tools/bdl.sh check ID` suffit et la CI vérifie l'interface dans Catala.
+
+Avec un moteur de conteneurs, `tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
+même commande : elle l'exécute dans Catala. Chaque résultat doit être contrôlé par un cas. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
 cas n'a pas de réponse, complète la fiche, pas l'essai. Compare chaque sortie à une valeur attendue établie séparément.
 `try` ignore les égalités réflexives simples comme `cas1.total = cas1.total`. Son contrôle syntaxique ne détecte
 pas toutes les assertions toujours vraies. Le relecteur fera son propre essai.
 
 `check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.
 
-La tâche est prête quand les essais et `tools/bdl.sh check ID` passent et que tu as relu `tools/bdl.sh guide pr`.
+La tâche est prête quand `tools/bdl.sh check ID` (et `try` si un moteur est disponible) passe et que tu as relu `tools/bdl.sh guide pr`.
 Une fiche entièrement hors périmètre ne déclare aucune interface : `try` le dit et aucun essai n'est alors attendu.

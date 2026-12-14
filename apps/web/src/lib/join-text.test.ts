@@ -24,6 +24,7 @@ test('join.txt tient en une lecture et ne suppose ni machine ni modèle', () => 
   expect(text).toContain('Git Bash')
   expect(text).toContain('Saute tools/bdl.sh try')
   expect(text).toContain('Pour traduire, lance BDL_ROLE=translate tools/bdl.sh next')
+  expect(text).not.toContain('**')
   // Un shell lirait « <famille> » comme une redirection : les commandes se copient telles quelles.
   expect(text).not.toMatch(/[<>]/)
 })

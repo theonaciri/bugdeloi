@@ -2031,6 +2031,15 @@ exit "\${BDL_TEST_TRIAL_STATUS:-0}"\n`,
       `HEAD~1:analyses/${name}.md`,
     ])
       expect(run(['try', refused]).code).toBe(1)
+
+    // Sans moteur de conteneurs, try échoue dès le premier appel sans créer de modèle inutile.
+    await mkdir(join(repo, '.bdl'), { recursive: true })
+    await writeFile(join(repo, '.bdl', 'config'), 'engine=none\n')
+    await rm(join(repo, '.bdl', 'essais'), { recursive: true, force: true })
+    const noEngine = run(['try', `${commit}:analyses/${name}.md`])
+    expect(noEngine.code).toBe(1)
+    expect(noEngine.stderr).toContain('sautez try')
+    expect(await stat(join(repo, '.bdl', 'essais')).catch(() => null)).toBeNull()
   })
 
   test('checks oracle YAML against the lease public signature without reading blind_to', async () => {

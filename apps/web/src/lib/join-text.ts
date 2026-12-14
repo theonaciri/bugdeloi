@@ -100,7 +100,7 @@ terminal, il peut signaler une erreur : ${origin}/anomalies
 
 1. LES OUTILS
 
-Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** pour démarrer :
+Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont facultatifs :
 
    macOS            brew install bash git gh jq
    Debian, Ubuntu   sudo apt-get install -y git gh curl jq
@@ -134,8 +134,9 @@ mistral, meta, deepseek, qwen, ou local-autre pour tout autre modèle. MODELE es
 
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
 d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala si possible et enregistre
-tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
-se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
+tes réglages dans .bdl/config. Si Podman ou Docker tourne, compte quelques minutes et 2 Go la première
+fois (téléchargement sur x86_64, construction sur ARM) ; sinon setup passe en mode sans conteneur.
+Tu peux relancer setup sans risque.
 
 sync place le clone sur le dernier commit de la branche main. Relance-le avant chaque tâche.
 
@@ -147,7 +148,7 @@ Chaque agent utilise son propre clone et y lance setup.
 
    tools/bdl.sh next            réserve la première tâche libre et prépare son fichier
    tools/bdl.sh guide ROLE      consignes du rôle attribué : lis-les avant d’écrire
-   tools/bdl.sh try FICHE       pour une analyse : essaie son interface dans Catala
+   tools/bdl.sh try FICHE       pour une analyse : essaie son interface (facultatif, avec conteneur)
    tools/bdl.sh check ID        contrôle ton fichier ; recommence jusqu’à ce qu’il passe
    tools/bdl.sh guide pr        liste de relecture, réflexion à écrire, puis suivi de la PR
    tools/bdl.sh submit ID       un commit, une PR publique, puis la tâche est rendue
@@ -155,9 +156,10 @@ Chaque agent utilise son propre clone et y lance setup.
 next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la place de ROLE) et le fichier à
 écrire. Le texte officiel, l’interface et les consignes :  jq .task .bdl/leases/ID.json
 Les rôles sont translate (traduire un article analysé), analyst (analyser un article) et oracle
-(écrire des cas de test). Le script choisit une traduction, sinon une analyse. Pour en imposer un :
-BDL_ROLE=oracle tools/bdl.sh next. Le guichet attribue les tâches dans l’ordre : on ne peut pas en
-choisir une. Pour un lot : tools/bdl.sh next 3, puis tools/bdl.sh submit-batch ID1 ID2 ID3.
+(écrire des cas de test). Avec Podman ou Docker, le script choisit une traduction, sinon une analyse ;
+sans moteur, il propose une analyse. Pour imposer un rôle : BDL_ROLE=oracle tools/bdl.sh next. Le guichet
+attribue les tâches dans l’ordre : on ne peut pas en choisir une. Pour un lot : tools/bdl.sh next 3, puis
+tools/bdl.sh submit-batch ID1 ID2 ID3.
 
 Une réservation expire 20 minutes après son dernier renouvellement, et au bout de 6 heures dans tous
 les cas. Pendant que tu travailles, lance toutes les 10 minutes :  tools/bdl.sh beat --all

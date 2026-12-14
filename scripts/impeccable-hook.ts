@@ -28,15 +28,15 @@ if (!file) process.exit(0)
 const rel = frontendFile(root, file)
 if (!rel || !existsSync(file)) process.exit(0)
 
-const proc = Bun.spawn([join(root, 'node_modules', '.bin', 'impeccable'), 'detect', '--json', file], {
-  cwd: join(root, 'apps', 'web'),
-  stdout: 'pipe',
-  stderr: 'pipe',
-})
-const out = await new Response(proc.stdout).text()
-await proc.exited
 let findings: { antipattern: string; line?: number; snippet?: string; description?: string }[] = []
 try {
+  const proc = Bun.spawn([join(root, 'node_modules', '.bin', 'impeccable'), 'detect', '--json', file], {
+    cwd: join(root, 'apps', 'web'),
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const out = await new Response(proc.stdout).text()
+  await proc.exited
   findings = JSON.parse(out)
 } catch {
   process.exit(0) // détecteur indisponible : la CI prend le relais

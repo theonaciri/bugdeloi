@@ -108,7 +108,7 @@ find_engine() {
 
 container_engine() {
   find_engine ||
-    die "Ce contrôle demande Podman ou Docker. Installez l’un des deux, démarrez-le, puis relancez tools/bdl.sh setup."
+    die "Ce contrôle demande Podman ou Docker. Sans moteur, sautez try et lancez tools/bdl.sh check : la CI vérifiera l’interface. Sinon installez Podman ou Docker, démarrez-le, puis relancez tools/bdl.sh setup."
 }
 
 # L'image du dépôt tourne en nobody : sans correspondance d'identité, le conteneur ne peut lire les
@@ -274,7 +274,7 @@ setup() {
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé. Analyses, oracles et traductions sont ouverts et la CI compile le Catala après le dépôt. Par défaut, next propose une analyse ; pour traduire, ajoutez --role translate à setup.\n'
+    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé. Analyses, oracles et traductions sont ouverts et la CI compile le Catala après le dépôt. Par défaut, next propose une analyse ; pour traduire, lancez BDL_ROLE=translate tools/bdl.sh next (ou ajoutez --role translate à setup).\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
@@ -1394,6 +1394,7 @@ try_sheet() {
     name+=-${commit:0:8}
   fi
   [[ -f $sheet ]] || die "Fiche introuvable : $sheet."
+  engine=$(container_engine)
   [[ ! -L .bdl && ! -L .bdl/essais ]] || die "Le dossier .bdl/essais ne doit pas être un lien symbolique."
   mkdir -p -- .bdl/essais
   chmod 700 -- .bdl/essais
@@ -1406,7 +1407,6 @@ try_sheet() {
     (( status == 3 )) || exit "$status"
     return 0
   fi
-  engine=$(container_engine)
   rm -f -- "$sheet_dir/fiche.md"
   read -r -a id_flags <<< "$(container_identity "$engine")"
   # Le délai agit dans le conteneur, même si le client Docker ou Podman se déconnecte.
