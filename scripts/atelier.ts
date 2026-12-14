@@ -148,6 +148,59 @@ function client(...args: string[]) {
   if (result.exitCode !== 0)
     throw Error('Guichet indisponible ou bail perdu. Suspendre les agents et contrôler les baux.')
 }
+export function overlaps(lots: { ref: string; delta: string }[]) {
+  const paths = new Map<string, Map<string, string>>()
+  for (const { ref, delta } of lots) {
+    for (const line of delta.split('\n')) {
+      if (!line) continue
+      const match = /^:\d+ \d+ [a-f0-9]+ ([a-f0-9]+) [AMT]\t(corpus\/.+)$/.exec(line)
+      const path = match?.[2],
+        hash = match?.[1]
+      if (!path || !hash) throw Error('Diff Git inattendu')
+      const versions = paths.get(path) ?? new Map<string, string>()
+      versions.set(ref, hash)
+      paths.set(path, versions)
+    }
+  }
+  return {
+    distinct: paths.size,
+    duplicates: [...paths]
+      .filter(([, versions]) => versions.size > 1)
+      .map(([path, versions]) => ({
+        path,
+        lots: [...versions.keys()].join(', '),
+        versions: new Set(versions.values()).size,
+      })),
+  }
+}
+function compareLots(refs: string[]) {
+  if (refs.length < 2 || new Set(refs).size !== refs.length)
+    throw Error('Indiquer au moins deux SHA de lots distincts')
+  const lots = refs.map((ref) => {
+    if (!/^[0-9a-f]{7,40}$/.test(ref)) throw Error('SHA invalide')
+    const diff = Bun.spawnSync([
+      'git',
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '--raw',
+      '--no-abbrev',
+      '--no-renames',
+      '--diff-filter=AMT',
+      'origin/main...' + ref,
+      '--',
+      'corpus/',
+    ])
+    if (diff.exitCode !== 0) throw Error('Actualiser origin/main et les commits des lots avant comparaison')
+    return { ref, delta: diff.stdout.toString() }
+  })
+  const report = overlaps(lots)
+  console.log(report.distinct, 'chemins distincts,', report.duplicates.length, 'communs à plusieurs lots')
+  if (report.duplicates.length) {
+    console.table(report.duplicates)
+    process.exitCode = 1
+  }
+}
 export function submittedIds(message: string) {
   return [
     ...new Set(
@@ -192,10 +245,11 @@ async function main() {
   const [cmd = 'status', agent = '', id = ''] = process.argv.slice(2)
   if (cmd === 'help') {
     console.log(
-      'Voir docs/ATELIER.md — start [N] | brief | status | watch | live | result SHA | take AGENT | ready AGENT ID | blocked AGENT ID | reset AGENT ID | build | submit',
+      'Voir docs/ATELIER.md — start [N] | brief | status | watch | live | result SHA | overlap SHA1 SHA2 … | take AGENT | ready AGENT ID | blocked AGENT ID | reset AGENT ID | build | submit',
     )
     return
   }
+  if (cmd === 'overlap') return compareLots(process.argv.slice(3))
   if (cmd === 'result') return result(agent)
   if (cmd === 'live') {
     const url = 'https://bugdeloi.theonaciri.fr/api/'

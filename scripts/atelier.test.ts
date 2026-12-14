@@ -3,7 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { deployment } from '../apps/web/src/lib/server/deployment.ts'
-import { board, capacity, submittedIds } from './atelier.ts'
+import { board, capacity, overlaps, submittedIds } from './atelier.ts'
+
+test('compte les chemins communs et distingue deux versions d’une copie identique', () => {
+  const row = (hash: string, file: string) => `:000000 100644 0000000 ${hash} A\tcorpus/analyses/${file}.md\n`
+  const report = overlaps([
+    { ref: 'a', delta: row('aaa', '1') + row('bbb', '2') },
+    { ref: 'b', delta: row('ccc', '1') + row('bbb', '2') + row('ddd', '3') },
+  ])
+  expect(report.distinct).toBe(3)
+  expect(report.duplicates.map((d) => d.versions)).toEqual([2, 1])
+})
 
 test('le bilan ne reprend que les identifiants publics distincts', () => {
   const id = 'translate-LEGIARTI000006742704-v1'
