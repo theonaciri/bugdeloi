@@ -578,24 +578,38 @@ metrics_start() {
 }
 
 metrics_check() {
-  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0 pid
   safe_path "$file" && [[ -f $file ]] || return 0
   safe_path "$lock" || return 0
-  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée, puis abandon
-  # silencieux (le relevé n'est jamais bloquant) ; un verrou orphelin expire donc au plus tard à la borne.
+  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée, puis
+  # récupération d'un verrou orphelin (propriétaire disparu, ou verrou ancien sans propriétaire déclaré)
+  # sans jamais retirer un verrou actif ; un relevé non comptabilisé s'abandonne silencieusement.
   until mkdir "$lock" 2>/dev/null; do
-    (( tries < 20 )) || return 0
+    if (( tries >= 20 )); then
+      pid=$(cat "$lock/pid" 2>/dev/null) || pid=
+      if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then
+        return 0
+      elif [[ -z $pid ]] && [[ -z $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+        return 0
+      fi
+      rm -f "$lock/pid" 2>/dev/null
+      rmdir "$lock" 2>/dev/null || return 0
+      tries=0
+      continue
+    fi
     tries=$((tries + 1))
     sleep 0.1 2>/dev/null || sleep 1
   done
-  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null)
-  tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null)
+  printf '%s\n' "$$" > "$lock/pid" 2>/dev/null
+  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || updated=
+  tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null) || tmp=
   if [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null; then
     # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
     mv -f "$tmp" "$file" 2>/dev/null || rm -f "$tmp" 2>/dev/null
   elif [[ -n $tmp ]]; then
     rm -f "$tmp" 2>/dev/null
   fi
+  rm -f "$lock/pid" 2>/dev/null
   rmdir "$lock" 2>/dev/null
   return 0
 }

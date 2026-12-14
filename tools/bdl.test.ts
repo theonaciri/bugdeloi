@@ -269,14 +269,28 @@ describe('tools/bdl.sh', () => {
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
 
-    // Un verrou orphelin ne bloque pas le contrôle : attente bornée, relevé abandonné, puis reprise.
+    // Un verrou actif (propriétaire vivant) n'est jamais retiré : attente bornée, relevé abandonné.
     const lock = join(repo, '.bdl', 'metrics', `${task}.lock`)
     await mkdir(lock, { recursive: true })
+    await writeFile(join(lock, 'pid'), `${process.pid}\n`)
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
-    await rm(lock, { recursive: true })
+    expect(await isDir(lock)).toBe(true)
+    // Un verrou frais sans propriétaire déclaré est préservé lui aussi.
+    await rm(join(lock, 'pid'))
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
+    // Un verrou orphelin (propriétaire disparu) est récupéré : l'essai est de nouveau compté.
+    await writeFile(join(lock, 'pid'), '999999\n')
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 3 })
+    expect(await isDir(lock)).toBe(false)
+    // Un verrou ancien sans propriétaire déclaré est aussi récupéré.
+    await mkdir(lock, { recursive: true })
+    Bun.spawnSync(['touch', '-d', '10 minutes ago', lock])
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
+    expect(await isDir(lock)).toBe(false)
     // Ni verrou ni fichier temporaire ne restent, et le relevé est toujours un JSON entier.
     expect(await readdir(join(repo, '.bdl', 'metrics'))).toEqual([`${task}.json`])
 
