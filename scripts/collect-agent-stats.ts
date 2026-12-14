@@ -67,6 +67,8 @@ export interface PullRecord {
   role: AgentRole
   family: string
   model: string
+  /** Tâches livrées par cette PR, pour ne compter chaque tâche qu'une fois entre deux PR. */
+  tasks: string[]
   articles: number
   fixCommits: number
   githubSeconds: number
@@ -154,12 +156,33 @@ export function parsePull(pull: RawPull): PullRecord | 'ignored' | null {
     role,
     family,
     model,
+    tasks: [...tasks],
     articles,
     fixCommits: Math.max(0, commits.length - 1),
     githubSeconds,
     coderabbitExchanges: pull.messages.filter(isCodeRabbit).length,
     ...parseMetricsMarker(pull.body),
   }
+}
+
+/**
+ * Une tâche livrée par deux PR (branche republiée, PR remplacée) ne compte qu'une fois : la première PR fusionnée
+ * la garde. Une PR dont toutes les tâches sont déjà comptées disparaît ; sinon seules les nouvelles comptent.
+ */
+export function dedupeTasks(records: readonly PullRecord[]): PullRecord[] {
+  const seen = new Set<string>()
+  const kept: PullRecord[] = []
+  for (const record of records) {
+    if (record.tasks.length === 0) {
+      kept.push(record)
+      continue
+    }
+    const fresh = record.tasks.filter((id) => !seen.has(id))
+    if (fresh.length === 0) continue
+    for (const id of fresh) seen.add(id)
+    kept.push({ ...record, articles: fresh.length })
+  }
+  return kept
 }
 
 const emptyTotals = (number: number): RoleTotals => ({
@@ -310,17 +333,18 @@ async function main(): Promise<void> {
       console.warn(`PR #${node.number} ignorée : rôle, famille ou modèle inexploitable.`)
     } else if (record) records.push(record)
   }
+  const kept = dedupeTasks(records)
   const dataset: AgentStatsDataset = {
     collected_at: new Date().toISOString(),
     repository: REPOSITORY,
     merged_pulls: nodes.length,
-    task_pulls: records.length,
+    task_pulls: kept.length,
     ignored_pulls: ignored,
-    models: aggregate(records),
+    models: aggregate(kept),
   }
   await Bun.write(OUTPUT, `${JSON.stringify(dataset, null, 2)}\n`)
   console.log(
-    `${nodes.length} PR fusionnées, ${records.length} PR de contribution, ${ignored} ignorée(s), ` +
+    `${nodes.length} PR fusionnées, ${kept.length} PR de contribution, ${ignored} ignorée(s), ` +
       `${dataset.models.length} modèles → ${OUTPUT}`,
   )
 }

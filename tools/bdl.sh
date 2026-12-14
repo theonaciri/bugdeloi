@@ -578,28 +578,54 @@ metrics_start() {
 }
 
 metrics_check() {
-  local file=$metrics_dir/$1.json updated
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0
   safe_path "$file" && [[ -f $file ]] || return 0
-  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || return 0
-  printf '%s\n' "$updated" > "$file" 2>/dev/null || true
+  safe_path "$lock" || return 0
+  # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée puis abandon
+  # silencieux (le relevé n'est jamais bloquant). Un verrou orphelin n'est jamais retiré par un autre
+  # processus : en shell, supprimer un verrou sans preuve atomique de propriété risque d'effacer un verrou
+  # actif. L'essai abandonné est consigné durablement (`<id>.abandoned`) pour que metrics_section publie
+  # « non mesuré » au lieu d'un compteur incomplet.
+  until mkdir "$lock" 2>/dev/null; do
+    if (( tries >= 20 )); then
+      : > "$metrics_dir/$1.abandoned" 2>/dev/null || true
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || updated=
+  tmp=$(mktemp "$metrics_dir/.$1.XXXXXX" 2>/dev/null) || tmp=
+  # Remplacement atomique : aucun lecteur ne voit un fichier à moitié écrit.
+  if ! { [[ -n $updated && -n $tmp ]] && (umask 077; printf '%s\n' "$updated" > "$tmp") 2>/dev/null &&
+    mv -f "$tmp" "$file" 2>/dev/null; }; then
+    [[ -z $tmp ]] || rm -f "$tmp" 2>/dev/null
+    # Essai perdu : invalider durablement le compteur avant de libérer le verrou. Si l'invalidation échoue
+    # aussi, le verrou reste en place et metrics_section publie « non mesuré ».
+    : > "$metrics_dir/$1.abandoned" 2>/dev/null || return 0
+  fi
+  rmdir "$lock" 2>/dev/null
+  return 0
 }
 
 # metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par
 # programme. Une mesure qui manque pour une tâche du lot vaut « null » pour tout le lot, jamais une somme partielle.
+# Un verrou encore présent ou un abandon consigné rend les essais « non mesurés » plutôt qu'une valeur incomplète.
 metrics_section() {
-  local role=$1 family=$2 model=$3 id file data
+  local role=$1 family=$2 model=$3 id file data locked=0
   local -a files=()
   shift 3
   for id in "$@"; do
     file=$metrics_dir/$id.json
+    if [[ -e $metrics_dir/$id.lock || -e $metrics_dir/$id.abandoned ]]; then locked=1; fi
     if safe_path "$file" && [[ -f $file ]]; then files+=("$file"); fi
   done
-  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" \
+  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" --argjson locked "$locked" \
     --arg role "$role" --arg family "$family" --arg model "$model" '
     ([.[].started_at | numbers]) as $starts
     | ([.[].check_attempts | numbers]) as $checks
     | (if ($starts | length) == $articles then [$now - ($starts | min), 0] | max else null end) as $seconds
-    | (if ($checks | length) == $articles then $checks | add else null end) as $attempts
+    | (if ($checks | length) == $articles and $locked == 0 then $checks | add else null end) as $attempts
     | ({local_seconds: $seconds, check_attempts: $attempts, articles: $articles, role: $role, family: $family,
         model: $model} | tojson | gsub(">"; "\\u003e")) as $marker
     | (if $seconds == null then "non mesuré" else "\($seconds / 60 | floor) min \($seconds % 60) s" end) as $time

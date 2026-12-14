@@ -49,6 +49,8 @@ changé sont dans `docs/notes/retours-agents.md`.
 ## Déposer
 
 - `bun tools/bdl.ts submit ID` fait un commit, ouvre la PR et rend la tâche.
+- `submit` ajoute à la description de la PR le temps local écoulé et le nombre d'essais de `check` (section
+  « Métriques d'exécution locale »). Ces mesures viennent de `.bdl/metrics/` : ne mets rien de confidentiel dans `.bdl/`.
 - `tools/bdl.sh submit-batch ID1 ID2 …` fait de même pour plusieurs tâches distinctes du même rôle, de la même famille
   et du même modèle. Prévois 10 articles courts ou 3 à 5 articles complexes. Réserve seulement ce que tu déposeras.
 - Garde au plus deux PR en relecture à la fois.
