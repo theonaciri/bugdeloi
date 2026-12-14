@@ -14,10 +14,10 @@ import {
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { claimTask, updateLease } from './desk.ts'
+import { beatResults, claimTask, renewLeases, updateLease } from './desk.ts'
 import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts'
 import { createDeskRateLimiter } from './desk-http.ts'
-import { deskInput, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
+import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 import { frozenInterfaces } from './interfaces.ts'
 
 const leaseId = '78dd2fef-c09b-4fd6-9d8c-ad2b495347fb'
@@ -43,6 +43,32 @@ describe('schémas du desk', () => {
     ]) {
       expect(params(invalid)).toBeNull()
     }
+  })
+
+  test('beat-batch accepte 1 à 50 UUID v4 uniquement', () => {
+    const leases = Array.from({ length: 50 }, () => crypto.randomUUID())
+    expect(parseBeatBatch({ leases })).toEqual(leases)
+    expect(parseBeatBatch({ leases: [leaseId] })).toEqual([leaseId])
+    for (const body of [
+      null,
+      {},
+      { leases: [] },
+      { leases: leaseId },
+      { leases: [leaseId, 42] },
+      { leases: ['bad'] },
+      { leases: [...leases, leaseId] },
+    ]) {
+      expect(parseBeatBatch(body)).toBeNull()
+    }
+  })
+
+  test('beat-batch restitue les statuts dans l’ordre des jetons', () => {
+    const gone = crypto.randomUUID()
+    const expiry = new Date()
+    expect(beatResults([gone, leaseId], new Map([[sha256Hex(leaseId), expiry]]))).toEqual([
+      { lease: gone, status: 410 },
+      { lease: leaseId, status: 200, expires_at: expiry.toISOString() },
+    ])
   })
 
   test('valide le bail et le motif', () => {
@@ -170,6 +196,10 @@ test.skipIf(!reachable)(
       const [end] = await database.select({ start: deskTask.leaseStartedAt }).from(deskTask).where(fixture)
       expect(capped?.expires_at?.getTime()).toBe((end?.start?.getTime() ?? 0) + 6 * 60 * 60_000)
 
+      expect(await renewLeases(database, [claim.lease, leaseId])).toEqual([
+        { lease: claim.lease, status: 200, expires_at: capped?.expires_at?.toISOString() },
+        { lease: leaseId, status: 410 },
+      ])
       await setTime(361, -1)
       expect(await updateLease(database, claim.lease)).toBeNull()
       expect(await updateLease(database, claim.lease, 'submitted')).toBeNull()

@@ -19,7 +19,7 @@ export const FAMILY_META: Record<string, FamilyMeta> = {
   meta: { id: 'meta', label: 'Meta · Llama', short: 'Llama', tone: 'indigo', glyph: 'cube' },
   deepseek: { id: 'deepseek', label: 'DeepSeek', short: 'DeepSeek', tone: 'sky', glyph: 'orbit' },
   qwen: { id: 'qwen', label: 'Qwen', short: 'Qwen', tone: 'indigo', glyph: 'prism' },
-  'local-autre': { id: 'local-autre', label: 'Modèle local', short: 'Local', tone: 'neutral', glyph: 'cube' },
+  'local-autre': { id: 'local-autre', label: 'Autre modèle', short: 'Autre', tone: 'neutral', glyph: 'cube' },
   humain: { id: 'humain', label: 'Relecture humaine', short: 'Humain', tone: 'emerald', glyph: 'human' },
 }
 
