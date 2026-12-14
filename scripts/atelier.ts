@@ -18,16 +18,24 @@ type Task = {
   blind: string[]
 }
 type State = { agent: string; phase: string; since: number; digest: string }
-/** Plafond total. La RAM libre ne compte déjà plus les agents installés : elle mesure les places en plus. */
-export function capacity(
-  cpu: number,
-  free: number,
-  max: number,
-  perAgent: number,
-  reserve: number,
-  settled = 0,
-) {
-  return Math.max(0, Math.min(max, cpu, settled + Math.floor((free - reserve) / perAgent)))
+/** Plafond total. La RAM libre ne compte déjà plus les agents installés : elle mesure les places en plus.
+ * Les CPU logiques sont affichés pour information mais ne plafonnent plus : un agent attend surtout
+ * le réseau, et le réglage mémoire suffit à protéger la machine. */
+export function capacity(free: number, max: number, perAgent: number, reserve: number, settled = 0) {
+  return Math.max(0, Math.min(max, settled + Math.floor((free - reserve) / perAgent)))
+}
+/** Découpe un lot en tranches d'au plus size : une tranche = une PR. */
+export const MAX_SUBMIT = 30
+export function chunks<T>(items: T[], size = MAX_SUBMIT): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
+}
+/** Sortie d'une commande Git indispensable au dépôt en plusieurs lots. */
+function gitOutput(args: string[]) {
+  const result = Bun.spawnSync(['git', ...args], { stdout: 'pipe', stderr: 'pipe' })
+  if (result.exitCode !== 0) throw Error(`git ${args[0]} impossible`)
+  return result.stdout.toString().trim()
 }
 /** Sous macOS, freemem() ignore les pages inactives, pourtant récupérables. */
 export function vmStatAvailable(raw: string) {
@@ -213,13 +221,13 @@ function budget(settled = 0) {
   if (
     !Number.isInteger(max) ||
     max < 1 ||
-    max > 100 ||
+    max > 1000 ||
     ![cost, reserve].every((n) => Number.isFinite(n) && n > 0)
   )
     throw Error('Budget invalide')
   const cpu = availableParallelism(),
     free = availableMemory() / gib
-  return { cpu, free, limit: capacity(cpu, free, max, cost, reserve, settled) }
+  return { cpu, free, limit: capacity(free, max, cost, reserve, settled) }
 }
 function client(...args: string[]) {
   const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', ...args], {
@@ -525,11 +533,29 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         throw Error('Attendre la fin de la vague ou rendre les baux bloqués avant le contrôle global.')
       if (ready.some((t) => digest(t) !== b.state(t)?.digest))
         throw Error('Fichier modifié après remise. Reprendre la tâche.')
-      const args = cmd === 'submit' ? ['--submit'] : []
-      process.exitCode = Bun.spawnSync(
-        [process.execPath, 'scripts/batch-build.ts', ...args, ...ready.map((t) => t.id)],
-        { stdio: ['inherit', 'inherit', 'inherit'] },
-      ).exitCode
+      if (cmd === 'build') {
+        process.exitCode = Bun.spawnSync(
+          [process.execPath, 'scripts/batch-build.ts', ...ready.map((t) => t.id)],
+          { stdio: ['inherit', 'inherit', 'inherit'] },
+        ).exitCode
+        return
+      }
+      // Un lot déposé = une PR : au plus MAX_SUBMIT tâches par PR. Entre deux lots, revenir à la
+      // base du dépôt pour que le suivant parte encore d'un historique sans commit en plus.
+      const anchor = gitOutput(['rev-parse', 'HEAD'])
+      const lots = chunks(ready.map((t) => t.id))
+      for (const [index, lot] of lots.entries()) {
+        process.exitCode = Bun.spawnSync([process.execPath, 'scripts/batch-build.ts', '--submit', ...lot], {
+          stdio: ['inherit', 'inherit', 'inherit'],
+        }).exitCode
+        if (process.exitCode !== 0) return
+        if (index < lots.length - 1) {
+          const back = Bun.spawnSync(['git', 'switch', '--quiet', '--detach', anchor], {
+            stdio: ['ignore', 'ignore', 'inherit'],
+          })
+          if (back.exitCode !== 0) throw Error('Retour à la base impossible entre deux lots déposés.')
+        }
+      }
       return
     }
     if (!valid.test(agent)) throw Error('Identifiant agent requis. Voir atelier.ts help')

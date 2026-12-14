@@ -5,7 +5,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-const usage = 'bun scripts/batch-build.ts [--dry-run] [--submit] <task_id>… (1 à 100)'
+const usage = 'bun scripts/batch-build.ts [--dry-run] [--submit] <task_id>… (1 à 30)'
 
 /** git.exe se trouve dans cmd, bin ou mingw64/bin selon le terminal qui lance Bun. */
 export function gitBash(git: string | null) {
@@ -45,7 +45,7 @@ export function readLease(id: string) {
 }
 
 export function planBuild(ids: string[], submit: boolean, load = readLease): string[][] {
-  if (!ids.length || ids.length > 100 || ids.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id))) {
+  if (!ids.length || ids.length > 30 || ids.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id))) {
     throw new Error(usage)
   }
   if (new Set(ids).size !== ids.length) throw new Error('Tâche répétée dans le lot.')

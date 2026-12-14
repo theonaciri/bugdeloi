@@ -6,6 +6,7 @@ import { deployment } from '../apps/web/src/lib/server/deployment.ts'
 import {
   board,
   capacity,
+  chunks,
   commonDeclarations,
   overlaps,
   renewedIds,
@@ -49,15 +50,20 @@ test('le bilan ne reprend que les identifiants publics distincts', () => {
   ).toEqual([id])
 })
 
-test('plafond CPU, mémoire et fournisseur, arrêt si la réserve est atteinte', () => {
-  expect(capacity(32, 24, 8, 1, 3)).toBe(8)
-  expect(capacity(2, 24, 8, 1, 3)).toBe(2)
-  expect(capacity(32, 8, 8, 2, 3)).toBe(2)
-  expect(capacity(32, 2, 8, 1, 3)).toBe(0)
+test('plafond mémoire, sans plafond CPU, arrêt si la réserve est atteinte', () => {
+  expect(capacity(24, 8, 1, 3)).toBe(8)
+  expect(capacity(4, 8, 1, 3)).toBe(1)
+  expect(capacity(8, 8, 2, 3)).toBe(2)
+  expect(capacity(2, 8, 1, 3)).toBe(0)
   // Quatre agents installés ont fait passer la RAM libre de 11 à 7 Gio : quatre places restent.
-  expect(capacity(32, 7, 8, 1, 3, 4)).toBe(8)
+  expect(capacity(7, 8, 1, 3, 4)).toBe(8)
   // Sous la réserve, le plafond descend sous le nombre d'agents en cours.
-  expect(capacity(32, 1.5, 8, 1, 3, 4)).toBe(2)
+  expect(capacity(1.5, 8, 1, 3, 4)).toBe(2)
+})
+
+test('le dépôt découpe le lot en tranches de 30 tâches au plus', () => {
+  expect(chunks([1, 2, 3, 4], 3)).toEqual([[1, 2, 3], [4]])
+  expect(chunks(Array.from({ length: 61 }, (_, i) => i)).map((c) => c.length)).toEqual([30, 30, 1])
 })
 
 test('la file sépare les agents tout juste lancés de ceux dont la mémoire est déjà prise', () => {
