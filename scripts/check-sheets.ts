@@ -114,12 +114,12 @@ export function sheetErrors(
     let currentEnum: string | null = null
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
-      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*(?::|$)/.exec(line)
+      const enumHead = /^\s*déclaration\s+énumération\s+([^\s:]+)\s*(?::|$)/.exec(line)
       if (enumHead?.[1]) {
         currentEnum = enumHead[1]
         continue
       }
-      if (/^déclaration\s/.test(line)) {
+      if (/^\s*déclaration\s/.test(line)) {
         currentEnum = null
         continue
       }
@@ -145,7 +145,7 @@ export function sheetErrors(
       "champ d'application": "le champ d'application",
     }
     for (const match of block.matchAll(
-      /^\s*déclaration\s+(énumération|structure|champ d'application)\s+([\p{L}_][\p{L}\p{N}_]*)/gmu,
+      /^\s*déclaration\s+(énumération|structure|champ d'application)\s+([\p{L}_][\p{L}\p{N}_']*)/gmu,
     )) {
       const [, kind = '', name = ''] = match
       const prev = declared.get(name)

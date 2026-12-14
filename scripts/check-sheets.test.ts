@@ -465,6 +465,18 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
       expect.stringContaining("« Oui » déclarée deux fois dans l'énumération « A »"),
     ])
+    const indented = validSheet(
+      [
+        '  déclaration énumération A:',
+        '    -- Oui',
+        '    -- Oui',
+        "  déclaration champ d'application Test:",
+        '    entrée a contenu A',
+      ].join('\n'),
+    )
+    expect(sheetErrors('LEGIARTI000000000001.md', indented, undefined, true)).toEqual([
+      expect.stringContaining("« Oui » déclarée deux fois dans l'énumération « A »"),
+    ])
   })
 
   test('refuse une énumération ou une structure nommée comme le champ d’application', () => {
@@ -497,6 +509,26 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
         '  résultat issue contenu TestÉtat',
       ]),
     ).toEqual([])
+    expect(
+      errors([
+        "déclaration structure Valeur':",
+        '  donnée montant contenu argent',
+        'déclaration structure Valeur:',
+        '  donnée taux contenu décimal',
+        "déclaration champ d'application Test:",
+        '  entrée v contenu Valeur',
+      ]),
+    ).toEqual([])
+    expect(
+      errors([
+        "déclaration structure Valeur':",
+        '  donnée montant contenu argent',
+        "déclaration structure Valeur':",
+        '  donnée taux contenu décimal',
+        "déclaration champ d'application Test:",
+        "  entrée v contenu Valeur'",
+      ]),
+    ).toEqual([expect.stringContaining("« Valeur' » nomme à la fois la structure et la structure")])
   })
 
   test('refuse les blocs Catala invalides (variante, optionnel sans de, énumération avec accolade)', () => {
