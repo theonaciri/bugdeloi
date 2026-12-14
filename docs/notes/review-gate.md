@@ -1,5 +1,24 @@
 # Garde de relecture
 
+## Règles en vigueur depuis le 14/12/2026
+
+Décision du mainteneur : CodeRabbit est en pause. Sa configuration reste dans le dépôt pour le
+réactiver plus tard. Les règles actives sont la constante `POLICY` de [la garde](../../scripts/review-gate.ts).
+
+- Une PR du corpus, dont tous les fichiers sont sous `corpus/` et aucun dans `VERIFICATION_PATHS`,
+  réussit `coderabbit-gate` sans revue. L'agent orchestrateur la vérifie, la corrige si besoin, puis la
+  fusionne lui-même après la CI verte, en imposant le SHA vérifié (`--match-head-commit`). Le robot
+  n'arme plus de fusion automatique et retire celle qu'il trouve armée.
+- Une PR hors corpus garde la relecture indépendante décrite plus bas.
+- Une PR qui modifie les garde-fous attend toujours la revue administrateur « garde-fous approuvés »
+  sur son SHA de tête, qui remplace l'approbation de CodeRabbit.
+- La garde ne demande plus aucune revue à CodeRabbit : la minuterie locale devient sans effet.
+- Les refus restent : brouillon, PR trop grande ou illisible, remarque de CodeRabbit close par un
+  autre compte, commentaire supprimé.
+
+Pour réactiver CodeRabbit, remettre `POLICY` à `PREVIOUS_POLICY` par une PR système. Les sections
+suivantes décrivent ces règles antérieures.
+
 ## Périmètre de CodeRabbit
 
 CodeRabbit intervient uniquement sur le système de vérification. La liste exhaustive est
@@ -147,6 +166,8 @@ journalctl --user -u bugdeloi-review-requests -n 20   # derniers passages
 Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `disable`.
 
 ## Fusion automatique
+
+Suspendue depuis le 14/12/2026 (voir plus haut). Règle antérieure :
 
 Une PR admise qui vise `main`, réussit `corpus-check` et n'ajoute que des fichiers `corpus/**/*.catala_fr` ou
 `corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Le robot n'arme pas la fusion des autres PR : l'agent
