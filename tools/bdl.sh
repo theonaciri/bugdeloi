@@ -578,22 +578,30 @@ metrics_start() {
 }
 
 metrics_check() {
-  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0 pid
+  local file=$metrics_dir/$1.json lock=$metrics_dir/$1.lock updated tmp tries=0 pid old recovered=0
   safe_path "$file" && [[ -f $file ]] || return 0
   safe_path "$lock" || return 0
   # Verrou court : deux « check » simultanés ne doivent pas perdre un essai. Attente bornée, puis
   # récupération d'un verrou orphelin (propriétaire disparu, ou verrou ancien sans propriétaire déclaré)
-  # sans jamais retirer un verrou actif ; un relevé non comptabilisé s'abandonne silencieusement.
+  # sous un verrou dédié : un seul processus peut le supprimer, donc jamais le verrou actif qu'un autre
+  # vient d'acquérir. Un relevé non comptabilisé s'abandonne silencieusement.
   until mkdir "$lock" 2>/dev/null; do
     if (( tries >= 20 )); then
-      pid=$(cat "$lock/pid" 2>/dev/null) || pid=
-      if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then
-        return 0
-      elif [[ -z $pid ]] && [[ -z $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+      (( recovered == 0 )) || return 0
+      recovered=1
+      if ! mkdir "$lock.recover" 2>/dev/null; then
+        [[ -n $(find "$lock.recover" -maxdepth 0 -mmin +1 2>/dev/null) ]] && rmdir "$lock.recover" 2>/dev/null
         return 0
       fi
-      rm -f "$lock/pid" 2>/dev/null
-      rmdir "$lock" 2>/dev/null || return 0
+      pid=$(cat "$lock/pid" 2>/dev/null) || pid=
+      old=$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) || old=
+      if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then
+        : # propriétaire vivant : le verrou actif est préservé
+      elif [[ -n $pid || -n $old ]]; then
+        rm -f "$lock/pid" 2>/dev/null
+        rmdir "$lock" 2>/dev/null
+      fi
+      rmdir "$lock.recover" 2>/dev/null
       tries=0
       continue
     fi

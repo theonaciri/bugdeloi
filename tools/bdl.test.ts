@@ -124,29 +124,33 @@ afterEach(async () => {
   await rm(repo, { recursive: true, force: true })
 })
 
+function envFor(overrides: Record<string, string | undefined> = {}) {
+  return {
+    ...process.env,
+    PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+    BDL_HANDLE: 'test-handle',
+    BDL_ORIGIN: origin,
+    BDL_FAMILY: 'openai',
+    BDL_MODEL: 'modele-test',
+    BDL_ROLE: undefined,
+    BDL_TEST_CLAIM: JSON.stringify(claim),
+    BDL_TEST_REQUESTS: join(repo, 'requests'),
+    BDL_TEST_FALLBACK: 'no',
+    BDL_TEST_POST_STATUS: '204',
+    // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
+    BDL_KEEPALIVE: '0',
+    // Confirmation des baux avant publication sans espacement entre battements.
+    BDL_BEAT_SPACING: '0',
+    // Échéance renvoyée par le faux guichet : calculée ici, sans dépendre du « date » GNU ou BSD.
+    BDL_TEST_DEFAULT_EXPIRES: new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
+    ...overrides,
+  }
+}
+
 function run(args: string[], overrides: Record<string, string | undefined> = {}) {
   const result = Bun.spawnSync([script, ...args], {
     cwd: repo,
-    env: {
-      ...process.env,
-      PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
-      BDL_HANDLE: 'test-handle',
-      BDL_ORIGIN: origin,
-      BDL_FAMILY: 'openai',
-      BDL_MODEL: 'modele-test',
-      BDL_ROLE: undefined,
-      BDL_TEST_CLAIM: JSON.stringify(claim),
-      BDL_TEST_REQUESTS: join(repo, 'requests'),
-      BDL_TEST_FALLBACK: 'no',
-      BDL_TEST_POST_STATUS: '204',
-      // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
-      BDL_KEEPALIVE: '0',
-      // Confirmation des baux avant publication sans espacement entre battements.
-      BDL_BEAT_SPACING: '0',
-      // Échéance renvoyée par le faux guichet : calculée ici, sans dépendre du « date » GNU ou BSD.
-      BDL_TEST_DEFAULT_EXPIRES: new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
-      ...overrides,
-    },
+    env: envFor(overrides),
   })
   return {
     code: result.exitCode,
@@ -291,6 +295,27 @@ describe('tools/bdl.sh', () => {
     expect(run(['check', task]).code).toBe(0)
     expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
     expect(await isDir(lock)).toBe(false)
+    // Une récupération déjà tenue par un autre processus ne touche jamais au verrou.
+    await mkdir(lock, { recursive: true })
+    await writeFile(join(lock, 'pid'), '999999\n')
+    await mkdir(`${lock}.recover`)
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 4 })
+    expect(await isDir(lock)).toBe(true)
+    await rm(`${lock}.recover`, { recursive: true })
+    await rm(lock, { recursive: true })
+    // Deux récupérations concurrentes ne suppriment jamais le verrou actif de l'autre.
+    await mkdir(lock, { recursive: true })
+    await writeFile(join(lock, 'pid'), '999999\n')
+    const codes = await Promise.all(
+      [1, 2].map(async () => (await Bun.spawn([script, 'check', task], { cwd: repo, env: envFor() })).exited),
+    )
+    expect(codes).toEqual([0, 0])
+    const concurrent = (await metrics()).check_attempts
+    expect(concurrent).toBeGreaterThanOrEqual(5)
+    expect(concurrent).toBeLessThanOrEqual(6)
+    expect(await isDir(lock)).toBe(false)
+    expect(await isDir(`${lock}.recover`)).toBe(false)
     // Ni verrou ni fichier temporaire ne restent, et le relevé est toujours un JSON entier.
     expect(await readdir(join(repo, '.bdl', 'metrics'))).toEqual([`${task}.json`])
 
