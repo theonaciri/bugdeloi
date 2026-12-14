@@ -509,6 +509,12 @@ function visibleModuleBindings(
   return bindings
 }
 
+/** Les tâches oracle peuvent aussi fournir une signature nue, sans bloc Markdown. */
+function catalaBlocks(source: string): string[] {
+  const fenced = [...source.matchAll(/```(?:catala-metadata|catala)[ \t]*\r?\n([\s\S]*?)```/g)]
+  return fenced.length ? fenced.map((match) => match[1] ?? '') : [source]
+}
+
 /** Extrait les déclarations de structures et d'énumérations d'un module Catala (y compris multi-lignes). */
 export function extractModuleTypes(catalaSource: string): ModuleTypes {
   const modMatch = /^>\s*Module\s+(\p{Lu}[\p{L}\p{N}_]*)\s*$/mu.exec(stripFencedBlocks(catalaSource))
@@ -518,10 +524,7 @@ export function extractModuleTypes(catalaSource: string): ModuleTypes {
   const aliasMap = buildAliasMap(moduleUses)
   const visibleBindings = visibleModuleBindings(moduleUses, usedModules)
 
-  const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
-    (m) => m[1] ?? '',
-  )
-  const blocks = fenced.length > 0 ? fenced : [catalaSource]
+  const blocks = catalaBlocks(catalaSource)
   const structs = new Map<string, Map<string, string>>()
   const enums = new Map<string, Map<string, string | null>>()
 
@@ -899,11 +902,7 @@ export function extractScopeSchema(
   const { moduleName, structs, enums, usedModules, moduleUses } = extractModuleTypes(catalaSource)
   const aliasMap = buildAliasMap(moduleUses)
   const visibleBindings = visibleModuleBindings(moduleUses, usedModules)
-  const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
-    (m) => m[1] ?? '',
-  )
-  // Accepte aussi une signature publique nue (ex. `context_pack.objective` d'une tâche oracle).
-  const blocks = fenced.length > 0 ? fenced : [catalaSource]
+  const blocks = catalaBlocks(catalaSource)
   const inputs = new Map<string, string>()
   const outputs = new Map<string, string>()
   const conditionInputs = new Set<string>()

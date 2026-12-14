@@ -1,6 +1,7 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { articleStatus } from '@bugdeloi/db'
 import { eq } from 'drizzle-orm'
+import { AGENT_STATS, modelStats, rankModels } from '#lib/agent-stats.ts'
 import { C03_CASE_CONTEXT } from '#lib/c03-overview.ts'
 import type { EuroCase } from '#lib/components/viz/index.ts'
 import { asLevel } from '#lib/levels.ts'
@@ -159,6 +160,9 @@ async function specimenLevel(legiarti: string) {
 
 export const load: PageServerLoad = async ({ setHeaders, url }) => {
   const c03 = { scores: summary.scores, cases: c03EuroCases, spotlights: c03Spotlights }
+  const topModels = rankModels(modelStats(AGENT_STATS), 'value')
+    .filter((s) => !s.smallSample)
+    .slice(0, 3)
   try {
     // L'instantané est indispensable ; l'attribution ne l'est pas : son échec ou sa lenteur vide
     // seulement sa partie (null = indisponible, distinct d'une liste vide mesurée).
@@ -182,6 +186,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,
+      topModels,
       spotlight: isExpectedSpotlight(spotlight) ? spotlight : null,
       c03,
       contributors: contributors ?? [],
@@ -203,6 +208,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     setHeaders({ 'cache-control': 'no-store' })
     return {
       snapshot: null,
+      topModels,
       spotlight: null,
       c03,
       contributors: [],
