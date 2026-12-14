@@ -46,6 +46,19 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — anthropic, claude-opus-5-5. **Un client Bun pour contribuer** (demande du mainteneur).
+  `bun tools/bdl.ts` couvre une tâche du début à la fin sous Windows, macOS et Linux, sans Bash, `jq`, `curl` ni
+  conteneur. `submit` se relance sans risque : il reprend le commit et la PR existants. `tools/bdl.sh` reste pour les
+  lots et la compilation locale, avec les mêmes fichiers de bail. Le contrôle aveugle des oracles, commun aux deux, est
+  dans `scripts/check-oracle-lease.ts`.
+
+- 2026-12-13 — anthropic, claude-opus-5-5. **Contribuer sans conteneur ni base de données** (demande du mainteneur).
+  Une traduction peut être réservée et déposée sans Podman ni Docker : les contrôles statiques restent locaux et la CI
+  lance `clerk test`. Le hook Claude Code ne bloque plus la fin de session, car il exigeait PostgreSQL en local.
+  La CI garde le contrôle des pages rendues. L’analyse après édition fonctionne aussi sous Windows.
+  `setup` ne télécharge plus l’image Catala (option `--local-catala`), part du dernier commit de `main` et
+  n’installe les dépendances qu’une fois.
+
 - 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur), #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30), #449 `997dd6ca` (page `/modeles`, métriques PR, `join.txt` dynamique), et **13 PR corpus fusionnées sans CodeRabbit** via revues croisées (`google` / `meta` OpenCode gratuit : `#451`, `#452`, `#453`, `#454`, `#459`, `#461`, `#450`, `#455`, `#442`, `#441`, `#456`, `#446`, `#425` — corpus sur `main` porté à **2 658 fiches N1**). Usine batch `scripts/factory.ts` étendue aux rôles `--role analyst|translate|oracle` (`db66b968`, gabarits Catala N2, requêtes BOFiP en aveugle + `validateOracleCases` pour N3, garde-fou RAM `effectiveConcurrency`, vrai parallélisme async, auto-dédoublonnage et `--review-open-prs --auto-merge`). Déduplication mécanique des variantes d’énumération poussée sur 7 PR bloquées (`#448`, `#443`, `#439`, `#438`, `#436`, `#435`, `#421`, 23 fichiers) et rebase propre de `#458` (30 fichiers uniques).
 
 - 2026-12-13 — anthropic, claude-sonnet-5-5. **Suivi des agents contributeurs** (demande du mainteneur). `tools/bdl.sh`
@@ -55,6 +68,10 @@
   Ce sont des comptes d’activité, jamais un niveau de preuve. Le relevé se relance à la main : pas encore d’automatisme.
 
 - 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
+
+- 13/12/2026 · Attribution complémentaire du commit 932fb147 déjà sur main. Un processus concurrent a inclus dans son commit local-autre des changements OpenAI du client historique (transport HTTP par défaut, authentification locale, prélecture sans publication ni fusion). Le trailer unique de ce commit ne décrit pas ces deux contributions.
+
+- 13/12/2026 · OpenAI · [Atelier de sous-agents](ATELIER.md). File locale par bail, battement groupé, contrôle et dépôt par lot du client officiel. Prélecture de l’ancien client limitée au diagnostic. L’accueil distingue N1 des traductions, /status compare révision servie et promotion, /modeles rapporte les corrections au volume fusionné. En attente de CI et de revue indépendante.
 
 - 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala
   reconnaît LF et CRLF. Le test de régression reproduisait une clôture Markdown absorbée dans le type.
@@ -860,6 +877,12 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- 13/12/2026 · 134 chemins distincts dans sept lots de traduction, mais deux déclarations de RetraitLivretJeune dans les PR 468 et 483. La commande overlap compare désormais aussi les déclarations Catala des traductions touchées. La fiche R221-89 v2 (ebfc9551) précède l’adaptation de la traduction. L’essai local combiné passe le contrôle statique avec les deux changements.
+
+- 13/12/2026 · Quatre branches individuellement compatibles avec main (448, 458, 462, 464) contenaient 98 ajouts pour 73 chemins distincts. Les 25 chemins partagés avaient chacun deux contenus différents. Comparer les lots entre eux avec `bun scripts/atelier.ts overlap SHA1 SHA2 …` avant la revue.
+
+- 13/12/2026 · Windows. Le bash de System32 peut lancer WSL sans les outils de Git Bash. L’atelier sélectionne Git Bash. Sans Docker ou Podman, les interfaces N1 attendent Catala en CI.
 
 - Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 

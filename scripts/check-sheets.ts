@@ -62,12 +62,31 @@ export function sheetErrors(
     fail(
       'une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala. Si l’article est hors périmètre, la section « Classement » dit « hors périmètre » et n’emploie ni « calculable » seul ni « entrée d’appréciation ».',
     )
+  if (block === null && /```catala/.test(sheet))
+    fail('bloc ```catala non fermé : il manque la ligne de fermeture ```.')
   if (block) {
     for (const match of block.matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
       if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
     }
     for (const match of block.matchAll(/^\s*(donnée|entrée|résultat)\s+(\S+)\s+(?!contenu\b)(\S+)/gm)) {
       fail(`syntaxe Catala invalide : « ${match[1]} ${match[2]} ${match[3]} » doit utiliser « contenu ».`)
+    }
+    if (/^\s*déclaration\s+énumération\s+\S+\s*\{/m.test(block))
+      fail('syntaxe Catala invalide : un nom d’énumération est suivi de « : », jamais de « { ».')
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.replace(/#.*/, '').trimEnd()
+      if (/^\s*variante\s+\S/.test(line))
+        fail(
+          'syntaxe Catala invalide : « variante » n’existe pas ; écris une variante d’énumération « -- Nom ».',
+        )
+      if (/^\s*--\s+\S+\s*:/.test(line))
+        fail('syntaxe Catala invalide : une variante d’énumération ne se termine pas par « : ».')
+      const opt = /^\s*(?:donnée|entrée|résultat)\s+\S+\s+contenu\s+optionnel\s+(?!de\b)(\S+)/.exec(line)
+      if (opt?.[1])
+        fail(`syntaxe Catala invalide : « optionnel ${opt[1]} » doit s’écrire « optionnel de ${opt[1]} ».`)
+      const lst = /^\s*(?:donnée|entrée|résultat)\s+\S+\s+contenu\s+liste\s+(?!de\b)(\S+)/.exec(line)
+      if (lst?.[1])
+        fail(`syntaxe Catala invalide : « liste ${lst[1]} » doit s’écrire « liste de ${lst[1]} ».`)
     }
     const seenVariants = new Map<string, string>()
     let currentEnum: string | null = null
