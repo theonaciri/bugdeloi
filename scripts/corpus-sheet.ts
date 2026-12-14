@@ -75,14 +75,23 @@ function hasCalculableClassification(section: string): boolean {
     .some((segment) => /(?<!\bnon[\s-]+)\bcalculable\b/.test(segment.replace(/[*`]+/g, '')))
 }
 
+/**
+ * Vrai si la section annonce une entrée d'appréciation non niée, ou nomme une entrée `appréciation_…`.
+ * « aucune entrée d'appréciation », « sans entrée d'appréciation », « pas d'entrée d'appréciation » ou
+ * « ni entrée d'appréciation » disent justement qu'il n'y en a pas : ils n'ouvrent pas de traduction.
+ */
+function hasAppreciationInput(plain: string): boolean {
+  if (/\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(plain)) return true
+  return /(?<!\b(?:aucune?|sans|pas|ni|jamais|nulle)\s+(?:d['’]\s*|de\s+|des\s+)?)\bentr[ée]es?\s+d['’]appr[ée]ciation\b/u.test(
+    plain,
+  )
+}
+
 /** Vrai si la fiche classe au moins une disposition calculable ou d'appréciation (ouvre une traduction). */
 export function sheetNeedsInterface(sheet: string): boolean {
   const section = (classificationSection(sheet) ?? sheet).toLowerCase()
   const plain = section.replace(/[*`]+/g, '')
-  if (
-    hasCalculableClassification(section) ||
-    /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(plain)
-  ) {
+  if (hasCalculableClassification(section) || hasAppreciationInput(plain)) {
     return true
   }
   if (/hors[_\s-]p[ée]rim[èe]tre/.test(section) || /[àa]\s+pr[ée]ciser/.test(section)) return false

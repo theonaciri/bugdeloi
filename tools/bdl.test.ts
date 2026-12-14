@@ -974,9 +974,18 @@ describe('tools/bdl.sh', () => {
       git('remote', 'add', 'origin', remote)
       git('push', '--quiet', '-u', 'origin', 'main')
       git('remote', 'set-head', 'origin', 'main')
+      // Première ouverture de PR refusée par le quota secondaire de GitHub : open_pr la retente.
       await writeFile(
         join(repo, 'bin', 'gh'),
-        '#!/bin/sh\nprintf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        [
+          '#!/bin/sh',
+          'printf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"',
+          'case "$*" in *"pulls --method POST"*)',
+          '  [ -e "$BDL_TEST_REQUESTS.pr" ] || { : > "$BDL_TEST_REQUESTS.pr"; echo "gh: You have exceeded a secondary rate limit. (HTTP 403)" >&2; exit 1; }',
+          '  echo https://github.com/o/r/pull/1 ;;',
+          'esac',
+          '',
+        ].join('\n'),
         { mode: 0o755 },
       )
       for (const name of ['bun', 'podman']) {
@@ -1023,10 +1032,12 @@ describe('tools/bdl.sh', () => {
       expect(await readdir(repo)).not.toContain('requests')
       await writeFile(join(repo, '.bdl', 'retour.depose.md'), 'ancien lot')
       await writeFile(join(repo, '.bdl', 'retour.md'), '1. Temps perdu : rien à signaler.\n')
-      const result = run(['submit-batch', ...ids])
+      const result = run(['submit-batch', ...ids], { BDL_PR_RETRY_SECONDS: '0' })
       expect(result.stderr).not.toContain('invalide')
       expect(result.code).toBe(0)
       expect(result.stdout).toContain(`Tâche déposée : ${ids[1]}`)
+      expect(result.stderr).toContain('essai 1 sur 4')
+      expect((await requests()).match(/pulls --method POST/g)?.length).toBe(2)
       // Réflexion publiée avec ce lot, et avec lui seul.
       expect(await requests()).toContain('## Retour d’expérience\n\n1. Temps perdu : rien à signaler.')
       expect(await readFile(join(repo, '.bdl', 'retour.depose.md'), 'utf8')).toBe('ancien lot')
@@ -1046,7 +1057,7 @@ describe('tools/bdl.sh', () => {
         'corpus/cgi/article_2.catala_fr',
       ])
       const log = await requests()
-      expect(log).toContain('gh pr create')
+      expect(log).toContain('gh api repos/{owner}/{repo}/pulls --method POST')
       expect(log).toContain('Choix d’interprétation à relire')
       expect(log).toContain('- `cgi/article_1.catala_fr:4` : lecture choisie, suite de la note.')
       expect(log).not.toContain('citation')
@@ -1116,7 +1127,7 @@ describe('tools/bdl.sh', () => {
           BDL_TEST_POST_BODY: body,
         })
       const untouched = async () => {
-        expect(await requests()).not.toContain('gh pr create')
+        expect(await requests()).not.toContain('gh api repos/{owner}/{repo}/pulls --method POST')
         expect(git('branch', '--list', 'corpus/*').trim()).toBe('')
         expect(git('ls-remote', '--heads', 'origin', 'corpus/*').trim()).toBe('')
         expect((await readdir(leases)).sort()).toEqual(ids.map((id) => `${id}.json`))
@@ -1182,7 +1193,7 @@ describe('tools/bdl.sh', () => {
       expect(replaced.stderr).toContain(
         `Le bail local de ${ids[1]} n’est plus celui relevé pour la publication`,
       )
-      expect(await requests()).not.toContain('gh pr create')
+      expect(await requests()).not.toContain('gh api repos/{owner}/{repo}/pulls --method POST')
       expect(git('branch', '--list', 'corpus/*').trim()).toBe('')
       expect(git('ls-remote', '--heads', 'origin', 'corpus/*').trim()).toBe('')
       // Bail clos par le guichet (410) au moment de publier : STOPPED, sans proposer de relancer.
@@ -1261,7 +1272,7 @@ describe('tools/bdl.sh', () => {
       expect(late.stderr).toContain(`relancez submit ${task} pour le reprendre`)
       const commit = git('rev-parse', `corpus/${task}`).trim()
       expect(git('ls-remote', '--heads', 'origin', 'corpus/*').trim()).toBe('')
-      expect(await requests()).not.toContain('gh pr create')
+      expect(await requests()).not.toContain('gh api repos/{owner}/{repo}/pulls --method POST')
       // Chemin de la tâche modifié après le commit : la reprise est refusée (le contenu contrôlé serait autre).
       const taskFile = join(repo, 'corpus', allowedPath)
       const committed = await readFile(taskFile, 'utf8')
@@ -1296,7 +1307,7 @@ describe('tools/bdl.sh', () => {
       expect(git('rev-parse', `corpus/${task}`).trim()).toBe(commit)
       expect(git('ls-remote', '--heads', 'origin', `corpus/${task}`).trim()).toContain(commit)
       expect(git('rev-list', '--count', `main..corpus/${task}`).trim()).toBe('1')
-      expect(await requests()).toContain('gh pr create')
+      expect(await requests()).toContain('gh api repos/{owner}/{repo}/pulls --method POST')
       expect(await requests()).toContain('reason=submitted')
     } finally {
       await rm(remote, { recursive: true, force: true })
