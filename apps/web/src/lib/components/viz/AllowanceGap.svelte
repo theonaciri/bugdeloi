@@ -163,8 +163,8 @@ const kinds = $derived([...new Set(item.lines.map(kindOf))])
       {/each}
     </ul>
   {/if}
-  <p class="text-sm leading-relaxed text-muted">{item.incomeNote}</p>
-  {#if item.caveat}<p class="text-sm leading-relaxed text-muted">{item.caveat}</p>{/if}
+  <p class="max-w-[42ch] text-sm leading-relaxed text-muted">{item.incomeNote}</p>
+  {#if item.caveat}<p class="max-w-[42ch] text-sm leading-relaxed text-muted">{item.caveat}</p>{/if}
 </figure>
 
 <style>

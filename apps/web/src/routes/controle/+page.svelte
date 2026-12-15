@@ -123,7 +123,7 @@ const excerptsHidden = (finding: DraftFinding) => finding.occurrences - finding.
 
       <div class="space-y-1.5">
         <label for="texte" class="block font-semibold text-ink">Texte du projet</label>
-        <p id="texte-aide" class="text-small text-muted">
+        <p id="texte-aide" class="max-w-[42ch] text-small text-muted">
           Un alinéa par ligne. BugDeLoi lit le texte pour répondre et ne l’enregistre nulle part : ni base, ni fichier, ni
           journal. Il passe par le réseau de Cloudflare, qui relaie le site.
         </p>
@@ -430,7 +430,7 @@ const excerptsHidden = (finding: DraftFinding) => finding.occurrences - finding.
     color: var(--ink);
   }
   .methods dd {
-    max-width: 58ch;
+    max-width: 42ch;
     margin: 0.35rem 0 0;
     color: var(--ink-muted);
   }
