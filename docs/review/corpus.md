@@ -79,8 +79,9 @@ Quand `corpus-check` est vert, ces points sont acquis. Ne les signale que si le 
 - **C-A2 États confondus.** Un fait établi absent ou non survenu, une donnée inconnue ou non reçue, le hors
   champ et l'interprétation à qualifier ne sont pas interchangeables. Si une exclusion certaine suffit, ne la
   laisse pas masquer par une inconnue sans effet ; si la donnée manquante peut changer l'issue, ne conclus pas.
-  Exemples : [régularisation non réalisée ou date non communiquée (#775)](https://github.com/theonaciri/bugdeloi/pull/775#issuecomment-7743421589),
-  [qualité hors champ avant risque inconnu (#586)](https://github.com/theonaciri/bugdeloi/pull/586#issuecomment-7727438215).
+  Exemples :
+  - Échéance le 15 juin, contrôle le 20 : régularisation non faite → retard ; régularisation faite à une date inconnue → ponctualité à qualifier. ([#775](https://github.com/theonaciri/bugdeloi/pull/775#issuecomment-7743421589))
+  - Analyse complète sans risque constaté → contrôle des mesures correctives hors champ ; analyse manquante → risque inconnu. ([#586](https://github.com/theonaciri/bugdeloi/pull/586#issuecomment-7727438215))
 - **C-A3 Cas réel non représentable.** Date, montant, taux ou point de départ encore inconnu non `optionnel` ;
   montant fictif imposé ; pas de recalcul après qualification ; historique incomplet impossible.
 - **C-A4 Sortie non définie dans une branche**, y compris `faux`, zéro et hors champ.
@@ -93,8 +94,9 @@ Quand `corpus-check` est vert, ces points sont acquis. Ne les signale que si le 
   Distingue un fait (acte réalisé, dépôt, notification), une décision (prise et portée) et son effet juridique
   (droit, obligation, délai ouvert) ; ne déduis pas l'un de l'autre. Vérifie l'ordre avec le déclencheur légal
   et l'état à la date d'évaluation. Un acte prévu peut être postérieur ; un acte réputé déjà réalisé ne peut
-  pas l'être. Exemples : [décision non déposée et délai de restitution (#333)](https://github.com/theonaciri/bugdeloi/pull/333#issuecomment-7744660730),
-  [décision future et veto (#481)](https://github.com/theonaciri/bugdeloi/pull/481#issuecomment-7737256202).
+  pas l'être. Exemples :
+  - Solde nul, courrier reçu depuis trois jours et permis toujours détenu → délai ouvert, mais restitution non réalisée. ([#333](https://github.com/theonaciri/bugdeloi/pull/333#issuecomment-7744660730))
+  - Appel valable et décision ministérielle seulement future → le veto ne peut pas encore être levé par cette décision. ([#481](https://github.com/theonaciri/bugdeloi/pull/481#issuecomment-7737256202))
 - **C-A8 Standard non calculable** modélisé par une formule au lieu d'une entrée `appréciation_…` (§1.7).
 - **C-A9 Types.** Type décrit en mots dans « Interface proposée » ; bloc ` ```catala ` absent d'une fiche
   calculable ou mixte, ou contenant une règle ; bloc factice dans une fiche hors périmètre (§6, interface
@@ -117,13 +119,15 @@ Quand `corpus-check` est vert, ces points sont acquis. Ne les signale que si le 
   présentation, sauf si le texte impose l'ordre inverse. Arrondir les lignes séparément ne doit pas changer un
   total à répartir. Un arrondi au centime documenté par un `# TODO juridique` reste acceptable si l'écart
   inférieur à 1 € ne change ni décision ni total légal. Au-delà de 1 €, exige paramètre et candidat
-  `ARRONDI` (§7, §7 bis.9). Exemples : [seuil de 10 % avant arrondi (#779)](https://github.com/theonaciri/bugdeloi/pull/779#issuecomment-7743264257),
-  [somme des parts à conserver (#683)](https://github.com/theonaciri/bugdeloi/pull/683#issuecomment-7732046264).
+  `ARRONDI` (§7, §7 bis.9). Exemples :
+  - Pour un seuil minimal de 10 %, 9,996 % est insuffisant même si le taux affiché vaut 10,00 %. ([#779](https://github.com/theonaciri/bugdeloi/pull/779#issuecomment-7743264257))
+  - Deux centimes à répartir en trois parts égales → deux centimes versés au total, pas trois après arrondi séparé. ([#683](https://github.com/theonaciri/bugdeloi/pull/683#issuecomment-7732046264))
 - **C-T7 Validité.** Vérifie la borne de début et, si connue, la borne de fin de la version LEGI
   (dernier jour inclus ou premier jour exclu selon le sens de la date source). Ne confonds pas cet intervalle
   avec un délai métier : identifie son déclencheur, l'unité exacte (heures, jours calendaires ou ouvrés,
-  mois), et la règle d'inclusion de ses deux bornes. Exemples : [entrée en vigueur distincte du décompte (#732)](https://github.com/theonaciri/bugdeloi/pull/732#issuecomment-7733548385)
-  et [délai franc avant autorisation tacite (#613)](https://github.com/theonaciri/bugdeloi/pull/613#issuecomment-7729187057).
+  mois), et la règle d'inclusion de ses deux bornes. Exemples :
+  - Une version expire le 30 juin et le délai métier part du 28 : le changement de version ne clôt pas à lui seul le délai déjà engagé. ([#732](https://github.com/theonaciri/bugdeloi/pull/732#issuecomment-7733548385))
+  - Pour huit jours francs après envoi, ne compte pas le jour de l’envoi et n’annonce pas l’autorisation tacite avant l’expiration. ([#613](https://github.com/theonaciri/bugdeloi/pull/613#issuecomment-7729187057))
 - **C-T8 Tests aux bornes** (§7 bis.10). Liste, en **une** remarque par fichier, tous les cas manquants : seuil
   égal, juste en dessous, juste au-dessus ; veille, jour et lendemain de chaque date ; plafond effectivement
   atteint ; chaque exclusion isolée avec une seule condition changée ; une valeur d'énumération par cas ;
@@ -151,8 +155,8 @@ Quand `corpus-check` est vert, ces points sont acquis. Ne les signale que si le 
   un positif complet et son miroir : une seule condition décisive change et le résultat doit basculer.
   Pour une décision non binaire, choisis deux branches dont la sortie diffère pour la même raison.
   Garde les exigences de provenance et d'aveuglement ci-dessus. Exemples :
-  [oracles qui ne vérifient qu'une classe constante (#351)](https://github.com/theonaciri/bugdeloi/pull/351#issuecomment-7744373542),
-  [priorité sans vérification du résultat d'infraction (#350)](https://github.com/theonaciri/bugdeloi/pull/350#issuecomment-7744417078).
+  - Une classe 4 constante ne détecte pas une infraction passée à faux ; teste le prédicat dans le cas d’infraction et le cas licite. ([#351](https://github.com/theonaciri/bugdeloi/pull/351#issuecomment-7744373542))
+  - Piéton engagé : faire varier seulement le fait que le conducteur cède le passage sans danger doit faire basculer le prédicat, même si classe et points restent identiques. ([#350](https://github.com/theonaciri/bugdeloi/pull/350#issuecomment-7744417078))
 - **C-O5 Valeur attendue fausse** au regard du texte LEGI et de l'interface : calcule-la et montre l'écart.
 
 ### Dossiers N4 (C-N), AGENTS.md §4.1 et §4.3 bis
