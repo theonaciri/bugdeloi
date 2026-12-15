@@ -11,6 +11,7 @@ import {
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
+  frozenInterfaceErrors,
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
@@ -263,5 +264,39 @@ describe('scripts/factory.ts', () => {
     expect(header).toContain('version applicable du 2026-01-01 (sans date de fin connue).')
     expect(header).toContain('Hiérarchie LEGI : Livre I > Titre I.')
     expect(header).toContain('> Ligne 1.\n>\n> Ligne 2.')
+  })
+
+  test("l'interface figée de la fiche N1 est recopiée et citée à l'identique", () => {
+    const sheet = [
+      '## Interface proposée',
+      '',
+      '`CasTest@v1`',
+      '',
+      '```catala',
+      "déclaration champ d'application CasTest:",
+      '  entrée date_d_application contenu date',
+      '  entrée revenu contenu argent',
+      '  résultat montant contenu argent',
+      '```',
+    ].join('\n')
+    const good = [
+      'Interface `CasTest@v1`.',
+      '',
+      '```catala',
+      "déclaration champ d'application CasTest:",
+      '  entrée date_d_application contenu date',
+      '  entrée revenu contenu argent',
+      '  interne seuil contenu argent',
+      '  résultat montant contenu argent',
+      '```',
+    ].join('\n')
+    expect(frozenInterfaceErrors(good, sheet)).toEqual([])
+    expect(
+      frozenInterfaceErrors(
+        good.replace('entrée revenu contenu argent', 'entrée revenu contenu entier'),
+        sheet,
+      ),
+    ).toHaveLength(1)
+    expect(frozenInterfaceErrors(good.replace('`CasTest@v1`', 'CasTest@v1'), sheet)).toHaveLength(1)
   })
 })
