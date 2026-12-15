@@ -42,9 +42,15 @@ import { sheetErrors } from './check-sheets.ts'
 import { interfaceBlock, sheetHints } from './corpus-sheet.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..')
+const CONTAINER_ENGINE = (() => {
+  if (Bun.spawnSync(['which', 'podman']).exitCode === 0) return 'podman'
+  if (Bun.spawnSync(['which', 'docker']).exitCode === 0) return 'docker'
+  return null
+})()
 const CATALA_IMAGE =
   process.env.BDL_CATALA_IMAGE ??
-  (Bun.spawnSync(['podman', 'image', 'exists', 'localhost/bugdeloi-catala:1.3.2']).exitCode === 0
+  (CONTAINER_ENGINE &&
+  Bun.spawnSync([CONTAINER_ENGINE, 'image', 'exists', 'localhost/bugdeloi-catala:1.3.2']).exitCode === 0
     ? 'localhost/bugdeloi-catala:1.3.2'
     : 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2')
 const LOG_PATH = join(REPO_ROOT, '.bdl', 'local-factory-log.jsonl')
@@ -62,8 +68,13 @@ interface Config {
   reviewerCli: 'codex' | 'opencode'
   reviewerEffort: string
   outDir: string
+  source: 'auto' | 'db' | 'api' | 'file'
+  site: string
+  handle: string
+  inputFile?: string
   code?: string
   legiarti?: string
+  skipCatala: boolean
   skipReview: boolean
   noDistill: boolean
   distillOnly: boolean
@@ -126,6 +137,10 @@ function parseArgs(argv: string[]): Config {
     reviewerCli: 'codex',
     reviewerEffort: 'low',
     outDir: join(REPO_ROOT, 'corpus', 'analyses'),
+    source: 'auto',
+    site: process.env.BDL_SITE ?? 'https://bugdeloi.theonaciri.fr',
+    handle: process.env.BDL_HANDLE ?? 'theonaciri',
+    skipCatala: !CONTAINER_ENGINE,
     skipReview: false,
     noDistill: false,
     distillOnly: false,
@@ -150,7 +165,12 @@ function parseArgs(argv: string[]): Config {
   --reviewer-effort <level> Effort codex : low | medium | high (défaut: ${cfg.reviewerEffort})
   --code <SHORT>            Filtrer par code (ex. CGI, CSS, CMF, CT)
   --legiarti <ID>           Traiter un seul article précis (ex. LEGIARTI0000...)
+  --source <mode>           auto | db | api | file (défaut: auto — repli HTTP si pas de Postgres)
+  --site <url>              URL du guichet en mode api (défaut: ${cfg.site})
+  --handle <pseudo>         Pseudo GitHub pour le guichet en mode api (défaut: ${cfg.handle})
+  --input <fichier.json>    Fichier JSON d'articles (active --source file, 0 Postgres / 0 réseau)
   --out-dir <dir>           Dossier de sortie (défaut: corpus/analyses)
+  --skip-catala             Sauter catala typecheck (auto si ni podman ni docker installé)
   --skip-review             Sauter la relecture indépendante (mécanique seul)
   --no-distill              Ne pas mettre à jour docs/notes/lecons-usine-locale.md en fin de lot
   --distill-only            Distiller les retours bruts en attente sans générer de nouveaux articles
@@ -167,9 +187,20 @@ function parseArgs(argv: string[]): Config {
       if (v !== 'codex' && v !== 'opencode') throw new Error(`--reviewer-cli invalide : ${v}`)
       cfg.reviewerCli = v
     } else if (a === '--reviewer-effort') cfg.reviewerEffort = next()
-    else if (a === '--code') cfg.code = next()
+    else if (a === '--source') {
+      const v = next()
+      if (v !== 'auto' && v !== 'db' && v !== 'api' && v !== 'file')
+        throw new Error(`--source invalide : ${v}`)
+      cfg.source = v
+    } else if (a === '--site') cfg.site = next()
+    else if (a === '--handle') cfg.handle = next()
+    else if (a === '--input') {
+      cfg.inputFile = resolve(next())
+      cfg.source = 'file'
+    } else if (a === '--code') cfg.code = next()
     else if (a === '--legiarti') cfg.legiarti = next()
     else if (a === '--out-dir') cfg.outDir = resolve(next())
+    else if (a === '--skip-catala') cfg.skipCatala = true
     else if (a === '--skip-review') cfg.skipReview = true
     else if (a === '--no-distill') cfg.noDistill = true
     else if (a === '--distill-only') cfg.distillOnly = true
@@ -459,6 +490,7 @@ async function catalaTypecheck(
   legiarti: string,
   catalaCode: string,
 ): Promise<string | null> {
+  if (!CONTAINER_ENGINE) return null
   return catalaSem.run(async () => {
     const dir = mkdtempSync(join(tmpdir(), 'bdl-cat-'))
     const file = join(dir, `${legiarti}.catala_fr`)
@@ -469,7 +501,7 @@ async function catalaTypecheck(
       chmodSync(file, 0o644)
       const res = await runProcess(
         [
-          'podman',
+          CONTAINER_ENGINE,
           'run',
           '--rm',
           '--pull=never',
@@ -500,6 +532,7 @@ async function catalaTypecheck(
 }
 
 async function validateMechanically(
+  cfg: Config,
   catalaSem: Semaphore,
   article: CandidateArticle,
   sheet: string,
@@ -512,7 +545,7 @@ async function validateMechanically(
     true,
   )
   const hints = sheetHints(sheet)
-  if (errors.length === 0) {
+  if (errors.length === 0 && !cfg.skipCatala) {
     const block = interfaceBlock(sheet)
     if (block) {
       const catalaErr = await catalaTypecheck(catalaSem, article.id, block)
@@ -558,18 +591,21 @@ function buildWriterPrompt(
   ].join('\n')
 }
 
-async function fetchCandidates(cfg: Config): Promise<CandidateArticle[]> {
+function existingSheetIds(outDir: string): Set<string> {
+  const existing = new Set<string>()
+  if (existsSync(outDir)) {
+    const glob = new Bun.Glob('LEGIARTI*.md')
+    for (const f of glob.scanSync(outDir)) {
+      const m = /^(LEGIARTI\d{12})/.exec(f)
+      if (m?.[1]) existing.add(m[1])
+    }
+  }
+  return existing
+}
+
+async function fetchCandidatesFromDb(cfg: Config, existing: Set<string>): Promise<CandidateArticle[]> {
   const { db, sql: client } = createDb()
   try {
-    const existing = new Set<string>()
-    if (existsSync(cfg.outDir)) {
-      const glob = new Bun.Glob('LEGIARTI*.md')
-      for (const f of glob.scanSync(cfg.outDir)) {
-        const m = /^(LEGIARTI\d{12})/.exec(f)
-        if (m?.[1]) existing.add(m[1])
-      }
-    }
-
     const conditions = [
       articleInForce(),
       isNotNull(legalArticle.sectionId),
@@ -630,6 +666,86 @@ async function fetchCandidates(cfg: Config): Promise<CandidateArticle[]> {
   }
 }
 
+async function fetchCandidatesFromApi(
+  cfg: Config,
+  writerFamily: string,
+  existing: Set<string>,
+): Promise<CandidateArticle[]> {
+  const base = cfg.site.replace(/\/+$/, '')
+  const out: CandidateArticle[] = []
+  const seen = new Set(existing)
+  while (out.length < cfg.count) {
+    const batchSize = Math.min(20, cfg.count - out.length)
+    const url = `${base}/desk/next?role=analyst&limit=${batchSize}&handle=${encodeURIComponent(cfg.handle)}&family=${encodeURIComponent(writerFamily)}`
+    const res = await fetch(url)
+    if (res.status === 429) {
+      const waitSec = Math.min(60, Math.max(2, Number(res.headers.get('retry-after')) || 5))
+      console.log(`[local-factory] Limite guichet (429), pause ${waitSec}s…`)
+      await Bun.sleep(waitSec * 1000)
+      continue
+    }
+    if (!res.ok) {
+      throw new Error(`Guichet ${url} a répondu HTTP ${res.status} : ${(await res.text()).slice(0, 200)}`)
+    }
+    const data = (await res.json()) as {
+      tasks?: {
+        task?: {
+          legal_units?: { legiarti?: string; date_debut?: string; text_sha256?: string }[]
+          context_pack?: {
+            text?: string
+            article_number?: string | null
+            code_title?: string
+            nota?: string | null
+          }
+        }
+      }[]
+    }
+    const items = data.tasks ?? []
+    if (items.length === 0) break
+    for (const item of items) {
+      const unit = item.task?.legal_units?.[0]
+      const ctx = item.task?.context_pack
+      if (!unit?.legiarti || !unit.date_debut || !unit.text_sha256 || !ctx?.text) continue
+      if (seen.has(unit.legiarti)) continue
+      seen.add(unit.legiarti)
+      out.push({
+        id: unit.legiarti,
+        num: ctx.article_number ?? null,
+        codeTitle: ctx.code_title ?? '',
+        shortTitle: null,
+        dateDebut: unit.date_debut,
+        textSha256: unit.text_sha256,
+        contentText: ctx.text,
+        notaHtml: ctx.nota ?? null,
+      })
+      if (out.length >= cfg.count) break
+    }
+    if (items.length < batchSize) break
+  }
+  return out
+}
+
+async function fetchCandidates(cfg: Config, writerFamily: string): Promise<CandidateArticle[]> {
+  const existing = existingSheetIds(cfg.outDir)
+  if (cfg.source === 'file') {
+    if (!cfg.inputFile) throw new Error('--input requis avec --source file')
+    const all = JSON.parse(readFileSync(cfg.inputFile, 'utf8')) as CandidateArticle[]
+    return all.filter((a) => !existing.has(a.id)).slice(0, cfg.count)
+  }
+  if (cfg.source === 'api') {
+    return fetchCandidatesFromApi(cfg, writerFamily, existing)
+  }
+  try {
+    return await fetchCandidatesFromDb(cfg, existing)
+  } catch (err) {
+    if (cfg.source === 'db') throw err
+    console.log(
+      `[local-factory] PostgreSQL local indisponible (${err instanceof Error ? err.message.split('\n')[0] : String(err)}), bascule automatique sur l'API ${cfg.site}`,
+    )
+    return fetchCandidatesFromApi(cfg, writerFamily, existing)
+  }
+}
+
 async function processArticle(
   cfg: Config,
   guide: string,
@@ -647,7 +763,7 @@ async function processArticle(
     const prompt = buildWriterPrompt(guide, lessons, article, attempt > 0 ? sheet : undefined, feedback)
     const raw = await callWriter(cfg.writer, prompt)
     sheet = assembleSheet(article, raw)
-    const { errors, hints } = await validateMechanically(catalaSem, article, sheet)
+    const { errors, hints } = await validateMechanically(cfg, catalaSem, article, sheet)
     if (errors.length === 0) {
       if (attempt > 0 && feedback?.length) {
         recordFeedback({
@@ -693,7 +809,7 @@ async function processArticle(
         buildWriterPrompt(guide, lessons, article, sheet, review1.issues),
       )
       sheet = assembleSheet(article, fixRaw)
-      const mech2 = await validateMechanically(catalaSem, article, sheet)
+      const mech2 = await validateMechanically(cfg, catalaSem, article, sheet)
       if (mech2.errors.length > 0) {
         recordFeedback({
           legiarti: article.id,
@@ -756,14 +872,14 @@ async function main() {
 
   const guide = readFileSync(join(REPO_ROOT, 'tools', 'bdl.guide-analyst.md'), 'utf8')
   const lessons = loadLessons()
-  const candidates = await fetchCandidates(cfg)
+  const candidates = await fetchCandidates(cfg, writerFamily)
   if (candidates.length === 0) {
     console.log('Aucun article candidat trouvé.')
     return
   }
 
   console.log(
-    `[local-factory] ${candidates.length} article(s) | writer=${cfg.writer} (${writerFamily}) | reviewer=${cfg.skipReview ? 'désactivé' : `${cfg.reviewer} (${reviewerFamily}, ${cfg.reviewerCli}/${cfg.reviewerEffort})`} | concurrency=${cfg.concurrency} | catala=${cfg.catalaConcurrency}`,
+    `[local-factory] ${candidates.length} article(s) | writer=${cfg.writer} (${writerFamily}) | reviewer=${cfg.skipReview ? 'désactivé' : `${cfg.reviewer} (${reviewerFamily}, ${cfg.reviewerCli}/${cfg.reviewerEffort})`} | concurrency=${cfg.concurrency} | catala=${cfg.skipCatala ? 'désactivé (check-sheets seul)' : `${cfg.catalaConcurrency} (${CONTAINER_ENGINE})`}`,
   )
 
   const catalaSem = new Semaphore(cfg.catalaConcurrency)
