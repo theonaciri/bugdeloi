@@ -6,17 +6,17 @@ Interface `AvisDeRégularisation@v1`. Version applicable à compter du 2006-09-0
 
 ```catala
 déclaration structure ÉtatJoursOuvrés:
-  donnée vus contenu entier
+  donnée premier_vu contenu booléen
   donnée deuxième contenu optionnel de date
 
 déclaration champ d'application AvisDeRégularisation:
   entrée date_d_application contenu date
   entrée date_de_justification_de_la_régularisation contenu date
-  entrée jours_ouvres_apres_la_justification contenu liste de date
+  entrée jours_ouvrés_après_la_justification contenu liste de date
   entrée nombre_d_avis_de_non_paiement contenu entier
-  interne état_jours_ouvrés contenu ÉtatJoursOuvrés
   résultat date_limite_d_avis contenu date
   résultat nombre_d_avis_de_régularisation contenu entier
+  interne état_jours_ouvrés contenu ÉtatJoursOuvrés
 
 champ d'application AvisDeRégularisation:
   # LEGIARTI000006678984, début de validité de la version.
@@ -24,12 +24,13 @@ champ d'application AvisDeRégularisation:
 
   # LEGIARTI000006678984 : « au plus tard le deuxième jour ouvré suivant la justification ».
   définition état_jours_ouvrés égal à
-    combine tout j parmi jours_ouvres_apres_la_justification
-    dans s initialement ÉtatJoursOuvrés { -- vus: 0 -- deuxième: Absent }
-    avec (si s.vus = 1 alors
-      ÉtatJoursOuvrés { -- vus: s.vus + 1 -- deuxième: Présent contenu j }
+    combine tout j parmi jours_ouvrés_après_la_justification
+    dans s initialement ÉtatJoursOuvrés { -- premier_vu: faux -- deuxième: Absent }
+    avec (si s.premier_vu alors
+      ÉtatJoursOuvrés { -- premier_vu: vrai -- deuxième: Présent contenu j }
     sinon
-      ÉtatJoursOuvrés { -- vus: s.vus + 1 -- deuxième: s.deuxième })
+      ÉtatJoursOuvrés { -- premier_vu: vrai -- deuxième: s.deuxième })
+  # LEGIARTI000006678984 : le deuxième jour ouvré suivant la justification.
   # TODO juridique : moins de deux jours ouvrés fournis, retour à la date de justification.
   définition date_limite_d_avis égal à
     selon état_jours_ouvrés.deuxième sous forme
@@ -50,7 +51,7 @@ champ d'application TestAvisDeRégularisation:
   # Cas d'essai synthétique : trois jours ouvrés après la justification.
   définition avis.date_d_application égal à |2006-09-07|
   définition avis.date_de_justification_de_la_régularisation égal à |2006-09-01|
-  définition avis.jours_ouvres_apres_la_justification égal à [|2006-09-04|; |2006-09-05|; |2006-09-06|]
+  définition avis.jours_ouvrés_après_la_justification égal à [|2006-09-04|; |2006-09-05|; |2006-09-06|]
   définition avis.nombre_d_avis_de_non_paiement égal à 2
   # LEGIARTI000006678984 : le deuxième jour ouvré suivant la justification.
   assertion avis.date_limite_d_avis = |2006-09-05|
