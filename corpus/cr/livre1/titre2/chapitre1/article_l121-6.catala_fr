@@ -26,6 +26,8 @@ déclaration champ d'application RouteL121_6:
   entrée jour_justification_immatriculation contenu optionnel de entier
   entrée justification_selon_modalites contenu booléen
   entrée infraction_est_delit contenu booléen
+  interne jour_initial_avis contenu entier
+  interne chronologie_avis_incoherente contenu booléen
   interne personne_visee contenu booléen
   interne identite_indiquee_a_temps contenu booléen
   interne adresse_indiquee_a_temps contenu booléen
@@ -50,6 +52,14 @@ champ d'application RouteL121_6:
   assertion selon jour_preuve_exoneration sous forme
     -- Présent contenu jour_demarche : jour_demarche <= jours_depuis_avis
     -- Absent : vrai
+  # Article L121-6, al. 1 et 2 : J0 est l’envoi ou la remise de l’avis ; un jour antérieur n’est pas une démarche au titre de cet avis.
+  définition jour_initial_avis égal à 0
+  définition chronologie_avis_incoherente égal à
+    (jours_depuis_avis < jour_initial_avis)
+    ou (selon jour_indication_identite sous forme -- Présent contenu j : j < jour_initial_avis -- Absent : faux)
+    ou (selon jour_indication_adresse sous forme -- Présent contenu j : j < jour_initial_avis -- Absent : faux)
+    ou (selon jour_justification_immatriculation sous forme -- Présent contenu j : j < jour_initial_avis -- Absent : faux)
+    ou (selon jour_preuve_exoneration sous forme -- Présent contenu j : j < jour_initial_avis -- Absent : faux)
   # Article L121-6, al. 1 et 2 : infraction constatée selon les modalités de l'article L. 130-9, véhicule d'une personne morale, ou d'une personne physique l'ayant immatriculé en tant que personne morale.
   définition personne_visee égal à infraction_constatee_art_L130_9 et (personne_morale_concernee ou personne_physique_immatriculant_pour_pm)
   # Article L121-6, al. 1 : « l'identité et l'adresse » du conducteur indiquées, l'une et l'autre, « dans un délai de quarante-cinq jours à compter de l'envoi ou de la remise de l'avis ».
@@ -64,7 +74,7 @@ champ d'application RouteL121_6:
     -- Présent contenu jour_demarche : jour_demarche <= 45
     -- Absent : faux
   # Article L121-6, al. 2 : obligation réputée satisfaite si l'immatriculation à son nom est justifiée « dans le même délai et selon les mêmes modalités ».
-  définition obligation_reputee_satisfaite égal à personne_visee et personne_physique_immatriculant_pour_pm et justification_selon_modalites et (
+  définition obligation_reputee_satisfaite égal à personne_visee et non chronologie_avis_incoherente et personne_physique_immatriculant_pour_pm et justification_selon_modalites et (
     selon jour_justification_immatriculation sous forme
     # « dans le même délai » de quarante-cinq jours, Article L121-6, al. 2.
     -- Présent contenu jour_demarche : jour_demarche <= 45
@@ -75,6 +85,7 @@ champ d'application RouteL121_6:
   # L'obligation n'est méconnue qu'après le quarante-cinquième jour (Article L121-6, al. 1) ; avant, elle est en cours.
   définition etat_obligation égal à
     si non personne_visee alors SansObjet
+    sinon si chronologie_avis_incoherente alors AQualifier
     # « par lettre recommandée avec demande d'avis de réception ou de façon dématérialisée », Article L121-6, al. 1.
     sinon si (identite_indiquee_a_temps et adresse_indiquee_a_temps et indication_selon_modalites) ou obligation_reputee_satisfaite alors Satisfaite
     sinon (
@@ -131,6 +142,10 @@ déclaration champ d'application TestRouteL121_6:
   personne_morale_vol_46_jours_a_qualifier champ d'application RouteL121_6
   personne_physique_identite_45_jours champ d'application RouteL121_6
   justificatif_personne_morale champ d'application RouteL121_6
+  identite_avant_avis champ d'application RouteL121_6
+  adresse_avant_avis champ d'application RouteL121_6
+  justificatif_avant_avis champ d'application RouteL121_6
+  preuve_avant_avis champ d'application RouteL121_6
 
 champ d'application TestRouteL121_6:
   # Alinéa 1 : identité et adresse du conducteur indiquées le jour même de l'avis.
@@ -587,4 +602,72 @@ champ d'application TestRouteL121_6:
   assertion non justificatif_personne_morale.obligation_reputee_satisfaite
   assertion justificatif_personne_morale.etat_obligation = NonSatisfaite
   assertion justificatif_personne_morale.classe_contravention_sanction = Présent contenu 4
+  # L121-6, al. 1 et 2 : démarche à J−1, chronologie à qualifier sans valider ni sanctionner.
+  définition identite_avant_avis.date_d_application égal à |2025-12-31|
+  définition identite_avant_avis.infraction_constatee_art_L130_9 égal à vrai
+  définition identite_avant_avis.personne_morale_concernee égal à vrai
+  définition identite_avant_avis.personne_physique_immatriculant_pour_pm égal à faux
+  définition identite_avant_avis.jours_depuis_avis égal à 0
+  définition identite_avant_avis.jour_indication_identite égal à Présent contenu (-1)
+  définition identite_avant_avis.jour_indication_adresse égal à Présent contenu 0
+  définition identite_avant_avis.indication_selon_modalites égal à vrai
+  définition identite_avant_avis.jour_preuve_exoneration égal à Absent
+  définition identite_avant_avis.appréciation_preuve_soumise_au_delai égal à Absent
+  définition identite_avant_avis.jour_justification_immatriculation égal à Absent
+  définition identite_avant_avis.justification_selon_modalites égal à vrai
+  définition identite_avant_avis.infraction_est_delit égal à faux
+  assertion identite_avant_avis.etat_obligation = AQualifier
+  assertion non identite_avant_avis.obligation_reputee_satisfaite
+  assertion identite_avant_avis.classe_contravention_sanction = Absent
+  # L121-6, al. 1 et 2 : démarche à J−1, chronologie à qualifier sans valider ni sanctionner.
+  définition adresse_avant_avis.date_d_application égal à |2025-12-31|
+  définition adresse_avant_avis.infraction_constatee_art_L130_9 égal à vrai
+  définition adresse_avant_avis.personne_morale_concernee égal à vrai
+  définition adresse_avant_avis.personne_physique_immatriculant_pour_pm égal à faux
+  définition adresse_avant_avis.jours_depuis_avis égal à 0
+  définition adresse_avant_avis.jour_indication_identite égal à Présent contenu 0
+  définition adresse_avant_avis.jour_indication_adresse égal à Présent contenu (-1)
+  définition adresse_avant_avis.indication_selon_modalites égal à vrai
+  définition adresse_avant_avis.jour_preuve_exoneration égal à Absent
+  définition adresse_avant_avis.appréciation_preuve_soumise_au_delai égal à Absent
+  définition adresse_avant_avis.jour_justification_immatriculation égal à Absent
+  définition adresse_avant_avis.justification_selon_modalites égal à vrai
+  définition adresse_avant_avis.infraction_est_delit égal à faux
+  assertion adresse_avant_avis.etat_obligation = AQualifier
+  assertion non adresse_avant_avis.obligation_reputee_satisfaite
+  assertion adresse_avant_avis.classe_contravention_sanction = Absent
+  # L121-6, al. 1 et 2 : démarche à J−1, chronologie à qualifier sans valider ni sanctionner.
+  définition justificatif_avant_avis.date_d_application égal à |2025-12-31|
+  définition justificatif_avant_avis.infraction_constatee_art_L130_9 égal à vrai
+  définition justificatif_avant_avis.personne_morale_concernee égal à faux
+  définition justificatif_avant_avis.personne_physique_immatriculant_pour_pm égal à vrai
+  définition justificatif_avant_avis.jours_depuis_avis égal à 45
+  définition justificatif_avant_avis.jour_indication_identite égal à Absent
+  définition justificatif_avant_avis.jour_indication_adresse égal à Absent
+  définition justificatif_avant_avis.indication_selon_modalites égal à vrai
+  définition justificatif_avant_avis.jour_preuve_exoneration égal à Absent
+  définition justificatif_avant_avis.appréciation_preuve_soumise_au_delai égal à Absent
+  définition justificatif_avant_avis.jour_justification_immatriculation égal à Présent contenu (-1)
+  définition justificatif_avant_avis.justification_selon_modalites égal à vrai
+  définition justificatif_avant_avis.infraction_est_delit égal à faux
+  assertion justificatif_avant_avis.etat_obligation = AQualifier
+  assertion non justificatif_avant_avis.obligation_reputee_satisfaite
+  assertion justificatif_avant_avis.classe_contravention_sanction = Absent
+  # L121-6, al. 1 et 2 : démarche à J−1, chronologie à qualifier sans valider ni sanctionner.
+  définition preuve_avant_avis.date_d_application égal à |2025-12-31|
+  définition preuve_avant_avis.infraction_constatee_art_L130_9 égal à vrai
+  définition preuve_avant_avis.personne_morale_concernee égal à vrai
+  définition preuve_avant_avis.personne_physique_immatriculant_pour_pm égal à faux
+  définition preuve_avant_avis.jours_depuis_avis égal à 46
+  définition preuve_avant_avis.jour_indication_identite égal à Absent
+  définition preuve_avant_avis.jour_indication_adresse égal à Absent
+  définition preuve_avant_avis.indication_selon_modalites égal à vrai
+  définition preuve_avant_avis.jour_preuve_exoneration égal à Présent contenu (-1)
+  définition preuve_avant_avis.appréciation_preuve_soumise_au_delai égal à Présent contenu faux
+  définition preuve_avant_avis.jour_justification_immatriculation égal à Absent
+  définition preuve_avant_avis.justification_selon_modalites égal à vrai
+  définition preuve_avant_avis.infraction_est_delit égal à faux
+  assertion preuve_avant_avis.etat_obligation = AQualifier
+  assertion non preuve_avant_avis.obligation_reputee_satisfaite
+  assertion preuve_avant_avis.classe_contravention_sanction = Absent
 ```
