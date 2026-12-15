@@ -563,6 +563,36 @@ export function extractFencedOrRaw(raw: string, lang: 'yaml' | 'markdown'): stri
   return clean
 }
 
+/**
+ * Fiche d'analyse en vigueur d'un article sur `origin/main` : la version la plus récente
+ * (`<LEGIARTI>.vN.md` la plus haute) fait foi, sinon la fiche v1. Lire la v1 alors qu'une v2 existe
+ * demanderait de recopier une interface périmée, et le contrôle du corpus refuserait le fichier.
+ */
+export function recentAnalysisSheet(legiarti: string): string {
+  for (let v = 9; v >= 2; v--) {
+    const out = Bun.spawnSync(['git', 'show', `origin/main:corpus/analyses/${legiarti}.v${v}.md`])
+    if (out.exitCode === 0) return out.stdout.toString()
+  }
+  return Bun.spawnSync(['git', 'show', `origin/main:corpus/analyses/${legiarti}.md`]).stdout.toString()
+}
+
+/**
+ * Fiche d'analyse applicable d'un article sur `origin/main` : la version la plus récente (`.vN.md`), sinon
+ * la v1. Une fiche v2 remplace l'interface de la v1 ; lire la v1 ferait recopier une déclaration périmée.
+ */
+export function recentAnalysisSheet(legiarti: string): string {
+  const show = (path: string) => Bun.spawnSync(['git', 'show', `origin/main:${path}`])
+  const latest = show(`corpus/analyses/${legiarti}.md`)
+  if (latest.exitCode !== 0) return ''
+  let found = latest.stdout.toString()
+  for (let v = 2; v <= 9; v++) {
+    const res = show(`corpus/analyses/${legiarti}.v${v}.md`)
+    if (res.exitCode !== 0) break
+    found = res.stdout.toString()
+  }
+  return found
+}
+
 export function buildTranslateHeader(task: DeskTask): string {
   const u = task.legal_units[0]
   if (!u) throw new Error(`Unité légale manquante pour ${task.id}`)
@@ -1267,10 +1297,7 @@ async function runSingleBatch(
           : opts.role === 'translate'
             ? buildTranslateHeader(claim.task)
             : ''
-      const n1Sheet =
-        opts.role === 'translate' && legiarti
-          ? Bun.spawnSync(['git', 'show', `origin/main:corpus/analyses/${legiarti}.md`]).stdout.toString()
-          : ''
+      const n1Sheet = opts.role === 'translate' && legiarti ? recentAnalysisSheet(legiarti) : ''
       const bofipExcerpts =
         opts.role === 'oracle' ? await fetchBofipExcerpts(claim.task.context_pack?.article_number ?? '') : ''
 
