@@ -35,52 +35,165 @@ import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { sheetErrors } from './check-sheets.ts'
 
-/** Conteneur Catala épinglé pour valider une traduction avant dépôt. */
-const CONTAINER_ENGINE = Bun.which('podman') ? 'podman' : Bun.which('docker') ? 'docker' : null
-const CATALA_IMAGE =
-  process.env.BDL_CATALA_IMAGE ??
-  (CONTAINER_ENGINE &&
-  Bun.spawnSync([CONTAINER_ENGINE, 'image', 'exists', 'localhost/bugdeloi-catala:1.3.2']).exitCode === 0
-    ? 'localhost/bugdeloi-catala:1.3.2'
-    : 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2')
+type CatalaContainer = { engine: string; image: string }
+type CatalaProcess = { code: number; stdout: string; stderr: string; signal: string | null }
+type CatalaCommand = (argv: string[], timeout: number) => Promise<CatalaProcess>
+type CatalaResult = { status: 'passed' } | { status: 'rejected' | 'unavailable'; diagnostic: string }
 
-/** Contrôle syntaxe et types du fichier `.catala_fr` dans l'image épinglée (null si aucun conteneur). */
-export async function catalaTypecheckFile(content: string, name: string): Promise<string | null> {
-  if (!CONTAINER_ENGINE) return null
-  const dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
-  const base = name.split('/').pop() || 'article.catala_fr'
-  const file = join(dir, base)
+async function runCatalaCommand(argv: string[], timeout: number): Promise<CatalaProcess> {
+  const child = Bun.spawn(argv, { timeout, killSignal: 'SIGKILL', stdout: 'pipe', stderr: 'pipe' })
+  const [code, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ])
+  return { code, stdout, stderr, signal: child.signalCode }
+}
+
+function catalaConfig(name: string): string | undefined {
   try {
+    const row = readFileSync('.bdl/config', 'utf8')
+      .split(/\r?\n/)
+      .find((line) => line.startsWith(`${name}=`))
+    return row?.slice(name.length + 1).trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Trouve une image locale exécutable, sans téléchargement ni bail réservé. */
+export async function findCatalaContainer(
+  which: (command: string) => string | null = Bun.which,
+  run: CatalaCommand = runCatalaCommand,
+  configuredEngine = catalaConfig('engine'),
+  configuredImage = process.env.BDL_IMAGE || process.env.BDL_CATALA_IMAGE || catalaConfig('image'),
+): Promise<CatalaContainer | null> {
+  const order =
+    configuredEngine === 'podman' || configuredEngine === 'docker'
+      ? [configuredEngine, configuredEngine === 'podman' ? 'docker' : 'podman']
+      : ['podman', 'docker']
+  const images = configuredImage
+    ? [configuredImage]
+    : ['localhost/bugdeloi-catala:1.3.2', 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2']
+  for (const engine of order.flatMap((name) => which(name) ?? [])) {
+    for (const image of images) {
+      try {
+        if ((await run([engine, 'image', 'inspect', '--', image], 10_000)).code !== 0) continue
+        const probe = await run(
+          [
+            engine,
+            'run',
+            '--rm',
+            '--pull=never',
+            '--network=none',
+            '--read-only',
+            '--',
+            image,
+            'clerk',
+            '--version',
+          ],
+          20_000,
+        )
+        if (probe.code === 0 && !probe.signal) return { engine, image }
+      } catch {
+        // Un moteur installé mais arrêté ne doit pas empêcher d'essayer l'autre.
+      }
+    }
+  }
+  return null
+}
+
+const noCatala =
+  'Contrôle Catala indisponible : installez et démarrez Podman ou Docker, puis lancez tools/bdl.sh setup --local-catala.'
+let compilerQueue = Promise.resolve()
+
+/** Un compilateur à la fois ; les autres tâches continuent pendant le contrôle. */
+export async function catalaTypecheckFile(
+  content: string,
+  name: string,
+  container: CatalaContainer | null,
+  run: CatalaCommand = runCatalaCommand,
+): Promise<CatalaResult> {
+  if (!container) return { status: 'unavailable', diagnostic: noCatala }
+  const previous = compilerQueue
+  let release = () => {}
+  compilerQueue = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await previous
+  let dir: string | undefined
+  try {
+    dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
+    const file = join(dir, 'article.catala_fr')
     writeFileSync(file, content, 'utf8')
-    chmodSync(dir, 0o755)
-    chmodSync(file, 0o644)
-    const res = Bun.spawnSync(
+    // Idem au contrôle normal : bibliothèque standard, zone d'écriture temporaire et aucun accès réseau.
+    const user = container.engine
+      .split(/[/\\]/)
+      .at(-1)
+      ?.replace(/\.exe$/i, '')
+    const identity =
+      user === 'podman'
+        ? ['--userns=keep-id:uid=65534,gid=65534']
+        : typeof process.getuid === 'function' && typeof process.getgid === 'function'
+          ? [`--user=${process.getuid()}:${process.getgid()}`]
+          : []
+    if (identity.length === 0) {
+      chmodSync(dir, 0o755)
+      chmodSync(file, 0o644)
+    }
+    const result = await run(
       [
-        CONTAINER_ENGINE,
+        container.engine,
         'run',
         '--rm',
+        ...identity,
         '--pull=never',
         '--network=none',
         '--read-only',
+        '--security-opt=no-new-privileges',
+        '--security-opt=label=disable',
+        '--cap-drop=ALL',
         '--cpus=1',
         '--memory=512m',
+        '--pids-limit=128',
         '--tmpfs',
         '/tmp:rw,nodev,nosuid,size=64m,mode=1777',
+        '--tmpfs',
+        '/build:rw,nodev,nosuid,exec,size=1g,mode=1777',
+        '-e',
+        'CLERK_BUILD_DIR=/build',
+        '-e',
+        'CLERK_TARGET_DIR=/build/targets',
         '-v',
         `${dir}:/work:ro`,
-        CATALA_IMAGE,
-        'catala',
+        '-w',
+        '/work',
+        '--',
+        container.image,
+        'clerk',
         'typecheck',
-        '--no-stdlib',
         '--color=never',
-        `/work/${base}`,
+        './article.catala_fr',
       ],
-      { timeout: 120_000 },
+      120_000,
     )
-    if (res.exitCode === 0) return null
-    return (res.stderr.toString() || res.stdout.toString()).trim()
+    if (result.code === 0 && !result.signal) return { status: 'passed' }
+    const diagnostic =
+      result.stderr.trim() ||
+      result.stdout.trim() ||
+      `${name} : code de sortie ${result.code}${result.signal ? ` (${result.signal})` : ''}.`
+    return {
+      status: result.signal || result.code >= 125 ? 'unavailable' : 'rejected',
+      diagnostic,
+    }
+  } catch (error) {
+    return { status: 'unavailable', diagnostic: `Contrôle Catala impossible pour ${name} : ${String(error)}` }
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    try {
+      if (dir) rmSync(dir, { recursive: true, force: true })
+    } finally {
+      release()
+    }
   }
 }
 
@@ -1091,6 +1204,7 @@ async function runSingleBatch(
   opts: ReturnType<typeof parseArgs>,
   ghBin: string | null,
   writerIdxRef: { current: number },
+  catalaContainer: CatalaContainer | null,
 ): Promise<boolean> {
   const primaryWriter = opts.writers[writerIdxRef.current]
   if (!primaryWriter) {
@@ -1215,8 +1329,12 @@ async function runSingleBatch(
           fullContent = `${header}\n\n${extractFencedOrRaw(res.out, 'markdown')}\n`
           errs = validateTranslateContent(fullContent)
           if (errs.length === 0) {
-            const catalaErr = await catalaTypecheckFile(fullContent, relPath)
-            if (catalaErr) errs.push(`catala typecheck a échoué :\n${catalaErr}`)
+            const catala = await catalaTypecheckFile(fullContent, relPath, catalaContainer)
+            if (catala.status === 'unavailable') {
+              lastErr = catala.diagnostic
+              break
+            }
+            if (catala.status === 'rejected') errs.push(`Catala typecheck a échoué :\n${catala.diagnostic}`)
           }
         } else {
           fullContent = `${extractFencedOrRaw(res.out, 'yaml')}\n`
@@ -1385,6 +1503,13 @@ async function main() {
   if (opts.writers.length === 0) {
     opts.writers = DEFAULT_WRITERS.map((s) => parseModelSpec(s))
   }
+  const checkTranslations = opts.role === 'translate' && !opts.dryRun && !opts.reviewOpenPrs
+  const catalaContainer = checkTranslations ? await findCatalaContainer() : null
+  if (checkTranslations && !catalaContainer) {
+    console.error(`[factory] ${noCatala}`)
+    process.exitCode = 1
+    return
+  }
   const ghBin = resolveGhBin()
   if (!opts.handle) {
     if (ghBin) {
@@ -1443,7 +1568,7 @@ async function main() {
   const writerIdxRef = { current: 0 }
   for (let round = 1; round <= opts.loop; round++) {
     console.log(`[factory] === Cycle ${round} ===`)
-    const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef)
+    const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef, catalaContainer)
     if (!keepGoing) break
   }
 }

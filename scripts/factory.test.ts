@@ -7,10 +7,12 @@ import {
   assistantText,
   buildSkeletonHeader,
   buildTranslateHeader,
+  catalaTypecheckFile,
   chooseTransport,
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
+  findCatalaContainer,
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
@@ -263,5 +265,78 @@ describe('scripts/factory.ts', () => {
     expect(header).toContain('version applicable du 2026-01-01 (sans date de fin connue).')
     expect(header).toContain('Hiérarchie LEGI : Livre I > Titre I.')
     expect(header).toContain('> Ligne 1.\n>\n> Ligne 2.')
+  })
+})
+
+describe('contrôle Catala de la fabrique', () => {
+  const engine = '/mock/docker'
+  const image = 'localhost/bugdeloi-catala:1.3.2'
+  const proc = (code = 0, stderr = '') => ({ code, stdout: ' ', stderr, signal: null })
+  test('détecte l’image locale Docker, sans image exists et sans téléchargement', async () => {
+    const calls: string[][] = []
+    const container = await findCatalaContainer(
+      (name) => (name === 'docker' ? engine : null),
+      async (argv) => {
+        calls.push(argv)
+        return proc()
+      },
+      '',
+      '',
+    )
+    expect(container).toEqual({ engine, image })
+    expect(calls[0]).toEqual([engine, 'image', 'inspect', '--', image])
+    expect(calls[1]).toContain('--pull=never')
+    expect(calls[1]?.slice(-2)).toEqual(['clerk', '--version'])
+  })
+
+  test('repli sur Docker si l’image Podman ne démarre pas, en respectant l’image configurée', async () => {
+    const configuredImage = 'local:pin'
+    const container = await findCatalaContainer(
+      (name) => `/mock/${name}`,
+      async (argv) => proc(argv[0] === '/mock/podman' && argv[1] === 'run' ? 125 : 0),
+      'podman',
+      configuredImage,
+    )
+    expect(container).toEqual({ engine, image: configuredImage })
+  })
+
+  test('un contrôle indisponible ou en échec silencieux ne réussit jamais', async () => {
+    expect(await catalaTypecheckFile('', 'une.catala_fr', null)).toMatchObject({ status: 'unavailable' })
+    expect(
+      await catalaTypecheckFile('', 'une.catala_fr', { engine, image }, async () => proc(1, ' ')),
+    ).toMatchObject({ status: 'rejected', diagnostic: expect.stringContaining('code de sortie 1') })
+    expect(
+      await catalaTypecheckFile('', 'une.catala_fr', { engine, image }, async () => proc(125)),
+    ).toMatchObject({ status: 'unavailable' })
+  })
+
+  test('contrôle avec la bibliothèque standard et une concurrence bornée sans bloquer les minuteurs', async () => {
+    let active = 0
+    let peak = 0
+    let heartbeat = false
+    const timer = setTimeout(() => {
+      heartbeat = true
+    }, 0)
+    const run = async (args: string[], timeout: number) => {
+      active++
+      peak = Math.max(peak, active)
+      expect(args).not.toContain('--no-stdlib')
+      expect(args.slice(-4)).toEqual(['clerk', 'typecheck', '--color=never', './article.catala_fr'])
+      expect(timeout).toBe(120_000)
+      await Bun.sleep(10)
+      active--
+      return proc()
+    }
+    try {
+      const results = await Promise.all([
+        catalaTypecheckFile('Date.accès_année', 'une.catala_fr', { engine, image }, run),
+        catalaTypecheckFile('Argent.somme', 'deux.catala_fr', { engine, image }, run),
+      ])
+      expect(results).toEqual([{ status: 'passed' }, { status: 'passed' }])
+      expect(peak).toBe(1)
+      expect(heartbeat).toBe(true)
+    } finally {
+      clearTimeout(timer)
+    }
   })
 })
