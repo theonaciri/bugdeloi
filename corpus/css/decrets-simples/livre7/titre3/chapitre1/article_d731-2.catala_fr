@@ -1,0 +1,159 @@
+#### Article D731-2|LEGIARTI000006738934
+
+Toute personne physique qui a signé une proposition ou un contrat visant à lui offrir un avantage individuel de prévoyance a la faculté d'y renoncer, par lettre recommandée avec demande d'avis de réception, pendant un délai de trente jours courant à compter du premier versement ou paiement. La proposition comprend à cet effet un modèle de lettre type destiné à faciliter l'exercice de cette faculté de renonciation. L'institution de prévoyance mentionnée à l'article R. 731-2 (5°) doit en outre remettre, contre récépissé, une note d'information comportant des indications précises et claires sur les dispositions essentielles du contrat ainsi que sur les conditions d'exercice de la faculté de renonciation. Le défaut de remise des documents énumérés au présent alinéa entraîne de plein droit la prorogation du délai prévu à l'alinéa ci-dessus pendant trente jours à compter de la date de la remise effective de ces documents. La renonciation entraîne la restitution par l'institution de l'intégralité des sommes versées par le contractant, dans un délai maximal de trente jours courant à compter de la réception de la lettre recommandée. Les intérêts de retard au taux légal courent de plein droit à l'expiration de ce délai.
+
+Interface `RenonciationPrevoyanceD7312@v1`. Version applicable à compter du 1988-05-08, sans date de fin connue.
+
+Le calcul prend le premier versement ou paiement, le décompte du jour de départ et, si les documents sont remis après le terme initial, la lecture de prorogation choisie. Il renvoie aussi le terme de restitution et le montant à restituer quand une lettre de renonciation est reçue.
+
+```catala
+déclaration énumération RenonciationPrevoyanceD7312DecompteDuDelai:
+  -- JourDuFaitGenerateurExclu
+  -- JourDuFaitGenerateurInclus
+
+déclaration énumération RenonciationPrevoyanceD7312Prorogation:
+  -- NouveauDelaiDepuisLaRemise
+  -- AjoutAuTermeInitial
+
+déclaration champ d'application RenonciationPrevoyanceD7312:
+  entrée date_d_application contenu date
+  entrée date_du_premier_versement_ou_paiement contenu date
+  entrée date_de_remise_effective_des_documents contenu optionnel de date
+  entrée date_de_reception_de_la_lettre_de_renonciation contenu optionnel de date
+  entrée montant_des_sommes_versees contenu argent
+  entrée decompte_du_delai contenu RenonciationPrevoyanceD7312DecompteDuDelai
+  entrée lecture_de_la_prorogation contenu RenonciationPrevoyanceD7312Prorogation
+  résultat date_limite_pour_renoncer contenu date
+  résultat date_limite_de_restitution contenu optionnel de date
+  résultat montant_a_restituer contenu optionnel de argent
+  interne terme_initial contenu date
+  interne terme_prorogation contenu date
+
+champ d'application RenonciationPrevoyanceD7312:
+  # LEGIARTI000006738934 : version applicable à compter du 1988-05-08.
+  assertion date_d_application >= |1988-05-08|
+
+  # LEGIARTI000006738934, première phrase : trente jours courant à compter du premier versement ou paiement.
+  définition terme_initial égal à
+    selon decompte_du_delai sous forme
+    # LEGIARTI000006738934, première phrase : trente jours, le jour de départ n'est pas compté.
+    -- JourDuFaitGenerateurExclu : (date_du_premier_versement_ou_paiement + 30 jour)
+    # LEGIARTI000006738934, première phrase : trente jours, le jour de départ compté donne le 29e jour suivant.
+    -- JourDuFaitGenerateurInclus : (date_du_premier_versement_ou_paiement + 29 jour)
+
+  # TODO juridique : sans remise connue, aucune prorogation n'est établie ; le terme initial est retenu. Le jour de remise n'est pas compté, comme le fait générateur exclu.
+  définition terme_prorogation égal à
+    selon date_de_remise_effective_des_documents sous forme
+    -- Absent : terme_initial
+    -- Présent contenu remise :
+      (si remise <= terme_initial alors terme_initial
+       sinon (selon lecture_de_la_prorogation sous forme
+              # LEGIARTI000006738934, quatrième phrase : prorogation de trente jours à compter de la remise effective.
+              -- NouveauDelaiDepuisLaRemise : (remise + 30 jour)
+              # LEGIARTI000006738934, quatrième phrase : prorogation de trente jours s'ajoutant au terme initial.
+              -- AjoutAuTermeInitial : (terme_initial + 30 jour)))
+
+  définition date_limite_pour_renoncer égal à terme_prorogation
+
+  # TODO juridique : le texte ne dit pas si le jour de réception est compté dans les trente jours de restitution ; il ne l'est pas ici.
+  définition date_limite_de_restitution égal à
+    selon date_de_reception_de_la_lettre_de_renonciation sous forme
+    -- Absent : Absent
+    # LEGIARTI000006738934, cinquième phrase : restitution dans un délai maximal de trente jours à compter de la réception.
+    -- Présent contenu reception : Présent contenu (reception + 30 jour)
+
+  définition montant_a_restituer égal à
+    selon date_de_reception_de_la_lettre_de_renonciation sous forme
+    -- Absent : Absent
+    -- Présent contenu reception : Présent contenu montant_des_sommes_versees
+
+#[test]
+déclaration champ d'application TestRenonciationPrevoyanceD7312Exclu:
+  x champ d'application RenonciationPrevoyanceD7312
+champ d'application TestRenonciationPrevoyanceD7312Exclu:
+  définition x.date_d_application égal à |1988-05-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 janvier 2026 + 30 jours = 9 février 2026.
+  définition x.date_du_premier_versement_ou_paiement égal à |2026-01-10|
+  définition x.date_de_remise_effective_des_documents égal à Absent
+  définition x.date_de_reception_de_la_lettre_de_renonciation égal à Absent
+  définition x.montant_des_sommes_versees égal à 1 200 €
+  définition x.decompte_du_delai égal à JourDuFaitGenerateurExclu
+  définition x.lecture_de_la_prorogation égal à NouveauDelaiDepuisLaRemise
+  assertion x.date_limite_pour_renoncer = |2026-02-09|
+  assertion x.date_limite_de_restitution = Absent
+  assertion x.montant_a_restituer = Absent
+
+#[test]
+déclaration champ d'application TestRenonciationPrevoyanceD7312Inclus:
+  x champ d'application RenonciationPrevoyanceD7312
+champ d'application TestRenonciationPrevoyanceD7312Inclus:
+  définition x.date_d_application égal à |1988-05-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 janvier 2026 compté + 29 jours = 8 février 2026.
+  définition x.date_du_premier_versement_ou_paiement égal à |2026-01-10|
+  définition x.date_de_remise_effective_des_documents égal à Absent
+  définition x.date_de_reception_de_la_lettre_de_renonciation égal à Absent
+  définition x.montant_des_sommes_versees égal à 1 200 €
+  définition x.decompte_du_delai égal à JourDuFaitGenerateurInclus
+  définition x.lecture_de_la_prorogation égal à NouveauDelaiDepuisLaRemise
+  assertion x.date_limite_pour_renoncer = |2026-02-08|
+
+#[test]
+déclaration champ d'application TestRenonciationPrevoyanceD7312ProrogationNouveauDelai:
+  x champ d'application RenonciationPrevoyanceD7312
+champ d'application TestRenonciationPrevoyanceD7312ProrogationNouveauDelai:
+  définition x.date_d_application égal à |1988-05-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise le 1er mars 2026 + 30 jours = 31 mars 2026.
+  définition x.date_du_premier_versement_ou_paiement égal à |2026-01-10|
+  définition x.date_de_remise_effective_des_documents égal à Présent contenu |2026-03-01|
+  définition x.date_de_reception_de_la_lettre_de_renonciation égal à Absent
+  définition x.montant_des_sommes_versees égal à 1 200 €
+  définition x.decompte_du_delai égal à JourDuFaitGenerateurExclu
+  définition x.lecture_de_la_prorogation égal à NouveauDelaiDepuisLaRemise
+  assertion x.date_limite_pour_renoncer = |2026-03-31|
+
+#[test]
+déclaration champ d'application TestRenonciationPrevoyanceD7312ProrogationAjout:
+  x champ d'application RenonciationPrevoyanceD7312
+champ d'application TestRenonciationPrevoyanceD7312ProrogationAjout:
+  définition x.date_d_application égal à |1988-05-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme initial 9 février 2026 + 30 jours = 11 mars 2026.
+  définition x.date_du_premier_versement_ou_paiement égal à |2026-01-10|
+  définition x.date_de_remise_effective_des_documents égal à Présent contenu |2026-03-01|
+  définition x.date_de_reception_de_la_lettre_de_renonciation égal à Absent
+  définition x.montant_des_sommes_versees égal à 1 200 €
+  définition x.decompte_du_delai égal à JourDuFaitGenerateurExclu
+  définition x.lecture_de_la_prorogation égal à AjoutAuTermeInitial
+  assertion x.date_limite_pour_renoncer = |2026-03-11|
+
+#[test]
+déclaration champ d'application TestRenonciationPrevoyanceD7312RemiseAvantTerme:
+  x champ d'application RenonciationPrevoyanceD7312
+champ d'application TestRenonciationPrevoyanceD7312RemiseAvantTerme:
+  définition x.date_d_application égal à |1988-05-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise avant le terme initial, sans prorogation.
+  définition x.date_du_premier_versement_ou_paiement égal à |2026-01-10|
+  définition x.date_de_remise_effective_des_documents égal à Présent contenu |2026-01-20|
+  définition x.date_de_reception_de_la_lettre_de_renonciation égal à Absent
+  définition x.montant_des_sommes_versees égal à 1 200 €
+  définition x.decompte_du_delai égal à JourDuFaitGenerateurExclu
+  définition x.lecture_de_la_prorogation égal à NouveauDelaiDepuisLaRemise
+  assertion x.date_limite_pour_renoncer = |2026-02-09|
+
+#[test]
+déclaration champ d'application TestRenonciationPrevoyanceD7312Restitution:
+  x champ d'application RenonciationPrevoyanceD7312
+champ d'application TestRenonciationPrevoyanceD7312Restitution:
+  définition x.date_d_application égal à |1988-05-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 5 février 2026 + 30 jours = 7 mars 2026.
+  définition x.date_du_premier_versement_ou_paiement égal à |2026-01-10|
+  définition x.date_de_remise_effective_des_documents égal à Absent
+  définition x.date_de_reception_de_la_lettre_de_renonciation égal à Présent contenu |2026-02-05|
+  définition x.montant_des_sommes_versees égal à 1 200 €
+  définition x.decompte_du_delai égal à JourDuFaitGenerateurExclu
+  définition x.lecture_de_la_prorogation égal à NouveauDelaiDepuisLaRemise
+  assertion x.date_limite_pour_renoncer = |2026-02-09|
+  assertion x.date_limite_de_restitution = Présent contenu |2026-03-07|
+  assertion x.montant_a_restituer = Présent contenu 1 200 €
+```
+
+Je n'ai pas pu vérifier sans outil deux points de syntaxe : l'arithmétique `date + 30 jour` et l'usage de `(fin - début)` avec la bibliothèque 1.3.2. Il faut les valider avec `bun tools/bdl.ts check` puis `clerk test`. J'ai aussi gardé l'apostrophe ASCII `d'application` de la fiche figée, y compris dans les tests.

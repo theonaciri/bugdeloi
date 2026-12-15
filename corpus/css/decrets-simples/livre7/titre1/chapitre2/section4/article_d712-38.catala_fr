@@ -1,0 +1,65 @@
+#### Article D712-38|LEGIARTI000006739097
+
+Sous réserve des dispositions de l'article D. 712-40, le taux de la cotisation à la charge de l'Etat, au titre des prestations en nature de l'assurance maladie, maternité et invalidité versées à ses fonctionnaires en activité et assise sur les traitements soumis à retenue pour pension, est fixé à 9,70 %. L'assiette de la cotisation due à la Caisse nationale des allocations familiales pour les fonctionnaires régis par la loi n° 83-634 du 13 juillet 1983 et la loi n° 84-16 du 11 janvier 1984 susvisées est la même que celle fixée à l'alinéa précédent.
+
+Interface `CotisationEtatPrestationsNatureFonctionnaires@v1`. Version applicable à compter du 1997-12-30, sans date de fin connue.
+
+Le champ d'application reçoit la date d'application, l'assiette des traitements soumis à retenue pour pension et le taux dérogatoire optionnel de l'article D. 712-40. Il calcule le taux et la cotisation de l'État, ainsi que l'assiette due à la CNAF, qui est la même que l'assiette des traitements.
+
+```catala
+déclaration champ d'application CotisationEtatPrestationsNatureFonctionnaires:
+  entrée date_d_application contenu date
+  entrée assiette_traitements_soumis_a_retenue_pour_pension contenu argent
+  entrée taux_derogatoire_d712_40 contenu optionnel de décimal
+  résultat taux_cotisation_etat contenu décimal
+  résultat cotisation_etat contenu argent
+  résultat assiette_cotisation_cnaf contenu argent
+
+champ d'application CotisationEtatPrestationsNatureFonctionnaires:
+  # LEGIARTI000006739097, date de début de la version : le texte s'applique à compter du 1997-12-30.
+  assertion date_d_application >= |1997-12-30|
+
+  # LEGIARTI000006739097, premier alinéa : taux de la cotisation à la charge de l'État, sous réserve de l'article D. 712-40.
+  définition taux_cotisation_etat égal à
+    selon taux_derogatoire_d712_40 sous forme
+    -- Présent contenu t : t
+    # LEGIARTI000006739097, premier alinéa : taux de 9,70 % lorsque la dérogation de l'article D. 712-40 ne s'applique pas.
+    -- Absent : 9,70 %
+
+  # LEGIARTI000006739097, premier alinéa : la cotisation s'applique à l'assiette des traitements soumis à retenue pour pension.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de l'assiette par le taux.
+  définition cotisation_etat égal à
+    assiette_traitements_soumis_a_retenue_pour_pension * taux_cotisation_etat
+
+  # LEGIARTI000006739097, second alinéa : l'assiette due à la CNAF est la même que celle du premier alinéa.
+  définition assiette_cotisation_cnaf égal à
+    assiette_traitements_soumis_a_retenue_pour_pension
+
+#[test]
+déclaration champ d'application TestCotisationEtatPrestationsNatureFonctionnaires:
+  cotisation champ d'application CotisationEtatPrestationsNatureFonctionnaires
+
+champ d'application TestCotisationEtatPrestationsNatureFonctionnaires:
+  # LEGIARTI000006739097, date de début de la version : le cas s'applique dès le premier jour.
+  définition cotisation.date_d_application égal à |1997-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans dérogation, 10 000 € × 9,70 % = 970 €.
+  définition cotisation.assiette_traitements_soumis_a_retenue_pour_pension égal à 10 000 €
+  définition cotisation.taux_derogatoire_d712_40 égal à Absent
+  assertion cotisation.taux_cotisation_etat = 9,70 %
+  assertion cotisation.cotisation_etat = 970 €
+  assertion cotisation.assiette_cotisation_cnaf = 10 000 €
+
+#[test]
+déclaration champ d'application TestCotisationEtatDerogation:
+  cotisation champ d'application CotisationEtatPrestationsNatureFonctionnaires
+
+champ d'application TestCotisationEtatDerogation:
+  # LEGIARTI000006739097, date de début de la version : le cas s'applique dès le premier jour.
+  définition cotisation.date_d_application égal à |1997-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avec la dérogation à 5 %, 10 000 € × 5 % = 500 €.
+  définition cotisation.assiette_traitements_soumis_a_retenue_pour_pension égal à 10 000 €
+  définition cotisation.taux_derogatoire_d712_40 égal à Présent contenu 5 %
+  assertion cotisation.taux_cotisation_etat = 5 %
+  assertion cotisation.cotisation_etat = 500 €
+  assertion cotisation.assiette_cotisation_cnaf = 10 000 €
+```

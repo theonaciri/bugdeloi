@@ -1,0 +1,172 @@
+#### Article D815-18|LEGIARTI000006739870
+
+Les organismes de vieillesse prenant en charge des allocataires du service de l'allocation de solidarité aux personnes âgées sont tenus de rembourser les sommes payées pour leur compte par ledit service. Ces remboursements sont effectués directement sur les arrérages disponibles au titre de la part contributive des avantages de vieillesse dus par les organismes aux allocataires. A défaut, il peut être fait remise totale ou partielle de la dette, le cas échéant, dans les conditions prévues au 2° de l'article D. 815-10.
+
+Interface `RemboursementAspaOrganismeVieillesse@v1`. Version applicable à compter du 2007-01-13, sans date de fin connue.
+
+`date_d_application` borne la version analysée. `sommes_payees_pour_le_compte_de_l_organisme` est la dette de l'organisme de vieillesse envers le service de l'allocation de solidarité aux personnes âgées ; `arrierages_disponibles_part_contributive` est l'assiette sur laquelle le service prélève directement, dans la limite de cette dette. `appréciation_remise_de_la_dette` et `montant_de_la_remise_partielle` portent la remise totale ou partielle : `reste_apres_remise` reste absent tant qu'elle n'est pas qualifiée. Les conditions du 2° de l'article D. 815-10, auxquelles renvoie l'article, ne sont pas fournies par la tâche et ne sont pas traduites.
+
+```catala
+déclaration énumération RemiseDeLaDette:
+  -- RemiseTotale
+  -- RemisePartielle
+  -- SansRemise
+  -- RemiseAQualifier
+
+déclaration champ d'application RemboursementAspaOrganismeVieillesse:
+  entrée date_d_application contenu date
+  entrée sommes_payees_pour_le_compte_de_l_organisme contenu argent
+  entrée arrierages_disponibles_part_contributive contenu argent
+  entrée appréciation_remise_de_la_dette contenu RemiseDeLaDette
+  entrée montant_de_la_remise_partielle contenu optionnel de argent
+  interne reste_apres_remise_partielle contenu optionnel de argent
+  résultat montant_a_rembourser contenu argent
+  résultat montant_preleve_sur_arrierages contenu argent
+  résultat reste_apres_prelevement contenu argent
+  résultat remise_appliquee contenu RemiseDeLaDette
+  résultat reste_apres_remise contenu optionnel de argent
+
+champ d'application RemboursementAspaOrganismeVieillesse:
+  # LEGIARTI000006739870 : version applicable à compter du 2007-01-13, sans date de fin connue.
+  assertion date_d_application >= |2007-01-13|
+
+  # Article D. 815-18, première phrase : l'organisme rembourse les sommes payées pour son compte.
+  définition montant_a_rembourser égal à sommes_payees_pour_le_compte_de_l_organisme
+
+  # Article D. 815-18, deuxième phrase : prélèvement direct sur les arrérages disponibles, dans la limite de la dette.
+  définition montant_preleve_sur_arrierages égal à
+    si arrierages_disponibles_part_contributive < montant_a_rembourser alors arrierages_disponibles_part_contributive sinon montant_a_rembourser
+
+  # Article D. 815-18, deuxième phrase : dette qui subsiste après le prélèvement.
+  définition reste_apres_prelevement égal à montant_a_rembourser - montant_preleve_sur_arrierages
+
+  # Article D. 815-18, troisième phrase : la remise est reçue en appréciation.
+  définition remise_appliquee égal à appréciation_remise_de_la_dette
+
+  # TODO juridique : les conditions du 2° de l'article D. 815-10 ne sont pas fournies ; la remise est reçue en entrée.
+  # Article D. 815-18, troisième phrase : remise partielle, dans la limite de la dette restante.
+  définition reste_apres_remise_partielle égal à
+    selon montant_de_la_remise_partielle sous forme
+    # Article D. 815-18, troisième phrase : la remise partielle ne peut excéder la dette restante.
+    -- Présent contenu montant : si montant > reste_apres_prelevement alors Présent contenu 0 € sinon Présent contenu (reste_apres_prelevement - montant)
+    # Article D. 815-18, troisième phrase : sans montant apprécié, la remise partielle n'est pas qualifiée.
+    -- Absent : Absent
+
+  # Article D. 815-18, troisième phrase : « il peut être fait remise totale ou partielle de la dette ».
+  définition reste_apres_remise égal à
+    selon appréciation_remise_de_la_dette sous forme
+    # Article D. 815-18, troisième phrase : remise totale, la dette est éteinte.
+    -- RemiseTotale : Présent contenu 0 €
+    -- RemisePartielle : reste_apres_remise_partielle
+    -- SansRemise : Présent contenu reste_apres_prelevement
+    -- RemiseAQualifier : Absent
+
+#[test]
+déclaration champ d'application TestRemboursementAspaPrelevementIntegral:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaPrelevementIntegral:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrérages égaux à la dette, prélèvement intégral.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 1 000 €
+  définition dossier.appréciation_remise_de_la_dette égal à SansRemise
+  définition dossier.montant_de_la_remise_partielle égal à Absent
+  assertion dossier.montant_a_rembourser = 1 000 €
+  assertion dossier.montant_preleve_sur_arrierages = 1 000 €
+  assertion dossier.reste_apres_prelevement = 0 €
+  assertion dossier.remise_appliquee = SansRemise
+  assertion dossier.reste_apres_remise = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRemboursementAspaPrelevementLimite:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaPrelevementLimite:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrérages insuffisants, prélèvement limité à 400 € et reste de 600 €.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 400 €
+  définition dossier.appréciation_remise_de_la_dette égal à SansRemise
+  définition dossier.montant_de_la_remise_partielle égal à Absent
+  assertion dossier.montant_a_rembourser = 1 000 €
+  assertion dossier.montant_preleve_sur_arrierages = 400 €
+  assertion dossier.reste_apres_prelevement = 600 €
+  assertion dossier.reste_apres_remise = Présent contenu 600 €
+
+#[test]
+déclaration champ d'application TestRemboursementAspaRemiseTotale:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaRemiseTotale:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la remise totale éteint les 600 € restants.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 400 €
+  définition dossier.appréciation_remise_de_la_dette égal à RemiseTotale
+  définition dossier.montant_de_la_remise_partielle égal à Absent
+  assertion dossier.reste_apres_prelevement = 600 €
+  assertion dossier.remise_appliquee = RemiseTotale
+  assertion dossier.reste_apres_remise = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRemboursementAspaRemisePartielle:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaRemisePartielle:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise partielle de 250 € sur 600 €, reste 350 €.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 400 €
+  définition dossier.appréciation_remise_de_la_dette égal à RemisePartielle
+  définition dossier.montant_de_la_remise_partielle égal à Présent contenu 250 €
+  assertion dossier.remise_appliquee = RemisePartielle
+  assertion dossier.reste_apres_remise = Présent contenu 350 €
+
+#[test]
+déclaration champ d'application TestRemboursementAspaRemisePartiellePlafonnee:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaRemisePartiellePlafonnee:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise partielle de 800 € supérieure aux 600 € restants, plafonnée à la dette.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 400 €
+  définition dossier.appréciation_remise_de_la_dette égal à RemisePartielle
+  définition dossier.montant_de_la_remise_partielle égal à Présent contenu 800 €
+  assertion dossier.reste_apres_remise = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRemboursementAspaRemisePartielleSansMontant:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaRemisePartielleSansMontant:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant de la remise partielle non apprécié.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 400 €
+  définition dossier.appréciation_remise_de_la_dette égal à RemisePartielle
+  définition dossier.montant_de_la_remise_partielle égal à Absent
+  assertion dossier.reste_apres_remise = Absent
+
+#[test]
+déclaration champ d'application TestRemboursementAspaRemiseAQualifier:
+  dossier champ d'application RemboursementAspaOrganismeVieillesse
+
+champ d'application TestRemboursementAspaRemiseAQualifier:
+  # LEGIARTI000006739870, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2007-01-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise pas encore décidée.
+  définition dossier.sommes_payees_pour_le_compte_de_l_organisme égal à 1 000 €
+  définition dossier.arrierages_disponibles_part_contributive égal à 400 €
+  définition dossier.appréciation_remise_de_la_dette égal à RemiseAQualifier
+  définition dossier.montant_de_la_remise_partielle égal à Absent
+  assertion dossier.remise_appliquee = RemiseAQualifier
+  assertion dossier.reste_apres_remise = Absent
+```

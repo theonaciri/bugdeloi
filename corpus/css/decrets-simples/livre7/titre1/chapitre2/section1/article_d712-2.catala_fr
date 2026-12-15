@@ -1,0 +1,81 @@
+#### Article D712-2|LEGIARTI000006739091
+
+Dans les cas prévus aux 1°, 8° et 11° de l'article 14 du décret n° 85-986 du 16 septembre 1985, ainsi que dans le cas de détachement auprès d'une administration d'Etat bien que dans un emploi ne conduisant pas à pension du régime général des retraites, le fonctionnaire détaché reste soumis au régime spécial de sécurité sociale des fonctionnaires institué par le présent chapitre. Dans les autres cas de détachement, le fonctionnaire est soumis, pour les risques autres que ceux couverts par le régime de retraite dont il relève, au régime d'assurance applicable à la profession qu'il exerce par l'effet de son détachement.
+
+Interface `RegimeDetachementFonctionnaire@v1`. Version applicable à compter du 1987-10-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et le motif du détachement. La sortie donne le régime compétent pour les risques hors retraite et le régime compétent pour la retraite.
+
+```catala
+déclaration énumération CasDetachement:
+  -- DetachementCas1_8Ou11DuDecret85_986
+  -- DetachementAdministrationEtatSansPensionRegimeGeneral
+  -- AutreDetachement
+
+déclaration énumération RegimeRisquesHorsRetraite:
+  -- RegimeSpecialFonctionnaires
+  -- RegimeDeLaProfessionDetachee
+
+déclaration énumération RegimeRetraite:
+  -- RegimeSpecialFonctionnairesRetraite
+  -- RegimeDeRetraiteDOrigine
+
+déclaration champ d'application RegimeDetachementFonctionnaire:
+  entrée date_d_application contenu date
+  entrée cas_detachement contenu CasDetachement
+  résultat regime_risques_hors_retraite contenu RegimeRisquesHorsRetraite
+  résultat regime_retraite contenu RegimeRetraite
+
+champ d'application RegimeDetachementFonctionnaire:
+  # LEGIARTI000006739091, date de début de la version : la règle s'applique à partir du 1987-10-01.
+  assertion date_d_application >= |1987-10-01|
+
+  # Article D712-2, première phrase : cas 1°, 8° et 11° de l'article 14 du décret n° 85-986, et détachement auprès d'une administration d'État sans pension du régime général, le fonctionnaire reste au régime spécial.
+  # TODO juridique : la note LEGI renvoie à D. 712-8, D. 712-44, D. 712-48 et D. 712-50, qui peuvent écarter ce classement ; ils ne sont pas modélisés ici.
+  définition regime_risques_hors_retraite égal à
+    selon cas_detachement sous forme
+    -- DetachementCas1_8Ou11DuDecret85_986 : RegimeSpecialFonctionnaires
+    -- DetachementAdministrationEtatSansPensionRegimeGeneral : RegimeSpecialFonctionnaires
+    -- AutreDetachement : RegimeDeLaProfessionDetachee
+
+  # Article D712-2, première phrase : même régime spécial pour la retraite dans les cas 1°, 8°, 11° et administration d'État.
+  # TODO juridique : la fiche dit que « les deux sorties valent RegimeSpecialFonctionnaires », mais RegimeRetraite de l'interface figée ne contient pas ce cas ; RegimeSpecialFonctionnairesRetraite est retenu. À trancher avec le relecteur, l'interface ne pouvant pas être modifiée.
+  définition regime_retraite égal à
+    selon cas_detachement sous forme
+    -- DetachementCas1_8Ou11DuDecret85_986 : RegimeSpecialFonctionnairesRetraite
+    -- DetachementAdministrationEtatSansPensionRegimeGeneral : RegimeSpecialFonctionnairesRetraite
+    -- AutreDetachement : RegimeDeRetraiteDOrigine
+
+#[test]
+déclaration champ d'application TestRegimeDetachement1_8Ou11:
+  regime champ d'application RegimeDetachementFonctionnaire
+
+champ d'application TestRegimeDetachement1_8Ou11:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas 1°, 8° ou 11° : régime spécial pour les deux sorties.
+  définition regime.date_d_application égal à |1987-10-01|
+  définition regime.cas_detachement égal à DetachementCas1_8Ou11DuDecret85_986
+  assertion regime.regime_risques_hors_retraite = RegimeSpecialFonctionnaires
+  assertion regime.regime_retraite = RegimeSpecialFonctionnairesRetraite
+
+#[test]
+déclaration champ d'application TestRegimeDetachementAdministrationEtat:
+  regime champ d'application RegimeDetachementFonctionnaire
+
+champ d'application TestRegimeDetachementAdministrationEtat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; détachement en administration d'État sans pension : régime spécial pour les deux sorties.
+  définition regime.date_d_application égal à |1987-10-01|
+  définition regime.cas_detachement égal à DetachementAdministrationEtatSansPensionRegimeGeneral
+  assertion regime.regime_risques_hors_retraite = RegimeSpecialFonctionnaires
+  assertion regime.regime_retraite = RegimeSpecialFonctionnairesRetraite
+
+#[test]
+déclaration champ d'application TestRegimeDetachementAutre:
+  regime champ d'application RegimeDetachementFonctionnaire
+
+champ d'application TestRegimeDetachementAutre:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre détachement : profession détachée pour les risques hors retraite, régime d'origine pour la retraite.
+  définition regime.date_d_application égal à |1987-10-01|
+  définition regime.cas_detachement égal à AutreDetachement
+  assertion regime.regime_risques_hors_retraite = RegimeDeLaProfessionDetachee
+  assertion regime.regime_retraite = RegimeDeRetraiteDOrigine
+```

@@ -1,0 +1,146 @@
+#### Article D742-2|LEGIARTI000006739146
+
+La personne chargée de famille qui exerce une activité professionnelle, salariée ou non salariée, cesse d'être affiliée à l'assurance volontaire. Toutefois, l'assurée volontaire qui cesse de remplir la condition de famille fixée à l'article D. 742-1 peut rester affiliée à l'assurance volontaire.
+
+Interface `AffiliationAssuranceVolontairePersonneChargeeDeFamille@v1`. Version applicable à compter du 1988-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'exercice d'une activité professionnelle, l'affiliation actuelle, la cessation de la condition de famille et le choix de maintien. La sortie `issue` indique si l'affiliation est maintenue, prend fin, ou reste à qualifier faute de lecture unique du second membre.
+
+```catala
+déclaration énumération AffiliationAssuranceVolontairePersonneChargeeDeFamilleIssue:
+  -- AffiliationMaintenue
+  -- Cessation
+  -- AQualifier
+
+déclaration champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille:
+  entrée date_d_application contenu date
+  entrée exerce_une_activite_professionnelle contenu booléen
+  entrée est_assuree_volontaire contenu booléen
+  entrée cesse_de_remplir_la_condition_de_famille contenu booléen
+  entrée choix_de_maintien contenu booléen
+  résultat issue contenu AffiliationAssuranceVolontairePersonneChargeeDeFamilleIssue
+  résultat maintien_facultatif_ouvert contenu booléen
+
+champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille:
+  # LEGIARTI000006739146, date de début de la version : la règle ne s'applique qu'à compter du 1988-07-01.
+  assertion date_d_application >= |1988-07-01|
+
+  # LEGIARTI000006739146, première phrase : l'exercice d'une activité met fin à l'affiliation ;
+  # seconde phrase (« Toutefois ») : faculté de maintien, exercée par choix_de_maintien.
+  # TODO juridique : le second membre peut être lu comme exception à la cessation pour activité (lecture a)
+  # ou comme règle autonome (lecture b). Sans activité, les deux lectures divergent : AQualifier.
+  définition issue égal à
+    si exerce_une_activite_professionnelle alors
+      (si cesse_de_remplir_la_condition_de_famille et choix_de_maintien alors AffiliationMaintenue sinon Cessation)
+    sinon si est_assuree_volontaire et cesse_de_remplir_la_condition_de_famille et non choix_de_maintien alors AQualifier
+    sinon AffiliationMaintenue
+
+  # LEGIARTI000006739146, seconde phrase : maintien ouvert à l'assurée volontaire qui cesse de remplir la condition de famille.
+  définition maintien_facultatif_ouvert égal à
+    est_assuree_volontaire et cesse_de_remplir_la_condition_de_famille
+
+#[test]
+déclaration champ d'application TestActiviteAvecMaintien:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestActiviteAvecMaintien:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité et faculté exercée : maintien attendu.
+  définition dossier.exerce_une_activite_professionnelle égal à vrai
+  définition dossier.est_assuree_volontaire égal à vrai
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à vrai
+  définition dossier.choix_de_maintien égal à vrai
+  assertion dossier.issue = AffiliationMaintenue
+  assertion dossier.maintien_facultatif_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestActiviteSansMaintien:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestActiviteSansMaintien:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité exercée sans faculté : cessation attendue.
+  définition dossier.exerce_une_activite_professionnelle égal à vrai
+  définition dossier.est_assuree_volontaire égal à vrai
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à vrai
+  définition dossier.choix_de_maintien égal à faux
+  assertion dossier.issue = Cessation
+  assertion dossier.maintien_facultatif_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestActiviteSansCondition:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestActiviteSansCondition:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité exercée, condition de famille toujours remplie : cessation attendue.
+  définition dossier.exerce_une_activite_professionnelle égal à vrai
+  définition dossier.est_assuree_volontaire égal à vrai
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à faux
+  définition dossier.choix_de_maintien égal à faux
+  assertion dossier.issue = Cessation
+  assertion dossier.maintien_facultatif_ouvert = faux
+
+#[test]
+déclaration champ d'application TestSansActiviteSansCessation:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestSansActiviteSansCessation:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affiliée sans activité ni cessation : affiliation maintenue.
+  définition dossier.exerce_une_activite_professionnelle égal à faux
+  définition dossier.est_assuree_volontaire égal à vrai
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à faux
+  définition dossier.choix_de_maintien égal à faux
+  assertion dossier.issue = AffiliationMaintenue
+  assertion dossier.maintien_facultatif_ouvert = faux
+
+#[test]
+déclaration champ d'application TestSansActiviteAvecChoix:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestSansActiviteAvecChoix:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans activité, cessation de la condition et choix de maintien : maintien attendu.
+  définition dossier.exerce_une_activite_professionnelle égal à faux
+  définition dossier.est_assuree_volontaire égal à vrai
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à vrai
+  définition dossier.choix_de_maintien égal à vrai
+  assertion dossier.issue = AffiliationMaintenue
+  assertion dossier.maintien_facultatif_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestSansActiviteAmbigu:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestSansActiviteAmbigu:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans activité, affiliée, cessation de la condition sans choix : les deux lectures divergent, AQualifier attendu.
+  définition dossier.exerce_une_activite_professionnelle égal à faux
+  définition dossier.est_assuree_volontaire égal à vrai
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à vrai
+  définition dossier.choix_de_maintien égal à faux
+  assertion dossier.issue = AQualifier
+  assertion dossier.maintien_facultatif_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestNonAffilieeSansActivite:
+  dossier champ d'application AffiliationAssuranceVolontairePersonneChargeeDeFamille
+
+champ d'application TestNonAffilieeSansActivite:
+  # LEGIARTI000006739146, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non affiliée : les deux lectures s'accordent, pas d'affiliation à maintenir.
+  définition dossier.exerce_une_activite_professionnelle égal à faux
+  définition dossier.est_assuree_volontaire égal à faux
+  définition dossier.cesse_de_remplir_la_condition_de_famille égal à vrai
+  définition dossier.choix_de_maintien égal à faux
+  assertion dossier.issue = AffiliationMaintenue
+  assertion dossier.maintien_facultatif_ouvert = faux
+```
