@@ -1,0 +1,109 @@
+#### Article L413-3|LEGIARTI000006742989
+
+Le titulaire de l'allocation prévue à l'article L. 413-2, dont l'infirmité résultant de l'accident ou de la maladie nécessite un appareil de prothèse ou d'orthopédie, a droit à la fourniture, à la réparation et au renouvellement de cet appareil, selon les modalités techniques prévues en application des dispositions du présent livre.
+
+Interface `AppareillageAllocataireL413_3@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le champ d’application reçoit la date d’application, la qualité de titulaire de l’allocation L413-2, l’appréciation du besoin d’appareillage et le lien entre l’infirmité et l’accident ou la maladie. Il rend le droit à la fourniture, à la réparation et au renouvellement de l’appareil, ou indique que ce droit n’est pas dû par cet article, ou qu’il reste indéterminé faute d’appréciation du besoin. Les modalités techniques sont hors périmètre.
+
+```catala
+déclaration énumération AppareillageL413_3Besoin:
+  -- AppareilNécessaire
+  -- AppareilNonNécessaire
+  -- BesoinNonApprécié
+déclaration énumération AppareillageL413_3Droit:
+  -- AppareillageDû
+  -- AppareillageNonDûParCetArticle
+  -- AppareillageIndéterminé
+
+déclaration champ d'application AppareillageAllocataireL413_3:
+  entrée date_d_application contenu date
+  entrée titulaire_allocation_l413_2 contenu booléen
+  entrée appréciation_besoin_appareil contenu AppareillageL413_3Besoin
+  entrée infirmité_résultant_de_l_accident_ou_maladie contenu booléen
+  résultat droit_fourniture_réparation_renouvellement contenu AppareillageL413_3Droit
+
+champ d'application AppareillageAllocataireL413_3:
+  # LEGIARTI000006742989, version applicable à compter du 1985-12-21 (sans date de fin connue).
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L413-3 : sans la qualité de titulaire de l'allocation L413-2, cet article n'ouvre pas le droit.
+  définition droit_fourniture_réparation_renouvellement sous condition non titulaire_allocation_l413_2 conséquence égal à AppareillageNonDûParCetArticle
+
+  # Article L413-3 : l'infirmité doit résulter de l'accident ou de la maladie.
+  définition droit_fourniture_réparation_renouvellement sous condition titulaire_allocation_l413_2 et non infirmité_résultant_de_l_accident_ou_maladie conséquence égal à AppareillageNonDûParCetArticle
+
+  # Article L413-3 : l'appareil doit être nécessaire.
+  définition droit_fourniture_réparation_renouvellement sous condition titulaire_allocation_l413_2 et infirmité_résultant_de_l_accident_ou_maladie et (appréciation_besoin_appareil = AppareilNonNécessaire) conséquence égal à AppareillageNonDûParCetArticle
+
+  # Article L413-3 : lorsque le besoin n'est pas apprécié, le droit ne peut être tranché.
+  définition droit_fourniture_réparation_renouvellement sous condition titulaire_allocation_l413_2 et infirmité_résultant_de_l_accident_ou_maladie et (appréciation_besoin_appareil = BesoinNonApprécié) conséquence égal à AppareillageIndéterminé
+
+  # Article L413-3 : titulaire, infirmité imputable et appareil nécessaire ouvrent le droit.
+  définition droit_fourniture_réparation_renouvellement sous condition titulaire_allocation_l413_2 et infirmité_résultant_de_l_accident_ou_maladie et (appréciation_besoin_appareil = AppareilNécessaire) conséquence égal à AppareillageDû
+
+#[test]
+déclaration champ d'application TestDroitAppareillageAccordé:
+  bénéficiaire champ d'application AppareillageAllocataireL413_3
+
+champ d'application TestDroitAppareillageAccordé:
+  # LEGIARTI000006742989, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire, infirmité imputable et appareil nécessaire donnent AppareillageDû.
+  définition bénéficiaire.titulaire_allocation_l413_2 égal à vrai
+  définition bénéficiaire.infirmité_résultant_de_l_accident_ou_maladie égal à vrai
+  définition bénéficiaire.appréciation_besoin_appareil égal à AppareilNécessaire
+  assertion bénéficiaire.droit_fourniture_réparation_renouvellement = AppareillageDû
+
+#[test]
+déclaration champ d'application TestDroitAppareillageSansTitularité:
+  bénéficiaire champ d'application AppareillageAllocataireL413_3
+
+champ d'application TestDroitAppareillageSansTitularité:
+  # LEGIARTI000006742989, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absence de titularité écarte le droit.
+  définition bénéficiaire.titulaire_allocation_l413_2 égal à faux
+  définition bénéficiaire.infirmité_résultant_de_l_accident_ou_maladie égal à vrai
+  définition bénéficiaire.appréciation_besoin_appareil égal à AppareilNécessaire
+  assertion bénéficiaire.droit_fourniture_réparation_renouvellement = AppareillageNonDûParCetArticle
+
+#[test]
+déclaration champ d'application TestDroitAppareillageSansLienInfirmité:
+  bénéficiaire champ d'application AppareillageAllocataireL413_3
+
+champ d'application TestDroitAppareillageSansLienInfirmité:
+  # LEGIARTI000006742989, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une infirmité sans lien avec l'accident ou la maladie écarte le droit.
+  définition bénéficiaire.titulaire_allocation_l413_2 égal à vrai
+  définition bénéficiaire.infirmité_résultant_de_l_accident_ou_maladie égal à faux
+  définition bénéficiaire.appréciation_besoin_appareil égal à AppareilNécessaire
+  assertion bénéficiaire.droit_fourniture_réparation_renouvellement = AppareillageNonDûParCetArticle
+
+#[test]
+déclaration champ d'application TestDroitAppareillageBesoinNonNécessaire:
+  bénéficiaire champ d'application AppareillageAllocataireL413_3
+
+champ d'application TestDroitAppareillageBesoinNonNécessaire:
+  # LEGIARTI000006742989, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un appareil non nécessaire écarte le droit.
+  définition bénéficiaire.titulaire_allocation_l413_2 égal à vrai
+  définition bénéficiaire.infirmité_résultant_de_l_accident_ou_maladie égal à vrai
+  définition bénéficiaire.appréciation_besoin_appareil égal à AppareilNonNécessaire
+  assertion bénéficiaire.droit_fourniture_réparation_renouvellement = AppareillageNonDûParCetArticle
+
+#[test]
+déclaration champ d'application TestDroitAppareillageBesoinNonApprécié:
+  bénéficiaire champ d'application AppareillageAllocataireL413_3
+
+champ d'application TestDroitAppareillageBesoinNonApprécié:
+  # LEGIARTI000006742989, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un besoin non apprécié laisse le droit indéterminé.
+  définition bénéficiaire.titulaire_allocation_l413_2 égal à vrai
+  définition bénéficiaire.infirmité_résultant_de_l_accident_ou_maladie égal à vrai
+  définition bénéficiaire.appréciation_besoin_appareil égal à BesoinNonApprécié
+  assertion bénéficiaire.droit_fourniture_réparation_renouvellement = AppareillageIndéterminé
+```

@@ -1,0 +1,159 @@
+#### Article L357-15|LEGIARTI000006742700
+
+Lorsque le titulaire d'une pension résultant de versements personnels est également bénéficiaire d'une pension de veuve ou de veuf, les dispositions de l'article L. 357-3 ne sont applicables qu'à la pension la plus élevée, la deuxième pension reste acquise à l'intéressé en sus de la pension revalorisée, sans faire l'objet elle-même d'une revalorisation.
+
+Interface `CumulDePensionsL357_15@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le titulaire d’une pension de versements personnels peut aussi bénéficier d’une pension de veuve ou de veuf ; l’interface indique à laquelle des deux s’applique la revalorisation de L. 357-3, la seconde restant acquise sans revalorisation. Les montants sont reçus avant revalorisation ; le calcul de la revalorisation relève de L. 357-3, non reproduit.
+
+```catala
+déclaration énumération IssueL357_15:
+  -- RevalorisationDeLaPensionDeVersementsPersonnelsL357_15
+  -- RevalorisationDeLaPensionDeVeuveOuDeVeufL357_15
+  -- ÉgalitéDesPensionsÀQualifierL357_15
+  -- AucunePensionÀRevaloriserL357_15
+  -- IssueInconnueL357_15
+
+déclaration champ d'application CumulDePensionsL357_15:
+  entrée date_d_application contenu date
+  entrée cumul_des_deux_pensions contenu optionnel de booléen
+  entrée montant_pension_de_versements_personnels contenu optionnel de argent
+  entrée montant_pension_de_veuve_ou_de_veuf contenu optionnel de argent
+  résultat pension_à_revaloriser contenu IssueL357_15
+  résultat montant_de_la_pension_maintenue contenu optionnel de argent
+
+champ d'application CumulDePensionsL357_15:
+  # LEGIARTI000006742700 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L357-15 : en cas de cumul, L. 357-3 ne s’applique qu’à la pension la plus élevée.
+  définition pension_à_revaloriser égal à
+    selon cumul_des_deux_pensions sous forme
+    -- Présent contenu cumul :
+      (si non cumul alors AucunePensionÀRevaloriserL357_15
+       sinon
+         (selon montant_pension_de_versements_personnels sous forme
+          -- Absent : IssueInconnueL357_15
+          -- Présent contenu montant_personnel :
+            (selon montant_pension_de_veuve_ou_de_veuf sous forme
+             -- Absent : IssueInconnueL357_15
+             -- Présent contenu montant_veuve :
+               si montant_personnel > montant_veuve alors RevalorisationDeLaPensionDeVersementsPersonnelsL357_15
+               sinon si montant_veuve > montant_personnel alors RevalorisationDeLaPensionDeVeuveOuDeVeufL357_15
+               sinon ÉgalitéDesPensionsÀQualifierL357_15)))
+    -- Absent : IssueInconnueL357_15
+
+  # Article L357-15 : la deuxième pension reste acquise, sans revalorisation.
+  définition montant_de_la_pension_maintenue égal à
+    selon cumul_des_deux_pensions sous forme
+    -- Présent contenu cumul :
+      (si non cumul alors Absent
+       sinon
+         (selon montant_pension_de_versements_personnels sous forme
+          -- Absent : Absent
+          -- Présent contenu montant_personnel :
+            (selon montant_pension_de_veuve_ou_de_veuf sous forme
+             -- Absent : Absent
+             -- Présent contenu montant_veuve :
+               si montant_personnel < montant_veuve alors Présent contenu montant_personnel
+               sinon Présent contenu montant_veuve)))
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestCumulPensionsFaux:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestCumulPensionsFaux:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : cumul écarté ; les montants sont sans effet.
+  définition x.cumul_des_deux_pensions égal à Présent contenu faux
+  définition x.montant_pension_de_versements_personnels égal à Présent contenu 1 200 €
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Présent contenu 800 €
+  assertion x.pension_à_revaloriser = AucunePensionÀRevaloriserL357_15
+  assertion x.montant_de_la_pension_maintenue = Absent
+
+#[test]
+déclaration champ d'application TestCumulPensionPersonnellePlusElevee:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestCumulPensionPersonnellePlusElevee:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : 1 200 € > 800 € ; la pension de veuve est maintenue.
+  définition x.cumul_des_deux_pensions égal à Présent contenu vrai
+  définition x.montant_pension_de_versements_personnels égal à Présent contenu 1 200 €
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Présent contenu 800 €
+  assertion x.pension_à_revaloriser = RevalorisationDeLaPensionDeVersementsPersonnelsL357_15
+  assertion x.montant_de_la_pension_maintenue = Présent contenu 800 €
+
+#[test]
+déclaration champ d'application TestCumulPensionVeuvePlusElevee:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestCumulPensionVeuvePlusElevee:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : 1 200 € > 800 € ; la pension personnelle est maintenue.
+  définition x.cumul_des_deux_pensions égal à Présent contenu vrai
+  définition x.montant_pension_de_versements_personnels égal à Présent contenu 800 €
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Présent contenu 1 200 €
+  assertion x.pension_à_revaloriser = RevalorisationDeLaPensionDeVeuveOuDeVeufL357_15
+  assertion x.montant_de_la_pension_maintenue = Présent contenu 800 €
+
+#[test]
+déclaration champ d'application TestCumulPensionsEgales:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestCumulPensionsEgales:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : montants égaux ; l’identité de la pension revalorisée reste à qualifier.
+  définition x.cumul_des_deux_pensions égal à Présent contenu vrai
+  définition x.montant_pension_de_versements_personnels égal à Présent contenu 1 000 €
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Présent contenu 1 000 €
+  assertion x.pension_à_revaloriser = ÉgalitéDesPensionsÀQualifierL357_15
+  assertion x.montant_de_la_pension_maintenue = Présent contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestCumulNonEtabli:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestCumulNonEtabli:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : cumul inconnu, même si les deux montants sont reçus.
+  définition x.cumul_des_deux_pensions égal à Absent
+  définition x.montant_pension_de_versements_personnels égal à Présent contenu 1 200 €
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Présent contenu 800 €
+  assertion x.pension_à_revaloriser = IssueInconnueL357_15
+  assertion x.montant_de_la_pension_maintenue = Absent
+
+#[test]
+déclaration champ d'application TestMontantPensionPersonnelleManquant:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestMontantPensionPersonnelleManquant:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : cumul établi mais montant personnel non reçu.
+  définition x.cumul_des_deux_pensions égal à Présent contenu vrai
+  définition x.montant_pension_de_versements_personnels égal à Absent
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Présent contenu 800 €
+  assertion x.pension_à_revaloriser = IssueInconnueL357_15
+  assertion x.montant_de_la_pension_maintenue = Absent
+
+#[test]
+déclaration champ d'application TestMontantPensionVeuveManquant:
+  x champ d'application CumulDePensionsL357_15
+
+champ d'application TestMontantPensionVeuveManquant:
+  # LEGIARTI000006742700, date de début de la version : borne inférieure inclusive.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : cumul établi mais montant de veuve non reçu.
+  définition x.cumul_des_deux_pensions égal à Présent contenu vrai
+  définition x.montant_pension_de_versements_personnels égal à Présent contenu 1 200 €
+  définition x.montant_pension_de_veuve_ou_de_veuf égal à Absent
+  assertion x.pension_à_revaloriser = IssueInconnueL357_15
+  assertion x.montant_de_la_pension_maintenue = Absent
+```
