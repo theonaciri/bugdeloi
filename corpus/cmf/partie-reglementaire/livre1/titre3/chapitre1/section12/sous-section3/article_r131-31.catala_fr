@@ -1,0 +1,109 @@
+#### Article R131-31|LEGIARTI000006678984
+
+Le tiré avise la Banque de France de la régularisation au plus tard le deuxième jour ouvré suivant la justification. Lorsque le titulaire du compte a fait l'objet de plusieurs avis de non-paiement, le tiré informe la Banque de France par un seul avis de la régularisation de tous les incidents.
+
+Interface `AvisDeRégularisation@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L’appelant fournit la suite des jours ouvrés après la justification, sans omettre les deux premiers, dans un ordre strictement croissant. Une liste de moins de deux dates, une date non postérieure ou un doublon invalident l’entrée. Le calendrier des jours ouvrés est qualifié en amont.
+
+```catala
+déclaration structure ÉtatJoursOuvrés:
+  donnée jours_vus contenu entier
+  donnée dernier_jour contenu date
+  donnée ordre_valide contenu booléen
+  donnée deuxième contenu optionnel de date
+
+déclaration champ d'application AvisDeRégularisation:
+  entrée date_d_application contenu date
+  entrée date_de_justification_de_la_régularisation contenu date
+  entrée jours_ouvrés_après_la_justification contenu liste de date
+  entrée nombre_d_avis_de_non_paiement contenu entier
+  résultat date_limite_d_avis contenu date
+  résultat nombre_d_avis_de_régularisation contenu entier
+  interne état_jours_ouvrés contenu ÉtatJoursOuvrés
+
+champ d'application AvisDeRégularisation:
+  # LEGIARTI000006678984, début de validité de la version.
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006678984 : « au plus tard le deuxième jour ouvré suivant la justification ».
+  définition état_jours_ouvrés égal à
+    combine tout j parmi jours_ouvrés_après_la_justification
+    dans s initialement ÉtatJoursOuvrés {
+      # LEGIARTI000006678984 : initialiser le décompte des jours suivants à zéro.
+      -- jours_vus: 0
+      -- dernier_jour: date_de_justification_de_la_régularisation
+      -- ordre_valide: vrai
+      -- deuxième: Absent
+    }
+    avec (ÉtatJoursOuvrés {
+      # LEGIARTI000006678984 : compter chaque jour ouvré pour atteindre le deuxième.
+      -- jours_vus: s.jours_vus + 1
+      -- dernier_jour: j
+      -- ordre_valide: s.ordre_valide et j > s.dernier_jour
+      # LEGIARTI000006678984 : une date déjà comptée signifie que la suivante est la deuxième.
+      -- deuxième: si s.jours_vus = 1 alors Présent contenu j sinon s.deuxième
+    })
+
+  assertion état_jours_ouvrés.ordre_valide
+  # LEGIARTI000006678984 : deux jours ouvrés au moins sont nécessaires au calcul.
+  assertion état_jours_ouvrés.jours_vus >= 2
+  assertion nombre_d_avis_de_non_paiement >= 0
+
+  définition date_limite_d_avis égal à
+    selon état_jours_ouvrés.deuxième sous forme
+    -- Présent contenu j : j
+    # Branche inaccessible après les assertions de cohérence.
+    -- Absent : date_de_justification_de_la_régularisation
+
+  # LEGIARTI000006678984 : « par un seul avis de la régularisation de tous les incidents ».
+  définition nombre_d_avis_de_régularisation égal à
+    si nombre_d_avis_de_non_paiement >= 1 alors 1 sinon 0
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAvisDeRégularisation:
+  avis champ d'application AvisDeRégularisation
+
+champ d'application TestAvisDeRégularisation:
+  # Cas d'essai synthétique : trois jours ouvrés après la justification.
+  définition avis.date_d_application égal à |2026-09-11|
+  définition avis.date_de_justification_de_la_régularisation égal à |2026-09-11|
+  définition avis.jours_ouvrés_après_la_justification égal à [|2026-09-14|; |2026-09-15|; |2026-09-16|]
+  définition avis.nombre_d_avis_de_non_paiement égal à 2
+  # LEGIARTI000006678984 : le deuxième jour ouvré suivant la justification.
+  assertion avis.date_limite_d_avis = |2026-09-15|
+  # LEGIARTI000006678984 : un seul avis pour tous les incidents.
+  assertion avis.nombre_d_avis_de_régularisation = 1
+
+#[test]
+déclaration champ d'application TestAvisDeRégularisationUnique:
+  avis champ d'application AvisDeRégularisation
+
+champ d'application TestAvisDeRégularisationUnique:
+  # Cas d'essai synthétique : deux jours ouvrés après une justification le vendredi.
+  définition avis.date_d_application égal à |2026-09-11|
+  définition avis.date_de_justification_de_la_régularisation égal à |2026-09-11|
+  définition avis.jours_ouvrés_après_la_justification égal à [|2026-09-14|; |2026-09-15|]
+  définition avis.nombre_d_avis_de_non_paiement égal à 1
+  # LEGIARTI000006678984 : le deuxième jour ouvré suivant la justification.
+  assertion avis.date_limite_d_avis = |2026-09-15|
+  # LEGIARTI000006678984 : un seul avis pour tous les incidents.
+  assertion avis.nombre_d_avis_de_régularisation = 1
+
+#[test]
+déclaration champ d'application TestAucunAvisDeNonPaiement:
+  avis champ d'application AvisDeRégularisation
+
+champ d'application TestAucunAvisDeNonPaiement:
+  # Cas d'essai synthétique : deux jours ouvrés après une justification le vendredi.
+  définition avis.date_d_application égal à |2026-09-11|
+  définition avis.date_de_justification_de_la_régularisation égal à |2026-09-11|
+  définition avis.jours_ouvrés_après_la_justification égal à [|2026-09-14|; |2026-09-15|]
+  définition avis.nombre_d_avis_de_non_paiement égal à 0
+  # LEGIARTI000006678984 : le deuxième jour ouvré suivant la justification.
+  assertion avis.date_limite_d_avis = |2026-09-15|
+  # LEGIARTI000006678984 : aucun incident à régulariser dans ce modèle.
+  assertion avis.nombre_d_avis_de_régularisation = 0
+```
