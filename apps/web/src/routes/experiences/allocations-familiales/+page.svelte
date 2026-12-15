@@ -185,7 +185,7 @@ function classify(test: (typeof data.cases)[number]) {
           {#each C03_BREAKDOWNS.filter((b) => b.name === result.name) as item (item.name)}
             <AllowanceGap {item} />
           {/each}
-          <p class="text-sm leading-relaxed text-muted">
+          <p class="max-w-[42ch] text-sm leading-relaxed text-muted">
             <a href={article.url}>{article.label}</a>
             · {article.id} · version du {formatLegiDate(article.version)}
           </p>

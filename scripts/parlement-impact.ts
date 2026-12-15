@@ -30,9 +30,7 @@ import { normalizeNum } from '../packages/sweep/src/citations.ts'
 // ---------------------------------------------------------------------------
 
 export type Operation =
-  | { type: 'modifier' }
-  | { type: 'abroger' }
-  | { type: 'supprimer_subdivision'; subdivision: string }
+  { type: 'modifier' } | { type: 'abroger' } | { type: 'supprimer_subdivision'; subdivision: string }
 
 export type Renvoi = {
   /** Chemin de la subdivision citée, de la plus externe à la plus interne (« I », « 4 », « a »). Vide si l'article entier. */

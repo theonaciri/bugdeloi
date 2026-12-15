@@ -519,7 +519,7 @@ function applyPreset(p: (typeof presets)[number]) {
         </tbody>
       </table>
     </div>
-    <p class="mt-4 text-xs text-muted">{data.c06.note}</p>
+    <p class="mt-4 max-w-[42ch] text-xs text-muted">{data.c06.note}</p>
 
     <div class="mt-10 grid gap-6 border-t border-line pt-8 sm:grid-cols-3">
       <div>

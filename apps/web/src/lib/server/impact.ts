@@ -514,10 +514,7 @@ const LIST = `${ITEM}(?:${SEP}${ITEM})*`
 const CITATION_RE = new RegExp(`(?<![\\p{L}\\d])([Aa]rticles?)[ ](${LIST})(?![\\p{L}\\d-])`, 'gu')
 
 export type CodeDesignation =
-  | { kind: 'self' }
-  | { kind: 'code'; textId: string }
-  | { kind: 'other'; via: string }
-  | { kind: 'none' }
+  { kind: 'self' } | { kind: 'code'; textId: string } | { kind: 'other'; via: string } | { kind: 'none' }
 
 const OTHER_NORM =
   /\b(?:du|de la|de l'|des|au|aux)[ ]+(?:code|loi|ordonnance|décret|règlement|directive|traité|livre|convention)(?![\p{L}])/iu

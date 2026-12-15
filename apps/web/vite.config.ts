@@ -29,8 +29,9 @@ function announcerStyleHash(): `sha256-${string}` {
  */
 function uiSdkHiddenInputStyleHash(): `sha256-${string}` {
   const coreDir = dirname(createRequire(import.meta.url).resolve('@ui-sdk/core/package.json'))
-  const formJs = readFileSync(join(coreDir, 'dist/foundation/forms/form.js'), 'utf8')
-  const style = /hiddenInputStyle\s*=\s*"([^"]+)"/.exec(formJs)?.[1]
+  // La bêta compose la valeur dans le JS ; sa déclaration émise conserve le littéral exact.
+  const formTypes = readFileSync(join(coreDir, 'dist/foundation/forms/form.d.ts'), 'utf8')
+  const style = /declare const hiddenInputStyle\s*=\s*"([^"\\]+)";/.exec(formTypes)?.[1]
   if (!style) throw new Error('vite.config.ts : hiddenInputStyle introuvable (@ui-sdk/core a changé ?)')
   return `sha256-${createHash('sha256').update(style).digest('base64')}`
 }

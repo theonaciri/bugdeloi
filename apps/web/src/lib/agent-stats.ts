@@ -8,25 +8,11 @@ import data from './data/agent-stats.json'
 export type SubscriptionTier = 'gratuit' | 'leger' | 'standard'
 /** Les huit rôles du guichet (AGENTS.md §5) : aucun rôle de contribution n'est écarté du relevé. */
 export type AgentRole =
-  | 'analyst'
-  | 'translate'
-  | 'oracle'
-  | 'redteam'
-  | 'backtranslate'
-  | 'judge'
-  | 'doctrine'
-  | 'reduce'
+  'analyst' | 'translate' | 'oracle' | 'redteam' | 'backtranslate' | 'judge' | 'doctrine' | 'reduce'
 export type RoleFilter = AgentRole | 'all'
 export type Subscription = 'gratuit' | 'anthropic' | 'openai' | 'google'
 export type AgentMetric =
-  | 'value'
-  | 'local'
-  | 'github'
-  | 'coderabbit'
-  | 'first_pass'
-  | 'articles'
-  | 'batch'
-  | 'fixes_per_100'
+  'value' | 'local' | 'github' | 'coderabbit' | 'first_pass' | 'articles' | 'batch' | 'fixes_per_100'
 
 export const AGENT_ROLES: readonly AgentRole[] = [
   'analyst',

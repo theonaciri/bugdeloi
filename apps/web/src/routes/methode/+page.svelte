@@ -263,7 +263,7 @@ const verdicts = [
               <div id={`g-${e.id}`} class="method-definition scroll-mt-28 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
                 <dt class="font-display text-[1.08rem] font-bold [font-stretch:110%]">{e.term}</dt>
                 <dd class="mt-1 leading-relaxed text-ink">{e.short}</dd>
-                {#if e.more}<dd class="mt-1 text-sm leading-relaxed text-muted">{e.more}</dd>{/if}
+                {#if e.more}<dd class="mt-1 max-w-[42ch] text-sm leading-relaxed text-muted">{e.more}</dd>{/if}
                 {#if e.link}
                   <dd class="mt-1 text-sm">
                     <a href={e.link.href} rel="external noopener" target="_blank"
@@ -299,7 +299,7 @@ const verdicts = [
         </li>
       {/each}
     </ul>
-    <p class="max-w-[54ch] text-sm leading-relaxed text-muted">
+    <p class="max-w-[42ch] text-sm leading-relaxed text-muted">
       Un effet de falaise survient par exemple quand une petite hausse de revenu fait perdre davantage en prestations.
       Chaque signalement automatique peut indiquer la force de son indice : fort, moyen ou faible. Un indice faible
       n’est jamais écarté : il reste listé avec son libellé.
