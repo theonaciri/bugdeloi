@@ -384,7 +384,7 @@ async function main() {
 
     // Rejeux fictifs sous le commit épinglé par les pages (referenceCommit dans queries.ts) : seuls ceux-là sont
     // comptés et listés.
-    const devPin = 'catala-examples@cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
+    const devPin = 'catala-examples@39006e6364b0cfa7f8754e57415e809deec621eb'
     await tx.insert(replicationRun).values([
       {
         kind: 'C0.1-inria-replay',

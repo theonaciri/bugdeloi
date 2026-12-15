@@ -564,7 +564,7 @@ export async function publicFindingCounts(database = db()) {
   return totals
 }
 
-const referenceCommit = 'cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
+const referenceCommit = '39006e6364b0cfa7f8754e57415e809deec621eb'
 // Rejeux de l'épinglage actif seulement : les rejeux d'un autre commit (montée en cours, épinglage précédent) restent
 // en base pour la provenance, mais ne sont ni comptés ni listés deux fois.
 const activePinRuns = sql`${replicationRun.subject} like ${`catala-examples@${referenceCommit}/%`}`
