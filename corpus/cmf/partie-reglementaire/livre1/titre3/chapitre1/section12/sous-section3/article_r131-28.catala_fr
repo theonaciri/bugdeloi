@@ -1,0 +1,155 @@
+#### Article R131-28|LEGIARTI000006678955
+
+Les décisions mentionnées à l'article 103-1 du décret n° 85-1388 du 27 décembre 1985 relatif au redressement et à la liquidation judiciaires des entreprises sont, dans les deux jours ouvrés de leur notification à la Banque de France, transmises par celle-ci à chaque banquier ayant déclaré des incidents de paiement de chèques. En cas de suspension des effets d'une mesure d'interdiction d'émettre des chèques, le tiré transmet à la Banque de France, au plus tard le deuxième jour ouvré suivant la réception de la décision du tribunal, les demandes d'annulation de chacune des déclarations des incidents mentionnés par cette décision. En cas de résolution du plan prononcée en application de l'article L. 621-82 du code de commerce, le tiré, dans les mêmes délais, procède selon les modalités fixées par l'article R. 131-12 du présent code à un nouvel enregistrement des incidents de paiement dont il a demandé l'annulation dans les conditions prévues au deuxième alinéa ci-dessus. Il transmet les nouvelles déclarations de chacun de ces incidents à la Banque de France. La mesure d'interdiction d'émettre des chèques reprend effet à compter de sa date initiale.
+
+Interface `TransmissionDesDécisionsCollectives@v2`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L’appelant fournit les dates de notification et de réception, les listes de jours ouvrés et le fait historique que le tiré avait demandé l’annulation de cet incident au titre du deuxième alinéa. Les résultats donnent la date limite de transmission par la Banque de France, puis l'échéance de réenregistrement par le tiré et la reprise de l'interdiction en cas de résolution du plan.
+
+```catala
+déclaration structure TransmissionDesDécisionsCollectivesComptage:
+  donnée rang contenu entier
+  donnée limite contenu date
+
+déclaration énumération ÉchéanceDeTransmission:
+  -- PasDeTransmission
+  -- Calculée contenu date
+
+déclaration énumération RepriseDeLInterdiction:
+  -- PasDeReprise
+  -- ÀSaDateInitiale
+
+déclaration champ d'application TransmissionDesDécisionsCollectives:
+  entrée date_d_application contenu date
+  entrée annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2 contenu booléen
+  entrée résolution_du_plan_prononcée contenu booléen
+  entrée date_de_notification_à_la_banque_de_france contenu date
+  entrée date_de_réception_de_la_décision_du_tribunal_par_le_tiré contenu date
+  entrée jours_ouvrés_après_la_notification contenu liste de date
+  entrée jours_ouvrés_après_la_réception contenu liste de date
+  entrée date_initiale_de_la_mesure_d_interdiction contenu date
+  résultat date_limite_de_transmission_par_la_banque_de_france contenu date
+  résultat échéance_de_réenregistrement_par_le_tiré contenu ÉchéanceDeTransmission
+  résultat reprise_de_l_interdiction contenu RepriseDeLInterdiction
+  interne comptage_des_jours_après_la_notification contenu TransmissionDesDécisionsCollectivesComptage
+  interne comptage_des_jours_après_la_réception contenu TransmissionDesDécisionsCollectivesComptage
+
+champ d'application TransmissionDesDécisionsCollectives:
+  # LEGIARTI000006678955, version applicable à compter du 2006-09-07 (date_debut).
+  assertion date_d_application >= |2006-09-07|
+
+  # Cohérence des entrées : LEGIARTI000006678955, premier alinéa, deux jours ouvrés après la notification.
+  assertion nombre de jours_ouvrés_après_la_notification >= 2
+  # Cohérence des entrées : LEGIARTI000006678955, deuxième alinéa, deux jours ouvrés après la réception.
+  assertion nombre de jours_ouvrés_après_la_réception >= 2
+
+  # LEGIARTI000006678955, premier alinéa : le délai de deux jours ouvrés court à partir de la notification à la Banque de France.
+  définition comptage_des_jours_après_la_notification égal à
+    combine tout j parmi jours_ouvrés_après_la_notification
+    dans s initialement
+      # LEGIARTI000006678955, premier alinéa : comptage à zéro avant le premier jour ouvré.
+      TransmissionDesDécisionsCollectivesComptage { -- rang: 0 -- limite: date_de_notification_à_la_banque_de_france }
+    avec (
+      # LEGIARTI000006678955, premier alinéa : le rang 2 correspond au deuxième jour ouvré, dont la date est figée.
+      si s.rang = 2 alors s
+      # LEGIARTI000006678955, premier alinéa : chaque jour ouvré compté ajoute 1 au rang.
+      sinon TransmissionDesDécisionsCollectivesComptage { -- rang: s.rang + 1 -- limite: j })
+
+  # LEGIARTI000006678955, deuxième alinéa : le délai de deux jours ouvrés court à partir de la réception par le tiré.
+  définition comptage_des_jours_après_la_réception égal à
+    combine tout j parmi jours_ouvrés_après_la_réception
+    dans s initialement
+      # LEGIARTI000006678955, deuxième alinéa : comptage à zéro avant le premier jour ouvré.
+      TransmissionDesDécisionsCollectivesComptage { -- rang: 0 -- limite: date_de_réception_de_la_décision_du_tribunal_par_le_tiré }
+    avec (
+      # LEGIARTI000006678955, deuxième alinéa : le rang 2 correspond au deuxième jour ouvré, dont la date est figée.
+      si s.rang = 2 alors s
+      # LEGIARTI000006678955, deuxième alinéa : chaque jour ouvré compté ajoute 1 au rang.
+      sinon TransmissionDesDécisionsCollectivesComptage { -- rang: s.rang + 1 -- limite: j })
+
+  définition date_limite_de_transmission_par_la_banque_de_france égal à
+    comptage_des_jours_après_la_notification.limite
+
+  # R131-28, alinéa 3 : seules les demandes d’annulation antérieures visant cet incident ouvrent le réenregistrement.
+  définition échéance_de_réenregistrement_par_le_tiré sous condition résolution_du_plan_prononcée et annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2 conséquence égal à Calculée contenu (comptage_des_jours_après_la_réception.limite)
+  définition échéance_de_réenregistrement_par_le_tiré sous condition non (résolution_du_plan_prononcée et annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2) conséquence égal à PasDeTransmission
+
+  définition reprise_de_l_interdiction sous condition résolution_du_plan_prononcée conséquence égal à ÀSaDateInitiale
+  définition reprise_de_l_interdiction sous condition non résolution_du_plan_prononcée conséquence égal à PasDeReprise
+
+#[test]
+déclaration champ d'application TestTransmissionSuspensionEtResolution:
+  x champ d'application TransmissionDesDécisionsCollectives
+
+champ d'application TestTransmissionSuspensionEtResolution:
+  # LEGIARTI000006678955, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deuxième jour ouvré après notification = 17 décembre 2026, deuxième jour ouvré après réception = 22 décembre 2026.
+  définition x.annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2 égal à vrai
+  définition x.résolution_du_plan_prononcée égal à vrai
+  définition x.date_de_notification_à_la_banque_de_france égal à |2026-12-15|
+  définition x.date_de_réception_de_la_décision_du_tribunal_par_le_tiré égal à |2026-12-18|
+  définition x.jours_ouvrés_après_la_notification égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|]
+  définition x.jours_ouvrés_après_la_réception égal à [|2026-12-21|; |2026-12-22|]
+  définition x.date_initiale_de_la_mesure_d_interdiction égal à |2026-01-05|
+  assertion x.date_limite_de_transmission_par_la_banque_de_france = |2026-12-17|
+  assertion x.échéance_de_réenregistrement_par_le_tiré = Calculée contenu |2026-12-22|
+  assertion x.reprise_de_l_interdiction = ÀSaDateInitiale
+
+#[test]
+déclaration champ d'application TestTransmissionRésolutionSansSuspension:
+  x champ d'application TransmissionDesDécisionsCollectives
+
+champ d'application TestTransmissionRésolutionSansSuspension:
+  # LEGIARTI000006678955, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la demande d’annulation antérieure est écartée seule, la date limite reste 17 décembre 2026.
+  définition x.annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2 égal à faux
+  définition x.résolution_du_plan_prononcée égal à vrai
+  définition x.date_de_notification_à_la_banque_de_france égal à |2026-12-15|
+  définition x.date_de_réception_de_la_décision_du_tribunal_par_le_tiré égal à |2026-12-18|
+  définition x.jours_ouvrés_après_la_notification égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|]
+  définition x.jours_ouvrés_après_la_réception égal à [|2026-12-21|; |2026-12-22|]
+  définition x.date_initiale_de_la_mesure_d_interdiction égal à |2026-01-05|
+  assertion x.date_limite_de_transmission_par_la_banque_de_france = |2026-12-17|
+  assertion x.échéance_de_réenregistrement_par_le_tiré = PasDeTransmission
+  assertion x.reprise_de_l_interdiction = ÀSaDateInitiale
+
+#[test]
+déclaration champ d'application TestTransmissionSuspensionSansResolution:
+  x champ d'application TransmissionDesDécisionsCollectives
+
+champ d'application TestTransmissionSuspensionSansResolution:
+  # LEGIARTI000006678955, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la résolution est écartée seule, la date limite reste 17 décembre 2026.
+  définition x.annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2 égal à vrai
+  définition x.résolution_du_plan_prononcée égal à faux
+  définition x.date_de_notification_à_la_banque_de_france égal à |2026-12-15|
+  définition x.date_de_réception_de_la_décision_du_tribunal_par_le_tiré égal à |2026-12-18|
+  définition x.jours_ouvrés_après_la_notification égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|]
+  définition x.jours_ouvrés_après_la_réception égal à [|2026-12-21|; |2026-12-22|]
+  définition x.date_initiale_de_la_mesure_d_interdiction égal à |2026-01-05|
+  assertion x.date_limite_de_transmission_par_la_banque_de_france = |2026-12-17|
+  assertion x.échéance_de_réenregistrement_par_le_tiré = PasDeTransmission
+  assertion x.reprise_de_l_interdiction = PasDeReprise
+
+#[test]
+déclaration champ d'application TestTransmissionAucuneDesDeux:
+  x champ d'application TransmissionDesDécisionsCollectives
+
+champ d'application TestTransmissionAucuneDesDeux:
+  # LEGIARTI000006678955, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni demande d’annulation antérieure ni résolution, la date limite reste 17 décembre 2026.
+  définition x.annulation_de_cet_incident_antérieurement_demandée_au_titre_de_l_alinéa_2 égal à faux
+  définition x.résolution_du_plan_prononcée égal à faux
+  définition x.date_de_notification_à_la_banque_de_france égal à |2026-12-15|
+  définition x.date_de_réception_de_la_décision_du_tribunal_par_le_tiré égal à |2026-12-18|
+  définition x.jours_ouvrés_après_la_notification égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|]
+  définition x.jours_ouvrés_après_la_réception égal à [|2026-12-21|; |2026-12-22|]
+  définition x.date_initiale_de_la_mesure_d_interdiction égal à |2026-01-05|
+  assertion x.date_limite_de_transmission_par_la_banque_de_france = |2026-12-17|
+  assertion x.échéance_de_réenregistrement_par_le_tiré = PasDeTransmission
+  assertion x.reprise_de_l_interdiction = PasDeReprise
+```

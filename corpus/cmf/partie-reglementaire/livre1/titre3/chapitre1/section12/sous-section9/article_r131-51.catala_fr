@@ -1,0 +1,167 @@
+#### Article R131-51|LEGIARTI000006679222
+
+Lorsque le tiré reçoit une opposition qui n'est pas fondée sur l'un des motifs prévus par le deuxième alinéa de l'article L. 131-35 ou la confirmation écrite d'une telle opposition, il adresse au titulaire du compte une lettre lui indiquant la raison pour laquelle cette opposition ne peut être admise.
+
+Interface `OppositionSurChèque@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+Le champ d'application reçoit deux faits de réception, optionnels, et la qualification de l'opposition. Il renvoie si le tiré doit adresser la lettre (`lettre_au_titulaire_du_compte_due`) et l'état précis de ce cas (`état_de_la_lettre_au_titulaire`). Le contenu de la lettre n'est pas calculé.
+
+```catala
+déclaration énumération OppositionSurChèqueÉtatDeLaLettreAuTitulaire:
+  -- Due
+  -- NonApplicable
+  -- RéceptionInconnue
+  -- QualificationManquante
+
+déclaration champ d'application OppositionSurChèque:
+  entrée date_d_application contenu date
+  entrée opposition_reçue contenu optionnel de booléen
+  entrée confirmation_écrite_reçue contenu optionnel de booléen
+  entrée appréciation_opposition_fondée_sur_un_motif_de_L131_35 contenu optionnel de booléen
+  résultat lettre_au_titulaire_du_compte_due contenu optionnel de booléen
+  résultat état_de_la_lettre_au_titulaire contenu OppositionSurChèqueÉtatDeLaLettreAuTitulaire
+  interne réception_connue contenu optionnel de booléen
+
+champ d'application OppositionSurChèque:
+  # LEGIARTI000006679222, date de début de la version : 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006679222, alinéa unique : une réception connue est un document reçu (opposition ou confirmation écrite).
+  définition réception_connue égal à
+    # LEGIARTI000006679222, alinéa unique : Présent contenu vrai si un document est reçu.
+    si (opposition_reçue = Présent contenu vrai) ou (confirmation_écrite_reçue = Présent contenu vrai) alors Présent contenu vrai
+    # LEGIARTI000006679222, alinéa unique : Présent contenu faux si les deux faits sont connus faux.
+    sinon si (opposition_reçue = Présent contenu faux) et (confirmation_écrite_reçue = Présent contenu faux) alors Présent contenu faux
+    # LEGIARTI000006679222, alinéa unique : Absent si la réception est inconnue.
+    sinon Absent
+
+  # LEGIARTI000006679222, alinéa unique : ordre de priorité des branches de la fiche d'analyse.
+  définition état_de_la_lettre_au_titulaire égal à
+    # LEGIARTI000006679222, alinéa unique : opposition fondée sur un motif de L. 131-35, donc non applicable.
+    si appréciation_opposition_fondée_sur_un_motif_de_L131_35 = Présent contenu vrai alors NonApplicable
+    # LEGIARTI000006679222, alinéa unique : un document est reçu ; due si l'opposition n'est pas fondée, qualification manquante sinon.
+    sinon si réception_connue = Présent contenu vrai alors (si appréciation_opposition_fondée_sur_un_motif_de_L131_35 = Présent contenu faux alors Due sinon QualificationManquante)
+    # LEGIARTI000006679222, alinéa unique : aucun document reçu, réception connue fausse.
+    sinon si réception_connue = Présent contenu faux alors NonApplicable
+    # LEGIARTI000006679222, alinéa unique : réception inconnue, qui l'emporte sur la qualification manquante.
+    sinon RéceptionInconnue
+
+  # LEGIARTI000006679222, alinéa unique : le booléen suit l'état selon la concordance ci-dessous.
+  définition lettre_au_titulaire_du_compte_due égal à
+    selon état_de_la_lettre_au_titulaire sous forme
+    # LEGIARTI000006679222, alinéa unique : due = vrai.
+    -- Due : Présent contenu vrai
+    # LEGIARTI000006679222, alinéa unique : non applicable = faux.
+    -- NonApplicable : Présent contenu faux
+    # LEGIARTI000006679222, alinéa unique : réception inconnue = Absent.
+    -- RéceptionInconnue : Absent
+    # LEGIARTI000006679222, alinéa unique : qualification manquante = Absent.
+    -- QualificationManquante : Absent
+
+  # Concordance entre l'état et le booléen : due = vrai, non applicable = faux,
+  # réception inconnue ou qualification manquante = Absent.
+  # LEGIARTI000006679222, alinéa unique : concordance reportée de la fiche d'analyse.
+  assertion (selon état_de_la_lettre_au_titulaire sous forme
+    -- Due : lettre_au_titulaire_du_compte_due = Présent contenu vrai
+    -- NonApplicable : lettre_au_titulaire_du_compte_due = Présent contenu faux
+    -- RéceptionInconnue : lettre_au_titulaire_du_compte_due = Absent
+    -- QualificationManquante : lettre_au_titulaire_du_compte_due = Absent)
+
+#[test]
+déclaration champ d'application TestDueParOpposition:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestDueParOpposition:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition reçue non fondée sur L. 131-35 : lettre due.
+  définition x.opposition_reçue égal à Présent contenu vrai
+  définition x.confirmation_écrite_reçue égal à Absent
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Présent contenu faux
+  assertion x.état_de_la_lettre_au_titulaire = Due
+  assertion x.lettre_au_titulaire_du_compte_due = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDueParConfirmation:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestDueParConfirmation:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation écrite reçue, opposition non fondée : lettre due.
+  définition x.opposition_reçue égal à Présent contenu faux
+  définition x.confirmation_écrite_reçue égal à Présent contenu vrai
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Présent contenu faux
+  assertion x.état_de_la_lettre_au_titulaire = Due
+  assertion x.lettre_au_titulaire_du_compte_due = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestNonApplicableOppositionFondée:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestNonApplicableOppositionFondée:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition fondée sur un motif de L. 131-35 : pas de lettre.
+  définition x.opposition_reçue égal à Présent contenu vrai
+  définition x.confirmation_écrite_reçue égal à Absent
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Présent contenu vrai
+  assertion x.état_de_la_lettre_au_titulaire = NonApplicable
+  assertion x.lettre_au_titulaire_du_compte_due = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestNonApplicableSansRéception:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestNonApplicableSansRéception:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun document reçu, opposition non fondée : pas de lettre.
+  définition x.opposition_reçue égal à Présent contenu faux
+  définition x.confirmation_écrite_reçue égal à Présent contenu faux
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Présent contenu faux
+  assertion x.état_de_la_lettre_au_titulaire = NonApplicable
+  assertion x.lettre_au_titulaire_du_compte_due = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestRéceptionInconnue:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestRéceptionInconnue:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue, opposition non fondée : lettre inconnue, Absent.
+  définition x.opposition_reçue égal à Absent
+  définition x.confirmation_écrite_reçue égal à Absent
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Présent contenu faux
+  assertion x.état_de_la_lettre_au_titulaire = RéceptionInconnue
+  assertion x.lettre_au_titulaire_du_compte_due = Absent
+
+#[test]
+déclaration champ d'application TestQualificationManquante:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestQualificationManquante:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition reçue, qualification non reçue : Absent.
+  définition x.opposition_reçue égal à Présent contenu vrai
+  définition x.confirmation_écrite_reçue égal à Absent
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Absent
+  assertion x.état_de_la_lettre_au_titulaire = QualificationManquante
+  assertion x.lettre_au_titulaire_du_compte_due = Absent
+
+#[test]
+déclaration champ d'application TestRéceptionInconnueAvantQualification:
+  x champ d'application OppositionSurChèque
+
+champ d'application TestRéceptionInconnueAvantQualification:
+  # LEGIARTI000006679222, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue et qualification absente : la réception inconnue l'emporte, Absent.
+  définition x.opposition_reçue égal à Absent
+  définition x.confirmation_écrite_reçue égal à Absent
+  définition x.appréciation_opposition_fondée_sur_un_motif_de_L131_35 égal à Absent
+  assertion x.état_de_la_lettre_au_titulaire = RéceptionInconnue
+  assertion x.lettre_au_titulaire_du_compte_due = Absent
+```

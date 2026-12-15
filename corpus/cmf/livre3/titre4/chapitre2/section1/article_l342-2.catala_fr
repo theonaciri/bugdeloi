@@ -1,0 +1,258 @@
+#### Article L342-2|LEGIARTI000006652236
+
+I. - Se livre au démarchage des matières mentionnées au premier alinéa de l'article L. 342-1 celui qui se rend habituellement au domicile des particuliers, autres que les banquiers, agents de change, négociants en métaux précieux, ou dans les lieux publics non réservés à cet effet, pour conseiller l'achat, la vente ou l'échange de ces matières, ou pour offrir de participer soit à des opérations à terme sur les mêmes matières, soit à des syndicats ayant pour objet des opérations fondées sur des différences de cours et portant sur les mêmes matières. II. - Sont également considérées comme actes de démarchage interdits par l'article L. 342-1, les offres de service faites de façon habituelle, par lettres, circulaires, communications téléphoniques ou tout autre moyen, au domicile des personnes autres que les banquiers, agents de change, négociants en métaux précieux ou dans les lieux publics non réservés à cet effet en vue des opérations mentionnées au I.
+
+Interface `DemarchageMatieresPrecieuses@v1`. Version applicable à compter du 2005-12-01, sans date de fin connue.
+
+Le programme reçoit les faits de démarchage (lieu de visite, destinataire, nature des contacts) et renvoie si la personne se livre au démarchage au sens du I, et si les offres de service sont des actes interdits au sens du II. L'exclusion des banquiers, agents de change et négociants ne vaut que pour le domicile des particuliers, pas pour les lieux publics : le texte se lit ainsi, mais la portée de « autres que » est signalée ci-dessous.
+
+```catala
+déclaration champ d'application DemarchageMatieresPrecieuses:
+  entrée date_d_application contenu date
+  entrée se_rend_habituellement_au_domicile_des_particuliers contenu booléen
+  entrée destinataire_est_banquier_agent_de_change_ou_negociant contenu booléen
+  entrée se_rend_habituellement_dans_un_lieu_public_non_reserve contenu booléen
+  entrée conseille_achat_vente_ou_echange_des_matieres_l342_1 contenu booléen
+  entrée offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats contenu booléen
+  entrée offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen contenu booléen
+  entrée offres_de_service_adressees_au_domicile_de_personnes contenu booléen
+  entrée offres_de_service_adressees_dans_un_lieu_public_non_reserve contenu booléen
+  entrée offres_de_service_en_vue_des_operations_du_I contenu booléen
+  résultat demarchage_au_sens_du_I contenu booléen
+  résultat acte_de_demarchage_interdit_au_sens_du_II contenu booléen
+  interne demarchage_au_domicile contenu booléen
+  interne demarchage_dans_lieu_public contenu booléen
+  interne offre_au_domicile contenu booléen
+  interne offre_dans_lieu_public contenu booléen
+
+champ d'application DemarchageMatieresPrecieuses:
+  # LEGIARTI000006652236, date de début de la version : le texte s'applique à compter du 2005-12-01.
+  assertion date_d_application >= |2005-12-01|
+
+  # TODO juridique : l'exclusion « autres que les banquiers, agents de change, négociants en métaux précieux » est lue comme ne portant que sur le domicile des particuliers, pas sur les lieux publics non réservés. Le texte le suggère par sa syntaxe ; à confirmer par un relecteur.
+  définition demarchage_au_domicile égal à
+    se_rend_habituellement_au_domicile_des_particuliers et non destinataire_est_banquier_agent_de_change_ou_negociant
+
+  # Article L342-2 I : visite habituelle au domicile de particuliers, hors banquiers, ou dans un lieu public non réservé.
+  définition demarchage_dans_lieu_public égal à
+    se_rend_habituellement_dans_un_lieu_public_non_reserve
+
+  # Article L342-2 I : conseil d'achat, de vente ou d'échange, ou offre de participer à des opérations à terme ou à des syndicats.
+  définition demarchage_au_sens_du_I égal à
+    (demarchage_au_domicile ou demarchage_dans_lieu_public)
+    et (conseille_achat_vente_ou_echange_des_matieres_l342_1 ou offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats)
+
+  # Article L342-2 II : mêmes exclusions appliquées aux offres de service adressées au domicile des personnes.
+  définition offre_au_domicile égal à
+    offres_de_service_adressees_au_domicile_de_personnes et non destinataire_est_banquier_agent_de_change_ou_negociant
+
+  # Article L342-2 II : offres de service adressées dans un lieu public non réservé.
+  définition offre_dans_lieu_public égal à
+    offres_de_service_adressees_dans_un_lieu_public_non_reserve
+
+  # Article L342-2 II : offres habituelles, par lettres, circulaires, téléphone ou tout autre moyen, visant les opérations du I.
+  définition acte_de_demarchage_interdit_au_sens_du_II égal à
+    offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen
+    et (offre_au_domicile ou offre_dans_lieu_public)
+    et offres_de_service_en_vue_des_operations_du_I
+
+#[test]
+déclaration champ d'application TestDemarchageDomicile:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestDemarchageDomicile:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visite au domicile d'un particulier, conseil d'achat : I s'applique, II non.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à vrai
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à vrai
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à faux
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à faux
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à faux
+  assertion t.demarchage_au_sens_du_I = vrai
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestDemarchageLieuPublic:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestDemarchageLieuPublic:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visite habituelle dans un lieu public, offre de participer à des opérations à terme : I s'applique, II non.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à vrai
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à vrai
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à faux
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à faux
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à faux
+  assertion t.demarchage_au_sens_du_I = vrai
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestDemarchageBanquier:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestDemarchageBanquier:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le destinataire est banquier, seul le domicile est visé : I ne s'applique pas, II non plus.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à vrai
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à vrai
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à vrai
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à vrai
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à vrai
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à vrai
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestDemarchageNonHabituel:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestDemarchageNonHabituel:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune visite habituelle, conseil d'achat seul : I ne s'applique pas.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à vrai
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à faux
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à faux
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à faux
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestDemarchageSansConseilNiOffre:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestDemarchageSansConseilNiOffre:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visite habituelle au domicile sans conseil ni offre d'opération : I ne s'applique pas.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à vrai
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à faux
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à faux
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à faux
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestActeInterditDomicile:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestActeInterditDomicile:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offres habituelles au domicile visant le I : II s'applique, I non (pas de conseil direct).
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à vrai
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à vrai
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à vrai
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = vrai
+
+#[test]
+déclaration champ d'application TestActeInterditLieuPublic:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestActeInterditLieuPublic:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offres habituelles adressées dans un lieu public visant le I : II s'applique.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à vrai
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à faux
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à vrai
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à vrai
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = vrai
+
+#[test]
+déclaration champ d'application TestActeInterditBanquier:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestActeInterditBanquier:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offres au domicile d'un banquier, seul ce domicile est visé : II ne s'applique pas.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à vrai
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à vrai
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à vrai
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à vrai
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestActeInterditNonHabituel:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestActeInterditNonHabituel:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offres ponctuelles et non habituelles : II ne s'applique pas.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à faux
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à vrai
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à vrai
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+
+#[test]
+déclaration champ d'application TestActeInterditHorsOperations:
+  t champ d'application DemarchageMatieresPrecieuses
+
+champ d'application TestActeInterditHorsOperations:
+  # LEGIARTI000006652236, date de début de la version : le cas s'applique dès le premier jour.
+  définition t.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offres habituelles au domicile mais hors opérations du I : II ne s'applique pas.
+  définition t.se_rend_habituellement_au_domicile_des_particuliers égal à faux
+  définition t.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition t.se_rend_habituellement_dans_un_lieu_public_non_reserve égal à faux
+  définition t.conseille_achat_vente_ou_echange_des_matieres_l342_1 égal à faux
+  définition t.offre_de_participer_a_des_operations_a_terme_ou_a_des_syndicats égal à faux
+  définition t.offres_de_service_habituelles_par_lettres_circulaires_telephone_ou_autre_moyen égal à vrai
+  définition t.offres_de_service_adressees_au_domicile_de_personnes égal à vrai
+  définition t.offres_de_service_adressees_dans_un_lieu_public_non_reserve égal à faux
+  définition t.offres_de_service_en_vue_des_operations_du_I égal à faux
+  assertion t.demarchage_au_sens_du_I = faux
+  assertion t.acte_de_demarchage_interdit_au_sens_du_II = faux
+```
