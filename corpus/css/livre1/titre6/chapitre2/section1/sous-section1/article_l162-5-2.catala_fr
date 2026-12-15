@@ -1,0 +1,97 @@
+#### Article L162-5-2|LEGIARTI000006740742
+
+La ou les conventions prévoient la possibilité de mettre à la charge du médecin dont la pratique ne respecte pas les références médicales prévues au 6° de l'article L. 162-5 une contribution. Cette contribution est assise sur les revenus professionnels servant de base au calcul de la cotisation personnelle d'allocations familiales. Elle est recouvrée par les organismes chargés du recouvrement des cotisations du régime général selon les règles et sous les garanties et sanctions applicables au recouvrement des cotisations personnelles d'allocations familiales. Les niveaux de cette contribution, leurs modalités d'application, de modulation ou de répartition entre régimes sont définis dans la ou les conventions mentionnées à l'article L. 162-5.
+
+Interface `ContributionMedecinReferencesMedicales@v1`. Version applicable à compter du 2004-08-17, sans date de fin connue.
+
+L'appelant fournit l'appréciation du respect des références médicales, l'existence de la contribution prévue par la convention et les revenus professionnels servant de base à la cotisation d'allocations familiales. La sortie donne l'issue de la contribution, et l'assiette reprend les revenus reçus.
+
+```catala
+déclaration énumération StatutRespectDesReferencesMedicales:
+  -- ReferencesRespectees
+  -- ReferencesNonRespectees
+  -- ReferencesNonEtablies
+
+déclaration énumération IssueContributionMedecin:
+  -- ContributionMedecinPossible
+  -- AucuneContributionMedecin
+  -- AQualifierNonRespectDesReferences
+
+déclaration champ d'application ContributionMedecinReferencesMedicales:
+  entrée date_d_application contenu date
+  entrée appréciation_la_pratique_respecte_les_references_medicales contenu StatutRespectDesReferencesMedicales
+  entrée la_convention_prevoit_la_contribution contenu booléen
+  entrée revenus_professionnels_base_cotisation_allocations_familiales contenu argent
+  résultat issue_de_la_contribution contenu IssueContributionMedecin
+  résultat assiette_de_la_contribution contenu argent
+
+champ d'application ContributionMedecinReferencesMedicales:
+  # LEGIARTI000006740742, version applicable à compter du 2004-08-17 : la version analysée ne s'applique qu'à partir de cette date.
+  assertion date_d_application >= |2004-08-17|
+
+  # TODO juridique : le texte ne dit pas quelle issue retenir quand la pratique respecte les références ; la lecture retenue est « Aucune contribution », le non-respect n'étant pas établi. La consigne « AQualifier si le non-respect n'est pas établi » est lue comme visant l'état ReferencesNonEtablies seul.
+  définition issue_de_la_contribution égal à
+    selon appréciation_la_pratique_respecte_les_references_medicales sous forme
+    -- ReferencesNonRespectees : (si la_convention_prevoit_la_contribution alors ContributionMedecinPossible sinon AucuneContributionMedecin)
+    -- ReferencesRespectees : AucuneContributionMedecin
+    -- ReferencesNonEtablies : AQualifierNonRespectDesReferences
+
+  définition assiette_de_la_contribution égal à revenus_professionnels_base_cotisation_allocations_familiales
+
+#[test]
+déclaration champ d'application TestContributionPossible:
+  x champ d'application ContributionMedecinReferencesMedicales
+
+champ d'application TestContributionPossible:
+  # LEGIARTI000006740742, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  définition x.appréciation_la_pratique_respecte_les_references_medicales égal à ReferencesNonRespectees
+  définition x.la_convention_prevoit_la_contribution égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette = revenus reçus = 3 000 €.
+  définition x.revenus_professionnels_base_cotisation_allocations_familiales égal à 3 000 €
+  assertion x.issue_de_la_contribution = ContributionMedecinPossible
+  assertion x.assiette_de_la_contribution = 3 000 €
+
+#[test]
+déclaration champ d'application TestNonRespectSansConvention:
+  x champ d'application ContributionMedecinReferencesMedicales
+
+champ d'application TestNonRespectSansConvention:
+  # LEGIARTI000006740742, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  définition x.appréciation_la_pratique_respecte_les_references_medicales égal à ReferencesNonRespectees
+  # Cas d'essai synthétique : la convention ne prévoit pas la contribution, seule condition mise à la valeur qui écarte l'article.
+  définition x.la_convention_prevoit_la_contribution égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette = revenus reçus = 3 000 €.
+  définition x.revenus_professionnels_base_cotisation_allocations_familiales égal à 3 000 €
+  assertion x.issue_de_la_contribution = AucuneContributionMedecin
+  assertion x.assiette_de_la_contribution = 3 000 €
+
+#[test]
+déclaration champ d'application TestReferencesRespectees:
+  x champ d'application ContributionMedecinReferencesMedicales
+
+champ d'application TestReferencesRespectees:
+  # LEGIARTI000006740742, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  définition x.appréciation_la_pratique_respecte_les_references_medicales égal à ReferencesRespectees
+  définition x.la_convention_prevoit_la_contribution égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette = revenus reçus = 3 000 €.
+  définition x.revenus_professionnels_base_cotisation_allocations_familiales égal à 3 000 €
+  assertion x.issue_de_la_contribution = AucuneContributionMedecin
+  assertion x.assiette_de_la_contribution = 3 000 €
+
+#[test]
+déclaration champ d'application TestNonRespectNonEtabli:
+  x champ d'application ContributionMedecinReferencesMedicales
+
+champ d'application TestNonRespectNonEtabli:
+  # LEGIARTI000006740742, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  définition x.appréciation_la_pratique_respecte_les_references_medicales égal à ReferencesNonEtablies
+  définition x.la_convention_prevoit_la_contribution égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette = revenus reçus = 3 000 €.
+  définition x.revenus_professionnels_base_cotisation_allocations_familiales égal à 3 000 €
+  assertion x.issue_de_la_contribution = AQualifierNonRespectDesReferences
+  assertion x.assiette_de_la_contribution = 3 000 €
+```

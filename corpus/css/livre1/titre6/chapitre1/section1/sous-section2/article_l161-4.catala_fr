@@ -1,0 +1,95 @@
+#### Article L161-4|LEGIARTI000006741234
+
+L'inobservation des procédures et réglementations ouvrant droit aux prestations des régimes de l'assurance maladie et maternité ne fait pas perdre le bénéfice de ces prestations quand il est reconnu, dans des conditions fixées par décret, qu'elle est totalement indépendante de la volonté de l'intéressé, en particulier quand elle est due à son état de santé.
+
+Interface `MaintienPrestationsAssuranceMaladie@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'examen, le fait d'inobservation constaté, l'appréciation de l'autorité sur le caractère totalement indépendant de la volonté (absente tant qu'elle n'est pas portée) et l'état des conditions fixées par le décret. La décision indique si le bénéfice des prestations est maintenu au titre de cet article. L'exemple de l'état de santé n'est pas une condition distincte : il éclaire l'appréciation, qui est reçue en entrée.
+
+```catala
+déclaration énumération MaintienPrestationsAssuranceMaladieDécision:
+  -- AucuneInobservation
+  -- Maintien
+  -- PasDeMaintienAuTitreDeCetArticle
+  -- QualificationEnAttente
+
+déclaration champ d'application MaintienPrestationsAssuranceMaladie:
+  entrée date_d_application contenu date
+  entrée inobservation_des_procédures_ou_réglementations contenu booléen
+  entrée appréciation_inobservation_totalement_indépendante_de_la_volonté contenu optionnel de booléen
+  entrée conditions_du_décret_réunies contenu booléen
+  résultat décision contenu MaintienPrestationsAssuranceMaladieDécision
+
+champ d'application MaintienPrestationsAssuranceMaladie:
+  # LEGIARTI000006741234, version applicable à compter du 1985-12-21 : l'article ne s'applique qu'à partir de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  définition décision égal à
+    si non inobservation_des_procédures_ou_réglementations alors AucuneInobservation
+    sinon (selon appréciation_inobservation_totalement_indépendante_de_la_volonté sous forme
+      -- Absent : QualificationEnAttente
+      -- Présent contenu apprécié :
+        si apprécié et conditions_du_décret_réunies alors Maintien
+        sinon PasDeMaintienAuTitreDeCetArticle)
+
+#[test]
+déclaration champ d'application TestAucuneInobservation:
+  dossier champ d'application MaintienPrestationsAssuranceMaladie
+
+champ d'application TestAucuneInobservation:
+  # LEGIARTI000006741234, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas d'inobservation, donc aucune décision à porter.
+  définition dossier.inobservation_des_procédures_ou_réglementations égal à faux
+  définition dossier.appréciation_inobservation_totalement_indépendante_de_la_volonté égal à Absent
+  définition dossier.conditions_du_décret_réunies égal à faux
+  assertion dossier.décision = AucuneInobservation
+
+#[test]
+déclaration champ d'application TestQualificationEnAttente:
+  dossier champ d'application MaintienPrestationsAssuranceMaladie
+
+champ d'application TestQualificationEnAttente:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inobservation constatée sans appréciation portée, donc en attente.
+  définition dossier.date_d_application égal à |1990-01-01|
+  définition dossier.inobservation_des_procédures_ou_réglementations égal à vrai
+  définition dossier.appréciation_inobservation_totalement_indépendante_de_la_volonté égal à Absent
+  définition dossier.conditions_du_décret_réunies égal à vrai
+  assertion dossier.décision = QualificationEnAttente
+
+#[test]
+déclaration champ d'application TestMaintien:
+  dossier champ d'application MaintienPrestationsAssuranceMaladie
+
+champ d'application TestMaintien:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inobservation, appréciation vraie et conditions du décret réunies, donc maintien.
+  définition dossier.date_d_application égal à |1990-01-01|
+  définition dossier.inobservation_des_procédures_ou_réglementations égal à vrai
+  définition dossier.appréciation_inobservation_totalement_indépendante_de_la_volonté égal à Présent contenu vrai
+  définition dossier.conditions_du_décret_réunies égal à vrai
+  assertion dossier.décision = Maintien
+
+#[test]
+déclaration champ d'application TestPasDeMaintienAppréciationFausse:
+  dossier champ d'application MaintienPrestationsAssuranceMaladie
+
+champ d'application TestPasDeMaintienAppréciationFausse:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation fausse seule écarte le maintien, donc pas de maintien au titre de cet article.
+  définition dossier.date_d_application égal à |1990-01-01|
+  définition dossier.inobservation_des_procédures_ou_réglementations égal à vrai
+  définition dossier.appréciation_inobservation_totalement_indépendante_de_la_volonté égal à Présent contenu faux
+  définition dossier.conditions_du_décret_réunies égal à vrai
+  assertion dossier.décision = PasDeMaintienAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestPasDeMaintienConditionsNonRéunies:
+  dossier champ d'application MaintienPrestationsAssuranceMaladie
+
+champ d'application TestPasDeMaintienConditionsNonRéunies:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions du décret non réunies seules écartent le maintien, donc pas de maintien au titre de cet article.
+  définition dossier.date_d_application égal à |1990-01-01|
+  définition dossier.inobservation_des_procédures_ou_réglementations égal à vrai
+  définition dossier.appréciation_inobservation_totalement_indépendante_de_la_volonté égal à Présent contenu vrai
+  définition dossier.conditions_du_décret_réunies égal à faux
+  assertion dossier.décision = PasDeMaintienAuTitreDeCetArticle
+```
