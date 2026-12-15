@@ -190,24 +190,32 @@ export async function claimTask(db: Db, assignment: Assignment): Promise<Claimed
 }
 
 /** Tâches réservées par transaction : une grosse demande devient une suite de transactions courtes, qui ne
- *  tiennent pas les verrous du catalogue le temps de toutes les réservations. */
-export const CLAIM_CHUNK = 50
+ *  tiennent ni les verrous du catalogue ni le `transaction_timeout` de 6 s du guichet (/desk/*). */
+export const CLAIM_CHUNK = 5
+
+/** Budget temps avant de lancer une tranche supplémentaire : même si la dernière tranche frôle le
+ *  `transaction_timeout` SQL de 6 s, la réponse partielle part avant l'abandon du CLI (`tools/bdl.sh`, 15 s)
+ *  et aucun bail validé n'est perdu sans son jeton. */
+export const CLAIM_BUDGET_MS = 8_000
 
 /**
  * Calcule et attribue à la volée jusqu'à `limit` tâches (défaut 20), par transactions d'au plus `chunk` tâches.
  * Si `role` est omis, attribue d'abord des tâches `analyst`, puis complète avec `translate` s'il n'y en a plus.
  * Aucun plafond de baux actifs par pseudo ni budget par adresse.
- * Si une tranche échoue après d'autres, les baux déjà attribués sont rendus au client plutôt que perdus.
+ * Si une tranche échoue après d'autres ou si le budget temps est atteint, les baux déjà attribués sont rendus
+ * au client plutôt que perdus.
  */
 export async function claimTasks(
   db: Db,
   { handle, role, family, limit }: BatchAssignment,
-  { chunk = CLAIM_CHUNK } = {},
+  { chunk = CLAIM_CHUNK, budgetMs = CLAIM_BUDGET_MS, now = Date.now } = {},
 ): Promise<ClaimedTask[]> {
   const claimed: ClaimedTask[] = []
+  const started = now()
   const rolesToTry: TaskRow['role'][] = role ? [role] : ['analyst', 'translate', 'oracle']
   let roleIndex = 0
   while (claimed.length < limit && roleIndex < rolesToTry.length) {
+    if (claimed.length > 0 && now() - started >= budgetMs) break
     let batch: { tasks: ClaimedTask[]; exhausted: boolean }
     try {
       batch = await db.transaction(async (tx) => {

@@ -14,7 +14,7 @@ import {
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { beatResults, claimTask, claimTasks, renewLeases, updateLease } from './desk.ts'
+import { beatResults, CLAIM_BUDGET_MS, claimTask, claimTasks, renewLeases, updateLease } from './desk.ts'
 import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts'
 import { createDeskRateLimiter, DEFAULT_MAX_REQUESTS } from './desk-http.ts'
 import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
@@ -512,4 +512,61 @@ test.skipIf(!reachable)('réservation par tranches, sans plafond de baux actifs 
       await client.end()
     }
   }
+})
+
+test('claimTasks rend une réponse partielle avant le délai client si les tranches sont lentes', async () => {
+  // Simule quatre tranches de 5 tâches prenant chacune 4 s (soit 16 s au total, au-delà des 15 s de tools/bdl.sh).
+  let clock = 0
+  let txCount = 0
+  const committed: { id: string; lease: string }[] = []
+  let seq = 0
+  const fakeDb = {
+    async transaction(fn: (tx: unknown) => Promise<unknown>) {
+      txCount++
+      const tx = {
+        execute: async () => [],
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              orderBy: () => ({
+                limit: () => ({
+                  for: async () => [{ id: `reduce-slow-${++seq}` }],
+                }),
+              }),
+            }),
+          }),
+        }),
+        update: () => ({
+          set: () => ({
+            where: () => ({
+              returning: async () => [
+                {
+                  id: `reduce-slow-${seq}`,
+                  payload: { node: `LEGIARTI00000000000${seq}`, legal_units: [] },
+                  expires_at: new Date('2026-12-15T12:00:00Z'),
+                },
+              ],
+            }),
+          }),
+        }),
+        insert: () => ({ values: async () => [] }),
+      }
+      const res = (await fn(tx)) as { tasks: { task: { id: string }; lease: string }[]; exhausted: boolean }
+      clock += 4_000
+      for (const t of res.tasks) committed.push({ id: t.task.id, lease: t.lease })
+      return res
+    },
+  } as unknown as Parameters<typeof claimTasks>[0]
+
+  const result = await claimTasks(
+    fakeDb,
+    { handle: 'agent-lent', role: 'reduce', family: 'google', limit: 20 },
+    { chunk: 5, budgetMs: CLAIM_BUDGET_MS, now: () => clock },
+  )
+
+  expect(txCount).toBe(2)
+  expect(clock).toBe(8_000)
+  expect(clock).toBeLessThan(15_000)
+  expect(result).toHaveLength(committed.length)
+  expect(result.map((r) => ({ id: r.task.id, lease: r.lease }))).toEqual(committed)
 })
