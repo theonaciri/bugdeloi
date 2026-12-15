@@ -1,0 +1,122 @@
+#### Article D412-32|LEGIARTI000006736928
+
+La caisse primaire d'assurance maladie sert directement au pupille, à compter du jour où il est rayé des contrôles de l'établissement, les arrérages de la rente à laquelle il a droit. Pendant tout le temps où la victime demeure pupille de la protection judiciaire de la jeunesse, la caisse primaire verse le montant des arrérages à un compte de dépôt ouvert à la demande du directeur de l'établissement au nom de l'intéressé.
+
+Interface `VersementDesArréragesPupillePjj@v1`. Version applicable à compter du 1990-02-22, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, la qualité de pupille à cette date et, si elle est connue, la date de radiation des contrôles de l’établissement. La sortie indique à qui les arrérages de la rente sont versés ; elle vaut `ModeÀQualifier` lorsque l’article ne permet pas de trancher.
+
+```catala
+déclaration énumération VersementDesArréragesPupillePjjMode:
+  -- DirectementAuPupille
+  -- SurCompteDeDépôtAuNomDeLIntéressé
+  -- ModeÀQualifier
+
+déclaration champ d'application VersementDesArréragesPupillePjj:
+  entrée date_d_application contenu date
+  entrée la_victime_demeure_pupille contenu booléen
+  entrée date_de_radiation_des_contrôles_de_l_établissement contenu optionnel de date
+  entrée date_d_évaluation contenu date
+  résultat mode_de_versement_des_arrérages contenu VersementDesArréragesPupillePjjMode
+  interne radiation_des_contrôles_atteinte contenu booléen
+
+champ d'application VersementDesArréragesPupillePjj:
+  # LEGIARTI000006736928 : version applicable à compter du 1990-02-22, sans date de fin connue.
+  assertion date_d_application >= |1990-02-22|
+
+  # Article D412-32, premier alinéa, première phrase : la radiation n'est atteinte
+  # qu'à partir du jour où l'évaluation est au moins égale à sa date ; une radiation
+  # inconnue n'est pas réputée atteinte.
+  définition radiation_des_contrôles_atteinte égal à
+    selon date_de_radiation_des_contrôles_de_l_établissement sous forme
+    -- Absent : faux
+    -- Présent contenu date_de_radiation : date_d_évaluation >= date_de_radiation
+
+  # Article D412-32, premier alinéa, deuxième phrase : tant que la victime demeure
+  # pupille, les arrérages sont versés sur le compte de dépôt ouvert à son nom.
+  définition mode_de_versement_des_arrérages sous condition
+    la_victime_demeure_pupille
+    conséquence égal à SurCompteDeDépôtAuNomDeLIntéressé
+
+  # Article D412-32, premier alinéa, première phrase : à compter du jour où le pupille
+  # est rayé des contrôles, la caisse lui sert directement les arrérages.
+  définition mode_de_versement_des_arrérages sous condition
+    non la_victime_demeure_pupille et radiation_des_contrôles_atteinte
+    conséquence égal à DirectementAuPupille
+
+  # Article D412-32, premier alinéa, première phrase : radiation inconnue ou
+  # postérieure à l'évaluation ; l'article ne tranche pas entre les deux modes.
+  définition mode_de_versement_des_arrérages sous condition
+    non la_victime_demeure_pupille et non radiation_des_contrôles_atteinte
+    conséquence égal à ModeÀQualifier
+
+#[test]
+déclaration champ d'application TestPupilleSurCompteDeDepot:
+  x champ d'application VersementDesArréragesPupillePjj
+
+champ d'application TestPupilleSurCompteDeDepot:
+  # LEGIARTI000006736928, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1990-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la victime demeure pupille, le compte de dépôt est retenu même sans radiation connue.
+  définition x.la_victime_demeure_pupille égal à vrai
+  définition x.date_de_radiation_des_contrôles_de_l_établissement égal à Absent
+  définition x.date_d_évaluation égal à |2026-03-01|
+  assertion x.mode_de_versement_des_arrérages = SurCompteDeDépôtAuNomDeLIntéressé
+
+#[test]
+déclaration champ d'application TestRadiationAtteinteServiceDirect:
+  x champ d'application VersementDesArréragesPupillePjj
+
+champ d'application TestRadiationAtteinteServiceDirect:
+  # LEGIARTI000006736928, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1990-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la victime n'est plus pupille et l'évaluation est postérieure à la radiation.
+  définition x.la_victime_demeure_pupille égal à faux
+  définition x.date_de_radiation_des_contrôles_de_l_établissement égal à Présent contenu |2026-02-01|
+  définition x.date_d_évaluation égal à |2026-03-01|
+  assertion x.mode_de_versement_des_arrérages = DirectementAuPupille
+
+#[test]
+déclaration champ d'application TestRadiationLeJourDeLEvaluation:
+  x champ d'application VersementDesArréragesPupillePjj
+
+champ d'application TestRadiationLeJourDeLEvaluation:
+  # LEGIARTI000006736928, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1990-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # évaluation et radiation le même jour, la radiation est atteinte.
+  définition x.la_victime_demeure_pupille égal à faux
+  définition x.date_de_radiation_des_contrôles_de_l_établissement égal à Présent contenu |2026-03-01|
+  définition x.date_d_évaluation égal à |2026-03-01|
+  assertion x.mode_de_versement_des_arrérages = DirectementAuPupille
+
+#[test]
+déclaration champ d'application TestRadiationInconnue:
+  x champ d'application VersementDesArréragesPupillePjj
+
+champ d'application TestRadiationInconnue:
+  # LEGIARTI000006736928, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1990-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la victime n'est plus pupille mais la radiation est inconnue.
+  définition x.la_victime_demeure_pupille égal à faux
+  définition x.date_de_radiation_des_contrôles_de_l_établissement égal à Absent
+  définition x.date_d_évaluation égal à |2026-03-01|
+  assertion x.mode_de_versement_des_arrérages = ModeÀQualifier
+
+#[test]
+déclaration champ d'application TestRadiationPosterieureALEval:
+  x champ d'application VersementDesArréragesPupillePjj
+
+champ d'application TestRadiationPosterieureALEval:
+  # LEGIARTI000006736928, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1990-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la victime n'est plus pupille mais la radiation est postérieure à l'évaluation.
+  définition x.la_victime_demeure_pupille égal à faux
+  définition x.date_de_radiation_des_contrôles_de_l_établissement égal à Présent contenu |2026-03-10|
+  définition x.date_d_évaluation égal à |2026-03-01|
+  assertion x.mode_de_versement_des_arrérages = ModeÀQualifier
+```
