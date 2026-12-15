@@ -1,11 +1,21 @@
 import { expect, test } from 'bun:test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readImageLock } from '../packages/runner/src/index.ts'
 
 test.skipIf(process.platform === 'win32')(
-  'n4-lot : le CLI réessaie après une panne sans conserver de fichier partiel',
+  'n4-lot : le CLI ignore une réservation concurrente et réessaie après une panne',
   async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'bdl-n4-lot-test-'))
     const id = 'LEGIARTI000000000111'
@@ -71,6 +81,18 @@ esac
         expect({ code, stderr }).toEqual({ code: 0, stderr: '' })
         return stdout
       }
+      // Un lien symbolique pendant fait échouer open(wx) avec EEXIST sans passer existsSync :
+      // reproduit de manière déterministe le conflit entre contrôle et réservation.
+      const target = join(cwd, 'spec-absente.py')
+      symlinkSync(target, spec)
+      expect(existsSync(spec)).toBe(false)
+      expect(await run('ok')).not.toContain('x erreur')
+      expect(existsSync(join(cwd, 'lot', 'resultats.json'))).toBe(false)
+      expect(readlinkSync(spec)).toBe(target)
+      expect(existsSync(target)).toBe(false)
+      expect(readFileSync(article, 'utf8')).toBe(original)
+      rmSync(spec)
+
       for (const [phase, expected] of [
         ['invalid', 'erreur'],
         ['insufficient', 'ecart'],

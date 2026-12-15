@@ -94,7 +94,14 @@ async function traiter(nom: string, a: Article, f: { code: string; imports: stri
   const imports = new Set(['import datetime', 'from fractions import Fraction', ...f.imports.split('\n')])
   const originalBytes = readFileSync(fichier)
   const original = originalBytes.toString('utf8')
-  const fd = openSync(spec, 'wx')
+  let fd: number
+  try {
+    fd = openSync(spec, 'wx')
+  } catch (error) {
+    // Une autre exécution peut avoir réservé le fichier depuis le contrôle ci-dessus.
+    if ((error as NodeJS.ErrnoException | null)?.code === 'EEXIST') return null
+    throw error
+  }
   let retained = false
   let articleTouched = false
   const abandon = (etat: Resultat['etat'], detail: unknown): Resultat => ({ num: a.num, etat, detail })
