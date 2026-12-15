@@ -133,7 +133,7 @@ champ d'application RouteR223_8:
     ) sinon Absent
   # Article R223-8, IV : le délai part de la fin du stage, « ou de la date de délivrance de l'attestation de stage, si celle-ci est postérieure ». Sans attestation délivrée, il n'a pas encore de point de départ. `jours_ouvrables_depuis_reference` se compte depuis cette date.
   définition date_depart_delai_pieces égal à
-    si attestation_due et cas_art_R223_4 et non delivrance_avant_fin_stage alors (
+    si attestation_due et cas_art_R223_4 alors (
       selon date_delivrance_attestation sous forme
       -- Présent contenu date_delivrance : Présent contenu (si date_delivrance > date_fin_stage alors date_delivrance sinon date_fin_stage)
       -- Absent : Absent
@@ -141,8 +141,8 @@ champ d'application RouteR223_8:
   # Article R223-8, IV : dans le cas de l'article R. 223-4, attestation et pièces transmises « dans un délai de quinze jours ouvrables ».
   définition etat_transmission_pieces égal à
     si non (attestation_due et cas_art_R223_4) alors SansObjet
-    # Article R223-8, IV : aucun acte ni constat situé avant la date de référence ne peut satisfaire ce délai.
-    sinon si delivrance_avant_fin_stage ou jours_ouvrables_depuis_reference < 0 alors AQualifier
+    # Article R223-8, IV : aucun acte ni constat situé avant la date de référence ne peut satisfaire ce délai. Une délivrance antérieure à la fin du stage ne crée pas d'ambiguïté ici : le texte fait alors partir le délai de la fin du stage (« si celle-ci est postérieure »).
+    sinon si jours_ouvrables_depuis_reference < 0 alors AQualifier
     sinon si date_delivrance_attestation = Absent alors NonOuvert
     sinon (
       selon jour_ouvrable_transmission_pieces sous forme
@@ -1481,7 +1481,7 @@ champ d'application TestRouteR223_8:
   définition pieces_jour_sollicitation.jours_ouvrables_depuis_sollicitation égal à 30
   définition pieces_jour_sollicitation.jour_ouvrable_completion égal à Présent contenu 0
   assertion pieces_jour_sollicitation.etat_completion_pieces = Respecte
-  # R223-8, II et IV : une délivrance antérieure à la fin du stage ne donne pas de date de départ aux pièces.
+  # R223-8, II et IV : une délivrance antérieure à la fin du stage n'ouvre pas la récupération (« à l'issue du stage », II) ; le délai des pièces part de la fin du stage (IV), dépassé au quarantième jour ouvrable sans transmission.
   définition delivrance_precede_fin_stage.date_d_application égal à |2026-01-02|
   définition delivrance_precede_fin_stage.date_constat égal à |2026-04-01|
   définition delivrance_precede_fin_stage.assiduite_respectee égal à vrai
@@ -1501,9 +1501,10 @@ champ d'application TestRouteR223_8:
   définition delivrance_precede_fin_stage.pieces_complementaires_demandees égal à faux
   définition delivrance_precede_fin_stage.jours_ouvrables_depuis_sollicitation égal à 0
   définition delivrance_precede_fin_stage.jour_ouvrable_completion égal à Absent
-  assertion delivrance_precede_fin_stage.etat_transmission_pieces = AQualifier
-  assertion delivrance_precede_fin_stage.date_depart_delai_pieces = Absent
+  assertion delivrance_precede_fin_stage.etat_transmission_pieces = Depasse
+  assertion delivrance_precede_fin_stage.date_depart_delai_pieces = Présent contenu |2026-01-10|
   assertion delivrance_precede_fin_stage.points_apres_recuperation = 6
+  assertion delivrance_precede_fin_stage.demande_rejetee
   # R223-8, III : réception et reconstitution antérieures à la fin du stage ne sont pas validées.
   définition reception_avant_dernier_jour_stage.date_d_application égal à |2026-01-02|
   définition reception_avant_dernier_jour_stage.date_constat égal à |2026-04-01|
