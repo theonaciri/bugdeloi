@@ -5,6 +5,7 @@
 > rejets mécaniques (`check-sheets`, `catala typecheck`), des retries rédacteurs et des remarques de revue.
 
 ## Syntaxe Catala
+
 - Dans une `déclaration structure`, chaque champ **doit** commencer par `donnée` (`donnée identifiant contenu entier`, jamais `identifiant contenu entier`).
 - Jamais de `:` entre le nom d'un champ et `contenu` (`résultat x contenu entier`, jamais `résultat x: contenu entier`).
 - Jamais d'`assertion` dans un bloc `déclaration champ d'application` (elle appartient au corps du champ d'application en N2).
@@ -13,6 +14,7 @@
 - Ne jamais détourner `argent` pour modéliser des masses, distances ou quantités physiques (utiliser `décimal` ou `entier` documenté).
 
 ## Pièges juridiques et modélisation
+
 - **Préconditions et inconnues d'abord** : tester toutes les préconditions et les états `Inconnu`/`Absent` avant de conclure `Respecté`, `Engagé` ou `Applicable` ; un `sinon` ne doit jamais transformer une donnée inconnue (majoration, coefficient de revalorisation, hauteur) en valeur par défaut (0 € ou 1,00).
 - **Ne pas effacer une sortie indépendante** : si une date limite ou un plafond est calculable malgré une autre date/donnée inconnue, la conserver et réserver `ÀQualifier` aux seules sorties qui dépendent de l'inconnue.
 - **Chronologie et borne inférieure des délais** : vérifier à la fois `fait_déclencheur <= acte <= date_limite` (et rejeter un acte futur par rapport à `date_d_évaluation` ou antérieur à la demande/saisine) ; deux dates égales ne prouvent pas l'ordre dans la journée.
