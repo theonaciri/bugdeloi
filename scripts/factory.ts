@@ -40,9 +40,7 @@ const CONTAINER_ENGINE = Bun.which('podman') ? 'podman' : Bun.which('docker') ? 
 const LOCAL_CATALA_IMAGE = 'localhost/bugdeloi-catala:1.3.2'
 const REMOTE_CATALA_IMAGE = 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2'
 
-export type CatalaCheckResult =
-  | { kind: 'passed' }
-  | { kind: 'invalid' | 'unavailable'; diagnostic: string }
+export type CatalaCheckResult = { kind: 'passed' } | { kind: 'invalid' | 'unavailable'; diagnostic: string }
 
 export function classifyCatalaCheck(code: number | null, diagnostic: string): CatalaCheckResult {
   if (code === 0) return { kind: 'passed' }
