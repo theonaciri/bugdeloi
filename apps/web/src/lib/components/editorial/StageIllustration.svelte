@@ -4,15 +4,7 @@
  * pour rendre les étapes techniques et la participation citoyenne immédiatement lisibles par tous.
  */
 export type IllustrationKind =
-  | 'texte'
-  | 'analyse'
-  | 'traduction'
-  | 'oracles'
-  | 'epreuve'
-  | 'tokens'
-  | 'agent'
-  | 'credit'
-  | 'cliff'
+  'texte' | 'analyse' | 'traduction' | 'oracles' | 'epreuve' | 'tokens' | 'agent' | 'credit' | 'cliff'
 
 let { kind, size = 56 }: { kind: IllustrationKind; size?: number } = $props()
 </script>

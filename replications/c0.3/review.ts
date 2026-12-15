@@ -1,9 +1,5 @@
 export type FailureClassification =
-  | 'erreur_traduction'
-  | 'erreur_harnais'
-  | 'ambiguïté'
-  | 'différence_de_périmètre'
-  | 'erreur_oracle'
+  'erreur_traduction' | 'erreur_harnais' | 'ambiguïté' | 'différence_de_périmètre' | 'erreur_oracle'
 
 export type FixtureInputs = 'original' | 'completed'
 

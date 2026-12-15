@@ -49,14 +49,7 @@ export interface SectionRow {
 }
 
 export type SectionKind =
-  | 'partie'
-  | 'livre'
-  | 'titre'
-  | 'chapitre'
-  | 'section'
-  | 'sous-section'
-  | 'paragraphe'
-  | 'sous-paragraphe'
+  'partie' | 'livre' | 'titre' | 'chapitre' | 'section' | 'sous-section' | 'paragraphe' | 'sous-paragraphe'
 
 export interface SectionNode {
   id: string
