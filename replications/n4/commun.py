@@ -3,7 +3,7 @@
 Chaque article n'écrit que sa fonction de référence `ref(i) -> dict`, rédigée depuis le texte et
 l'interface seuls. Valeurs : bool, int, Fraction/float (décimal), euros (argent), datetime.date,
 None (optionnel absent), list (liste). Une clé de sortie manquante est une erreur ; `ref` rend None
-quand l'entrée n'est pas réaliste.
+quand l’entrée est hors du domaine de la référence. Seul un rejet des deux côtés l’écarte du différentiel.
 """
 import datetime
 import glob
@@ -202,7 +202,7 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
     src = source(rel)
     entrees, sorties, evaluer = evaluateur(mod, rt, src)
     gen = Generateur(src, graine)
-    total = bornes = ecarts = invalides = 0
+    total = bornes = ecarts = invalides = ecarts_domaine = 0
     exemples = []
     distincts = set()
     essais = 0
@@ -210,26 +210,32 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
         essais += 1
         x = {n: gen.valeur(n, t) for n, t in entrees}
         attendu = ref(dict(x))
-        if attendu is None:
-            invalides += 1
-            continue
-        attendu = {n: normaliser(t, attendu[n]) for n, t in sorties}
+        if attendu is not None:
+            attendu = {n: normaliser(t, attendu[n]) for n, t in sorties}
+        refuse_catala = False
         try:
             obtenu = evaluer(x)
         except rt.AssertionFailed:
-            invalides += 1
-            continue
+            refuse_catala = True
+            obtenu = None
         except rt.CatalaError as e:
             obtenu = {'erreur': type(e).__name__}
+        if attendu is None and refuse_catala:
+            invalides += 1
+            continue
+        conflit_domaine = (attendu is None) != refuse_catala
         total += 1
         bornes += gen.aux_bornes(entrees, x)
         distincts.add(repr(x))
-        if obtenu != attendu:
+        if conflit_domaine or obtenu != attendu:
             ecarts += 1
+            ecarts_domaine += int(conflit_domaine)
             if len(exemples) < 3:
-                exemples.append({'entrees': {k: str(v) for k, v in x.items()},
-                                 'reference': {k: str(v) for k, v in attendu.items()},
-                                 'catala': {k: str(v) for k, v in obtenu.items() if attendu.get(k) != v}})
+                exemples.append({
+                    'entrees': {k: str(v) for k, v in x.items()},
+                    'reference': 'hors domaine' if attendu is None else {k: str(v) for k, v in attendu.items()},
+                    'catala': 'assertion échouée' if refuse_catala else {k: str(v) for k, v in obtenu.items()},
+                })
     descriptions = [f'Début de version {gen.debut} ± 1 jour']
     descriptions += [f'{e} € ± 1 €' for e in gen.euros]
     autres = [str(float(n)) if n.denominator != 1 else str(int(n)) for n in gen.nombres]
@@ -241,7 +247,8 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
         'totalCases': total, 'thresholdCasesIncluded': bornes, 'thresholdsTested': descriptions,
         'divergences': ecarts, 'unexplainedDivergences': ecarts, 'samples': exemples, 'seed': graine,
         'note': f'Un compte, pas une probabilité. {len(distincts)} entrées distinctes, {invalides} entrées '
-                f'hors contraintes écartées. Référence Python rédigée depuis le texte et l’interface.',
+                f'exclues par les deux évaluateurs, {ecarts_domaine} écarts de domaine. '
+                f'Référence Python rédigée depuis le texte et l’interface.',
     }
 
 

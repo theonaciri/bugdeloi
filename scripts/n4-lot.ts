@@ -10,7 +10,7 @@
  * ajoute à l'article les cas témoins dérivés de la référence, puis appelle run-n4.ts. Un article en
  * échec est remis en l'état ; son motif est consigné dans <dossier>/resultats.json.
  */
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { detectEngineAndImage } from './lib/catala-image.ts'
 import { buildPythonHarness } from './lib/catala-python.ts'
@@ -70,13 +70,16 @@ async function lancer(cmd: string[], stdin?: string) {
     stderr: 'pipe',
   })
   const minuteur = setTimeout(() => p.kill(), 900_000)
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(p.stdout).text(),
-    new Response(p.stderr).text(),
-    p.exited,
-  ])
-  clearTimeout(minuteur)
-  return { stdout, stderr, code }
+  try {
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(p.stdout).text(),
+      new Response(p.stderr).text(),
+      p.exited,
+    ])
+    return { stdout, stderr, code }
+  } finally {
+    clearTimeout(minuteur)
+  }
 }
 
 async function traiter(nom: string, a: Article, f: { code: string; imports: string; modele: string }) {
@@ -89,9 +92,17 @@ async function traiter(nom: string, a: Article, f: { code: string; imports: stri
     ? '\nSeconde référence : la première, écrite sans les conventions de l’interface, divergeait de la traduction.\nCelle-ci a aussi reçu la description en prose de l’interface (fiche d’analyse, sans code).'
     : ''
   const imports = new Set(['import datetime', 'from fractions import Fraction', ...f.imports.split('\n')])
-  writeFileSync(
-    spec,
-    `"""Référence de l'article ${a.num} (${a.id}), écrite depuis le texte et l'interface seuls
+  const originalBytes = readFileSync(fichier)
+  const original = originalBytes.toString('utf8')
+  const fd = openSync(spec, 'wx')
+  let retained = false
+  let articleTouched = false
+  const abandon = (etat: Resultat['etat'], detail: unknown): Resultat => ({ num: a.num, etat, detail })
+  try {
+    try {
+      writeFileSync(
+        fd,
+        `"""Référence de l'article ${a.num} (${a.id}), écrite depuis le texte et l'interface seuls
 par un modèle de la famille ${a.reference_family ?? 'non déclarée'} (${f.modele}), sans lire la traduction.${mention}"""
 ${[...imports].filter(Boolean).join('\n')}
 import sys
@@ -112,15 +123,12 @@ def run_differential(mod, rt):
 
 MUTANTS = commun.mutants(REL)
 `,
-  )
-  const original = readFileSync(fichier, 'utf8')
-  const abandon = (etat: Resultat['etat'], detail: unknown): Resultat => {
-    writeFileSync(fichier, original)
-    rmSync(spec, { force: true })
-    return { num: a.num, etat, detail }
-  }
-  const module = /^>\s*Module\s+([A-Za-z0-9_]+)/m.exec(original.split('\n').slice(0, 8).join('\n'))?.[1]
-  const script = `${buildPythonHarness(a.file, module ?? `N4_${a.id}`, module !== undefined)}
+      )
+    } finally {
+      closeSync(fd)
+    }
+    const module = /^>\s*Module\s+([A-Za-z0-9_]+)/m.exec(original.split('\n').slice(0, 8).join('\n'))?.[1]
+    const script = `${buildPythonHarness(a.file, module ?? `N4_${a.id}`, module !== undefined)}
 import contextlib, importlib.util
 with contextlib.redirect_stdout(sys.stderr):
     s = importlib.util.spec_from_file_location('n4_spec', '/spec.py')
@@ -133,48 +141,59 @@ with contextlib.redirect_stdout(sys.stderr):
         bloc = spec.commun.bloc_de_test(spec.commun.source(spec.REL), e, so, cas, ${JSON.stringify(spec)})
 print(json.dumps({'diff': diff, 'bloc': bloc, 'mutants': len(spec.MUTANTS)}, ensure_ascii=False))
 `
-  const prep = await lancer(
-    [
-      engine,
-      'run',
-      '-i',
-      '--rm',
-      '--network=none',
-      '--memory=2g',
-      '-v',
-      `${resolve('corpus')}:/corpus:ro`,
-      '-v',
-      `${resolve(spec)}:/spec.py:ro`,
-      '-v',
-      `${resolve('replications/n4')}:/n4lib:ro`,
-      '-e',
-      'PYTHONDONTWRITEBYTECODE=1',
-      '-w',
-      '/tmp',
-      image,
-      'python3',
-      '-',
-    ],
-    script,
-  )
-  if (prep.code !== 0) return abandon('erreur', prep.stderr.slice(-800))
-  const { diff, bloc, mutants } = JSON.parse(prep.stdout) as {
-    diff: { totalCases: number; unexplainedDivergences: number; samples: unknown[] }
-    bloc: string
-    mutants: number
+    const prep = await lancer(
+      [
+        engine,
+        'run',
+        '-i',
+        '--rm',
+        '--network=none',
+        '--memory=2g',
+        '-v',
+        `${resolve('corpus')}:/corpus:ro`,
+        '-v',
+        `${resolve(spec)}:/spec.py:ro`,
+        '-v',
+        `${resolve('replications/n4')}:/n4lib:ro`,
+        '-e',
+        'PYTHONDONTWRITEBYTECODE=1',
+        '-w',
+        '/tmp',
+        image,
+        'python3',
+        '-',
+      ],
+      script,
+    )
+    if (prep.code !== 0) return abandon('erreur', prep.stderr.slice(-800))
+    const { diff, bloc, mutants } = JSON.parse(prep.stdout) as {
+      diff: { totalCases: number; unexplainedDivergences: number; samples: unknown[] }
+      bloc: string
+      mutants: number
+    }
+    if (diff.unexplainedDivergences !== 0 || diff.totalCases < 10_000) {
+      return abandon('ecart', {
+        cas: diff.totalCases,
+        ecarts: diff.unexplainedDivergences,
+        exemples: diff.samples.slice(0, 2),
+      })
+    }
+    if (mutants === 0) return abandon('mutation', 'aucun mutant')
+    articleTouched = true
+    writeFileSync(fichier, `${original.trimEnd()}\n${bloc}`)
+    const run = await lancer(['bun', 'scripts/run-n4.ts', 'run', a.id, spec])
+    if (run.code !== 0) return abandon('mutation', (run.stderr + run.stdout).slice(-600))
+    retained = true
+    return { num: a.num, etat: 'ok' } satisfies Resultat
+  } finally {
+    if (!retained) {
+      try {
+        if (articleTouched) writeFileSync(fichier, originalBytes)
+      } finally {
+        rmSync(spec, { force: true })
+      }
+    }
   }
-  if (diff.unexplainedDivergences !== 0 || diff.totalCases < 10_000) {
-    return abandon('ecart', {
-      cas: diff.totalCases,
-      ecarts: diff.unexplainedDivergences,
-      exemples: diff.samples.slice(0, 2),
-    })
-  }
-  if (mutants === 0) return abandon('mutation', 'aucun mutant')
-  writeFileSync(fichier, `${original.trimEnd()}\n${bloc}`)
-  const run = await lancer(['bun', 'scripts/run-n4.ts', 'run', a.id, spec])
-  if (run.code !== 0) return abandon('mutation', (run.stderr + run.stdout).slice(-600))
-  return { num: a.num, etat: 'ok' } satisfies Resultat
 }
 
 const refs = fonctions()
@@ -189,7 +208,11 @@ await Promise.all(
   Array.from({ length: parallele }, async () => {
     for (let nom = file.shift(); nom; nom = file.shift()) {
       const r = await traiter(nom, work[nom] as Article, refs.get(nom) as never).catch(
-        (e): Resultat => ({ num: nom as string, etat: 'erreur', detail: String(e) }),
+        (e): Resultat => ({
+          num: work[nom as string]?.num ?? (nom as string),
+          etat: 'erreur',
+          detail: String(e),
+        }),
       )
       if (!r) continue
       resultats[nom] = r
