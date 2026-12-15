@@ -3,7 +3,7 @@
 Chaque article n'écrit que sa fonction de référence `ref(i) -> dict`, rédigée depuis le texte et
 l'interface seuls. Valeurs : bool, int, Fraction/float (décimal), euros (argent), datetime.date,
 None (optionnel absent), list (liste). Une clé de sortie manquante est une erreur ; `ref` rend None
-quand l'entrée n'est pas réaliste.
+quand l’entrée est hors du domaine de la référence. Seul un rejet des deux côtés l’écarte du différentiel.
 """
 import datetime
 import glob
@@ -202,7 +202,7 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
     src = source(rel)
     entrees, sorties, evaluer = evaluateur(mod, rt, src)
     gen = Generateur(src, graine)
-    total = bornes = ecarts = invalides = 0
+    total = bornes = ecarts = invalides = ecarts_domaine = 0
     exemples = []
     distincts = set()
     essais = 0
@@ -210,26 +210,32 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
         essais += 1
         x = {n: gen.valeur(n, t) for n, t in entrees}
         attendu = ref(dict(x))
-        if attendu is None:
-            invalides += 1
-            continue
-        attendu = {n: normaliser(t, attendu[n]) for n, t in sorties}
+        if attendu is not None:
+            attendu = {n: normaliser(t, attendu[n]) for n, t in sorties}
+        refuse_catala = False
         try:
             obtenu = evaluer(x)
         except rt.AssertionFailed:
-            invalides += 1
-            continue
+            refuse_catala = True
+            obtenu = None
         except rt.CatalaError as e:
             obtenu = {'erreur': type(e).__name__}
+        if attendu is None and refuse_catala:
+            invalides += 1
+            continue
+        conflit_domaine = (attendu is None) != refuse_catala
         total += 1
         bornes += gen.aux_bornes(entrees, x)
         distincts.add(repr(x))
-        if obtenu != attendu:
+        if conflit_domaine or obtenu != attendu:
             ecarts += 1
+            ecarts_domaine += int(conflit_domaine)
             if len(exemples) < 3:
-                exemples.append({'entrees': {k: str(v) for k, v in x.items()},
-                                 'reference': {k: str(v) for k, v in attendu.items()},
-                                 'catala': {k: str(v) for k, v in obtenu.items() if attendu.get(k) != v}})
+                exemples.append({
+                    'entrees': {k: str(v) for k, v in x.items()},
+                    'reference': 'hors domaine' if attendu is None else {k: str(v) for k, v in attendu.items()},
+                    'catala': 'assertion échouée' if refuse_catala else {k: str(v) for k, v in obtenu.items()},
+                })
     descriptions = [f'Début de version {gen.debut} ± 1 jour']
     descriptions += [f'{e} € ± 1 €' for e in gen.euros]
     autres = [str(float(n)) if n.denominator != 1 else str(int(n)) for n in gen.nombres]
@@ -241,7 +247,8 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
         'totalCases': total, 'thresholdCasesIncluded': bornes, 'thresholdsTested': descriptions,
         'divergences': ecarts, 'unexplainedDivergences': ecarts, 'samples': exemples, 'seed': graine,
         'note': f'Un compte, pas une probabilité. {len(distincts)} entrées distinctes, {invalides} entrées '
-                f'hors contraintes écartées. Référence Python rédigée depuis le texte et l’interface.',
+                f'exclues par les deux évaluateurs, {ecarts_domaine} écarts de domaine. '
+                f'Référence Python rédigée depuis le texte et l’interface.',
     }
 
 
@@ -372,9 +379,13 @@ def mutants(rel, maximum=MAX_MUTANTS):
 
 def litteral(typ, v):
     if typ.startswith('optionnel de '):
-        return 'Absent' if v is None else 'Présent contenu ' + litteral(typ[13:], v)
+        if v is None:
+            return 'Absent'
+        contenu = litteral(typ[13:], v)
+        return None if contenu is None else 'Présent contenu ' + contenu
     if typ.startswith('liste de '):
-        return '[' + '; '.join(litteral(typ[9:], x) for x in v) + ']'
+        elements = [litteral(typ[9:], x) for x in v]
+        return None if None in elements else '[' + '; '.join(elements) + ']'
     if typ == 'booléen':
         return 'vrai' if v else 'faux'
     if typ == 'entier':
@@ -388,6 +399,16 @@ def litteral(typ, v):
     n = int(centiemes)
     texte = f'{"-" if n < 0 else ""}{abs(n) // 100},{abs(n) % 100:02d}'
     return texte + ' €' if typ == 'argent' else texte
+
+
+
+def cas_rendable(entrees, sorties, x, y):
+    """Littéraux réellement disponibles à l'émission du test, pas seulement évaluables en Python."""
+    ins = {n: litteral(t, x[n]) for n, t in entrees}
+    if None in ins.values():
+        return None
+    outs = {n: v for n, t in sorties if (v := litteral(t, y[n])) is not None}
+    return (ins, outs) if outs else None
 
 
 def temoins(mod, rt, ref, rel, graine=7, maximum=60):
@@ -407,7 +428,7 @@ def temoins(mod, rt, ref, rel, graine=7, maximum=60):
             return None
         return attendu if obtenu == attendu else None
 
-    couverts, choisis = {}, {}
+    couverts, choisis = set(), {}
 
     def prendre(x, y):
         choisis.setdefault(repr(x), (x, y))
@@ -416,28 +437,30 @@ def temoins(mod, rt, ref, rel, graine=7, maximum=60):
     for _ in range(4000):
         x = {n: gen.valeur(n, t) for n, t in entrees}
         y = juste(x)
-        if y is not None:
-            bases.append((x, y))
-    for x, y in bases[:800]:
+        if y is not None and (rendu := cas_rendable(entrees, sorties, x, y)) is not None:
+            bases.append((x, y, rendu[1]))
+    for x, y, assertions in bases[:800]:
         for n, t in entrees:
             z = dict(x)
             z[n] = (not x[n]) if t == 'booléen' else gen.valeur(n, t)
             if z[n] == x[n]:
                 continue
             w = juste(z)
-            if w is None or w == y:
+            if w is None or w == y or (rendu := cas_rendable(entrees, sorties, z, w)) is None:
                 continue
-            base = t.replace('optionnel de ', '')
-            cles = [(n, str(x[n]) if base != 'booléen' else x[n], s) for s, _ in sorties if y[s] != w[s]]
-            if any(couverts.get(c, 0) < 1 for c in cles) and len(choisis) < maximum:
-                for c in cles:
-                    couverts[c] = couverts.get(c, 0) + 1
+            # Une différence que le test ne peut pas écrire ou affirmer ne couvre aucune règle.
+            nouvelles = {(n, sortie) for sortie in assertions.keys() & rendu[1].keys()
+                         if assertions[sortie] != rendu[1][sortie]} - couverts
+            # Les deux côtés du contraste doivent tenir ensemble dans le budget.
+            places = len({repr(x), repr(z)} - choisis.keys())
+            if nouvelles and len(choisis) + places <= maximum:
+                couverts.update(nouvelles)
                 prendre(x, y)
                 prendre(z, w)
     vus = set()
-    for x, y in bases:
-        cle = repr(y)
-        if cle not in vus and len(choisis) < maximum + 10:
+    for x, y, assertions in bases:
+        cle = tuple(assertions.items())
+        if cle not in vus and len(choisis) < maximum:
             vus.add(cle)
             prendre(x, y)
     return entrees, sorties, list(choisis.values())
@@ -447,25 +470,19 @@ def bloc_de_test(src, entrees, sorties, cas, fichier_ref):
     scope, _, _ = interface(src)
     lignes, noms = [], []
     for k, (x, y) in enumerate(cas, 1):
-        defs = []
-        for n, t in entrees:
-            v = litteral(t, x[n])
-            if v is None:
-                break
-            defs.append(f'  définition t{k}.{n} égal à {v}')
-        else:
-            attendus = []
-            for n, t in sorties:
-                v = litteral(t, y[n])
-                if v is None:
-                    continue
-                if t == 'booléen':
-                    attendus.append(f'  assertion {"" if y[n] else "non "}t{k}.{n}')
-                else:
-                    attendus.append(f'  assertion t{k}.{n} = {v}')
-            if attendus:
-                noms.append(f'  t{k} champ d\'application {scope}')
-                lignes += defs + attendus
+        rendu = cas_rendable(entrees, sorties, x, y)
+        if rendu is None:
+            continue
+        ins, outs = rendu
+        noms.append(f'  t{k} champ d\'application {scope}')
+        lignes.extend(f'  définition t{k}.{n} égal à {v}' for n, v in ins.items())
+        for n, t in sorties:
+            if n not in outs:
+                continue
+            if t == 'booléen':
+                lignes.append(f'  assertion {"" if y[n] else "non "}t{k}.{n}')
+            else:
+                lignes.append(f'  assertion t{k}.{n} = {outs[n]}')
     if not noms:
         return ''
     # Conserver les témoins des lectures antérieures lors d'un second différentiel.
