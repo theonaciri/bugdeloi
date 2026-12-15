@@ -1,0 +1,128 @@
+#### Article D712-32|LEGIARTI000006738842
+
+Toute mutuelle ou section de mutuelle constituée entre fonctionnaires, ainsi que toute union ou section d'union de telles mutuelles peut créer une section locale dans les conditions prévues à l'article D. 712-31. Dans les départements où une section locale ne pourrait être constituée par une mutuelle ou section de mutuelle d'une même administration, les mutuelles ou sections de mutuelles constituées dans des administrations différentes peuvent se grouper pour former une section locale.
+
+Interface `GroupementPourSectionLocale@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit l'initiative, le nombre d'adhérents, le regroupement départemental et, si elle est retenue, la qualification de l'impossibilité de l'alinéa 2. `section_locale_peut_être_créée` indique si les conditions de D. 712-31 sont réunies, et `groupement_inter_administrations_autorisé` indique si le regroupement entre administrations est permis.
+
+```catala
+déclaration énumération GroupementInterAdministrations:
+  -- GroupementAutorisé
+  -- GroupementNonPrévu
+  -- GroupementÀQualifier
+
+déclaration champ d'application GroupementPourSectionLocale:
+  entrée date_d_application contenu date
+  entrée initiative_mutuelle_ou_union contenu booléen
+  entrée nombre_adhérents contenu entier
+  entrée adhérents_regroupés_dans_un_même_département contenu booléen
+  entrée appréciation_section_locale_constituable_par_une_seule_administration contenu optionnel de booléen
+  résultat section_locale_peut_être_créée contenu booléen
+  résultat groupement_inter_administrations_autorisé contenu GroupementInterAdministrations
+
+champ d'application GroupementPourSectionLocale:
+  # LEGIARTI000006738842, article D. 712-32 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D. 712-31, renvoi de l'alinéa 1 de D. 712-32 : seuil de 1 000 adhérents, tel que noté dans la fiche d'analyse (texte de D. 712-31 non fourni, à vérifier).
+  définition section_locale_peut_être_créée égal à
+    initiative_mutuelle_ou_union et adhérents_regroupés_dans_un_même_département et (nombre_adhérents >= 1000)
+
+  # TODO juridique : deux lectures de « où une section locale ne pourrait être constituée par une mutuelle ou section de mutuelle d'une même administration ». Qualification faux : impossibilité de fait, regroupement autorisé. Qualification vrai : constituable par une seule administration, regroupement non prévu. Sans qualification retenue : GroupementÀQualifier.
+  définition groupement_inter_administrations_autorisé égal à
+    selon appréciation_section_locale_constituable_par_une_seule_administration sous forme
+    -- Absent : GroupementÀQualifier
+    -- Présent contenu constituable :
+      (si constituable alors GroupementNonPrévu sinon GroupementAutorisé)
+
+#[test]
+déclaration champ d'application TestPleinEffet:
+  g champ d'application GroupementPourSectionLocale
+
+champ d'application TestPleinEffet:
+  # LEGIARTI000006738842, date de début de la version : le cas s'applique dès le premier jour.
+  définition g.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 adhérents atteignent le seuil, qualification non retenue.
+  définition g.initiative_mutuelle_ou_union égal à vrai
+  définition g.nombre_adhérents égal à 1000
+  définition g.adhérents_regroupés_dans_un_même_département égal à vrai
+  définition g.appréciation_section_locale_constituable_par_une_seule_administration égal à Absent
+  assertion g.section_locale_peut_être_créée = vrai
+  assertion g.groupement_inter_administrations_autorisé = GroupementÀQualifier
+
+#[test]
+déclaration champ d'application TestSeuilNonAtteint:
+  g champ d'application GroupementPourSectionLocale
+
+champ d'application TestSeuilNonAtteint:
+  # LEGIARTI000006738842, date de début de la version : le cas s'applique dès le premier jour.
+  définition g.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 999 adhérents sont sous le seuil, la section ne peut être créée.
+  définition g.initiative_mutuelle_ou_union égal à vrai
+  définition g.nombre_adhérents égal à 999
+  définition g.adhérents_regroupés_dans_un_même_département égal à vrai
+  définition g.appréciation_section_locale_constituable_par_une_seule_administration égal à Absent
+  assertion g.section_locale_peut_être_créée = faux
+  assertion g.groupement_inter_administrations_autorisé = GroupementÀQualifier
+
+#[test]
+déclaration champ d'application TestLectureA:
+  g champ d'application GroupementPourSectionLocale
+
+champ d'application TestLectureA:
+  # LEGIARTI000006738842, date de début de la version : le cas s'applique dès le premier jour.
+  définition g.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 adhérents d'une seule administration, impossibilité de fait : regroupement autorisé.
+  définition g.initiative_mutuelle_ou_union égal à vrai
+  définition g.nombre_adhérents égal à 800
+  définition g.adhérents_regroupés_dans_un_même_département égal à vrai
+  définition g.appréciation_section_locale_constituable_par_une_seule_administration égal à Présent contenu faux
+  assertion g.section_locale_peut_être_créée = faux
+  assertion g.groupement_inter_administrations_autorisé = GroupementAutorisé
+
+#[test]
+déclaration champ d'application TestLectureB:
+  g champ d'application GroupementPourSectionLocale
+
+champ d'application TestLectureB:
+  # LEGIARTI000006738842, date de début de la version : le cas s'applique dès le premier jour.
+  définition g.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 adhérents d'une seule administration, constituable par une seule administration : regroupement non prévu.
+  définition g.initiative_mutuelle_ou_union égal à vrai
+  définition g.nombre_adhérents égal à 800
+  définition g.adhérents_regroupés_dans_un_même_département égal à vrai
+  définition g.appréciation_section_locale_constituable_par_une_seule_administration égal à Présent contenu vrai
+  assertion g.section_locale_peut_être_créée = faux
+  assertion g.groupement_inter_administrations_autorisé = GroupementNonPrévu
+
+#[test]
+déclaration champ d'application TestInitiativeAbsente:
+  g champ d'application GroupementPourSectionLocale
+
+champ d'application TestInitiativeAbsente:
+  # LEGIARTI000006738842, date de début de la version : le cas s'applique dès le premier jour.
+  définition g.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'initiative est fausse, la section ne peut être créée.
+  définition g.initiative_mutuelle_ou_union égal à faux
+  définition g.nombre_adhérents égal à 1200
+  définition g.adhérents_regroupés_dans_un_même_département égal à vrai
+  définition g.appréciation_section_locale_constituable_par_une_seule_administration égal à Absent
+  assertion g.section_locale_peut_être_créée = faux
+  assertion g.groupement_inter_administrations_autorisé = GroupementÀQualifier
+
+#[test]
+déclaration champ d'application TestRegroupementAbsent:
+  g champ d'application GroupementPourSectionLocale
+
+champ d'application TestRegroupementAbsent:
+  # LEGIARTI000006738842, date de début de la version : le cas s'applique dès le premier jour.
+  définition g.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le regroupement départemental est faux, la section ne peut être créée.
+  définition g.initiative_mutuelle_ou_union égal à vrai
+  définition g.nombre_adhérents égal à 1200
+  définition g.adhérents_regroupés_dans_un_même_département égal à faux
+  définition g.appréciation_section_locale_constituable_par_une_seule_administration égal à Absent
+  assertion g.section_locale_peut_être_créée = faux
+  assertion g.groupement_inter_administrations_autorisé = GroupementÀQualifier
+```

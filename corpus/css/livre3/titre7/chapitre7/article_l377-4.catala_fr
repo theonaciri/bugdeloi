@@ -1,0 +1,123 @@
+#### Article L377-4|LEGIARTI000006742752
+
+Le maximum des deux peines sera toujours appliqué au délinquant lorsqu'il aura déjà subi une condamnation pour la même infraction et le tribunal pourra ordonner l'insertion du nouveau jugement dans un ou plusieurs journaux de la localité, le tout aux frais du condamné, sans que le coût de l'insertion puisse dépasser 7,5 euros.
+
+Interface `PeinesEtInsertionL377_4@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'existence d'une condamnation antérieure pour la même infraction avec la peine correspondante, la peine encourue pour la nouvelle infraction, ainsi que la décision du tribunal d'ordonner ou non l'insertion du jugement avec son coût. La sortie donne la peine prononcée, indique si le maximum des deux peines a été appliqué, et met à la charge du condamné le coût de l'insertion plafonné à 7,5 €, ou `Absent` si aucune insertion n'a été ordonnée.
+
+```catala
+déclaration champ d'application PeinesEtInsertionL377_4:
+  entrée date_d_application contenu date
+  entrée condamnation_antérieure_pour_la_même_infraction contenu booléen
+  entrée peine_de_la_condamnation_antérieure contenu argent
+  entrée peine_encourue_pour_la_nouvelle_infraction contenu argent
+  entrée insertion_ordonnée_par_le_tribunal contenu booléen
+  entrée coût_de_l_insertion contenu argent
+  résultat peine_la_plus_élevée_appliquée contenu booléen
+  résultat peine_prononcée contenu argent
+  résultat coût_de_l_insertion_mis_à_la_charge_du_condamné contenu optionnel de argent
+
+champ d'application PeinesEtInsertionL377_4:
+  # LEGIARTI000006742752 : version applicable à compter du 2002-01-01, sans date de fin connue.
+  assertion date_d_application >= |2002-01-01|
+
+  # CSS, article L377-4 : « Le maximum des deux peines sera toujours appliqué au délinquant lorsqu'il aura déjà subi une condamnation pour la même infraction ».
+  définition peine_la_plus_élevée_appliquée égal à condamnation_antérieure_pour_la_même_infraction
+
+  # CSS, article L377-4 : maximum des deux peines, la condamnation antérieure l'emportant.
+  définition peine_prononcée
+    sous condition condamnation_antérieure_pour_la_même_infraction et peine_de_la_condamnation_antérieure >= peine_encourue_pour_la_nouvelle_infraction
+    conséquence égal à peine_de_la_condamnation_antérieure
+
+  # CSS, article L377-4 : maximum des deux peines, la nouvelle infraction l'emportant.
+  définition peine_prononcée
+    sous condition condamnation_antérieure_pour_la_même_infraction et peine_de_la_condamnation_antérieure < peine_encourue_pour_la_nouvelle_infraction
+    conséquence égal à peine_encourue_pour_la_nouvelle_infraction
+
+  # CSS, article L377-4 : sans condamnation antérieure, seule la peine de la nouvelle infraction est en jeu.
+  définition peine_prononcée
+    sous condition non condamnation_antérieure_pour_la_même_infraction
+    conséquence égal à peine_encourue_pour_la_nouvelle_infraction
+
+  # CSS, article L377-4 : l'insertion n'est mise aux frais du condamné que si le tribunal l'ordonne.
+  définition coût_de_l_insertion_mis_à_la_charge_du_condamné
+    sous condition non insertion_ordonnée_par_le_tribunal
+    conséquence égal à Absent
+
+  # CSS, article L377-4 : « sans que le coût de l'insertion puisse dépasser 7,5 euros ».
+  définition coût_de_l_insertion_mis_à_la_charge_du_condamné
+    sous condition insertion_ordonnée_par_le_tribunal et coût_de_l_insertion > 7,5 €
+    conséquence égal à Présent contenu 7,5 €
+
+  # CSS, article L377-4 : « le tout aux frais du condamné », sous le plafond de 7,5 euros.
+  définition coût_de_l_insertion_mis_à_la_charge_du_condamné
+    sous condition insertion_ordonnée_par_le_tribunal et coût_de_l_insertion <= 7,5 €
+    conséquence égal à Présent contenu coût_de_l_insertion
+
+#[test]
+déclaration champ d'application TestPeinesEtInsertionL377_4MaximumNouvelleInfraction:
+  bénéficiaire champ d'application PeinesEtInsertionL377_4
+
+champ d'application TestPeinesEtInsertionL377_4MaximumNouvelleInfraction:
+  # LEGIARTI000006742752, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condamnation antérieure de 800 € contre 1 000 € encourus : le maximum 1 000 € s'applique.
+  définition bénéficiaire.condamnation_antérieure_pour_la_même_infraction égal à vrai
+  définition bénéficiaire.peine_de_la_condamnation_antérieure égal à 800 €
+  définition bénéficiaire.peine_encourue_pour_la_nouvelle_infraction égal à 1 000 €
+  définition bénéficiaire.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition bénéficiaire.coût_de_l_insertion égal à 5 €
+  assertion bénéficiaire.peine_la_plus_élevée_appliquée = vrai
+  assertion bénéficiaire.peine_prononcée = 1 000 €
+  assertion bénéficiaire.coût_de_l_insertion_mis_à_la_charge_du_condamné = Présent contenu 5 €
+
+#[test]
+déclaration champ d'application TestPeinesEtInsertionL377_4MaximumCondamnationAntérieure:
+  bénéficiaire champ d'application PeinesEtInsertionL377_4
+
+champ d'application TestPeinesEtInsertionL377_4MaximumCondamnationAntérieure:
+  # LEGIARTI000006742752, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condamnation antérieure de 1 200 € contre 1 000 € encourus : le maximum 1 200 € s'applique.
+  définition bénéficiaire.condamnation_antérieure_pour_la_même_infraction égal à vrai
+  définition bénéficiaire.peine_de_la_condamnation_antérieure égal à 1 200 €
+  définition bénéficiaire.peine_encourue_pour_la_nouvelle_infraction égal à 1 000 €
+  définition bénéficiaire.insertion_ordonnée_par_le_tribunal égal à faux
+  définition bénéficiaire.coût_de_l_insertion égal à 5 €
+  assertion bénéficiaire.peine_la_plus_élevée_appliquée = vrai
+  assertion bénéficiaire.peine_prononcée = 1 200 €
+  assertion bénéficiaire.coût_de_l_insertion_mis_à_la_charge_du_condamné = Absent
+
+#[test]
+déclaration champ d'application TestPeinesEtInsertionL377_4SansCondamnationAntérieure:
+  bénéficiaire champ d'application PeinesEtInsertionL377_4
+
+champ d'application TestPeinesEtInsertionL377_4SansCondamnationAntérieure:
+  # LEGIARTI000006742752, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une peine antérieure de 800 € reste sans effet faute de condamnation : seule la peine encourue de 1 000 € est prononcée.
+  définition bénéficiaire.condamnation_antérieure_pour_la_même_infraction égal à faux
+  définition bénéficiaire.peine_de_la_condamnation_antérieure égal à 800 €
+  définition bénéficiaire.peine_encourue_pour_la_nouvelle_infraction égal à 1 000 €
+  définition bénéficiaire.insertion_ordonnée_par_le_tribunal égal à faux
+  définition bénéficiaire.coût_de_l_insertion égal à 5 €
+  assertion bénéficiaire.peine_la_plus_élevée_appliquée = faux
+  assertion bénéficiaire.peine_prononcée = 1 000 €
+  assertion bénéficiaire.coût_de_l_insertion_mis_à_la_charge_du_condamné = Absent
+
+#[test]
+déclaration champ d'application TestPeinesEtInsertionL377_4CoûtPlafonné:
+  bénéficiaire champ d'application PeinesEtInsertionL377_4
+
+champ d'application TestPeinesEtInsertionL377_4CoûtPlafonné:
+  # LEGIARTI000006742752, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; coût réel de 10 € ramené au plafond de 7,5 €.
+  définition bénéficiaire.condamnation_antérieure_pour_la_même_infraction égal à faux
+  définition bénéficiaire.peine_de_la_condamnation_antérieure égal à 0 €
+  définition bénéficiaire.peine_encourue_pour_la_nouvelle_infraction égal à 1 000 €
+  définition bénéficiaire.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition bénéficiaire.coût_de_l_insertion égal à 10 €
+  assertion bénéficiaire.coût_de_l_insertion_mis_à_la_charge_du_condamné = Présent contenu 7,5 €
+```

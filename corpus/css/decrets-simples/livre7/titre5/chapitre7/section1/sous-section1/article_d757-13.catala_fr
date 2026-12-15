@@ -1,0 +1,67 @@
+#### Article D757-13|LEGIARTI000006738684
+
+Le premier paiement comportant les arrérages dus depuis la date fixée pour l'entrée en jouissance de l'allocation est effectué à l'échéance normale immédiatement postérieure à la décision de la caisse générale de sécurité sociale. Si avant son admission au bénéfice de l'allocation, l'allocataire avait ouvert droit à la majoration pour conjoint à charge, les arrérages servis à ce titre pour une période postérieure à la date d'entrée en jouissance de l'allocation sont imputés sur le premier paiement.
+
+Interface `PremierPaiementAvts@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit les dates de jouissance, de décision de la caisse et de la prochaine échéance normale, ainsi que les arrérages de majoration déjà servis. La sortie donne la date du premier paiement (l'échéance normale reçue en entrée) et le montant de majoration imputé sur ce paiement, nul en l'absence d'imputation. Le montant des arrérages de l'allocation, la périodicité des échéances et le régime transitoire de l'ordonnance n° 2004-605 ne sont pas modélisés.
+
+```catala
+déclaration champ d'application PremierPaiementAvts:
+  entrée date_d_application contenu date
+  entrée date_entrée_en_jouissance contenu date
+  entrée date_décision_caisse contenu date
+  entrée prochaine_échéance_normale contenu date
+  entrée majoration_ouverte_avant_admission contenu booléen
+  entrée arrérages_majoration_période_postérieure contenu argent
+  résultat date_premier_paiement contenu date
+  résultat montant_imputé contenu argent
+
+champ d'application PremierPaiementAvts:
+  # LEGIARTI000006738684 : version applicable à compter du 1er janvier 2004 (Décret n° 2003-1394, art. 4).
+  assertion date_d_application >= |2004-01-01|
+
+  # LEGIARTI000006738684, première phrase : le premier paiement se fait à l'échéance normale immédiatement postérieure à la décision de la caisse. La périodicité n'est pas fixée par le texte : la date est reçue en entrée, strictement après la décision.
+  assertion prochaine_échéance_normale > date_décision_caisse
+  définition date_premier_paiement égal à prochaine_échéance_normale
+
+  # LEGIARTI000006738684, seconde phrase : si la majoration pour conjoint à charge était ouverte avant l'admission, ses arrérages servis pour une période postérieure à l'entrée en jouissance s'imputent sur le premier paiement.
+  définition montant_imputé sous condition majoration_ouverte_avant_admission conséquence égal à arrérages_majoration_période_postérieure
+
+  # LEGIARTI000006738684, seconde phrase a contrario : sans majoration ouverte avant admission, il n'y a aucune imputation, donc zéro.
+  définition montant_imputé sous condition non majoration_ouverte_avant_admission conséquence égal à 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPremierPaiementAvts:
+  x champ d'application PremierPaiementAvts
+
+champ d'application TestPremierPaiementAvts:
+  # LEGIARTI000006738684 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance du 2004-04-01 après la décision du 2004-03-15, majoration de 120 € imputée.
+  définition x.date_entrée_en_jouissance égal à |2004-02-01|
+  définition x.date_décision_caisse égal à |2004-03-15|
+  définition x.prochaine_échéance_normale égal à |2004-04-01|
+  définition x.majoration_ouverte_avant_admission égal à vrai
+  définition x.arrérages_majoration_période_postérieure égal à 120 €
+  assertion x.date_premier_paiement = |2004-04-01|
+  assertion x.montant_imputé = 120 €
+
+#[test]
+déclaration champ d'application TestPremierPaiementAvtsSansMajoration:
+  x champ d'application PremierPaiementAvts
+
+champ d'application TestPremierPaiementAvtsSansMajoration:
+  # LEGIARTI000006738684 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration non ouverte avant admission, donc aucune imputation : 0 €.
+  définition x.date_entrée_en_jouissance égal à |2004-02-01|
+  définition x.date_décision_caisse égal à |2004-03-15|
+  définition x.prochaine_échéance_normale égal à |2004-04-01|
+  définition x.majoration_ouverte_avant_admission égal à faux
+  définition x.arrérages_majoration_période_postérieure égal à 120 €
+  assertion x.date_premier_paiement = |2004-04-01|
+  assertion x.montant_imputé = 0 €
+```

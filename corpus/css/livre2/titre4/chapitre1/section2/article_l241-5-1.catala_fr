@@ -1,0 +1,214 @@
+#### Article L241-5-1|LEGIARTI000006742333
+
+Pour tenir compte des risques particuliers encourus par les salariés mis à la disposition d'utilisateurs par les entreprises de travail temporaire, le coût de l'accident et de la maladie professionnelle définis aux articles L. 411-1 et L. 461-1 est mis, pour partie à la charge de l'entreprise utilisatrice si celle-ci, au moment de l'accident, est soumise au paiement des cotisations mentionnées à l'article L. 241-5. En cas de défaillance de cette dernière, ce coût est supporté intégralement par l'employeur. Ces dispositions ne font pas obstacle à ce que le juge procède à une répartition différente, en fonction des données de l'espèce. Les mêmes dispositions s'appliquent lorsque l'entreprise utilisatrice est une collectivité, un établissement ou une entreprise auxquels est accordée l'autorisation d'assumer la charge totale ou partielle de la réparation des accidents du travail en vertu des articles L. 413-13 ou L. 413-14. Dans le cas où le salarié intérimaire engage une action en responsabilité fondée sur la faute inexcusable de l'employeur, sans qu'il y ait eu mise en cause de l'entreprise utilisatrice, l'entreprise de travail temporaire est tenue d'appeler en la cause l'entreprise utilisatrice pour qu'il soit statué dans la même instance sur la demande du salarié intérimaire et sur la garantie des conséquences financières d'une reconnaissance éventuelle de faute inexcusable. Un décret en Conseil d'Etat détermine les cas et les modalités d'application du présent article et notamment la part du coût de l'accident du travail ou de la maladie professionnelle mise à la charge de l'entreprise utilisatrice ainsi que les documents que l'entreprise de travail temporaire et l'entreprise utilisatrice doivent s'adresser, sur leur demande.
+
+Interface `RepartitionCoutAccidentTravailInterim@v1`. Version applicable à compter du 1990-07-14, sans date de fin connue.
+
+L’entrée `entreprise_utilisatrice_redevable_cotisations` vaut aussi vrai pour une collectivité, un établissement ou une entreprise autorisés au titre de L. 413-13 ou L. 413-14, même sans cotisations classiques. L'appelant fournit les conditions de l'accident et de l'entreprise utilisatrice. La sortie donne la part du coût restant à l'entreprise utilisatrice, la part restant à l'employeur, et si celui-ci doit appeler l'entreprise utilisatrice en la cause.
+
+```catala
+déclaration champ d'application RepartitionCoutAccidentTravailInterim:
+  entrée date_d_application contenu date
+  entrée entreprise_utilisatrice_redevable_cotisations contenu booléen
+  entrée entreprise_utilisatrice_defaillante contenu booléen
+  entrée cout_accident_ou_maladie_professionnelle contenu argent
+  entrée part_du_cout_imputee_a_l_entreprise_utilisatrice contenu décimal
+  entrée action_en_responsabilite_pour_faute_inexcusable contenu booléen
+  entrée entreprise_utilisatrice_mise_en_cause contenu booléen
+  entrée appréciation_répartition_retenue_par_le_juge contenu optionnel de décimal
+  résultat charge_entreprise_utilisatrice contenu argent
+  résultat charge_employeur contenu argent
+  résultat appel_en_garantie_de_l_entreprise_utilisatrice_requis contenu booléen
+  interne part_legale_utilisatrice contenu argent
+
+champ d'application RepartitionCoutAccidentTravailInterim:
+  # LEGIARTI000006742333, version applicable du 1990-07-14 : début de validité, sans date de fin connue.
+  assertion date_d_application >= |1990-07-14|
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du coût par la part.
+  # LEGIARTI000006742333, alinéas 1 et 4 : le critère couvre les cotisations L. 241-5 ou l'autorisation L. 413-13 / L. 413-14.
+  définition part_legale_utilisatrice égal à
+    si entreprise_utilisatrice_redevable_cotisations et non entreprise_utilisatrice_defaillante alors cout_accident_ou_maladie_professionnelle * part_du_cout_imputee_a_l_entreprise_utilisatrice
+    # LEGIARTI000006742333, deuxième alinéa : en cas de défaillance, ou hors de ces deux cas, le coût est supporté par l'employeur ; part nulle pour l'entreprise utilisatrice.
+    sinon 0 €
+
+  # TODO juridique : le juge peut procéder à une répartition différente (troisième alinéa) ; sa part prime ici sur la répartition légale, y compris en cas de défaillance.
+  définition charge_entreprise_utilisatrice égal à
+    selon appréciation_répartition_retenue_par_le_juge sous forme
+    -- Présent contenu part_juge : cout_accident_ou_maladie_professionnelle * part_juge
+    -- Absent : part_legale_utilisatrice
+
+  définition charge_employeur égal à cout_accident_ou_maladie_professionnelle - charge_entreprise_utilisatrice
+
+  # LEGIARTI000006742333, quatrième alinéa : sans mise en cause de l'entreprise utilisatrice, l'entreprise de travail temporaire doit l'appeler en la cause.
+  définition appel_en_garantie_de_l_entreprise_utilisatrice_requis égal à
+    action_en_responsabilite_pour_faute_inexcusable et non entreprise_utilisatrice_mise_en_cause
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPartLegale:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestPartLegale:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,4 = 4 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_entreprise_utilisatrice = 4 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_employeur = 6 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+
+#[test]
+déclaration champ d'application TestPartLegaleUtilisateurAutorise:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestPartLegaleUtilisateurAutorise:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  # Alinéa 4 : autorisation L. 413-13, sans cotisations classiques ; le critère agrégé vaut vrai.
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,4 = 4 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_entreprise_utilisatrice = 4 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_employeur = 6 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+
+#[test]
+déclaration champ d'application TestDefaillance:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestDefaillance:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; défaillance mise à vrai.
+  définition repartition.entreprise_utilisatrice_defaillante égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # LEGIARTI000006742333, deuxième alinéa : défaillance, coût supporté intégralement par l'employeur.
+  assertion repartition.charge_entreprise_utilisatrice = 0 €
+  # LEGIARTI000006742333, deuxième alinéa : coût entier pour l'employeur.
+  assertion repartition.charge_employeur = 10 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+
+#[test]
+déclaration champ d'application TestNonRedevable:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestNonRedevable:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations non dues mises à faux.
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à faux
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # LEGIARTI000006742333, alinéas 1 et 4 : hors cotisations et sans autorisation, aucune part à l'entreprise utilisatrice.
+  assertion repartition.charge_entreprise_utilisatrice = 0 €
+  # LEGIARTI000006742333, deuxième alinéa : coût entier pour l'employeur.
+  assertion repartition.charge_employeur = 10 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+
+#[test]
+déclaration champ d'application TestAppreciationJuge:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestAppreciationJuge:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4, écartée par le juge.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le juge retient 0,25.
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Présent contenu 0,25
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,25 = 2 500 €.
+  assertion repartition.charge_entreprise_utilisatrice = 2 500 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 2 500 € = 7 500 €.
+  assertion repartition.charge_employeur = 7 500 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+
+#[test]
+déclaration champ d'application TestAppelEnGarantie:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestAppelEnGarantie:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute inexcusable invoquée.
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise utilisatrice non mise en cause.
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,4 = 4 000 €.
+  assertion repartition.charge_entreprise_utilisatrice = 4 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_employeur = 6 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = vrai
+
+#[test]
+déclaration champ d'application TestMiseEnCauseSansAppel:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestMiseEnCauseSansAppel:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise utilisatrice mise en cause.
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à vrai
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,4 = 4 000 €.
+  assertion repartition.charge_entreprise_utilisatrice = 4 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_employeur = 6 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+```
+
+Points à relire :
+- Le texte ne donne pas de bornes d'entrée : la fourchette « entre 0 et 1 » des parts n'est pas vérifiée par une assertion.
+- La répartition du juge l'emporte sur la répartition légale, y compris en cas de défaillance. C'est une lecture du troisième alinéa, signalée par un `# TODO juridique`.
+- Je n'ai pas exécuté `clerk test` ni `bun tools/bdl.ts check` : la compilation reste à vérifier.

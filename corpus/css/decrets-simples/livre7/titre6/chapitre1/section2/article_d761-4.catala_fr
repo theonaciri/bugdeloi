@@ -1,0 +1,49 @@
+#### Article D761-4|LEGIARTI000006739022
+
+Les personnels mentionnés à l'article L. 761-4 demeurent affiliés à la caisse primaire d'assurance maladie dont ils relèvent avant leur départ en mission à l'étranger.
+
+Interface `MaintienAffiliationPersonnelsD761_4@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le champ d'application reçoit la date d'application et le fait qu'une personne est mentionnée à L. 761-4. Il renvoie la caisse à laquelle elle demeure affiliée : la caisse d'avant le départ en mission si l'article s'applique, `NonApplicable` sinon. L'identité de la caisse n'est pas calculée.
+
+```catala
+déclaration énumération MaintienAffiliationPersonnelsD761_4Caisse:
+  -- CaisseDontRelevaitAvantDépartEnMission
+  -- NonApplicable
+
+déclaration champ d'application MaintienAffiliationPersonnelsD761_4:
+  entrée date_d_application contenu date
+  entrée personnel_mentionné_à_l_article_L_761_4 contenu booléen
+  résultat caisse_d_affiliation contenu MaintienAffiliationPersonnelsD761_4Caisse
+
+champ d'application MaintienAffiliationPersonnelsD761_4:
+  # LEGIARTI000006739022, version applicable du 1985-12-21 : la règle ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D761-4 : les personnels mentionnés à l'article L. 761-4 demeurent affiliés à la caisse primaire d'assurance maladie dont ils relèvent avant leur départ en mission à l'étranger.
+  définition caisse_d_affiliation sous condition personnel_mentionné_à_l_article_L_761_4 conséquence égal à CaisseDontRelevaitAvantDépartEnMission
+
+  # Article D761-4 : hors du renvoi à L. 761-4, l'article ne dit rien de l'affiliation.
+  définition caisse_d_affiliation sous condition non personnel_mentionné_à_l_article_L_761_4 conséquence égal à NonApplicable
+
+#[test]
+déclaration champ d'application TestMaintienAffiliationPersonnelsD761_4:
+  maintien champ d'application MaintienAffiliationPersonnelsD761_4
+
+champ d'application TestMaintienAffiliationPersonnelsD761_4:
+  # LEGIARTI000006739022, date de début de la version : le cas s'applique dès le premier jour.
+  définition maintien.date_d_application égal à |1985-12-21|
+  définition maintien.personnel_mentionné_à_l_article_L_761_4 égal à vrai
+  assertion maintien.caisse_d_affiliation = CaisseDontRelevaitAvantDépartEnMission
+
+#[test]
+déclaration champ d'application TestMaintienAffiliationPersonnelsD761_4Hors:
+  maintien champ d'application MaintienAffiliationPersonnelsD761_4
+
+champ d'application TestMaintienAffiliationPersonnelsD761_4Hors:
+  # LEGIARTI000006739022, date de début de la version : le cas s'applique dès le premier jour.
+  définition maintien.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; la personne n'est pas mentionnée à L. 761-4, donc l'article ne dit rien.
+  définition maintien.personnel_mentionné_à_l_article_L_761_4 égal à faux
+  assertion maintien.caisse_d_affiliation = NonApplicable
+```

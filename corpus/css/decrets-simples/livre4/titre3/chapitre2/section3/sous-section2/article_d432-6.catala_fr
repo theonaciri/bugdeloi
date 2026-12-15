@@ -1,0 +1,107 @@
+#### Article D432-6|LEGIARTI000006736980
+
+Le montant de la prime de fin de rééducation est fixé dans chaque cas par le conseil d'administration de la caisse primaire ou le comité délégué à cet effet, dans la limite de trois fois au moins et de huit fois au plus le montant du plafond du salaire journalier servant de base au calcul de l'indemnité journalière, tel qu'il est fixé par l'article L. 433-2.
+
+Interface `BornesPrimeFinRééducation@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, le plafond du salaire journalier servant de base au calcul de l'indemnité journalière (article L. 433-2) et, le cas échéant, le montant fixé par le conseil d'administration de la caisse primaire ou le comité délégué. La sortie donne les bornes légales de la prime de fin de rééducation et indique si ce montant y est compris.
+
+```catala
+déclaration champ d'application BornesPrimeFinRééducation:
+  entrée date_d_application contenu date
+  entrée plafond_du_salaire_journalier_selon_l_article_L_433_2 contenu argent
+  entrée montant_fixé_par_le_conseil_ou_le_comité contenu optionnel de argent
+  résultat borne_minimale contenu argent
+  résultat borne_maximale contenu argent
+  résultat montant_dans_les_bornes contenu optionnel de booléen
+
+champ d'application BornesPrimeFinRééducation:
+  # LEGIARTI000006736980, version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D432-6 : « dans la limite de trois fois au moins ... le montant du plafond du salaire journalier ».
+  définition borne_minimale égal à plafond_du_salaire_journalier_selon_l_article_L_433_2 * 3,0
+
+  # Article D432-6 : « ... et de huit fois au plus le montant du plafond du salaire journalier ».
+  définition borne_maximale égal à plafond_du_salaire_journalier_selon_l_article_L_433_2 * 8,0
+
+  # Article D432-6 : le montant est dans les bornes « au moins » et « au plus » ; Absent s'il n'est pas reçu.
+  définition montant_dans_les_bornes égal à
+    selon montant_fixé_par_le_conseil_ou_le_comité sous forme
+    -- Absent : Absent
+    -- Présent contenu montant_fixé : Présent contenu (borne_minimale <= montant_fixé et montant_fixé <= borne_maximale)
+
+#[test]
+déclaration champ d'application TestPrimeAbsente:
+  bornes champ d'application BornesPrimeFinRééducation
+
+champ d'application TestPrimeAbsente:
+  # LEGIARTI000006736980, date de début de la version : le cas s'applique dès le premier jour.
+  définition bornes.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € × 3 = 300 € et 100 € × 8 = 800 €.
+  définition bornes.plafond_du_salaire_journalier_selon_l_article_L_433_2 égal à 100 €
+  définition bornes.montant_fixé_par_le_conseil_ou_le_comité égal à Absent
+  assertion bornes.borne_minimale = 300 €
+  assertion bornes.borne_maximale = 800 €
+  assertion bornes.montant_dans_les_bornes = Absent
+
+#[test]
+déclaration champ d'application TestPrimeDansLesBornes:
+  bornes champ d'application BornesPrimeFinRééducation
+
+champ d'application TestPrimeDansLesBornes:
+  # LEGIARTI000006736980, date de début de la version : le cas s'applique dès le premier jour.
+  définition bornes.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € est entre 300 € et 800 €.
+  définition bornes.plafond_du_salaire_journalier_selon_l_article_L_433_2 égal à 100 €
+  définition bornes.montant_fixé_par_le_conseil_ou_le_comité égal à Présent contenu 500 €
+  assertion bornes.montant_dans_les_bornes = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPrimeALaBorneMinimale:
+  bornes champ d'application BornesPrimeFinRééducation
+
+champ d'application TestPrimeALaBorneMinimale:
+  # LEGIARTI000006736980, date de début de la version : le cas s'applique dès le premier jour.
+  définition bornes.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 300 € = 100 € × 3, borne incluse par « au moins ».
+  définition bornes.plafond_du_salaire_journalier_selon_l_article_L_433_2 égal à 100 €
+  définition bornes.montant_fixé_par_le_conseil_ou_le_comité égal à Présent contenu 300 €
+  assertion bornes.montant_dans_les_bornes = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPrimeALaBorneMaximale:
+  bornes champ d'application BornesPrimeFinRééducation
+
+champ d'application TestPrimeALaBorneMaximale:
+  # LEGIARTI000006736980, date de début de la version : le cas s'applique dès le premier jour.
+  définition bornes.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € = 100 € × 8, borne incluse par « au plus ».
+  définition bornes.plafond_du_salaire_journalier_selon_l_article_L_433_2 égal à 100 €
+  définition bornes.montant_fixé_par_le_conseil_ou_le_comité égal à Présent contenu 800 €
+  assertion bornes.montant_dans_les_bornes = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPrimeSousLaBorneMinimale:
+  bornes champ d'application BornesPrimeFinRééducation
+
+champ d'application TestPrimeSousLaBorneMinimale:
+  # LEGIARTI000006736980, date de début de la version : le cas s'applique dès le premier jour.
+  définition bornes.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 299,99 € < 300 €.
+  définition bornes.plafond_du_salaire_journalier_selon_l_article_L_433_2 égal à 100 €
+  définition bornes.montant_fixé_par_le_conseil_ou_le_comité égal à Présent contenu 299,99 €
+  assertion bornes.montant_dans_les_bornes = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPrimeAuDessusDeLaBorneMaximale:
+  bornes champ d'application BornesPrimeFinRééducation
+
+champ d'application TestPrimeAuDessusDeLaBorneMaximale:
+  # LEGIARTI000006736980, date de début de la version : le cas s'applique dès le premier jour.
+  définition bornes.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800,01 € > 800 €.
+  définition bornes.plafond_du_salaire_journalier_selon_l_article_L_433_2 égal à 100 €
+  définition bornes.montant_fixé_par_le_conseil_ou_le_comité égal à Présent contenu 800,01 €
+  assertion bornes.montant_dans_les_bornes = Présent contenu faux
+```

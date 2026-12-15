@@ -1,0 +1,99 @@
+#### Article D713-24|LEGIARTI000006738448
+
+Les bénéficiaires des soins du service de santé des armées sont soumis aux dispositions des articles L. 162-5 et L. 162-5-3 sous réserve des dispositions du présent article. Lorsque les militaires consultent un médecin sur prescription d'un médecin du service de santé des armées, les dispositions relatives à la majoration de la participation, prévues au cinquième alinéa de l'article L. 162-5-3, et aux dépassements d'honoraires, prévues au 18° de l'article L. 162-5, ne leur sont pas applicables.
+
+Interface `ExemptionSoinsMilitairesD713_24@v1`. Version applicable à compter du 2005-07-14, sans date de fin connue.
+
+L'appelant fournit trois booléens : réception des soins du service de santé des armées, qualité de militaire, et consultation prescrite par un médecin de ce service. Chaque sortie vaut `HorsChamp` si le requérant ne reçoit pas ces soins, `NonApplicables` si l'exception du second alinéa joue (militaire et consultation sur prescription), et `Applicables` sinon, sous les conditions propres de L. 162-5 et L. 162-5-3, hors périmètre de cette fiche.
+
+```catala
+déclaration énumération ExemptionSoinsMilitairesD713_24Applicabilité:
+  -- HorsChamp
+  -- Applicables
+  -- NonApplicables
+
+déclaration champ d'application ExemptionSoinsMilitairesD713_24:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_des_soins_du_service_de_santé_des_armées contenu booléen
+  entrée militaire contenu booléen
+  entrée consultation_sur_prescription_d_un_médecin_du_service_de_santé_des_armées contenu booléen
+  résultat applicabilité_majoration_de_participation contenu ExemptionSoinsMilitairesD713_24Applicabilité
+  résultat applicabilité_dépassements_d_honoraires contenu ExemptionSoinsMilitairesD713_24Applicabilité
+  interne exception_joue contenu booléen
+
+champ d'application ExemptionSoinsMilitairesD713_24:
+  # LEGIARTI000006738448, article D713-24 : version applicable à compter du 2005-07-14.
+  assertion date_d_application >= |2005-07-14|
+
+  définition exception_joue égal à militaire et consultation_sur_prescription_d_un_médecin_du_service_de_santé_des_armées
+
+  # Article D713-24, première phrase : hors des soins du service de santé des armées, l'article ne s'applique pas.
+  définition applicabilité_majoration_de_participation sous condition non bénéficiaire_des_soins_du_service_de_santé_des_armées conséquence égal à HorsChamp
+  # Article D713-24, seconde phrase : militaire consultant sur prescription, la majoration n'est pas applicable.
+  définition applicabilité_majoration_de_participation sous condition bénéficiaire_des_soins_du_service_de_santé_des_armées et exception_joue conséquence égal à NonApplicables
+  # Article D713-24, première phrase, sous réserve de la seconde : hors exception, L. 162-5-3 s'applique sous ses conditions.
+  définition applicabilité_majoration_de_participation sous condition bénéficiaire_des_soins_du_service_de_santé_des_armées et (non exception_joue) conséquence égal à Applicables
+
+  # Article D713-24, première phrase : hors des soins du service de santé des armées, l'article ne s'applique pas.
+  définition applicabilité_dépassements_d_honoraires sous condition non bénéficiaire_des_soins_du_service_de_santé_des_armées conséquence égal à HorsChamp
+  # Article D713-24, seconde phrase : militaire consultant sur prescription, les dépassements d'honoraires ne sont pas applicables.
+  définition applicabilité_dépassements_d_honoraires sous condition bénéficiaire_des_soins_du_service_de_santé_des_armées et exception_joue conséquence égal à NonApplicables
+  # Article D713-24, première phrase, sous réserve de la seconde : hors exception, L. 162-5 s'applique sous ses conditions.
+  définition applicabilité_dépassements_d_honoraires sous condition bénéficiaire_des_soins_du_service_de_santé_des_armées et (non exception_joue) conséquence égal à Applicables
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  cas champ d'application ExemptionSoinsMilitairesD713_24
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000006738448, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non bénéficiaire, donc hors champ.
+  définition cas.bénéficiaire_des_soins_du_service_de_santé_des_armées égal à faux
+  définition cas.militaire égal à vrai
+  définition cas.consultation_sur_prescription_d_un_médecin_du_service_de_santé_des_armées égal à vrai
+  assertion cas.applicabilité_majoration_de_participation = HorsChamp
+  assertion cas.applicabilité_dépassements_d_honoraires = HorsChamp
+
+#[test]
+déclaration champ d'application TestApplicablesSansMilitaire:
+  cas champ d'application ExemptionSoinsMilitairesD713_24
+
+champ d'application TestApplicablesSansMilitaire:
+  # LEGIARTI000006738448, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; militaire mis seul à faux, l'exception ne joue pas.
+  définition cas.bénéficiaire_des_soins_du_service_de_santé_des_armées égal à vrai
+  définition cas.militaire égal à faux
+  définition cas.consultation_sur_prescription_d_un_médecin_du_service_de_santé_des_armées égal à vrai
+  assertion cas.applicabilité_majoration_de_participation = Applicables
+  assertion cas.applicabilité_dépassements_d_honoraires = Applicables
+
+#[test]
+déclaration champ d'application TestApplicablesSansPrescription:
+  cas champ d'application ExemptionSoinsMilitairesD713_24
+
+champ d'application TestApplicablesSansPrescription:
+  # LEGIARTI000006738448, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consultation mise seule à faux, l'exception ne joue pas.
+  définition cas.bénéficiaire_des_soins_du_service_de_santé_des_armées égal à vrai
+  définition cas.militaire égal à vrai
+  définition cas.consultation_sur_prescription_d_un_médecin_du_service_de_santé_des_armées égal à faux
+  assertion cas.applicabilité_majoration_de_participation = Applicables
+  assertion cas.applicabilité_dépassements_d_honoraires = Applicables
+
+#[test]
+déclaration champ d'application TestNonApplicables:
+  cas champ d'application ExemptionSoinsMilitairesD713_24
+
+champ d'application TestNonApplicables:
+  # LEGIARTI000006738448, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions réunies, l'exception joue.
+  définition cas.bénéficiaire_des_soins_du_service_de_santé_des_armées égal à vrai
+  définition cas.militaire égal à vrai
+  définition cas.consultation_sur_prescription_d_un_médecin_du_service_de_santé_des_armées égal à vrai
+  assertion cas.applicabilité_majoration_de_participation = NonApplicables
+  assertion cas.applicabilité_dépassements_d_honoraires = NonApplicables
+```

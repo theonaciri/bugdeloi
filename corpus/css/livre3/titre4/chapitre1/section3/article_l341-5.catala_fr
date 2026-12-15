@@ -1,0 +1,66 @@
+#### Article L341-5|LEGIARTI000006742598
+
+Le montant minimum de la pension d'invalidité, fixé par décret, ne peut être inférieur au montant de l'allocation aux vieux travailleurs salariés.
+
+Interface `PensionInvaliditéMinimumL341_5@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le montant minimum de la pension d'invalidité est celui fixé par décret, relevé au montant de l'allocation aux vieux travailleurs salariés lorsqu'il lui est inférieur. L'entrée `titulaire_de_l_AVTS_à_la_date_d_entrée_en_vigueur` sélectionne le régime transitoire de la note LEGI (ordonnance 2004-605) ; ce régime n'est pas modélisé au-delà de sa sélection, la sortie reste le minimum calculé par l'article.
+
+```catala
+déclaration champ d'application PensionInvaliditéMinimumL341_5:
+  entrée date_d_application contenu date
+  entrée montant_minimum_fixé_par_décret contenu argent
+  entrée montant_allocation_vieux_travailleurs_salariés contenu argent
+  entrée titulaire_de_l_AVTS_à_la_date_d_entrée_en_vigueur contenu booléen
+  résultat montant_minimum_de_la_pension_d_invalidité contenu argent
+
+champ d'application PensionInvaliditéMinimumL341_5:
+  # LEGIARTI000006742598 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L341-5 : le minimum fixé par décret s'applique lorsqu'il atteint l'AVTS.
+  définition montant_minimum_de_la_pension_d_invalidité égal à
+    si montant_minimum_fixé_par_décret >= montant_allocation_vieux_travailleurs_salariés alors
+      montant_minimum_fixé_par_décret
+    # Article L341-5 : il ne peut être inférieur au montant de l'AVTS.
+    sinon montant_allocation_vieux_travailleurs_salariés
+
+#[test]
+déclaration champ d'application TestMinimumL341_5MontantDécretSupérieur:
+  bénéficiaire champ d'application PensionInvaliditéMinimumL341_5
+
+champ d'application TestMinimumL341_5MontantDécretSupérieur:
+  # LEGIARTI000006742598 : date de début de la version, le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; max(600 €, 500 €) = 600 €.
+  définition bénéficiaire.montant_minimum_fixé_par_décret égal à 600 €
+  définition bénéficiaire.montant_allocation_vieux_travailleurs_salariés égal à 500 €
+  définition bénéficiaire.titulaire_de_l_AVTS_à_la_date_d_entrée_en_vigueur égal à faux
+  assertion bénéficiaire.montant_minimum_de_la_pension_d_invalidité = 600 €
+
+#[test]
+déclaration champ d'application TestMinimumL341_5PlancherAvts:
+  bénéficiaire champ d'application PensionInvaliditéMinimumL341_5
+
+champ d'application TestMinimumL341_5PlancherAvts:
+  # LEGIARTI000006742598 : date de début de la version, le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le minimum décrété (400 €) est relevé à l'AVTS (500 €).
+  définition bénéficiaire.montant_minimum_fixé_par_décret égal à 400 €
+  définition bénéficiaire.montant_allocation_vieux_travailleurs_salariés égal à 500 €
+  définition bénéficiaire.titulaire_de_l_AVTS_à_la_date_d_entrée_en_vigueur égal à faux
+  assertion bénéficiaire.montant_minimum_de_la_pension_d_invalidité = 500 €
+
+#[test]
+déclaration champ d'application TestMinimumL341_5TitulaireAvts:
+  bénéficiaire champ d'application PensionInvaliditéMinimumL341_5
+
+champ d'application TestMinimumL341_5TitulaireAvts:
+  # LEGIARTI000006742598 : date de début de la version, le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire de l'AVTS, le régime transitoire est sélectionné et la sortie reste max(600 €, 500 €) = 600 €.
+  définition bénéficiaire.montant_minimum_fixé_par_décret égal à 600 €
+  définition bénéficiaire.montant_allocation_vieux_travailleurs_salariés égal à 500 €
+  définition bénéficiaire.titulaire_de_l_AVTS_à_la_date_d_entrée_en_vigueur égal à vrai
+  assertion bénéficiaire.montant_minimum_de_la_pension_d_invalidité = 600 €
+```

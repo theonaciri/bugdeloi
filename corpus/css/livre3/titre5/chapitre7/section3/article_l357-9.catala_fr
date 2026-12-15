@@ -1,0 +1,202 @@
+#### Article L357-9|LEGIARTI000006742692
+
+Les pensions de veuves et de veufs dues au titre du code local des assurances sociales et celles dues au titre de la loi du 20 décembre 1911, sont égales à une fraction de la pension dont le "de cujus" bénéficiait ou eût bénéficié, sous réserve, dans ce dernier cas, de l'accomplissement de la période de stage exigée pour la pension à prendre en considération. Le pourcentage de pension attribuée dans les conditions définies à l'alinéa ci-dessus est plus élevé pour les bénéficiaires du code local des assurances sociales que pour ceux de la loi du 20 décembre 1911.
+
+Interface `PensionDeVeuveL357_9@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit le régime applicable, la pension du de cujus, l'état de la période de stage et les deux pourcentages ; le champ d'application renvoie le pourcentage appliqué, le montant de la pension de veuve et le respect de la hiérarchie des pourcentages.
+
+```catala
+déclaration énumération RégimeL357_9:
+  -- RégimeL357_9CodeLocalDesAssurancesSociales
+  -- RégimeL357_9LoiDu20Décembre1911
+
+déclaration champ d'application PensionDeVeuveL357_9:
+  entrée date_d_application contenu date
+  entrée régime contenu RégimeL357_9
+  entrée pension_du_de_cujus contenu optionnel de argent
+  entrée pension_du_de_cujus_hypothétique contenu booléen
+  entrée période_de_stage_accomplie contenu optionnel de booléen
+  entrée pourcentage_du_code_local contenu optionnel de décimal
+  entrée pourcentage_de_la_loi_1911 contenu optionnel de décimal
+  résultat pourcentage_appliqué contenu optionnel de décimal
+  résultat montant_de_la_pension_de_veuve contenu optionnel de argent
+  résultat hiérarchie_des_pourcentages_respectée contenu optionnel de booléen
+
+champ d'application PensionDeVeuveL357_9:
+  # LEGIARTI000006742692 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L357-9, premier alinéa : le pourcentage est celui du régime dont relève la pension.
+  définition pourcentage_appliqué égal à
+    selon régime sous forme
+    -- RégimeL357_9CodeLocalDesAssurancesSociales : pourcentage_du_code_local
+    -- RégimeL357_9LoiDu20Décembre1911 : pourcentage_de_la_loi_1911
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit
+  # de la pension du de cujus par le pourcentage appliqué.
+  # Article L357-9, premier alinéa : la pension de veuve est une fraction de celle du de cujus,
+  # sous réserve de la période de stage lorsque la pension de celui-ci est hypothétique.
+  définition montant_de_la_pension_de_veuve égal à
+    selon pension_du_de_cujus sous forme
+    -- Absent : Absent
+    -- Présent contenu pension :
+      (selon pourcentage_appliqué sous forme
+      -- Absent : Absent
+      -- Présent contenu pourcentage :
+        si pension_du_de_cujus_hypothétique et non (période_de_stage_accomplie = Présent contenu vrai) alors Absent
+        sinon Présent contenu (pension * pourcentage))
+
+  # Article L357-9, second alinéa : le pourcentage du code local est plus élevé que celui de la loi de 1911.
+  définition hiérarchie_des_pourcentages_respectée égal à
+    selon pourcentage_du_code_local sous forme
+    -- Absent : Absent
+    -- Présent contenu pourcentage_code_local :
+      (selon pourcentage_de_la_loi_1911 sous forme
+      -- Absent : Absent
+      -- Présent contenu pourcentage_loi_1911 : Présent contenu (pourcentage_code_local > pourcentage_loi_1911))
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9CodeLocal:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9CodeLocal:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 % de 1 000 € = 600 €.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Présent contenu 1 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à faux
+  définition pension.période_de_stage_accomplie égal à Absent
+  définition pension.pourcentage_du_code_local égal à Présent contenu 60%
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Présent contenu 60%
+  assertion pension.montant_de_la_pension_de_veuve = Présent contenu 600 €
+  assertion pension.hiérarchie_des_pourcentages_respectée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9Loi1911:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9Loi1911:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 % de 2 000 € = 1 000 €, et 40 % < 50 %.
+  définition pension.régime égal à RégimeL357_9LoiDu20Décembre1911
+  définition pension.pension_du_de_cujus égal à Présent contenu 2 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à faux
+  définition pension.période_de_stage_accomplie égal à Absent
+  définition pension.pourcentage_du_code_local égal à Présent contenu 40%
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Présent contenu 50%
+  assertion pension.montant_de_la_pension_de_veuve = Présent contenu 1 000 €
+  assertion pension.hiérarchie_des_pourcentages_respectée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9StageAbsent:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9StageAbsent:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le stage n'étant pas établi, le montant reste Absent.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Présent contenu 1 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à vrai
+  définition pension.période_de_stage_accomplie égal à Absent
+  définition pension.pourcentage_du_code_local égal à Présent contenu 60%
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Présent contenu 60%
+  assertion pension.montant_de_la_pension_de_veuve = Absent
+  assertion pension.hiérarchie_des_pourcentages_respectée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9StageAccompli:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9StageAccompli:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; stage accompli, 60 % de 1 000 € = 600 €.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Présent contenu 1 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à vrai
+  définition pension.période_de_stage_accomplie égal à Présent contenu vrai
+  définition pension.pourcentage_du_code_local égal à Présent contenu 60%
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Présent contenu 60%
+  assertion pension.montant_de_la_pension_de_veuve = Présent contenu 600 €
+  assertion pension.hiérarchie_des_pourcentages_respectée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9StageNonAccompli:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9StageNonAccompli:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le stage est établi non accompli, le montant reste Absent.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Présent contenu 1 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à vrai
+  définition pension.période_de_stage_accomplie égal à Présent contenu faux
+  définition pension.pourcentage_du_code_local égal à Présent contenu 60%
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Présent contenu 60%
+  assertion pension.montant_de_la_pension_de_veuve = Absent
+  assertion pension.hiérarchie_des_pourcentages_respectée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9PensionAbsente:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9PensionAbsente:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans pension du de cujus, le montant reste Absent.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Absent
+  définition pension.pension_du_de_cujus_hypothétique égal à faux
+  définition pension.période_de_stage_accomplie égal à Absent
+  définition pension.pourcentage_du_code_local égal à Présent contenu 60%
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Présent contenu 60%
+  assertion pension.montant_de_la_pension_de_veuve = Absent
+  assertion pension.hiérarchie_des_pourcentages_respectée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9PourcentageAbsent:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9PourcentageAbsent:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans pourcentage du code local, les sorties qui en dépendent sont Absent.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Présent contenu 1 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à faux
+  définition pension.période_de_stage_accomplie égal à Absent
+  définition pension.pourcentage_du_code_local égal à Absent
+  définition pension.pourcentage_de_la_loi_1911 égal à Présent contenu 50%
+  assertion pension.pourcentage_appliqué = Absent
+  assertion pension.montant_de_la_pension_de_veuve = Absent
+  assertion pension.hiérarchie_des_pourcentages_respectée = Absent
+
+#[test]
+déclaration champ d'application TestPensionDeVeuveL357_9PourcentageLoi1911Absent:
+  pension champ d'application PensionDeVeuveL357_9
+
+champ d'application TestPensionDeVeuveL357_9PourcentageLoi1911Absent:
+  # LEGIARTI000006742692 : date de début de la version, le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la hiérarchie reste Absent si le pourcentage de 1911 manque.
+  définition pension.régime égal à RégimeL357_9CodeLocalDesAssurancesSociales
+  définition pension.pension_du_de_cujus égal à Présent contenu 1 000 €
+  définition pension.pension_du_de_cujus_hypothétique égal à faux
+  définition pension.période_de_stage_accomplie égal à Absent
+  définition pension.pourcentage_du_code_local égal à Présent contenu 60%
+  définition pension.pourcentage_de_la_loi_1911 égal à Absent
+  assertion pension.pourcentage_appliqué = Présent contenu 60%
+  assertion pension.montant_de_la_pension_de_veuve = Présent contenu 600 €
+  assertion pension.hiérarchie_des_pourcentages_respectée = Absent
+```

@@ -1,0 +1,135 @@
+#### Article D713-15|LEGIARTI000006739110
+
+Sous réserve des dispositions de l'article D. 713-17, le taux de la cotisation à la charge de l'Etat, au titre des prestations en nature de l'assurance maladie et maternité versées aux personnels relevant de la Caisse nationale militaire de sécurité sociale, est fixé à 9,70 %. Cette cotisation est assise sur la solde soumise à retenue pour pension et sur la solde spéciale. L'assiette de la cotisation due à la Caisse nationale des allocations familiales pour les intéressés est identique à celle fixée à l'alinéa précédent.
+
+Interface `CotisationMaladieMaterniteMilitaires@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+Le champ d'application calcule l'assiette (somme des deux soldes), le taux retenu selon la dérogation de D. 713-17, et le montant de la cotisation à la charge de l'État. Le taux de référence (9,70 %) s'applique sauf si D. 713-17 s'applique, auquel cas le taux reçu est utilisé, ou reste à qualifier s'il n'est pas fourni.
+
+```catala
+déclaration énumération CotisationMaladieMaterniteMilitairesTaux:
+  -- TauxDeReference
+  -- TauxDerogatoire
+  -- TauxÀQualifier
+
+déclaration champ d'application CotisationMaladieMaterniteMilitaires:
+  entrée date_d_application contenu date
+  entrée solde_soumise_à_retenue_pour_pension contenu argent
+  entrée solde_spéciale contenu argent
+  entrée dispositions_de_d_713_17_applicables contenu booléen
+  entrée taux_fixé_par_d_713_17 contenu optionnel de décimal
+  résultat assiette_cotisation contenu argent
+  résultat issue_du_taux contenu CotisationMaladieMaterniteMilitairesTaux
+  résultat taux_cotisation_etat contenu optionnel de décimal
+  résultat montant_cotisation_etat contenu optionnel de argent
+  résultat assiette_cotisation_cnaf contenu argent
+
+champ d'application CotisationMaladieMaterniteMilitaires:
+  # LEGIARTI000006739110, version applicable à compter du 2002-01-01.
+  assertion date_d_application >= |2002-01-01|
+
+  # CSS, article D. 713-15, deuxième phrase : assiette = solde soumise à retenue pour pension + solde spéciale.
+  définition assiette_cotisation égal à solde_soumise_à_retenue_pour_pension +€ solde_spéciale
+
+  définition issue_du_taux égal à
+    si non dispositions_de_d_713_17_applicables alors TauxDeReference
+    sinon si taux_fixé_par_d_713_17 = Absent alors TauxÀQualifier
+    sinon TauxDerogatoire
+
+  définition taux_cotisation_etat égal à
+    selon issue_du_taux sous forme
+    # CSS, article D. 713-15, premier alinéa : taux de la cotisation à la charge de l'État fixé à 9,70 %.
+    -- TauxDeReference : Présent contenu 0,097
+    -- TauxDerogatoire : taux_fixé_par_d_713_17
+    -- TauxÀQualifier : Absent
+
+  # TODO juridique : le texte ne fixe aucun arrondi ; Catala arrondit au centime le produit de l'assiette par le taux.
+  définition montant_cotisation_etat égal à
+    selon taux_cotisation_etat sous forme
+    -- Présent contenu taux : Présent contenu (assiette_cotisation *€ taux)
+    -- Absent : Absent
+
+  # CSS, article D. 713-15, troisième phrase : assiette CNAF identique à celle de la phrase précédente.
+  définition assiette_cotisation_cnaf égal à assiette_cotisation
+
+#[test]
+déclaration champ d'application TestCotisationTauxDeReference:
+  cotisation champ d'application CotisationMaladieMaterniteMilitaires
+
+champ d'application TestCotisationTauxDeReference:
+  # LEGIARTI000006739110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cotisation.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_soumise_à_retenue_pour_pension égal à 2 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_spéciale égal à 500 €
+  définition cotisation.dispositions_de_d_713_17_applicables égal à faux
+  définition cotisation.taux_fixé_par_d_713_17 égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  assertion cotisation.assiette_cotisation = 2 500 €
+  assertion cotisation.issue_du_taux = TauxDeReference
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux de référence 9,70 %.
+  assertion cotisation.taux_cotisation_etat = Présent contenu 0,097
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 500 € × 9,70 % = 242,50 €.
+  assertion cotisation.montant_cotisation_etat = Présent contenu 242,50 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; CNAF = assiette = 2 500 €.
+  assertion cotisation.assiette_cotisation_cnaf = 2 500 €
+
+#[test]
+déclaration champ d'application TestCotisationTauxDerogatoire:
+  cotisation champ d'application CotisationMaladieMaterniteMilitaires
+
+champ d'application TestCotisationTauxDerogatoire:
+  # LEGIARTI000006739110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cotisation.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_soumise_à_retenue_pour_pension égal à 2 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_spéciale égal à 500 €
+  définition cotisation.dispositions_de_d_713_17_applicables égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux fixé par D. 713-17 = 5 %.
+  définition cotisation.taux_fixé_par_d_713_17 égal à Présent contenu 0,05
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 500 € × 5 % = 125 €.
+  assertion cotisation.issue_du_taux = TauxDerogatoire
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux reçu de D. 713-17 = 5 %.
+  assertion cotisation.taux_cotisation_etat = Présent contenu 0,05
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 500 € × 5 % = 125 €.
+  assertion cotisation.montant_cotisation_etat = Présent contenu 125 €
+
+#[test]
+déclaration champ d'application TestCotisationTauxAQualifier:
+  cotisation champ d'application CotisationMaladieMaterniteMilitaires
+
+champ d'application TestCotisationTauxAQualifier:
+  # LEGIARTI000006739110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cotisation.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_soumise_à_retenue_pour_pension égal à 2 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_spéciale égal à 500 €
+  définition cotisation.dispositions_de_d_713_17_applicables égal à vrai
+  définition cotisation.taux_fixé_par_d_713_17 égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  assertion cotisation.assiette_cotisation = 2 500 €
+  assertion cotisation.issue_du_taux = TauxÀQualifier
+  assertion cotisation.taux_cotisation_etat = Absent
+  assertion cotisation.montant_cotisation_etat = Absent
+
+#[test]
+déclaration champ d'application TestCotisationDispositionEcartee:
+  cotisation champ d'application CotisationMaladieMaterniteMilitaires
+
+champ d'application TestCotisationDispositionEcartee:
+  # LEGIARTI000006739110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cotisation.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_soumise_à_retenue_pour_pension égal à 2 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cotisation.solde_spéciale égal à 500 €
+  définition cotisation.dispositions_de_d_713_17_applicables égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux 5 % reçu mais écarté car D. 713-17 ne s'applique pas.
+  définition cotisation.taux_fixé_par_d_713_17 égal à Présent contenu 0,05
+  assertion cotisation.issue_du_taux = TauxDeReference
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux de référence 9,70 %.
+  assertion cotisation.taux_cotisation_etat = Présent contenu 0,097
+```

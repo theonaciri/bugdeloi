@@ -1,0 +1,167 @@
+#### Article L342-1|LEGIARTI000006652232
+
+Sont interdits le colportage et le démarchage en vue de la vente, de l'achat ou de l'échange de l'or en lingots, barres, monnaies étrangères et pièces d'or démonétisées. Se livre au colportage de ces matières celui qui se rend au domicile des particuliers, autres que les banquiers, agents de change et négociants en métaux précieux, ou dans les lieux publics non réservés à cet effet, pour offrir ou se procurer les matières ci-dessus désignées, avec livraison et paiement immédiats, en totalité ou en partie, soit en numéraire, soit en valeurs.
+
+Interface `ColportageMatieresPrecieuses@v1`. Version applicable à compter du 2005-12-01, sans date de fin connue.
+
+L'appelant fournit les faits de l'opération (lieu, destinataire, livraison, paiement, nature des matières). La sortie `colportage_de_matieres_precieuses` indique si la personne se livre au colportage de ces matières, et `colportage_ou_demarchage_interdit` si l'activité tombe sous l'interdiction de l'article.
+
+```catala
+déclaration champ d'application ColportageMatieresPrecieuses:
+  entrée date_d_application contenu date
+  entrée matieres_visees_par_l_article contenu booléen
+  entrée operation_en_vue_de_vente_achat_ou_echange contenu booléen
+  entrée se_rend_au_domicile_des_particuliers contenu booléen
+  entrée destinataire_est_banquier_agent_de_change_ou_negociant contenu booléen
+  entrée se_rend_dans_un_lieu_public_non_reserve contenu booléen
+  entrée offre_ou_procure_les_matieres_designees contenu booléen
+  entrée livraison_et_paiement_immediats contenu booléen
+  entrée paiement_en_numeraire_ou_en_valeurs contenu booléen
+  entrée demarchage_au_sens_de_l_article_l342_2 contenu booléen
+  résultat colportage_de_matieres_precieuses contenu booléen
+  résultat colportage_ou_demarchage_interdit contenu booléen
+  interne acces_aux_particuliers contenu booléen
+
+champ d'application ColportageMatieresPrecieuses:
+  # LEGIARTI000006652232, version applicable du 2005-12-01 : date de début de validité du texte.
+  assertion date_d_application >= |2005-12-01|
+
+  # Deuxième phrase : domicile de particuliers non banquiers, agents de change ou négociants, ou lieu public non réservé.
+  définition acces_aux_particuliers égal à
+    (se_rend_au_domicile_des_particuliers et non destinataire_est_banquier_agent_de_change_ou_negociant)
+    ou se_rend_dans_un_lieu_public_non_reserve
+
+  # LEGIARTI000006652232, seconde phrase : définition du colportage de ces matières.
+  définition colportage_de_matieres_precieuses égal à
+    matieres_visees_par_l_article
+    et acces_aux_particuliers
+    et offre_ou_procure_les_matieres_designees
+    et livraison_et_paiement_immediats
+    et paiement_en_numeraire_ou_en_valeurs
+
+  # LEGIARTI000006652232, première phrase : interdiction du colportage et du démarchage en vue de la vente, de l'achat ou de l'échange.
+  définition colportage_ou_demarchage_interdit égal à
+    matieres_visees_par_l_article
+    et operation_en_vue_de_vente_achat_ou_echange
+    et (colportage_de_matieres_precieuses ou demarchage_au_sens_de_l_article_l342_2)
+
+#[test]
+déclaration champ d'application TestColportageCasNominal:
+  x champ d'application ColportageMatieresPrecieuses
+
+champ d'application TestColportageCasNominal:
+  # LEGIARTI000006652232, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visite à domicile d'un non-banquier, avec or, achat, livraison et paiement immédiats en numéraire : colportage et interdiction.
+  définition x.matieres_visees_par_l_article égal à vrai
+  définition x.operation_en_vue_de_vente_achat_ou_echange égal à vrai
+  définition x.se_rend_au_domicile_des_particuliers égal à vrai
+  définition x.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition x.se_rend_dans_un_lieu_public_non_reserve égal à faux
+  définition x.offre_ou_procure_les_matieres_designees égal à vrai
+  définition x.livraison_et_paiement_immediats égal à vrai
+  définition x.paiement_en_numeraire_ou_en_valeurs égal à vrai
+  définition x.demarchage_au_sens_de_l_article_l342_2 égal à faux
+  assertion x.colportage_de_matieres_precieuses = vrai
+  assertion x.colportage_ou_demarchage_interdit = vrai
+
+#[test]
+déclaration champ d'application TestColportageBanquier:
+  x champ d'application ColportageMatieresPrecieuses
+
+champ d'application TestColportageBanquier:
+  # LEGIARTI000006652232, date de début de la version.
+  définition x.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le destinataire est un banquier et la visite n'a pas lieu dans un lieu public : aucun colportage, donc aucune interdiction.
+  définition x.matieres_visees_par_l_article égal à vrai
+  définition x.operation_en_vue_de_vente_achat_ou_echange égal à vrai
+  définition x.se_rend_au_domicile_des_particuliers égal à vrai
+  définition x.destinataire_est_banquier_agent_de_change_ou_negociant égal à vrai
+  définition x.se_rend_dans_un_lieu_public_non_reserve égal à faux
+  définition x.offre_ou_procure_les_matieres_designees égal à vrai
+  définition x.livraison_et_paiement_immediats égal à vrai
+  définition x.paiement_en_numeraire_ou_en_valeurs égal à vrai
+  définition x.demarchage_au_sens_de_l_article_l342_2 égal à faux
+  assertion x.colportage_de_matieres_precieuses = faux
+  assertion x.colportage_ou_demarchage_interdit = faux
+
+#[test]
+déclaration champ d'application TestColportageLieuPublic:
+  x champ d'application ColportageMatieresPrecieuses
+
+champ d'application TestColportageLieuPublic:
+  # LEGIARTI000006652232, date de début de la version.
+  définition x.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dans un lieu public non réservé, même si le destinataire est banquier : colportage et interdiction.
+  définition x.matieres_visees_par_l_article égal à vrai
+  définition x.operation_en_vue_de_vente_achat_ou_echange égal à vrai
+  définition x.se_rend_au_domicile_des_particuliers égal à faux
+  définition x.destinataire_est_banquier_agent_de_change_ou_negociant égal à vrai
+  définition x.se_rend_dans_un_lieu_public_non_reserve égal à vrai
+  définition x.offre_ou_procure_les_matieres_designees égal à vrai
+  définition x.livraison_et_paiement_immediats égal à vrai
+  définition x.paiement_en_numeraire_ou_en_valeurs égal à faux
+  définition x.demarchage_au_sens_de_l_article_l342_2 égal à faux
+  assertion x.colportage_de_matieres_precieuses = faux
+  assertion x.colportage_ou_demarchage_interdit = faux
+
+#[test]
+déclaration champ d'application TestColportageSansOperation:
+  x champ d'application ColportageMatieresPrecieuses
+
+champ d'application TestColportageSansOperation:
+  # LEGIARTI000006652232, date de début de la version.
+  définition x.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans opération de vente, achat ou échange, le colportage existe mais l'interdiction ne s'applique pas.
+  définition x.matieres_visees_par_l_article égal à vrai
+  définition x.operation_en_vue_de_vente_achat_ou_echange égal à faux
+  définition x.se_rend_au_domicile_des_particuliers égal à vrai
+  définition x.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition x.se_rend_dans_un_lieu_public_non_reserve égal à faux
+  définition x.offre_ou_procure_les_matieres_designees égal à vrai
+  définition x.livraison_et_paiement_immediats égal à vrai
+  définition x.paiement_en_numeraire_ou_en_valeurs égal à vrai
+  définition x.demarchage_au_sens_de_l_article_l342_2 égal à faux
+  assertion x.colportage_de_matieres_precieuses = vrai
+  assertion x.colportage_ou_demarchage_interdit = faux
+
+#[test]
+déclaration champ d'application TestColportageSansMatieres:
+  x champ d'application ColportageMatieresPrecieuses
+
+champ d'application TestColportageSansMatieres:
+  # LEGIARTI000006652232, date de début de la version.
+  définition x.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans or, monnaies étrangères ni pièces démonétisées, l'article ne s'applique pas.
+  définition x.matieres_visees_par_l_article égal à faux
+  définition x.operation_en_vue_de_vente_achat_ou_echange égal à vrai
+  définition x.se_rend_au_domicile_des_particuliers égal à vrai
+  définition x.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition x.se_rend_dans_un_lieu_public_non_reserve égal à faux
+  définition x.offre_ou_procure_les_matieres_designees égal à vrai
+  définition x.livraison_et_paiement_immediats égal à vrai
+  définition x.paiement_en_numeraire_ou_en_valeurs égal à vrai
+  définition x.demarchage_au_sens_de_l_article_l342_2 égal à faux
+  assertion x.colportage_de_matieres_precieuses = faux
+  assertion x.colportage_ou_demarchage_interdit = faux
+
+#[test]
+déclaration champ d'application TestColportageDemarchage:
+  x champ d'application ColportageMatieresPrecieuses
+
+champ d'application TestColportageDemarchage:
+  # LEGIARTI000006652232, date de début de la version.
+  définition x.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans colportage (pas d'offre ni de procuration) mais avec un démarchage au sens de L. 342-2 : l'interdiction s'applique.
+  définition x.matieres_visees_par_l_article égal à vrai
+  définition x.operation_en_vue_de_vente_achat_ou_echange égal à vrai
+  définition x.se_rend_au_domicile_des_particuliers égal à faux
+  définition x.destinataire_est_banquier_agent_de_change_ou_negociant égal à faux
+  définition x.se_rend_dans_un_lieu_public_non_reserve égal à faux
+  définition x.offre_ou_procure_les_matieres_designees égal à faux
+  définition x.livraison_et_paiement_immediats égal à faux
+  définition x.paiement_en_numeraire_ou_en_valeurs égal à faux
+  définition x.demarchage_au_sens_de_l_article_l342_2 égal à vrai
+  assertion x.colportage_de_matieres_precieuses = faux
+  assertion x.colportage_ou_demarchage_interdit = vrai
+```

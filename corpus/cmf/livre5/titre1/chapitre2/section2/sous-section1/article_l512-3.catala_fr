@@ -1,0 +1,141 @@
+#### Article L512-3|LEGIARTI000006654829
+
+I. - Le capital des banques populaires doit être constitué par sept souscripteurs au moins. Les parts souscrites peuvent être inégales. Peuvent également souscrire des membres qui, sans participer aux avantages de la banque populaire, n'ont droit qu'à la rémunération de leurs apports. Leurs statuts règlent l'étendue et les conditions de la responsabilité qui incombent à chacun des sociétaires dans les engagements de la société. II. - Les capitaux souscrits ne peuvent recevoir un intérêt supérieur à celui mentionné à l'article 14 de la loi du 10 septembre 1947 portant statut de la coopération. Le surplus des bénéfices, après attribution aux réserves, doit être réparti entre les clients sociétaires de la banque au prorata des prélèvements de toutes sortes qu'ils ont subis. III. - Les associations fondées par des commerçants, industriels, fabricants, artisans, sous le régime de la loi du 3 juillet 1901, les syndicats professionnels, les sociétés de caution mutuelle et les caisses d'épargne sont autorisés à concourir à la formation du capital des banques populaires.
+
+Interface `BanquePopulaireCapital@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+L'appelant fournit le nombre de souscripteurs, les taux, le surplus des bénéfices et les prélèvements de chaque client sociétaire. Les sorties indiquent si le seuil de sept souscripteurs et le plafond d'intérêt sont respectés, et donnent la part du surplus de chaque client au prorata de ses prélèvements. Pour préserver le total au centime, chaque part est la différence entre deux quotas cumulés arrondis ; l’ordre des clients fourni par l’appelant doit être stable.
+
+```catala
+déclaration structure CumulRépartitionBanquePopulaire:
+  donnée prélèvements_cumulés contenu argent
+  donnée parts contenu liste de argent
+
+déclaration champ d'application BanquePopulaireCapital:
+  entrée date_d_application contenu date
+  entrée nombre_souscripteurs contenu entier
+  entrée taux_intérêt_servi contenu décimal
+  entrée taux_maximum_légal contenu décimal
+  entrée surplus_des_bénéfices contenu argent
+  entrée prélèvements_par_client contenu liste de argent
+  résultat capital_constitué contenu booléen
+  résultat taux_intérêt_conforme contenu booléen
+  résultat répartition_du_surplus contenu optionnel de liste de argent
+  interne total_des_prélèvements contenu argent
+  interne répartition_cumulée contenu CumulRépartitionBanquePopulaire
+
+champ d'application BanquePopulaireCapital:
+  # LEGIARTI000006654829, version applicable à compter du 2001-01-01 : la situation n'est appréciée qu'à partir de cette date.
+  assertion date_d_application >= |2001-01-01|
+
+  # LEGIARTI000006654829, I : le capital est constitué par sept souscripteurs au moins.
+  définition capital_constitué égal à nombre_souscripteurs >= 7
+
+  # LEGIARTI000006654829, II : les capitaux souscrits ne peuvent recevoir un intérêt supérieur au taux maximum légal.
+  définition taux_intérêt_conforme égal à taux_intérêt_servi <= taux_maximum_légal
+
+  # LEGIARTI000006654829, II : total des prélèvements de tous les clients sociétaires, cumul initialisé à zéro.
+  définition total_des_prélèvements égal à (combine tout p parmi prélèvements_par_client dans s initialement 0 € avec s + p)
+
+  # LEGIARTI000006654829, II : répartition du surplus au prorata des prélèvements de chaque client.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un montant par un décimal.
+  définition répartition_du_surplus sous condition total_des_prélèvements > 0 € conséquence égal à
+    Présent contenu répartition_cumulée.parts
+
+  # Quotas cumulés : le dernier quota est le surplus entier. Les différences conservent tous les centimes.
+  définition répartition_cumulée égal à
+    combine tout p parmi prélèvements_par_client
+    # CMF, article L512-3, II : répartir le surplus entier ; cumul nul avant le premier client.
+    dans cumul initialement CumulRépartitionBanquePopulaire { -- prélèvements_cumulés: 0 € -- parts: [] }
+    avec CumulRépartitionBanquePopulaire {
+      -- prélèvements_cumulés: cumul.prélèvements_cumulés + p
+      -- parts: cumul.parts ++ [
+        (surplus_des_bénéfices * ((cumul.prélèvements_cumulés + p) / total_des_prélèvements))
+        - (surplus_des_bénéfices * (cumul.prélèvements_cumulés / total_des_prélèvements))
+      ]
+    }
+
+  # LEGIARTI000006654829, II : aucune répartition si le total des prélèvements est nul, cas que le texte ne règle pas.
+  définition répartition_du_surplus sous condition total_des_prélèvements = 0 € conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestBanquePopulaireConforme:
+  x champ d'application BanquePopulaireCapital
+
+champ d'application TestBanquePopulaireConforme:
+  # LEGIARTI000006654829, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 7 souscripteurs, 4 % ≤ 5 %, 1 000 € réparti 200 € / 300 € sur 500 € donne 400 € et 600 €.
+  définition x.nombre_souscripteurs égal à 7
+  définition x.taux_intérêt_servi égal à 0,04
+  définition x.taux_maximum_légal égal à 0,05
+  définition x.surplus_des_bénéfices égal à 1 000 €
+  définition x.prélèvements_par_client égal à [200 €; 300 €]
+  assertion x.capital_constitué = vrai
+  assertion x.taux_intérêt_conforme = vrai
+  assertion x.répartition_du_surplus = Présent contenu [400 €; 600 €]
+
+#[test]
+déclaration champ d'application TestBanquePopulaireSeuilNonAtteint:
+  x champ d'application BanquePopulaireCapital
+
+champ d'application TestBanquePopulaireSeuilNonAtteint:
+  # LEGIARTI000006654829, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 souscripteurs, inférieur à sept, donc capital non constitué.
+  définition x.nombre_souscripteurs égal à 6
+  définition x.taux_intérêt_servi égal à 0,04
+  définition x.taux_maximum_légal égal à 0,05
+  définition x.surplus_des_bénéfices égal à 1 000 €
+  définition x.prélèvements_par_client égal à [200 €; 300 €]
+  assertion x.capital_constitué = faux
+  assertion x.taux_intérêt_conforme = vrai
+
+#[test]
+déclaration champ d'application TestBanquePopulaireTauxDepasse:
+  x champ d'application BanquePopulaireCapital
+
+champ d'application TestBanquePopulaireTauxDepasse:
+  # LEGIARTI000006654829, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 % supérieur à 5 %, donc intérêt non conforme.
+  définition x.nombre_souscripteurs égal à 7
+  définition x.taux_intérêt_servi égal à 0,06
+  définition x.taux_maximum_légal égal à 0,05
+  définition x.surplus_des_bénéfices égal à 1 000 €
+  définition x.prélèvements_par_client égal à [200 €; 300 €]
+  assertion x.capital_constitué = vrai
+  assertion x.taux_intérêt_conforme = faux
+
+#[test]
+déclaration champ d'application TestBanquePopulaireSansPrélèvement:
+  x champ d'application BanquePopulaireCapital
+
+champ d'application TestBanquePopulaireSansPrélèvement:
+  # LEGIARTI000006654829, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun prélèvement, total nul, donc répartition absente.
+  définition x.nombre_souscripteurs égal à 7
+  définition x.taux_intérêt_servi égal à 0,04
+  définition x.taux_maximum_légal égal à 0,05
+  définition x.surplus_des_bénéfices égal à 1 000 €
+  définition x.prélèvements_par_client égal à []
+  assertion x.répartition_du_surplus = Absent
+
+#[test]
+déclaration champ d'application TestRépartitionConserveUnCentimeL5123:
+  x champ d'application BanquePopulaireCapital
+
+champ d'application TestRépartitionConserveUnCentimeL5123:
+  # LEGIARTI000006654829, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d’essai synthétique : un centime doit être réparti sans perte entre trois clients égaux.
+  définition x.nombre_souscripteurs égal à 7
+  définition x.taux_intérêt_servi égal à 0,04
+  définition x.taux_maximum_légal égal à 0,05
+  définition x.surplus_des_bénéfices égal à 0,01 €
+  définition x.prélèvements_par_client égal à [1 €; 1 €; 1 €]
+  assertion x.capital_constitué = vrai
+  assertion x.taux_intérêt_conforme = vrai
+  assertion x.répartition_du_surplus = Présent contenu [0 €; 0,01 €; 0 €]
+```

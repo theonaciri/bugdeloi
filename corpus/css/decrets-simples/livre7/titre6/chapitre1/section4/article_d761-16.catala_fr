@@ -1,0 +1,62 @@
+#### Article D761-16|LEGIARTI000006739035
+
+Les cotisations sont calculées sur une assiette correspondant à la rémunération afférente à l'indice de traitement qui est affecté à chacun des agents en vertu, soit de son contrat d'engagement, soit d'une décision du ministre responsable de la coopération, augmentée de l'indemnité de résidence allouée, pour le même indice, à un fonctionnaire en service à Paris. Toutefois, en ce qui concerne les agents mentionnés à l'article D. 761-10, les cotisations sont calculées sur une assiette identique à celle prise en compte, dans chacun des régimes concernés, pour un agent de même grade en service à Paris.
+
+Interface `AssietteCotisationsPersonnelCooperation@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la rémunération afférente à l'indice, l'indemnité de résidence de Paris pour le même indice, et, pour les agents de l'article D. 761-10, l'assiette du même grade à Paris. La sortie est l'assiette sur laquelle les cotisations sont calculées.
+
+```catala
+déclaration champ d'application AssietteCotisationsPersonnelCooperation:
+  entrée date_d_application contenu date
+  entrée agent_mentionne_a_l_article_d761_10 contenu booléen
+  entrée remuneration_afferente_a_l_indice_de_traitement contenu argent
+  entrée indemnite_de_residence_paris_pour_meme_indice contenu argent
+  entrée assiette_du_regime_de_l_agent_de_meme_grade_a_paris contenu optionnel de argent
+  résultat assiette_des_cotisations contenu argent
+
+champ d'application AssietteCotisationsPersonnelCooperation:
+  # LEGIARTI000006739035, date de début de la version : la règle s'applique à partir du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006739035, premier alinéa : assiette = rémunération afférente à l'indice, augmentée de l'indemnité de résidence de Paris pour le même indice.
+  étiquette règle_générale
+  définition assiette_des_cotisations sous condition non agent_mentionne_a_l_article_d761_10 conséquence égal à
+    remuneration_afferente_a_l_indice_de_traitement + indemnite_de_residence_paris_pour_meme_indice
+
+  # LEGIARTI000006739035, second alinéa : pour les agents mentionnés à l'article D. 761-10, assiette identique à celle du même grade à Paris.
+  exception règle_générale
+  définition assiette_des_cotisations sous condition agent_mentionne_a_l_article_d761_10 conséquence égal à
+    selon assiette_du_regime_de_l_agent_de_meme_grade_a_paris sous forme
+    -- Présent contenu assiette : assiette
+    # TODO juridique : le texte ne fixe aucune valeur lorsque l'assiette du même grade à Paris est absente pour un agent de l'article D. 761-10. La branche ci-dessous reprend la règle générale par défaut ; à faire trancher par un relecteur (cas candidat VIDE, AGENTS.md §4.4).
+    -- Absent : remuneration_afferente_a_l_indice_de_traitement + indemnite_de_residence_paris_pour_meme_indice
+
+#[test]
+déclaration champ d'application TestAssietteCotisationsPersonnelCooperation:
+  x champ d'application AssietteCotisationsPersonnelCooperation
+
+champ d'application TestAssietteCotisationsPersonnelCooperation:
+  # LEGIARTI000006739035, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € + 300 € = 2 300 €.
+  définition x.agent_mentionne_a_l_article_d761_10 égal à faux
+  définition x.remuneration_afferente_a_l_indice_de_traitement égal à 2 000 €
+  définition x.indemnite_de_residence_paris_pour_meme_indice égal à 300 €
+  définition x.assiette_du_regime_de_l_agent_de_meme_grade_a_paris égal à Absent
+  assertion x.assiette_des_cotisations = 2 300 €
+
+#[test]
+déclaration champ d'application TestAssietteCotisationsPersonnelCooperationD76110:
+  x champ d'application AssietteCotisationsPersonnelCooperation
+
+champ d'application TestAssietteCotisationsPersonnelCooperationD76110:
+  # LEGIARTI000006739035, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'assiette de Paris (2 500 €) est reprise telle quelle.
+  définition x.agent_mentionne_a_l_article_d761_10 égal à vrai
+  définition x.remuneration_afferente_a_l_indice_de_traitement égal à 2 000 €
+  définition x.indemnite_de_residence_paris_pour_meme_indice égal à 300 €
+  définition x.assiette_du_regime_de_l_agent_de_meme_grade_a_paris égal à Présent contenu 2 500 €
+  assertion x.assiette_des_cotisations = 2 500 €
+```

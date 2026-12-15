@@ -1,0 +1,124 @@
+#### Article L241-9|LEGIARTI000006741927
+
+Si le travailleur à domicile, rémunéré à façon, aux pièces ou à la tâche, est lui-même assuré obligatoire, vis-à-vis du fabricant pour le compte duquel il travaille, il n'est point tenu au versement des contributions patronales afférentes à l'emploi des ouvriers qui travaillent avec lui pour ledit fabricant. Ces contributions sont à la charge du fabricant et calculées d'après les déclarations de rémunération fournies à ce dernier. La rémunération propre au travailleur à domicile est obtenue en déduisant de la rémunération globale versée par l'employeur, d'une part, les rémunérations des personnes travaillant avec lui, d'autre part, s'il y a lieu, le montant des frais d'atelier fixés forfaitairement par arrêté ministériel.
+
+Interface `TravailleurADomicile@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+Cet article ne fixe aucun taux : l'appelant fournit la rémunération globale, les rémunérations des ouvriers et les frais d'atelier, et la sortie donne le débiteur des contributions, la rémunération propre et l'assiette déclarée.
+
+```catala
+déclaration énumération TravailleurADomicileDébiteur:
+  -- ContributionsÀLaChargeDuFabricant
+  -- DébiteurÀQualifier
+
+déclaration énumération TravailleurADomicileFraisDAtelier:
+  -- AucunFraisFixe
+  -- FraisFixes contenu argent
+  -- FraisNonCommuniques
+
+déclaration énumération TravailleurADomicileRémunérationPropre:
+  -- RémunérationPropreCalculée contenu argent
+  -- RémunérationPropreÀQualifier
+
+déclaration champ d'application TravailleurADomicile:
+  entrée date_d_application contenu date
+  entrée travailleur_assuré_obligatoire_vis_à_vis_du_fabricant contenu booléen
+  entrée rémunération_globale_versée_par_l_employeur contenu argent
+  entrée rémunérations_des_personnes_travaillant_avec_lui contenu argent
+  entrée frais_d_atelier contenu TravailleurADomicileFraisDAtelier
+  entrée rémunérations_déclarées_au_fabricant contenu argent
+  résultat débiteur_des_contributions_patronales contenu TravailleurADomicileDébiteur
+  résultat rémunération_propre_du_travailleur contenu TravailleurADomicileRémunérationPropre
+  résultat assiette_déclarée_des_contributions_des_ouvriers contenu argent
+  interne rémunération_avant_frais contenu argent
+
+champ d'application TravailleurADomicile:
+  # LEGIARTI000006741927, CSS article L241-9 : version applicable à compter du 1988-01-06.
+  assertion date_d_application >= |1988-01-06|
+
+  # CSS article L241-9, première phrase : le travailleur assuré obligatoire n'est pas tenu au versement des contributions patronales, qui sont à la charge du fabricant.
+  définition débiteur_des_contributions_patronales sous condition travailleur_assuré_obligatoire_vis_à_vis_du_fabricant conséquence égal à ContributionsÀLaChargeDuFabricant
+
+  # CSS article L241-9, première phrase : l'article ne statue que sur le cas du travailleur assuré obligatoire.
+  définition débiteur_des_contributions_patronales sous condition non travailleur_assuré_obligatoire_vis_à_vis_du_fabricant conséquence égal à DébiteurÀQualifier
+
+  définition rémunération_avant_frais égal à rémunération_globale_versée_par_l_employeur - rémunérations_des_personnes_travaillant_avec_lui
+
+  # CSS article L241-9, dernière phrase : la rémunération propre est obtenue en déduisant la rémunération globale des rémunérations des personnes travaillant avec lui et, s'il y a lieu, les frais d'atelier fixés forfaitairement.
+  définition rémunération_propre_du_travailleur égal à
+    selon frais_d_atelier sous forme
+    -- AucunFraisFixe : RémunérationPropreCalculée contenu rémunération_avant_frais
+    -- FraisFixes contenu montant_des_frais : RémunérationPropreCalculée contenu (rémunération_avant_frais - montant_des_frais)
+    -- FraisNonCommuniques : RémunérationPropreÀQualifier
+
+  # CSS article L241-9, deuxième phrase : l'assiette est celle des déclarations de rémunération fournies au fabricant.
+  définition assiette_déclarée_des_contributions_des_ouvriers égal à rémunérations_déclarées_au_fabricant
+
+#[test]
+déclaration champ d'application TestTravailleurADomicileAssujetti:
+  travailleur champ d'application TravailleurADomicile
+
+champ d'application TestTravailleurADomicileAssujetti:
+  # LEGIARTI000006741927 : date de début de la version, le cas s'applique dès le premier jour.
+  définition travailleur.date_d_application égal à |1988-01-06|
+  définition travailleur.travailleur_assuré_obligatoire_vis_à_vis_du_fabricant égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  définition travailleur.rémunération_globale_versée_par_l_employeur égal à 10 000 €
+  définition travailleur.rémunérations_des_personnes_travaillant_avec_lui égal à 4 000 €
+  définition travailleur.frais_d_atelier égal à AucunFraisFixe
+  définition travailleur.rémunérations_déclarées_au_fabricant égal à 4 000 €
+  assertion travailleur.débiteur_des_contributions_patronales = ContributionsÀLaChargeDuFabricant
+  assertion travailleur.rémunération_propre_du_travailleur = RémunérationPropreCalculée contenu 6 000 €
+  assertion travailleur.assiette_déclarée_des_contributions_des_ouvriers = 4 000 €
+
+#[test]
+déclaration champ d'application TestTravailleurADomicileNonAssujetti:
+  travailleur champ d'application TravailleurADomicile
+
+champ d'application TestTravailleurADomicileNonAssujetti:
+  # LEGIARTI000006741927 : date de début de la version, le cas s'applique dès le premier jour.
+  définition travailleur.date_d_application égal à |1988-01-06|
+  définition travailleur.travailleur_assuré_obligatoire_vis_à_vis_du_fabricant égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  définition travailleur.rémunération_globale_versée_par_l_employeur égal à 10 000 €
+  définition travailleur.rémunérations_des_personnes_travaillant_avec_lui égal à 4 000 €
+  définition travailleur.frais_d_atelier égal à AucunFraisFixe
+  définition travailleur.rémunérations_déclarées_au_fabricant égal à 4 000 €
+  assertion travailleur.débiteur_des_contributions_patronales = DébiteurÀQualifier
+  assertion travailleur.rémunération_propre_du_travailleur = RémunérationPropreCalculée contenu 6 000 €
+  assertion travailleur.assiette_déclarée_des_contributions_des_ouvriers = 4 000 €
+
+#[test]
+déclaration champ d'application TestTravailleurADomicileFraisFixes:
+  travailleur champ d'application TravailleurADomicile
+
+champ d'application TestTravailleurADomicileFraisFixes:
+  # LEGIARTI000006741927 : date de début de la version, le cas s'applique dès le premier jour.
+  définition travailleur.date_d_application égal à |1988-01-06|
+  définition travailleur.travailleur_assuré_obligatoire_vis_à_vis_du_fabricant égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € − 500 € = 5 500 €.
+  définition travailleur.rémunération_globale_versée_par_l_employeur égal à 10 000 €
+  définition travailleur.rémunérations_des_personnes_travaillant_avec_lui égal à 4 000 €
+  définition travailleur.frais_d_atelier égal à FraisFixes contenu 500 €
+  définition travailleur.rémunérations_déclarées_au_fabricant égal à 4 000 €
+  assertion travailleur.débiteur_des_contributions_patronales = ContributionsÀLaChargeDuFabricant
+  assertion travailleur.rémunération_propre_du_travailleur = RémunérationPropreCalculée contenu 5 500 €
+  assertion travailleur.assiette_déclarée_des_contributions_des_ouvriers = 4 000 €
+
+#[test]
+déclaration champ d'application TestTravailleurADomicileFraisNonCommuniques:
+  travailleur champ d'application TravailleurADomicile
+
+champ d'application TestTravailleurADomicileFraisNonCommuniques:
+  # LEGIARTI000006741927 : date de début de la version, le cas s'applique dès le premier jour.
+  définition travailleur.date_d_application égal à |1988-01-06|
+  définition travailleur.travailleur_assuré_obligatoire_vis_à_vis_du_fabricant égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le montant des frais existe mais n'est pas reçu, donc la rémunération propre n'est pas calculée.
+  définition travailleur.rémunération_globale_versée_par_l_employeur égal à 10 000 €
+  définition travailleur.rémunérations_des_personnes_travaillant_avec_lui égal à 4 000 €
+  définition travailleur.frais_d_atelier égal à FraisNonCommuniques
+  définition travailleur.rémunérations_déclarées_au_fabricant égal à 4 000 €
+  assertion travailleur.débiteur_des_contributions_patronales = ContributionsÀLaChargeDuFabricant
+  assertion travailleur.rémunération_propre_du_travailleur = RémunérationPropreÀQualifier
+  assertion travailleur.assiette_déclarée_des_contributions_des_ouvriers = 4 000 €
+```

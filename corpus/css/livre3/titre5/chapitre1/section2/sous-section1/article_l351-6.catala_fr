@@ -1,0 +1,83 @@
+#### Article L351-6|LEGIARTI000006742631
+
+Les assurés, ayant dépassé l'âge fixé en application du 1° de l'article L. 351-8 bénéficient d'une majoration de leur durée d'assurance qui est fonction du nombre d'années supplémentaires par rapport à cet âge tant qu'ils n'ont pas accompli dans le régime général et, le cas échéant, dans un ou plusieurs autres régimes obligatoires, une durée totale d'assurance au moins égale à la limite prévue au troisième alinéa de l'article L. 351-1.
+
+Interface `MajorationDuréeAssuranceL351_6@v1`. Version applicable à compter du 2003-08-22, sans date de fin connue.
+
+L’assuré fournit son âge, l’âge fixé au 1° de l’article L. 351-8, la majoration fixée par le texte d’application, sa durée totale d’assurance et la limite du troisième alinéa de l’article L. 351-1 ; la traduction indique si la majoration s’applique et quelle durée d’assurance en résulte. Les durées doivent être fournies dans une unité unique (mois ou années), Catala 1.3.2 ne comparant pas des jours à des mois.
+
+```catala
+déclaration champ d'application MajorationDuréeAssuranceL351_6:
+  entrée date_d_application contenu date
+  entrée âge_de_l_assuré contenu entier
+  entrée âge_fixé_en_application_du_1_de_L351_8 contenu entier
+  entrée majoration_fixée_par_le_texte_d_application contenu durée
+  entrée durée_totale_d_assurance contenu durée
+  entrée limite_prévue_au_troisième_alinéa_de_L351_1 contenu durée
+  résultat majoration_applicable contenu booléen
+  résultat durée_d_assurance_majorée contenu durée
+
+champ d'application MajorationDuréeAssuranceL351_6:
+  # LEGIARTI000006742631 : version applicable à compter du 2003-08-22, sans date de fin connue.
+  assertion date_d_application >= |2003-08-22|
+
+  # Article L351-6 : la majoration est acquise aux assurés ayant dépassé l'âge fixé au 1° de l'article L. 351-8,
+  # tant qu'ils n'ont pas accompli une durée totale d'assurance au moins égale à la limite du troisième alinéa de L. 351-1.
+  définition majoration_applicable égal à
+    âge_de_l_assuré > âge_fixé_en_application_du_1_de_L351_8
+    et durée_totale_d_assurance < limite_prévue_au_troisième_alinéa_de_L351_1
+
+  # Article L351-6 : la majoration n'est pas plafonnée ; elle s'ajoute à la durée totale d'assurance quand elle s'applique.
+  définition durée_d_assurance_majorée égal à
+    si majoration_applicable alors
+      durée_totale_d_assurance + majoration_fixée_par_le_texte_d_application
+    sinon durée_totale_d_assurance
+
+#[test]
+déclaration champ d'application TestMajorationApplicable:
+  assuré champ d'application MajorationDuréeAssuranceL351_6
+
+champ d'application TestMajorationApplicable:
+  # LEGIARTI000006742631, date de début de la version : le cas s'applique dès le premier jour.
+  définition assuré.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 65 > 63 et 100 mois < 160 mois, donc 100 mois + 10 mois = 110 mois.
+  définition assuré.âge_de_l_assuré égal à 65
+  définition assuré.âge_fixé_en_application_du_1_de_L351_8 égal à 63
+  définition assuré.majoration_fixée_par_le_texte_d_application égal à 10 mois
+  définition assuré.durée_totale_d_assurance égal à 100 mois
+  définition assuré.limite_prévue_au_troisième_alinéa_de_L351_1 égal à 160 mois
+  assertion assuré.majoration_applicable = vrai
+  assertion assuré.durée_d_assurance_majorée = 110 mois
+
+#[test]
+déclaration champ d'application TestAgeNonDépassé:
+  assuré champ d'application MajorationDuréeAssuranceL351_6
+
+champ d'application TestAgeNonDépassé:
+  # LEGIARTI000006742631, date de début de la version.
+  définition assuré.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge n'est pas dépassé (63 = 63), la majoration ne s'applique pas.
+  définition assuré.âge_de_l_assuré égal à 63
+  définition assuré.âge_fixé_en_application_du_1_de_L351_8 égal à 63
+  définition assuré.majoration_fixée_par_le_texte_d_application égal à 10 mois
+  définition assuré.durée_totale_d_assurance égal à 100 mois
+  définition assuré.limite_prévue_au_troisième_alinéa_de_L351_1 égal à 160 mois
+  assertion assuré.majoration_applicable = faux
+  assertion assuré.durée_d_assurance_majorée = 100 mois
+
+#[test]
+déclaration champ d'application TestLimiteAtteinte:
+  assuré champ d'application MajorationDuréeAssuranceL351_6
+
+champ d'application TestLimiteAtteinte:
+  # LEGIARTI000006742631, date de début de la version.
+  définition assuré.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la durée totale atteint la limite (160 = 160), la majoration ne s'applique pas.
+  définition assuré.âge_de_l_assuré égal à 65
+  définition assuré.âge_fixé_en_application_du_1_de_L351_8 égal à 63
+  définition assuré.majoration_fixée_par_le_texte_d_application égal à 10 mois
+  définition assuré.durée_totale_d_assurance égal à 160 mois
+  définition assuré.limite_prévue_au_troisième_alinéa_de_L351_1 égal à 160 mois
+  assertion assuré.majoration_applicable = faux
+  assertion assuré.durée_d_assurance_majorée = 160 mois
+```

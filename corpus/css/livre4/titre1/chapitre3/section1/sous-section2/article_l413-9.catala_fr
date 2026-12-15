@@ -1,0 +1,255 @@
+#### Article L413-9|LEGIARTI000006742995
+
+Les dispositions des articles L. 413-2 à L. 413-8 sont applicables, dans les conditions fixées par décret en Conseil d'Etat, aux personnes de nationalité française résidant en France qui apportent la preuve qu'elles se trouvent dans la situation prévue auxdits articles à la suite d'un accident survenu ou d'une maladie constatée avant le 1er juillet 1962 et consécutif à une activité exercée en Algérie. Les dispositions du présent article sont applicables aux personnes qui, ne possédant pas la nationalité française, entrent dans les catégories prévues par les décrets pris en vertu de l'article L. 482-5 pour l'application de l'article L. 413-10.
+
+Interface `CssL413_9@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant qualifie la personne au regard de la nationalité ou de la catégorie des décrets de l’article L. 482-5, de la résidence, de la preuve, de l’événement et de sa date, du lien avec l’Algérie et des conditions réglementaires ; la sortie indique si l’extension des articles L. 413-2 à L. 413-8 s’applique, ou reste à qualifier quand la date de l’événement manque.
+
+```catala
+déclaration champ d'application CssL413_9:
+  entrée date_d_application contenu date
+  entrée nationalité_française contenu booléen
+  entrée résidence_france contenu booléen
+  entrée catégorie_décrets_l482_5 contenu booléen
+  entrée appréciation_preuve_situation_l413_2_à_8 contenu booléen
+  entrée accident contenu booléen
+  entrée maladie contenu booléen
+  entrée date_survenance_ou_constat contenu optionnel de date
+  entrée appréciation_lien_activité_algérie contenu booléen
+  entrée conditions_décret_conseil_état contenu booléen
+  résultat extension_applicable contenu optionnel de booléen
+  interne date_limite_du_fait contenu date
+  interne date_du_fait_connue contenu booléen
+
+champ d'application CssL413_9:
+  # LEGIARTI000006742995, version applicable à compter du 1985-12-21 : borne de début de la version citée.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées (fiche d’analyse) : un même fait ne peut être à la fois accident et maladie.
+  assertion non (accident et maladie)
+
+  # Cohérence des entrées (fiche d’analyse) : sans événement déclaré, aucune date n’est fournie.
+  assertion (accident ou maladie) ou (date_survenance_ou_constat = Absent)
+
+  # Article L413-9, première phrase : « … avant le 1er juillet 1962 … ».
+  définition date_limite_du_fait égal à |1962-07-01|
+
+  # Article L413-9, première phrase : l’événement doit être strictement antérieur au 1er juillet 1962.
+  définition date_du_fait_connue égal à
+    selon date_survenance_ou_constat sous forme
+    -- Absent : faux
+    -- Présent contenu jour_du_fait : jour_du_fait < date_limite_du_fait
+
+  # Article L413-9, première et seconde phrases : les conditions de fond sont cumulatives ; la
+  # nationalité française peut être remplacée par la catégorie des décrets de l’article L. 482-5.
+  définition extension_applicable égal à
+    si (non accident et non maladie) alors Présent contenu faux
+    sinon si date_survenance_ou_constat = Absent alors Absent
+    sinon Présent contenu (
+      (nationalité_française ou catégorie_décrets_l482_5)
+      et résidence_france
+      et appréciation_preuve_situation_l413_2_à_8
+      et date_du_fait_connue
+      et appréciation_lien_activité_algérie
+      et conditions_décret_conseil_état)
+
+#[test]
+déclaration champ d'application TestExtensionApplicable:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestExtensionApplicable:
+  # LEGIARTI000006742995, date de début de la version : le cas s’applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions de la première phrase sont remplies.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDateLimiteDepassee:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestDateLimiteDepassee:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la date du fait est au jour limite, donc non strictement antérieure.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-07-01|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestEtrangerCategorie:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestEtrangerCategorie:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; étranger relevant des décrets de l’article L. 482-5.
+  définition bénéficiaire.nationalité_française égal à faux
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à vrai
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestSansNationaliteNiCategorie:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestSansNationaliteNiCategorie:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ni nationalité française ni catégorie des décrets de l’article L. 482-5.
+  définition bénéficiaire.nationalité_française égal à faux
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestNonResident:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestNonResident:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la résidence en France manque.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à faux
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestSansPreuve:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestSansPreuve:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la preuve de la situation des articles L. 413-2 à L. 413-8 manque.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à faux
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestSansLienAlgerie:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestSansLienAlgerie:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’activité exercée en Algérie n’est pas établie.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à faux
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestSansConditionsDecret:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestSansConditionsDecret:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions du décret en Conseil d’État ne sont pas remplies.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à faux
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestMaladie:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestMaladie:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; maladie constatée avant la limite au lieu d’un accident.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à faux
+  définition bénéficiaire.maladie égal à vrai
+  définition bénéficiaire.date_survenance_ou_constat égal à Présent contenu |1962-06-30|
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDateInconnue:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestDateInconnue:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un accident est déclaré mais sa date manque, la sortie reste à qualifier.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à vrai
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Absent
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Absent
+
+#[test]
+déclaration champ d'application TestAucunEvenement:
+  bénéficiaire champ d'application CssL413_9
+
+champ d'application TestAucunEvenement:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ni accident ni maladie, l’extension ne s’applique pas.
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.résidence_france égal à vrai
+  définition bénéficiaire.catégorie_décrets_l482_5 égal à faux
+  définition bénéficiaire.appréciation_preuve_situation_l413_2_à_8 égal à vrai
+  définition bénéficiaire.accident égal à faux
+  définition bénéficiaire.maladie égal à faux
+  définition bénéficiaire.date_survenance_ou_constat égal à Absent
+  définition bénéficiaire.appréciation_lien_activité_algérie égal à vrai
+  définition bénéficiaire.conditions_décret_conseil_état égal à vrai
+  assertion bénéficiaire.extension_applicable = Présent contenu faux
+```

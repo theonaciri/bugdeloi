@@ -1,0 +1,70 @@
+#### Article L243-1|LEGIARTI000006742018
+
+La contribution du salarié est précomptée sur la rémunération ou gain de l'assuré lors de chaque paye. Le salarié ne peut s'opposer au prélèvement de cette contribution. Le paiement de la rémunération effectué sous déduction de la retenue de la contribution du salarié vaut acquit de cette contribution à l'égard du salarié de la part de l'employeur.
+
+Interface `PrécompteContributionSalariale@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+L'appelant fournit la paye : la rémunération ou le gain, la contribution salariale due et la manière dont l'employeur a payé. La sortie `retenue_à_précompter` égale la contribution, et `rémunération_nette_versée` la rémunération diminuée de cette retenue. `opposition_fait_obstacle_au_prélèvement` est toujours faux, car le texte interdit au salarié de s'opposer au prélèvement. Le texte ne dit pas qui supporte la contribution quand la retenue n'a pas été faite : aucune sortie ne le tranche.
+
+```catala
+déclaration champ d'application PrécompteContributionSalariale:
+  entrée date_d_application contenu date
+  entrée rémunération_ou_gain contenu argent
+  entrée contribution_du_salarié contenu argent
+  entrée opposition_du_salarié contenu booléen
+  entrée paiement_effectué_sous_déduction_de_la_retenue contenu booléen
+  résultat retenue_à_précompter contenu argent
+  résultat rémunération_nette_versée contenu argent
+  résultat opposition_fait_obstacle_au_prélèvement contenu booléen
+  résultat contribution_salariale_acquittée contenu booléen
+
+champ d'application PrécompteContributionSalariale:
+  # LEGIARTI000006742018, version applicable du 1988-01-06 : sans date de fin connue.
+  assertion date_d_application >= |1988-01-06|
+
+  # LEGIARTI000006742018, première phrase : la contribution est précomptée lors de chaque paye.
+  définition retenue_à_précompter égal à contribution_du_salarié
+
+  # LEGIARTI000006742018, première phrase : la rémunération est diminuée de la retenue.
+  définition rémunération_nette_versée égal à rémunération_ou_gain - contribution_du_salarié
+
+  # LEGIARTI000006742018, deuxième phrase : le salarié ne peut s'opposer au prélèvement.
+  définition opposition_fait_obstacle_au_prélèvement égal à faux
+
+  # LEGIARTI000006742018, troisième phrase : le paiement sous déduction vaut acquit de la contribution.
+  définition contribution_salariale_acquittée égal à paiement_effectué_sous_déduction_de_la_retenue
+
+#[test]
+déclaration champ d'application TestPrecompteAvecAcquit:
+  précompte champ d'application PrécompteContributionSalariale
+
+champ d'application TestPrecompteAvecAcquit:
+  # LEGIARTI000006742018, date de début de la version : le cas s'applique dès le premier jour.
+  définition précompte.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € − 160 € = 1 840 €.
+  définition précompte.rémunération_ou_gain égal à 2 000 €
+  définition précompte.contribution_du_salarié égal à 160 €
+  définition précompte.opposition_du_salarié égal à faux
+  définition précompte.paiement_effectué_sous_déduction_de_la_retenue égal à vrai
+  assertion précompte.retenue_à_précompter = 160 €
+  assertion précompte.rémunération_nette_versée = 1 840 €
+  assertion précompte.opposition_fait_obstacle_au_prélèvement = faux
+  assertion précompte.contribution_salariale_acquittée = vrai
+
+#[test]
+déclaration champ d'application TestPrecompteOppositionSansAcquit:
+  précompte champ d'application PrécompteContributionSalariale
+
+champ d'application TestPrecompteOppositionSansAcquit:
+  # LEGIARTI000006742018, date de début de la version : le cas s'applique dès le premier jour.
+  définition précompte.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € − 160 € = 1 840 €.
+  définition précompte.rémunération_ou_gain égal à 2 000 €
+  définition précompte.contribution_du_salarié égal à 160 €
+  définition précompte.opposition_du_salarié égal à vrai
+  définition précompte.paiement_effectué_sous_déduction_de_la_retenue égal à faux
+  assertion précompte.retenue_à_précompter = 160 €
+  assertion précompte.rémunération_nette_versée = 1 840 €
+  assertion précompte.opposition_fait_obstacle_au_prélèvement = faux
+  assertion précompte.contribution_salariale_acquittée = faux
+```

@@ -1,0 +1,66 @@
+#### Article L241-5-2|LEGIARTI000006742334
+
+Le coût de l'accident du travail ou de la maladie professionnelle, tels que définis aux articles L. 411-1, L. 411-2 et L. 461-1 et imputables au service du salarié dans la réserve sanitaire définie au chapitre II du titre III du livre Ier de la troisième partie du code de la santé publique, est mis en totalité à la charge de l'Etat, selon des modalités définies par décret.
+
+Interface `ImputationCoutReserveSanitaire@v1`. Version applicable à compter du 2007-08-29, sans date de fin connue.
+
+L'appelant fournit la date d'application, le coût de l'accident ou de la maladie professionnelle et l'imputabilité au service dans la réserve sanitaire. La sortie `TotalementEtat` signifie que le coût est mis en totalité à la charge de l'État, et `charge_de_l_etat` vaut alors ce coût entier. Hors champ, `charge_de_l_etat` vaut `Absent`, car l'article n'établit aucune charge de l'État.
+
+```catala
+déclaration énumération ImputationCout:
+  -- TotalementEtat
+  -- HorsChamp
+
+déclaration champ d'application ImputationCoutReserveSanitaire:
+  entrée date_d_application contenu date
+  entrée cout_accident_ou_maladie_professionnelle contenu argent
+  entrée imputable_au_service_dans_la_reserve_sanitaire contenu booléen
+  résultat imputation contenu ImputationCout
+  résultat charge_de_l_etat contenu optionnel de argent
+
+champ d'application ImputationCoutReserveSanitaire:
+  # LEGIARTI000006742334, date de début de la version : l'article ne s'applique pas avant le 2007-08-29.
+  assertion date_d_application >= |2007-08-29|
+
+  # LEGIARTI000006742334, alinéa unique : le coût est mis en totalité à la charge de l'État si le fait est imputable au service dans la réserve sanitaire.
+  définition imputation sous condition imputable_au_service_dans_la_reserve_sanitaire
+  conséquence égal à TotalementEtat
+
+  # LEGIARTI000006742334, alinéa unique : hors champ si le fait n'est pas imputable à ce service, l'article ne s'applique pas.
+  définition imputation sous condition non imputable_au_service_dans_la_reserve_sanitaire
+  conséquence égal à HorsChamp
+
+  # LEGIARTI000006742334, alinéa unique : la charge de l'État est le coût entier si le fait est imputable au service.
+  définition charge_de_l_etat sous condition imputable_au_service_dans_la_reserve_sanitaire
+  conséquence égal à Présent contenu cout_accident_ou_maladie_professionnelle
+
+  # LEGIARTI000006742334, alinéa unique : hors champ, l'article n'établit aucune charge de l'État.
+  définition charge_de_l_etat sous condition non imputable_au_service_dans_la_reserve_sanitaire
+  conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestImputationCoutReserveSanitaire:
+  x champ d'application ImputationCoutReserveSanitaire
+
+champ d'application TestImputationCoutReserveSanitaire:
+  # LEGIARTI000006742334, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2007-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le coût est mis en totalité à la charge de l'État, soit 1 000 €.
+  définition x.cout_accident_ou_maladie_professionnelle égal à 1 000 €
+  définition x.imputable_au_service_dans_la_reserve_sanitaire égal à vrai
+  assertion x.imputation = TotalementEtat
+  assertion x.charge_de_l_etat = Présent contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestImputationCoutReserveSanitaireHorsChamp:
+  x champ d'application ImputationCoutReserveSanitaire
+
+champ d'application TestImputationCoutReserveSanitaireHorsChamp:
+  # LEGIARTI000006742334, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2007-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait n'est pas imputable au service, donc hors champ et sans charge de l'État.
+  définition x.cout_accident_ou_maladie_professionnelle égal à 1 000 €
+  définition x.imputable_au_service_dans_la_reserve_sanitaire égal à faux
+  assertion x.imputation = HorsChamp
+  assertion x.charge_de_l_etat = Absent
+```

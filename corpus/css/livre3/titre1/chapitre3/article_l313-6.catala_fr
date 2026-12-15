@@ -1,0 +1,120 @@
+#### Article L313-6|LEGIARTI000006742456
+
+Par dérogation à l'article L313-1 et à toutes dispositions contraires, les périodes d'interruption de travail des assurés liées à un arrêt provoqué par un accident survenu ou une maladie contractée en service en qualité de sapeur-pompier volontaire ne sont pas prises en compte dans les durées de leurs droits aux prestations de l'assurance maladie dont ils peuvent bénéficier au titre des autres accidents ou maladies.
+
+Interface `PériodesNonImputablesSapeurPompierVolontaire@v1`. Version applicable à compter du 2004-08-17, sans date de fin connue.
+
+L'appelant fournit la date d'examen, la qualité d'assuré social et la liste des périodes d'interruption. L'interface répartit ces périodes entre `périodes_non_imputables` et `périodes_imputables` ; elle ne calcule pas les durées, que l'appelant somme à partir des dates.
+
+```catala
+déclaration énumération CauseDInterruptionDeTravail:
+  -- AccidentEnServiceSapeurPompierVolontaire
+  -- MaladieEnServiceSapeurPompierVolontaire
+  -- AutreAccidentOuMaladie
+
+déclaration structure PériodeDInterruptionDeTravail:
+  donnée début contenu date
+  donnée fin contenu optionnel de date
+  donnée cause contenu CauseDInterruptionDeTravail
+
+déclaration énumération SituationAssuré:
+  -- Assuré
+  -- HorsChamp
+
+déclaration champ d'application PériodesNonImputablesSapeurPompierVolontaire:
+  entrée date_d_application contenu date
+  entrée qualité_d_assuré_social contenu booléen
+  entrée périodes_d_interruption contenu liste de PériodeDInterruptionDeTravail
+  résultat situation contenu SituationAssuré
+  résultat périodes_non_imputables contenu liste de PériodeDInterruptionDeTravail
+  résultat périodes_imputables contenu liste de PériodeDInterruptionDeTravail
+
+champ d'application PériodesNonImputablesSapeurPompierVolontaire:
+  # LEGIARTI000006742456, version applicable à compter du 2004-08-17.
+  assertion date_d_application >= |2004-08-17|
+
+  # L313-6, alinéa unique : l'article s'applique aux assurés sociaux.
+  définition situation sous condition qualité_d_assuré_social conséquence égal à Assuré
+  # Hors champ : sans qualité d'assuré social, la situation vaut HorsChamp et les deux listes sont vides.
+  définition situation sous condition non qualité_d_assuré_social conséquence égal à HorsChamp
+
+  # L313-6, alinéa unique : périodes liées à un accident ou à une maladie contractée en service en qualité de sapeur-pompier volontaire.
+  définition périodes_non_imputables égal à
+    liste de interruption parmi périodes_d_interruption tel que
+      qualité_d_assuré_social et (interruption.cause = AccidentEnServiceSapeurPompierVolontaire ou interruption.cause = MaladieEnServiceSapeurPompierVolontaire)
+
+  # L313-6, alinéa unique : les autres périodes ; sans qualité d'assuré social, la liste est vide.
+  définition périodes_imputables égal à
+    liste de interruption parmi périodes_d_interruption tel que
+      qualité_d_assuré_social et non (interruption.cause = AccidentEnServiceSapeurPompierVolontaire ou interruption.cause = MaladieEnServiceSapeurPompierVolontaire)
+
+#[test]
+déclaration champ d'application TestAccident:
+  dossier champ d'application PériodesNonImputablesSapeurPompierVolontaire
+
+champ d'application TestAccident:
+  # LEGIARTI000006742456, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2004-08-17|
+  définition dossier.qualité_d_assuré_social égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une période d'accident en service, donc une seule période non imputable et aucune imputable.
+  définition dossier.périodes_d_interruption égal à [PériodeDInterruptionDeTravail { -- début: |2010-03-01| -- fin: Absent -- cause: AccidentEnServiceSapeurPompierVolontaire }]
+  assertion dossier.situation = Assuré
+  assertion (nombre de dossier.périodes_non_imputables) = 1
+  assertion (nombre de dossier.périodes_imputables) = 0
+
+#[test]
+déclaration champ d'application TestMaladie:
+  dossier champ d'application PériodesNonImputablesSapeurPompierVolontaire
+
+champ d'application TestMaladie:
+  # LEGIARTI000006742456, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2004-08-17|
+  définition dossier.qualité_d_assuré_social égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une période de maladie en service, donc une seule période non imputable et aucune imputable.
+  définition dossier.périodes_d_interruption égal à [PériodeDInterruptionDeTravail { -- début: |2012-07-01| -- fin: Présent contenu |2012-07-31| -- cause: MaladieEnServiceSapeurPompierVolontaire }]
+  assertion dossier.situation = Assuré
+  assertion (nombre de dossier.périodes_non_imputables) = 1
+  assertion (nombre de dossier.périodes_imputables) = 0
+
+#[test]
+déclaration champ d'application TestAutre:
+  dossier champ d'application PériodesNonImputablesSapeurPompierVolontaire
+
+champ d'application TestAutre:
+  # LEGIARTI000006742456, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2004-08-17|
+  définition dossier.qualité_d_assuré_social égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une période due à un autre accident, donc aucune période non imputable et une seule imputable.
+  définition dossier.périodes_d_interruption égal à [PériodeDInterruptionDeTravail { -- début: |2009-09-10| -- fin: Absent -- cause: AutreAccidentOuMaladie }]
+  assertion dossier.situation = Assuré
+  assertion (nombre de dossier.périodes_non_imputables) = 0
+  assertion (nombre de dossier.périodes_imputables) = 1
+
+#[test]
+déclaration champ d'application TestMélange:
+  dossier champ d'application PériodesNonImputablesSapeurPompierVolontaire
+
+champ d'application TestMélange:
+  # LEGIARTI000006742456, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2004-08-17|
+  définition dossier.qualité_d_assuré_social égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un accident et une maladie en service (deux non imputables) et une autre cause (une imputable).
+  définition dossier.périodes_d_interruption égal à [PériodeDInterruptionDeTravail { -- début: |2010-03-01| -- fin: Absent -- cause: AccidentEnServiceSapeurPompierVolontaire } ; PériodeDInterruptionDeTravail { -- début: |2012-07-01| -- fin: Présent contenu |2012-07-31| -- cause: MaladieEnServiceSapeurPompierVolontaire } ; PériodeDInterruptionDeTravail { -- début: |2009-09-10| -- fin: Absent -- cause: AutreAccidentOuMaladie }]
+  assertion dossier.situation = Assuré
+  assertion (nombre de dossier.périodes_non_imputables) = 2
+  assertion (nombre de dossier.périodes_imputables) = 1
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  dossier champ d'application PériodesNonImputablesSapeurPompierVolontaire
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000006742456, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans qualité d'assuré social, situation HorsChamp et listes vides, alors que des périodes existent.
+  définition dossier.qualité_d_assuré_social égal à faux
+  définition dossier.périodes_d_interruption égal à [PériodeDInterruptionDeTravail { -- début: |2010-03-01| -- fin: Absent -- cause: AccidentEnServiceSapeurPompierVolontaire } ; PériodeDInterruptionDeTravail { -- début: |2009-09-10| -- fin: Absent -- cause: AutreAccidentOuMaladie }]
+  assertion dossier.situation = HorsChamp
+  assertion (nombre de dossier.périodes_non_imputables) = 0
+  assertion (nombre de dossier.périodes_imputables) = 0
+```
