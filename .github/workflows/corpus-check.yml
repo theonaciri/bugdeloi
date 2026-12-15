@@ -144,16 +144,18 @@ jobs:
             *) finish REJECTED 'N2 · clerk test' "$status" ;;
           esac
 
-          ORACLE_DIR=$(mktemp -d)
-          trap 'rm -rf "$log" "$STAGE" "$ORACLE_DIR"' EXIT
-          chmod 755 "$ORACLE_DIR"
-          # mapfile appliqué à une substitution de processus masque l'échec du générateur.
-          bun scripts/check-oracles.ts --emit-dir "$ORACLE_DIR" > "$ORACLE_DIR/.files" 2> "$log" || finish REJECTED 'N3 · génération oracles' "$?"
-          mapfile -t ORACLE_FILES < "$ORACLE_DIR/.files"
+          ORACLE_TMP=$(mktemp -d)
+          trap 'rm -rf "$log" "$STAGE" "$ORACLE_TMP"' EXIT
+          ORACLE_DIR="$ORACLE_TMP/corpus"
+          ORACLE_LIST="$ORACLE_TMP/oracles.files"
+          mkdir -m 755 "$ORACLE_DIR"
+          # Garder la liste hors du corpus copié. La redirection directe préserve l'échec du générateur.
+          bun scripts/check-oracles.ts --emit-dir "$ORACLE_DIR" > "$ORACLE_LIST" 2> "$log" || finish REJECTED 'N3 · génération oracles' "$?"
+          mapfile -t ORACLE_FILES < "$ORACLE_LIST"
           if (( ${#ORACLE_FILES[@]} )); then
             # Même défaut de clerk pour les oracles : copie renommée, inclusions et chemins ajustés.
             ORACLE_STAGE=$(mktemp -d)
-            trap 'rm -rf "$log" "$STAGE" "$ORACLE_DIR" "$ORACLE_STAGE"' EXIT
+            trap 'rm -rf "$log" "$STAGE" "$ORACLE_TMP" "$ORACLE_STAGE"' EXIT
             tools/stage-corpus.sh "$ORACLE_DIR" "$ORACLE_STAGE" > "$log" 2>&1 || finish REJECTED 'N3 · copie des oracles' "$?"
             for i in "${!ORACLE_FILES[@]}"; do
               file=${ORACLE_FILES[$i]}
