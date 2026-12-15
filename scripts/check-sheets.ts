@@ -95,9 +95,10 @@ export function sheetErrors(
             : declHead[1] === 'énumération'
               ? 'enum'
               : 'structure'
-        currentDeclName = declHead[2]
+        const validDeclName = upperIdent.test(declHead[2])
+        currentDeclName = validDeclName ? declHead[2] : null
         scopeVars = new Set<string>()
-        if (!/@v\d+$/.test(declHead[2]) && !upperIdent.test(declHead[2]))
+        if (!/@v\d+$/.test(declHead[2]) && !validDeclName)
           fail(
             `identifiant Catala invalide « ${declHead[2]} » : seuls les lettres, chiffres, « _ » et « ' » sont admis, en commençant par une majuscule.`,
           )

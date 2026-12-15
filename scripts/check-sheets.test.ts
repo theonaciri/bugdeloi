@@ -598,6 +598,19 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     expect(errs.some((e) => e.includes('« assertion » n’est pas admise'))).toBe(true)
     expect(errs.some((e) => e.includes('type « TypeInconnu » non déclaré'))).toBe(true)
   })
+
+  test('ne lève pas d’exception sur un nom de type contenant des métacaractères regex', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération Type(Invalide[1]:',
+        '  -- Cas contenu entier',
+        "déclaration champ d'application Test:",
+        '  entrée x contenu entier',
+      ].join('\n'),
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('identifiant Catala invalide « Type(Invalide[1] »'))).toBe(true)
+  })
 })
 
 describe('projection LEGI par lot', () => {
