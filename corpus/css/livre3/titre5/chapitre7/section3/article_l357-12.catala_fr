@@ -1,0 +1,108 @@
+#### Article L357-12|LEGIARTI000006742697
+
+Les dispositions des articles L. 161-23 et les deuxième et quatrième alinéas de l'article L. 353-1 du présent code dans leur rédaction en vigueur avant la publication de la loi n° 2003-775 du 21 août 2003 portant réforme des retraites sont applicables aux pensions de veuve ou de veuf dues au titre du code local des assurances sociales du 19 juillet 1911 et au titre de la loi du 20 décembre 1911 en vigueur dans les départements du Haut-Rhin, du Bas-Rhin et de la Moselle. Les dispositions de l'article L. 353-3 du présent code sont applicables au conjoint divorcé d'un assuré ressortissant du code local des assurances sociales du 19 juillet 1911 et au titre de la loi du 20 décembre 1911 dans les départements du Haut-Rhin, du Bas-Rhin et de la Moselle. Les modalités d'application et d'adaptation du présent article sont fixées par décret. Les dispositions du présent article sont applicables aux pensions prenant effet à compter du 1er juillet 2004.
+
+Interface `ApplicationL357_12@v2`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'appelant fournit la date d'application de cette version et, s'il est connu, la date d'effet de la pension de veuve ou de veuf ; les sorties distinguent les renvois du premier alinéa, réservés aux pensions du régime local visé, et le renvoi à L. 353-3, réservé au conjoint divorcé d’un assuré du régime visé. Tous ces renvois supposent une prise d’effet au 1er juillet 2004 ou après.
+
+```catala
+déclaration énumération ApplicationL357_12Issue:
+  -- Applicable
+  -- NonApplicable
+  -- ÀQualifier
+
+déclaration champ d'application ApplicationL357_12:
+  entrée date_d_application contenu date
+  entrée date_d_effet_de_la_pension contenu optionnel de date
+  entrée régime_local_visé_par_l_article contenu optionnel de booléen
+  entrée conjoint_divorcé_d_un_assuré_du_régime_visé contenu optionnel de booléen
+  résultat renvoi_L353_3_applicable contenu ApplicationL357_12Issue
+  résultat renvois_du_présent_article_applicables contenu ApplicationL357_12Issue
+
+champ d'application ApplicationL357_12:
+  # LEGIARTI000006742697 : version applicable à compter du 20 décembre 2005.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article L357-12, premier et dernier alinéas : régime visé et date d'effet.
+  définition renvois_du_présent_article_applicables égal à
+    selon date_d_effet_de_la_pension sous forme
+    -- Absent : si régime_local_visé_par_l_article = Présent contenu faux alors NonApplicable sinon ÀQualifier
+    -- Présent contenu date_d_effet :
+      # CSS, article L357-12, dernier alinéa : la date seuil est incluse.
+      si date_d_effet < |2004-07-01| ou régime_local_visé_par_l_article = Présent contenu faux alors NonApplicable
+      sinon si régime_local_visé_par_l_article = Présent contenu vrai alors Applicable
+      sinon ÀQualifier
+
+  # Article L357-12, deuxième et dernier alinéas : conjoint divorcé de l'assuré relevant du régime visé.
+  définition renvoi_L353_3_applicable égal à
+    selon date_d_effet_de_la_pension sous forme
+    -- Absent : si conjoint_divorcé_d_un_assuré_du_régime_visé = Présent contenu faux alors NonApplicable sinon ÀQualifier
+    -- Présent contenu date_d_effet :
+      # CSS, article L357-12, dernier alinéa : la date seuil est incluse.
+      si date_d_effet < |2004-07-01| ou conjoint_divorcé_d_un_assuré_du_régime_visé = Présent contenu faux alors NonApplicable
+      sinon si conjoint_divorcé_d_un_assuré_du_régime_visé = Présent contenu vrai alors Applicable
+      sinon ÀQualifier
+
+#[test]
+déclaration champ d'application TestApplicationL357_12PensionAvantLePremierJuillet2004:
+  pension champ d'application ApplicationL357_12
+champ d'application TestApplicationL357_12PensionAvantLePremierJuillet2004:
+  # LEGIARTI000006742697, date de début de la version : le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : la pension prend effet la veille de la borne ; les renvois ne s'appliquent pas.
+  définition pension.date_d_effet_de_la_pension égal à Présent contenu |2004-06-30|
+  définition pension.régime_local_visé_par_l_article égal à Présent contenu vrai
+  définition pension.conjoint_divorcé_d_un_assuré_du_régime_visé égal à Présent contenu faux
+  assertion pension.renvois_du_présent_article_applicables = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicationL357_12PensionAuPremierJuillet2004:
+  pension champ d'application ApplicationL357_12
+champ d'application TestApplicationL357_12PensionAuPremierJuillet2004:
+  # LEGIARTI000006742697, date de début de la version : le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : la pension prend effet le jour même de la borne ; les renvois s'appliquent.
+  définition pension.date_d_effet_de_la_pension égal à Présent contenu |2004-07-01|
+  définition pension.régime_local_visé_par_l_article égal à Présent contenu vrai
+  définition pension.conjoint_divorcé_d_un_assuré_du_régime_visé égal à Présent contenu faux
+  assertion pension.renvois_du_présent_article_applicables = Applicable
+
+#[test]
+déclaration champ d'application TestApplicationL357_12PensionApresLePremierJuillet2004:
+  pension champ d'application ApplicationL357_12
+champ d'application TestApplicationL357_12PensionApresLePremierJuillet2004:
+  # LEGIARTI000006742697, date de début de la version : le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : la pension prend effet le lendemain de la borne ; les renvois s'appliquent.
+  définition pension.date_d_effet_de_la_pension égal à Présent contenu |2004-07-02|
+  définition pension.régime_local_visé_par_l_article égal à Présent contenu vrai
+  définition pension.conjoint_divorcé_d_un_assuré_du_régime_visé égal à Présent contenu faux
+  assertion pension.renvois_du_présent_article_applicables = Applicable
+
+#[test]
+déclaration champ d'application TestApplicationL357_12DateDEffetInconnue:
+  pension champ d'application ApplicationL357_12
+champ d'application TestApplicationL357_12DateDEffetInconnue:
+  # LEGIARTI000006742697, date de début de la version : le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : la date d'effet de la pension est inconnue ; la sortie reste à qualifier.
+  définition pension.date_d_effet_de_la_pension égal à Absent
+  définition pension.régime_local_visé_par_l_article égal à Présent contenu vrai
+  définition pension.conjoint_divorcé_d_un_assuré_du_régime_visé égal à Présent contenu faux
+  assertion pension.renvois_du_présent_article_applicables = ÀQualifier
+
+#[test]
+déclaration champ d'application TestApplicationL357_12PensionHorsRégime:
+  pension champ d'application ApplicationL357_12
+champ d'application TestApplicationL357_12PensionHorsRégime:
+  # LEGIARTI000006742697, date de début de la version : le cas s'applique dès le premier jour.
+  définition pension.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : la date franchit le seuil, mais ni le régime local ni la condition de conjoint divorcé ne sont établis.
+  définition pension.date_d_effet_de_la_pension égal à Présent contenu |2004-07-01|
+  définition pension.régime_local_visé_par_l_article égal à Présent contenu faux
+  définition pension.conjoint_divorcé_d_un_assuré_du_régime_visé égal à Présent contenu faux
+  assertion pension.renvois_du_présent_article_applicables = NonApplicable
+
+  assertion pension.renvoi_L353_3_applicable = NonApplicable
+```

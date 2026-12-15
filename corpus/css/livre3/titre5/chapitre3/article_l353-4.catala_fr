@@ -1,0 +1,83 @@
+#### Article L353-4|LEGIARTI000006742684
+
+Toute pension de réversion dont le bénéfice a été sollicité auprès du régime général de sécurité sociale peut faire l'objet d'une avance financée sur les fonds d'action sanitaire et sociale, remboursée par les fonds des prestations légales, dans la limite des droits établis dans ce régime.
+
+Interface `AvanceRéversionL353_4@v1`. Version applicable à compter du 1987-01-28, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'existence d'une demande de pension de réversion auprès du régime général, le montant de l'avance demandée et les droits établis dans ce régime (ou leur absence). La sortie plafonne l'avance aux droits connus : `AvancePlafonnée` porte le montant au plus accordable, `DroitsInconnus` signale que les droits ne sont pas fournis, `NonÉligible` qu'aucune avance n'est prévue sans demande de pension ; l'octroi effectif reste une faculté (« peut faire l'objet ») et le financement de l'avance est hors périmètre.
+
+```catala
+déclaration énumération AvanceRéversionL353_4Issue:
+  -- AvancePlafonnée contenu argent
+  -- NonÉligible
+  -- DroitsInconnus
+
+déclaration champ d'application AvanceRéversionL353_4:
+  entrée date_d_application contenu date
+  entrée bénéfice_de_la_pension_sollicité_auprès_du_régime_général contenu booléen
+  entrée montant_de_l_avance_demandée contenu argent
+  entrée droits_établis_dans_le_régime contenu optionnel de argent
+  résultat avance_au_plus_accordable contenu AvanceRéversionL353_4Issue
+
+champ d'application AvanceRéversionL353_4:
+  # LEGIARTI000006742684 : version applicable à compter du 1987-01-28 (CSS, article L353-4).
+  assertion date_d_application >= |1987-01-28|
+
+  # Article L353-4, alinéa unique : sans demande de pension, aucune avance n'est prévue ; les droits établis plafonnent l'avance et leur établissement relève d'autres textes.
+  définition avance_au_plus_accordable égal à
+    selon droits_établis_dans_le_régime sous forme
+    -- Absent : si bénéfice_de_la_pension_sollicité_auprès_du_régime_général alors DroitsInconnus sinon NonÉligible
+    -- Présent contenu droits : si non bénéfice_de_la_pension_sollicité_auprès_du_régime_général alors NonÉligible sinon AvancePlafonnée contenu (si montant_de_l_avance_demandée <= droits alors montant_de_l_avance_demandée sinon droits)
+
+#[test]
+déclaration champ d'application TestAvanceRéversionL353_4:
+  bénéficiaire champ d'application AvanceRéversionL353_4
+
+champ d'application TestAvanceRéversionL353_4:
+  # LEGIARTI000006742684, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1987-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; min(1 000 €, 800 €) = 800 €.
+  définition bénéficiaire.bénéfice_de_la_pension_sollicité_auprès_du_régime_général égal à vrai
+  définition bénéficiaire.montant_de_l_avance_demandée égal à 1 000 €
+  définition bénéficiaire.droits_établis_dans_le_régime égal à Présent contenu 800 €
+  assertion bénéficiaire.avance_au_plus_accordable = AvancePlafonnée contenu 800 €
+
+#[test]
+déclaration champ d'application TestAvanceRéversionL353_4AvanceInferieure:
+  bénéficiaire champ d'application AvanceRéversionL353_4
+
+champ d'application TestAvanceRéversionL353_4AvanceInferieure:
+  # LEGIARTI000006742684, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1987-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; min(500 €, 800 €) = 500 €.
+  définition bénéficiaire.bénéfice_de_la_pension_sollicité_auprès_du_régime_général égal à vrai
+  définition bénéficiaire.montant_de_l_avance_demandée égal à 500 €
+  définition bénéficiaire.droits_établis_dans_le_régime égal à Présent contenu 800 €
+  assertion bénéficiaire.avance_au_plus_accordable = AvancePlafonnée contenu 500 €
+
+#[test]
+déclaration champ d'application TestAvanceRéversionL353_4SansDemande:
+  bénéficiaire champ d'application AvanceRéversionL353_4
+
+champ d'application TestAvanceRéversionL353_4SansDemande:
+  # LEGIARTI000006742684, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1987-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans demande de pension, aucune avance n'est prévue.
+  définition bénéficiaire.bénéfice_de_la_pension_sollicité_auprès_du_régime_général égal à faux
+  définition bénéficiaire.montant_de_l_avance_demandée égal à 1 000 €
+  définition bénéficiaire.droits_établis_dans_le_régime égal à Présent contenu 800 €
+  assertion bénéficiaire.avance_au_plus_accordable = NonÉligible
+
+#[test]
+déclaration champ d'application TestAvanceRéversionL353_4DroitsInconnus:
+  bénéficiaire champ d'application AvanceRéversionL353_4
+
+champ d'application TestAvanceRéversionL353_4DroitsInconnus:
+  # LEGIARTI000006742684, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1987-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits non établis, le plafond reste inconnu.
+  définition bénéficiaire.bénéfice_de_la_pension_sollicité_auprès_du_régime_général égal à vrai
+  définition bénéficiaire.montant_de_l_avance_demandée égal à 1 000 €
+  définition bénéficiaire.droits_établis_dans_le_régime égal à Absent
+  assertion bénéficiaire.avance_au_plus_accordable = DroitsInconnus
+```

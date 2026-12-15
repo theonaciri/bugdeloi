@@ -1,0 +1,236 @@
+#### Article L355-1|LEGIARTI000006742685
+
+Une majoration pour aide constante d'une tierce personne est accordée aux titulaires de pensions d'invalidité qui remplissent les conditions prévues au 3° de l'article L. 341-4, et aux titulaires de pensions de vieillesse substituées à des pensions d'invalidité qui viendraient à remplir ces conditions postérieurement à l'âge auquel s'ouvre le droit à pension de vieillesse et antérieurement à un âge plus élevé. Peuvent, en outre, obtenir cette majoration les titulaires d'une pension de vieillesse révisée pour inaptitude au travail et les titulaires d'une pension de vieillesse attribuée pour inaptitude au travail en application de l'article L. 351-8, lorsqu'ils remplissent soit au moment de la liquidation de leur droit, soit postérieurement mais avant le plus élevé des âges mentionnés au précédent alinéa, les conditions d'invalidité prévues au 3° de l'article L. 341-4.
+
+Interface `MajorationTiercePersonneL355_1@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit le titre du bénéficiaire, l'état de remplissement des conditions d'invalidité du 3° de l'article L. 341-4 (avec, le cas échéant, l'âge auquel elles sont remplies), les deux âges de référence et la condition de liquidation ; `majoration_accordée` dit si la majoration pour aide constante d'une tierce personne est accordée, refusée, ou reste à qualifier quand l'âge de remplissement est inconnu.
+
+```catala
+déclaration énumération MajorationTiercePersonneL355_1Titre:
+  -- PensionInvalidité
+  -- PensionVieillesseSubstituéeÀPensionInvalidité
+  -- PensionVieillesseRéviséePourInaptitude
+  -- PensionVieillesseAttribuéePourInaptitudeL351_8
+  -- HorsChamp
+
+déclaration énumération MajorationTiercePersonneL355_1Remplissement:
+  -- RempliesÀLÂge contenu entier
+  -- JamaisRemplies
+  -- ÂgeInconnu
+
+déclaration énumération MajorationTiercePersonneL355_1Décision:
+  -- Accordée
+  -- Refusée
+  -- ÀQualifier
+
+déclaration champ d'application MajorationTiercePersonneL355_1:
+  entrée date_d_application contenu date
+  entrée titre contenu MajorationTiercePersonneL355_1Titre
+  entrée remplissement_des_conditions_du_3_de_L341_4 contenu MajorationTiercePersonneL355_1Remplissement
+  entrée âge_d_ouverture_du_droit_à_pension_de_vieillesse contenu entier
+  entrée âge_plus_élevé_mentionné_au_premier_alinéa contenu entier
+  entrée conditions_remplies_au_moment_de_la_liquidation contenu booléen
+  résultat majoration_accordée contenu MajorationTiercePersonneL355_1Décision
+
+champ d'application MajorationTiercePersonneL355_1:
+  # LEGIARTI000006742685 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L355-1 : le titre du bénéficiaire sélectionne l'alinéa applicable ; à défaut
+  # d'un titre visé, aucune majoration n'est ouverte.
+  définition majoration_accordée égal à
+    selon titre sous forme
+    -- PensionInvalidité :
+      # Article L355-1, premier alinéa : les titulaires de pensions d'invalidité qui
+      # remplissent les conditions du 3° de L. 341-4 ont droit à la majoration.
+      (selon remplissement_des_conditions_du_3_de_L341_4 sous forme
+       -- RempliesÀLÂge contenu âge_remplissement : Accordée
+       -- JamaisRemplies : Refusée
+       -- ÂgeInconnu : ÀQualifier)
+    -- PensionVieillesseSubstituéeÀPensionInvalidité :
+      # Article L355-1, premier alinéa : les conditions doivent être remplies
+      # postérieurement à l'âge d'ouverture du droit et antérieurement à l'âge plus élevé.
+      (selon remplissement_des_conditions_du_3_de_L341_4 sous forme
+       -- RempliesÀLÂge contenu âge_remplissement :
+         (si âge_remplissement > âge_d_ouverture_du_droit_à_pension_de_vieillesse et âge_remplissement < âge_plus_élevé_mentionné_au_premier_alinéa alors Accordée sinon Refusée)
+       -- JamaisRemplies : Refusée
+       -- ÂgeInconnu : ÀQualifier)
+    -- PensionVieillesseRéviséePourInaptitude :
+      # Article L355-1, deuxième alinéa : conditions remplies soit à la liquidation,
+      # soit postérieurement mais avant le plus élevé des âges du premier alinéa.
+      (si conditions_remplies_au_moment_de_la_liquidation alors Accordée
+       sinon (selon remplissement_des_conditions_du_3_de_L341_4 sous forme
+              -- RempliesÀLÂge contenu âge_remplissement :
+                (si âge_remplissement < âge_plus_élevé_mentionné_au_premier_alinéa alors Accordée sinon Refusée)
+              -- JamaisRemplies : Refusée
+              -- ÂgeInconnu : ÀQualifier))
+    -- PensionVieillesseAttribuéePourInaptitudeL351_8 :
+      # Article L355-1, deuxième alinéa : même condition, pour une pension attribuée
+      # pour inaptitude au travail en application de l'article L. 351-8.
+      (si conditions_remplies_au_moment_de_la_liquidation alors Accordée
+       sinon (selon remplissement_des_conditions_du_3_de_L341_4 sous forme
+              -- RempliesÀLÂge contenu âge_remplissement :
+                (si âge_remplissement < âge_plus_élevé_mentionné_au_premier_alinéa alors Accordée sinon Refusée)
+              -- JamaisRemplies : Refusée
+              -- ÂgeInconnu : ÀQualifier))
+    -- HorsChamp :
+      # Article L355-1 : hors des titres visés par les deux alinéas, la majoration
+      # pour aide constante d'une tierce personne n'est pas accordée.
+      Refusée
+
+#[test]
+déclaration champ d'application TestInvaliditéRempliesÀLÂge:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestInvaliditéRempliesÀLÂge:
+  # LEGIARTI000006742685 : date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pension d'invalidité, conditions remplies à 60 ans.
+  définition bénéficiaire.titre égal à PensionInvalidité
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 60
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Accordée
+
+#[test]
+déclaration champ d'application TestInvaliditéJamaisRemplies:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestInvaliditéJamaisRemplies:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : pension d'invalidité, conditions jamais remplies.
+  définition bénéficiaire.titre égal à PensionInvalidité
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à JamaisRemplies
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Refusée
+
+#[test]
+déclaration champ d'application TestInvaliditéÂgeInconnu:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestInvaliditéÂgeInconnu:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : pension d'invalidité, âge de remplissement inconnu.
+  définition bénéficiaire.titre égal à PensionInvalidité
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à ÂgeInconnu
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = ÀQualifier
+
+#[test]
+déclaration champ d'application TestSubstituéeÀLÂgeDOuverture:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestSubstituéeÀLÂgeDOuverture:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : âges 65 et 70 ; conditions remplies à l'âge d'ouverture, pas « postérieurement ».
+  définition bénéficiaire.titre égal à PensionVieillesseSubstituéeÀPensionInvalidité
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 65
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Refusée
+
+#[test]
+déclaration champ d'application TestSubstituéeUnAnAprèsLOuverture:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestSubstituéeUnAnAprèsLOuverture:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : âges 65 et 70 ; conditions remplies à 66 ans, entre les deux âges.
+  définition bénéficiaire.titre égal à PensionVieillesseSubstituéeÀPensionInvalidité
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 66
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Accordée
+
+#[test]
+déclaration champ d'application TestSubstituéeÀLÂgePlusÉlevé:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestSubstituéeÀLÂgePlusÉlevé:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : âges 65 et 70 ; conditions remplies à 70 ans, pas « antérieurement ».
+  définition bénéficiaire.titre égal à PensionVieillesseSubstituéeÀPensionInvalidité
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 70
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Refusée
+
+#[test]
+déclaration champ d'application TestRéviséeConditionsRempliesÀLaLiquidation:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestRéviséeConditionsRempliesÀLaLiquidation:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : conditions d'invalidité remplies dès la liquidation ; l'âge importe peu.
+  définition bénéficiaire.titre égal à PensionVieillesseRéviséePourInaptitude
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à JamaisRemplies
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à vrai
+  assertion bénéficiaire.majoration_accordée = Accordée
+
+#[test]
+déclaration champ d'application TestRéviséeAvantLÂgePlusÉlevé:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestRéviséeAvantLÂgePlusÉlevé:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : pas à la liquidation, conditions remplies plus tard à 68 ans, avant 70.
+  définition bénéficiaire.titre égal à PensionVieillesseRéviséePourInaptitude
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 68
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Accordée
+
+#[test]
+déclaration champ d'application TestRéviséeÀLÂgePlusÉlevé:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestRéviséeÀLÂgePlusÉlevé:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : pas à la liquidation, conditions remplies à 70 ans, pas avant 70.
+  définition bénéficiaire.titre égal à PensionVieillesseRéviséePourInaptitude
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 70
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Refusée
+
+#[test]
+déclaration champ d'application TestAttribuéePourInaptitudeL351_8:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestAttribuéePourInaptitudeL351_8:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : pension attribuée pour inaptitude, conditions remplies à 66 ans, avant 70.
+  définition bénéficiaire.titre égal à PensionVieillesseAttribuéePourInaptitudeL351_8
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à RempliesÀLÂge contenu 66
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Accordée
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  bénéficiaire champ d'application MajorationTiercePersonneL355_1
+
+champ d'application TestHorsChamp:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : titre non visé par les deux alinéas de l'article.
+  définition bénéficiaire.titre égal à HorsChamp
+  définition bénéficiaire.remplissement_des_conditions_du_3_de_L341_4 égal à JamaisRemplies
+  définition bénéficiaire.âge_d_ouverture_du_droit_à_pension_de_vieillesse égal à 65
+  définition bénéficiaire.âge_plus_élevé_mentionné_au_premier_alinéa égal à 70
+  définition bénéficiaire.conditions_remplies_au_moment_de_la_liquidation égal à faux
+  assertion bénéficiaire.majoration_accordée = Refusée
+```
