@@ -1201,6 +1201,9 @@ function parseArgs(argv: string[]) {
   return opts
 }
 
+/** Contributions acceptées depuis le lancement ; sert à espacer les cycles quand aucun rédacteur ne répond. */
+let acceptedCount = 0
+
 async function runSingleBatch(
   runner: Runner,
   opts: ReturnType<typeof parseArgs>,
@@ -1338,6 +1341,7 @@ async function runSingleBatch(
         if (errs.length === 0) {
           okClaims.push({ claim, path: relPath, content: fullContent, writer, attempts })
           console.log(`[OK] ${relPath} (${writer.model}, ${attempts} essai(s))`)
+          acceptedCount++
           done = true
           break
         }
@@ -1555,9 +1559,20 @@ async function main() {
 
   const writerIdxRef = { current: 0 }
   for (let round = 1; round <= opts.loop; round++) {
+    // Tous les rédacteurs ont renvoyé un plafond : inutile de sortir, le prochain créneau peut rouvrir.
+    if (writerIdxRef.current >= opts.writers.length) {
+      console.log('[factory] Tous les rédacteurs ont atteint leur plafond ; nouvelle tentative dans 30 min.')
+      await Bun.sleep(30 * 60 * 1000)
+      writerIdxRef.current = 0
+    }
     console.log(`[factory] === Cycle ${round} ===`)
+    const before = acceptedCount
     const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef)
     if (!keepGoing) break
+    if (acceptedCount === before) {
+      console.log('[factory] Aucune contribution acceptée à ce cycle ; pause de 5 min avant le suivant.')
+      await Bun.sleep(5 * 60 * 1000)
+    }
   }
 }
 
