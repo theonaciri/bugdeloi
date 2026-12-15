@@ -46,6 +46,8 @@
 
 ## Journal des décisions
 
+- Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
+
 - 14/12/2026 · OpenAI · PR #676, cache local. Les contrôles globaux utilisent les chemins et contenus capturés pour la clé. La clé est écrite après succès uniquement. Régression couverte lors d’une modification temporaire suivie du retour au contenu initial. N4 et les fiches demandées restent rejoués.
 
 - 14/12/2026 · OpenAI · PR #676, retour de revue. Les fiches illisibles sont signalées avant les appels LEGI. Le test CLI couvre un lot entièrement refusé et un lot mixte où seule la fiche lisible est envoyée.
