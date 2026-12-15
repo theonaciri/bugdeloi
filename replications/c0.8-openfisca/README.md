@@ -17,20 +17,24 @@ Depuis la racine du dépôt, après `bun install` :
 
 ```bash
 cd replications/c0.8-openfisca
-python3 -m venv .venv && .venv/bin/pip install openfisca-france
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements-current.lock.txt
 cd ../.. && bun replications/c0.8-openfisca/run.ts
 ```
 
-Pour retrouver les versions du rapport consigné, installez
-`-r requirements.txt` au lieu de `openfisca-france`.
+Le verrou du rejeu courant utilise les versions stables OpenFisca-France 177.1.9 et
+OpenFisca-Core 46.1.1. NumPy reste en 2.3.5 : OpenFisca-France exige NumPy < 2.4.
+
+Pour reproduire les versions du rapport consigné plutôt que lancer un nouveau rejeu,
+installez `-r requirements.txt`. Ce fichier et les rapports historiques restent gelés.
 
 Sur Debian ou Ubuntu, si `python3 -m venv` signale l'absence de `ensurepip` et que `pip` est
 déjà installé sur le système :
 
 ```bash
 cd replications/c0.8-openfisca
-python3 -m venv --without-pip .venv
-python3 -m pip --python .venv/bin/python install -r requirements.txt
+python3.12 -m venv --without-pip .venv
+python3 -m pip --python .venv/bin/python install -r requirements-current.lock.txt
 ```
 
 Compter environ 150 Mo de disque et deux minutes de calcul sur 4 cœurs ARM64.
