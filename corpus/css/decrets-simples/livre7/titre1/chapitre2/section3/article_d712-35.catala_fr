@@ -1,0 +1,111 @@
+#### Article D712-35|LEGIARTI000006738847
+
+Lorsqu'il n'est pas possible de créer une section locale, les mutuelles ou sections de mutuelles constituées entre fonctionnaires, ainsi que les unions ou sections d'unions de telles mutuelles, sont habilitées de plein droit à exercer le rôle de correspondantes de la caisse primaire d'assurance maladie lorsqu'elles groupent au minimum 100 adhérents. Les organismes ne groupant pas ce nombre minimum d'adhérents doivent constituer une union qui exercera le rôle de correspondant.
+
+Interface `CorrespondantD712_35@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation, si une section locale peut être créée, si l'organisme est une mutuelle ou une union de fonctionnaires, et son nombre d'adhérents groupés. `statut` vaut `HorsChamp` si l'article ne s'applique pas, `CorrespondantDePleinDroit` si l'organisme groupe au moins 100 adhérents, et `UnionAConstituer` sinon.
+
+```catala
+déclaration énumération CorrespondantD712_35Statut:
+  -- HorsChamp
+  -- CorrespondantDePleinDroit
+  -- UnionAConstituer
+
+déclaration champ d'application CorrespondantD712_35:
+  entrée date_d_application contenu date
+  entrée création_section_locale_possible contenu booléen
+  entrée organisme_est_mutuelle_ou_union_de_fonctionnaires contenu booléen
+  entrée nombre_adhérents_groupés contenu entier
+  résultat statut contenu CorrespondantD712_35Statut
+
+champ d'application CorrespondantD712_35:
+  # LEGIARTI000006738847, version applicable à compter du 1985-12-21 : l'article ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D712-35, première phrase : l'article ne s'applique qu'à défaut de section locale, et seulement aux mutuelles et unions de fonctionnaires.
+  définition statut sous condition
+    création_section_locale_possible
+    ou non organisme_est_mutuelle_ou_union_de_fonctionnaires
+  conséquence égal à HorsChamp
+
+  définition statut sous condition
+    non création_section_locale_possible
+    et organisme_est_mutuelle_ou_union_de_fonctionnaires
+    # CSS, article D712-35, première phrase : au minimum 100 adhérents groupés (LEGIARTI000006738847).
+    et nombre_adhérents_groupés >= 100
+  conséquence égal à CorrespondantDePleinDroit
+
+  # TODO juridique : le texte ne dit pas comment décompter les adhérents qui relèvent à la fois d'une section et de son union ; l'entrée est fournie telle quelle.
+  définition statut sous condition
+    non création_section_locale_possible
+    et organisme_est_mutuelle_ou_union_de_fonctionnaires
+    # CSS, article D712-35, seconde phrase : en deçà de 100 adhérents groupés, constituer une union correspondante (LEGIARTI000006738847).
+    et nombre_adhérents_groupés < 100
+  conséquence égal à UnionAConstituer
+
+#[test]
+déclaration champ d'application TestCorrespondantD712_35Seuil100:
+  organisme champ d'application CorrespondantD712_35
+
+champ d'application TestCorrespondantD712_35Seuil100:
+  # LEGIARTI000006738847, date de début de la version : le cas s'applique dès le premier jour.
+  définition organisme.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 adhérents, seuil inclusif : plein droit.
+  définition organisme.création_section_locale_possible égal à faux
+  définition organisme.organisme_est_mutuelle_ou_union_de_fonctionnaires égal à vrai
+  définition organisme.nombre_adhérents_groupés égal à 100
+  assertion organisme.statut = CorrespondantDePleinDroit
+
+#[test]
+déclaration champ d'application TestCorrespondantD712_35Seuil101:
+  organisme champ d'application CorrespondantD712_35
+
+champ d'application TestCorrespondantD712_35Seuil101:
+  # LEGIARTI000006738847, date de début de la version : le cas s'applique dès le premier jour.
+  définition organisme.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 101 adhérents, au-dessus du seuil : plein droit.
+  définition organisme.création_section_locale_possible égal à faux
+  définition organisme.organisme_est_mutuelle_ou_union_de_fonctionnaires égal à vrai
+  définition organisme.nombre_adhérents_groupés égal à 101
+  assertion organisme.statut = CorrespondantDePleinDroit
+
+#[test]
+déclaration champ d'application TestCorrespondantD712_35Seuil99:
+  organisme champ d'application CorrespondantD712_35
+
+champ d'application TestCorrespondantD712_35Seuil99:
+  # LEGIARTI000006738847, date de début de la version : le cas s'applique dès le premier jour.
+  définition organisme.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 99 adhérents, sous le seuil : union à constituer.
+  définition organisme.création_section_locale_possible égal à faux
+  définition organisme.organisme_est_mutuelle_ou_union_de_fonctionnaires égal à vrai
+  définition organisme.nombre_adhérents_groupés égal à 99
+  assertion organisme.statut = UnionAConstituer
+
+#[test]
+déclaration champ d'application TestCorrespondantD712_35SectionLocalePossible:
+  organisme champ d'application CorrespondantD712_35
+
+champ d'application TestCorrespondantD712_35SectionLocalePossible:
+  # LEGIARTI000006738847, date de début de la version : le cas s'applique dès le premier jour.
+  définition organisme.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; section locale possible : hors champ, malgré 150 adhérents.
+  définition organisme.création_section_locale_possible égal à vrai
+  définition organisme.organisme_est_mutuelle_ou_union_de_fonctionnaires égal à vrai
+  définition organisme.nombre_adhérents_groupés égal à 150
+  assertion organisme.statut = HorsChamp
+
+#[test]
+déclaration champ d'application TestCorrespondantD712_35HorsMutuelle:
+  organisme champ d'application CorrespondantD712_35
+
+champ d'application TestCorrespondantD712_35HorsMutuelle:
+  # LEGIARTI000006738847, date de début de la version : le cas s'applique dès le premier jour.
+  définition organisme.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme qui n'est ni mutuelle ni union de fonctionnaires : hors champ, malgré 150 adhérents.
+  définition organisme.création_section_locale_possible égal à faux
+  définition organisme.organisme_est_mutuelle_ou_union_de_fonctionnaires égal à faux
+  définition organisme.nombre_adhérents_groupés égal à 150
+  assertion organisme.statut = HorsChamp
+```

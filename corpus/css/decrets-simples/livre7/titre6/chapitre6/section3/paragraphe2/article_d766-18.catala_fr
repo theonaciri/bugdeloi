@@ -1,0 +1,235 @@
+#### Article D766-18|LEGIARTI000006738756
+
+Le nombre des bulletins de vote que chaque liste de candidats peut faire imprimer ne doit pas excéder de plus de vingt pour cent le double du nombre des électeurs au conseil d'administration de la caisse des Français de l'étranger. Les bulletins ont un format de 148 x 210 mm. Les bulletins ne doivent pas comporter d'autres mentions que le nom de la caisse des Français de l'étranger, le titre de la liste ainsi que le nom et le prénom de chaque candidat. Ces mentions doivent figurer sur un seul côté du bulletin.
+
+Interface `BulletinsDeVoteCfe@v1`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+L'appelant fournit le nombre d'électeurs, le nombre de bulletins imprimés et, facultativement, la base des vingt pour cent. La sortie donne le plafond et dit si le nombre de bulletins et le bulletin sont conformes, ou s'ils restent à qualifier.
+
+```catala
+déclaration énumération BulletinsDeVoteCfeBaseDuPourcentage:
+  -- SurLeDoubleDesElecteurs
+  -- SurLeNombreDElecteurs
+
+déclaration énumération BulletinsDeVoteCfePlafond:
+  -- PlafondFixe contenu décimal
+  -- PlafondAQualifier
+
+déclaration énumération BulletinsDeVoteCfeConformite:
+  -- Conforme
+  -- NonConforme
+  -- ConformiteAQualifier
+
+déclaration champ d'application BulletinsDeVoteCfe:
+  entrée date_d_application contenu date
+  entrée nombre_d_electeurs_au_conseil contenu entier
+  entrée nombre_de_bulletins_imprimes contenu entier
+  entrée appréciation_base_du_pourcentage contenu optionnel de BulletinsDeVoteCfeBaseDuPourcentage
+  entrée format_conforme contenu booléen
+  entrée mentions_conformes contenu booléen
+  entrée mentions_sur_un_seul_cote contenu booléen
+  résultat plafond_de_bulletins contenu BulletinsDeVoteCfePlafond
+  résultat nombre_de_bulletins_conforme contenu BulletinsDeVoteCfeConformite
+  résultat bulletin_conforme contenu BulletinsDeVoteCfeConformite
+  interne electeurs_en_décimal contenu décimal
+  interne bulletins_en_décimal contenu décimal
+  interne plafond_sur_double contenu décimal
+  interne plafond_sur_nombre contenu décimal
+
+champ d'application BulletinsDeVoteCfe:
+  # LEGIARTI000006738756, version applicable du 2002-04-21 : la règle ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2002-04-21|
+
+  définition electeurs_en_décimal égal à décimal de nombre_d_electeurs_au_conseil
+  définition bulletins_en_décimal égal à décimal de nombre_de_bulletins_imprimes
+
+  # CSS, article D766-18, première phrase : le double des électeurs, majoré de vingt pour cent du double, donne 2,4 fois le nombre des électeurs.
+  définition plafond_sur_double égal à 2,4 * electeurs_en_décimal
+
+  # CSS, article D766-18, première phrase : le double des électeurs, majoré de vingt pour cent du nombre des électeurs, donne 2,2 fois le nombre des électeurs.
+  définition plafond_sur_nombre égal à 2,2 * electeurs_en_décimal
+
+  définition plafond_de_bulletins égal à
+    selon appréciation_base_du_pourcentage sous forme
+    -- Présent contenu base_retenue :
+      (selon base_retenue sous forme
+       -- SurLeDoubleDesElecteurs : PlafondFixe contenu plafond_sur_double
+       -- SurLeNombreDElecteurs : PlafondFixe contenu plafond_sur_nombre)
+    -- Absent : PlafondAQualifier
+
+  définition nombre_de_bulletins_conforme égal à
+    selon plafond_de_bulletins sous forme
+    -- PlafondFixe contenu plafond_retenu :
+      si bulletins_en_décimal <= plafond_retenu alors Conforme sinon NonConforme
+    -- PlafondAQualifier :
+      si bulletins_en_décimal <= plafond_sur_nombre alors Conforme
+      sinon si bulletins_en_décimal > plafond_sur_double alors NonConforme
+      sinon ConformiteAQualifier
+
+  définition bulletin_conforme égal à
+    si non format_conforme ou non mentions_conformes ou non mentions_sur_un_seul_cote alors NonConforme
+    sinon (selon nombre_de_bulletins_conforme sous forme
+      -- Conforme : Conforme
+      -- NonConforme : NonConforme
+      -- ConformiteAQualifier : ConformiteAQualifier)
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeBaseDoubleBorne:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeBaseDoubleBorne:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2,4 × 100 = 240, donc 240 bulletins restent conformes.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 240
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeDoubleDesElecteurs
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 240,0
+  assertion x.nombre_de_bulletins_conforme = Conforme
+  assertion x.bulletin_conforme = Conforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeBaseDoubleDepasse:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeBaseDoubleDepasse:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 241 bulletins dépassent 2,4 × 100 = 240.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 241
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeDoubleDesElecteurs
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 240,0
+  assertion x.nombre_de_bulletins_conforme = NonConforme
+  assertion x.bulletin_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeBaseNombreBorne:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeBaseNombreBorne:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2,2 × 100 = 220, donc 220 bulletins restent conformes.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 220
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeNombreDElecteurs
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 220,0
+  assertion x.nombre_de_bulletins_conforme = Conforme
+  assertion x.bulletin_conforme = Conforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeBaseNombreDepasse:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeBaseNombreDepasse:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 221 bulletins dépassent 2,2 × 100 = 220.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 221
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeNombreDElecteurs
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 220,0
+  assertion x.nombre_de_bulletins_conforme = NonConforme
+  assertion x.bulletin_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeSansBaseConforme:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeSansBaseConforme:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 220 bulletins ≤ 2,2 × 100, donc conformes sans base retenue.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 220
+  définition x.appréciation_base_du_pourcentage égal à Absent
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondAQualifier
+  assertion x.nombre_de_bulletins_conforme = Conforme
+  assertion x.bulletin_conforme = Conforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeSansBaseAQualifier:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeSansBaseAQualifier:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 230 bulletins sont entre 2,2 × 100 et 2,4 × 100, donc à qualifier.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 230
+  définition x.appréciation_base_du_pourcentage égal à Absent
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondAQualifier
+  assertion x.nombre_de_bulletins_conforme = ConformiteAQualifier
+  assertion x.bulletin_conforme = ConformiteAQualifier
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeSansBaseDepasse:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeSansBaseDepasse:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 241 bulletins dépassent 2,4 × 100 = 240, donc non conformes sans base retenue.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 241
+  définition x.appréciation_base_du_pourcentage égal à Absent
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondAQualifier
+  assertion x.nombre_de_bulletins_conforme = NonConforme
+  assertion x.bulletin_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeFormatNonConforme:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeFormatNonConforme:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le format est écarté, le nombre 200 reste conforme à 2,4 × 100.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 200
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeDoubleDesElecteurs
+  définition x.format_conforme égal à faux
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 240,0
+  assertion x.nombre_de_bulletins_conforme = Conforme
+  assertion x.bulletin_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeMentionsNonConformes:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeMentionsNonConformes:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seules les mentions sont écartées, le nombre 200 reste conforme à 2,4 × 100.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 200
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeDoubleDesElecteurs
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à faux
+  définition x.mentions_sur_un_seul_cote égal à vrai
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 240,0
+  assertion x.nombre_de_bulletins_conforme = Conforme
+  assertion x.bulletin_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestBulletinsDeVoteCfeUnSeulCoteNonRespecte:
+  x champ d'application BulletinsDeVoteCfe
+champ d'application TestBulletinsDeVoteCfeUnSeulCoteNonRespecte:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le côté est écarté, le nombre 200 reste conforme à 2,4 × 100.
+  définition x.date_d_application égal à |2002-04-21|
+  définition x.nombre_d_electeurs_au_conseil égal à 100
+  définition x.nombre_de_bulletins_imprimes égal à 200
+  définition x.appréciation_base_du_pourcentage égal à Présent contenu SurLeDoubleDesElecteurs
+  définition x.format_conforme égal à vrai
+  définition x.mentions_conformes égal à vrai
+  définition x.mentions_sur_un_seul_cote égal à faux
+  assertion x.plafond_de_bulletins = PlafondFixe contenu 240,0
+  assertion x.nombre_de_bulletins_conforme = Conforme
+  assertion x.bulletin_conforme = NonConforme
+```

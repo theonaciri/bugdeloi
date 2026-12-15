@@ -1,0 +1,256 @@
+#### Article D712-56|LEGIARTI000006738865
+
+Les fonctionnaires de l'Etat et les magistrats titulaires d'une pension au titre du code des pensions civiles et militaires de retraite et les titulaires d'un avantage de réversion au titre de ce code qui résident en Polynésie française sont affiliés à la caisse primaire d'assurance maladie de Paris. Ils bénéficient, ainsi que leurs ayants droit qui résident avec eux, lorsqu'ils n'exercent aucune activité professionnelle, des prestations en nature de l'assurance maladie-maternité prévues à l'article R. 761-8 et servies dans les conditions définies à l'article D. 712-54, sous réserve des dispositions de l'article 21 du décret n° 94-1146 du 26 décembre 1994. Les personnes mentionnées au premier alinéa bénéficient, lorsqu'elles résident temporairement en métropole ou dans un département d'outre-mer, des prestations en nature de l'assurance maladie-maternité prévues à l'article D. 712-11 et servies dans les conditions définies à l'article D. 712-54, sous réserve des dispositions de l'article 21 du décret n° 94-1146 du 26 décembre 1994. Il en est de même pour les ayants droit des personnes mentionnées à la phrase précédente et au premier alinéa lorsqu'ils résident ou séjournent en métropole ou dans un département d'outre-mer.
+
+Interface `D712_56_AffiliationEtPrestationsPolynesie@v1`. Version applicable à compter du 1995-01-01, sans date de fin connue.
+
+Le champ d'application reçoit la situation de la personne et, s'il y a lieu, de son ayant droit. Il renvoie son affiliation à la caisse primaire d'assurance maladie de Paris et le bénéfice des prestations en nature, en Polynésie française et hors de Polynésie. Quand l'article 21 du décret n° 94-1146 est `absent`, le bénéfice est `AQualifier` si la personne remplit les autres conditions.
+
+```catala
+déclaration énumération BeneficePrestations:
+  -- Beneficie
+  -- NeBeneficiePas
+  -- AQualifier
+
+déclaration champ d'application D712_56_AffiliationEtPrestationsPolynesie:
+  entrée date_d_application contenu date
+  entrée reside_en_Polynesie_francaise contenu booléen
+  entrée titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires contenu booléen
+  entrée titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code contenu booléen
+  entrée est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea contenu booléen
+  entrée reside_avec_cette_personne contenu booléen
+  entrée exerce_une_activite_professionnelle contenu booléen
+  entrée reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer contenu booléen
+  entrée sejourne_en_metropole_ou_dans_un_departement_d_outre_mer contenu booléen
+  entrée article_21_du_decret_94_1146_fait_obstacle contenu optionnel de booléen
+  résultat affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris contenu booléen
+  résultat benefice_prestations_en_nature_en_Polynesie contenu BeneficePrestations
+  # Ligne complétée : la fiche N1 est tronquée après « ré ». Nom et type repris de sa liste des sorties.
+  résultat benefice_prestations_en_nature_hors_Polynesie contenu BeneficePrestations
+  interne pensionne_ou_reversion contenu booléen
+  interne ayant_droit_en_Polynesie contenu booléen
+  interne ayant_droit_hors_Polynesie contenu booléen
+  interne ouvre_droit_en_Polynesie contenu booléen
+  interne ouvre_droit_hors_Polynesie contenu booléen
+
+champ d'application D712_56_AffiliationEtPrestationsPolynesie:
+  # LEGIARTI000006738865, version applicable à compter du 1995-01-01.
+  assertion date_d_application >= |1995-01-01|
+
+  définition pensionne_ou_reversion égal à
+    titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires
+    ou titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code
+
+  # TODO juridique : le texte ne dit pas si « n'exercent aucune activité professionnelle » vaut pour le pensionné, pour l'ayant droit, ou pour les deux. Retenu : la personne évaluée (entrée unique).
+  définition ayant_droit_en_Polynesie égal à
+    (est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea
+     et reside_avec_cette_personne
+     et reside_en_Polynesie_francaise
+     et non sejourne_en_metropole_ou_dans_un_departement_d_outre_mer
+     et non reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer)
+
+  # TODO juridique : l'entrée ne donne pas la pension de la personne mentionnée pour l'ayant droit. Retenu : l'ayant droit est rattaché à cette personne par est_ayant_droit.
+  définition ayant_droit_hors_Polynesie égal à
+    est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea
+    et (reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer
+        ou sejourne_en_metropole_ou_dans_un_departement_d_outre_mer)
+
+  définition ouvre_droit_en_Polynesie égal à
+    ((pensionne_ou_reversion
+      et reside_en_Polynesie_francaise
+      et non reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer)
+     ou ayant_droit_en_Polynesie)
+    et non exerce_une_activite_professionnelle
+
+  définition ouvre_droit_hors_Polynesie égal à
+    (pensionne_ou_reversion
+     et reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer)
+    ou ayant_droit_hors_Polynesie
+
+  définition affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris égal à
+    reside_en_Polynesie_francaise et pensionne_ou_reversion
+
+  définition benefice_prestations_en_nature_en_Polynesie égal à
+    si non ouvre_droit_en_Polynesie alors NeBeneficiePas
+    sinon (
+      selon article_21_du_decret_94_1146_fait_obstacle sous forme
+      -- Présent contenu obstacle : si obstacle alors NeBeneficiePas sinon Beneficie
+      -- Absent : AQualifier
+    )
+
+  définition benefice_prestations_en_nature_hors_Polynesie égal à
+    si non ouvre_droit_hors_Polynesie alors NeBeneficiePas
+    sinon (
+      selon article_21_du_decret_94_1146_fait_obstacle sous forme
+      -- Présent contenu obstacle : si obstacle alors NeBeneficiePas sinon Beneficie
+      -- Absent : AQualifier
+    )
+
+#[test]
+déclaration champ d'application TestD712_56_CasNominal:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_CasNominal:
+  # LEGIARTI000006738865, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pensionnée en Polynésie, sans activité, article 21 inconnu : affiliation vraie, bénéfice en Polynésie à qualifier.
+  définition x.reside_en_Polynesie_francaise égal à vrai
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à vrai
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Absent
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = vrai
+  assertion x.benefice_prestations_en_nature_en_Polynesie = AQualifier
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestD712_56_Article21Faux:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_Article21Faux:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; article 21 ne s'oppose pas : bénéfice en Polynésie accordé.
+  définition x.reside_en_Polynesie_francaise égal à vrai
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à vrai
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Présent contenu faux
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = vrai
+  assertion x.benefice_prestations_en_nature_en_Polynesie = Beneficie
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestD712_56_Article21Vrai:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_Article21Vrai:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; article 21 s'oppose au bénéfice : aucun bénéfice en Polynésie.
+  définition x.reside_en_Polynesie_francaise égal à vrai
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à vrai
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Présent contenu vrai
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = vrai
+  assertion x.benefice_prestations_en_nature_en_Polynesie = NeBeneficiePas
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestD712_56_ActiviteProfessionnelle:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_ActiviteProfessionnelle:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne exerce une activité : pas de bénéfice en Polynésie, affiliation maintenue.
+  définition x.reside_en_Polynesie_francaise égal à vrai
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à vrai
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à vrai
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Présent contenu faux
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = vrai
+  assertion x.benefice_prestations_en_nature_en_Polynesie = NeBeneficiePas
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestD712_56_ResidenceHorsPolynesie:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_ResidenceHorsPolynesie:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence temporaire hors Polynésie : bénéfice hors Polynésie accordé, pas de bénéfice en Polynésie.
+  définition x.reside_en_Polynesie_francaise égal à vrai
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à vrai
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à vrai
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Présent contenu faux
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = vrai
+  assertion x.benefice_prestations_en_nature_en_Polynesie = NeBeneficiePas
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = Beneficie
+
+#[test]
+déclaration champ d'application TestD712_56_ResidenceEnPolynesieAbsente:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_ResidenceEnPolynesieAbsente:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de résidence en Polynésie : aucune affiliation, aucun bénéfice.
+  définition x.reside_en_Polynesie_francaise égal à faux
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à vrai
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Absent
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = faux
+  assertion x.benefice_prestations_en_nature_en_Polynesie = NeBeneficiePas
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestD712_56_SansPensionNiReversion:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_SansPensionNiReversion:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni pension ni réversion : aucune affiliation, aucun bénéfice.
+  définition x.reside_en_Polynesie_francaise égal à vrai
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à faux
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à faux
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Absent
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = faux
+  assertion x.benefice_prestations_en_nature_en_Polynesie = NeBeneficiePas
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestD712_56_AyantDroitHorsPolynesie:
+  x champ d'application D712_56_AffiliationEtPrestationsPolynesie
+
+champ d'application TestD712_56_AyantDroitHorsPolynesie:
+  # LEGIARTI000006738865, date de début de la version.
+  définition x.date_d_application égal à |1995-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ayant droit séjournant hors Polynésie : bénéfice hors Polynésie accordé, aucun bénéfice en Polynésie.
+  définition x.reside_en_Polynesie_francaise égal à faux
+  définition x.titulaire_d_une_pension_au_titre_du_code_des_pensions_civiles_et_militaires égal à faux
+  définition x.titulaire_d_un_avantage_de_reversion_au_titre_de_ce_code égal à faux
+  définition x.est_ayant_droit_d_une_personne_mentionnee_au_premier_alinea égal à vrai
+  définition x.reside_avec_cette_personne égal à faux
+  définition x.exerce_une_activite_professionnelle égal à faux
+  définition x.reside_temporairement_en_metropole_ou_dans_un_departement_d_outre_mer égal à faux
+  définition x.sejourne_en_metropole_ou_dans_un_departement_d_outre_mer égal à vrai
+  définition x.article_21_du_decret_94_1146_fait_obstacle égal à Présent contenu faux
+  assertion x.affiliation_a_la_caisse_primaire_d_assurance_maladie_de_Paris = faux
+  assertion x.benefice_prestations_en_nature_en_Polynesie = NeBeneficiePas
+  assertion x.benefice_prestations_en_nature_hors_Polynesie = Beneficie
+```
