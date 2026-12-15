@@ -42,11 +42,7 @@ import { sheetErrors } from './check-sheets.ts'
 import { interfaceBlock, sheetHints } from './corpus-sheet.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..')
-const CONTAINER_ENGINE = (() => {
-  if (Bun.spawnSync(['which', 'podman']).exitCode === 0) return 'podman'
-  if (Bun.spawnSync(['which', 'docker']).exitCode === 0) return 'docker'
-  return null
-})()
+const CONTAINER_ENGINE = Bun.which('podman') ? 'podman' : Bun.which('docker') ? 'docker' : null
 const CATALA_IMAGE =
   process.env.BDL_CATALA_IMAGE ??
   (CONTAINER_ENGINE &&
@@ -373,10 +369,11 @@ async function callReviewerRaw(cfg: Config, prompt: string): Promise<string> {
         prompt,
         240_000,
       )
-      if (res.exitCode !== 0 && !existsSync(outFile)) {
+      const outText = existsSync(outFile) ? readFileSync(outFile, 'utf8').trim() : ''
+      if (res.exitCode !== 0 && !outText) {
         throw new Error(`codex exec échoué (${res.exitCode}): ${(res.stderr || res.stdout).slice(0, 300)}`)
       }
-      return existsSync(outFile) ? readFileSync(outFile, 'utf8') : res.stdout
+      return outText || res.stdout
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -690,7 +687,7 @@ async function fetchCandidatesFromApi(
     const data = (await res.json()) as {
       tasks?: {
         task?: {
-          legal_units?: { legiarti?: string; date_debut?: string; text_sha256?: string }[]
+          legal_units?: { legiarti?: string; date_debut?: string; text_sha256?: string; text?: string }[]
           context_pack?: {
             text?: string
             article_number?: string | null
@@ -702,25 +699,28 @@ async function fetchCandidatesFromApi(
     }
     const items = data.tasks ?? []
     if (items.length === 0) break
+    let added = 0
     for (const item of items) {
       const unit = item.task?.legal_units?.[0]
       const ctx = item.task?.context_pack
-      if (!unit?.legiarti || !unit.date_debut || !unit.text_sha256 || !ctx?.text) continue
+      const text = ctx?.text ?? unit?.text
+      if (!unit?.legiarti || !unit.date_debut || !unit.text_sha256 || !text) continue
       if (seen.has(unit.legiarti)) continue
       seen.add(unit.legiarti)
+      added++
       out.push({
         id: unit.legiarti,
-        num: ctx.article_number ?? null,
-        codeTitle: ctx.code_title ?? '',
+        num: ctx?.article_number ?? null,
+        codeTitle: ctx?.code_title ?? '',
         shortTitle: null,
         dateDebut: unit.date_debut,
         textSha256: unit.text_sha256,
-        contentText: ctx.text,
-        notaHtml: ctx.nota ?? null,
+        contentText: text,
+        notaHtml: ctx?.nota ?? null,
       })
       if (out.length >= cfg.count) break
     }
-    if (items.length < batchSize) break
+    if (added === 0 || items.length < batchSize) break
   }
   return out
 }
