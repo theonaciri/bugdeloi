@@ -1,0 +1,222 @@
+#### Article R131-35|LEGIARTI000006679052
+
+Le tiré à qui est présenté au paiement un chèque émis sur un compte dont le titulaire est sous le coup d'une interdiction prononcée en application de l'article L. 163-6 doit, lorsque la date de présentation du chèque est comprise dans la période d'application de cette mesure, en faire la déclaration à la Banque de France au plus tard le cinquième jour ouvré suivant la présentation.
+
+Interface `DéclarationDesViolationsDInterdiction@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+Les bornes de la période sont des entrées optionnelles : sans lecture retenue, une présentation un jour de borne reste à qualifier. La variable `interne` `cinquième_jour_ouvré` retient la cinquième date de la liste fournie, et une assertion vérifie que la liste en contient au moins cinq.
+
+```catala
+déclaration énumération BorneDePériode:
+  -- Incluse
+  -- Exclue
+
+déclaration énumération ObligationDeDéclaration:
+  -- Requise
+  -- NonRequise
+  -- ÀQualifierExpirationInconnue
+  -- ÀQualifierBorneNonRetenue
+
+déclaration énumération ÉchéanceDeDéclaration:
+  -- SansObjet
+  -- Calculée contenu date
+
+déclaration champ d'application DéclarationDesViolationsDInterdiction:
+  entrée date_d_application contenu date
+  entrée date_de_présentation_du_chèque contenu date
+  entrée date_de_prise_d_effet_de_l_interdiction contenu date
+  entrée date_d_expiration_de_l_interdiction contenu optionnel de date
+  entrée borne_de_début_de_la_période_d_application contenu optionnel de BorneDePériode
+  entrée borne_de_fin_de_la_période_d_application contenu optionnel de BorneDePériode
+  entrée jours_ouvrés_après_la_présentation contenu liste de date
+  résultat obligation_de_déclaration contenu ObligationDeDéclaration
+  résultat échéance_de_déclaration contenu ÉchéanceDeDéclaration
+  interne cinquième_jour_ouvré contenu date
+
+champ d'application DéclarationDesViolationsDInterdiction:
+  # LEGIARTI000006679052, version applicable à compter du 2006-09-07 : début de validité de la version.
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006679052, article R. 131-35 : cinquième jour ouvré ; la liste doit en couvrir au moins cinq.
+  assertion (nombre de jours_ouvrés_après_la_présentation) >= 5
+
+  définition cinquième_jour_ouvré égal à
+    # LEGIARTI000006679052, article R. 131-35 : déclaration au plus tard le cinquième jour ouvré suivant la présentation.
+    combine tout j parmi jours_ouvrés_après_la_présentation
+    dans s initialement |1900-01-01|
+    avec (si (nombre de (liste de k parmi jours_ouvrés_après_la_présentation tel que k <= j)) = 5 alors j sinon s)
+
+  définition obligation_de_déclaration égal à
+    si date_de_présentation_du_chèque < date_de_prise_d_effet_de_l_interdiction alors NonRequise
+    sinon si date_de_présentation_du_chèque = date_de_prise_d_effet_de_l_interdiction alors
+      (si borne_de_début_de_la_période_d_application = Présent contenu Incluse alors Requise
+       sinon si borne_de_début_de_la_période_d_application = Présent contenu Exclue alors NonRequise
+       sinon ÀQualifierBorneNonRetenue)
+    sinon
+      (selon date_d_expiration_de_l_interdiction sous forme
+       -- Absent : ÀQualifierExpirationInconnue
+       -- Présent contenu date_de_fin_de_l_interdiction :
+         (si date_de_présentation_du_chèque < date_de_fin_de_l_interdiction alors Requise
+          sinon si date_de_présentation_du_chèque = date_de_fin_de_l_interdiction alors
+            (si borne_de_fin_de_la_période_d_application = Présent contenu Incluse alors Requise
+             sinon si borne_de_fin_de_la_période_d_application = Présent contenu Exclue alors NonRequise
+             sinon ÀQualifierBorneNonRetenue)
+          sinon NonRequise))
+
+  définition échéance_de_déclaration égal à
+    si obligation_de_déclaration = Requise alors Calculée contenu cinquième_jour_ouvré
+    sinon SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsRequise:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsRequise:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le 15 février, dans la période.
+  définition x.date_de_présentation_du_chèque égal à |2027-02-15|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : bornes incluses ; cinquième jour ouvré de la liste = 22 février.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-02-16|; |2027-02-17|; |2027-02-18|; |2027-02-19|; |2027-02-22|; |2027-02-23|]
+  assertion x.obligation_de_déclaration = Requise
+  assertion x.échéance_de_déclaration = Calculée contenu |2027-02-22|
+
+#[test]
+déclaration champ d'application TestViolationsAvantPriseEffet:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsAvantPriseEffet:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation la veille de la prise d'effet, hors période ; pas d'échéance.
+  définition x.date_de_présentation_du_chèque égal à |2026-12-31|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : bornes incluses, sans effet ici.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-01-04|; |2027-01-05|; |2027-01-06|; |2027-01-07|; |2027-01-08|]
+  assertion x.obligation_de_déclaration = NonRequise
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsApresExpiration:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsApresExpiration:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation le lendemain de l'expiration, hors période ; pas d'échéance.
+  définition x.date_de_présentation_du_chèque égal à |2027-04-01|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : bornes incluses, sans effet ici.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-04-01|; |2027-04-02|; |2027-04-05|; |2027-04-06|; |2027-04-07|]
+  assertion x.obligation_de_déclaration = NonRequise
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsFinInconnue:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsFinInconnue:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : expiration absente, fin inconnue ; présentation postérieure au début, à qualifier.
+  définition x.date_de_présentation_du_chèque égal à |2027-02-15|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Absent
+  # Cas d'essai synthétique : bornes incluses, sans effet ici.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-02-16|; |2027-02-17|; |2027-02-18|; |2027-02-19|; |2027-02-22|; |2027-02-23|]
+  assertion x.obligation_de_déclaration = ÀQualifierExpirationInconnue
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsBorneDebutNonRetenue:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsBorneDebutNonRetenue:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation le jour de la prise d'effet, sans lecture retenue pour le début ; à qualifier.
+  définition x.date_de_présentation_du_chèque égal à |2027-01-01|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : borne de début absente, borne de fin incluse ; pas d'échéance.
+  définition x.borne_de_début_de_la_période_d_application égal à Absent
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-01-04|; |2027-01-05|; |2027-01-06|; |2027-01-07|; |2027-01-08|]
+  assertion x.obligation_de_déclaration = ÀQualifierBorneNonRetenue
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsLectureFinExclue:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsLectureFinExclue:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation le jour de l'expiration, fin exclue (lecture B) ; hors période.
+  définition x.date_de_présentation_du_chèque égal à |2027-03-31|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : borne de début incluse, borne de fin exclue ; pas d'échéance.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Exclue
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-04-01|; |2027-04-02|; |2027-04-05|; |2027-04-06|; |2027-04-07|]
+  assertion x.obligation_de_déclaration = NonRequise
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsLectureDebutExclu:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsLectureDebutExclu:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation le jour de la prise d'effet, début exclu (lecture C) ; hors période.
+  définition x.date_de_présentation_du_chèque égal à |2027-01-01|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : borne de début exclue, borne de fin incluse ; pas d'échéance.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Exclue
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-01-04|; |2027-01-05|; |2027-01-06|; |2027-01-07|; |2027-01-08|]
+  assertion x.obligation_de_déclaration = NonRequise
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsBorneFinNonRetenue:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsBorneFinNonRetenue:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation le jour de l'expiration, sans lecture retenue pour la fin ; à qualifier.
+  définition x.date_de_présentation_du_chèque égal à |2027-03-31|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : borne de début incluse, borne de fin absente ; pas d'échéance.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Absent
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-04-01|; |2027-04-02|; |2027-04-05|; |2027-04-06|; |2027-04-07|]
+  assertion x.obligation_de_déclaration = ÀQualifierBorneNonRetenue
+  assertion x.échéance_de_déclaration = SansObjet
+
+#[test]
+déclaration champ d'application TestViolationsLectureBornesIncluses:
+  x champ d'application DéclarationDesViolationsDInterdiction
+champ d'application TestViolationsLectureBornesIncluses:
+  # LEGIARTI000006679052 : version applicable dès le 2006-09-07, le cas s'applique.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : présentation le jour de l'expiration, bornes incluses (lecture A) ; requise.
+  définition x.date_de_présentation_du_chèque égal à |2027-03-31|
+  définition x.date_de_prise_d_effet_de_l_interdiction égal à |2027-01-01|
+  définition x.date_d_expiration_de_l_interdiction égal à Présent contenu |2027-03-31|
+  # Cas d'essai synthétique : bornes incluses ; cinquième jour ouvré de la liste = 7 avril.
+  définition x.borne_de_début_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.borne_de_fin_de_la_période_d_application égal à Présent contenu Incluse
+  définition x.jours_ouvrés_après_la_présentation égal à [|2027-04-01|; |2027-04-02|; |2027-04-05|; |2027-04-06|; |2027-04-07|]
+  assertion x.obligation_de_déclaration = Requise
+  assertion x.échéance_de_déclaration = Calculée contenu |2027-04-07|
+```

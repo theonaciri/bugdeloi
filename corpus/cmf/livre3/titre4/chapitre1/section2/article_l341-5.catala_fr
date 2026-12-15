@@ -1,0 +1,94 @@
+#### Article L341-5|LEGIARTI000006652222
+
+Toute personne physique ou morale mandatée pour exercer des activités de démarchage bancaire ou financier doit être en mesure de justifier à tout moment de l'existence d'un contrat d'assurance la couvrant contre les conséquences pécuniaires de sa responsabilité civile professionnelle, en cas de manquement à ses obligations professionnelles telles que définies au présent chapitre. Le niveau minimal des garanties qui doivent être apportées par l'assurance de responsabilité civile professionnelle est fixé par décret en fonction des conditions dans lesquelles l'activité est exercée, notamment de l'existence d'un seul ou de plusieurs mandats, et des produits et services faisant l'objet du démarchage.
+
+Interface `AssuranceResponsabiliteCivileDemarchage@v1`. Version applicable à compter du 2005-12-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et les appréciations de couverture et de garanties. La sortie vaut `Absent` pour une personne non mandatée, et `Présent contenu vrai` ou `Présent contenu faux` pour une personne mandatée selon que la justification exigée est établie. La condition « à tout moment » n'est pas modélisée : elle n'a pas d'entrée temporelle dans l'interface.
+
+```catala
+déclaration champ d'application AssuranceResponsabiliteCivileDemarchage:
+  entrée date_d_application contenu date
+  entrée personne_mandatee_pour_le_demarchage contenu booléen
+  entrée contrat_assurance_rc_pro_existe contenu booléen
+  entrée appréciation_couverture_des_manquements_au_chapitre contenu booléen
+  entrée appréciation_niveau_minimal_de_garanties_fixe_par_decret contenu booléen
+  résultat obligation_de_justification_respectee contenu optionnel de booléen
+
+champ d'application AssuranceResponsabiliteCivileDemarchage:
+  # LEGIARTI000006652222, version applicable à compter du 2005-12-01 : la règle ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |2005-12-01|
+
+  # Article L341-5, première phrase : hors démarchage, l'obligation ne s'applique pas ; la sortie vaut Absent, non faux.
+  définition obligation_de_justification_respectee sous condition non personne_mandatee_pour_le_demarchage conséquence égal à Absent
+
+  # TODO juridique : le texte ne fixe pas de conjonction explicite ; lecture retenue : la personne mandatée doit cumuler un contrat d'assurance RC professionnelle, sa couverture des manquements du chapitre et le niveau minimal fixé par décret.
+  # LEGIARTI000006652222, première phrase : justifier à tout moment de l'existence d'un contrat couvrant les conséquences pécuniaires de la responsabilité civile professionnelle.
+  définition obligation_de_justification_respectee sous condition personne_mandatee_pour_le_demarchage conséquence égal à Présent contenu (contrat_assurance_rc_pro_existe et appréciation_couverture_des_manquements_au_chapitre et appréciation_niveau_minimal_de_garanties_fixe_par_decret)
+
+#[test]
+déclaration champ d'application TestDemarchageConforme:
+  dossier champ d'application AssuranceResponsabiliteCivileDemarchage
+
+champ d'application TestDemarchageConforme:
+  # LEGIARTI000006652222, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions réunies, la justification est établie.
+  définition dossier.personne_mandatee_pour_le_demarchage égal à vrai
+  définition dossier.contrat_assurance_rc_pro_existe égal à vrai
+  définition dossier.appréciation_couverture_des_manquements_au_chapitre égal à vrai
+  définition dossier.appréciation_niveau_minimal_de_garanties_fixe_par_decret égal à vrai
+  assertion dossier.obligation_de_justification_respectee = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestNonMandate:
+  dossier champ d'application AssuranceResponsabiliteCivileDemarchage
+
+champ d'application TestNonMandate:
+  définition dossier.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non mandatée, hors champ, quelle que soit la couverture.
+  définition dossier.personne_mandatee_pour_le_demarchage égal à faux
+  définition dossier.contrat_assurance_rc_pro_existe égal à vrai
+  définition dossier.appréciation_couverture_des_manquements_au_chapitre égal à vrai
+  définition dossier.appréciation_niveau_minimal_de_garanties_fixe_par_decret égal à vrai
+  assertion dossier.obligation_de_justification_respectee = Absent
+
+#[test]
+déclaration champ d'application TestContratAbsent:
+  dossier champ d'application AssuranceResponsabiliteCivileDemarchage
+
+champ d'application TestContratAbsent:
+  définition dossier.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le contrat manque, la justification n'est pas établie.
+  définition dossier.personne_mandatee_pour_le_demarchage égal à vrai
+  définition dossier.contrat_assurance_rc_pro_existe égal à faux
+  définition dossier.appréciation_couverture_des_manquements_au_chapitre égal à vrai
+  définition dossier.appréciation_niveau_minimal_de_garanties_fixe_par_decret égal à vrai
+  assertion dossier.obligation_de_justification_respectee = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCouvertureInsuffisante:
+  dossier champ d'application AssuranceResponsabiliteCivileDemarchage
+
+champ d'application TestCouvertureInsuffisante:
+  définition dossier.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la couverture des manquements manque, la justification n'est pas établie.
+  définition dossier.personne_mandatee_pour_le_demarchage égal à vrai
+  définition dossier.contrat_assurance_rc_pro_existe égal à vrai
+  définition dossier.appréciation_couverture_des_manquements_au_chapitre égal à faux
+  définition dossier.appréciation_niveau_minimal_de_garanties_fixe_par_decret égal à vrai
+  assertion dossier.obligation_de_justification_respectee = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestNiveauInsuffisant:
+  dossier champ d'application AssuranceResponsabiliteCivileDemarchage
+
+champ d'application TestNiveauInsuffisant:
+  définition dossier.date_d_application égal à |2005-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le niveau minimal de garanties manque, la justification n'est pas établie.
+  définition dossier.personne_mandatee_pour_le_demarchage égal à vrai
+  définition dossier.contrat_assurance_rc_pro_existe égal à vrai
+  définition dossier.appréciation_couverture_des_manquements_au_chapitre égal à vrai
+  définition dossier.appréciation_niveau_minimal_de_garanties_fixe_par_decret égal à faux
+  assertion dossier.obligation_de_justification_respectee = Présent contenu faux
+```

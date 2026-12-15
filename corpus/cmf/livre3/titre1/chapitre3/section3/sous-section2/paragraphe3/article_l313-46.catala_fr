@@ -1,0 +1,106 @@
+#### Article L313-46|LEGIARTI000006652165
+
+A défaut de paiement à l'échéance soit du montant du billet à ordre, soit du montant des intérêts attachés à ce billet, et indépendamment des recours qu'il peut exercer contre l'organisme prêteur, le porteur du billet à ordre obtient, sur sa demande et contre restitution de ce billet, la remise de la liste nominative prévue à l'article L. 313-43 et, le cas échéant, des effets mis à sa disposition en exécution du présent paragraphe. Cette remise lui transfère, sans autre formalité, la propriété des créances avec les intérêts, les avantages et les garanties qui y sont attachés dans la limite des droits qu'il tient du billet à ordre qu'il a détenu.
+
+Interface `RemiseTitresApresDefaut@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+Le guichet fournit cinq entrées booléennes ou date et reçoit `porteur_peut_obtenir_la_remise`. `HorsChamp` signifie qu'il n'y a ni défaut de paiement du montant ni des intérêts. `RemiseDue` signifie que la remise est due. `ConditionsNonRemplies` signifie qu'il y a un défaut, mais que la demande ou la restitution manque. Le transfert de propriété et les recours contre l'organisme prêteur sont hors périmètre.
+
+```catala
+déclaration énumération RemiseApresDefautEtat:
+  -- HorsChamp
+  -- RemiseDue
+  -- ConditionsNonRemplies
+
+déclaration champ d'application RemiseTitresApresDefaut:
+  entrée date_d_application contenu date
+  entrée defaut_de_paiement_du_montant_du_billet contenu booléen
+  entrée defaut_de_paiement_des_interets contenu booléen
+  entrée demande_du_porteur contenu booléen
+  entrée restitution_du_billet contenu booléen
+  résultat porteur_peut_obtenir_la_remise contenu RemiseApresDefautEtat
+  interne defaut_de_paiement contenu booléen
+
+champ d'application RemiseTitresApresDefaut:
+  # LEGIARTI000006652165, date de début de la version : le texte s'applique à compter du 1er janvier 2001.
+  assertion date_d_application >= |2001-01-01|
+
+  # LEGIARTI000006652165, alinéa unique : défaut de paiement à l'échéance du montant du billet ou des intérêts.
+  définition defaut_de_paiement égal à defaut_de_paiement_du_montant_du_billet ou defaut_de_paiement_des_interets
+
+  # LEGIARTI000006652165, alinéa unique : sans défaut, hors champ ; avec défaut, remise due si demande et restitution, sinon conditions non remplies.
+  définition porteur_peut_obtenir_la_remise égal à
+    si non defaut_de_paiement alors HorsChamp
+    sinon si demande_du_porteur et restitution_du_billet alors RemiseDue
+    sinon ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestRemiseDueMontant:
+  x champ d'application RemiseTitresApresDefaut
+
+champ d'application TestRemiseDueMontant:
+  # LEGIARTI000006652165, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant impayé seul, demande et restitution : remise due.
+  définition x.defaut_de_paiement_du_montant_du_billet égal à vrai
+  définition x.defaut_de_paiement_des_interets égal à faux
+  définition x.demande_du_porteur égal à vrai
+  définition x.restitution_du_billet égal à vrai
+  assertion x.porteur_peut_obtenir_la_remise = RemiseDue
+
+#[test]
+déclaration champ d'application TestRemiseDueInterets:
+  x champ d'application RemiseTitresApresDefaut
+
+champ d'application TestRemiseDueInterets:
+  # LEGIARTI000006652165, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intérêts impayés seuls, demande et restitution : remise due.
+  définition x.defaut_de_paiement_du_montant_du_billet égal à faux
+  définition x.defaut_de_paiement_des_interets égal à vrai
+  définition x.demande_du_porteur égal à vrai
+  définition x.restitution_du_billet égal à vrai
+  assertion x.porteur_peut_obtenir_la_remise = RemiseDue
+
+#[test]
+déclaration champ d'application TestHorsChampSansDefaut:
+  x champ d'application RemiseTitresApresDefaut
+
+champ d'application TestHorsChampSansDefaut:
+  # LEGIARTI000006652165, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun défaut de paiement, l'article ne s'applique pas : hors champ.
+  définition x.defaut_de_paiement_du_montant_du_billet égal à faux
+  définition x.defaut_de_paiement_des_interets égal à faux
+  définition x.demande_du_porteur égal à vrai
+  définition x.restitution_du_billet égal à vrai
+  assertion x.porteur_peut_obtenir_la_remise = HorsChamp
+
+#[test]
+déclaration champ d'application TestConditionsSansDemande:
+  x champ d'application RemiseTitresApresDefaut
+
+champ d'application TestConditionsSansDemande:
+  # LEGIARTI000006652165, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; défaut de paiement, restitution faite, demande absente : conditions non remplies.
+  définition x.defaut_de_paiement_du_montant_du_billet égal à vrai
+  définition x.defaut_de_paiement_des_interets égal à faux
+  définition x.demande_du_porteur égal à faux
+  définition x.restitution_du_billet égal à vrai
+  assertion x.porteur_peut_obtenir_la_remise = ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestConditionsSansRestitution:
+  x champ d'application RemiseTitresApresDefaut
+
+champ d'application TestConditionsSansRestitution:
+  # LEGIARTI000006652165, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; défaut de paiement, demande faite, billet non restitué : conditions non remplies.
+  définition x.defaut_de_paiement_du_montant_du_billet égal à faux
+  définition x.defaut_de_paiement_des_interets égal à vrai
+  définition x.demande_du_porteur égal à vrai
+  définition x.restitution_du_billet égal à faux
+  assertion x.porteur_peut_obtenir_la_remise = ConditionsNonRemplies
+```
