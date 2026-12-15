@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { type Context, main, todoNotes } from './bdl.ts'
 
 // Chaque cas lance une dizaine de commandes Git.
@@ -128,6 +129,58 @@ afterEach(async () => {
   for (const path of [root, remote]) rmSync(path, { recursive: true, force: true })
 })
 
+test.each([false, true])(
+  'contrôle le squelette de next en conservant son commentaire (calculable : %s)',
+  async (calculable) => {
+    answers.next = () =>
+      Response.json(
+        claim({ legal_units: [{ ...unit, text_sha256: sha256Hex(normalizeLegalText(unit.text)) }] }),
+      )
+    expect(await run('next')).toBe(0)
+
+    const draft = read(sheet)
+    expect(draft).toContain('<!-- NE MODIFIE PAS')
+    const interfaceText = [
+      '',
+      '`CalculRéel@v1`',
+      '',
+      '```catala',
+      "déclaration champ d'application CalculRéel:",
+      '  entrée date_d_application contenu date',
+      '  résultat montant contenu argent',
+      '```',
+      '',
+    ].join('\n')
+    const contents = draft.replace(
+      '## Classement des alinéas',
+      `${calculable ? interfaceText : ''}\n## Classement des alinéas\n\n${calculable ? 'Calculable : montant.' : 'Hors périmètre : article déclaratif.'}`,
+    )
+
+    const check = (content: string) => {
+      write(sheet, content)
+      return Bun.spawnSync(
+        [
+          process.execPath,
+          join(import.meta.dir, '../scripts/check-sheets.ts'),
+          '--files',
+          sheet,
+          '--offline',
+        ],
+        { cwd: root },
+      )
+    }
+    const valid = check(contents)
+    expect(valid.stderr.toString()).toContain('[OK] 1 fiche')
+    expect(valid.exitCode).toBe(0)
+
+    if (calculable) {
+      const mismatch = check(contents.replace('`CalculRéel@v1`', '`AutreNom@v1`'))
+      expect(mismatch.exitCode).toBe(1)
+      expect(mismatch.stderr.toString()).toContain('ne correspond pas au champ')
+    }
+  },
+)
+
 test('mène une tâche de la réservation à la PR', async () => {
   expect(await run('next')).toBe(0)
   expect(requests[0]).toContain('role=analyst')
@@ -148,7 +201,7 @@ Empreinte normalisée SHA-256 \`${'a'.repeat(64)}\`.
 
 ## Interface proposée
 
-<!-- À compléter : nom \`NomDescriptif@v1\`, entrées/sorties typées et bloc catala de déclaration (sauf si l’article est entièrement hors périmètre ou à préciser). -->
+<!-- NE MODIFIE PAS l'en-tête ni le texte cité en \`>\` ci-dessus (empreinte SHA-256). À compléter : nom d'interface versionné (identique au champ d'application), entrées/sorties typées et bloc Catala (déclaration uniquement : pas d'assertion, pas de \`:\` devant \`contenu\`, variables en minuscule, types/variantes en Majuscule sans \`°\`, 3 variantes pour tout fait daté qui peut manquer, préconditions/\`Inconnu\` vérifiés en premier). Laisser vide sans bloc catala si entièrement hors périmètre. -->
 
 ## Classement des alinéas
 

@@ -57,12 +57,13 @@ export function sheetErrors(
   }
   if (sheet.includes('\uFFFD') || /appr\?\?ciation/i.test(sheet))
     fail('caractères UTF-8 corrompus détectés (« \uFFFD » ou « appr??ciation »).')
-  const block = interfaceBlock(sheet)
-  if (isNew && block === null && sheetNeedsInterface(sheet))
+  const markdown = sheet.replace(/<!--[\s\S]*?-->/g, '')
+  const block = interfaceBlock(markdown)
+  if (isNew && block === null && sheetNeedsInterface(markdown))
     fail(
       'une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala. Si l’article est hors périmètre, la section « Classement » dit « hors périmètre » et n’emploie ni « calculable » seul ni « entrée d’appréciation ».',
     )
-  if (block === null && /```catala/.test(sheet))
+  if (block === null && /^ {0,3}```catala[ \t]*\r?$/m.test(markdown))
     fail('bloc ```catala non fermé : il manque la ligne de fermeture ```.')
   if (block) {
     for (const match of block.matchAll(
@@ -248,11 +249,11 @@ export function sheetErrors(
     const englishOption = /\bSome\s+(?:true|false|\()/.exec(sheet)
     if (englishOption) {
       fail(
-        `syntaxe anglaise « ${englishOption[0]} » : en Catala français, écris « Présent vrai », « Présent faux » ou « Présent … ».`,
+        `syntaxe anglaise « ${englishOption[0]} » : en Catala français, écris « Présent contenu vrai », « Présent contenu faux » ou « Présent contenu … ».`,
       )
     }
     const interfaceSection =
-      sheet
+      markdown
         .replace(/\r\n/g, '\n')
         .split(/^##\s+Interface[^\n]*\n/im)[1]
         ?.split(/^##\s+/m)[0] ?? ''

@@ -12,7 +12,7 @@ Modèle de référence : `corpus/analyses/LEGIARTI000006841959.md`. Méthode : `
 ## `## Interface proposée`
 
 Annonce d'abord le nom exact `` `NomDescriptif@v1` `` (avec le bon préfixe de code et la bonne lettre d'article :
-`CssL…`, `Cgi…`, `CmfR…`, `TravD…`), puis un bloc ```` ```catala ```` qui déclare **exactement** cette interface
+`CssL…`, `Cgi…`, `CmfR…`, `TravD…`), puis un bloc ` ```catala ` qui déclare **exactement** cette interface
 (même nom `NomDescriptif` sans `@v1`), **sans définition, sans règle et sans `assertion`** :
 
 ```catala
@@ -32,13 +32,15 @@ déclaration champ d'application NomDescriptif:
 ```
 
 ### Syntaxe Catala obligatoire (vérifiée hors ligne par `check`)
-- Mots-clés **français uniquement** : `déclaration énumération`, `déclaration structure`, `donnée`, `déclaration champ d'application`, `entrée`, `résultat`, `contenu`, `optionnel de`, `liste de`, `Présent vrai`/`Présent faux`/`Absent` (jamais `data`/`input`/`Some true`).
+
+- Mots-clés **français uniquement** : `déclaration énumération`, `déclaration structure`, `donnée`, `déclaration champ d'application`, `entrée`, `résultat`, `contenu`, `optionnel de`, `liste de`, `Présent contenu vrai`/`Présent contenu faux`/`Absent` (jamais `data`/`input`/`Some true`).
 - **Jamais `:`** entre un nom et `contenu` (`entrée x contenu entier`, pas `entrée x: contenu entier`).
 - **Jamais d'`assertion`** dans `déclaration champ d'application`.
 - **Casse et caractères** : variables/champs en `minuscule_snake_case`, types/variantes en `MajusculePascalCase` ; **uniquement** lettres, chiffres, `_` et `'` (jamais `°`, `§`, `-`).
 - **Unicité** : pas deux variables du même nom (`entrée` + `résultat`), pas deux variantes du même nom dans deux énumérations, pas de type récursif, tout type personnalisé utilisé dans `contenu` doit être déclaré dans le bloc.
 
 ### Les 6 pièges de fond à vérifier avant `check`
+
 1. **Préconditions et inconnues EN PREMIER** : ne conclus jamais `Respecté`, `Engagé` ou `Applicable` avant d'avoir vérifié que toutes les préconditions sont établies (si une précondition vaut `Inconnu` ou `Absent` et peut inverser l'issue → `ÀQualifier`).
 2. **Fait daté qui peut manquer = 3 variantes** : utilise une énumération (`FaitLe contenu date` / `NonFait` / `DateInconnue`). Un `optionnel de date` confond « n'a pas eu lieu » et « date inconnue ».
 3. **Faculté ≠ obligation exclusive** : quand le texte dit « **peut** se borner à… » ou « **notamment** », garde la forme complète valide en plus de la forme simplifiée et ne rends pas la liste exhaustive.
@@ -63,6 +65,7 @@ Pour modifier une interface déjà fusionnée, crée `corpus/analyses/<LEGIARTI>
 ## Vérifier avant de déposer
 
 Lance `bun tools/bdl.ts check ID` :
+
 - Corrige **tous** les `[N1 ECHEC]`.
 - Relis **chaque** `[À RELIRE]` : corrige la fiche, ou écris-y explicitement pourquoi elle est juste.
 - Pour un essai Catala local facultatif (si Podman/Docker est installé) : `tools/bdl.sh try analyses/LEGIARTI….md`.
