@@ -1,69 +1,70 @@
 # Analyser un article (analyst, N0 → N1)
 
-Tu lis l'article et tu écris une fiche, `corpus/analyses/<LEGIARTI>.md`, sans règle Catala. À sa fusion, la fiche
-fige l'interface que le traducteur et les auteurs de tests devront suivre.
+Tu lis l'article et tu écris une fiche `corpus/analyses/<LEGIARTI>.md`, **sans règle Catala exécutable**. À sa fusion,
+la fiche fige l'interface que le traducteur et les auteurs de tests devront suivre.
 
-`bun tools/bdl.ts next` a pré-rempli l'en-tête : titre, lien LEGI, version, empreinte, texte cité en `>` et, si elle
-existe, la note LEGI. Garde-le tel quel. Prends pour modèle `corpus/analyses/LEGIARTI000006841959.md`, qui déclare
-son interface en Catala, et applique la méthode de `corpus/README.md`.
+> **RÈGLE ABSOLUE** : `bun tools/bdl.ts next` pré-remplit l'en-tête (titre, lien LEGI, version, empreinte SHA-256,
+> texte cité en `>` et note LEGI éventuelle). **NE MODIFIE JAMAIS une seule lettre du texte en `>` ni son empreinte** :
+> tout changement de ponctuation, d'apostrophe ou de saut de ligne fait rejeter la fiche.
+
+Modèle de référence : `corpus/analyses/LEGIARTI000006841959.md`. Méthode : `corpus/README.md`.
 
 ## `## Interface proposée`
 
-- Un nom `NomDescriptif@v1`, puis les entrées et les sorties avec leur type Catala : `booléen`, `entier`, `décimal`,
-  `argent`, `date`, `durée`, `optionnel de …`, `liste de …`, ou une structure ou énumération que tu décris.
-- Un bloc ` ```catala ` qui déclare exactement cette interface : structures et énumérations, puis
-  `déclaration champ d'application Nom:` avec `date_d_application`, les entrées et les résultats. Ni définition ni
-  règle.
-- Une notion d'appréciation y est une entrée `appréciation_<notion>`.
-- Chaque état a sa variante. « Non applicable », « à qualifier » et « donnée inconnue » ne partagent jamais `Absent`.
-- Un fait qui peut manquer a trois états : il n'a pas eu lieu, il a eu lieu (avec sa date), il est inconnu. Un
-  `optionnel de date` confond les deux derniers avec le premier.
-- Une sortie date ou montant est `optionnel` si elle peut dépendre d'une donnée inconnue.
-- Aucune entrée ne suppose déjà connu le résultat que l'article sert à établir.
-- Aucun champ ne regroupe plusieurs règles calculables.
-- Chaque délai du texte a sa date limite dans chaque branche, clause ou exception comprise.
-- Chaque couple d'états possible a son résultat, et aucune variante n'est impossible d'après le texte.
-- Deux énumérations ne partagent aucun nom de variante : Catala refuse `AQualifier` sans préfixe s'il existe deux fois.
-- Chaque montant calculé a sa formule exacte. Dis ce que valent les sorties pour une liste vide, et quelle donnée
-  manquante l'emporte quand plusieurs manquent.
-- Un acte et le jour où l'on évalue la situation sont deux entrées : un acte fait à temps reste à temps.
+Annonce d'abord le nom exact `` `NomDescriptif@v1` `` (avec le bon préfixe de code et la bonne lettre d'article :
+`CssL…`, `Cgi…`, `CmfR…`, `TravD…`), puis un bloc ```` ```catala ```` qui déclare **exactement** cette interface
+(même nom `NomDescriptif` sans `@v1`), **sans définition, sans règle et sans `assertion`** :
+
+```catala
+déclaration énumération MonCodeFaitDaté:
+  -- MonCodeFaitLe contenu date
+  -- MonCodeNonFait
+  -- MonCodeDateInconnue
+
+déclaration structure MonCodeLigne:
+  donnée montant contenu argent
+
+déclaration champ d'application NomDescriptif:
+  entrée date_d_application contenu date
+  entrée fait_daté contenu MonCodeFaitDaté
+  entrée appreciation_notion contenu optionnel de booléen
+  résultat issue contenu optionnel de argent
+```
+
+### Syntaxe Catala obligatoire (vérifiée hors ligne par `check`)
+- Mots-clés **français uniquement** : `déclaration énumération`, `déclaration structure`, `donnée`, `déclaration champ d'application`, `entrée`, `résultat`, `contenu`, `optionnel de`, `liste de`, `Présent vrai`/`Présent faux`/`Absent` (jamais `data`/`input`/`Some true`).
+- **Jamais `:`** entre un nom et `contenu` (`entrée x contenu entier`, pas `entrée x: contenu entier`).
+- **Jamais d'`assertion`** dans `déclaration champ d'application`.
+- **Casse et caractères** : variables/champs en `minuscule_snake_case`, types/variantes en `MajusculePascalCase` ; **uniquement** lettres, chiffres, `_` et `'` (jamais `°`, `§`, `-`).
+- **Unicité** : pas deux variables du même nom (`entrée` + `résultat`), pas deux variantes du même nom dans deux énumérations, pas de type récursif, tout type personnalisé utilisé dans `contenu` doit être déclaré dans le bloc.
+
+### Les 6 pièges de fond à vérifier avant `check`
+1. **Préconditions et inconnues EN PREMIER** : ne conclus jamais `Respecté`, `Engagé` ou `Applicable` avant d'avoir vérifié que toutes les préconditions sont établies (si une précondition vaut `Inconnu` ou `Absent` et peut inverser l'issue → `ÀQualifier`).
+2. **Fait daté qui peut manquer = 3 variantes** : utilise une énumération (`FaitLe contenu date` / `NonFait` / `DateInconnue`). Un `optionnel de date` confond « n'a pas eu lieu » et « date inconnue ».
+3. **Faculté ≠ obligation exclusive** : quand le texte dit « **peut** se borner à… » ou « **notamment** », garde la forme complète valide en plus de la forme simplifiée et ne rends pas la liste exhaustive.
+4. **Bornes, planchers et plafonds** : borne toute soustraction de plafond par `max(0, …)` ; plafonne tout remboursement au montant versé ; vérifie `>` vs `>=` sur un exemple daté exact ; distingue la date de l'acte et `date_d_évaluation`.
+5. **Cohérence totale prose ↔ bloc `catala`** : chaque `entrée` déclarée sert dans au moins une règle ; chaque variable citée en prose existe dans le bloc `catala` ; toute sortie date/montant pouvant être indéfinie est `optionnel de …` ; les variantes `HorsChamp` sont définies en prose.
+6. **Aucune entrée circulaire ni regroupée** : n'exige jamais en entrée le résultat que l'article sert à décider ; une entrée `appréciation_<notion>` par notion non calculable.
 
 ## `## Classement des alinéas`
 
 Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre. Donne ses renvois et ses ambiguïtés.
 
 - **Article déclaratif**, d'organisation ou de simple renvoi, sans seuil, taux, délai ni règle de décision : classe-le
-  entièrement « hors périmètre », sans bloc ` ```catala `. Nomme quand même ses renvois et dis pourquoi il ne
-  calcule rien. Une faculté laissée à celui qui applique l'article se décrit, sans candidat AMBIGUITE.
-- **Liste de mentions ou condition à respecter** (document d'information, publicité, remise avant une date) : ce
-  n'est pas un article déclaratif. Donne une entrée par mention, avec « sans objet », « présente » et « manquante »
-  si elle est conditionnelle. Exemple de dix mentions obligatoires : `corpus/analyses/LEGIARTI000048547719.md`.
-- **Mots que le contrôle cherche dans cette section** : une fiche hors périmètre y écrit « hors périmètre », et
-  jamais « calculable » seul (« non calculable » convient). Sinon il réclame un bloc ` ```catala `.
-- **Ambiguïté**, si le texte laisse vraiment deux lectures ouvertes (« ces seuils ne sont pas cumulatifs » n'en laisse
-  qu'une) : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface reçoit
-  de quoi calculer chaque lecture et le choix en entrée. Sans ce choix, la sortie reste ferme quand les lectures
-  concordent, et vaut « à qualifier » sur tout l'intervalle où elles divergent, pas seulement à la borne.
-- **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le
-  doute. N'écris pas « à faire confirmer » : personne ne reçoit cette demande.
-- **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement.
+  entièrement « hors périmètre », sans bloc ` ```catala `. Nomme ses renvois et dis pourquoi il ne calcule rien.
+- **Liste de mentions ou condition à respecter** (document, publicité, remise avant une date) : **non déclaratif** — une entrée par mention (« sans objet » / « présente » / « manquante » si conditionnelle). Exemple : `corpus/analyses/LEGIARTI000048547719.md`.
+- **Mots-clés du contrôle** : une fiche hors périmètre écrit « hors périmètre » et jamais « calculable » seul (« non calculable » convient).
+- **Ambiguïté** réelle : bloc `### Candidat AMBIGUITE` avec un cas daté/chiffré par lecture, choix en entrée, sortie ferme quand les lectures concordent et `ÀQualifier` sur tout l'intervalle où elles divergent.
+- **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement. Sans note, n'écris pas « note LEGI ».
 - **BOFiP** : tiens la doctrine à part de la loi.
 
-Une fiche « calculable » ou « mixte » ouvre la traduction de l'article. Pour changer une interface figée, écris une
-nouvelle fiche `corpus/analyses/<LEGIARTI>.v2.md` (puis `v3`) qui déclare `Nom@v2` et explique ce qui change. La fiche
-précédente reste telle quelle.
+Pour modifier une interface déjà fusionnée, crée `corpus/analyses/<LEGIARTI>.v2.md` (`Nom@v2`) en expliquant ce qui change par rapport à la v1.
 
-## Essayer l'interface (facultatif, avec Podman ou Docker)
+## Vérifier avant de déposer
 
-Sans conteneur, saute cette étape : `bun tools/bdl.ts check ID` suffit et la CI vérifie l'interface dans Catala.
+Lance `bun tools/bdl.ts check ID` :
+- Corrige **tous** les `[N1 ECHEC]`.
+- Relis **chaque** `[À RELIRE]` : corrige la fiche, ou écris-y explicitement pourquoi elle est juste.
+- Pour un essai Catala local facultatif (si Podman/Docker est installé) : `tools/bdl.sh try analyses/LEGIARTI….md`.
 
-Après `tools/bdl.sh setup --local-catala`, `tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
-même commande : elle l'exécute dans Catala. Chaque résultat doit être contrôlé par un cas. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
-cas n'a pas de réponse, complète la fiche, pas l'essai. Compare chaque sortie à une valeur attendue établie séparément.
-`try` ignore les égalités réflexives simples comme `cas1.total = cas1.total`. Son contrôle syntaxique ne détecte
-pas toutes les assertions toujours vraies. Le relecteur fera son propre essai.
-
-`check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.
-
-La tâche est prête quand `bun tools/bdl.ts check ID` (et `try` si Catala est installé ici) passe et que tu as relu `bun tools/bdl.ts guide pr`.
-Une fiche entièrement hors périmètre ne déclare aucune interface : `try` le dit et aucun essai n'est alors attendu.
+Relis `bun tools/bdl.ts guide pr` avant de déposer.

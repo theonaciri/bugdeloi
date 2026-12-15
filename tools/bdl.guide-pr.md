@@ -91,8 +91,8 @@ gh api --paginate repos/theonaciri/bugdeloi/pulls/NUMERO/comments
    lance pas CodeRabbit sur une PR de corpus : la garde refuserait la PR.
 5. Un contrôle rouge se corrige dans la même PR : `gh run view RUN_ID --repo theonaciri/bugdeloi --log-failed`.
 
-La fusion demande une revue favorable et trois contrôles verts : `verify`, `corpus-check` et `coderabbit-gate`. Elle est
-automatique si la PR n'ajoute que de nouvelles traductions ou de nouvelles fiches. Sinon, un mainteneur fusionne.
+La fusion demande une revue favorable et les contrôles CI verts (`verify`, `corpus-check` et `coderabbit-gate`).
+L'auto-merge GitHub est désactivé : une fois la PR ouverte et les contrôles locaux verts, ne boucle pas en attendant une fusion automatique. Un mainteneur fusionne après revue.
 
 Si `coderabbit-gate` refuse la PR, lis son motif :
 

@@ -882,7 +882,7 @@ function analysisSkeleton(lease: Lease): string {
     quote,
     context.nota && `### Note LEGI (hors empreinte)\n\n${context.nota}`,
     '## Interface proposée',
-    '<!-- À compléter : nom `NomDescriptif@v1`, entrées/sorties typées et bloc catala de déclaration (sauf si l’article est entièrement hors périmètre ou à préciser). -->',
+    "<!-- NE MODIFIE PAS l'en-tête ni le texte cité en `>` ci-dessus (empreinte SHA-256). À compléter : nom `NomDescriptif@v1` (identique au champ d'application), entrées/sorties typées et bloc ```catala (déclaration uniquement : pas d'assertion, pas de `:` devant `contenu`, variables en minuscule, types/variantes en Majuscule sans `°`, 3 variantes pour tout fait daté qui peut manquer, préconditions/`Inconnu` vérifiés en premier). Laisser vide sans bloc catala si entièrement hors périmètre. -->",
     '## Classement des alinéas',
     '<!-- À compléter : classer chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), lister les renvois et trancher les ambiguïtés éventuelles. -->\n',
   ]

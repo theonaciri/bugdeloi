@@ -611,6 +611,66 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
     const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
     expect(errs.some((e) => e.includes('identifiant Catala invalide « Type(Invalide[1] »'))).toBe(true)
   })
+
+  test('refuse les mots-clés non français, Some true/false et les noms de scope incohérents', () => {
+    const base = validSheet(
+      [
+        'déclaration structure S:',
+        '  data montant contenu argent',
+        "déclaration champ d'application AutreNom:",
+        '  entrada x contenu booléen',
+        '  résultat y contenu optionnel de booléen',
+      ].join('\n'),
+    )
+    const s = base.replace(
+      '## Interface proposée',
+      '## Interface proposée\n\nInterface `NomAttendu@v1` : si `x` est vrai, renvoie `Some true`.',
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('mot-clé « data » non français'))).toBe(true)
+    expect(errs.some((e) => e.includes('mot-clé « entrada » non français'))).toBe(true)
+    expect(errs.some((e) => e.includes('syntaxe anglaise « Some true »'))).toBe(true)
+    expect(
+      errs.some((e) =>
+        e.includes("« NomAttendu@v… » ne correspond pas au champ d'application déclaré « AutreNom »"),
+      ),
+    ).toBe(true)
+  })
+
+  test('signale en [À RELIRE] les entrées inutilisées, les préfixes de code/lettre erronés et « peut se borner à »', () => {
+    const s = [
+      '# Article R1271-24 (Code de la sécurité sociale)',
+      'Source [LEGI LEGIARTI000000000001](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000000000001) — version du 2026-01-01.',
+      `Empreinte normalisée SHA-256 \`${record.textSha256}\`.`,
+      '',
+      '> Le bordereau peut se borner à indiquer le montant global.',
+      '',
+      '## Interface proposée',
+      '',
+      '```catala',
+      'déclaration énumération CasfL1271_24Issue:',
+      '  -- CasfOk',
+      "déclaration champ d'application CasfL1271_24:",
+      '  entrée date_d_application contenu date',
+      '  entrée montant_global contenu argent',
+      '  entrée entree_fantome contenu booléen',
+      '  résultat issue contenu CasfL1271_24Issue',
+      '```',
+      '',
+      'Règle : `issue` utilise `montant_global`.',
+      '',
+      '## Classement des alinéas',
+      '',
+      'Calculable.',
+    ].join('\n')
+    const hints = sheetHints(s)
+    expect(hints.some((h) => h.includes('entree_fantome'))).toBe(true)
+    expect(hints.some((h) => h.includes('préfixe « Casf… »'))).toBe(true)
+    expect(hints.some((h) => h.includes("ne correspond pas à la lettre de l'article « R1271-24 »"))).toBe(
+      true,
+    )
+    expect(hints.some((h) => h.includes('peut se borner à'))).toBe(true)
+  })
 })
 
 describe('projection LEGI par lot', () => {

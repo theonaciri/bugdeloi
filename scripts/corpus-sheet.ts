@@ -255,6 +255,49 @@ export function sheetHints(sheet: string): string[] {
     hints.push(
       'le texte dit « plus de » et « atteindre » : le premier exclut l’égalité au seuil, le second l’inclut.',
     )
+
+  const prose = sheet.replace(/```catala[\s\S]*?```/g, ' ')
+  const allInputs = [...block.matchAll(/^\s+entrée\s+([\p{Ll}_][\p{L}\p{N}_']*)\s+contenu\b/gmu)]
+    .map((m) => m[1])
+    .filter((name): name is string => Boolean(name && name !== 'date_d_application'))
+  const unusedInputs = allInputs.filter((name) => !prose.includes(name))
+  if (unusedInputs.length > 0 && unusedInputs.length < allInputs.length) {
+    hints.push(
+      `entrée(s) déclarée(s) dans le bloc Catala mais jamais citées dans la prose (${unusedInputs.join(', ')}) : vérifie qu'elles sont bien utilisées par une règle ou retire-les.`,
+    )
+  }
+
+  const headerLine = sheet.split('\n')[0] ?? ''
+  if (/(?:CSS|Code de la sécurité sociale)/i.test(headerLine) && /\bCasf\p{Lu}/u.test(block)) {
+    hints.push('préfixe « Casf… » détecté dans un article du Code de la sécurité sociale : utilise « Css… ».')
+  }
+  const artRef = /\bArticle\s+([LRD])\*?\s*(\d+[\w-]*)/i.exec(headerLine)
+  if (artRef?.[1] && artRef[2]) {
+    const expectedLetter = artRef[1].toUpperCase()
+    const numNorm = artRef[2].replace(/-/g, '_')
+    const wrongLetterRe = new RegExp(
+      `(?<![A-Z])([LRD])${numNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9_])`,
+      'g',
+    )
+    for (const m of block.matchAll(wrongLetterRe)) {
+      if (m[1] && m[1] !== expectedLetter) {
+        hints.push(
+          `le préfixe « ${m[0]} » ne correspond pas à la lettre de l'article « ${expectedLetter}${artRef[2]} ».`,
+        )
+        break
+      }
+    }
+  }
+
+  if (
+    /\bpeut\s+se\s+borner\s+[àa]\s/i.test(text) &&
+    !/\b(?:facult[ée]|soit\b|au\s+choix|option)\b/i.test(prose)
+  ) {
+    hints.push(
+      'le texte dit « peut se borner à » (faculté) : vérifie que la forme complète reste aussi acceptée, pas seulement la forme simplifiée.',
+    )
+  }
+
   return hints
 }
 
