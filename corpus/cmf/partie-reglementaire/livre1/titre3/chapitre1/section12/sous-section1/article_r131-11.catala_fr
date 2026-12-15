@@ -1,0 +1,175 @@
+#### Article R131-11|LEGIARTI000006678801
+
+Le tiré qui refuse en tout ou en partie le paiement d'un chèque pour défaut de provision suffisante enregistre l'incident au plus tard le deuxième jour ouvré suivant le refus de paiement. Lorsque le titulaire a émis le chèque au mépris d'une interdiction toujours en vigueur, ce délai expire au plus tard le cinquième jour ouvré suivant le refus de paiement. Le tiré procède dans les mêmes conditions à un enregistrement lorsque le paiement du chèque est refusé pour un autre motif si la provision est, par ailleurs, insuffisante pour en permettre le paiement. Le nouveau refus de paiement d'un chèque ayant déjà fait l'objet d'un enregistrement n'est pas enregistré.
+
+Interface `EnregistrementIncidentCheque@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+La fonction lit `jours_ouvrés_après_refus` dans l'ordre et retient le jour au rang 2 ou 5 selon le cas. Si la liste est trop courte, `rang_du_jour_limite` et `date_limite_enregistrement` restent absents.
+
+```catala
+déclaration énumération MotifRefusCheque:
+  -- DéfautDeProvisionSuffisante
+  -- AutreMotifProvisionSuffisante
+  -- AutreMotifProvisionInsuffisante
+
+déclaration structure EnregistrementIncidentChequeCalendrier:
+  donnée rang_courant contenu entier
+  donnée date_trouvée contenu optionnel de date
+
+déclaration champ d'application EnregistrementIncidentCheque:
+  entrée date_d_application contenu date
+  entrée date_refus_paiement contenu date
+  entrée jours_ouvrés_après_refus contenu liste de date
+  entrée motif_refus contenu MotifRefusCheque
+  entrée interdiction_en_vigueur contenu booléen
+  entrée cheque_deja_enregistre contenu booléen
+  résultat enregistrement_requis contenu booléen
+  résultat rang_du_jour_limite contenu optionnel de entier
+  résultat date_limite_enregistrement contenu optionnel de date
+  interne rang_limite_attendu contenu entier
+  interne calendrier contenu EnregistrementIncidentChequeCalendrier
+
+champ d'application EnregistrementIncidentCheque:
+  # LEGIARTI000006678801, date de début de la version : la règle ne s'applique qu'à partir du 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-11, premier alinéa : enregistrement dû en cas de défaut de provision suffisante, ou d'un autre motif avec provision insuffisante, sauf chèque déjà enregistré.
+  définition enregistrement_requis égal à
+    (non cheque_deja_enregistre) et (motif_refus = DéfautDeProvisionSuffisante ou motif_refus = AutreMotifProvisionInsuffisante)
+
+  définition rang_limite_attendu égal à
+    (si interdiction_en_vigueur
+    # Article R131-11, deuxième alinéa : cinquième jour ouvré lorsque le chèque a été émis au mépris d'une interdiction toujours en vigueur.
+    alors 5
+    # Article R131-11, premier alinéa : deuxième jour ouvré suivant le refus de paiement.
+    sinon 2)
+
+  définition calendrier égal à
+    combine tout date_ouvrée parmi jours_ouvrés_après_refus
+    dans s initialement
+    # Article R131-11, premier alinéa : le jour du refus n'est pas compté ; le décompte part de zéro.
+    EnregistrementIncidentChequeCalendrier { -- rang_courant: 0 -- date_trouvée: Absent }
+    avec (si enregistrement_requis et ((s.rang_courant + 1) = rang_limite_attendu)
+      # Article R131-11 : un jour ouvré par élément de la liste, le premier élément est au rang 1.
+      alors EnregistrementIncidentChequeCalendrier { -- rang_courant: s.rang_courant + 1 -- date_trouvée: Présent contenu date_ouvrée }
+      # Article R131-11 : un jour ouvré par élément de la liste, le premier élément est au rang 1.
+      sinon EnregistrementIncidentChequeCalendrier { -- rang_courant: s.rang_courant + 1 -- date_trouvée: s.date_trouvée })
+
+  définition date_limite_enregistrement égal à calendrier.date_trouvée
+
+  définition rang_du_jour_limite égal à
+    selon calendrier.date_trouvée sous forme
+    -- Présent contenu d : Présent contenu rang_limite_attendu
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestEnregistrementBase:
+  x champ d'application EnregistrementIncidentCheque
+
+champ d'application TestEnregistrementBase:
+  # LEGIARTI000006678801, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : refus mardi 15 décembre 2026 ; jours ouvrés suivants 16, 17, 18, 21, 22 ; attendu : 2e jour, 17 décembre.
+  définition x.date_refus_paiement égal à |2026-12-15|
+  définition x.jours_ouvrés_après_refus égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|; |2026-12-21|; |2026-12-22|]
+  définition x.motif_refus égal à DéfautDeProvisionSuffisante
+  définition x.interdiction_en_vigueur égal à faux
+  définition x.cheque_deja_enregistre égal à faux
+  # Cas d'essai synthétique : enregistrement dû, au plus tard le 2e jour ouvré.
+  assertion x.enregistrement_requis = vrai
+  # Article R131-11, premier alinéa : rang 2.
+  assertion x.rang_du_jour_limite = Présent contenu 2
+  # Cas d'essai synthétique : 2e élément de la liste, 17 décembre 2026.
+  assertion x.date_limite_enregistrement = Présent contenu |2026-12-17|
+
+#[test]
+déclaration champ d'application TestEnregistrementInterdiction:
+  x champ d'application EnregistrementIncidentCheque
+
+champ d'application TestEnregistrementInterdiction:
+  # LEGIARTI000006678801, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : même calendrier que le cas de base, avec interdiction en vigueur ; attendu : 5e jour, 22 décembre.
+  définition x.date_refus_paiement égal à |2026-12-15|
+  définition x.jours_ouvrés_après_refus égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|; |2026-12-21|; |2026-12-22|]
+  définition x.motif_refus égal à DéfautDeProvisionSuffisante
+  définition x.interdiction_en_vigueur égal à vrai
+  définition x.cheque_deja_enregistre égal à faux
+  # Cas d'essai synthétique : enregistrement dû.
+  assertion x.enregistrement_requis = vrai
+  # Article R131-11, deuxième alinéa : rang 5.
+  assertion x.rang_du_jour_limite = Présent contenu 5
+  # Cas d'essai synthétique : 5e élément de la liste, 22 décembre 2026.
+  assertion x.date_limite_enregistrement = Présent contenu |2026-12-22|
+
+#[test]
+déclaration champ d'application TestEnregistrementAutreMotifInsuffisante:
+  x champ d'application EnregistrementIncidentCheque
+
+champ d'application TestEnregistrementAutreMotifInsuffisante:
+  # LEGIARTI000006678801, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : autre motif avec provision insuffisante, sans interdiction ; attendu : 2e jour, 17 décembre.
+  définition x.date_refus_paiement égal à |2026-12-15|
+  définition x.jours_ouvrés_après_refus égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|; |2026-12-21|; |2026-12-22|]
+  définition x.motif_refus égal à AutreMotifProvisionInsuffisante
+  définition x.interdiction_en_vigueur égal à faux
+  définition x.cheque_deja_enregistre égal à faux
+  # Cas d'essai synthétique : enregistrement dû, même délai que le défaut de provision.
+  assertion x.enregistrement_requis = vrai
+  # Article R131-11, premier alinéa : rang 2.
+  assertion x.rang_du_jour_limite = Présent contenu 2
+  # Cas d'essai synthétique : 2e élément de la liste, 17 décembre 2026.
+  assertion x.date_limite_enregistrement = Présent contenu |2026-12-17|
+
+#[test]
+déclaration champ d'application TestEnregistrementAutreMotifSuffisante:
+  x champ d'application EnregistrementIncidentCheque
+
+champ d'application TestEnregistrementAutreMotifSuffisante:
+  # LEGIARTI000006678801, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : autre motif avec provision suffisante ; attendu : aucun enregistrement, donc aucun rang ni date.
+  définition x.date_refus_paiement égal à |2026-12-15|
+  définition x.jours_ouvrés_après_refus égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|; |2026-12-21|; |2026-12-22|]
+  définition x.motif_refus égal à AutreMotifProvisionSuffisante
+  définition x.interdiction_en_vigueur égal à faux
+  définition x.cheque_deja_enregistre égal à faux
+  assertion x.enregistrement_requis = faux
+  assertion x.rang_du_jour_limite = Absent
+  assertion x.date_limite_enregistrement = Absent
+
+#[test]
+déclaration champ d'application TestEnregistrementDejaEnregistre:
+  x champ d'application EnregistrementIncidentCheque
+
+champ d'application TestEnregistrementDejaEnregistre:
+  # LEGIARTI000006678801, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : nouveau refus d'un chèque déjà enregistré ; attendu : aucun enregistrement.
+  définition x.date_refus_paiement égal à |2026-12-15|
+  définition x.jours_ouvrés_après_refus égal à [|2026-12-16|; |2026-12-17|; |2026-12-18|; |2026-12-21|; |2026-12-22|]
+  définition x.motif_refus égal à DéfautDeProvisionSuffisante
+  définition x.interdiction_en_vigueur égal à faux
+  définition x.cheque_deja_enregistre égal à vrai
+  assertion x.enregistrement_requis = faux
+  assertion x.rang_du_jour_limite = Absent
+  assertion x.date_limite_enregistrement = Absent
+
+#[test]
+déclaration champ d'application TestEnregistrementCalendrierCourt:
+  x champ d'application EnregistrementIncidentCheque
+
+champ d'application TestEnregistrementCalendrierCourt:
+  # LEGIARTI000006678801, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : calendrier de 2 jours seulement alors que l'interdiction exige le 5e ; attendu : enregistrement dû, mais rang et date absents.
+  définition x.date_refus_paiement égal à |2026-12-15|
+  définition x.jours_ouvrés_après_refus égal à [|2026-12-16|; |2026-12-17|]
+  définition x.motif_refus égal à DéfautDeProvisionSuffisante
+  définition x.interdiction_en_vigueur égal à vrai
+  définition x.cheque_deja_enregistre égal à faux
+  assertion x.enregistrement_requis = vrai
+  assertion x.rang_du_jour_limite = Absent
+  assertion x.date_limite_enregistrement = Absent
+```

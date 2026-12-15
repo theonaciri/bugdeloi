@@ -1,0 +1,237 @@
+#### Article L313-48|LEGIARTI000006652168
+
+En garantie du paiement à l'échéance, soit du montant du billet à ordre mentionné à l'article L. 313-42, soit du montant des intérêts attachés à ce billet, le porteur de ce billet peut demander à l'organisme prêteur de mettre à sa disposition des contrats constituant des créances à long terme, avec leurs garanties, s'ajoutant à ceux déjà mis à disposition en vertu de l'article L. 313-43, pour un montant convenu, dès lors que ces contrats peuvent donner lieu à la création de billets à ordre ayant les caractéristiques de ceux mentionnées à l'article L. 313-42. Les contrats ainsi mis à titre de garantie à disposition du porteur d'un billet mentionné à l'article L. 313-42, sont indiqués à ce porteur, en même temps que la mise à disposition des contrats, selon la procédure décrite aux articles L. 313-43 et L. 313-44. Les effets de cette mise à disposition à titre de garantie sont ceux précisés aux articles L. 313-45 à L. 313-47. Les articles L. 313-44 à L. 313-46 sont applicables nonobstant toutes dispositions contraires, et notamment celles du livre VI du code de commerce. Ces dispositions s'appliquent aux mobilisations effectuées avant le 29 juin 1999 en application des dispositions du présent paragraphe.
+
+Interface `GarantieMobilisationCreancesLongTerme@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+La règle ne vaut que pour une demande du porteur, une garantie portant sur le billet ou ses intérêts, et des contrats susceptibles de donner lieu à des billets de l'article L. 313-42. Le montant convenu doit être fixé. Les mobilisations antérieures au 29 juin 1999 relèvent du dernier alinéa, tandis que les postérieures dépendent de la lecture retenue de la dernière phrase.
+
+```catala
+déclaration énumération ObjetGarantie:
+  -- MontantDuBillet
+  -- InteretsDuBillet
+  -- Autre
+
+déclaration énumération PorteeDernierePhrase:
+  # La dernière phrase ferme le paragraphe aux mobilisations antérieures.
+  -- Restrictive
+  # Elle ne fait que confirmer l'application aux mobilisations antérieures (ou ne vise que la phrase précédente).
+  -- Ouverte
+
+déclaration énumération EtatMiseADisposition:
+  -- NonApplicable
+  # TODO juridique : la portée de la dernière phrase n'est pas tranchée (voir Candidat AMBIGUITE).
+  -- AQualifier
+  -- Inconnu
+  -- DroitOuvert
+
+déclaration champ d'application GarantieMobilisationCreancesLongTerme:
+  entrée date_d_application contenu date
+  entrée demande_du_porteur contenu booléen
+  entrée objet_de_la_garantie contenu ObjetGarantie
+  entrée contrats_peuvent_donner_lieu_a_billets_l313_42 contenu booléen
+  entrée montant_convenu contenu optionnel de argent
+  entrée date_de_la_mobilisation contenu date
+  entrée portee_de_la_derniere_phrase contenu optionnel de PorteeDernierePhrase
+  résultat mise_a_disposition_a_titre_de_garantie contenu EtatMiseADisposition
+  résultat dispositions_applicables_aux_mobilisations_anterieures contenu booléen
+
+champ d'application GarantieMobilisationCreancesLongTerme:
+  # LEGIARTI000006652168, date de début de la version : la version ne s'applique pas avant cette date.
+  assertion date_d_application >= |2001-01-01|
+
+  # TODO juridique : la portée de la dernière phrase n'est lue que pour une mobilisation postérieure au 29 juin 1999. Lecture retenue : Restrictive réputée fermée (NonApplicable), Ouverte (DroitOuvert), Absent non tranché (AQualifier). Le texte ne dit pas explicitement quelle lecture l'emporte.
+  définition mise_a_disposition_a_titre_de_garantie égal à
+    si (non demande_du_porteur) ou (non contrats_peuvent_donner_lieu_a_billets_l313_42) ou (objet_de_la_garantie = Autre) alors NonApplicable
+    sinon si montant_convenu = Absent alors Inconnu
+    # LEGIARTI000006652168, dernier alinéa : mobilisations effectuées avant le 29 juin 1999 (borne exclue).
+    sinon si date_de_la_mobilisation < |1999-06-29| alors DroitOuvert
+    sinon si portee_de_la_derniere_phrase = Présent contenu Restrictive alors NonApplicable
+    sinon si portee_de_la_derniere_phrase = Présent contenu Ouverte alors DroitOuvert
+    sinon AQualifier
+
+  # LEGIARTI000006652168, dernier alinéa : mobilisation antérieure au 29 juin 1999, borne exclue.
+  définition dispositions_applicables_aux_mobilisations_anterieures égal à date_de_la_mobilisation < |1999-06-29|
+
+#[test]
+déclaration champ d'application TestGarantieAnterieure:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestGarantieAnterieure:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant fixé, mobilisation de 1998 : droit ouvert.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1998 est avant le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |1998-05-12|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = DroitOuvert
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = vrai
+
+#[test]
+déclaration champ d'application TestGarantiePosterieureOuverte:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestGarantiePosterieureOuverte:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à InteretsDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant fixé, mobilisation postérieure, dernière phrase ouverte : droit ouvert.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2005 est après le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |2005-03-15|
+  définition x.portee_de_la_derniere_phrase égal à Présent contenu Ouverte
+  assertion x.mise_a_disposition_a_titre_de_garantie = DroitOuvert
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = faux
+
+#[test]
+déclaration champ d'application TestGarantiePosterieureSansPortee:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestGarantiePosterieureSansPortee:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant fixé, portée non tranchée : à qualifier.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2005 est après le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |2005-03-15|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = AQualifier
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = faux
+
+#[test]
+déclaration champ d'application TestGarantiePosterieureRestrictive:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestGarantiePosterieureRestrictive:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant fixé, mobilisation postérieure réputée fermée : non applicable.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2005 est après le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |2005-03-15|
+  définition x.portee_de_la_derniere_phrase égal à Présent contenu Restrictive
+  assertion x.mise_a_disposition_a_titre_de_garantie = NonApplicable
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = faux
+
+#[test]
+déclaration champ d'application TestDemandeAbsente:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestDemandeAbsente:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à faux
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la demande est fausse : non applicable.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1998 est avant le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |1998-05-12|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = NonApplicable
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = vrai
+
+#[test]
+déclaration champ d'application TestContratsNonDonnantLieuABillets:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestContratsNonDonnantLieuABillets:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuls les contrats ne donnent pas lieu à billets : non applicable.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1998 est avant le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |1998-05-12|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = NonApplicable
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = vrai
+
+#[test]
+déclaration champ d'application TestObjetAutre:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestObjetAutre:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à Autre
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni billet ni intérêts visés : non applicable.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1998 est avant le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |1998-05-12|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = NonApplicable
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = vrai
+
+#[test]
+déclaration champ d'application TestMontantNonFixe:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestMontantNonFixe:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant non fixé : inconnu.
+  définition x.montant_convenu égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1998 est avant le 29 juin 1999.
+  définition x.date_de_la_mobilisation égal à |1998-05-12|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = Inconnu
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = vrai
+
+#[test]
+déclaration champ d'application TestBorneAnterieure:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestBorneAnterieure:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant fixé : droit ouvert, la veille de la borne.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # LEGIARTI000006652168, dernier alinéa : la veille du 29 juin 1999 est antérieure à la borne exclue.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1999-06-28 est antérieure à la borne.
+  définition x.date_de_la_mobilisation égal à |1999-06-28|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = DroitOuvert
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = vrai
+
+#[test]
+déclaration champ d'application TestBorneExclue:
+  x champ d'application GarantieMobilisationCreancesLongTerme
+
+champ d'application TestBorneExclue:
+  # LEGIARTI000006652168, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  définition x.demande_du_porteur égal à vrai
+  définition x.objet_de_la_garantie égal à MontantDuBillet
+  définition x.contrats_peuvent_donner_lieu_a_billets_l313_42 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant fixé, portée non tranchée : à qualifier.
+  définition x.montant_convenu égal à Présent contenu 1 000 €
+  # LEGIARTI000006652168, dernier alinéa : le 29 juin 1999 lui-même n'est pas antérieur (borne exclue).
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1999-06-29 n'est pas antérieure à la borne.
+  définition x.date_de_la_mobilisation égal à |1999-06-29|
+  définition x.portee_de_la_derniere_phrase égal à Absent
+  assertion x.mise_a_disposition_a_titre_de_garantie = AQualifier
+  assertion x.dispositions_applicables_aux_mobilisations_anterieures = faux
+```

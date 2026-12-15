@@ -1,0 +1,117 @@
+#### Article L341-13|LEGIARTI000006742608
+
+La pension est, sous réserve des dispositions de l'article L. 341-14, supprimée ou suspendue si la capacité de gain devient supérieure à un taux déterminé.
+
+Interface `CapacitéDeGainL341_13@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, la capacité de gain, le taux déterminé (fixé hors de l'article), l'applicabilité de la réserve de l'article L. 341-14 et, le cas échéant, l'appréciation administrative entre suppression et suspension. `seuil_dépassé` compare strictement la capacité au taux ; `mesure_prononcée` vaut `Aucune` si le seuil n'est pas dépassé ou si la réserve joue, sinon la mesure choisie, et `ÀQualifier` tant que l'administration n'a pas tranché. Le contenu de l'article L. 341-14 est hors périmètre et n'est reçu que comme un booléen d'applicabilité.
+
+```catala
+déclaration énumération CapacitéDeGainL341_13Mesure:
+  -- Aucune
+  -- Suppression
+  -- Suspension
+  -- ÀQualifier
+
+déclaration champ d'application CapacitéDeGainL341_13:
+  entrée date_d_application contenu date
+  entrée capacité_de_gain contenu décimal
+  entrée taux_déterminé contenu décimal
+  entrée réserve_de_L341_14_applicable contenu booléen
+  entrée appréciation_mesure_choisie_entre_suppression_et_suspension contenu optionnel de CapacitéDeGainL341_13Mesure
+  résultat seuil_dépassé contenu booléen
+  résultat mesure_prononcée contenu CapacitéDeGainL341_13Mesure
+  interne mesure_envisageable contenu booléen
+
+champ d'application CapacitéDeGainL341_13:
+  # LEGIARTI000006742608 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L341-13 : « si la capacité de gain devient supérieure à un taux déterminé » ; la comparaison est stricte.
+  définition seuil_dépassé égal à capacité_de_gain > taux_déterminé
+
+  # Article L341-13 : seuil dépassé, sous réserve des dispositions de l'article L. 341-14.
+  définition mesure_envisageable égal à seuil_dépassé et non réserve_de_L341_14_applicable
+
+  # Article L341-13 : le texte ne tranche pas entre suppression et suspension ; le choix est reçu en appréciation.
+  définition mesure_prononcée sous condition mesure_envisageable conséquence égal à
+    selon appréciation_mesure_choisie_entre_suppression_et_suspension sous forme
+    -- Absent : ÀQualifier
+    -- Présent contenu mesure_choisie : mesure_choisie
+
+  # Article L341-13 : hors seuil dépassé ou si la réserve de L. 341-14 joue, aucune mesure n'est prononcée.
+  définition mesure_prononcée sous condition non mesure_envisageable conséquence égal à Aucune
+
+#[test]
+déclaration champ d'application TestCapacitéEgaleAuTaux:
+  x champ d'application CapacitéDeGainL341_13
+
+champ d'application TestCapacitéEgaleAuTaux:
+  # LEGIARTI000006742608, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité égale au taux, la comparaison stricte ne déclenche rien.
+  définition x.capacité_de_gain égal à 50%
+  définition x.taux_déterminé égal à 50%
+  définition x.réserve_de_L341_14_applicable égal à faux
+  définition x.appréciation_mesure_choisie_entre_suppression_et_suspension égal à Absent
+  assertion x.seuil_dépassé = faux
+  assertion x.mesure_prononcée = Aucune
+
+#[test]
+déclaration champ d'application TestCapacitéAuDessusSansAppréciation:
+  x champ d'application CapacitéDeGainL341_13
+
+champ d'application TestCapacitéAuDessusSansAppréciation:
+  # LEGIARTI000006742608, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité juste au-dessus du taux, sans appréciation.
+  définition x.capacité_de_gain égal à 51%
+  définition x.taux_déterminé égal à 50%
+  définition x.réserve_de_L341_14_applicable égal à faux
+  définition x.appréciation_mesure_choisie_entre_suppression_et_suspension égal à Absent
+  assertion x.seuil_dépassé = vrai
+  assertion x.mesure_prononcée = ÀQualifier
+
+#[test]
+déclaration champ d'application TestCapacitéAuDessusSuppression:
+  x champ d'application CapacitéDeGainL341_13
+
+champ d'application TestCapacitéAuDessusSuppression:
+  # LEGIARTI000006742608, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité juste au-dessus du taux, l'administration choisit la suppression.
+  définition x.capacité_de_gain égal à 51%
+  définition x.taux_déterminé égal à 50%
+  définition x.réserve_de_L341_14_applicable égal à faux
+  définition x.appréciation_mesure_choisie_entre_suppression_et_suspension égal à Présent contenu Suppression
+  assertion x.mesure_prononcée = Suppression
+
+#[test]
+déclaration champ d'application TestCapacitéAuDessusSuspension:
+  x champ d'application CapacitéDeGainL341_13
+
+champ d'application TestCapacitéAuDessusSuspension:
+  # LEGIARTI000006742608, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité juste au-dessus du taux, l'administration choisit la suspension.
+  définition x.capacité_de_gain égal à 51%
+  définition x.taux_déterminé égal à 50%
+  définition x.réserve_de_L341_14_applicable égal à faux
+  définition x.appréciation_mesure_choisie_entre_suppression_et_suspension égal à Présent contenu Suspension
+  assertion x.mesure_prononcée = Suspension
+
+#[test]
+déclaration champ d'application TestCapacitéAuDessusAvecRéserve:
+  x champ d'application CapacitéDeGainL341_13
+
+champ d'application TestCapacitéAuDessusAvecRéserve:
+  # LEGIARTI000006742608, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité au-dessus du taux mais réserve de L. 341-14 applicable, la mesure est écartée.
+  définition x.capacité_de_gain égal à 51%
+  définition x.taux_déterminé égal à 50%
+  définition x.réserve_de_L341_14_applicable égal à vrai
+  définition x.appréciation_mesure_choisie_entre_suppression_et_suspension égal à Présent contenu Suspension
+  assertion x.seuil_dépassé = vrai
+  assertion x.mesure_prononcée = Aucune
+```

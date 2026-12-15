@@ -1,0 +1,157 @@
+#### Article D758-1|LEGIARTI000006739016
+
+Dans les départements mentionnés à l'article L. 751-1, la cotisation d'assurance personnelle est prise en charge par le régime des prestations familiales dont relève l'assuré lorsque celui-ci a droit à l'une au moins des prestations familiales servies dans ces départements en vertu du code de la sécurité sociale et des textes pris pour son application et a disposé, durant l'année de référence, d'un revenu net de frais passible de l'impôt sur le revenu n'excédant pas le plafond fixé aux premier et deuxième alinéas de l'article L. 755-16.
+
+Interface `PriseEnChargeCotisationAssurancePersonnelle@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, deux booléens (résidence dans un département visé, droit à une prestation familiale) et deux montants optionnels (revenu et plafond). La décision suit l'ordre du texte : hors champ, puis absence de droit, puis comparaison du revenu au plafond, égalité incluse.
+
+```catala
+déclaration énumération PriseEnChargeCotisationAssurancePersonnelleDécision:
+  -- PriseEnCharge
+  -- NonPriseEnCharge
+  -- HorsChamp
+  -- DonnéeInconnue
+
+déclaration champ d'application PriseEnChargeCotisationAssurancePersonnelle:
+  entrée date_d_application contenu date
+  entrée réside_dans_un_département_mentionné_à_l_article_l751_1 contenu booléen
+  entrée a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements contenu booléen
+  entrée revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence contenu optionnel de argent
+  entrée plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 contenu optionnel de argent
+  résultat décision contenu PriseEnChargeCotisationAssurancePersonnelleDécision
+
+champ d'application PriseEnChargeCotisationAssurancePersonnelle:
+  # LEGIARTI000006739016, article D758-1 : version applicable à compter du 1985-12-21.
+  # Le texte ne s'applique pas à une date antérieure à son entrée en vigueur.
+  # Version sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D758-1 : hors des départements visés à l'article L. 751-1, l'article ne s'applique pas.
+  # Ce cas est une non-application, distincte d'un refus.
+  # Dans le champ, sans droit à une prestation familiale, la décision est un refus, quel que soit le revenu.
+  # Le revenu inconnu ou le plafond inconnu ne donne DonnéeInconnue que si le droit est acquis.
+  # La comparaison est inclusive : un revenu égal au plafond n'excède pas le plafond.
+  définition décision égal à
+    si non réside_dans_un_département_mentionné_à_l_article_l751_1 alors HorsChamp
+    sinon si non a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements alors NonPriseEnCharge
+    sinon (selon revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence sous forme
+      -- Absent : DonnéeInconnue
+      -- Présent contenu revenu :
+        (selon plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 sous forme
+          -- Absent : DonnéeInconnue
+          -- Présent contenu plafond :
+            si revenu <= plafond alors PriseEnCharge sinon NonPriseEnCharge))
+
+#[test]
+déclaration champ d'application TestCotisationPriseEnCharge:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationPriseEnCharge:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 000 € n'excède pas 10 000 €, donc prise en charge.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à vrai
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Présent contenu 5 000 €
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Présent contenu 10 000 €
+  assertion x.décision = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestCotisationEgalitePlafond:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationEgalitePlafond:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu égal au plafond, donc prise en charge (« n'excédant pas »).
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à vrai
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Présent contenu 10 000 €
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Présent contenu 10 000 €
+  assertion x.décision = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestCotisationRevenuAuDessus:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationRevenuAuDessus:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 000 € excède 10 000 €, donc non-prise en charge.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à vrai
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Présent contenu 12 000 €
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Présent contenu 10 000 €
+  assertion x.décision = NonPriseEnCharge
+
+#[test]
+déclaration champ d'application TestCotisationHorsChamp:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationHorsChamp:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors des départements visés, donc hors champ, alors que les autres entrées seraient favorables.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à faux
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à vrai
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Présent contenu 5 000 €
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Présent contenu 10 000 €
+  assertion x.décision = HorsChamp
+
+#[test]
+déclaration champ d'application TestCotisationSansDroit:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationSansDroit:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans droit à une prestation familiale, donc non-prise en charge, alors que le revenu serait sous le plafond.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à faux
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Présent contenu 5 000 €
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Présent contenu 10 000 €
+  assertion x.décision = NonPriseEnCharge
+
+#[test]
+déclaration champ d'application TestCotisationRevenuInconnu:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationRevenuInconnu:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit acquis mais revenu non reçu, donc donnée inconnue.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à vrai
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Absent
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Présent contenu 10 000 €
+  assertion x.décision = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCotisationPlafondInconnu:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationPlafondInconnu:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit acquis mais plafond non reçu, donc donnée inconnue.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à vrai
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Présent contenu 5 000 €
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Absent
+  assertion x.décision = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCotisationSansDroitRevenuInconnu:
+  x champ d'application PriseEnChargeCotisationAssurancePersonnelle
+
+champ d'application TestCotisationSansDroitRevenuInconnu:
+  # LEGIARTI000006739016, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans droit, la décision reste non-prise en charge même si le revenu n'est pas reçu.
+  définition x.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  définition x.a_droit_à_au_moins_une_prestation_familiale_servie_dans_ces_départements égal à faux
+  définition x.revenu_net_de_frais_passible_de_l_impôt_sur_le_revenu_de_l_année_de_référence égal à Absent
+  définition x.plafond_des_premier_et_deuxième_alinéas_de_l_article_l755_16 égal à Absent
+  assertion x.décision = NonPriseEnCharge
+```

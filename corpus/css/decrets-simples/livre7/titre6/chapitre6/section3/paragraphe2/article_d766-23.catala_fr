@@ -1,0 +1,93 @@
+#### Article D766-23|LEGIARTI000006738769
+
+Les électeurs doivent, le jour du scrutin, justifier de leur identité. La carte de membre du conseil supérieur des Français de l'étranger tient lieu de carte électorale.
+
+Interface `JustificationIdentiteElecteurCfe@v1`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+L'appelant fournit les dates, les pièces présentées et l'appréciation de l'identité. La sortie `titre_electoral_accepte` vaut vrai si la carte électorale est présentée, ou, à sa place, la carte de membre du conseil supérieur. L'entrée `appréciation_identite_justifiee` ne figure dans aucun calcul : le texte n'énumère pas les pièces admises, donc le champ d'application ne tranche pas la justification de l'identité.
+
+```catala
+déclaration champ d'application JustificationIdentiteElecteurCfe:
+  entrée date_d_application contenu date
+  entrée date_du_scrutin contenu date
+  entrée date_de_presentation contenu date
+  entrée appréciation_identite_justifiee contenu booléen
+  entrée carte_de_membre_conseil_superieur_presentee contenu booléen
+  entrée carte_electorale_presentee contenu booléen
+  résultat jour_du_scrutin contenu booléen
+  résultat titre_electoral_accepte contenu booléen
+
+champ d'application JustificationIdentiteElecteurCfe:
+  # LEGIARTI000006738769, version applicable du 2002-04-21 : début de validité, sans date de fin connue.
+  assertion date_d_application >= |2002-04-21|
+
+  # La présentation a lieu le jour du scrutin si les deux dates coïncident.
+  définition jour_du_scrutin égal à date_de_presentation = date_du_scrutin
+
+  # LEGIARTI000006738769, deuxième phrase : la carte de membre tient lieu de carte électorale.
+  définition titre_electoral_accepte égal à carte_electorale_presentee ou carte_de_membre_conseil_superieur_presentee
+
+#[test]
+déclaration champ d'application TestJustificationPresentationScrutin:
+  x champ d'application JustificationIdentiteElecteurCfe
+
+champ d'application TestJustificationPresentationScrutin:
+  # LEGIARTI000006738769, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le jour du scrutin, carte électorale présentée, donc jour du scrutin vrai et titre accepté vrai.
+  définition x.date_du_scrutin égal à |2026-03-15|
+  définition x.date_de_presentation égal à |2026-03-15|
+  définition x.appréciation_identite_justifiee égal à vrai
+  définition x.carte_de_membre_conseil_superieur_presentee égal à faux
+  définition x.carte_electorale_presentee égal à vrai
+  assertion x.jour_du_scrutin = vrai
+  assertion x.titre_electoral_accepte = vrai
+
+#[test]
+déclaration champ d'application TestJustificationCarteMembreSeule:
+  x champ d'application JustificationIdentiteElecteurCfe
+
+champ d'application TestJustificationCarteMembreSeule:
+  # LEGIARTI000006738769, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la carte de membre est présentée, elle tient lieu de carte électorale, donc titre accepté vrai.
+  définition x.date_du_scrutin égal à |2026-03-15|
+  définition x.date_de_presentation égal à |2026-03-15|
+  définition x.appréciation_identite_justifiee égal à vrai
+  définition x.carte_de_membre_conseil_superieur_presentee égal à vrai
+  définition x.carte_electorale_presentee égal à faux
+  assertion x.jour_du_scrutin = vrai
+  assertion x.titre_electoral_accepte = vrai
+
+#[test]
+déclaration champ d'application TestJustificationAucuneCarte:
+  x champ d'application JustificationIdentiteElecteurCfe
+
+champ d'application TestJustificationAucuneCarte:
+  # LEGIARTI000006738769, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune carte présentée, donc titre accepté faux, la règle écarte le titre électoral.
+  définition x.date_du_scrutin égal à |2026-03-15|
+  définition x.date_de_presentation égal à |2026-03-15|
+  définition x.appréciation_identite_justifiee égal à faux
+  définition x.carte_de_membre_conseil_superieur_presentee égal à faux
+  définition x.carte_electorale_presentee égal à faux
+  assertion x.jour_du_scrutin = vrai
+  assertion x.titre_electoral_accepte = faux
+
+#[test]
+déclaration champ d'application TestJustificationAutreJour:
+  x champ d'application JustificationIdentiteElecteurCfe
+
+champ d'application TestJustificationAutreJour:
+  # LEGIARTI000006738769, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation le lendemain du scrutin, donc jour du scrutin faux, titre accepté vrai par la carte électorale.
+  définition x.date_du_scrutin égal à |2026-03-15|
+  définition x.date_de_presentation égal à |2026-03-16|
+  définition x.appréciation_identite_justifiee égal à vrai
+  définition x.carte_de_membre_conseil_superieur_presentee égal à faux
+  définition x.carte_electorale_presentee égal à vrai
+  assertion x.jour_du_scrutin = faux
+  assertion x.titre_electoral_accepte = vrai
+```

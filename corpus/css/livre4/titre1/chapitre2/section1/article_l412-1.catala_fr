@@ -1,0 +1,303 @@
+#### Article L412-1|LEGIARTI000006742979
+
+Les dispositions du présent livre sont applicables sous réserve de celles de l'article L. 413-12 à la prévention ainsi qu'à la réparation des accidents du travail survenus et des maladies professionnelles constatées après le 31 décembre 1946 dans les professions autres que les professions agricoles.
+
+Interface `ChampApplicationL412_1@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application de la version, les dates de l'accident du travail et de constatation de la maladie professionnelle (une entrée `Absent` signifie une date inconnue), la nature agricole ou non de la profession et son appréciation de la portée de la réserve de l'article L. 413-12. La sortie indique si le livre IV est applicable, ne l'est pas, ou reste à qualifier lorsque le fait générateur ou la portée de la réserve n'est pas déterminé.
+
+```catala
+déclaration énumération ChampApplicationL412_1Issue:
+  -- Applicable
+  -- NonApplicable
+  -- ÀQualifier
+
+déclaration énumération ChampApplicationL412_1PortéeRéserve:
+  -- RéserveSansEffet
+  -- RéservePartielle
+  -- RéserveTotale
+
+déclaration champ d'application ChampApplicationL412_1:
+  entrée date_d_application contenu date
+  entrée date_de_l_accident contenu optionnel de date
+  entrée date_de_constatation_de_la_maladie_professionnelle contenu optionnel de date
+  entrée profession_agricole contenu booléen
+  entrée appréciation_portée_de_la_réserve contenu optionnel de ChampApplicationL412_1PortéeRéserve
+  résultat livre_applicable contenu ChampApplicationL412_1Issue
+  interne accident_postérieur_à_1946 contenu optionnel de booléen
+  interne maladie_postérieure_à_1946 contenu optionnel de booléen
+  interne fait_générateur_postérieur_à_1946 contenu optionnel de booléen
+  interne réserve_écarte_tout contenu booléen
+  interne réserve_partielle_ou_inconnue contenu booléen
+
+champ d'application ChampApplicationL412_1:
+  # LEGIARTI000006742979 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L412-1 : seuls comptent les accidents survenus après le 31 décembre 1946.
+  définition accident_postérieur_à_1946 égal à
+    selon date_de_l_accident sous forme
+    -- Présent contenu date_accident : Présent contenu (date_accident > |1946-12-31|)
+    -- Absent : Absent
+
+  # Article L412-1 : seules comptent les maladies professionnelles constatées après le 31 décembre 1946.
+  définition maladie_postérieure_à_1946 égal à
+    selon date_de_constatation_de_la_maladie_professionnelle sous forme
+    -- Présent contenu date_constatation : Présent contenu (date_constatation > |1946-12-31|)
+    -- Absent : Absent
+
+  # Article L412-1 : la date applicable est celle de l'accident ou de la constatation ;
+  # si les deux dates fournies encadrent le 31 décembre 1946, elle est indéterminée.
+  définition fait_générateur_postérieur_à_1946 égal à
+    si accident_postérieur_à_1946 = Absent alors maladie_postérieure_à_1946
+    sinon (si maladie_postérieure_à_1946 = Absent alors accident_postérieur_à_1946
+           sinon (si accident_postérieur_à_1946 = maladie_postérieure_à_1946
+                  alors accident_postérieur_à_1946
+                  sinon Absent))
+
+  # TODO juridique : l'article L. 413-12 n'est pas formalisé ici ; sa portée est
+  # reçue en appréciation et seule une réserve totale écarte le livre.
+  définition réserve_écarte_tout égal à
+    appréciation_portée_de_la_réserve = (Présent contenu RéserveTotale)
+
+  définition réserve_partielle_ou_inconnue égal à
+    (appréciation_portée_de_la_réserve = (Présent contenu RéservePartielle))
+    ou (appréciation_portée_de_la_réserve = Absent)
+
+  # Article L412-1 : le livre s'applique hors professions agricoles, pour un fait
+  # générateur postérieur à 1946 et selon la portée de la réserve de L. 413-12.
+  définition livre_applicable égal à
+    si profession_agricole alors NonApplicable
+    sinon si réserve_écarte_tout alors NonApplicable
+    sinon (selon fait_générateur_postérieur_à_1946 sous forme
+           -- Absent : ÀQualifier
+           -- Présent contenu fait_postérieur :
+             (si fait_postérieur
+              alors (si réserve_partielle_ou_inconnue alors ÀQualifier sinon Applicable)
+              sinon NonApplicable))
+
+#[test]
+déclaration champ d'application TestApplicable:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestApplicable:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # accident survenu après 1946, profession non agricole, réserve sans effet, donne Applicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = Applicable
+
+#[test]
+déclaration champ d'application TestProfessionAgricole:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestProfessionAgricole:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même
+  # situation que le cas applicable, mais profession agricole, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à vrai
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestRéserveTotale:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestRéserveTotale:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # l'article L. 413-12 écarte le livre pour toute la situation, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveTotale
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestRéservePartielle:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestRéservePartielle:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la part que l'article L. 413-12 écarte n'est pas connue, donne ÀQualifier.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéservePartielle
+  assertion bénéficiaire.livre_applicable = ÀQualifier
+
+#[test]
+déclaration champ d'application TestRéserveInconnue:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestRéserveInconnue:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la portée de la réserve n'est pas fournie, donne ÀQualifier.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Absent
+  assertion bénéficiaire.livre_applicable = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAccidentAu31Décembre1946:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestAccidentAu31Décembre1946:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accident
+  # est exactement au 31 décembre 1946, or la date doit être strictement postérieure, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1946-12-31|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestAccidentLe30Décembre1946:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestAccidentLe30Décembre1946:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accident
+  # précède la borne du 31 décembre 1946, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1946-12-30|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestMaladieConstatéeAprès1946:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestMaladieConstatéeAprès1946:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la
+  # date de constatation de la maladie est fournie, elle est postérieure à 1946, donne Applicable.
+  définition bénéficiaire.date_de_l_accident égal à Absent
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = Applicable
+
+#[test]
+déclaration champ d'application TestMaladieConstatéeAu31Décembre1946:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestMaladieConstatéeAu31Décembre1946:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la maladie
+  # est constatée exactement au 31 décembre 1946, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Absent
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Présent contenu |1946-12-31|
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestDatesDePartEtDAutre:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestDatesDePartEtDAutre:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accident
+  # est postérieur et la maladie antérieure à 1946, le fait générateur est indéterminé, donne ÀQualifier.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1947-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Présent contenu |1946-12-31|
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDeuxDatesPostérieures:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestDeuxDatesPostérieures:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux
+  # dates sont postérieures à 1946, le fait générateur est postérieur, donne Applicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1948-05-05|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Présent contenu |1947-06-06|
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = Applicable
+
+#[test]
+déclaration champ d'application TestDeuxDatesAntérieures:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestDeuxDatesAntérieures:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux
+  # dates précèdent 1947, le fait générateur n'est pas postérieur, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1945-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Présent contenu |1946-01-01|
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestAucuneDate:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestAucuneDate:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune
+  # date n'est fournie, la date du fait générateur est inconnue, donne ÀQualifier.
+  définition bénéficiaire.date_de_l_accident égal à Absent
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveSansEffet
+  assertion bénéficiaire.livre_applicable = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAucuneDateRéserveTotale:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestAucuneDateRéserveTotale:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date est
+  # inconnue mais l'article L. 413-12 écarte tout le livre, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Absent
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéserveTotale
+  assertion bénéficiaire.livre_applicable = NonApplicable
+
+#[test]
+déclaration champ d'application TestDateAntérieureRéservePartielle:
+  bénéficiaire champ d'application ChampApplicationL412_1
+
+champ d'application TestDateAntérieureRéservePartielle:
+  # LEGIARTI000006742979, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date
+  # écarte le livre avant même d'examiner la réserve partielle, donne NonApplicable.
+  définition bénéficiaire.date_de_l_accident égal à Présent contenu |1946-01-01|
+  définition bénéficiaire.date_de_constatation_de_la_maladie_professionnelle égal à Absent
+  définition bénéficiaire.profession_agricole égal à faux
+  définition bénéficiaire.appréciation_portée_de_la_réserve égal à Présent contenu RéservePartielle
+  assertion bénéficiaire.livre_applicable = NonApplicable
+```

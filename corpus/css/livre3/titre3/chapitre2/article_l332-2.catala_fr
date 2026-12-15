@@ -1,0 +1,107 @@
+#### Article L332-2|LEGIARTI000006742570
+
+En cas de grossesse pathologique ou de suites de couches pathologiques, l'assurance maladie court à partir de la constatation de l'état morbide. Les dispositions des chapitres 1er et 2 du titre IV du présent livre reçoivent, éventuellement, application.
+
+Interface `AssuranceMaladiePathologiqueL332_2@v1`. Version applicable à compter du 2001-12-26, sans date de fin connue.
+
+L’appelant fournit la date d’application, la situation et la constatation de l’état morbide. La sortie donne le début de l’assurance maladie et indique si le renvoi aux chapitres 1er et 2 du titre IV est ouvert ; hors champ, les deux sorties sont fermées.
+
+```catala
+déclaration énumération AssuranceMaladiePathologiqueL332_2Situation:
+  -- HorsChamp
+  -- GrossessePathologique
+  -- SuitesDeCouchesPathologiques
+
+déclaration énumération AssuranceMaladiePathologiqueL332_2Constatation:
+  -- AucuneConstatation
+  -- ConstatéeAvecDate contenu date
+  -- ConstatéeDateInconnue
+
+déclaration énumération AssuranceMaladiePathologiqueL332_2Début:
+  -- DébutConnu contenu date
+  -- NonApplicable
+  -- DateDeConstatationInconnue
+
+déclaration champ d'application AssuranceMaladiePathologiqueL332_2:
+  entrée date_d_application contenu date
+  entrée situation contenu AssuranceMaladiePathologiqueL332_2Situation
+  entrée constatation_de_l_état_morbide contenu AssuranceMaladiePathologiqueL332_2Constatation
+  résultat date_de_début_de_l_assurance_maladie contenu AssuranceMaladiePathologiqueL332_2Début
+  résultat renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert contenu booléen
+
+champ d'application AssuranceMaladiePathologiqueL332_2:
+  # LEGIARTI000006742570 : version applicable à compter du 2001-12-26.
+  assertion date_d_application >= |2001-12-26|
+
+  # Article L332-2, premier alinéa : hors champ, l'assurance maladie ne court pas.
+  définition date_de_début_de_l_assurance_maladie sous condition situation = HorsChamp conséquence égal à NonApplicable
+
+  # Article L332-2, premier alinéa : en cas de grossesse pathologique ou de suites de couches pathologiques, l'assurance maladie court à partir de la constatation de l'état morbide.
+  définition date_de_début_de_l_assurance_maladie sous condition (situation = GrossessePathologique) ou (situation = SuitesDeCouchesPathologiques) conséquence égal à
+    selon constatation_de_l_état_morbide sous forme
+    -- ConstatéeAvecDate contenu date_de_constatation : DébutConnu contenu date_de_constatation
+    -- ConstatéeDateInconnue : DateDeConstatationInconnue
+    -- AucuneConstatation : DateDeConstatationInconnue
+
+  # Article L332-2, second alinéa : les chapitres 1er et 2 du titre IV reçoivent application dès qu'un état morbide est constaté.
+  définition renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert sous condition (situation = GrossessePathologique) ou (situation = SuitesDeCouchesPathologiques) conséquence égal à
+    selon constatation_de_l_état_morbide sous forme
+    -- AucuneConstatation : faux
+    -- ConstatéeAvecDate contenu date_de_constatation : vrai
+    -- ConstatéeDateInconnue : vrai
+
+  # Article L332-2, premier alinéa : hors champ, aucun renvoi n'est ouvert.
+  définition renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert sous condition situation = HorsChamp conséquence égal à faux
+
+#[test]
+déclaration champ d'application TestGrossessePathologiqueAvecDate:
+  x champ d'application AssuranceMaladiePathologiqueL332_2
+
+champ d'application TestGrossessePathologiqueAvecDate:
+  # LEGIARTI000006742570, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la constatation datée du 2002-03-04 fixe le début de l'assurance maladie.
+  définition x.situation égal à GrossessePathologique
+  définition x.constatation_de_l_état_morbide égal à ConstatéeAvecDate contenu |2002-03-04|
+  assertion x.date_de_début_de_l_assurance_maladie = DébutConnu contenu |2002-03-04|
+  assertion x.renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestSuitesDeCouchesSansDate:
+  x champ d'application AssuranceMaladiePathologiqueL332_2
+
+champ d'application TestSuitesDeCouchesSansDate:
+  # LEGIARTI000006742570, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une date de constatation inconnue n'est pas hors champ.
+  définition x.situation égal à SuitesDeCouchesPathologiques
+  définition x.constatation_de_l_état_morbide égal à ConstatéeDateInconnue
+  assertion x.date_de_début_de_l_assurance_maladie = DateDeConstatationInconnue
+  assertion x.renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestGrossessePathologiqueSansConstatation:
+  x champ d'application AssuranceMaladiePathologiqueL332_2
+
+champ d'application TestGrossessePathologiqueSansConstatation:
+  # LEGIARTI000006742570, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans constatation, la date manque et le renvoi n'est pas ouvert.
+  définition x.situation égal à GrossessePathologique
+  définition x.constatation_de_l_état_morbide égal à AucuneConstatation
+  assertion x.date_de_début_de_l_assurance_maladie = DateDeConstatationInconnue
+  assertion x.renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert = faux
+
+#[test]
+déclaration champ d'application TestHorsChampAvecDate:
+  x champ d'application AssuranceMaladiePathologiqueL332_2
+
+champ d'application TestHorsChampAvecDate:
+  # LEGIARTI000006742570, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; hors champ, la constatation datée reste sans effet.
+  définition x.situation égal à HorsChamp
+  définition x.constatation_de_l_état_morbide égal à ConstatéeAvecDate contenu |2002-03-04|
+  assertion x.date_de_début_de_l_assurance_maladie = NonApplicable
+  assertion x.renvoi_aux_chapitres_1er_et_2_du_titre_IV_ouvert = faux
+```

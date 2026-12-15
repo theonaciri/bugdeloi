@@ -1,0 +1,157 @@
+#### Article L357-8|LEGIARTI000006742691
+
+Les titulaires de pensions d'invalidité du régime local qui ne bénéficient pas des dispositions de l'article L. 357-19 reçoivent une pension annuelle au moins égale au minimum prévu à l'article L. 341-5, sous réserve, pour les titulaires de pensions allouées conformément à la loi du 20 décembre 1911, qu'ils soient atteints d'une incapacité de travail supérieure à un taux appréciée dans les conditions de l'article 1255 du code local des assurances sociales.
+
+Interface `PensionInvaliditéRégimeLocalMinimumL357_8@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le calcul compare la pension annuelle au minimum prévu à l’article L. 341-5. La garantie est écartée pour les titulaires bénéficiant de l’article L. 357-19 ; la réserve d’incapacité ne concerne que les pensions allouées selon la loi du 20 décembre 1911.
+
+```catala
+déclaration champ d'application PensionInvaliditéRégimeLocalMinimumL357_8:
+  entrée date_d_application contenu date
+  entrée bénéficie_des_dispositions_de_L357_19 contenu booléen
+  entrée montant_de_la_pension_annuelle contenu argent
+  entrée minimum_prévu_à_L341_5 contenu argent
+  entrée titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 contenu booléen
+  entrée incapacité_de_travail contenu décimal
+  entrée taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales contenu décimal
+  résultat condition_d_incapacité_remplie contenu booléen
+  résultat minimum_garanti_applicable contenu booléen
+  résultat montant_garanti_de_la_pension_annuelle contenu argent
+
+champ d'application PensionInvaliditéRégimeLocalMinimumL357_8:
+  # LEGIARTI000006742691 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L357-8 : la réserve d’incapacité ne vise que les pensions allouées
+  # selon la loi du 20 décembre 1911 ; hors ce cas, elle est réputée remplie.
+  définition condition_d_incapacité_remplie égal à
+    non titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911
+    ou (incapacité_de_travail > taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales)
+
+  # Article L357-8 : la garantie du minimum est écartée pour les titulaires
+  # bénéficiant des dispositions de l’article L. 357-19.
+  définition minimum_garanti_applicable égal à
+    (non bénéficie_des_dispositions_de_L357_19) et condition_d_incapacité_remplie
+
+  # Article L357-8 : la pension annuelle est au moins égale au minimum prévu
+  # à l’article L. 341-5 lorsqu’elle lui est inférieure.
+  définition montant_garanti_de_la_pension_annuelle égal à
+    si minimum_garanti_applicable et (montant_de_la_pension_annuelle < minimum_prévu_à_L341_5)
+    alors minimum_prévu_à_L341_5
+    sinon montant_de_la_pension_annuelle
+
+#[test]
+déclaration champ d'application TestL357_8_Application:
+  bénéficiaire champ d'application PensionInvaliditéRégimeLocalMinimumL357_8
+
+champ d'application TestL357_8_Application:
+  # LEGIARTI000006742691, date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 1 000 € < 1 200 €, la pension est portée à 1 200 €.
+  définition bénéficiaire.bénéficie_des_dispositions_de_L357_19 égal à faux
+  définition bénéficiaire.montant_de_la_pension_annuelle égal à 1 000 €
+  définition bénéficiaire.minimum_prévu_à_L341_5 égal à 1 200 €
+  définition bénéficiaire.titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 égal à faux
+  définition bénéficiaire.incapacité_de_travail égal à 10%
+  définition bénéficiaire.taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales égal à 50%
+  assertion bénéficiaire.condition_d_incapacité_remplie = vrai
+  assertion bénéficiaire.minimum_garanti_applicable = vrai
+  assertion bénéficiaire.montant_garanti_de_la_pension_annuelle = 1 200 €
+
+#[test]
+déclaration champ d'application TestL357_8_BénéficieL357_19:
+  bénéficiaire champ d'application PensionInvaliditéRégimeLocalMinimumL357_8
+
+champ d'application TestL357_8_BénéficieL357_19:
+  # LEGIARTI000006742691, date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : l’article L. 357-19 écarte la garantie ;
+  # la pension reste 1 000 €, même si elle est inférieure à 1 200 €.
+  définition bénéficiaire.bénéficie_des_dispositions_de_L357_19 égal à vrai
+  définition bénéficiaire.montant_de_la_pension_annuelle égal à 1 000 €
+  définition bénéficiaire.minimum_prévu_à_L341_5 égal à 1 200 €
+  définition bénéficiaire.titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 égal à faux
+  définition bénéficiaire.incapacité_de_travail égal à 10%
+  définition bénéficiaire.taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales égal à 50%
+  assertion bénéficiaire.condition_d_incapacité_remplie = vrai
+  assertion bénéficiaire.minimum_garanti_applicable = faux
+  assertion bénéficiaire.montant_garanti_de_la_pension_annuelle = 1 000 €
+
+#[test]
+déclaration champ d'application TestL357_8_Loi1911IncapacitéSuffisante:
+  bénéficiaire champ d'application PensionInvaliditéRégimeLocalMinimumL357_8
+
+champ d'application TestL357_8_Loi1911IncapacitéSuffisante:
+  # LEGIARTI000006742691, date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 60 % > 50 %, la réserve de 1911 est remplie ;
+  # 1 000 € < 1 200 €, la pension est portée à 1 200 €.
+  définition bénéficiaire.bénéficie_des_dispositions_de_L357_19 égal à faux
+  définition bénéficiaire.montant_de_la_pension_annuelle égal à 1 000 €
+  définition bénéficiaire.minimum_prévu_à_L341_5 égal à 1 200 €
+  définition bénéficiaire.titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 égal à vrai
+  définition bénéficiaire.incapacité_de_travail égal à 60%
+  définition bénéficiaire.taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales égal à 50%
+  assertion bénéficiaire.condition_d_incapacité_remplie = vrai
+  assertion bénéficiaire.minimum_garanti_applicable = vrai
+  assertion bénéficiaire.montant_garanti_de_la_pension_annuelle = 1 200 €
+
+#[test]
+déclaration champ d'application TestL357_8_Loi1911IncapacitéEgale:
+  bénéficiaire champ d'application PensionInvaliditéRégimeLocalMinimumL357_8
+
+champ d'application TestL357_8_Loi1911IncapacitéEgale:
+  # LEGIARTI000006742691, date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 50 % n’est pas supérieur à 50 %, la réserve
+  # de 1911 n’est pas remplie ; la pension reste 1 000 €.
+  définition bénéficiaire.bénéficie_des_dispositions_de_L357_19 égal à faux
+  définition bénéficiaire.montant_de_la_pension_annuelle égal à 1 000 €
+  définition bénéficiaire.minimum_prévu_à_L341_5 égal à 1 200 €
+  définition bénéficiaire.titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 égal à vrai
+  définition bénéficiaire.incapacité_de_travail égal à 50%
+  définition bénéficiaire.taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales égal à 50%
+  assertion bénéficiaire.condition_d_incapacité_remplie = faux
+  assertion bénéficiaire.minimum_garanti_applicable = faux
+  assertion bénéficiaire.montant_garanti_de_la_pension_annuelle = 1 000 €
+
+#[test]
+déclaration champ d'application TestL357_8_Loi1911IncapacitéInsuffisante:
+  bénéficiaire champ d'application PensionInvaliditéRégimeLocalMinimumL357_8
+
+champ d'application TestL357_8_Loi1911IncapacitéInsuffisante:
+  # LEGIARTI000006742691, date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 40 % < 50 %, la réserve de 1911 n’est pas
+  # remplie ; la pension reste 1 000 €.
+  définition bénéficiaire.bénéficie_des_dispositions_de_L357_19 égal à faux
+  définition bénéficiaire.montant_de_la_pension_annuelle égal à 1 000 €
+  définition bénéficiaire.minimum_prévu_à_L341_5 égal à 1 200 €
+  définition bénéficiaire.titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 égal à vrai
+  définition bénéficiaire.incapacité_de_travail égal à 40%
+  définition bénéficiaire.taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales égal à 50%
+  assertion bénéficiaire.condition_d_incapacité_remplie = faux
+  assertion bénéficiaire.minimum_garanti_applicable = faux
+  assertion bénéficiaire.montant_garanti_de_la_pension_annuelle = 1 000 €
+
+#[test]
+déclaration champ d'application TestL357_8_PensionSupérieureAuMinimum:
+  bénéficiaire champ d'application PensionInvaliditéRégimeLocalMinimumL357_8
+
+champ d'application TestL357_8_PensionSupérieureAuMinimum:
+  # LEGIARTI000006742691, date de début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 1 500 € > 1 200 €, le minimum est applicable
+  # mais ne modifie pas la pension.
+  définition bénéficiaire.bénéficie_des_dispositions_de_L357_19 égal à faux
+  définition bénéficiaire.montant_de_la_pension_annuelle égal à 1 500 €
+  définition bénéficiaire.minimum_prévu_à_L341_5 égal à 1 200 €
+  définition bénéficiaire.titulaire_d_une_pension_allouée_selon_la_loi_du_20_décembre_1911 égal à faux
+  définition bénéficiaire.incapacité_de_travail égal à 10%
+  définition bénéficiaire.taux_apprécié_selon_l_article_1255_du_code_local_des_assurances_sociales égal à 50%
+  assertion bénéficiaire.condition_d_incapacité_remplie = vrai
+  assertion bénéficiaire.minimum_garanti_applicable = vrai
+  assertion bénéficiaire.montant_garanti_de_la_pension_annuelle = 1 500 €
+```

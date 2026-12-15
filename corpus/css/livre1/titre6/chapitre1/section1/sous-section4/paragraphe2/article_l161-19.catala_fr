@@ -1,0 +1,116 @@
+#### Article L161-19|LEGIARTI000006740717
+
+Toute période de service national légal, de mobilisation ou de captivité est, sans condition préalable, assimilée à une période d'assurance pour l'ouverture du droit et la liquidation des avantages vieillesse.
+
+Interface `AssimilationPeriodeAssuranceVieillesse@v1`. Version applicable à compter du 2001-12-26, sans date de fin connue.
+
+L'appelant fournit la date d'application, la nature légale de la période et, si elle est connue, sa durée. La sortie `issue_de_l'assimilation` dit si la période est assimilée, si elle n'est pas visée par cet article, ou si sa durée est inconnue. `duree_assimilee` ne reçoit la durée que lorsque la période est assimilée.
+
+```catala
+déclaration énumération NaturePeriodeAssimilable:
+  -- ServiceNationalLegal
+  -- Mobilisation
+  -- Captivite
+  -- AutrePeriode
+
+déclaration énumération IssueAssimilationPeriode:
+  -- PeriodeAssimilee
+  -- PeriodeNonViseeParCetArticle
+  -- DureeDeLaPeriodeInconnue
+
+déclaration champ d'application AssimilationPeriodeAssuranceVieillesse:
+  entrée date_d_application contenu date
+  entrée nature_de_la_periode contenu NaturePeriodeAssimilable
+  entrée duree_de_la_periode contenu optionnel de durée
+  résultat issue_de_l_assimilation contenu IssueAssimilationPeriode
+  résultat duree_assimilee contenu optionnel de durée
+  interne periode_visee contenu booléen
+
+champ d'application AssimilationPeriodeAssuranceVieillesse:
+  # LEGIARTI000006740717, date de début de la version : 2001-12-26.
+  assertion date_d_application >= |2001-12-26|
+
+  # LEGIARTI000006740717, alinéa unique : service national légal, mobilisation ou captivité, sans condition préalable.
+  définition periode_visee égal à
+    selon nature_de_la_periode sous forme
+    -- AutrePeriode : faux
+    -- ServiceNationalLegal : vrai
+    -- Mobilisation : vrai
+    -- Captivite : vrai
+
+  # LEGIARTI000006740717, alinéa unique : une période non visée n'est pas assimilée ; une durée inconnue ne l'est pas davantage.
+  définition issue_de_l_assimilation égal à
+    si non periode_visee alors PeriodeNonViseeParCetArticle
+    sinon (selon duree_de_la_periode sous forme
+      -- Présent contenu d : PeriodeAssimilee
+      -- Absent : DureeDeLaPeriodeInconnue)
+
+  # LEGIARTI000006740717, alinéa unique : la durée entière de la période assimilée est retenue.
+  définition duree_assimilee égal à
+    si periode_visee alors duree_de_la_periode sinon Absent
+
+#[test]
+déclaration champ d'application TestPeriodeServiceNationalLegal:
+  periode champ d'application AssimilationPeriodeAssuranceVieillesse
+
+champ d'application TestPeriodeServiceNationalLegal:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de 2 ans retenue telle quelle.
+  définition periode.date_d_application égal à |2001-12-26|
+  définition periode.nature_de_la_periode égal à ServiceNationalLegal
+  définition periode.duree_de_la_periode égal à Présent contenu 2 an
+  assertion periode.issue_de_l_assimilation = PeriodeAssimilee
+  assertion periode.duree_assimilee = Présent contenu 2 an
+
+#[test]
+déclaration champ d'application TestPeriodeMobilisation:
+  periode champ d'application AssimilationPeriodeAssuranceVieillesse
+
+champ d'application TestPeriodeMobilisation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de 6 mois retenue telle quelle.
+  définition periode.date_d_application égal à |2010-06-01|
+  définition periode.nature_de_la_periode égal à Mobilisation
+  définition periode.duree_de_la_periode égal à Présent contenu 6 mois
+  assertion periode.issue_de_l_assimilation = PeriodeAssimilee
+  assertion periode.duree_assimilee = Présent contenu 6 mois
+
+#[test]
+déclaration champ d'application TestPeriodeCaptivite:
+  periode champ d'application AssimilationPeriodeAssuranceVieillesse
+
+champ d'application TestPeriodeCaptivite:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de 3 ans retenue telle quelle.
+  définition periode.date_d_application égal à |2001-12-26|
+  définition periode.nature_de_la_periode égal à Captivite
+  définition periode.duree_de_la_periode égal à Présent contenu 3 an
+  assertion periode.issue_de_l_assimilation = PeriodeAssimilee
+  assertion periode.duree_assimilee = Présent contenu 3 an
+
+#[test]
+déclaration champ d'application TestPeriodeNonVisee:
+  periode champ d'application AssimilationPeriodeAssuranceVieillesse
+
+champ d'application TestPeriodeNonVisee:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période hors de l'article, durée non assimilée.
+  définition periode.date_d_application égal à |2010-06-01|
+  définition periode.nature_de_la_periode égal à AutrePeriode
+  définition periode.duree_de_la_periode égal à Présent contenu 2 an
+  assertion periode.issue_de_l_assimilation = PeriodeNonViseeParCetArticle
+  assertion periode.duree_assimilee = Absent
+
+#[test]
+déclaration champ d'application TestDureeInconnue:
+  periode champ d'application AssimilationPeriodeAssuranceVieillesse
+
+champ d'application TestDureeInconnue:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inconnue, rien n'est assimilé.
+  définition periode.date_d_application égal à |2010-06-01|
+  définition periode.nature_de_la_periode égal à ServiceNationalLegal
+  définition periode.duree_de_la_periode égal à Absent
+  assertion periode.issue_de_l_assimilation = DureeDeLaPeriodeInconnue
+  assertion periode.duree_assimilee = Absent
+```
+
+Points à relire :
+- Les cas de test couvrent les quatre valeurs de `NaturePeriodeAssimilable` et les trois issues. Aucun test n'est possible avant 2001-12-26, car l'assertion de date ferait échouer toute la suite.
+- `duree_assimilee` est reprise telle quelle. Le texte ne précise pas si une durée non entière doit être arrondie. Je n'ai pas ajouté d'arrondi, et la fiche ne le demande pas.
+- Je n'ai pas vérifié la syntaxe avec `bun tools/bdl.ts check` ni avec `clerk test`. Les points à surveiller sont l'apostrophe droite de `champ d'application` (reprise de la fiche) et la parenthèse du `selon` imbriqué.

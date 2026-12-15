@@ -1,0 +1,126 @@
+#### Article D712-3|LEGIARTI000006738810
+
+Le fonctionnaire en disponibilité bénéficie des dispositions du présent chapitre pendant toute la période où il perçoit un émolument ou une allocation en vertu soit du statut général des fonctionnaires, soit de l'article L. 712-3.
+
+Interface `DisponibiliteD712_3@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, la position de disponibilité, la perception d'un émolument ou d'une allocation et son fondement. `HorsChamp` signifie que l'article ne vise pas le fonctionnaire, car il n'est pas en disponibilité. `BeneficieDuChapitre` signifie qu'il bénéficie du chapitre pendant la perception au titre du statut général ou de L. 712-3. `NonCouvertParCetArticle` signifie qu'il est en disponibilité sans cette perception.
+
+```catala
+déclaration énumération DisponibiliteD712_3Fondement:
+  -- StatutGeneralFonctionnaires
+  -- ArticleL712_3
+  -- Autre
+  -- Aucun
+
+déclaration énumération DisponibiliteD712_3Decision:
+  -- HorsChamp
+  -- BeneficieDuChapitre
+  -- NonCouvertParCetArticle
+
+déclaration champ d'application DisponibiliteD712_3:
+  entrée date_d_application contenu date
+  entrée position_disponibilité contenu booléen
+  entrée perçoit_émolument_ou_allocation contenu booléen
+  entrée fondement_perception contenu DisponibiliteD712_3Fondement
+  résultat bénéficie_du_chapitre contenu DisponibiliteD712_3Decision
+  interne fondement_ouvrant contenu booléen
+
+champ d'application DisponibiliteD712_3:
+  # LEGIARTI000006738810, version applicable à compter du 1985-12-21 : la situation n'est appréciée qu'à partir de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  définition fondement_ouvrant égal à
+    selon fondement_perception sous forme
+    -- StatutGeneralFonctionnaires : vrai
+    -- ArticleL712_3 : vrai
+    -- Autre : faux
+    -- Aucun : faux
+
+  définition bénéficie_du_chapitre sous condition non position_disponibilité
+  conséquence égal à HorsChamp
+
+  définition bénéficie_du_chapitre sous condition position_disponibilité et perçoit_émolument_ou_allocation et fondement_ouvrant
+  conséquence égal à BeneficieDuChapitre
+
+  définition bénéficie_du_chapitre sous condition position_disponibilité et non (perçoit_émolument_ou_allocation et fondement_ouvrant)
+  conséquence égal à NonCouvertParCetArticle
+
+#[test]
+déclaration champ d'application TestBeneficieStatutGeneral:
+  x champ d'application DisponibiliteD712_3
+
+champ d'application TestBeneficieStatutGeneral:
+  # LEGIARTI000006738810, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; disponibilité et perception au titre du statut général donnent BeneficieDuChapitre.
+  définition x.position_disponibilité égal à vrai
+  définition x.perçoit_émolument_ou_allocation égal à vrai
+  définition x.fondement_perception égal à StatutGeneralFonctionnaires
+  assertion x.bénéficie_du_chapitre = BeneficieDuChapitre
+
+#[test]
+déclaration champ d'application TestBeneficieArticleL712_3:
+  x champ d'application DisponibiliteD712_3
+
+champ d'application TestBeneficieArticleL712_3:
+  # LEGIARTI000006738810, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; perception au titre de L. 712-3 donne BeneficieDuChapitre.
+  définition x.position_disponibilité égal à vrai
+  définition x.perçoit_émolument_ou_allocation égal à vrai
+  définition x.fondement_perception égal à ArticleL712_3
+  assertion x.bénéficie_du_chapitre = BeneficieDuChapitre
+
+#[test]
+déclaration champ d'application TestNonCouvertAutre:
+  x champ d'application DisponibiliteD712_3
+
+champ d'application TestNonCouvertAutre:
+  # LEGIARTI000006738810, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; perception d'un autre fondement donne NonCouvertParCetArticle.
+  définition x.position_disponibilité égal à vrai
+  définition x.perçoit_émolument_ou_allocation égal à vrai
+  définition x.fondement_perception égal à Autre
+  assertion x.bénéficie_du_chapitre = NonCouvertParCetArticle
+
+#[test]
+déclaration champ d'application TestNonCouvertAucun:
+  x champ d'application DisponibiliteD712_3
+
+champ d'application TestNonCouvertAucun:
+  # LEGIARTI000006738810, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans fondement, la disponibilité n'ouvre pas le chapitre et donne NonCouvertParCetArticle.
+  définition x.position_disponibilité égal à vrai
+  définition x.perçoit_émolument_ou_allocation égal à vrai
+  définition x.fondement_perception égal à Aucun
+  assertion x.bénéficie_du_chapitre = NonCouvertParCetArticle
+
+#[test]
+déclaration champ d'application TestNonCouvertSansPerception:
+  x champ d'application DisponibiliteD712_3
+
+champ d'application TestNonCouvertSansPerception:
+  # LEGIARTI000006738810, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans perception, la disponibilité donne NonCouvertParCetArticle.
+  définition x.position_disponibilité égal à vrai
+  définition x.perçoit_émolument_ou_allocation égal à faux
+  définition x.fondement_perception égal à StatutGeneralFonctionnaires
+  assertion x.bénéficie_du_chapitre = NonCouvertParCetArticle
+
+#[test]
+déclaration champ d'application TestHorsChampPasDisponibilite:
+  x champ d'application DisponibiliteD712_3
+
+champ d'application TestHorsChampPasDisponibilite:
+  # LEGIARTI000006738810, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors disponibilité, l'article ne s'applique pas et donne HorsChamp.
+  définition x.position_disponibilité égal à faux
+  définition x.perçoit_émolument_ou_allocation égal à vrai
+  définition x.fondement_perception égal à StatutGeneralFonctionnaires
+  assertion x.bénéficie_du_chapitre = HorsChamp
+```

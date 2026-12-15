@@ -1,0 +1,217 @@
+#### Article L353-6|LEGIARTI000006652318
+
+Est puni d'un emprisonnement de six mois et d'une amende de 9 000 euros, le fait, pour toute personne, de méconnaître les obligations prescrites au titre des opérations sur matières précieuses et des billets de banque, par les articles L. 342-1 à L. 342-3. La saisie et la confiscation des matières mentionnées aux articles L. 342-1 à L. 342-3 sont obligatoires.
+
+Interface `SanctionsOpérationsMatièresPrécieusesEtBillets@v1`. Version applicable depuis le 2003-08-02.
+
+```catala
+déclaration énumération AmendeEncourueL353_6:
+  -- AmendeHorsChamp
+  -- Amende contenu argent
+  -- AmendeÀQualifier
+
+déclaration énumération SaisieL353_6:
+  -- SaisieHorsChamp
+  -- SaisieObligatoire
+  -- SaisieNonObligatoire
+  -- SaisieÀQualifier
+
+déclaration énumération ConfiscationL353_6:
+  -- ConfiscationHorsChamp
+  -- ConfiscationObligatoire
+  -- ConfiscationNonObligatoire
+  -- ConfiscationÀQualifier
+
+déclaration champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets:
+  entrée date_d_application contenu date
+  entrée obligations_l342_1_à_l342_3_méconnues contenu booléen
+  entrée nombre_de_manquements contenu entier
+  entrée appréciation_amende_appliquée_par_manquement contenu optionnel de booléen
+  entrée objets_detenus_relevant_des_articles_l342_1_à_l342_3 contenu booléen
+  entrée objets_detenus_sont_des_billets_de_banque_étrangers contenu booléen
+  entrée appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées contenu optionnel de booléen
+  entrée objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction contenu booléen
+  entrée appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument contenu optionnel de booléen
+  résultat emprisonnement_encouru_mois contenu optionnel de entier
+  résultat amende_encourue_euros contenu AmendeEncourueL353_6
+  résultat saisie_obligatoire contenu SaisieL353_6
+  résultat confiscation_obligatoire contenu ConfiscationL353_6
+
+champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets:
+  # LEGIARTI000006652318, date de début de la version : sans date de fin connue.
+  assertion date_d_application >= |2003-08-02|
+
+  # LEGIARTI000006652318, article L. 353-6, première phrase : six mois d'emprisonnement.
+  définition emprisonnement_encouru_mois égal à
+    si obligations_l342_1_à_l342_3_méconnues alors Présent contenu 6
+    sinon Absent
+
+  # LEGIARTI000006652318, article L. 353-6, première phrase : amende de 9 000 euros.
+  définition amende_encourue_euros égal à
+    si non obligations_l342_1_à_l342_3_méconnues alors AmendeHorsChamp
+    sinon si nombre_de_manquements <= 1 alors Amende contenu 9 000 €
+    sinon selon appréciation_amende_appliquée_par_manquement sous forme
+    -- Présent contenu par_manquement :
+      # LEGIARTI000006652318, article L. 353-6 : amende de 9 000 euros à chaque manquement, lecture retenue par l'appréciation.
+      si par_manquement alors Amende contenu (9 000 € * décimal de nombre_de_manquements)
+      # LEGIARTI000006652318, article L. 353-6 : amende de 9 000 euros une seule fois par procédure.
+      sinon Amende contenu 9 000 €
+    -- Absent : AmendeÀQualifier
+
+  définition saisie_obligatoire égal à
+    si (non obligations_l342_1_à_l342_3_méconnues) ou ((non objets_detenus_relevant_des_articles_l342_1_à_l342_3) et (non objets_detenus_sont_des_billets_de_banque_étrangers)) alors SaisieHorsChamp
+    sinon si (non objets_detenus_relevant_des_articles_l342_1_à_l342_3) et objets_detenus_sont_des_billets_de_banque_étrangers et (appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées = Absent) alors SaisieÀQualifier
+    sinon si (non objets_detenus_relevant_des_articles_l342_1_à_l342_3) et objets_detenus_sont_des_billets_de_banque_étrangers et (appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées = Présent contenu faux) alors SaisieNonObligatoire
+    sinon SaisieObligatoire
+
+  définition confiscation_obligatoire égal à
+    si (non obligations_l342_1_à_l342_3_méconnues) ou ((non objets_detenus_relevant_des_articles_l342_1_à_l342_3) et (non objets_detenus_sont_des_billets_de_banque_étrangers)) alors ConfiscationHorsChamp
+    sinon si (non objets_detenus_relevant_des_articles_l342_1_à_l342_3) et objets_detenus_sont_des_billets_de_banque_étrangers et (appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées = Absent) alors ConfiscationÀQualifier
+    sinon si (non objets_detenus_relevant_des_articles_l342_1_à_l342_3) et objets_detenus_sont_des_billets_de_banque_étrangers et (appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées = Présent contenu faux) alors ConfiscationNonObligatoire
+    sinon si objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction alors ConfiscationObligatoire
+    sinon selon appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument sous forme
+    -- Présent contenu limitée : si limitée alors ConfiscationNonObligatoire sinon ConfiscationObligatoire
+    -- Absent : ConfiscationÀQualifier
+
+#[test]
+déclaration champ d'application TestSanctionsUnManquement:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsUnManquement:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un manquement, objets matières produit de l'infraction : six mois, 9 000 €, saisie et confiscation obligatoires.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à vrai
+  définition sanctions.nombre_de_manquements égal à 1
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Absent
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à vrai
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à faux
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Absent
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à vrai
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Absent
+  assertion sanctions.emprisonnement_encouru_mois = Présent contenu 6
+  assertion sanctions.amende_encourue_euros = Amende contenu 9 000 €
+  assertion sanctions.saisie_obligatoire = SaisieObligatoire
+  assertion sanctions.confiscation_obligatoire = ConfiscationObligatoire
+
+#[test]
+déclaration champ d'application TestSanctionsInfractionNonConstituée:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsInfractionNonConstituée:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligations respectées, aucune sanction ni saisie.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à faux
+  définition sanctions.nombre_de_manquements égal à 0
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Absent
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à vrai
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à faux
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Absent
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à vrai
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Absent
+  assertion sanctions.emprisonnement_encouru_mois = Absent
+  assertion sanctions.amende_encourue_euros = AmendeHorsChamp
+  assertion sanctions.saisie_obligatoire = SaisieHorsChamp
+  assertion sanctions.confiscation_obligatoire = ConfiscationHorsChamp
+
+#[test]
+déclaration champ d'application TestSanctionsTroisManquementsParManquement:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsTroisManquementsParManquement:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois manquements, amende lue par manquement : 3 × 9 000 € = 27 000 €.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à vrai
+  définition sanctions.nombre_de_manquements égal à 3
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Présent contenu vrai
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à vrai
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à faux
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Absent
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à vrai
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Absent
+  assertion sanctions.amende_encourue_euros = Amende contenu 27 000 €
+
+#[test]
+déclaration champ d'application TestSanctionsDeuxManquementsAppréciationAbsente:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsDeuxManquementsAppréciationAbsente:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux manquements sans lecture de l'amende : à qualifier.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à vrai
+  définition sanctions.nombre_de_manquements égal à 2
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Absent
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à vrai
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à faux
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Absent
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à vrai
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Absent
+  assertion sanctions.amende_encourue_euros = AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestSanctionsBilletsSeulsInclusionAbsente:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsBilletsSeulsInclusionAbsente:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billets étrangers seuls, inclusion non tranchée : saisie et confiscation à qualifier.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à vrai
+  définition sanctions.nombre_de_manquements égal à 1
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Absent
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à faux
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à vrai
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Absent
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à faux
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Absent
+  assertion sanctions.saisie_obligatoire = SaisieÀQualifier
+  assertion sanctions.confiscation_obligatoire = ConfiscationÀQualifier
+
+#[test]
+déclaration champ d'application TestSanctionsBilletsSeulsInclusionRejetée:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsBilletsSeulsInclusionRejetée:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billets étrangers seuls, inclusion écartée : saisie et confiscation non obligatoires.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à vrai
+  définition sanctions.nombre_de_manquements égal à 1
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Absent
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à faux
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à vrai
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Présent contenu faux
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à faux
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Absent
+  assertion sanctions.saisie_obligatoire = SaisieNonObligatoire
+  assertion sanctions.confiscation_obligatoire = ConfiscationNonObligatoire
+
+#[test]
+déclaration champ d'application TestSanctionsConfiscationLimitéeHorsProduit:
+  sanctions champ d'application SanctionsOpérationsMatièresPrécieusesEtBillets
+
+champ d'application TestSanctionsConfiscationLimitéeHorsProduit:
+  # LEGIARTI000006652318, date de début de la version : le cas s'applique dès le premier jour.
+  définition sanctions.date_d_application égal à |2003-08-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matières non produit de l'infraction, confiscation limitée à ce produit : saisie obligatoire, confiscation non obligatoire.
+  définition sanctions.obligations_l342_1_à_l342_3_méconnues égal à vrai
+  définition sanctions.nombre_de_manquements égal à 1
+  définition sanctions.appréciation_amende_appliquée_par_manquement égal à Absent
+  définition sanctions.objets_detenus_relevant_des_articles_l342_1_à_l342_3 égal à vrai
+  définition sanctions.objets_detenus_sont_des_billets_de_banque_étrangers égal à faux
+  définition sanctions.appréciation_les_billets_de_banque_étrangers_sont_des_matières_visées égal à Absent
+  définition sanctions.objets_detenus_sont_le_produit_ou_l_instrument_de_l_infraction égal à faux
+  définition sanctions.appréciation_la_confiscation_est_limitée_aux_objets_produit_ou_instrument égal à Présent contenu vrai
+  assertion sanctions.saisie_obligatoire = SaisieObligatoire
+  assertion sanctions.confiscation_obligatoire = ConfiscationNonObligatoire
+```
+
+Points à vérifier avant dépôt :
+
+- **Fiche tronquée** : le bloc de déclaration de la fiche s'arrête à `résultat ré`. J'ai reconstitué les quatre `résultat` à partir de la liste des sorties. Il faut les comparer à la fiche complète, car la déclaration doit être recopiée à l'identique.
+- **Conversion `décimal de`** : je ne suis pas certain que ce soit le mot-clé de conversion entier → décimal en Catala 1.3.2, ni que le produit `argent * décimal` soit accepté tel quel. Le typecheck (`catala typecheck` ou `clerk test`) doit le confirmer.
+- **Apostrophe** : les mots-clés utilisent l'apostrophe droite `'` (`champ d'application`), comme dans la fiche et le guide, et non `’`.
+- Aucun outil n'a été lancé : rien n'a été compilé ni testé.

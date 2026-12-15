@@ -1,0 +1,108 @@
+#### Article D712-5|LEGIARTI000006738812
+
+Lorsque le fonctionnaire en retraite ou la veuve du fonctionnaire, titulaire d'une pension de réversion, exercent une activité professionnelle, ils sont assujettis au régime de sécurité sociale dont relève cette activité.
+
+Interface `ActiviteD712_5@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit les cinq entrées booléennes et la date d'appréciation. La sortie vaut `AssujettiAuRégimeDeLActivité` si le retraité, ou la veuve titulaire d'une pension de réversion, exerce une activité professionnelle, et `HorsChamp` dans les autres cas.
+
+```catala
+déclaration énumération ActiviteD712_5Assujettissement:
+  -- HorsChamp
+  -- AssujettiAuRégimeDeLActivité
+
+déclaration champ d'application ActiviteD712_5:
+  entrée date_d_application contenu date
+  entrée est_fonctionnaire_en_retraite contenu booléen
+  entrée est_veuve contenu booléen
+  entrée titulaire_pension_de_réversion contenu booléen
+  entrée exerce_activité_professionnelle contenu booléen
+  résultat assujetti_au_régime_de_sécurité_sociale_de_l_activité contenu ActiviteD712_5Assujettissement
+  interne est_visé contenu booléen
+
+champ d'application ActiviteD712_5:
+  # LEGIARTI000006738812 : la version s'applique à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006738812, alinéa unique : le fonctionnaire en retraite, ou la veuve titulaire d'une pension de réversion.
+  définition est_visé égal à
+    est_fonctionnaire_en_retraite ou (est_veuve et titulaire_pension_de_réversion)
+
+  # LEGIARTI000006738812, alinéa unique : ils sont assujettis au régime de sécurité sociale dont relève l'activité.
+  définition assujetti_au_régime_de_sécurité_sociale_de_l_activité sous condition est_visé et exerce_activité_professionnelle
+  conséquence égal à AssujettiAuRégimeDeLActivité
+
+  # Hors du champ de l'article : l'article ne dit rien de l'assujettissement.
+  définition assujetti_au_régime_de_sécurité_sociale_de_l_activité sous condition non (est_visé et exerce_activité_professionnelle)
+  conséquence égal à HorsChamp
+
+#[test]
+déclaration champ d'application TestActiviteRetraiteActive:
+  bénéficiaire champ d'application ActiviteD712_5
+
+champ d'application TestActiviteRetraiteActive:
+  # LEGIARTI000006738812, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retraité exerçant une activité, assujetti.
+  définition bénéficiaire.est_fonctionnaire_en_retraite égal à vrai
+  définition bénéficiaire.est_veuve égal à faux
+  définition bénéficiaire.titulaire_pension_de_réversion égal à faux
+  définition bénéficiaire.exerce_activité_professionnelle égal à vrai
+  assertion bénéficiaire.assujetti_au_régime_de_sécurité_sociale_de_l_activité = AssujettiAuRégimeDeLActivité
+
+#[test]
+déclaration champ d'application TestActiviteRetraiteSansActivite:
+  bénéficiaire champ d'application ActiviteD712_5
+
+champ d'application TestActiviteRetraiteSansActivite:
+  # LEGIARTI000006738812, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans activité professionnelle, l'article ne régit pas le cas : hors champ.
+  définition bénéficiaire.est_fonctionnaire_en_retraite égal à vrai
+  définition bénéficiaire.est_veuve égal à faux
+  définition bénéficiaire.titulaire_pension_de_réversion égal à faux
+  définition bénéficiaire.exerce_activité_professionnelle égal à faux
+  assertion bénéficiaire.assujetti_au_régime_de_sécurité_sociale_de_l_activité = HorsChamp
+
+#[test]
+déclaration champ d'application TestActiviteVeuveTitulaireActive:
+  bénéficiaire champ d'application ActiviteD712_5
+
+champ d'application TestActiviteVeuveTitulaireActive:
+  # LEGIARTI000006738812, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veuve titulaire d'une pension exerçant une activité, assujettie.
+  définition bénéficiaire.est_fonctionnaire_en_retraite égal à faux
+  définition bénéficiaire.est_veuve égal à vrai
+  définition bénéficiaire.titulaire_pension_de_réversion égal à vrai
+  définition bénéficiaire.exerce_activité_professionnelle égal à vrai
+  assertion bénéficiaire.assujetti_au_régime_de_sécurité_sociale_de_l_activité = AssujettiAuRégimeDeLActivité
+
+#[test]
+déclaration champ d'application TestActiviteVeuveSansPension:
+  bénéficiaire champ d'application ActiviteD712_5
+
+champ d'application TestActiviteVeuveSansPension:
+  # LEGIARTI000006738812, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veuve sans pension de réversion, hors champ.
+  définition bénéficiaire.est_fonctionnaire_en_retraite égal à faux
+  définition bénéficiaire.est_veuve égal à vrai
+  définition bénéficiaire.titulaire_pension_de_réversion égal à faux
+  définition bénéficiaire.exerce_activité_professionnelle égal à vrai
+  assertion bénéficiaire.assujetti_au_régime_de_sécurité_sociale_de_l_activité = HorsChamp
+
+#[test]
+déclaration champ d'application TestActiviteSansStatut:
+  bénéficiaire champ d'application ActiviteD712_5
+
+champ d'application TestActiviteSansStatut:
+  # LEGIARTI000006738812, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni retraité ni veuve, hors champ.
+  définition bénéficiaire.est_fonctionnaire_en_retraite égal à faux
+  définition bénéficiaire.est_veuve égal à faux
+  définition bénéficiaire.titulaire_pension_de_réversion égal à vrai
+  définition bénéficiaire.exerce_activité_professionnelle égal à vrai
+  assertion bénéficiaire.assujetti_au_régime_de_sécurité_sociale_de_l_activité = HorsChamp
+```

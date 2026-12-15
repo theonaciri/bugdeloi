@@ -1,0 +1,378 @@
+#### Article D766-13|LEGIARTI000006738744
+
+Les listes de candidats comportant l'intitulé de la liste ainsi que les nom et prénoms des candidats sont déposées au secrétariat du conseil supérieur des Français de l'étranger, contre récépissé, quinze jours avant la date du scrutin. Le dépôt de chaque liste est fait par un mandataire de liste ayant la qualité d'électeur au conseil d'administration. Chaque liste fait l'objet d'une déclaration collective qui précise le titre de la liste et l'ordre de présentation des candidats. Au dépôt de la liste sont jointes les déclarations individuelles de chacun des candidats de la liste. Chaque déclaration individuelle est signée par le candidat et comporte la procuration donnée au mandataire. Elle énumère les nom, prénoms, date et lieu de naissance, domicile et profession des intéressés, ainsi que leur numéro d'immatriculation aux assurances volontaires.
+
+Interface `DepotListeElectionCfe@v2`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+L'appelant fournit les dates, les faits relatifs au lieu de dépôt, au mandataire, aux pièces et au récépissé, et la lecture facultative de la borne du jour limite. La sortie indique si le dépôt est dans le délai, s'il est conforme, et ce qui reste à qualifier.
+
+```catala
+déclaration énumération DepotListeElectionCfeLectureDeLaBorne:
+  -- JourLimiteInclus
+  -- JourLimiteExclu
+
+déclaration énumération DepotListeElectionCfeDelai:
+  -- DansLeDelai
+  -- HorsDelai
+  -- DelaiAQualifier
+
+déclaration énumération DepotListeElectionCfeConformite:
+  -- Conforme
+  -- NonConforme
+  -- ConformiteAQualifier
+
+déclaration champ d'application DepotListeElectionCfe:
+  entrée date_d_application contenu date
+  entrée date_du_scrutin contenu date
+  entrée date_de_depot contenu date
+  entrée appréciation_lecture_de_la_borne contenu optionnel de DepotListeElectionCfeLectureDeLaBorne
+  entrée depot_au_secrétariat_du_conseil_supérieur contenu booléen
+  entrée mandataire_est_electeur_au_conseil contenu booléen
+  entrée declaration_collective_fournie contenu booléen
+  entrée declarations_individuelles_fournies contenu booléen
+  entrée declarations_individuelles_signees contenu booléen
+  entrée procuration_du_mandataire_fournie contenu booléen
+  entrée contenu_des_declarations_individuelles_complet contenu booléen
+  entrée recepisse_delivre contenu booléen
+  résultat date_limite_de_depot contenu date
+  résultat depot_dans_le_delai contenu DepotListeElectionCfeDelai
+  résultat conditions_de_forme_remplies contenu booléen
+  résultat depot_conforme contenu DepotListeElectionCfeConformite
+  interne jour_limite_inclus contenu booléen
+  interne jour_limite_exclu contenu booléen
+
+champ d'application DepotListeElectionCfe:
+  # LEGIARTI000006738744, article D766-13 : la version commence le 2002-04-21.
+  assertion date_d_application >= |2002-04-21|
+
+  # LEGIARTI000006738744, article D766-13 : les listes sont déposées quinze jours avant la date du scrutin.
+  définition date_limite_de_depot égal à date_du_scrutin - 15 jour
+
+  définition jour_limite_inclus égal à appréciation_lecture_de_la_borne = Présent contenu JourLimiteInclus
+  définition jour_limite_exclu égal à appréciation_lecture_de_la_borne = Présent contenu JourLimiteExclu
+
+  définition depot_dans_le_delai égal à
+    si date_de_depot < date_limite_de_depot alors DansLeDelai
+    sinon si date_de_depot > date_limite_de_depot alors HorsDelai
+    sinon si jour_limite_inclus alors DansLeDelai
+    sinon si jour_limite_exclu alors HorsDelai
+    sinon DelaiAQualifier
+
+  définition conditions_de_forme_remplies égal à
+    depot_au_secrétariat_du_conseil_supérieur
+    et mandataire_est_electeur_au_conseil
+    et declaration_collective_fournie
+    et declarations_individuelles_fournies
+    et declarations_individuelles_signees
+    et procuration_du_mandataire_fournie
+    et contenu_des_declarations_individuelles_complet
+    et recepisse_delivre
+
+  définition depot_conforme égal à
+    si (depot_dans_le_delai = HorsDelai) ou (non conditions_de_forme_remplies) alors NonConforme
+    sinon si depot_dans_le_delai = DelaiAQualifier alors ConformiteAQualifier
+    sinon Conforme
+
+#[test]
+déclaration champ d'application TestDepotDansLeDelai:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotDansLeDelai:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; scrutin le 14 mars 2027, limite le 27 février 2027, dépôt le 20 février : dans le délai, formes complètes, donc Conforme.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = vrai
+  assertion depot.depot_conforme = Conforme
+
+#[test]
+déclaration champ d'application TestDepotHorsDelai:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotHorsDelai:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le 28 février, un jour après la limite du 27 février : hors délai, donc NonConforme.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-28|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.depot_dans_le_delai = HorsDelai
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotJourLimiteAQualifier:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotJourLimiteAQualifier:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le jour limite 27 février, sans lecture retenue : délai à qualifier, donc ConformiteAQualifier.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-27|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.depot_dans_le_delai = DelaiAQualifier
+  assertion depot.depot_conforme = ConformiteAQualifier
+
+#[test]
+déclaration champ d'application TestDepotJourLimiteInclus:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotJourLimiteInclus:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le jour limite 27 février, borne incluse retenue : DansLeDelai, donc Conforme.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-27|
+  définition depot.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.depot_conforme = Conforme
+
+#[test]
+déclaration champ d'application TestDepotJourLimiteExclu:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotJourLimiteExclu:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le jour limite 27 février, borne exclue retenue : HorsDelai, donc NonConforme.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-27|
+  définition depot.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteExclu
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.depot_dans_le_delai = HorsDelai
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotMandataireNonElecteur:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotMandataireNonElecteur:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt dans le délai, mais mandataire non électeur : conditions de forme non remplies, donc NonConforme.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à faux
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotMauvaisSecrétariatD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotMauvaisSecrétariatD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul depot_au_secrétariat_du_conseil_supérieur manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à faux
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotSansCollectiveD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotSansCollectiveD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul declaration_collective_fournie manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à faux
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotSansIndividuellesD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotSansIndividuellesD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul declarations_individuelles_fournies manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à faux
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotIndividuellesNonSignéesD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotIndividuellesNonSignéesD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul declarations_individuelles_signees manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à faux
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotSansProcurationD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotSansProcurationD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul procuration_du_mandataire_fournie manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à faux
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotContenuIncompletD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotContenuIncompletD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul contenu_des_declarations_individuelles_complet manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à faux
+  définition depot.recepisse_delivre égal à vrai
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+
+#[test]
+déclaration champ d'application TestDepotSansRécépisséD76613:
+  depot champ d'application DepotListeElectionCfe
+
+champ d'application TestDepotSansRécépisséD76613:
+  # LEGIARTI000006738744, date de début de la version : le cas s'applique dès le premier jour.
+  définition depot.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : dépôt certain dans les délais, seul recepisse_delivre manque.
+  définition depot.date_du_scrutin égal à |2027-03-14|
+  définition depot.date_de_depot égal à |2027-02-20|
+  définition depot.appréciation_lecture_de_la_borne égal à Absent
+  définition depot.depot_au_secrétariat_du_conseil_supérieur égal à vrai
+  définition depot.mandataire_est_electeur_au_conseil égal à vrai
+  définition depot.declaration_collective_fournie égal à vrai
+  définition depot.declarations_individuelles_fournies égal à vrai
+  définition depot.declarations_individuelles_signees égal à vrai
+  définition depot.procuration_du_mandataire_fournie égal à vrai
+  définition depot.contenu_des_declarations_individuelles_complet égal à vrai
+  définition depot.recepisse_delivre égal à faux
+  assertion depot.date_limite_de_depot = |2027-02-27|
+  assertion depot.depot_dans_le_delai = DansLeDelai
+  assertion depot.conditions_de_forme_remplies = faux
+  assertion depot.depot_conforme = NonConforme
+```

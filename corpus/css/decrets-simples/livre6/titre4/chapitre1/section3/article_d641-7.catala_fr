@@ -1,0 +1,83 @@
+#### Article D641-7|LEGIARTI000006738108
+
+Sont déclarés démissionnaires d'office par le conseil d'administration de la caisse nationale ou des sections professionnelles les membres desdits conseils qui, sans motif valable, n'ont pas assisté à trois séances consécutives.
+
+Interface `ConseilDemissionnaireOffice@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation, le nombre de séances consécutives manquées et l'appréciation du motif. La sortie vaut vrai si le membre est déclaré démissionnaire d'office, c'est-à-dire s'il a manqué trois séances consécutives sans motif valable.
+
+```catala
+déclaration champ d'application ConseilDemissionnaireOffice:
+  entrée date_d_application contenu date
+  entrée séances_consécutives_manquées contenu entier
+  entrée appréciation_motif_valable contenu booléen
+  résultat démissionnaire_d_office contenu booléen
+  interne seuil_de_séances contenu entier
+
+champ d'application ConseilDemissionnaireOffice:
+  # LEGIARTI000006738108, date de début de la version : la règle ne s'applique qu'à partir de cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  # CSS, article D641-7, alinéa unique : trois séances consécutives.
+  définition seuil_de_séances égal à 3
+
+  # CSS, article D641-7, alinéa unique : déclaré démissionnaire d'office si l'absence n'est pas justifiée par un motif valable.
+  définition démissionnaire_d_office sous condition
+    séances_consécutives_manquées >= seuil_de_séances et non appréciation_motif_valable
+  conséquence égal à vrai
+
+  # CSS, article D641-7, alinéa unique : hors de ce cas, le membre n'est pas déclaré démissionnaire d'office.
+  définition démissionnaire_d_office sous condition
+    non (séances_consécutives_manquées >= seuil_de_séances et non appréciation_motif_valable)
+  conséquence égal à faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDemissionSeuilAtteint:
+  membre champ d'application ConseilDemissionnaireOffice
+
+champ d'application TestDemissionSeuilAtteint:
+  # LEGIARTI000006738108, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 séances sans motif valable, seuil atteint, déclaré démissionnaire.
+  définition membre.séances_consécutives_manquées égal à 3
+  définition membre.appréciation_motif_valable égal à faux
+  assertion membre.démissionnaire_d_office = vrai
+
+#[test]
+déclaration champ d'application TestDemissionMotifValable:
+  membre champ d'application ConseilDemissionnaireOffice
+
+champ d'application TestDemissionMotifValable:
+  # LEGIARTI000006738108, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 séances avec motif valable, condition d'absence sans motif levée, non déclaré démissionnaire.
+  définition membre.séances_consécutives_manquées égal à 3
+  définition membre.appréciation_motif_valable égal à vrai
+  assertion membre.démissionnaire_d_office = faux
+
+#[test]
+déclaration champ d'application TestDemissionSeuilNonAtteint:
+  membre champ d'application ConseilDemissionnaireOffice
+
+champ d'application TestDemissionSeuilNonAtteint:
+  # LEGIARTI000006738108, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 séances sans motif valable, en dessous du seuil de 3, non déclaré démissionnaire.
+  définition membre.séances_consécutives_manquées égal à 2
+  définition membre.appréciation_motif_valable égal à faux
+  assertion membre.démissionnaire_d_office = faux
+
+#[test]
+déclaration champ d'application TestDemissionDepassementSeuil:
+  membre champ d'application ConseilDemissionnaireOffice
+
+champ d'application TestDemissionDepassementSeuil:
+  # LEGIARTI000006738108, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 séances sans motif valable, au-delà du seuil, déclaré démissionnaire.
+  définition membre.séances_consécutives_manquées égal à 4
+  définition membre.appréciation_motif_valable égal à faux
+  assertion membre.démissionnaire_d_office = vrai
+```

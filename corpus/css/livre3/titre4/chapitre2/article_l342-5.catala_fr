@@ -1,0 +1,94 @@
+#### Article L342-5|LEGIARTI000006742619
+
+Les pensions d'invalidité de veuve ou de veuf sont supprimées en cas de remariage. La personne dont la pension a été supprimée en application des dispositions du premier alinéa du présent article recouvre, en cas de divorce ou de nouveau veuvage, soit un droit à pension d'invalidité de veuve ou de veuf si elle n'a pas atteint un âge fixé par décret, soit un droit à pension de vieillesse de veuve ou de veuf si elle a atteint cet âge.
+
+Interface `PensionVeuveRemariageL342_5@v1`. Version applicable à compter du 2003-08-22, sans date de fin connue.
+
+Le champ d’application reçoit la date de la situation, le constat de remariage, la fin éventuelle de ce remariage et l’atteinte de l’âge fixé par décret. Il rend la suppression historique de la pension et le droit recouvré à cette date ; le seuil du décret reste une entrée externe.
+
+```catala
+déclaration énumération PensionVeuveRemariageL342_5Droit:
+  -- AucunDroit
+  -- PensionInvaliditéDeVeuveOuDeVeuf
+  -- PensionVieillesseDeVeuveOuDeVeuf
+
+déclaration champ d'application PensionVeuveRemariageL342_5:
+  entrée date_d_application contenu date
+  entrée remariage_constaté contenu booléen
+  entrée divorce_ou_nouveau_veuvage contenu booléen
+  entrée âge_fixé_par_décret_atteint contenu booléen
+  résultat pension_supprimée contenu booléen
+  résultat droit_recouvré contenu PensionVeuveRemariageL342_5Droit
+
+champ d'application PensionVeuveRemariageL342_5:
+  # LEGIARTI000006742619 : version applicable à compter du 2003-08-22.
+  assertion date_d_application >= |2003-08-22|
+
+  # Article L342-5, premier alinéa : la pension d'invalidité de veuve ou de veuf est supprimée en cas de remariage.
+  définition pension_supprimée égal à remariage_constaté
+
+  # Article L342-5, second alinéa : le recouvrement suppose que la pension ait été supprimée et que le remariage ait pris fin.
+  définition droit_recouvré égal à
+    # Article L342-5, second alinéa : aucun droit hors de ces deux conditions.
+    si (non pension_supprimée) ou (non divorce_ou_nouveau_veuvage) alors AucunDroit
+    # Article L342-5, second alinéa : pension de vieillesse si l'âge fixé par décret est atteint.
+    sinon si âge_fixé_par_décret_atteint alors PensionVieillesseDeVeuveOuDeVeuf
+    # Article L342-5, second alinéa : pension d'invalidité si cet âge n'est pas atteint.
+    sinon PensionInvaliditéDeVeuveOuDeVeuf
+
+#[test]
+déclaration champ d'application TestRecouvrementVieillesse:
+  dossier champ d'application PensionVeuveRemariageL342_5
+
+champ d'application TestRecouvrementVieillesse:
+  # LEGIARTI000006742619, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remariage, puis fin du remariage après l'âge fixé.
+  définition dossier.remariage_constaté égal à vrai
+  définition dossier.divorce_ou_nouveau_veuvage égal à vrai
+  définition dossier.âge_fixé_par_décret_atteint égal à vrai
+  assertion dossier.pension_supprimée = vrai
+  assertion dossier.droit_recouvré = PensionVieillesseDeVeuveOuDeVeuf
+
+#[test]
+déclaration champ d'application TestRecouvrementInvalidité:
+  dossier champ d'application PensionVeuveRemariageL342_5
+
+champ d'application TestRecouvrementInvalidité:
+  # LEGIARTI000006742619, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remariage, puis fin du remariage avant l'âge fixé.
+  définition dossier.remariage_constaté égal à vrai
+  définition dossier.divorce_ou_nouveau_veuvage égal à vrai
+  définition dossier.âge_fixé_par_décret_atteint égal à faux
+  assertion dossier.pension_supprimée = vrai
+  assertion dossier.droit_recouvré = PensionInvaliditéDeVeuveOuDeVeuf
+
+#[test]
+déclaration champ d'application TestSansRemariage:
+  dossier champ d'application PensionVeuveRemariageL342_5
+
+champ d'application TestSansRemariage:
+  # LEGIARTI000006742619, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de remariage, donc pas de suppression.
+  définition dossier.remariage_constaté égal à faux
+  définition dossier.divorce_ou_nouveau_veuvage égal à vrai
+  définition dossier.âge_fixé_par_décret_atteint égal à vrai
+  assertion dossier.pension_supprimée = faux
+  assertion dossier.droit_recouvré = AucunDroit
+
+#[test]
+déclaration champ d'application TestSansDivorceOuNouveauVeuvage:
+  dossier champ d'application PensionVeuveRemariageL342_5
+
+champ d'application TestSansDivorceOuNouveauVeuvage:
+  # LEGIARTI000006742619, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2003-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remariage toujours en cours.
+  définition dossier.remariage_constaté égal à vrai
+  définition dossier.divorce_ou_nouveau_veuvage égal à faux
+  définition dossier.âge_fixé_par_décret_atteint égal à vrai
+  assertion dossier.pension_supprimée = vrai
+  assertion dossier.droit_recouvré = AucunDroit
+```

@@ -1,0 +1,169 @@
+#### Article D712-54-2|LEGIARTI000006738863
+
+Les fonctionnaires de l'Etat et les magistrats qui exercent leurs fonctions en Nouvelle-Calédonie, mentionnés au premier alinéa de l'article L. 712-11-1, ainsi que leurs ayants droit, bénéficient, lorsqu'ils séjournent en Nouvelle-Calédonie, des prestations en nature des assurances maladie, maternité et invalidité prévues à l'article R. 761-8 et servies dans les conditions définies à l'article D. 712-54, sous réserve des dispositions du paragraphe 3 de l'article 19 de l'accord de coordination annexé au décret n° 2002-1371 du 19 novembre 2002 susvisé. Les cotisations à la charge de l'Etat dues au régime général de sécurité sociale pour la couverture des prestations en nature des assurances maladie, maternité et invalidité sont calculées dans les conditions fixées à l'article D. 712-38.
+
+Interface `D712_54_2_PrestationsNouvelleCaledonie@v1`. Version applicable à compter du 2003-04-01, sans date de fin connue.
+
+La fonction reçoit les qualités de la personne, son séjour et l'état du paragraphe 3 de l'accord. Elle renvoie `Beneficie`, `NeBeneficiePas` ou `AQualifier`. Si une condition manque, le résultat est `NeBeneficiePas` même lorsque le paragraphe 3 est inconnu, car l'accord ne peut alors rien ajouter au refus.
+
+```catala
+déclaration énumération BeneficePrestations:
+  -- Beneficie
+  -- NeBeneficiePas
+  -- AQualifier
+
+déclaration champ d'application D712_54_2_PrestationsNouvelleCaledonie:
+  entrée date_d_application contenu date
+  entrée est_fonctionnaire_ou_magistrat contenu booléen
+  entrée exerce_fonctions_en_Nouvelle_Caledonie contenu booléen
+  entrée mentionne_au_premier_alinea_de_L_712_11_1 contenu booléen
+  entrée est_ayant_droit contenu booléen
+  entrée sejourne_en_Nouvelle_Caledonie contenu booléen
+  entrée paragraphe_3_de_l_accord_de_coordination_fait_obstacle contenu optionnel de booléen
+  résultat benefice_prestations_en_nature contenu BeneficePrestations
+  interne qualite_remplie contenu booléen
+  interne conditions_remplies contenu booléen
+
+champ d'application D712_54_2_PrestationsNouvelleCaledonie:
+  # LEGIARTI000006738863, date de début de la version : 2003-04-01, sans date de fin connue.
+  assertion date_d_application >= |2003-04-01|
+
+  définition qualite_remplie égal à
+    (est_fonctionnaire_ou_magistrat et exerce_fonctions_en_Nouvelle_Caledonie et mentionne_au_premier_alinea_de_L_712_11_1) ou est_ayant_droit
+
+  définition conditions_remplies égal à qualite_remplie et sejourne_en_Nouvelle_Caledonie
+
+  définition benefice_prestations_en_nature égal à
+    si non conditions_remplies alors NeBeneficiePas
+    sinon selon paragraphe_3_de_l_accord_de_coordination_fait_obstacle sous forme
+    -- Présent contenu obstacle : si obstacle alors NeBeneficiePas sinon Beneficie
+    -- Absent : AQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsNC_Beneficie:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_Beneficie:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité et séjour réunis, accord sans obstacle, résultat Beneficie.
+  définition x.est_fonctionnaire_ou_magistrat égal à vrai
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à vrai
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à vrai
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu faux
+  assertion x.benefice_prestations_en_nature = Beneficie
+
+#[test]
+déclaration champ d'application TestPrestationsNC_AccordFaitObstacle:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_AccordFaitObstacle:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions réunies, accord qui fait obstacle, résultat NeBeneficiePas.
+  définition x.est_fonctionnaire_ou_magistrat égal à vrai
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à vrai
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à vrai
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu vrai
+  assertion x.benefice_prestations_en_nature = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestPrestationsNC_AccordInconnu:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_AccordInconnu:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions réunies, paragraphe 3 inconnu, résultat AQualifier.
+  définition x.est_fonctionnaire_ou_magistrat égal à vrai
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à vrai
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à vrai
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Absent
+  assertion x.benefice_prestations_en_nature = AQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsNC_SejourAbsent:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_SejourAbsent:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le séjour est écarté, résultat NeBeneficiePas.
+  définition x.est_fonctionnaire_ou_magistrat égal à vrai
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à vrai
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à vrai
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à faux
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu faux
+  assertion x.benefice_prestations_en_nature = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestPrestationsNC_NonFonctionnaire:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_NonFonctionnaire:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la qualité de fonctionnaire ou magistrat est écartée, résultat NeBeneficiePas.
+  définition x.est_fonctionnaire_ou_magistrat égal à faux
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à vrai
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à vrai
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu faux
+  assertion x.benefice_prestations_en_nature = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestPrestationsNC_NonExerce:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_NonExerce:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul l'exercice en Nouvelle-Calédonie est écarté, résultat NeBeneficiePas.
+  définition x.est_fonctionnaire_ou_magistrat égal à vrai
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à faux
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à vrai
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu faux
+  assertion x.benefice_prestations_en_nature = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestPrestationsNC_NonMentionne:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_NonMentionne:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la mention au premier alinéa de L. 712-11-1 est écartée, résultat NeBeneficiePas.
+  définition x.est_fonctionnaire_ou_magistrat égal à vrai
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à vrai
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à faux
+  définition x.est_ayant_droit égal à faux
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu faux
+  assertion x.benefice_prestations_en_nature = NeBeneficiePas
+
+#[test]
+déclaration champ d'application TestPrestationsNC_AyantDroit:
+  x champ d'application D712_54_2_PrestationsNouvelleCaledonie
+
+champ d'application TestPrestationsNC_AyantDroit:
+  # LEGIARTI000006738863, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité d'ayant droit seule, séjour réuni, accord sans obstacle, résultat Beneficie.
+  définition x.est_fonctionnaire_ou_magistrat égal à faux
+  définition x.exerce_fonctions_en_Nouvelle_Caledonie égal à faux
+  définition x.mentionne_au_premier_alinea_de_L_712_11_1 égal à faux
+  définition x.est_ayant_droit égal à vrai
+  définition x.sejourne_en_Nouvelle_Caledonie égal à vrai
+  définition x.paragraphe_3_de_l_accord_de_coordination_fait_obstacle égal à Présent contenu faux
+  assertion x.benefice_prestations_en_nature = Beneficie
+```

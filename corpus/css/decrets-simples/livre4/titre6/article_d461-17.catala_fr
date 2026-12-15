@@ -1,0 +1,198 @@
+#### Article D461-17|LEGIARTI000006737085
+
+Le travailleur bénéficiaire d'une indemnité de changement d'emploi peut, en cas d'aggravation de son état, demander l'attribution d'une indemnité en capital où d'une rente. Dans ce cas, le délai de deux ans mentionné à l'article R. 443-1 court de la date de la décision de la juridiction compétente reconnaissant le droit à l'indemnité ou, dans le cas où la fixation de cette indemnité n'a donné lieu à aucune contestation, de la date du premier versement. Les arrérages de la rente ou indemnité en capital ne se cumulent pas avec l'indemnité de changement d'emploi. Dans le cas où le point de départ de la rente est antérieur à l'expiration de la période prévue au deuxième alinéa de l'article D. 461-15, la fraction d'indemnité de changement d'emploi afférente au temps restant à courir jusqu'à cette expiration est imputée sur les arrérages de la rente ou indemnité en capital.
+
+Interface `DelaiEtImputationIndemniteChangementEmploi@v1`. Version applicable à compter du 1999-09-02, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’existence d’une contestation et les dates du dossier ; les sorties donnent le point de départ du délai de deux ans, le temps restant de la période et la fraction imputable sur les arrérages. Le cumul est toujours exclu. Lorsque le point de départ de la rente précède le début de la période, le temps restant est borné à cette période.
+
+```catala
+déclaration champ d'application DelaiEtImputationIndemniteChangementEmploi:
+  entrée date_d_application contenu date
+  entrée contestation_sur_la_fixation contenu booléen
+  entrée date_decision_juridiction contenu optionnel de date
+  entrée date_premier_versement contenu optionnel de date
+  entrée date_point_de_depart_rente contenu date
+  entrée date_debut_periode_indemnite contenu date
+  entrée date_expiration_periode_indemnite contenu date
+  entrée montant_indemnite_changement_emploi contenu argent
+  résultat date_point_de_depart_delai_deux_ans contenu optionnel de date
+  résultat nombre_de_jours_restants_de_la_periode contenu entier
+  résultat montant_impute_sur_arrierages contenu argent
+  résultat cumul_arrierages_et_indemnite_autorise contenu booléen
+  interne date_debut_imputation contenu date
+  interne jours_de_la_periode_en_décimal contenu décimal
+  interne jours_restants_en_décimal contenu décimal
+
+champ d'application DelaiEtImputationIndemniteChangementEmploi:
+  # LEGIARTI000006737085, version applicable à compter du 1999-09-02.
+  assertion date_d_application >= |1999-09-02|
+
+  # CSS, article D. 461-17, deuxième phrase : en cas de contestation, le délai part de la décision de la juridiction ; sinon, du premier versement.
+  définition date_point_de_depart_delai_deux_ans égal à
+    si contestation_sur_la_fixation
+    alors date_decision_juridiction
+    sinon date_premier_versement
+
+  # CSS, article D. 461-17, troisième phrase : les arrérages ne se cumulent pas avec l’indemnité de changement d’emploi.
+  définition cumul_arrierages_et_indemnite_autorise égal à faux
+
+  # CSS, article D. 461-17, quatrième phrase : lorsque la rente part avant l’expiration, le temps restant s’apprécie dans la période d’indemnité.
+  définition date_debut_imputation égal à
+    si date_point_de_depart_rente < date_debut_periode_indemnite
+    alors date_debut_periode_indemnite
+    sinon date_point_de_depart_rente
+
+  # CSS, article D. 461-17, quatrième phrase : durée totale de la période d’indemnité.
+  définition jours_de_la_periode_en_décimal égal à
+    si date_debut_periode_indemnite < date_expiration_periode_indemnite
+    alors (date_expiration_periode_indemnite - date_debut_periode_indemnite) / 1 jour
+    # CSS, article D. 461-17, quatrième phrase : aucune période ouverte si l’expiration ne suit pas le début.
+    sinon 0,0
+
+  # CSS, article D. 461-17, quatrième phrase : jours restant à courir, zéro si la période est échue.
+  définition jours_restants_en_décimal égal à
+    si date_debut_imputation < date_expiration_periode_indemnite
+    alors (date_expiration_periode_indemnite - date_debut_imputation) / 1 jour
+    # CSS, article D. 461-17, quatrième phrase : la période est échue.
+    sinon 0,0
+
+  # CSS, article D. 461-17, quatrième phrase : le nombre de jours restants est la partie entière du temps restant.
+  définition nombre_de_jours_restants_de_la_periode égal à
+    entier de jours_restants_en_décimal
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit le produit au centime.
+  # CSS, article D. 461-17, quatrième phrase : fraction de l’indemnité afférente au temps restant, imputée sur les arrérages.
+  définition montant_impute_sur_arrierages égal à
+    # CSS, article D. 461-17, quatrième phrase : aucune imputation sans temps restant.
+    si jours_de_la_periode_en_décimal = 0,0 ou jours_restants_en_décimal = 0,0
+    alors 0 €
+    sinon montant_indemnite_changement_emploi * (jours_restants_en_décimal / jours_de_la_periode_en_décimal)
+
+#[test]
+déclaration champ d'application TestContestationAvecDecision:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestContestationAvecDecision:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 jours restants sur 10, soit 60 % de 1 000 € = 600 €.
+  définition dossier.contestation_sur_la_fixation égal à vrai
+  définition dossier.date_decision_juridiction égal à Présent contenu |2024-02-01|
+  définition dossier.date_premier_versement égal à Présent contenu |2024-03-01|
+  définition dossier.date_point_de_depart_rente égal à |2024-01-05|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.date_point_de_depart_delai_deux_ans = Présent contenu |2024-02-01|
+  assertion dossier.nombre_de_jours_restants_de_la_periode = 6
+  assertion dossier.montant_impute_sur_arrierages = 600 €
+  assertion dossier.cumul_arrierages_et_indemnite_autorise = faux
+
+#[test]
+déclaration champ d'application TestSansContestationPremierVersement:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestSansContestationPremierVersement:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision est présente mais ne doit pas être retenue sans contestation.
+  définition dossier.contestation_sur_la_fixation égal à faux
+  définition dossier.date_decision_juridiction égal à Présent contenu |2024-02-01|
+  définition dossier.date_premier_versement égal à Présent contenu |2024-03-01|
+  définition dossier.date_point_de_depart_rente égal à |2024-01-05|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.date_point_de_depart_delai_deux_ans = Présent contenu |2024-03-01|
+  assertion dossier.nombre_de_jours_restants_de_la_periode = 6
+  assertion dossier.montant_impute_sur_arrierages = 600 €
+
+#[test]
+déclaration champ d'application TestContestationSansDecision:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestContestationSansDecision:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision n’est pas encore intervenue.
+  définition dossier.contestation_sur_la_fixation égal à vrai
+  définition dossier.date_decision_juridiction égal à Absent
+  définition dossier.date_premier_versement égal à Présent contenu |2024-03-01|
+  définition dossier.date_point_de_depart_rente égal à |2024-01-05|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.date_point_de_depart_delai_deux_ans = Absent
+
+#[test]
+déclaration champ d'application TestSansContestationSansPremierVersement:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestSansContestationSansPremierVersement:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le premier versement n’a pas eu lieu.
+  définition dossier.contestation_sur_la_fixation égal à faux
+  définition dossier.date_decision_juridiction égal à Présent contenu |2024-02-01|
+  définition dossier.date_premier_versement égal à Absent
+  définition dossier.date_point_de_depart_rente égal à |2024-01-05|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.date_point_de_depart_delai_deux_ans = Absent
+
+#[test]
+déclaration champ d'application TestPeriodeEchueALExpiration:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestPeriodeEchueALExpiration:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le point de départ est exactement à l’expiration.
+  définition dossier.contestation_sur_la_fixation égal à faux
+  définition dossier.date_decision_juridiction égal à Absent
+  définition dossier.date_premier_versement égal à Présent contenu |2024-03-01|
+  définition dossier.date_point_de_depart_rente égal à |2024-01-11|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.nombre_de_jours_restants_de_la_periode = 0
+  assertion dossier.montant_impute_sur_arrierages = 0 €
+
+#[test]
+déclaration champ d'application TestRenteAvantLaPeriode:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestRenteAvantLaPeriode:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la rente part avant la période, toute la période reste à courir.
+  définition dossier.contestation_sur_la_fixation égal à faux
+  définition dossier.date_decision_juridiction égal à Absent
+  définition dossier.date_premier_versement égal à Présent contenu |2024-03-01|
+  définition dossier.date_point_de_depart_rente égal à |2023-12-25|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.nombre_de_jours_restants_de_la_periode = 10
+  assertion dossier.montant_impute_sur_arrierages = 1 000 €
+
+#[test]
+déclaration champ d'application TestRenteApresLaPeriode:
+  dossier champ d'application DelaiEtImputationIndemniteChangementEmploi
+
+champ d'application TestRenteApresLaPeriode:
+  # LEGIARTI000006737085, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |1999-09-02|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la rente part après l’expiration.
+  définition dossier.contestation_sur_la_fixation égal à faux
+  définition dossier.date_decision_juridiction égal à Absent
+  définition dossier.date_premier_versement égal à Présent contenu |2024-03-01|
+  définition dossier.date_point_de_depart_rente égal à |2024-01-12|
+  définition dossier.date_debut_periode_indemnite égal à |2024-01-01|
+  définition dossier.date_expiration_periode_indemnite égal à |2024-01-11|
+  définition dossier.montant_indemnite_changement_emploi égal à 1 000 €
+  assertion dossier.nombre_de_jours_restants_de_la_periode = 0
+  assertion dossier.montant_impute_sur_arrierages = 0 €
+```

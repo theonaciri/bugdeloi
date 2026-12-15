@@ -1,0 +1,94 @@
+#### Article L161-25-1|LEGIARTI000006741259
+
+Les personnes de nationalité étrangère ont droit et ouvrent droit aux prestations d'assurances maladie, maternité et décès si elles remplissent les conditions fixées par l'article L. 115-6 pour être affiliées à un régime de sécurité sociale.
+
+Interface `DroitPrestationsÉtrangersAssuranceMaladie@v1`. Version applicable à compter du 1993-08-29, sans date de fin connue.
+
+L'appelant fournit la nationalité, l'affiliation (article L. 115-6, reçue comme entrée de fait) et l'existence de droits acquis avant la loi 93-1027. La sortie `décision` dit si l'article s'applique (`HorsChamp`, `DroitReconnu`, `DroitNonReconnu`), et `droits_acquis_préservés` indique si la note LEGI préserve des droits antérieurs.
+
+```catala
+déclaration énumération DroitPrestationsÉtrangersAssuranceMaladieDécision:
+  -- HorsChamp
+  -- DroitReconnu
+  -- DroitNonReconnu
+
+déclaration champ d'application DroitPrestationsÉtrangersAssuranceMaladie:
+  entrée date_d_application contenu date
+  entrée nationalité_étrangère contenu booléen
+  entrée conditions_l115_6_remplies contenu booléen
+  entrée droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 contenu booléen
+  résultat décision contenu DroitPrestationsÉtrangersAssuranceMaladieDécision
+  résultat droits_acquis_préservés contenu booléen
+
+champ d'application DroitPrestationsÉtrangersAssuranceMaladie:
+  # LEGIARTI000006741259, version applicable du 1993-08-29 : début de validité de la version.
+  assertion date_d_application >= |1993-08-29|
+
+  # LEGIARTI000006741259 : hors nationalité étrangère, l'article ne décide rien pour la personne.
+  définition décision sous condition non nationalité_étrangère conséquence égal à HorsChamp
+
+  # LEGIARTI000006741259 : droit reconnu si les conditions fixées par l'article L. 115-6 sont remplies.
+  définition décision sous condition nationalité_étrangère et conditions_l115_6_remplies conséquence égal à DroitReconnu
+
+  # LEGIARTI000006741259 : sinon, le droit n'est pas reconnu.
+  définition décision sous condition nationalité_étrangère et non conditions_l115_6_remplies conséquence égal à DroitNonReconnu
+
+  # Article 48 de la loi n° 93-1027 du 24 août 1993 (note LEGI) : les droits à prestations ouverts à une personne de nationalité étrangère à raison de cotisations antérieures demeurent acquis.
+  définition droits_acquis_préservés égal à nationalité_étrangère et droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027
+
+#[test]
+déclaration champ d'application TestDroitReconnu:
+  bénéficiaire champ d'application DroitPrestationsÉtrangersAssuranceMaladie
+
+champ d'application TestDroitReconnu:
+  # LEGIARTI000006741259, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nationalité étrangère et conditions de L. 115-6 remplies donnent DroitReconnu.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.conditions_l115_6_remplies égal à vrai
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à faux
+  assertion bénéficiaire.décision = DroitReconnu
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestDroitNonReconnu:
+  bénéficiaire champ d'application DroitPrestationsÉtrangersAssuranceMaladie
+
+champ d'application TestDroitNonReconnu:
+  # LEGIARTI000006741259, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la condition de L. 115-6 est fausse, donc DroitNonReconnu.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.conditions_l115_6_remplies égal à faux
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à faux
+  assertion bénéficiaire.décision = DroitNonReconnu
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  bénéficiaire champ d'application DroitPrestationsÉtrangersAssuranceMaladie
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000006741259, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la nationalité est fausse, donc HorsChamp et aucun droit préservé (la note réserve les personnes de nationalité étrangère).
+  définition bénéficiaire.nationalité_étrangère égal à faux
+  définition bénéficiaire.conditions_l115_6_remplies égal à vrai
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à vrai
+  assertion bénéficiaire.décision = HorsChamp
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestDroitsAcquisPréservés:
+  bénéficiaire champ d'application DroitPrestationsÉtrangersAssuranceMaladie
+
+champ d'application TestDroitsAcquisPréservés:
+  # LEGIARTI000006741259, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; droits antérieurs d'une personne de nationalité étrangère, donc droits préservés, la décision restant DroitNonReconnu.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.conditions_l115_6_remplies égal à faux
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à vrai
+  assertion bénéficiaire.décision = DroitNonReconnu
+  assertion bénéficiaire.droits_acquis_préservés = vrai
+```

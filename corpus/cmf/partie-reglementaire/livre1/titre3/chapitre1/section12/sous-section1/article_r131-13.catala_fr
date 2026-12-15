@@ -1,0 +1,91 @@
+#### Article R131-13|LEGIARTI000006678826
+
+Tout banquier qui reçoit de la Banque de France, en application de l'article R. 131-42, avis d'une interdiction d'émettre des chèques concernant une personne titulaire de compte dans son établissement enregistre cet avis au plus tard le troisième jour ouvré suivant cette réception. Il mentionne également la date à laquelle cette interdiction lui a été notifiée. Il enregistre dans les mêmes conditions les levées d'interdiction.
+
+Interface `EnregistrementAvisInterdictionCheque@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+Le champ d'application renvoie la date limite d'enregistrement : le troisième élément de la liste des jours ouvrés, ou `Absent` si la liste en compte moins de trois. La phrase 2 (date de notification) est hors périmètre et n'est pas calculée. La phrase 3 (levées) suit le même calcul, car le champ ne distingue pas interdiction et levée. `date_reception_avis` n'entre pas dans le calcul, puisque la liste est déjà fournie après la réception.
+
+```catala
+déclaration structure EnregistrementAvisInterdictionChequeComptage:
+  donnée compte contenu entier
+  donnée limite contenu optionnel de date
+
+déclaration champ d'application EnregistrementAvisInterdictionCheque:
+  entrée date_d_application contenu date
+  entrée date_reception_avis contenu date
+  entrée jours_ouvrés_après_reception contenu liste de date
+  résultat date_limite_enregistrement contenu optionnel de date
+  interne comptage_jours contenu EnregistrementAvisInterdictionChequeComptage
+
+champ d'application EnregistrementAvisInterdictionCheque:
+  # LEGIARTI000006678826, version applicable à compter du 2006-09-07 : date de début de validité.
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006678826, phrase 1 : enregistrement au plus tard le troisième jour ouvré suivant la réception.
+  définition comptage_jours égal à
+    combine tout j parmi jours_ouvrés_après_reception
+    dans s initialement EnregistrementAvisInterdictionChequeComptage { -- compte: 0 -- limite: Absent }
+    avec (
+      # LEGIARTI000006678826, phrase 1 : le troisième jour ouvré suivant la réception est le jour limite, deux jours étant comptés avant lui.
+      si s.compte = 2 alors EnregistrementAvisInterdictionChequeComptage { -- compte: 3 -- limite: Présent contenu j }
+      # LEGIARTI000006678826, phrase 1 : tant que moins de deux jours sont comptés, on avance d'un jour.
+      sinon si s.compte < 2 alors EnregistrementAvisInterdictionChequeComptage { -- compte: s.compte + 1 -- limite: Absent }
+      sinon s)
+
+  # LEGIARTI000006678826, phrase 3 : les levées suivent le même délai, donc le même calcul ; absent si moins de trois jours ouvrés.
+  définition date_limite_enregistrement égal à comptage_jours.limite
+
+#[test]
+déclaration champ d'application TestEnregistrementAvisInterdictionChequeTroisJours:
+  avis champ d'application EnregistrementAvisInterdictionCheque
+
+champ d'application TestEnregistrementAvisInterdictionChequeTroisJours:
+  # LEGIARTI000006678826, date de début de la version : le cas s'applique dès le premier jour.
+  définition avis.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception lundi 14 décembre 2026, troisième jour ouvré suivant = jeudi 17 décembre 2026.
+  définition avis.date_reception_avis égal à |2026-12-14|
+  définition avis.jours_ouvrés_après_reception égal à [|2026-12-15|; |2026-12-16|; |2026-12-17|]
+  assertion avis.date_limite_enregistrement = Présent contenu |2026-12-17|
+
+#[test]
+déclaration champ d'application TestEnregistrementAvisInterdictionChequeQuatreJours:
+  avis champ d'application EnregistrementAvisInterdictionCheque
+
+champ d'application TestEnregistrementAvisInterdictionChequeQuatreJours:
+  # LEGIARTI000006678826, date de début de la version : le cas s'applique dès le premier jour.
+  définition avis.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le quatrième jour ouvré (18 décembre 2026) ne doit pas être retenu, la limite reste le 17 décembre 2026.
+  définition avis.date_reception_avis égal à |2026-12-14|
+  définition avis.jours_ouvrés_après_reception égal à [|2026-12-15|; |2026-12-16|; |2026-12-17|; |2026-12-18|]
+  assertion avis.date_limite_enregistrement = Présent contenu |2026-12-17|
+
+#[test]
+déclaration champ d'application TestEnregistrementAvisInterdictionChequeDeuxJours:
+  avis champ d'application EnregistrementAvisInterdictionCheque
+
+champ d'application TestEnregistrementAvisInterdictionChequeDeuxJours:
+  # LEGIARTI000006678826, date de début de la version : le cas s'applique dès le premier jour.
+  définition avis.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux jours ouvrés seulement, donc moins de trois, la date limite est absente.
+  définition avis.date_reception_avis égal à |2026-12-14|
+  définition avis.jours_ouvrés_après_reception égal à [|2026-12-15|; |2026-12-16|]
+  assertion avis.date_limite_enregistrement = Absent
+
+#[test]
+déclaration champ d'application TestEnregistrementAvisInterdictionChequeAucunJour:
+  avis champ d'application EnregistrementAvisInterdictionCheque
+
+champ d'application TestEnregistrementAvisInterdictionChequeAucunJour:
+  # LEGIARTI000006678826, date de début de la version : le cas s'applique dès le premier jour.
+  définition avis.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun jour ouvré fourni, la date limite est absente.
+  définition avis.date_reception_avis égal à |2026-12-14|
+  définition avis.jours_ouvrés_après_reception égal à []
+  assertion avis.date_limite_enregistrement = Absent
+```
+
+Points à relire :
+- La déclaration du champ d'application est recopiée de la fiche, apostrophe droite comprise. Seuls la structure d'aide `EnregistrementAvisInterdictionChequeComptage` et la variable `comptage_jours` sont ajoutées ; la structure est nécessaire au `combine`.
+- Les tests ne couvrent pas une date antérieure à 2006-09-07, car l'assertion de borne ferait échouer toute la suite.
+- Je n'ai pas compilé ce fichier : `bun tools/bdl.ts check` puis `clerk test` restent à lancer.

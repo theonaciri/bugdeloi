@@ -1,0 +1,164 @@
+#### Article L382-26|LEGIARTI000006742804
+
+La pension servie aux assurés atteints d'une incapacité totale ou partielle d'exercer dans les conditions prévues à l'article L. 382-24 est complétée, le cas échéant, par la majoration prévue au même article lorsque les titulaires remplissent soit au moment de la liquidation de leur droit, soit postérieurement mais avant un âge fixé par décret, les conditions d'octroi de la majoration.
+
+Interface `MajorationPensionL382_26@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'appelant fournit les faits observés (conditions d'octroi remplies à la liquidation ou plus tard, date et âge observés) et l'âge fixé par décret ; la sortie classe le droit à la majoration en dû, non dû ou à qualifier.
+
+```catala
+déclaration énumération MajorationL382_26Droit:
+  -- MajorationDue
+  -- MajorationNonDue
+  -- MajorationÀQualifier
+
+déclaration champ d'application MajorationPensionL382_26:
+  entrée date_d_application contenu date
+  entrée conditions_d_octroi_remplies_à_la_liquidation contenu booléen
+  entrée conditions_d_octroi_remplies_postérieurement contenu booléen
+  entrée date_des_conditions_ultérieures contenu optionnel de date
+  entrée âge_du_titulaire_à_la_date_des_conditions_ultérieures contenu optionnel de entier
+  entrée âge_fixé_par_décret contenu entier
+  résultat droit_à_la_majoration contenu MajorationL382_26Droit
+
+champ d'application MajorationPensionL382_26:
+  # LEGIARTI000006742804 : version de l'article L382-26 applicable à compter du 2005-12-20.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article L382-26 : la pension est complétée par la majoration prévue à l'article L. 382-24
+  # lorsque les conditions d'octroi sont remplies à la liquidation, ou plus tard avant l'âge fixé par décret.
+  définition droit_à_la_majoration égal à
+    si conditions_d_octroi_remplies_à_la_liquidation alors
+      MajorationDue
+    sinon si non conditions_d_octroi_remplies_postérieurement alors
+      MajorationNonDue
+    sinon si date_des_conditions_ultérieures = Absent alors
+      MajorationÀQualifier
+    sinon si âge_du_titulaire_à_la_date_des_conditions_ultérieures = Absent alors
+      MajorationÀQualifier
+    sinon
+      (selon âge_du_titulaire_à_la_date_des_conditions_ultérieures sous forme
+      -- Absent : MajorationÀQualifier
+      -- Présent contenu âge_du_titulaire :
+        si âge_du_titulaire < âge_fixé_par_décret alors MajorationDue sinon MajorationNonDue)
+
+#[test]
+déclaration champ d'application TestMajorationÀLaLiquidation:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationÀLaLiquidation:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies à la liquidation, majoration due.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à vrai
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à faux
+  définition cas_test.date_des_conditions_ultérieures égal à Absent
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Absent
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationDue
+
+#[test]
+déclaration champ d'application TestMajorationLiquidationPrioritaire:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationLiquidationPrioritaire:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies à la liquidation et plus tard, à 70 ans, au-delà de l'âge fixé : la liquidation l'emporte, majoration due.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à vrai
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à vrai
+  définition cas_test.date_des_conditions_ultérieures égal à Présent contenu |2020-06-01|
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Présent contenu 70
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationDue
+
+#[test]
+déclaration champ d'application TestMajorationPlusTardAvantLÂge:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationPlusTardAvantLÂge:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies plus tard, à 59 ans, avant l'âge de 60 ans : majoration due.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à faux
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à vrai
+  définition cas_test.date_des_conditions_ultérieures égal à Présent contenu |2020-06-01|
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Présent contenu 59
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationDue
+
+#[test]
+déclaration champ d'application TestMajorationPlusTardÀLÂge:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationPlusTardÀLÂge:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies plus tard, à 60 ans, âge atteint : majoration non due.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à faux
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à vrai
+  définition cas_test.date_des_conditions_ultérieures égal à Présent contenu |2020-06-01|
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Présent contenu 60
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationNonDue
+
+#[test]
+déclaration champ d'application TestMajorationPlusTardAprèsLÂge:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationPlusTardAprèsLÂge:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies plus tard, à 61 ans, âge dépassé : majoration non due.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à faux
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à vrai
+  définition cas_test.date_des_conditions_ultérieures égal à Présent contenu |2020-06-01|
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Présent contenu 61
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationNonDue
+
+#[test]
+déclaration champ d'application TestMajorationConditionsJamaisRemplies:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationConditionsJamaisRemplies:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions jamais remplies : majoration non due.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à faux
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à faux
+  définition cas_test.date_des_conditions_ultérieures égal à Absent
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Absent
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationNonDue
+
+#[test]
+déclaration champ d'application TestMajorationDateUltérieureInconnue:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationDateUltérieureInconnue:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies plus tard mais date d'observation inconnue : à qualifier.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à faux
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à vrai
+  définition cas_test.date_des_conditions_ultérieures égal à Absent
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Présent contenu 50
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationÀQualifier
+
+#[test]
+déclaration champ d'application TestMajorationÂgeUltérieurInconnu:
+  cas_test champ d'application MajorationPensionL382_26
+
+champ d'application TestMajorationÂgeUltérieurInconnu:
+  # LEGIARTI000006742804, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_test.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies plus tard mais âge à cette date inconnu : à qualifier.
+  définition cas_test.conditions_d_octroi_remplies_à_la_liquidation égal à faux
+  définition cas_test.conditions_d_octroi_remplies_postérieurement égal à vrai
+  définition cas_test.date_des_conditions_ultérieures égal à Présent contenu |2020-06-01|
+  définition cas_test.âge_du_titulaire_à_la_date_des_conditions_ultérieures égal à Absent
+  définition cas_test.âge_fixé_par_décret égal à 60
+  assertion cas_test.droit_à_la_majoration = MajorationÀQualifier
+```

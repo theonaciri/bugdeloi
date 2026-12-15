@@ -1,0 +1,49 @@
+#### Article L272-2|LEGIARTI000006742219
+
+Le maximum des deux peines sera toujours appliqué au délinquant lorsqu'il aura déjà subi une condamnation pour la même infraction et le tribunal pourra ordonner l'insertion du nouveau jugement dans un ou plusieurs journaux de la localité, le tout aux frais du condamné, sans que le coût de l'insertion puisse dépasser 7,5 euros.
+
+Interface `InsertionJugementJournal@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+Le tribunal peut ordonner l'insertion du jugement dans la presse locale, aux frais du condamné, pour un coût plafonné à 7,50 €. Si l'insertion n'est pas ordonnée, la sortie est `Absent`. Sinon, elle vaut le coût demandé, plafonné.
+
+```catala
+déclaration champ d'application InsertionJugementJournal:
+  entrée date_d_application contenu date
+  entrée insertion_du_jugement_ordonnée contenu booléen
+  entrée coût_de_l_insertion contenu argent
+  résultat coût_de_l_insertion_à_charge_du_condamné contenu optionnel de argent
+
+champ d'application InsertionJugementJournal:
+  # LEGIARTI000006742219, version applicable à compter du 2002-01-01 : borne de validité de la version.
+  assertion date_d_application >= |2002-01-01|
+
+  # LEGIARTI000006742219, dernier alinéa de l'article L272-2 : plafond de 7,50 € (7,5 euros) pour le coût de l'insertion.
+  définition coût_de_l_insertion_à_charge_du_condamné égal à
+    si insertion_du_jugement_ordonnée alors
+      Présent contenu (si coût_de_l_insertion > 7,50 € alors 7,50 € sinon coût_de_l_insertion)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestInsertionOrdonnée:
+  bénéficiaire champ d'application InsertionJugementJournal
+
+champ d'application TestInsertionOrdonnée:
+  # LEGIARTI000006742219, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2002-01-01|
+  définition bénéficiaire.insertion_du_jugement_ordonnée égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le coût 10 € dépasse le plafond, le résultat est 7,50 €.
+  définition bénéficiaire.coût_de_l_insertion égal à 10 €
+  assertion bénéficiaire.coût_de_l_insertion_à_charge_du_condamné = Présent contenu 7,50 €
+
+#[test]
+déclaration champ d'application TestInsertionNonOrdonnée:
+  bénéficiaire champ d'application InsertionJugementJournal
+
+champ d'application TestInsertionNonOrdonnée:
+  # LEGIARTI000006742219, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2002-01-01|
+  définition bénéficiaire.insertion_du_jugement_ordonnée égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans insertion ordonnée, la sortie est Absent.
+  définition bénéficiaire.coût_de_l_insertion égal à 5 €
+  assertion bénéficiaire.coût_de_l_insertion_à_charge_du_condamné = Absent
+```
