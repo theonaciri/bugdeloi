@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { articleHeadings } from './coverage.ts'
 import { buildErrors, parseClerkReport } from './report.ts'
+import { sourceCommit } from './source.ts'
 
 test('compte les tests de scope et les tests CLI du rapport Clerk', () => {
   const output = JSON.stringify({
@@ -45,4 +46,11 @@ test('relève les titres Article avec les positions, hors blocs de code', () => 
   expect(
     articleHeadings(['~~~catala', heading, '~~~', heading, '### Annexe | LEGIARTI000000000001'].join('\r\n')),
   ).toEqual([{ heading, legiarti: 'LEGIARTI000000000000', line: 4, formalized: false }])
+})
+
+test('partage le même épinglage pour le rejeu, les pages et les données de développement', async () => {
+  const queries = await Bun.file(new URL('../../apps/web/src/lib/server/queries.ts', import.meta.url)).text()
+  const seed = await Bun.file(new URL('../../apps/web/scripts/seed-dev.ts', import.meta.url)).text()
+  expect(queries).toContain(`const referenceCommit = '${sourceCommit}'`)
+  expect(seed).toContain(`const devPin = 'catala-examples@${sourceCommit}'`)
 })

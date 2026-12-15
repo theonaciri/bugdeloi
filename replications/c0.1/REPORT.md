@@ -2,6 +2,11 @@
 
 Source [catala-examples@cf4c5ea4143f](https://github.com/CatalaLang/catala-examples/tree/cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0)
 
+> Ce rapport et les fichiers `results.json` et `coverage.json` décrivent uniquement le rejeu historique
+> au commit indiqué ci-dessus. Le commit désormais épinglé dans `source.ts` n’a pas été rejoué ;
+> ces résultats ne lui sont pas attribuables. Le nouvel exemple FPIC embarque une dépendance OCaml
+> et ne fait pas partie de la liste des dix dossiers rejoués.
+
 Catala 1.3.2 · arm64 · `sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`
 
 ```sh
