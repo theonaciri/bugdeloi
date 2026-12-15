@@ -1,0 +1,139 @@
+#### Article L351-7|LEGIARTI000006742675
+
+Peut être reconnu inapte au travail, l'assuré qui n'est pas en mesure de poursuivre l'exercice de son emploi sans nuire gravement à sa santé et qui se trouve définitivement atteint d'une incapacité de travail médicalement constatée, compte tenu de ses aptitudes physiques et mentales à l'exercice d'une activité professionnelle, et dont le taux est fixé par décret en Conseil d'Etat.
+
+Interface `InaptitudeL351_7@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la date d’application, les appréciations sur l’impossibilité de poursuivre l’emploi sans nuire gravement à la santé et sur la prise en compte des aptitudes physiques et mentales, le fait médical d’incapacité définitive constatée, le taux d’incapacité et, le cas échéant, le seuil réglementaire. La sortie indique seulement si les conditions de reconnaissance de l’inaptitude sont réunies, non réunies, ou ne peuvent être qualifiées faute de seuil connu ; la reconnaissance elle-même reste une faculté de l’organisme.
+
+```catala
+déclaration énumération InaptitudeL351_7Conditions:
+  -- ConditionsRéunies
+  -- ConditionsNonRéunies
+  -- ConditionsÀQualifier
+
+déclaration champ d'application InaptitudeL351_7:
+  entrée date_d_application contenu date
+  entrée appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé contenu booléen
+  entrée incapacité_définitive_médicalement_constatée contenu booléen
+  entrée taux_d_incapacité contenu décimal
+  entrée taux_fixé_par_décret contenu optionnel de décimal
+  entrée appréciation_aptitudes_physiques_et_mentales_prises_en_compte contenu booléen
+  résultat conditions_d_inaptitude contenu InaptitudeL351_7Conditions
+
+champ d'application InaptitudeL351_7:
+  # LEGIARTI000006742675, version applicable à compter du 1985-12-21 : la version s'applique dès cette date, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L351-7 : les conditions d'inaptitude se déduisent des appréciations reçues, du fait médical et du taux.
+  # TODO juridique : le texte ne dit pas si l'égalité au seuil suffit ; la fiche retient « supérieur ou égal ».
+  définition conditions_d_inaptitude égal à
+    selon taux_fixé_par_décret sous forme
+    -- Présent contenu seuil : si non (appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé et incapacité_définitive_médicalement_constatée et appréciation_aptitudes_physiques_et_mentales_prises_en_compte) alors ConditionsNonRéunies sinon si taux_d_incapacité >= seuil alors ConditionsRéunies sinon ConditionsNonRéunies
+    -- Absent : si appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé et incapacité_définitive_médicalement_constatée et appréciation_aptitudes_physiques_et_mentales_prises_en_compte alors ConditionsÀQualifier sinon ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestInaptitudeConditionsReunies:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeConditionsReunies:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions sont vraies et 50,0 >= 50,0, donc ConditionsRéunies.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à vrai
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à vrai
+  définition inaptitude.taux_d_incapacité égal à 50,0
+  définition inaptitude.taux_fixé_par_décret égal à Présent contenu 50,0
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à vrai
+  assertion inaptitude.conditions_d_inaptitude = ConditionsRéunies
+
+#[test]
+déclaration champ d'application TestInaptitudeSansImpossibilite:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeSansImpossibilite:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'appréciation d'impossibilité est fausse, donc ConditionsNonRéunies.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à faux
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à vrai
+  définition inaptitude.taux_d_incapacité égal à 50,0
+  définition inaptitude.taux_fixé_par_décret égal à Présent contenu 50,0
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à vrai
+  assertion inaptitude.conditions_d_inaptitude = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestInaptitudeSansIncapacite:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeSansIncapacite:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'incapacité n'est pas constatée, donc ConditionsNonRéunies.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à vrai
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à faux
+  définition inaptitude.taux_d_incapacité égal à 50,0
+  définition inaptitude.taux_fixé_par_décret égal à Présent contenu 50,0
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à vrai
+  assertion inaptitude.conditions_d_inaptitude = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestInaptitudeSansAptitudes:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeSansAptitudes:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les aptitudes ne sont pas prises en compte, donc ConditionsNonRéunies.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à vrai
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à vrai
+  définition inaptitude.taux_d_incapacité égal à 50,0
+  définition inaptitude.taux_fixé_par_décret égal à Présent contenu 50,0
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à faux
+  assertion inaptitude.conditions_d_inaptitude = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestInaptitudeSeuilInconnu:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeSeuilInconnu:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions sont vraies mais le seuil est inconnu, donc ConditionsÀQualifier.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à vrai
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à vrai
+  définition inaptitude.taux_d_incapacité égal à 50,0
+  définition inaptitude.taux_fixé_par_décret égal à Absent
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à vrai
+  assertion inaptitude.conditions_d_inaptitude = ConditionsÀQualifier
+
+#[test]
+déclaration champ d'application TestInaptitudeTauxSousSeuil:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeTauxSousSeuil:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 49,9 < 50,0, donc ConditionsNonRéunies.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à vrai
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à vrai
+  définition inaptitude.taux_d_incapacité égal à 49,9
+  définition inaptitude.taux_fixé_par_décret égal à Présent contenu 50,0
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à vrai
+  assertion inaptitude.conditions_d_inaptitude = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestInaptitudeSeuilInconnuEtConditionFausse:
+  inaptitude champ d'application InaptitudeL351_7
+
+champ d'application TestInaptitudeSeuilInconnuEtConditionFausse:
+  # LEGIARTI000006742675, date de début de la version : le cas s'applique dès le premier jour.
+  définition inaptitude.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le seuil est inconnu mais une condition est fausse, donc ConditionsNonRéunies.
+  définition inaptitude.appréciation_impossibilité_de_poursuivre_sans_nuire_à_la_santé égal à faux
+  définition inaptitude.incapacité_définitive_médicalement_constatée égal à vrai
+  définition inaptitude.taux_d_incapacité égal à 50,0
+  définition inaptitude.taux_fixé_par_décret égal à Absent
+  définition inaptitude.appréciation_aptitudes_physiques_et_mentales_prises_en_compte égal à vrai
+  assertion inaptitude.conditions_d_inaptitude = ConditionsNonRéunies
+```

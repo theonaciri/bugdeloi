@@ -1,0 +1,107 @@
+#### Article L342-4|LEGIARTI000006742617
+
+La pension de veuve ou de veuf ne peut être inférieure à un montant fixé par décret. Elle est majorée d'un pourcentage déterminé lorsque le bénéficiaire a eu plusieurs enfants. Ouvrent droit également à cette majoration les enfants élevés par le titulaire de la pension et à sa charge ou à celle de son conjoint. Un décret en Conseil d'Etat fixe : 1°) le nombre d'enfants du bénéficiaire ouvrant droit à la majoration ; 2°) la durée pendant laquelle, et l'âge jusqu'auquel les enfants à la charge du titulaire de la pension ou de son conjoint doivent avoir été élevés pour ouvrir droit à la majoration. La majoration est, le cas échéant, calculée sur le montant de la pension porté au minimum ci-dessus défini.
+
+Interface `PensionVeuveMinimumEtMajorationL342_4@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, la pension calculée, le minimum et le seuil d'enfants fixés par décret, les nombres d'enfants du bénéficiaire et d'enfants élevés par le titulaire ou son conjoint, ainsi que le pourcentage de majoration. La sortie donne la pension portée au minimum, le nombre total d'enfants ouvrant droit, si la majoration est due et le montant de la pension de veuve ou de veuf.
+
+```catala
+déclaration champ d'application PensionVeuveMinimumEtMajorationL342_4:
+  entrée date_d_application contenu date
+  entrée montant_pension_calculé contenu argent
+  entrée montant_minimum_fixé_par_décret contenu argent
+  entrée nombre_d_enfants_du_bénéficiaire contenu entier
+  entrée nombre_d_enfants_élevés_par_le_titulaire_ou_son_conjoint contenu entier
+  entrée nombre_d_enfants_ouvrant_droit_fixé_par_décret contenu entier
+  entrée pourcentage_de_majoration contenu décimal
+  résultat pension_portée_au_minimum contenu argent
+  résultat nombre_total_d_enfants_ouvrant_droit contenu entier
+  résultat majoration_pour_enfants_due contenu booléen
+  résultat montant_de_la_pension_de_veuve_ou_de_veuf contenu argent
+
+champ d'application PensionVeuveMinimumEtMajorationL342_4:
+  # LEGIARTI000006742617 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L342-4, premier alinéa : « La pension de veuve ou de veuf ne peut être
+  # inférieure à un montant fixé par décret. »
+  définition pension_portée_au_minimum égal à
+    si montant_pension_calculé >= montant_minimum_fixé_par_décret alors montant_pension_calculé
+    sinon montant_minimum_fixé_par_décret
+
+  # Article L342-4, deuxième alinéa : les enfants du bénéficiaire et les enfants élevés
+  # par le titulaire de la pension ou son conjoint ouvrent droit à la majoration.
+  définition nombre_total_d_enfants_ouvrant_droit égal à
+    nombre_d_enfants_du_bénéficiaire + nombre_d_enfants_élevés_par_le_titulaire_ou_son_conjoint
+
+  # Article L342-4, deuxième alinéa : « Un décret en Conseil d'Etat fixe : 1°) le nombre
+  # d'enfants du bénéficiaire ouvrant droit à la majoration ».
+  définition majoration_pour_enfants_due égal à
+    nombre_total_d_enfants_ouvrant_droit >= nombre_d_enfants_ouvrant_droit_fixé_par_décret
+
+  # Article L342-4, dernier alinéa : « La majoration est, le cas échéant, calculée sur le
+  # montant de la pension porté au minimum ci-dessus défini. »
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition montant_de_la_pension_de_veuve_ou_de_veuf égal à
+    si majoration_pour_enfants_due alors
+      pension_portée_au_minimum + pension_portée_au_minimum * pourcentage_de_majoration
+    sinon pension_portée_au_minimum
+
+#[test]
+déclaration champ d'application TestPensionPortéeAuMinimumAvecMajoration:
+  bénéficiaire champ d'application PensionVeuveMinimumEtMajorationL342_4
+
+champ d'application TestPensionPortéeAuMinimumAvecMajoration:
+  # LEGIARTI000006742617, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 3 000 € portés au minimum de 3 500 €, 3 enfants = seuil, majoration de 10 % : 3 850 €.
+  définition bénéficiaire.montant_pension_calculé égal à 3 000 €
+  définition bénéficiaire.montant_minimum_fixé_par_décret égal à 3 500 €
+  définition bénéficiaire.nombre_d_enfants_du_bénéficiaire égal à 2
+  définition bénéficiaire.nombre_d_enfants_élevés_par_le_titulaire_ou_son_conjoint égal à 1
+  définition bénéficiaire.nombre_d_enfants_ouvrant_droit_fixé_par_décret égal à 3
+  définition bénéficiaire.pourcentage_de_majoration égal à 10%
+  assertion bénéficiaire.pension_portée_au_minimum = 3 500 €
+  assertion bénéficiaire.nombre_total_d_enfants_ouvrant_droit = 3
+  assertion bénéficiaire.majoration_pour_enfants_due = vrai
+  assertion bénéficiaire.montant_de_la_pension_de_veuve_ou_de_veuf = 3 850 €
+
+#[test]
+déclaration champ d'application TestPensionSupérieureAuMinimumSansMajoration:
+  bénéficiaire champ d'application PensionVeuveMinimumEtMajorationL342_4
+
+champ d'application TestPensionSupérieureAuMinimumSansMajoration:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : 4 000 € > minimum 3 500 €, 2 enfants < seuil 3 : majoration non due.
+  définition bénéficiaire.montant_pension_calculé égal à 4 000 €
+  définition bénéficiaire.montant_minimum_fixé_par_décret égal à 3 500 €
+  définition bénéficiaire.nombre_d_enfants_du_bénéficiaire égal à 2
+  définition bénéficiaire.nombre_d_enfants_élevés_par_le_titulaire_ou_son_conjoint égal à 0
+  définition bénéficiaire.nombre_d_enfants_ouvrant_droit_fixé_par_décret égal à 3
+  définition bénéficiaire.pourcentage_de_majoration égal à 10%
+  assertion bénéficiaire.pension_portée_au_minimum = 4 000 €
+  assertion bénéficiaire.nombre_total_d_enfants_ouvrant_droit = 2
+  assertion bénéficiaire.majoration_pour_enfants_due = faux
+  assertion bénéficiaire.montant_de_la_pension_de_veuve_ou_de_veuf = 4 000 €
+
+#[test]
+déclaration champ d'application TestQuatreEnfantsMajorationDue:
+  bénéficiaire champ d'application PensionVeuveMinimumEtMajorationL342_4
+
+champ d'application TestQuatreEnfantsMajorationDue:
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : 2 000 € portés au minimum de 3 000 €, 4 enfants > seuil 3,
+  # majoration de 5 % : 3 000 € + 150 € = 3 150 €.
+  définition bénéficiaire.montant_pension_calculé égal à 2 000 €
+  définition bénéficiaire.montant_minimum_fixé_par_décret égal à 3 000 €
+  définition bénéficiaire.nombre_d_enfants_du_bénéficiaire égal à 2
+  définition bénéficiaire.nombre_d_enfants_élevés_par_le_titulaire_ou_son_conjoint égal à 2
+  définition bénéficiaire.nombre_d_enfants_ouvrant_droit_fixé_par_décret égal à 3
+  définition bénéficiaire.pourcentage_de_majoration égal à 5%
+  assertion bénéficiaire.pension_portée_au_minimum = 3 000 €
+  assertion bénéficiaire.nombre_total_d_enfants_ouvrant_droit = 4
+  assertion bénéficiaire.majoration_pour_enfants_due = vrai
+  assertion bénéficiaire.montant_de_la_pension_de_veuve_ou_de_veuf = 3 150 €
+```

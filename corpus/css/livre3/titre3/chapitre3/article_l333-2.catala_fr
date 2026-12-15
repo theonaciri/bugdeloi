@@ -1,0 +1,91 @@
+#### Article L333-2|LEGIARTI000006742580
+
+L'allocation journalière est accordée à compter de la date de suspension du contrat de travail par l'employeur. Elle peut être supprimée ou suspendue à compter de la date à laquelle les conditions d'attribution ne sont plus remplies.
+
+Interface `AllocationJournalièreL333_2@v1`. Version applicable à compter du 2002-01-18, sans date de fin connue.
+
+L'appelant fournit la date de suspension du contrat et l'état de cessation des conditions d'attribution ; la sortie donne la date d'ouverture du droit et la date d'effet de la mesure, `AucuneMesure` ou `ÀQualifier` selon cet état.
+
+```catala
+déclaration énumération AllocationJournalièreL333_2Mesure:
+  -- Aucune
+  -- Suppression
+  -- Suspension
+
+déclaration énumération AllocationJournalièreL333_2CessationDesConditions:
+  -- ConditionsToujoursRemplies
+  -- CessationÀLaDate contenu date
+  -- CessationDateInconnue
+
+déclaration énumération AllocationJournalièreL333_2EffetDeLaMesure:
+  -- AucuneMesure
+  -- MesureÀLaDate contenu date
+  -- ÀQualifier
+
+déclaration champ d'application AllocationJournalièreL333_2:
+  entrée date_d_application contenu date
+  entrée date_de_suspension_du_contrat_par_l_employeur contenu date
+  entrée cessation_des_conditions_d_attribution contenu AllocationJournalièreL333_2CessationDesConditions
+  entrée appréciation_mesure_prise_par_la_caisse contenu AllocationJournalièreL333_2Mesure
+  résultat date_d_ouverture_du_droit contenu date
+  résultat date_d_effet_de_la_mesure contenu AllocationJournalièreL333_2EffetDeLaMesure
+
+champ d'application AllocationJournalièreL333_2:
+  # LEGIARTI000006742580 : version applicable à compter du 2002-01-18, sans date de fin connue.
+  assertion date_d_application >= |2002-01-18|
+
+  # Article L333-2, premier alinéa : l'allocation journalière est accordée à compter de la
+  # date de suspension du contrat de travail par l'employeur.
+  définition date_d_ouverture_du_droit égal à date_de_suspension_du_contrat_par_l_employeur
+
+  # Article L333-2, second alinéa : la suppression ou la suspension prend effet à la date à
+  # laquelle les conditions d'attribution ne sont plus remplies ; cette date d'effet n'est
+  # pas qualifiable lorsqu'elle est inconnue.
+  définition date_d_effet_de_la_mesure égal à
+    selon cessation_des_conditions_d_attribution sous forme
+    -- ConditionsToujoursRemplies : AucuneMesure
+    -- CessationÀLaDate contenu date_de_cessation : MesureÀLaDate contenu date_de_cessation
+    -- CessationDateInconnue : ÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionsToujoursRemplies:
+  allocation champ d'application AllocationJournalièreL333_2
+
+champ d'application TestConditionsToujoursRemplies:
+  # LEGIARTI000006742580, date de début de la version : le cas s'applique dès le premier jour.
+  définition allocation.date_d_application égal à |2002-01-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ouverture au 2002-03-01, aucune mesure.
+  définition allocation.date_de_suspension_du_contrat_par_l_employeur égal à |2002-03-01|
+  définition allocation.cessation_des_conditions_d_attribution égal à ConditionsToujoursRemplies
+  définition allocation.appréciation_mesure_prise_par_la_caisse égal à Aucune
+  assertion allocation.date_d_ouverture_du_droit = |2002-03-01|
+  assertion allocation.date_d_effet_de_la_mesure = AucuneMesure
+
+#[test]
+déclaration champ d'application TestCessationALaDate:
+  allocation champ d'application AllocationJournalièreL333_2
+
+champ d'application TestCessationALaDate:
+  # LEGIARTI000006742580, date de début de la version : le cas s'applique dès le premier jour.
+  définition allocation.date_d_application égal à |2002-01-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suspension au 2002-03-01, cessation au 2002-06-30.
+  définition allocation.date_de_suspension_du_contrat_par_l_employeur égal à |2002-03-01|
+  définition allocation.cessation_des_conditions_d_attribution égal à CessationÀLaDate contenu |2002-06-30|
+  définition allocation.appréciation_mesure_prise_par_la_caisse égal à Suppression
+  assertion allocation.date_d_ouverture_du_droit = |2002-03-01|
+  assertion allocation.date_d_effet_de_la_mesure = MesureÀLaDate contenu |2002-06-30|
+
+#[test]
+déclaration champ d'application TestCessationDateInconnue:
+  allocation champ d'application AllocationJournalièreL333_2
+
+champ d'application TestCessationDateInconnue:
+  # LEGIARTI000006742580, date de début de la version : le cas s'applique dès le premier jour.
+  définition allocation.date_d_application égal à |2002-01-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de cessation n'est pas qualifiable.
+  définition allocation.date_de_suspension_du_contrat_par_l_employeur égal à |2002-03-01|
+  définition allocation.cessation_des_conditions_d_attribution égal à CessationDateInconnue
+  définition allocation.appréciation_mesure_prise_par_la_caisse égal à Suspension
+  assertion allocation.date_d_ouverture_du_droit = |2002-03-01|
+  assertion allocation.date_d_effet_de_la_mesure = ÀQualifier
+```

@@ -1,0 +1,337 @@
+#### Article L331-3|LEGIARTI000006742545
+
+Pendant une période qui débute six semaines avant la date présumée de l'accouchement et se termine dix semaines après celui-ci, l'assurée reçoit une indemnité journalière de repos à condition de cesser tout travail salarié durant la période d'indemnisation et au moins pendant huit semaines. Lorsque des naissances multiples sont prévues, cette période commence douze semaines avant la date présumée de l'accouchement, vingt-quatre semaines en cas de naissance de plus de deux enfants et se termine vingt-deux semaines après la date de l'accouchement. En cas de naissance de deux enfants, la période d'indemnisation antérieure à la date présumée de l'accouchement peut être augmentée d'une durée maximale de quatre semaines ; la période d'indemnisation de vingt-deux semaines postérieure à l'accouchement est alors réduite d'autant. Quand l'accouchement a lieu avant la date présumée, la période d'indemnisation de seize ou de trente-quatre semaines, quarante-six semaines en cas de naissance de plus de deux enfants n'est pas réduite de ce fait. Quand l'accouchement intervient plus de six semaines avant la date initialement prévue et exige l'hospitalisation postnatale de l'enfant, la période pendant laquelle la mère perçoit l'indemnité journalière de repos est augmentée du nombre de jours courant de la date effective de l'accouchement au début de la période de repos mentionnée aux alinéas précédents et à l'article L. 331-4.
+
+Interface `IndemnisationMaternitéL331_3@v1`. Version applicable à compter du 2006-03-24, sans date de fin connue.
+
+La période antérieure dépend de la grossesse et l'augmentation demandée pour deux enfants est plafonnée à quatre semaines en comparant les dates, puis la période postérieure est réduite d'autant. Les semaines du texte sont converties en jours (une semaine vaut sept jours) ; les sorties optionnelles restent `Absent` tant que la date de l'accouchement n'est pas connue.
+
+```catala
+déclaration énumération IndemnisationMaternitéL331_3Grossesse:
+  -- Unique
+  -- DeuxEnfants
+  -- PlusDeDeuxEnfants
+
+déclaration énumération IndemnisationMaternitéL331_3Accouchement:
+  -- PasEncoreEuLieu
+  -- EuLieu contenu date
+  -- DateInconnue
+
+déclaration champ d'application IndemnisationMaternitéL331_3:
+  entrée date_d_application contenu date
+  entrée date_présumée_de_l_accouchement contenu date
+  entrée accouchement contenu IndemnisationMaternitéL331_3Accouchement
+  entrée grossesse contenu IndemnisationMaternitéL331_3Grossesse
+  entrée augmentation_antérieure_demandée_pour_deux_enfants contenu durée
+  entrée hospitalisation_postnatale_de_l_enfant_exigée contenu booléen
+  entrée cessation_de_tout_travail_salarié_pendant_la_période contenu booléen
+  entrée cessation_du_travail_au_moins_huit_semaines contenu booléen
+  résultat date_de_début_de_la_période contenu date
+  résultat durée_postérieure_à_l_accouchement contenu durée
+  résultat date_de_fin_de_la_période contenu optionnel de date
+  résultat durée_totale_de_la_période contenu optionnel de durée
+  résultat jours_d_augmentation_pour_hospitalisation contenu optionnel de durée
+  résultat indemnité_journalière_de_repos_due contenu booléen
+  interne durée_antérieure_nominale contenu durée
+  interne durée_postérieure_nominale contenu durée
+  interne date_de_début_nominale contenu date
+  interne date_de_début_avec_augmentation_demandée contenu date
+  interne date_plancher_d_augmentation contenu date
+  interne augmentation_antérieure_retenue contenu durée
+  interne date_d_accouchement_effective contenu optionnel de date
+  interne durée_d_augmentation_retenue contenu durée
+
+champ d'application IndemnisationMaternitéL331_3:
+  # LEGIARTI000006742545 : version applicable à compter du 24 mars 2006, sans date de fin connue.
+  assertion date_d_application >= |2006-03-24|
+
+  # CSS, article L331-3, premier alinéa : la période commence six semaines avant la date présumée.
+  définition durée_antérieure_nominale égal à
+    selon grossesse sous forme
+    # CSS, article L331-3, premier alinéa : six semaines.
+    -- Unique : 42 jour
+    # CSS, article L331-3, deuxième alinéa : douze semaines pour deux enfants.
+    -- DeuxEnfants : 84 jour
+    # CSS, article L331-3, deuxième alinéa : vingt-quatre semaines pour plus de deux enfants.
+    -- PlusDeDeuxEnfants : 168 jour
+
+  # CSS, article L331-3, premier alinéa : la période postérieure est de dix semaines.
+  # CSS, article L331-3, deuxième alinéa : elle est de vingt-deux semaines pour une grossesse multiple.
+  définition durée_postérieure_nominale égal à
+    selon grossesse sous forme
+    # CSS, article L331-3, premier alinéa : dix semaines.
+    -- Unique : 70 jour
+    # CSS, article L331-3, deuxième alinéa : vingt-deux semaines.
+    -- DeuxEnfants : 154 jour
+    # CSS, article L331-3, deuxième alinéa : vingt-deux semaines.
+    -- PlusDeDeuxEnfants : 154 jour
+
+  # CSS, article L331-3, premier alinéa : date de début nominale, six semaines avant la date présumée.
+  définition date_de_début_nominale égal à
+    date_présumée_de_l_accouchement - durée_antérieure_nominale
+
+  # CSS, article L331-3, deuxième alinéa : douze semaines avant la date présumée pour deux enfants.
+  définition date_de_début_avec_augmentation_demandée égal à
+    date_présumée_de_l_accouchement - 84 jour - augmentation_antérieure_demandée_pour_deux_enfants
+
+  # CSS, article L331-3, deuxième alinéa : l'augmentation antérieure est plafonnée à quatre semaines.
+  définition date_plancher_d_augmentation égal à
+    date_présumée_de_l_accouchement - 112 jour
+
+  # CSS, article L331-3, premier et deuxième alinéas : début de la période, plafonné le cas échéant.
+  définition date_de_début_de_la_période égal à
+    si grossesse = DeuxEnfants alors
+      si date_de_début_avec_augmentation_demandée < date_plancher_d_augmentation alors
+        date_plancher_d_augmentation
+      sinon si date_de_début_avec_augmentation_demandée > date_de_début_nominale alors
+        date_de_début_nominale
+      sinon
+        date_de_début_avec_augmentation_demandée
+    sinon
+      date_de_début_nominale
+
+  # CSS, article L331-3, deuxième alinéa : la période postérieure est réduite de l'augmentation antérieure.
+  définition augmentation_antérieure_retenue égal à
+    date_de_début_nominale - date_de_début_de_la_période
+
+  définition durée_postérieure_à_l_accouchement égal à
+    durée_postérieure_nominale - augmentation_antérieure_retenue
+
+  # CSS, article L331-3, premier alinéa : deux conditions cumulatives de cessation du travail.
+  définition indemnité_journalière_de_repos_due égal à
+    cessation_de_tout_travail_salarié_pendant_la_période et
+    cessation_du_travail_au_moins_huit_semaines
+
+  définition date_d_accouchement_effective égal à
+    selon accouchement sous forme
+    -- PasEncoreEuLieu : Absent
+    -- EuLieu contenu date_accouchement : Présent contenu date_accouchement
+    -- DateInconnue : Absent
+
+  # CSS, article L331-3, dernier alinéa : augmentation pour hospitalisation postnatale.
+  définition jours_d_augmentation_pour_hospitalisation égal à
+    selon date_d_accouchement_effective sous forme
+    -- Absent : Absent
+    -- Présent contenu date_accouchement :
+        # CSS, article L331-3, dernier alinéa : plus de six semaines avant la date initialement prévue.
+        si date_accouchement < (date_présumée_de_l_accouchement - 42 jour)
+           et hospitalisation_postnatale_de_l_enfant_exigée alors
+          Présent contenu (date_de_début_de_la_période - date_accouchement)
+        sinon
+          Absent
+
+  # CSS, article L331-3, dernier alinéa : aucune augmentation hors hospitalisation.
+  définition durée_d_augmentation_retenue égal à
+    selon jours_d_augmentation_pour_hospitalisation sous forme
+    # CSS, article L331-3, dernier alinéa : pas d'augmentation hors du cas d'hospitalisation.
+    -- Absent : 0 jour
+    -- Présent contenu nombre_de_jours : nombre_de_jours
+
+  définition date_de_fin_de_la_période égal à
+    selon date_d_accouchement_effective sous forme
+    -- Absent : Absent
+    -- Présent contenu date_accouchement :
+        Présent contenu (date_accouchement + durée_postérieure_à_l_accouchement + durée_d_augmentation_retenue)
+
+  # La durée totale est la différence entre la date de fin et la date de début de la période.
+  définition durée_totale_de_la_période égal à
+    selon date_de_fin_de_la_période sous forme
+    -- Absent : Absent
+    -- Présent contenu date_de_fin :
+        Présent contenu (date_de_fin - date_de_début_de_la_période)
+
+#[test]
+déclaration champ d'application TestUniqueAccouchementConnu:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestUniqueAccouchementConnu:
+  # LEGIARTI000006742545, date de début de la version.
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : accouchement à la date présumée, grossesse unique, sans hospitalisation.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-06-01|
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-04-20|
+  assertion x.durée_postérieure_à_l_accouchement = 70 jour
+  assertion x.date_de_fin_de_la_période = Présent contenu |2006-08-10|
+  assertion x.durée_totale_de_la_période = Présent contenu 112 jour
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+  assertion x.indemnité_journalière_de_repos_due = vrai
+
+#[test]
+déclaration champ d'application TestPasEncoreEuLieu:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestPasEncoreEuLieu:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : l'accouchement n'a pas encore eu lieu.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à PasEncoreEuLieu
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-04-20|
+  assertion x.durée_postérieure_à_l_accouchement = 70 jour
+  assertion x.date_de_fin_de_la_période = Absent
+  assertion x.durée_totale_de_la_période = Absent
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+  assertion x.indemnité_journalière_de_repos_due = vrai
+
+#[test]
+déclaration champ d'application TestDateInconnue:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestDateInconnue:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : l'accouchement a eu lieu mais sa date est inconnue.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à DateInconnue
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-04-20|
+  assertion x.durée_postérieure_à_l_accouchement = 70 jour
+  assertion x.date_de_fin_de_la_période = Absent
+  assertion x.durée_totale_de_la_période = Absent
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+  assertion x.indemnité_journalière_de_repos_due = vrai
+
+#[test]
+déclaration champ d'application TestDeuxEnfantsSansAugmentation:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestDeuxEnfantsSansAugmentation:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : deux enfants, accouchement à la date présumée, sans augmentation antérieure.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-06-01|
+  définition x.grossesse égal à DeuxEnfants
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-03-09|
+  assertion x.durée_postérieure_à_l_accouchement = 154 jour
+  assertion x.date_de_fin_de_la_période = Présent contenu |2006-11-02|
+  assertion x.durée_totale_de_la_période = Présent contenu 238 jour
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+  assertion x.indemnité_journalière_de_repos_due = vrai
+
+#[test]
+déclaration champ d'application TestDeuxEnfantsAugmentationPlafonnee:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestDeuxEnfantsAugmentationPlafonnee:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : six semaines demandées, plafonnées à quatre semaines.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-06-01|
+  définition x.grossesse égal à DeuxEnfants
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 42 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-02-09|
+  assertion x.durée_postérieure_à_l_accouchement = 126 jour
+  assertion x.date_de_fin_de_la_période = Présent contenu |2006-10-05|
+  assertion x.durée_totale_de_la_période = Présent contenu 238 jour
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+
+#[test]
+déclaration champ d'application TestPlusDeDeuxEnfants:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestPlusDeDeuxEnfants:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : plus de deux enfants, accouchement à la date présumée.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-06-01|
+  définition x.grossesse égal à PlusDeDeuxEnfants
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2005-12-15|
+  assertion x.durée_postérieure_à_l_accouchement = 154 jour
+  assertion x.date_de_fin_de_la_période = Présent contenu |2006-11-02|
+  assertion x.durée_totale_de_la_période = Présent contenu 322 jour
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+
+#[test]
+déclaration champ d'application TestHospitalisationPostnatale:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestHospitalisationPostnatale:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : accouchement deux mois avant la date présumée, hospitalisation exigée.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-04-01|
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à vrai
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-04-20|
+  assertion x.durée_postérieure_à_l_accouchement = 70 jour
+  assertion x.jours_d_augmentation_pour_hospitalisation = Présent contenu 19 jour
+  assertion x.date_de_fin_de_la_période = Présent contenu |2006-06-29|
+  assertion x.durée_totale_de_la_période = Présent contenu 70 jour
+
+#[test]
+déclaration champ d'application TestHospitalisationSansConditionDeDate:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestHospitalisationSansConditionDeDate:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : accouchement exactement six semaines avant la date présumée.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-04-20|
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à vrai
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.date_de_début_de_la_période = |2006-04-20|
+  assertion x.jours_d_augmentation_pour_hospitalisation = Absent
+  assertion x.date_de_fin_de_la_période = Présent contenu |2006-06-29|
+
+#[test]
+déclaration champ d'application TestCessationToutTravailFausse:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestCessationToutTravailFausse:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : la condition de cessation de tout travail salarié n'est pas remplie.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-06-01|
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à faux
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à vrai
+  assertion x.indemnité_journalière_de_repos_due = faux
+
+#[test]
+déclaration champ d'application TestCessationHuitSemainesFausse:
+  x champ d'application IndemnisationMaternitéL331_3
+
+champ d'application TestCessationHuitSemainesFausse:
+  définition x.date_d_application égal à |2006-03-24|
+  # Cas d'essai synthétique : la condition de cessation pendant au moins huit semaines n'est pas remplie.
+  définition x.date_présumée_de_l_accouchement égal à |2006-06-01|
+  définition x.accouchement égal à EuLieu contenu |2006-06-01|
+  définition x.grossesse égal à Unique
+  définition x.augmentation_antérieure_demandée_pour_deux_enfants égal à 0 jour
+  définition x.hospitalisation_postnatale_de_l_enfant_exigée égal à faux
+  définition x.cessation_de_tout_travail_salarié_pendant_la_période égal à vrai
+  définition x.cessation_du_travail_au_moins_huit_semaines égal à faux
+  assertion x.indemnité_journalière_de_repos_due = faux
+```
