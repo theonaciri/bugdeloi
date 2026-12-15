@@ -1,0 +1,105 @@
+#### Article D742-6|LEGIARTI000006739156
+
+En application du 2° du troisième alinéa de l'article L. 742-1, la personne chargée de famille résidant hors du territoire français qui ne relève pas à titre personnel du régime d'assurance volontaire français, qui n'exerce aucune activité professionnelle et dont la situation de famille est celle mentionnée à l'article D. 742-1 peut s'assurer volontairement pour le risque vieillesse. Pour s'assurer volontairement, l'intéressée adresse à la caisse des Français de l'étranger une demande d'adhésion accompagnée des pièces justificatives suivantes : 1°) pour justifier de son identité et de sa nationalité, une photocopie certifiée conforme par les autorités consulaires de la carte nationale d'identité ou une photocopie certifiée conforme du certificat de nationalité ; 2°) pour justifier de l'absence d'activité professionnelle, notamment une photocopie de la déclaration de revenus du ménage ; 3°) pour justifier de l'âge de l'enfant, une fiche d'état civil et tout document attestant que l'enfant vit au foyer de l'intéressée.
+
+Interface `AssuranceVolontaireVieillesseHorsDeFrance@v1`. Version applicable à compter du 1988-07-01, sans date de fin connue.
+
+L'article ouvre la faculté de s'assurer si la personne réside hors du territoire français, ne relève pas à titre personnel du régime français, n'exerce aucune activité professionnelle et a la situation de famille de l'article D. 742-1. Les trois sorties sont exclusives : `HorsChamp` hors du champ, `PeutSAssurer` si les trois conditions sont réunies, `NePeutPasSAssurer` si l'une manque. Les pièces justificatives (seconde phrase, 1° à 3°) sont hors périmètre.
+
+```catala
+déclaration énumération AssuranceVolontaireVieillesseHorsDeFranceIssue:
+  -- HorsChamp
+  -- PeutSAssurer
+  -- NePeutPasSAssurer
+
+déclaration champ d'application AssuranceVolontaireVieillesseHorsDeFrance:
+  entrée date_d_application contenu date
+  entrée reside_hors_du_territoire_français contenu booléen
+  entrée releve_a_titre_personnel_du_regime_d_assurance_volontaire_français contenu booléen
+  entrée exerce_une_activite_professionnelle contenu booléen
+  entrée situation_de_famille_est_celle_de_d_742_1 contenu booléen
+  résultat issue contenu AssuranceVolontaireVieillesseHorsDeFranceIssue
+
+champ d'application AssuranceVolontaireVieillesseHorsDeFrance:
+  # LEGIARTI000006739156 : version applicable à compter du 1988-07-01 ; la date d'application ne peut lui être antérieure.
+  assertion date_d_application >= |1988-07-01|
+
+  # LEGIARTI000006739156, premier alinéa : hors du territoire français, l'article ne s'applique pas (non-application, distincte du refus).
+  définition issue sous condition non reside_hors_du_territoire_français conséquence égal à HorsChamp
+
+  # LEGIARTI000006739156, premier alinéa : ne pas relever à titre personnel du régime français, n'exercer aucune activité professionnelle et avoir la situation de famille de D. 742-1.
+  définition issue sous condition reside_hors_du_territoire_français et non releve_a_titre_personnel_du_regime_d_assurance_volontaire_français et non exerce_une_activite_professionnelle et situation_de_famille_est_celle_de_d_742_1 conséquence égal à PeutSAssurer
+
+  # LEGIARTI000006739156, premier alinéa : au moins une des trois conditions manque, dans le champ.
+  définition issue sous condition reside_hors_du_territoire_français et (releve_a_titre_personnel_du_regime_d_assurance_volontaire_français ou exerce_une_activite_professionnelle ou non situation_de_famille_est_celle_de_d_742_1) conséquence égal à NePeutPasSAssurer
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  bénéficiaire champ d'application AssuranceVolontaireVieillesseHorsDeFrance
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000006739156, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence hors de France fausse, donc HorsChamp.
+  définition bénéficiaire.reside_hors_du_territoire_français égal à faux
+  définition bénéficiaire.releve_a_titre_personnel_du_regime_d_assurance_volontaire_français égal à faux
+  définition bénéficiaire.exerce_une_activite_professionnelle égal à faux
+  définition bénéficiaire.situation_de_famille_est_celle_de_d_742_1 égal à vrai
+  assertion bénéficiaire.issue = HorsChamp
+
+#[test]
+déclaration champ d'application TestPeutSAssurer:
+  bénéficiaire champ d'application AssuranceVolontaireVieillesseHorsDeFrance
+
+champ d'application TestPeutSAssurer:
+  # LEGIARTI000006739156, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions sont réunies, donc PeutSAssurer.
+  définition bénéficiaire.reside_hors_du_territoire_français égal à vrai
+  définition bénéficiaire.releve_a_titre_personnel_du_regime_d_assurance_volontaire_français égal à faux
+  définition bénéficiaire.exerce_une_activite_professionnelle égal à faux
+  définition bénéficiaire.situation_de_famille_est_celle_de_d_742_1 égal à vrai
+  assertion bénéficiaire.issue = PeutSAssurer
+
+#[test]
+déclaration champ d'application TestReleveRegimeFrancais:
+  bénéficiaire champ d'application AssuranceVolontaireVieillesseHorsDeFrance
+
+champ d'application TestReleveRegimeFrancais:
+  # LEGIARTI000006739156, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le relèvement à titre personnel est vrai, donc NePeutPasSAssurer.
+  définition bénéficiaire.reside_hors_du_territoire_français égal à vrai
+  définition bénéficiaire.releve_a_titre_personnel_du_regime_d_assurance_volontaire_français égal à vrai
+  définition bénéficiaire.exerce_une_activite_professionnelle égal à faux
+  définition bénéficiaire.situation_de_famille_est_celle_de_d_742_1 égal à vrai
+  assertion bénéficiaire.issue = NePeutPasSAssurer
+
+#[test]
+déclaration champ d'application TestExerceActivite:
+  bénéficiaire champ d'application AssuranceVolontaireVieillesseHorsDeFrance
+
+champ d'application TestExerceActivite:
+  # LEGIARTI000006739156, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'activité professionnelle est vraie, donc NePeutPasSAssurer.
+  définition bénéficiaire.reside_hors_du_territoire_français égal à vrai
+  définition bénéficiaire.releve_a_titre_personnel_du_regime_d_assurance_volontaire_français égal à faux
+  définition bénéficiaire.exerce_une_activite_professionnelle égal à vrai
+  définition bénéficiaire.situation_de_famille_est_celle_de_d_742_1 égal à vrai
+  assertion bénéficiaire.issue = NePeutPasSAssurer
+
+#[test]
+déclaration champ d'application TestSituationDeFamille:
+  bénéficiaire champ d'application AssuranceVolontaireVieillesseHorsDeFrance
+
+champ d'application TestSituationDeFamille:
+  # LEGIARTI000006739156, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1988-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la situation de famille est fausse, donc NePeutPasSAssurer.
+  définition bénéficiaire.reside_hors_du_territoire_français égal à vrai
+  définition bénéficiaire.releve_a_titre_personnel_du_regime_d_assurance_volontaire_français égal à faux
+  définition bénéficiaire.exerce_une_activite_professionnelle égal à faux
+  définition bénéficiaire.situation_de_famille_est_celle_de_d_742_1 égal à faux
+  assertion bénéficiaire.issue = NePeutPasSAssurer
+```

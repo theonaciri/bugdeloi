@@ -1,0 +1,117 @@
+#### Article D761-8|LEGIARTI000006739026
+
+Le taux des cotisations des assurances maladie, maternité, invalidité, décès et de l'assurance vieillesse sont identiques à ceux qui sont applicables pour les personnels de l'Etat non titulaires exerçant leurs fonctions sur le territoire métropolitain. Ces cotisations sont calculées, pour les personnels en service à l'étranger, sur une assiette correspondant à la rémunération afférente à l'indice de traitement qui est affecté à chacun des agents en vertu soit de son contrat d'engagement, soit d'une décision de l'autorité l'ayant recruté, augmenté de l'indemnité de résidence allouée, pour le même indice, à un fonctionnaire en service à Paris. Elles sont, s'agissant des personnels en mission, calculées sur la base de la rémunération effective des intéressés, compte non tenu des frais de mission qui leur sont alloués.
+
+Interface `AssietteCotisationsD761_8@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, le mode (service à l'étranger ou mission) et les rémunérations connues. La sortie est l'assiette des cotisations, ou `Absent` si une donnée nécessaire manque. Le texte ne fixe aucune constante : les taux sont reçus de l'extérieur et ne figurent pas dans l'interface.
+
+```catala
+déclaration énumération AssietteCotisationsD761_8Mode:
+  -- EnServiceÀLÉtranger
+  -- EnMission
+
+déclaration champ d'application AssietteCotisationsD761_8:
+  entrée date_d_application contenu date
+  entrée mode contenu AssietteCotisationsD761_8Mode
+  entrée rémunération_afférente_à_l_indice_de_traitement contenu optionnel de argent
+  entrée indemnité_de_résidence_pour_le_même_indice_à_Paris contenu optionnel de argent
+  entrée rémunération_effective_hors_frais_de_mission contenu optionnel de argent
+  résultat assiette_des_cotisations contenu optionnel de argent
+  interne assiette_en_service_à_l_étranger contenu optionnel de argent
+
+# LEGIARTI000006739026, version applicable à compter du 1985-12-21 : l'article ne s'applique qu'à partir de cette date.
+champ d'application AssietteCotisationsD761_8:
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006739026, deuxième phrase : assiette des personnels en service à l'étranger, rémunération de l'indice augmentée de l'indemnité de résidence parisienne pour le même indice.
+  définition assiette_en_service_à_l_étranger égal à
+    selon rémunération_afférente_à_l_indice_de_traitement sous forme
+    -- Présent contenu r :
+      (selon indemnité_de_résidence_pour_le_même_indice_à_Paris sous forme
+       -- Présent contenu i : Présent contenu (r + i)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006739026, troisième phrase : assiette des personnels en mission, rémunération effective hors frais de mission.
+  définition assiette_des_cotisations égal à
+    selon mode sous forme
+    -- EnServiceÀLÉtranger : assiette_en_service_à_l_étranger
+    -- EnMission : rémunération_effective_hors_frais_de_mission
+
+#[test]
+déclaration champ d'application TestServiceEtranger:
+  cas champ d'application AssietteCotisationsD761_8
+
+champ d'application TestServiceEtranger:
+  # LEGIARTI000006739026, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.mode égal à EnServiceÀLÉtranger
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cas.rémunération_afférente_à_l_indice_de_traitement égal à Présent contenu 2 000 €
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; 2 000 € + 500 € = 2 500 €.
+  définition cas.indemnité_de_résidence_pour_le_même_indice_à_Paris égal à Présent contenu 500 €
+  définition cas.rémunération_effective_hors_frais_de_mission égal à Absent
+  assertion cas.assiette_des_cotisations = Présent contenu 2 500 €
+
+#[test]
+déclaration champ d'application TestServiceEtrangerIndemniteInconnue:
+  cas champ d'application AssietteCotisationsD761_8
+
+champ d'application TestServiceEtrangerIndemniteInconnue:
+  # LEGIARTI000006739026, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.mode égal à EnServiceÀLÉtranger
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; indemnité inconnue, assiette Absent.
+  définition cas.rémunération_afférente_à_l_indice_de_traitement égal à Présent contenu 2 000 €
+  définition cas.indemnité_de_résidence_pour_le_même_indice_à_Paris égal à Absent
+  définition cas.rémunération_effective_hors_frais_de_mission égal à Absent
+  assertion cas.assiette_des_cotisations = Absent
+
+#[test]
+déclaration champ d'application TestServiceEtrangerRemunerationInconnue:
+  cas champ d'application AssietteCotisationsD761_8
+
+champ d'application TestServiceEtrangerRemunerationInconnue:
+  # LEGIARTI000006739026, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.mode égal à EnServiceÀLÉtranger
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; rémunération inconnue, assiette Absent.
+  définition cas.rémunération_afférente_à_l_indice_de_traitement égal à Absent
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; 500 € ne suffit pas, assiette Absent.
+  définition cas.indemnité_de_résidence_pour_le_même_indice_à_Paris égal à Présent contenu 500 €
+  définition cas.rémunération_effective_hors_frais_de_mission égal à Absent
+  assertion cas.assiette_des_cotisations = Absent
+
+#[test]
+déclaration champ d'application TestMission:
+  cas champ d'application AssietteCotisationsD761_8
+
+champ d'application TestMission:
+  # LEGIARTI000006739026, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.mode égal à EnMission
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; ces montants ne doivent pas entrer dans l'assiette de mission.
+  définition cas.rémunération_afférente_à_l_indice_de_traitement égal à Présent contenu 2 000 €
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; ces montants ne doivent pas entrer dans l'assiette de mission.
+  définition cas.indemnité_de_résidence_pour_le_même_indice_à_Paris égal à Présent contenu 500 €
+  # LEGIARTI000006739026, troisième phrase : cas d'essai synthétique, valeurs absentes du texte ; assiette = rémunération effective, 1 800 €.
+  définition cas.rémunération_effective_hors_frais_de_mission égal à Présent contenu 1 800 €
+  assertion cas.assiette_des_cotisations = Présent contenu 1 800 €
+
+#[test]
+déclaration champ d'application TestMissionInconnue:
+  cas champ d'application AssietteCotisationsD761_8
+
+champ d'application TestMissionInconnue:
+  # LEGIARTI000006739026, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.mode égal à EnMission
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; ces montants ne sont pas utilisés en mission.
+  définition cas.rémunération_afférente_à_l_indice_de_traitement égal à Présent contenu 2 000 €
+  # LEGIARTI000006739026, deuxième phrase : cas d'essai synthétique, valeurs absentes du texte ; ces montants ne sont pas utilisés en mission.
+  définition cas.indemnité_de_résidence_pour_le_même_indice_à_Paris égal à Présent contenu 500 €
+  # LEGIARTI000006739026, troisième phrase : cas d'essai synthétique, valeurs absentes du texte ; rémunération effective inconnue, assiette Absent.
+  définition cas.rémunération_effective_hors_frais_de_mission égal à Absent
+  assertion cas.assiette_des_cotisations = Absent
+```
