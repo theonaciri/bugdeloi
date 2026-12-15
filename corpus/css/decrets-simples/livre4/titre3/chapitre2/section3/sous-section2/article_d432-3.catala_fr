@@ -1,0 +1,264 @@
+#### Article D432-3|LEGIARTI000006736977
+
+Pour prétendre au bénéfice du prêt d'honneur, la victime doit, indépendamment des conditions particulières prévues à l'article D. 432-10 : 1°) être âgée de vingt et un ans au moins et de quarante-cinq ans au plus ; 2°) remplir les conditions prévues aux 1°, 2° et 3° de l'article D. 432-2 ; 3°) si elle possède la nationalité française, avoir satisfait aux obligations des lois sur le service national ; 4°) si elle ne possède pas la nationalité française, remplir la condition prévue au 4° de l'article D. 432-2.
+
+Interface `ConditionsPretHonneur@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date de la demande, l'âge de la victime en années révolues, sa nationalité, ainsi que les conditions d'appréciation renvoyées aux articles D. 432-2 (1°, 2° et 3° ensemble, obligations du service national, 4°) sous forme de booléens optionnels. `age_entre_21_et_45_ans` reste `Absent` tant que l'âge n'est pas reçu ; `éligibilité` vaut `NonÉligible` dès qu'une condition nécessaire reçue est fausse, `ÀQualifier` si l'une d'elles manque, `Éligible` si toutes sont vraies. Le service national n'est nécessaire que pour une victime française, le 4° de D. 432-2 que pour une victime non française ; les conditions particulières de l'article D. 432-10 restent hors de cette interface.
+
+```catala
+déclaration énumération ConditionsPretHonneurÉligibilité:
+  -- Éligible
+  -- NonÉligible
+  -- ÀQualifier
+
+déclaration champ d'application ConditionsPretHonneur:
+  entrée date_d_application contenu date
+  entrée age_au_moment_de_la_demande contenu optionnel de entier
+  entrée nationalité_française contenu booléen
+  entrée conditions_1_2_3_de_l_article_D_432_2_remplies contenu optionnel de booléen
+  entrée obligations_du_service_national_satisfaites contenu optionnel de booléen
+  entrée condition_4_de_l_article_D_432_2_remplie contenu optionnel de booléen
+  résultat age_entre_21_et_45_ans contenu optionnel de booléen
+  résultat éligibilité contenu ConditionsPretHonneurÉligibilité
+  interne conditions_necessaires contenu liste de optionnel de booléen
+  interne une_condition_necessaire_est_fausse contenu booléen
+  interne une_condition_necessaire_manque contenu booléen
+
+champ d'application ConditionsPretHonneur:
+  # LEGIARTI000006736977 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D. 432-3, 1° : la victime doit être âgée de vingt et un ans au moins et de quarante-cinq ans au plus.
+  définition age_entre_21_et_45_ans égal à
+    selon age_au_moment_de_la_demande sous forme
+    # CSS, article D. 432-3, 1° : vingt et un ans au moins, quarante-cinq ans au plus, bornes comprises.
+    -- Présent contenu age : Présent contenu (age >= 21 et age <= 45)
+    -- Absent : Absent
+
+  # CSS, article D. 432-3 : conditions nécessaires au prêt d'honneur, indépendamment des
+  # conditions particulières prévues à l'article D. 432-10. Le service national ne figure
+  # que pour une victime française (3°) et le 4° de D. 432-2 que pour une victime non française (4°).
+  définition conditions_necessaires égal à
+    [age_entre_21_et_45_ans;
+     conditions_1_2_3_de_l_article_D_432_2_remplies;
+     (si nationalité_française
+      alors obligations_du_service_national_satisfaites
+      sinon condition_4_de_l_article_D_432_2_remplie)]
+
+  définition une_condition_necessaire_est_fausse égal à
+    existe c parmi conditions_necessaires tel que c = Présent contenu faux
+
+  définition une_condition_necessaire_manque égal à
+    existe c parmi conditions_necessaires tel que c = Absent
+
+  # Interface : NonÉligible dès qu'une condition nécessaire reçue est fausse,
+  # ÀQualifier si une condition nécessaire manque, Éligible si toutes sont vraies.
+  définition éligibilité égal à
+    si une_condition_necessaire_est_fausse alors NonÉligible
+    sinon si une_condition_necessaire_manque alors ÀQualifier
+    sinon Éligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurEligible:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurEligible:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; victime
+  # française de 30 ans remplissant toutes les conditions nécessaires.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.age_entre_21_et_45_ans = Présent contenu vrai
+  assertion bénéficiaire.éligibilité = Éligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurAgeVingtAns:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurAgeVingtAns:
+  # Cas d'essai synthétique : âge 20, juste sous la borne basse de 21 ans.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 20
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.age_entre_21_et_45_ans = Présent contenu faux
+  assertion bénéficiaire.éligibilité = NonÉligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurAgeVingtEtUnAns:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurAgeVingtEtUnAns:
+  # Cas d'essai synthétique : âge 21, borne basse comprise (« au moins »).
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 21
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.age_entre_21_et_45_ans = Présent contenu vrai
+  assertion bénéficiaire.éligibilité = Éligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurAgeQuaranteCinqAns:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurAgeQuaranteCinqAns:
+  # Cas d'essai synthétique : âge 45, borne haute comprise (« au plus »).
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 45
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.age_entre_21_et_45_ans = Présent contenu vrai
+  assertion bénéficiaire.éligibilité = Éligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurAgeQuaranteSixAns:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurAgeQuaranteSixAns:
+  # Cas d'essai synthétique : âge 46, juste au-dessus de la borne haute.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 46
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.age_entre_21_et_45_ans = Présent contenu faux
+  assertion bénéficiaire.éligibilité = NonÉligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurAgeAbsent:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurAgeAbsent:
+  # Cas d'essai synthétique : âge non reçu, condition nécessaire manquante.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Absent
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.age_entre_21_et_45_ans = Absent
+  assertion bénéficiaire.éligibilité = ÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurConditions123Fausses:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurConditions123Fausses:
+  # Cas d'essai synthétique : les 1°, 2° et 3° de l'article D. 432-2 ne sont pas remplis.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu faux
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.éligibilité = NonÉligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurConditions123Absentes:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurConditions123Absentes:
+  # Cas d'essai synthétique : les 1°, 2° et 3° de l'article D. 432-2 ne sont pas renseignés.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Absent
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.éligibilité = ÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurServiceNationalFaux:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurServiceNationalFaux:
+  # Cas d'essai synthétique : victime française n'ayant pas satisfait aux obligations du service national.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu faux
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.éligibilité = NonÉligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurServiceNationalAbsent:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurServiceNationalAbsent:
+  # Cas d'essai synthétique : victime française dont le service national n'est pas renseigné.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Absent
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.éligibilité = ÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurCondition4Fausse:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurCondition4Fausse:
+  # Cas d'essai synthétique : victime non française ne remplissant pas le 4° de l'article D. 432-2.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à faux
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Absent
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Présent contenu faux
+  assertion bénéficiaire.éligibilité = NonÉligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurCondition4Absente:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurCondition4Absente:
+  # Cas d'essai synthétique : victime non française dont le 4° de l'article D. 432-2 n'est pas renseigné.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à faux
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Absent
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Absent
+  assertion bénéficiaire.éligibilité = ÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurCondition4SansEffetVictimeFrancaise:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurCondition4SansEffetVictimeFrancaise:
+  # Cas d'essai synthétique : le 4° de l'article D. 432-2 est sans effet pour une victime française.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à vrai
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu vrai
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Présent contenu faux
+  assertion bénéficiaire.éligibilité = Éligible
+
+#[test]
+déclaration champ d'application TestConditionsPretHonneurServiceNationalSansEffetVictimeEtrangere:
+  bénéficiaire champ d'application ConditionsPretHonneur
+
+champ d'application TestConditionsPretHonneurServiceNationalSansEffetVictimeEtrangere:
+  # Cas d'essai synthétique : le service national est sans effet pour une victime non française.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.age_au_moment_de_la_demande égal à Présent contenu 30
+  définition bénéficiaire.nationalité_française égal à faux
+  définition bénéficiaire.conditions_1_2_3_de_l_article_D_432_2_remplies égal à Présent contenu vrai
+  définition bénéficiaire.obligations_du_service_national_satisfaites égal à Présent contenu faux
+  définition bénéficiaire.condition_4_de_l_article_D_432_2_remplie égal à Présent contenu vrai
+  assertion bénéficiaire.éligibilité = Éligible
+```

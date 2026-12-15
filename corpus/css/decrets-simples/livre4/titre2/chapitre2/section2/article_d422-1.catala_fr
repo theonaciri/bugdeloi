@@ -1,0 +1,84 @@
+#### Article D422-1|LEGIARTI000006736971
+
+Les règlements préventifs arrêtés par les caisses d'assurance-accidents en exécution des dispositions de l'article 848 du code local des assurances sociales sont maintenus en vigueur sous les sanctions édictées par l'article 851 dudit code, et sous réserve de leur homologation avant le 1er janvier 1948, conformément aux dispositions de l'article L. 422-4.
+
+Interface MonnaieSocialD422_1@v1. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la date d’application et l’état d’homologation du règlement préventif. La sortie vaut `Maintenu` si l’homologation est strictement antérieure au 1er janvier 1948, `NonMaintenu` si elle est absente ou au jour même ou après, et `ÀQualifier` si la date d’homologation est inconnue.
+
+```catala
+déclaration énumération MonnaieSocialD422_1Homologation:
+  -- HomologuéLe contenu date
+  -- NonHomologué
+  -- DateInconnue
+
+déclaration énumération MonnaieSocialD422_1Maintien:
+  -- Maintenu
+  -- NonMaintenu
+  -- ÀQualifier
+
+déclaration champ d'application MonnaieSocialD422_1:
+  entrée date_d_application contenu date
+  entrée homologation contenu MonnaieSocialD422_1Homologation
+  résultat règlement_préventif_maintenu contenu MonnaieSocialD422_1Maintien
+  interne date_limite_homologation contenu date
+
+champ d'application MonnaieSocialD422_1:
+  # LEGIARTI000006736971, version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D422-1, alinéa unique : homologation avant le 1er janvier 1948.
+  définition date_limite_homologation égal à |1948-01-01|
+
+  # CSS, article D422-1, alinéa unique : le règlement n'est maintenu que si l'homologation précède la date butoir.
+  définition règlement_préventif_maintenu égal à
+    selon homologation sous forme
+    -- HomologuéLe contenu date_d_homologation :
+      si date_d_homologation < date_limite_homologation alors Maintenu sinon NonMaintenu
+    -- NonHomologué : NonMaintenu
+    -- DateInconnue : ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD422_1HomologationAvant:
+  x champ d'application MonnaieSocialD422_1
+
+champ d'application TestMonnaieSocialD422_1HomologationAvant:
+  # LEGIARTI000006736971, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : homologation la veille de la date butoir, absente du texte ; le règlement est maintenu.
+  définition x.homologation égal à HomologuéLe contenu |1947-12-31|
+  assertion x.règlement_préventif_maintenu = Maintenu
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD422_1HomologationLeJourButoir:
+  x champ d'application MonnaieSocialD422_1
+
+champ d'application TestMonnaieSocialD422_1HomologationLeJourButoir:
+  # LEGIARTI000006736971, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : homologation le jour même de la date butoir ; « avant » exclut ce jour, donc le règlement n'est pas maintenu.
+  définition x.homologation égal à HomologuéLe contenu |1948-01-01|
+  assertion x.règlement_préventif_maintenu = NonMaintenu
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD422_1SansHomologation:
+  x champ d'application MonnaieSocialD422_1
+
+champ d'application TestMonnaieSocialD422_1SansHomologation:
+  # LEGIARTI000006736971, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : aucune homologation ; le règlement n'est pas maintenu.
+  définition x.homologation égal à NonHomologué
+  assertion x.règlement_préventif_maintenu = NonMaintenu
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD422_1DateInconnue:
+  x champ d'application MonnaieSocialD422_1
+
+champ d'application TestMonnaieSocialD422_1DateInconnue:
+  # LEGIARTI000006736971, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : date d'homologation inconnue ; le maintien reste à qualifier.
+  définition x.homologation égal à DateInconnue
+  assertion x.règlement_préventif_maintenu = ÀQualifier
+```

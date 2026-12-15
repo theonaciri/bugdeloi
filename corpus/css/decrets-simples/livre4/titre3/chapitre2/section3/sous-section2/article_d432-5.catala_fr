@@ -1,0 +1,179 @@
+#### Article D432-5|LEGIARTI000006736979
+
+La caisse mentionnée à l'article D. 432-4 procède à toutes enquêtes et vérifications qu'elle juge utiles dans l'établissement de rééducation ou l'entreprise où la rééducation a eu lieu. La décision est prise par le conseil d'administration de la caisse qui ne peut réserver une suite favorable à la demande qu'après avis conforme du directeur de l'établissement ou du chef de l'entreprise. Le conseil d'administration de la caisse primaire peut déléguer les pouvoirs dont il dispose en la matière à un comité composé de quatre membres dudit conseil dont deux choisis parmi les représentants des salariés et deux dont un employeur au moins, parmi les autres catégories.
+
+Interface `CompositionComitéDélégation@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le champ d’application reçoit la date d’application et la liste des membres effectivement désignés, chacun avec sa catégorie et son appartenance au conseil d’administration. Il vérifie les bornes de composition du comité délégué ; l’absence de doublon de personne relève de l’entrée, l’interface ne portant pas d’identité de personne.
+
+```catala
+déclaration énumération CompositionComitéDélégationMembre:
+  -- ReprésentantDesSalariés
+  -- Employeur
+  -- AutreMembreDuConseil
+
+déclaration structure CompositionComitéDélégationMembreDésigné:
+  donnée catégorie contenu CompositionComitéDélégationMembre
+  donnée est_membre_du_conseil contenu booléen
+
+déclaration champ d'application CompositionComitéDélégation:
+  entrée date_d_application contenu date
+  entrée membres_du_comité contenu liste de CompositionComitéDélégationMembreDésigné
+  résultat nombre_de_membres contenu entier
+  résultat nombre_de_représentants_des_salariés contenu entier
+  résultat nombre_d_employeurs contenu entier
+  résultat composition_conforme contenu booléen
+
+champ d'application CompositionComitéDélégation:
+  # LEGIARTI000006736979 : version applicable à compter du 1985-12-21, sans date de fin connue.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D432-5 : « un comité composé de quatre membres dudit conseil ».
+  définition nombre_de_membres égal à nombre de membres_du_comité
+
+  # Article D432-5 : « dont deux choisis parmi les représentants des salariés ».
+  définition nombre_de_représentants_des_salariés égal à
+    nombre de (liste de membre parmi membres_du_comité tel que membre.catégorie = ReprésentantDesSalariés)
+
+  # Article D432-5 : « et deux dont un employeur au moins, parmi les autres catégories ».
+  définition nombre_d_employeurs égal à
+    nombre de (liste de membre parmi membres_du_comité tel que membre.catégorie = Employeur)
+
+  # Article D432-5 : composition du comité délégué.
+  définition composition_conforme égal à
+    # Article D432-5 : « composé de quatre membres dudit conseil ».
+    (nombre_de_membres = 4)
+    # Article D432-5 : « dont deux choisis parmi les représentants des salariés ».
+    et (nombre_de_représentants_des_salariés = 2)
+    # Article D432-5 : « et deux dont un employeur au moins ».
+    et (nombre_d_employeurs >= 1)
+    # Article D432-5 : chaque membre désigné est membre du conseil d'administration.
+    et ((nombre de (liste de membre parmi membres_du_comité tel que membre.est_membre_du_conseil)) = nombre_de_membres)
+
+#[test]
+déclaration champ d'application TestCompositionConforme:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestCompositionConforme:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre membres du conseil, deux représentants des salariés, un employeur et un autre membre, composition conforme.
+  définition comite.membres_du_comité égal à [
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: AutreMembreDuConseil -- est_membre_du_conseil: vrai }
+  ]
+  assertion comite.nombre_de_membres = 4
+  assertion comite.nombre_de_représentants_des_salariés = 2
+  assertion comite.nombre_d_employeurs = 1
+  assertion comite.composition_conforme = vrai
+
+#[test]
+déclaration champ d'application TestComiteNonConstitue:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestComiteNonConstitue:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : liste vide, le comité n'est pas constitué.
+  définition comite.membres_du_comité égal à []
+  assertion comite.nombre_de_membres = 0
+  assertion comite.nombre_de_représentants_des_salariés = 0
+  assertion comite.nombre_d_employeurs = 0
+  assertion comite.composition_conforme = faux
+
+#[test]
+déclaration champ d'application TestMoinsDeQuatreMembres:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestMoinsDeQuatreMembres:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : trois membres seulement, dont deux représentants des salariés et un employeur.
+  définition comite.membres_du_comité égal à [
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: vrai }
+  ]
+  assertion comite.nombre_de_membres = 3
+  assertion comite.nombre_de_représentants_des_salariés = 2
+  assertion comite.nombre_d_employeurs = 1
+  assertion comite.composition_conforme = faux
+
+#[test]
+déclaration champ d'application TestMembreHorsConseil:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestMembreHorsConseil:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : quatre membres, mais l'employeur n'appartient pas au conseil d'administration.
+  définition comite.membres_du_comité égal à [
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: faux };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: AutreMembreDuConseil -- est_membre_du_conseil: vrai }
+  ]
+  assertion comite.nombre_de_membres = 4
+  assertion comite.nombre_de_représentants_des_salariés = 2
+  assertion comite.nombre_d_employeurs = 1
+  assertion comite.composition_conforme = faux
+
+#[test]
+déclaration champ d'application TestPasDeuxRepresentants:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestPasDeuxRepresentants:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : quatre membres du conseil, un seul représentant des salariés, deux employeurs et un autre membre.
+  définition comite.membres_du_comité égal à [
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: AutreMembreDuConseil -- est_membre_du_conseil: vrai }
+  ]
+  assertion comite.nombre_de_membres = 4
+  assertion comite.nombre_de_représentants_des_salariés = 1
+  assertion comite.nombre_d_employeurs = 2
+  assertion comite.composition_conforme = faux
+
+#[test]
+déclaration champ d'application TestAucunEmployeur:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestAucunEmployeur:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : quatre membres du conseil, deux représentants des salariés et deux autres membres, aucun employeur.
+  définition comite.membres_du_comité égal à [
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: AutreMembreDuConseil -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: AutreMembreDuConseil -- est_membre_du_conseil: vrai }
+  ]
+  assertion comite.nombre_de_membres = 4
+  assertion comite.nombre_de_représentants_des_salariés = 2
+  assertion comite.nombre_d_employeurs = 0
+  assertion comite.composition_conforme = faux
+
+#[test]
+déclaration champ d'application TestDeuxEmployeurs:
+  comite champ d'application CompositionComitéDélégation
+
+champ d'application TestDeuxEmployeurs:
+  # LEGIARTI000006736979, date de début de la version : le cas s'applique dès le premier jour.
+  définition comite.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : quatre membres du conseil, deux représentants des salariés et deux employeurs ; « un employeur au moins » est satisfait.
+  définition comite.membres_du_comité égal à [
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: ReprésentantDesSalariés -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: vrai };
+    CompositionComitéDélégationMembreDésigné { -- catégorie: Employeur -- est_membre_du_conseil: vrai }
+  ]
+  assertion comite.nombre_de_membres = 4
+  assertion comite.nombre_de_représentants_des_salariés = 2
+  assertion comite.nombre_d_employeurs = 2
+  assertion comite.composition_conforme = vrai
+```
