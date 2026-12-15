@@ -1,0 +1,120 @@
+#### Article L135-13|LEGIARTI000006741124
+
+Tout membre du directoire doit informer le président du conseil de surveillance des intérêts qu'il détient ou vient à détenir et des fonctions qu'il exerce ou vient à exercer dans une activité économique ou financière ainsi que de tout mandat qu'il détient ou vient à détenir au sein d'une personne morale. Ces informations sont tenues à la disposition des membres du directoire. Pour la mise en oeuvre de la gestion financière, aucun membre du directoire ne peut délibérer dans une affaire dans laquelle lui-même ou, le cas échéant, une personne morale au sein de laquelle il exerce des fonctions ou détient un mandat a un intérêt. Il ne peut davantage participer à une délibération concernant une affaire dans laquelle lui-même ou, le cas échéant, une personne morale au sein de laquelle il exerce des fonctions ou détient un mandat a représenté une des parties intéressées au cours des dix-huit mois précédant la délibération. Le président du conseil de surveillance prend les mesures appropriées pour assurer le respect des obligations et interdictions résultant des deux alinéas précédents. Les membres du directoire, ainsi que les salariés et préposés du fonds, sont tenus au secret professionnel dans les conditions et sous les peines prévues aux articles 226-13 et 226-14 du code pénal. Les experts et les personnes consultées sont tenus au secret professionnel dans les mêmes conditions et sous les mêmes peines.
+
+Interface `ParticipationDélibérationDirectoire@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+Le guichet fournit la date d'application, les dates de délibération et de représentation, et deux booléens d'appréciation. La sortie est une issue parmi autorisée, interdite pour intérêt, interdite pour représentation récente, ou à qualifier (représentation sans date).
+
+Le délai de dix-huit mois est approximé par 548 jours, faute d'accès au module `Date` (erreur de typage précédente). Ce point est signalé par un `# TODO juridique` dans le code.
+
+```catala
+déclaration énumération IssueParticipation:
+  -- ParticipationAutorisée
+  -- InterdictionPourIntérêt
+  -- InterdictionPourReprésentationRécente
+  -- AQualifierDateDeReprésentation
+
+déclaration champ d'application ParticipationDélibérationDirectoire:
+  entrée date_d_application contenu date
+  entrée date_de_la_délibération contenu date
+  entrée appréciation_intérêt_dans_l_affaire contenu booléen
+  entrée a_représenté_une_partie_intéressée contenu booléen
+  entrée date_de_la_représentation contenu optionnel de date
+  résultat issue_de_la_participation contenu IssueParticipation
+  interne représentation_datée contenu booléen
+  interne fenêtre_de_représentation_ouverte contenu booléen
+
+champ d'application ParticipationDélibérationDirectoire:
+  # LEGIARTI000006741124, version applicable à compter du 2002-01-01.
+  assertion date_d_application >= |2002-01-01|
+
+  définition représentation_datée égal à
+    selon date_de_la_représentation sous forme
+    -- Présent contenu date_rep : vrai
+    -- Absent : faux
+
+  # TODO juridique : 18 mois calendaires approximés par 548 jours (la durée exacte varie de 546 à 549 jours) ; à remplacer par une comparaison de dates calendaires dès que le module Date est disponible.
+  # CSS, article L135-13, quatrième phrase : « au cours des dix-huit mois précédant la délibération ».
+  définition fenêtre_de_représentation_ouverte égal à
+    selon date_de_la_représentation sous forme
+    -- Présent contenu date_rep : (date_rep <= date_de_la_délibération et (date_de_la_délibération - date_rep) < 548 jour)
+    -- Absent : faux
+
+  définition issue_de_la_participation égal à
+    si appréciation_intérêt_dans_l_affaire alors InterdictionPourIntérêt
+    sinon si non a_représenté_une_partie_intéressée alors ParticipationAutorisée
+    sinon si non représentation_datée alors AQualifierDateDeReprésentation
+    sinon si fenêtre_de_représentation_ouverte alors InterdictionPourReprésentationRécente
+    sinon ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestParticipationAutorisée:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestParticipationAutorisée:
+  # LEGIARTI000006741124 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun intérêt ni représentation, donc participation autorisée.
+  définition x.date_de_la_délibération égal à |2026-12-15|
+  définition x.appréciation_intérêt_dans_l_affaire égal à faux
+  définition x.a_représenté_une_partie_intéressée égal à faux
+  définition x.date_de_la_représentation égal à Absent
+  assertion x.issue_de_la_participation = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestInterdictionPourIntérêt:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestInterdictionPourIntérêt:
+  # LEGIARTI000006741124 : date de début de la version.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : seul l'intérêt est vrai ; interdiction pour intérêt.
+  définition x.date_de_la_délibération égal à |2026-12-15|
+  définition x.appréciation_intérêt_dans_l_affaire égal à vrai
+  définition x.a_représenté_une_partie_intéressée égal à faux
+  définition x.date_de_la_représentation égal à Absent
+  assertion x.issue_de_la_participation = InterdictionPourIntérêt
+
+#[test]
+déclaration champ d'application TestInterdictionPourReprésentationRécente:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestInterdictionPourReprésentationRécente:
+  # LEGIARTI000006741124 : date de début de la version.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : représentation 197 jours avant la délibération, dans la fenêtre ; interdiction pour représentation récente.
+  définition x.date_de_la_délibération égal à |2026-12-15|
+  définition x.appréciation_intérêt_dans_l_affaire égal à faux
+  définition x.a_représenté_une_partie_intéressée égal à vrai
+  définition x.date_de_la_représentation égal à Présent contenu |2026-06-01|
+  assertion x.issue_de_la_participation = InterdictionPourReprésentationRécente
+
+#[test]
+déclaration champ d'application TestReprésentationHorsDélai:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestReprésentationHorsDélai:
+  # LEGIARTI000006741124 : date de début de la version.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : représentation plus de dix-huit mois avant la délibération ; participation autorisée.
+  définition x.date_de_la_délibération égal à |2026-12-15|
+  définition x.appréciation_intérêt_dans_l_affaire égal à faux
+  définition x.a_représenté_une_partie_intéressée égal à vrai
+  définition x.date_de_la_représentation égal à Présent contenu |2020-01-01|
+  assertion x.issue_de_la_participation = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestAQualifierDateDeReprésentation:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestAQualifierDateDeReprésentation:
+  # LEGIARTI000006741124 : date de début de la version.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : représentation avérée mais date inconnue ; l'issue ne peut pas être « autorisée ».
+  définition x.date_de_la_délibération égal à |2026-12-15|
+  définition x.appréciation_intérêt_dans_l_affaire égal à faux
+  définition x.a_représenté_une_partie_intéressée égal à vrai
+  définition x.date_de_la_représentation égal à Absent
+  assertion x.issue_de_la_participation = AQualifierDateDeReprésentation
+```

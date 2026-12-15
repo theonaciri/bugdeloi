@@ -1,0 +1,77 @@
+#### Article L162-5-10|LEGIARTI000006740760
+
+Les honoraires, rémunérations et frais accessoires des médecins qui n'adhèrent pas à la convention nationale des médecins ou qui ne sont pas régis par le règlement mentionné à l'article L. 162-14-2 donnent lieu à remboursement par les organismes d'assurance maladie sur la base d'un tarif d'autorité fixé par arrêté interministériel.
+
+Interface `RemboursementMedecinNonConventionne@v1`. Version applicable à compter du 2004-08-17, sans date de fin connue.
+
+L'appelant fournit la date d'application et deux booléens (adhésion à la convention nationale des médecins, régime du règlement L. 162-14-2). La sortie vaut `TarifDAutorite` si le médecin n'adhère pas ou n'est pas régi par le règlement, et `HorsChamp` s'il adhère et est régi, cas que l'article ne règle pas.
+
+```catala
+déclaration énumération BaseDeRemboursementMedecin:
+  -- TarifDAutorite
+  -- HorsChamp
+
+déclaration champ d'application RemboursementMedecinNonConventionne:
+  entrée date_d_application contenu date
+  entrée adhere_a_la_convention_nationale_des_medecins contenu booléen
+  entrée regi_par_le_reglement_l162_14_2 contenu booléen
+  résultat base_de_remboursement contenu BaseDeRemboursementMedecin
+
+champ d'application RemboursementMedecinNonConventionne:
+  # LEGIARTI000006740760, version applicable à compter du 2004-08-17 : la date d'application doit tomber dans cette version.
+  assertion date_d_application >= |2004-08-17|
+
+  # LEGIARTI000006740760, alinéa unique : honoraires des médecins non adhérents ou non régis par le règlement L. 162-14-2, remboursés sur tarif d'autorité.
+  définition base_de_remboursement sous condition (non adhere_a_la_convention_nationale_des_medecins) ou (non regi_par_le_reglement_l162_14_2) conséquence égal à TarifDAutorite
+
+  # TODO juridique : le texte ne règle pas le cas d'un médecin qui adhère et est régi par le règlement ; HorsChamp est la sortie prévue par la fiche, sans règle de l'article.
+  définition base_de_remboursement sous condition adhere_a_la_convention_nationale_des_medecins et regi_par_le_reglement_l162_14_2 conséquence égal à HorsChamp
+
+#[test]
+déclaration champ d'application TestNonAdhesionNiRegi:
+  x champ d'application RemboursementMedecinNonConventionne
+
+champ d'application TestNonAdhesionNiRegi:
+  # LEGIARTI000006740760 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni adhésion ni régime, donc tarif d'autorité.
+  définition x.adhere_a_la_convention_nationale_des_medecins égal à faux
+  définition x.regi_par_le_reglement_l162_14_2 égal à faux
+  assertion x.base_de_remboursement = TarifDAutorite
+
+#[test]
+déclaration champ d'application TestAdhesionSansRegime:
+  x champ d'application RemboursementMedecinNonConventionne
+
+champ d'application TestAdhesionSansRegime:
+  # LEGIARTI000006740760 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adhésion sans régime, donc tarif d'autorité.
+  définition x.adhere_a_la_convention_nationale_des_medecins égal à vrai
+  définition x.regi_par_le_reglement_l162_14_2 égal à faux
+  assertion x.base_de_remboursement = TarifDAutorite
+
+#[test]
+déclaration champ d'application TestRegimeSansAdhesion:
+  x champ d'application RemboursementMedecinNonConventionne
+
+champ d'application TestRegimeSansAdhesion:
+  # LEGIARTI000006740760 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régi par le règlement sans adhésion, donc tarif d'autorité.
+  définition x.adhere_a_la_convention_nationale_des_medecins égal à faux
+  définition x.regi_par_le_reglement_l162_14_2 égal à vrai
+  assertion x.base_de_remboursement = TarifDAutorite
+
+#[test]
+déclaration champ d'application TestAdhesionEtRegime:
+  x champ d'application RemboursementMedecinNonConventionne
+
+champ d'application TestAdhesionEtRegime:
+  # LEGIARTI000006740760 : date postérieure au début de la version ; l'assertion de date est respectée.
+  définition x.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adhésion et régime, cas non réglé par l'article, donc HorsChamp.
+  définition x.adhere_a_la_convention_nationale_des_medecins égal à vrai
+  définition x.regi_par_le_reglement_l162_14_2 égal à vrai
+  assertion x.base_de_remboursement = HorsChamp
+```

@@ -1,0 +1,155 @@
+#### Article L161-16|LEGIARTI000006741248
+
+Les assurés sociaux, anciens déportés ou internés, titulaires de la carte de déporté ou interné de la Résistance ou de la carte de déporté ou interné politique, dont la pension militaire d'invalidité a été accordée pour un taux d'invalidité global déterminé, qui cessent toute activité professionnelle sont présumés atteints, s'ils ont atteint un âge minimum, d'une invalidité les rendant absolument incapables d'exercer une profession quelconque. La pension d'invalidité qui leur est accordée, sur leur demande, en application de ces dispositions au titre du régime d'assurance invalidité dont ils relèvent, peut être cumulée sans limitation de montant avec la pension militaire d'invalidité.
+
+Interface `PrésomptionInvaliditéDéportéInterné@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la qualité d'assuré social, le titre de déporté ou interné, les conditions médicales et professionnelles de la présomption, et la demande de pension. La sortie indique si la présomption d'invalidité absolue est acquise et si le cumul sans limitation de montant est permis.
+
+```catala
+déclaration énumération PrésomptionInvaliditéDéportéInternéDécision:
+  -- HorsChamp
+  -- ConditionsNonRéunies
+  -- PrésomptionDInvaliditéAbsolue
+
+déclaration champ d'application PrésomptionInvaliditéDéportéInterné:
+  entrée date_d_application contenu date
+  entrée assuré_social contenu booléen
+  entrée titre_carte_déporté_ou_interné contenu booléen
+  entrée pension_militaire_invalidité_accordée_pour_taux_global_déterminé contenu booléen
+  entrée cessé_toute_activité_professionnelle contenu booléen
+  entrée âge_minimum_atteint contenu booléen
+  entrée pension_invalidité_demandée contenu booléen
+  résultat présomption contenu PrésomptionInvaliditéDéportéInternéDécision
+  résultat cumul_sans_limitation_de_montant_autorisé contenu booléen
+  interne dans_le_champ contenu booléen
+  interne conditions_réunies contenu booléen
+
+champ d'application PrésomptionInvaliditéDéportéInterné:
+  # LEGIARTI000006741248, version applicable du 1985-12-21 : date de début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006741248, article L161-16, première phrase : qualité d'assuré social et titre de déporté ou interné.
+  définition dans_le_champ égal à assuré_social et titre_carte_déporté_ou_interné
+
+  # LEGIARTI000006741248, article L161-16, première phrase : pension militaire, cessation d'activité et âge minimum.
+  définition conditions_réunies égal à
+    pension_militaire_invalidité_accordée_pour_taux_global_déterminé et cessé_toute_activité_professionnelle et âge_minimum_atteint
+
+  # LEGIARTI000006741248, article L161-16, première phrase : présomption absolue si toutes les conditions sont réunies.
+  définition présomption égal à
+    si non dans_le_champ alors HorsChamp
+    sinon si conditions_réunies alors PrésomptionDInvaliditéAbsolue
+    sinon ConditionsNonRéunies
+
+  # LEGIARTI000006741248, article L161-16, seconde phrase : cumul sans limitation de montant si présomption acquise et pension demandée.
+  définition cumul_sans_limitation_de_montant_autorisé égal à
+    selon présomption sous forme
+    -- PrésomptionDInvaliditéAbsolue : pension_invalidité_demandée
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestPrésomptionAbsolue:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestPrésomptionAbsolue:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions réunies, présomption absolue et cumul permis.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à vrai
+  définition x.titre_carte_déporté_ou_interné égal à vrai
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à vrai
+  définition x.cessé_toute_activité_professionnelle égal à vrai
+  définition x.âge_minimum_atteint égal à vrai
+  définition x.pension_invalidité_demandée égal à vrai
+  assertion x.présomption = PrésomptionDInvaliditéAbsolue
+  assertion x.cumul_sans_limitation_de_montant_autorisé = vrai
+
+#[test]
+déclaration champ d'application TestHorsChampAssuréSocial:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestHorsChampAssuréSocial:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la qualité d'assuré social manque, hors champ et cumul refusé.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à faux
+  définition x.titre_carte_déporté_ou_interné égal à vrai
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à vrai
+  définition x.cessé_toute_activité_professionnelle égal à vrai
+  définition x.âge_minimum_atteint égal à vrai
+  définition x.pension_invalidité_demandée égal à vrai
+  assertion x.présomption = HorsChamp
+  assertion x.cumul_sans_limitation_de_montant_autorisé = faux
+
+#[test]
+déclaration champ d'application TestHorsChampTitre:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestHorsChampTitre:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le titre de déporté ou interné manque, hors champ et cumul refusé.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à vrai
+  définition x.titre_carte_déporté_ou_interné égal à faux
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à vrai
+  définition x.cessé_toute_activité_professionnelle égal à vrai
+  définition x.âge_minimum_atteint égal à vrai
+  définition x.pension_invalidité_demandée égal à vrai
+  assertion x.présomption = HorsChamp
+  assertion x.cumul_sans_limitation_de_montant_autorisé = faux
+
+#[test]
+déclaration champ d'application TestPensionMilitaireNonAccordée:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestPensionMilitaireNonAccordée:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la pension militaire au taux global manque, conditions non réunies et cumul refusé.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à vrai
+  définition x.titre_carte_déporté_ou_interné égal à vrai
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à faux
+  définition x.cessé_toute_activité_professionnelle égal à vrai
+  définition x.âge_minimum_atteint égal à vrai
+  définition x.pension_invalidité_demandée égal à vrai
+  assertion x.présomption = ConditionsNonRéunies
+  assertion x.cumul_sans_limitation_de_montant_autorisé = faux
+
+#[test]
+déclaration champ d'application TestActivitéNonCessée:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestActivitéNonCessée:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la cessation de toute activité manque, conditions non réunies et cumul refusé.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à vrai
+  définition x.titre_carte_déporté_ou_interné égal à vrai
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à vrai
+  définition x.cessé_toute_activité_professionnelle égal à faux
+  définition x.âge_minimum_atteint égal à vrai
+  définition x.pension_invalidité_demandée égal à vrai
+  assertion x.présomption = ConditionsNonRéunies
+  assertion x.cumul_sans_limitation_de_montant_autorisé = faux
+
+#[test]
+déclaration champ d'application TestAgeNonAtteint:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestAgeNonAtteint:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul l'âge minimum manque, conditions non réunies et cumul refusé.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à vrai
+  définition x.titre_carte_déporté_ou_interné égal à vrai
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à vrai
+  définition x.cessé_toute_activité_professionnelle égal à vrai
+  définition x.âge_minimum_atteint égal à faux
+  définition x.pension_invalidité_demandée égal à vrai
+  assertion x.présomption = ConditionsNonRéunies
+  assertion x.cumul_sans_limitation_de_montant_autorisé = faux
+
+#[test]
+déclaration champ d'application TestPensionNonDemandée:
+  x champ d'application PrésomptionInvaliditéDéportéInterné
+champ d'application TestPensionNonDemandée:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présomption acquise mais pension non demandée, donc cumul refusé.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.assuré_social égal à vrai
+  définition x.titre_carte_déporté_ou_interné égal à vrai
+  définition x.pension_militaire_invalidité_accordée_pour_taux_global_déterminé égal à vrai
+  définition x.cessé_toute_activité_professionnelle égal à vrai
+  définition x.âge_minimum_atteint égal à vrai
+  définition x.pension_invalidité_demandée égal à faux
+  assertion x.présomption = PrésomptionDInvaliditéAbsolue
+  assertion x.cumul_sans_limitation_de_montant_autorisé = faux
+```
