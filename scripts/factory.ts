@@ -28,12 +28,61 @@
  * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
  *    en lecture seule. L’échantillon ne vaut jamais avis de revue.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { sheetErrors } from './check-sheets.ts'
+
+/** Conteneur Catala épinglé pour valider une traduction avant dépôt. */
+const CONTAINER_ENGINE = Bun.which('podman') ? 'podman' : Bun.which('docker') ? 'docker' : null
+const CATALA_IMAGE =
+  process.env.BDL_CATALA_IMAGE ??
+  (CONTAINER_ENGINE &&
+  Bun.spawnSync([CONTAINER_ENGINE, 'image', 'exists', 'localhost/bugdeloi-catala:1.3.2']).exitCode === 0
+    ? 'localhost/bugdeloi-catala:1.3.2'
+    : 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2')
+
+/** Contrôle syntaxe et types du fichier `.catala_fr` dans l'image épinglée (null si aucun conteneur). */
+export async function catalaTypecheckFile(content: string, name: string): Promise<string | null> {
+  if (!CONTAINER_ENGINE) return null
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
+  const base = name.split('/').pop() || 'article.catala_fr'
+  const file = join(dir, base)
+  try {
+    writeFileSync(file, content, 'utf8')
+    chmodSync(dir, 0o755)
+    chmodSync(file, 0o644)
+    const res = Bun.spawnSync(
+      [
+        CONTAINER_ENGINE,
+        'run',
+        '--rm',
+        '--pull=never',
+        '--network=none',
+        '--read-only',
+        '--cpus=1',
+        '--memory=512m',
+        '--tmpfs',
+        '/tmp:rw,nodev,nosuid,size=64m,mode=1777',
+        '-v',
+        `${dir}:/work:ro`,
+        CATALA_IMAGE,
+        'catala',
+        'typecheck',
+        '--no-stdlib',
+        '--color=never',
+        `/work/${base}`,
+      ],
+      { timeout: 120_000 },
+    )
+    if (res.exitCode === 0) return null
+    return (res.stderr.toString() || res.stdout.toString()).trim()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 export type DeskRole = 'analyst' | 'translate' | 'oracle'
 
@@ -448,12 +497,18 @@ export interface Runner {
   server: string | null
 }
 
+/** Délai d'attente d'une réponse modèle, réglable pour les traductions longues. */
+export function modelTimeoutMs(): number {
+  const raw = Number(process.env.BDL_MODEL_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw > 0 ? raw : 180_000
+}
+
 /** Le transport T3 qui crée un fil par article exige une sélection explicite. */
 export async function runModel(
   runner: Runner,
   spec: ModelSpec,
   prompt: string,
-  timeoutMs = 180_000,
+  timeoutMs = modelTimeoutMs(),
 ): Promise<NativeRun> {
   if (runner.transport === 't3' && runner.t3Bin) return runT3Model(runner.t3Bin, spec, prompt, timeoutMs)
   if (runner.server) return runNativeModel(runner.server, spec, prompt, timeoutMs)
@@ -1159,6 +1214,10 @@ async function runSingleBatch(
         } else if (opts.role === 'translate') {
           fullContent = `${header}\n\n${extractFencedOrRaw(res.out, 'markdown')}\n`
           errs = validateTranslateContent(fullContent)
+          if (errs.length === 0) {
+            const catalaErr = await catalaTypecheckFile(fullContent, relPath)
+            if (catalaErr) errs.push(`catala typecheck a échoué :\n${catalaErr}`)
+          }
         } else {
           fullContent = `${extractFencedOrRaw(res.out, 'yaml')}\n`
           errs = validateOracleYaml(fullContent, relPath)
