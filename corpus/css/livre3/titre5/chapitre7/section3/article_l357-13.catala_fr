@@ -1,0 +1,92 @@
+#### Article L357-13|LEGIARTI000006742698
+
+Dans le cas où le "de cujus" était titulaire d'une pension de vieillesse inférieure à la pension d'invalidité qu'il aurait obtenue s'il avait été invalide au moment où sa pension a pris effet, la pension de veuve ou de veuf est calculée sur la base de ladite pension d'invalidité.
+
+Interface `BasePensionVeuveL357_13@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la date d’application, la pension de vieillesse du de cujus et, si elle est connue, la pension d’invalidité qu’il aurait obtenue. La sortie choisit la base de calcul de la pension de veuve ou de veuf ; la liquidation de la pension hypothétique d’invalidité relève de l’article L. 357-8 et reste hors périmètre.
+
+```catala
+déclaration énumération BasePensionVeuveL357_13Base:
+  -- BasePensionDeVieillesse contenu argent
+  -- BasePensionDInvalidité contenu argent
+  -- BaseÀQualifier
+
+déclaration champ d'application BasePensionVeuveL357_13:
+  entrée date_d_application contenu date
+  entrée pension_de_vieillesse_du_de_cujus contenu argent
+  entrée pension_d_invalidité_qu_il_aurait_obtenue contenu optionnel de argent
+  résultat base_de_calcul contenu BasePensionVeuveL357_13Base
+
+champ d'application BasePensionVeuveL357_13:
+  # LEGIARTI000006742698 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L357-13 : dans le cas où la pension de vieillesse du de cujus est
+  # inférieure à la pension d'invalidité qu'il aurait obtenue, la base est cette
+  # pension d'invalidité ; sinon, la base est la pension de vieillesse.
+  définition base_de_calcul égal à
+    selon pension_d_invalidité_qu_il_aurait_obtenue sous forme
+    -- Absent : BaseÀQualifier
+    -- Présent contenu pension_d_invalidité :
+      (si pension_d_invalidité > pension_de_vieillesse_du_de_cujus alors
+        BasePensionDInvalidité contenu pension_d_invalidité
+      sinon
+        BasePensionDeVieillesse contenu pension_de_vieillesse_du_de_cujus)
+
+#[test]
+déclaration champ d'application TestBasePensionVeuveL357_13InvaliditéSupérieure:
+  bénéficiaire champ d'application BasePensionVeuveL357_13
+
+champ d'application TestBasePensionVeuveL357_13InvaliditéSupérieure:
+  # LEGIARTI000006742698, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  # Article L357-13 : règle appliquée au cas synthétique ; 1 200 € > 1 000 €.
+  définition bénéficiaire.pension_de_vieillesse_du_de_cujus égal à 1 000 €
+  définition bénéficiaire.pension_d_invalidité_qu_il_aurait_obtenue égal à Présent contenu 1 200 €
+  # Article L357-13 : la base retenue est la pension d'invalidité.
+  assertion bénéficiaire.base_de_calcul = BasePensionDInvalidité contenu 1 200 €
+
+#[test]
+déclaration champ d'application TestBasePensionVeuveL357_13InvaliditéInférieure:
+  bénéficiaire champ d'application BasePensionVeuveL357_13
+
+champ d'application TestBasePensionVeuveL357_13InvaliditéInférieure:
+  # LEGIARTI000006742698, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  # Article L357-13 : règle appliquée au cas synthétique ; 800 € < 1 000 €.
+  définition bénéficiaire.pension_de_vieillesse_du_de_cujus égal à 1 000 €
+  définition bénéficiaire.pension_d_invalidité_qu_il_aurait_obtenue égal à Présent contenu 800 €
+  # Article L357-13 : la base retenue est la pension de vieillesse.
+  assertion bénéficiaire.base_de_calcul = BasePensionDeVieillesse contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestBasePensionVeuveL357_13InvaliditéÉgale:
+  bénéficiaire champ d'application BasePensionVeuveL357_13
+
+champ d'application TestBasePensionVeuveL357_13InvaliditéÉgale:
+  # LEGIARTI000006742698, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  # Article L357-13 : règle appliquée au cas synthétique ; 1 000 € = 1 000 €, donc pas « inférieure ».
+  définition bénéficiaire.pension_de_vieillesse_du_de_cujus égal à 1 000 €
+  définition bénéficiaire.pension_d_invalidité_qu_il_aurait_obtenue égal à Présent contenu 1 000 €
+  # Article L357-13 : à égalité, la base retenue reste la pension de vieillesse.
+  assertion bénéficiaire.base_de_calcul = BasePensionDeVieillesse contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestBasePensionVeuveL357_13InvaliditéInconnue:
+  bénéficiaire champ d'application BasePensionVeuveL357_13
+
+champ d'application TestBasePensionVeuveL357_13InvaliditéInconnue:
+  # LEGIARTI000006742698, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  # Article L357-13 : règle appliquée au cas synthétique ; la pension d'invalidité est inconnue.
+  définition bénéficiaire.pension_de_vieillesse_du_de_cujus égal à 1 000 €
+  définition bénéficiaire.pension_d_invalidité_qu_il_aurait_obtenue égal à Absent
+  # Article L357-13 : aucune base ne peut être qualifiée.
+  assertion bénéficiaire.base_de_calcul = BaseÀQualifier
+```

@@ -1,0 +1,135 @@
+#### Article L377-2|LEGIARTI000006742748
+
+Sera puni d'une amende de 3 750 euros et, en cas de récidive dans le délai d'un an, d'une amende de 7 500 euros, tout intermédiaire convaincu d'avoir offert ou fait offrir ses services moyennant émoluments convenus à l'avance à un assuré social en vue de lui faire obtenir le bénéfice des prestations qui peuvent lui être dues.
+
+Interface `AmendeIntermédiaireL377_2@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et les quatre conditions cumulatives de l'infraction (qualité d'intermédiaire, services offerts ou faits offrir, émoluments convenus à l'avance, but de faire obtenir à un assuré social des prestations qui peuvent lui être dues), ainsi que la qualification de récidive dans le délai d'un an. `infraction_constituée` dit si toutes les conditions sont réunies ; `amende_encourue` vaut alors 3 750 €, portés à 7 500 € en cas de récidive, et `Absent` signifie que l'infraction n'est pas constituée et qu'aucune amende n'est encourue.
+
+```catala
+déclaration champ d'application AmendeIntermédiaireL377_2:
+  entrée date_d_application contenu date
+  entrée qualité_d_intermédiaire contenu booléen
+  entrée services_offerts_ou_faits_offrir contenu booléen
+  entrée émoluments_convenus_à_l_avance contenu booléen
+  entrée but_de_faire_obtenir_des_prestations_d_assurance_sociale contenu booléen
+  entrée récidive_dans_le_délai_d_un_an contenu booléen
+  résultat infraction_constituée contenu booléen
+  résultat amende_encourue contenu optionnel de argent
+
+champ d'application AmendeIntermédiaireL377_2:
+  # LEGIARTI000006742748 : version applicable à compter du 2002-01-01, sans date de fin connue.
+  assertion date_d_application >= |2002-01-01|
+
+  # CSS, article L377-2 : l'infraction suppose la qualité d'intermédiaire, des services
+  # offerts ou faits offrir, des émoluments convenus à l'avance et le but de faire obtenir
+  # à un assuré social les prestations qui peuvent lui être dues.
+  définition infraction_constituée égal à qualité_d_intermédiaire et services_offerts_ou_faits_offrir et émoluments_convenus_à_l_avance et but_de_faire_obtenir_des_prestations_d_assurance_sociale
+
+  # CSS, article L377-2 : « Sera puni d'une amende de 3 750 euros ».
+  étiquette amende_de_base
+  définition amende_encourue sous condition infraction_constituée conséquence égal à Présent contenu 3 750 €
+
+  # CSS, article L377-2 : « et, en cas de récidive dans le délai d'un an, d'une amende de 7 500 euros ».
+  exception amende_de_base
+  définition amende_encourue sous condition infraction_constituée et récidive_dans_le_délai_d_un_an conséquence égal à Présent contenu 7 500 €
+
+  # CSS, article L377-2 : faute de réunir les conditions cumulatives, aucune amende n'est encourue.
+  définition amende_encourue sous condition non infraction_constituée conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestL377_2CasDeBase:
+  amende champ d'application AmendeIntermédiaireL377_2
+
+champ d'application TestL377_2CasDeBase:
+  # LEGIARTI000006742748, date de début de la version : le cas s'applique dès le premier jour.
+  définition amende.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre conditions sont réunies, sans récidive, donc 3 750 €.
+  définition amende.qualité_d_intermédiaire égal à vrai
+  définition amende.services_offerts_ou_faits_offrir égal à vrai
+  définition amende.émoluments_convenus_à_l_avance égal à vrai
+  définition amende.but_de_faire_obtenir_des_prestations_d_assurance_sociale égal à vrai
+  définition amende.récidive_dans_le_délai_d_un_an égal à faux
+  assertion amende.infraction_constituée = vrai
+  assertion amende.amende_encourue = Présent contenu 3 750 €
+
+#[test]
+déclaration champ d'application TestL377_2Récidive:
+  amende champ d'application AmendeIntermédiaireL377_2
+
+champ d'application TestL377_2Récidive:
+  # LEGIARTI000006742748, date de début de la version.
+  définition amende.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre conditions sont réunies et la récidive dans le délai d'un an est retenue, donc 7 500 €.
+  définition amende.qualité_d_intermédiaire égal à vrai
+  définition amende.services_offerts_ou_faits_offrir égal à vrai
+  définition amende.émoluments_convenus_à_l_avance égal à vrai
+  définition amende.but_de_faire_obtenir_des_prestations_d_assurance_sociale égal à vrai
+  définition amende.récidive_dans_le_délai_d_un_an égal à vrai
+  assertion amende.infraction_constituée = vrai
+  assertion amende.amende_encourue = Présent contenu 7 500 €
+
+#[test]
+déclaration champ d'application TestL377_2QualitéManquante:
+  amende champ d'application AmendeIntermédiaireL377_2
+
+champ d'application TestL377_2QualitéManquante:
+  # LEGIARTI000006742748, date de début de la version.
+  définition amende.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'intéressé n'est pas un intermédiaire, l'infraction n'est pas constituée.
+  définition amende.qualité_d_intermédiaire égal à faux
+  définition amende.services_offerts_ou_faits_offrir égal à vrai
+  définition amende.émoluments_convenus_à_l_avance égal à vrai
+  définition amende.but_de_faire_obtenir_des_prestations_d_assurance_sociale égal à vrai
+  définition amende.récidive_dans_le_délai_d_un_an égal à faux
+  assertion amende.infraction_constituée = faux
+  assertion amende.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestL377_2ServicesManquants:
+  amende champ d'application AmendeIntermédiaireL377_2
+
+champ d'application TestL377_2ServicesManquants:
+  # LEGIARTI000006742748, date de début de la version.
+  définition amende.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun service n'a été offert, l'infraction n'est pas constituée.
+  définition amende.qualité_d_intermédiaire égal à vrai
+  définition amende.services_offerts_ou_faits_offrir égal à faux
+  définition amende.émoluments_convenus_à_l_avance égal à vrai
+  définition amende.but_de_faire_obtenir_des_prestations_d_assurance_sociale égal à vrai
+  définition amende.récidive_dans_le_délai_d_un_an égal à faux
+  assertion amende.infraction_constituée = faux
+  assertion amende.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestL377_2SansÉmoluments:
+  amende champ d'application AmendeIntermédiaireL377_2
+
+champ d'application TestL377_2SansÉmoluments:
+  # LEGIARTI000006742748, date de début de la version.
+  définition amende.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun émolument n'a été convenu à l'avance, l'infraction n'est pas constituée.
+  définition amende.qualité_d_intermédiaire égal à vrai
+  définition amende.services_offerts_ou_faits_offrir égal à vrai
+  définition amende.émoluments_convenus_à_l_avance égal à faux
+  définition amende.but_de_faire_obtenir_des_prestations_d_assurance_sociale égal à vrai
+  définition amende.récidive_dans_le_délai_d_un_an égal à faux
+  assertion amende.infraction_constituée = faux
+  assertion amende.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestL377_2ButManquant:
+  amende champ d'application AmendeIntermédiaireL377_2
+
+champ d'application TestL377_2ButManquant:
+  # LEGIARTI000006742748, date de début de la version.
+  définition amende.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le but de faire obtenir des prestations d'assurance sociale manque, l'infraction n'est pas constituée.
+  définition amende.qualité_d_intermédiaire égal à vrai
+  définition amende.services_offerts_ou_faits_offrir égal à vrai
+  définition amende.émoluments_convenus_à_l_avance égal à vrai
+  définition amende.but_de_faire_obtenir_des_prestations_d_assurance_sociale égal à faux
+  définition amende.récidive_dans_le_délai_d_un_an égal à faux
+  assertion amende.infraction_constituée = faux
+  assertion amende.amende_encourue = Absent
+```
