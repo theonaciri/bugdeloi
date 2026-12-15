@@ -46,3 +46,20 @@ fusion :
 - trois messages disaient l'usage, pas la cause ;
 - le guide citait en modèle une fiche qui ne montrait pas ce qu'il décrivait ;
 - le calcul du jour de la semaine dépendait du fuseau horaire.
+
+## Audit des 370 PRs corpus fusionnées (15 décembre 2026)
+
+Analyse des 219 constats consignés dans `BugDeLoi-preuves-revue-corpus-fermees-en-cours.csv` (370 PRs fusionnées, dont 215 sans revue indépendante préalable). Les 10 familles d'erreurs récurrentes ont été distillées dans `docs/notes/lecons-usine-locale.md` et `tools/bdl.guide-analyst.md` :
+
+| Famille d'erreur récurrente | Exemples représentatifs (CSV) | Remède appliqué |
+| --- | --- | --- |
+| **Bornes, seuils et égalité** (30 %) | Plafond AGS (#618), seuil `< 7 500` (#425), jour de départ exclu (#415) | Guide analyste + leçons partagées |
+| **Calculs financiers (tranches, planchers, reliquats)** (21 %) | Taux global au lieu de tranche marginale (#795), réserve négative (#479), total réparti incluant part non répartissable (#786), arrondi abaissant le minimum (#539) | Guide analyste + leçons partagées |
+| **Préconditions et inconnues masquées par `sinon`** (20 %) | Majoration inconnue → 1 500 € (#798), revalorisation `Absent` → inchangé (#787), hauteur/distance inconnue (#588, #608), date limite effacée à tort (#781) | Guide analyste + leçons partagées |
+| **Chronologie, borne basse et délai en cours** (18 %) | Acte avant saisine (#549, #593), commencement futur validé (#577, #618), convocation non envoyée déclarée régulière (#780), « sans délai » confondu avec tardif (#814) | Guide analyste + leçons partagées |
+| **Durées calendaires approximées** | `120 jours` au lieu de `4 mois` (#802), durées comparées sans ancre (#555) | Guide analyste + leçons partagées |
+| **Facultés, exceptions et « prévu ≠ réalisé »** (20 %) | Restriction d'accès devenue droit d'entrée (#598), réunion prévue vs tenue (#593), finalité d'association omise (#773), dérogation ignorée (#608) | Guide analyste + leçons partagées + `[À RELIRE]` (`#898`) |
+| **Collèges vides et quorums** | 0 participant / 0 suffrage validant une délibération (#544, #470, #572) | Guide analyste + leçons partagées |
+| **Rattachement au bon sujet et unités** (8 %) | Masses en monnaie (#603), booléens globaux ne liant pas les faits au même artiste/candidat (#539, #544, #455) | Guide analyste + leçons partagées |
+| **Fait daté manquant vs date inconnue** | `optionnel de date` confondant non-fait et date inconnue (#572, #410) | `[À RELIRE]` + règle des 3 variantes |
+| **Renvois abrogés et dates d'entrée en vigueur** (4 %) | Droit actuel déduit d'un renvoi abrogé (#491), recodification 1er mai 2008 (#561, #399) | Guide analyste + leçons partagées |

@@ -39,14 +39,16 @@ déclaration champ d'application NomDescriptif:
 - **Casse et caractères** : variables/champs en `minuscule_snake_case`, types/variantes en `MajusculePascalCase` ; **uniquement** lettres, chiffres, `_` et `'` (jamais `°`, `§`, `-`).
 - **Unicité** : pas deux variables du même nom (`entrée` + `résultat`), pas deux variantes du même nom dans deux énumérations, pas de type récursif, tout type personnalisé utilisé dans `contenu` doit être déclaré dans le bloc.
 
-### Les 6 pièges de fond à vérifier avant `check`
+### Les 8 pièges de fond à vérifier avant `check`
 
-1. **Préconditions et inconnues EN PREMIER** : ne conclus jamais `Respecté`, `Engagé` ou `Applicable` avant d'avoir vérifié que toutes les préconditions sont établies (si une précondition vaut `Inconnu` ou `Absent` et peut inverser l'issue → `ÀQualifier`).
-2. **Fait daté qui peut manquer = 3 variantes** : utilise une énumération (`FaitLe contenu date` / `NonFait` / `DateInconnue`). Un `optionnel de date` confond « n'a pas eu lieu » et « date inconnue ».
-3. **Faculté ≠ obligation exclusive** : quand le texte dit « **peut** se borner à… » ou « **notamment** », garde la forme complète valide en plus de la forme simplifiée et ne rends pas la liste exhaustive.
-4. **Bornes, planchers et plafonds** : borne toute soustraction de plafond par `max(0, …)` ; plafonne tout remboursement au montant versé ; vérifie `>` vs `>=` sur un exemple daté exact ; distingue la date de l'acte et `date_d_évaluation`.
-5. **Cohérence totale prose ↔ bloc `catala`** : chaque `entrée` déclarée sert dans au moins une règle ; chaque variable citée en prose existe dans le bloc `catala` ; toute sortie date/montant pouvant être indéfinie est `optionnel de …` ; les variantes `HorsChamp` sont définies en prose.
-6. **Aucune entrée circulaire ni regroupée** : n'exige jamais en entrée le résultat que l'article sert à décider ; une entrée `appréciation_<notion>` par notion non calculable.
+1. **Préconditions et inconnues EN PREMIER** : ne conclus jamais `Respecté`, `Engagé` ou `Applicable` avant d'avoir vérifié toutes les préconditions ; un `sinon` ne transforme jamais une donnée inconnue (majoration, revalorisation, mesure) en valeur par défaut (0 € ou 1,00). Inversement, conserve une date limite calculable même si une autre date manque.
+2. **Chronologie, borne basse et délai en cours** : vérifie `fait_déclencheur <= acte <= date_limite` (rejette un acte antérieur à la saisine ou futur par rapport à `date_d_évaluation`). Un acte pas encore fait pendant que le délai court vaut « en cours », jamais `Régulier` ni `AutorisationTacite`. Distingue « sans délai » / « immédiat » d'un envoi tardif.
+3. **Durées calendaires exactes et fait daté = 3 variantes** : ne convertis jamais `N mois` en `30 × N jours` (4 mois ≠ 120 jours). Pour tout fait daté qui peut manquer, utilise une énumération à 3 variantes (`FaitLe contenu date` / `NonFait` / `DateInconnue`), jamais `optionnel de date`.
+4. **Faculté ≠ obligation exclusive, prévu ≠ réalisé** : « peut se borner à… » ou « notamment » garde la forme complète valide ; une restriction d'accès n'est pas un droit d'entrée ; vérifie la réalisation effective (réunion tenue, direction effective), pas la seule prévision.
+5. **Calculs financiers exacts** : barème par tranches sur la *fraction au-delà du seuil* (pas en taux global), plancher `max(0, …)` sur toute soustraction de plafond, remboursement plafonné au versé, total à répartir distingué du total effectivement attribué (reliquat isolé).
+6. **Collèges vides, unités et rattachement au bon sujet** : 0 présent ou 0 suffrage ne valide aucune délibération ; n'utilise pas `argent` pour des masses/distances ; regroupe les attributs d'une même personne/pièce dans une structure plutôt que des booléens séparés.
+7. **Cohérence totale prose ↔ bloc `catala`** : même nom que `Nom@v1`, chaque `entrée` utilisée, chaque sortie date/montant pouvant être indéfinie en `optionnel de …`, variantes `HorsChamp` définies en prose, bon préfixe de code (`Css`/`Cgi`/`Cmf`/`Trav` + bonne lettre `L`/`R`/`D`).
+8. **Aucune entrée circulaire ni droit déduit d'un renvoi abrogé** : n'exige jamais en entrée le résultat que l'article sert à décider ; une entrée `appréciation_<notion>` par notion non calculable ; ne déduis aucun droit actuel d'un régime historique clos.
 
 ## `## Classement des alinéas`
 
