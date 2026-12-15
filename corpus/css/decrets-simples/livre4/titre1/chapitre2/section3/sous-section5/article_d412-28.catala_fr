@@ -2,9 +2,9 @@
 
 Lorsque la victime perd la qualité de pupille de la protection judiciaire de la jeunesse avant sa guérison ou la consolidation de sa blessure, elle a droit à l'indemnité journalière à compter du jour où la mesure éducative prend fin, sous réserve de l'obligation qui lui est faite de se présenter à la caisse primaire d'assurance maladie de sa résidence pour obtenir sa prise en charge, après contrôle de ladite caisse. Le jour où la mesure éducative prend fin est assimilé au jour de l'arrêt de travail consécutif à l'accident, pour le calcul de l'indemnité journalière.
 
-Interface `IndemnitéJournalièrePupillePjj@v1`. Version applicable à compter du 1990-02-22, sans date de fin connue.
+Interface `IndemnitéJournalièrePupillePjj@v2`. Version applicable à compter du 1990-02-22, sans date de fin connue.
 
-La date de fin de la mesure éducative fixe le point de départ de l’indemnité ; la prise en charge par la caisse est reçue en appréciation, et l’issue distingue l’indemnité due, l’attente de prise en charge et les cas à qualifier.
+La date de fin de la mesure éducative fixe le point de départ de l’indemnité ; la prise en charge par la caisse est reçue en appréciation, et l’issue distingue l’indemnité due, l’attente de prise en charge et les cas à qualifier. Une guérison ou consolidation établie comme non survenue à la perte de la qualité ne requiert pas de date future.
 
 ```catala
 déclaration énumération IndemnitéJournalièrePupillePjjIssue:
@@ -19,7 +19,9 @@ déclaration champ d'application IndemnitéJournalièrePupillePjj:
   entrée date_de_fin_de_la_mesure_éducative contenu date
   entrée date_de_guérison_ou_de_consolidation contenu optionnel de date
   entrée appréciation_prise_en_charge_par_la_caisse contenu optionnel de booléen
+  entrée appréciation_guérison_ou_consolidation_non_survenue_à_la_perte contenu booléen
   résultat issue_de_l_indemnité_journalière contenu IndemnitéJournalièrePupillePjjIssue
+  interne issue_si_perte_avant_guérison contenu IndemnitéJournalièrePupillePjjIssue
 
 champ d'application IndemnitéJournalièrePupillePjj:
   # LEGIARTI000006736919, article D412-28 du Code de la sécurité sociale : version applicable à compter du 1990-02-22.
@@ -28,20 +30,21 @@ champ d'application IndemnitéJournalièrePupillePjj:
   # Article D412-28, alinéa unique, première phrase : le droit suppose que la perte de la qualité de pupille précède strictement la guérison ou la consolidation.
   définition issue_de_l_indemnité_journalière égal à
     selon date_de_perte_de_la_qualité_de_pupille sous forme
+    -- Absent : ÀQualifier
     -- Présent contenu date_de_perte :
       (selon date_de_guérison_ou_de_consolidation sous forme
        -- Présent contenu date_de_guérison :
-         (si date_de_perte < date_de_guérison alors
-            (selon appréciation_prise_en_charge_par_la_caisse sous forme
-             -- Présent contenu prise_en_charge :
-               (si prise_en_charge alors
-                  DueÀCompterDe contenu date_de_fin_de_la_mesure_éducative
-                sinon
-                  EnAttenteDePriseEnCharge contenu date_de_fin_de_la_mesure_éducative)
-             -- Absent : ÀQualifier)
+         (si date_de_perte < date_de_guérison alors issue_si_perte_avant_guérison
           sinon si date_de_perte > date_de_guérison alors NonDue
           sinon ÀQualifier)
-       -- Absent : ÀQualifier)
+       -- Absent :
+         (si appréciation_guérison_ou_consolidation_non_survenue_à_la_perte alors issue_si_perte_avant_guérison sinon ÀQualifier))
+
+  définition issue_si_perte_avant_guérison égal à
+    selon appréciation_prise_en_charge_par_la_caisse sous forme
+    -- Présent contenu prise_en_charge :
+       (si prise_en_charge alors DueÀCompterDe contenu date_de_fin_de_la_mesure_éducative
+        sinon EnAttenteDePriseEnCharge contenu date_de_fin_de_la_mesure_éducative)
     -- Absent : ÀQualifier
 
 #[test]
@@ -55,6 +58,7 @@ champ d'application TestIndemnitéJournalièrePupillePjjDueÀCompterDe:
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-03-01|
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Présent contenu |1990-05-01|
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Présent contenu vrai
   assertion victime.issue_de_l_indemnité_journalière = DueÀCompterDe contenu |1990-04-01|
 
@@ -69,6 +73,7 @@ champ d'application TestIndemnitéJournalièrePupillePjjEnAttente:
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-03-01|
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Présent contenu |1990-05-01|
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Présent contenu faux
   assertion victime.issue_de_l_indemnité_journalière = EnAttenteDePriseEnCharge contenu |1990-04-01|
 
@@ -83,6 +88,7 @@ champ d'application TestIndemnitéJournalièrePupillePjjÀQualifierSansPriseEnCh
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-03-01|
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Présent contenu |1990-05-01|
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Absent
   assertion victime.issue_de_l_indemnité_journalière = ÀQualifier
 
@@ -97,6 +103,7 @@ champ d'application TestIndemnitéJournalièrePupillePjjNonDue:
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-06-01|
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Présent contenu |1990-05-01|
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Absent
   assertion victime.issue_de_l_indemnité_journalière = NonDue
 
@@ -111,6 +118,7 @@ champ d'application TestIndemnitéJournalièrePupillePjjMêmeJour:
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-05-01|
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Présent contenu |1990-05-01|
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Présent contenu vrai
   assertion victime.issue_de_l_indemnité_journalière = ÀQualifier
 
@@ -125,6 +133,7 @@ champ d'application TestIndemnitéJournalièrePupillePjjPerteInconnue:
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Absent
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Présent contenu |1990-05-01|
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Présent contenu vrai
   assertion victime.issue_de_l_indemnité_journalière = ÀQualifier
 
@@ -139,6 +148,22 @@ champ d'application TestIndemnitéJournalièrePupillePjjGuérisonInconnue:
   définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-03-01|
   définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
   définition victime.date_de_guérison_ou_de_consolidation égal à Absent
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à faux
   définition victime.appréciation_prise_en_charge_par_la_caisse égal à Présent contenu vrai
   assertion victime.issue_de_l_indemnité_journalière = ÀQualifier
+
+#[test]
+déclaration champ d'application TestBlessureToujoursNonConsolidéeD41228:
+  victime champ d'application IndemnitéJournalièrePupillePjj
+
+champ d'application TestBlessureToujoursNonConsolidéeD41228:
+  # LEGIARTI000006736919, date de début de la version : le cas s'applique dès le premier jour.
+  définition victime.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : perte de la qualité antérieure à la guérison ou consolidation non encore survenue.
+  définition victime.date_de_perte_de_la_qualité_de_pupille égal à Présent contenu |1990-03-01|
+  définition victime.date_de_fin_de_la_mesure_éducative égal à |1990-04-01|
+  définition victime.date_de_guérison_ou_de_consolidation égal à Absent
+  définition victime.appréciation_guérison_ou_consolidation_non_survenue_à_la_perte égal à vrai
+  définition victime.appréciation_prise_en_charge_par_la_caisse égal à Présent contenu vrai
+  assertion victime.issue_de_l_indemnité_journalière = DueÀCompterDe contenu |1990-04-01|
 ```

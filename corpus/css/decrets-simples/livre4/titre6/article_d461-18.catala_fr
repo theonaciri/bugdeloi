@@ -2,9 +2,9 @@
 
 Dans tous les cas où une nouvelle fixation des réparations est demandée par la victime, celle-ci doit être examinée par le médecin conseil de la caisse primaire d'assurance maladie ou de l'organisation spéciale de sécurité sociale. Celui-ci peut demander, s'il le juge nécessaire, un examen par le médecin spécialiste ou compétent mentionné au second alinéa de l'article D. 461-8. Dans le cas où une nouvelle fixation des réparations est demandée par les ayants droit de la victime, conformément aux dispositions du troisième alinéa de l'article L. 443-1, l'autopsie n'est pas exigée si la victime avait été reconnue atteinte de son vivant d'une pneumoconiose visée par le présent livre et lorsque le dossier médical adressé à la caisse primaire d'assurance maladie ou à l'organisation spéciale de sécurité sociale permet au médecin conseil de donner son avis sur la relation de cause à effet entre le décès et la maladie professionnelle. Dans le cas où une nouvelle fixation des réparations est envisagée par la caisse primaire d'assurance maladie ou l'organisation spéciale de sécurité sociale, la victime est tenue de se soumettre à l'examen médical auquel il est procédé par application du premier alinéa du présent article. En cas de refus de la victime, la caisse ou l'organisation spéciale peut décider la suspension du service de la rente, conformément aux dispositions de l'article R. 443-6.
 
-Interface `ExamenMedicalEtAutopsieMaladieProfessionnelle@v1`. Version applicable à compter du 1999-09-02, sans date de fin connue.
+Interface `ExamenMedicalEtAutopsieMaladieProfessionnelle@v2`. Version applicable à compter du 1999-09-02, sans date de fin connue.
 
-L'appelant fournit la date d'application, la demande de nouvelle fixation des ayants droit, les constats médicaux sur la victime, le refus éventuel de l'examen et l'opportunité de suspendre la rente. La sortie indique si l'autopsie est exigée et si la suspension du service de la rente est décidée.
+L'appelant fournit la date d'application, la demande de nouvelle fixation des ayants droit, les constats médicaux sur la victime, le refus éventuel de l'examen et l'opportunité de suspendre la rente. La sortie indique si la dispense d’autopsie est acquise dans le champ de l’article et si la suspension du service de la rente est décidée.
 
 ```catala
 déclaration champ d'application ExamenMedicalEtAutopsieMaladieProfessionnelle:
@@ -14,18 +14,17 @@ déclaration champ d'application ExamenMedicalEtAutopsieMaladieProfessionnelle:
   entrée appréciation_dossier_medical_permet_avis_relation_cause_effet contenu booléen
   entrée victime_refuse_examen_medical contenu booléen
   entrée appréciation_opportunite_suspension contenu booléen
-  résultat autopsie_exigee contenu booléen
+  résultat dispense_d_autopsie contenu optionnel de booléen
   résultat suspension_du_service_de_la_rente_decidee contenu booléen
 
 champ d'application ExamenMedicalEtAutopsieMaladieProfessionnelle:
   # LEGIARTI000006737088, article D461-18 du code de la sécurité sociale : version applicable à compter du 1999-09-02.
   assertion date_d_application >= |1999-09-02|
 
-  # Article D461-18, troisième phrase : dans le cas d'une nouvelle fixation demandée par les ayants droit, « l'autopsie n'est pas exigée si la victime avait été reconnue atteinte de son vivant ... et lorsque le dossier médical ... permet au médecin conseil de donner son avis sur la relation de cause à effet ».
-  définition autopsie_exigee sous condition nouvelle_fixation_demandee_par_les_ayants_droit et victime_reconnue_atteinte_de_son_vivant et appréciation_dossier_medical_permet_avis_relation_cause_effet conséquence égal à faux
-
-  # Article D461-18, troisième phrase, a contrario : hors de ces conditions de dispense, l'autopsie est exigée.
-  définition autopsie_exigee sous condition non (nouvelle_fixation_demandee_par_les_ayants_droit et victime_reconnue_atteinte_de_son_vivant et appréciation_dossier_medical_permet_avis_relation_cause_effet) conséquence égal à vrai
+  # D461-18, alinéa 2 : la dispense ne concerne que la demande des ayants droit.
+  définition dispense_d_autopsie égal à
+    si non nouvelle_fixation_demandee_par_les_ayants_droit alors Absent
+    sinon Présent contenu (victime_reconnue_atteinte_de_son_vivant et appréciation_dossier_medical_permet_avis_relation_cause_effet)
 
   # Article D461-18, cinquième phrase : « En cas de refus de la victime, la caisse ou l'organisation spéciale peut décider la suspension du service de la rente ».
   définition suspension_du_service_de_la_rente_decidee sous condition victime_refuse_examen_medical et appréciation_opportunite_suspension conséquence égal à vrai
@@ -46,7 +45,7 @@ champ d'application TestExamenMedicalEtAutopsieBase:
   définition examen.appréciation_dossier_medical_permet_avis_relation_cause_effet égal à vrai
   définition examen.victime_refuse_examen_medical égal à vrai
   définition examen.appréciation_opportunite_suspension égal à vrai
-  assertion examen.autopsie_exigee = faux
+  assertion examen.dispense_d_autopsie = Présent contenu vrai
   assertion examen.suspension_du_service_de_la_rente_decidee = vrai
 
 #[test]
@@ -56,13 +55,13 @@ déclaration champ d'application TestExamenMedicalEtAutopsieSansDemandeAyantsDro
 champ d'application TestExamenMedicalEtAutopsieSansDemandeAyantsDroit:
   # LEGIARTI000006737088, date de début de la version : le cas s'applique dès le premier jour.
   définition examen.date_d_application égal à |1999-09-02|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans demande des ayants droit, l'autopsie reste exigée.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans demande des ayants droit, la dispense est hors champ.
   définition examen.nouvelle_fixation_demandee_par_les_ayants_droit égal à faux
   définition examen.victime_reconnue_atteinte_de_son_vivant égal à vrai
   définition examen.appréciation_dossier_medical_permet_avis_relation_cause_effet égal à vrai
   définition examen.victime_refuse_examen_medical égal à vrai
   définition examen.appréciation_opportunite_suspension égal à vrai
-  assertion examen.autopsie_exigee = vrai
+  assertion examen.dispense_d_autopsie = Absent
   assertion examen.suspension_du_service_de_la_rente_decidee = vrai
 
 #[test]
@@ -72,13 +71,13 @@ déclaration champ d'application TestExamenMedicalEtAutopsieVictimeNonReconnue:
 champ d'application TestExamenMedicalEtAutopsieVictimeNonReconnue:
   # LEGIARTI000006737088, date de début de la version : le cas s'applique dès le premier jour.
   définition examen.date_d_application égal à |1999-09-02|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la victime n'ayant pas été reconnue atteinte de son vivant, l'autopsie est exigée.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la victime n'ayant pas été reconnue atteinte de son vivant, la dispense n’est pas établie.
   définition examen.nouvelle_fixation_demandee_par_les_ayants_droit égal à vrai
   définition examen.victime_reconnue_atteinte_de_son_vivant égal à faux
   définition examen.appréciation_dossier_medical_permet_avis_relation_cause_effet égal à vrai
   définition examen.victime_refuse_examen_medical égal à vrai
   définition examen.appréciation_opportunite_suspension égal à vrai
-  assertion examen.autopsie_exigee = vrai
+  assertion examen.dispense_d_autopsie = Présent contenu faux
   assertion examen.suspension_du_service_de_la_rente_decidee = vrai
 
 #[test]
@@ -88,13 +87,13 @@ déclaration champ d'application TestExamenMedicalEtAutopsieDossierSansAvis:
 champ d'application TestExamenMedicalEtAutopsieDossierSansAvis:
   # LEGIARTI000006737088, date de début de la version : le cas s'applique dès le premier jour.
   définition examen.date_d_application égal à |1999-09-02|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le dossier médical ne permettant pas l'avis, l'autopsie est exigée.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le dossier médical ne permettant pas l'avis, la dispense n’est pas établie.
   définition examen.nouvelle_fixation_demandee_par_les_ayants_droit égal à vrai
   définition examen.victime_reconnue_atteinte_de_son_vivant égal à vrai
   définition examen.appréciation_dossier_medical_permet_avis_relation_cause_effet égal à faux
   définition examen.victime_refuse_examen_medical égal à vrai
   définition examen.appréciation_opportunite_suspension égal à vrai
-  assertion examen.autopsie_exigee = vrai
+  assertion examen.dispense_d_autopsie = Présent contenu faux
   assertion examen.suspension_du_service_de_la_rente_decidee = vrai
 
 #[test]
@@ -110,7 +109,7 @@ champ d'application TestExamenMedicalEtAutopsieSansRefus:
   définition examen.appréciation_dossier_medical_permet_avis_relation_cause_effet égal à vrai
   définition examen.victime_refuse_examen_medical égal à faux
   définition examen.appréciation_opportunite_suspension égal à vrai
-  assertion examen.autopsie_exigee = faux
+  assertion examen.dispense_d_autopsie = Présent contenu vrai
   assertion examen.suspension_du_service_de_la_rente_decidee = faux
 
 #[test]
@@ -126,6 +125,6 @@ champ d'application TestExamenMedicalEtAutopsieSansOpportunite:
   définition examen.appréciation_dossier_medical_permet_avis_relation_cause_effet égal à vrai
   définition examen.victime_refuse_examen_medical égal à vrai
   définition examen.appréciation_opportunite_suspension égal à faux
-  assertion examen.autopsie_exigee = faux
+  assertion examen.dispense_d_autopsie = Présent contenu vrai
   assertion examen.suspension_du_service_de_la_rente_decidee = faux
 ```
