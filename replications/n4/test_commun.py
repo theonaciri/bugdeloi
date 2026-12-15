@@ -2,6 +2,7 @@
 import os
 import sys
 import unittest
+from fractions import Fraction
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
@@ -121,6 +122,55 @@ class DomaineDifferentielTest(unittest.TestCase):
         self.assertEqual(result['samples'][0]['catala'], {'y': 'None'})
         self.assertEqual(result['samples'][1]['catala'], 'assertion échouée')
         self.assertEqual(result['samples'][2]['catala'], {'erreur': 'CatalaError'})
+
+
+class TemoinsDiscriminantsTest(unittest.TestCase):
+    SRC = ("```catala\ndéclaration champ d'application T:\n"
+           "  entrée garde contenu booléen\n  résultat décision contenu booléen\n```\n")
+
+    class Runtime:
+        class CatalaError(Exception):
+            pass
+
+    class Generateur:
+        def __init__(self, _src, _graine):
+            pass
+
+        def valeur(self, _nom, _typ):
+            return False
+
+    def test_les_assertions_emises_distinguent_une_garde_inversee(self):
+        def reference(x):
+            return {'décision': x['garde']}
+
+        with patch.object(commun, 'source', return_value=self.SRC), \
+             patch.object(commun, 'Generateur', self.Generateur), \
+             patch.object(commun, 'evaluateur', return_value=(
+                 [('garde', 'booléen')], [('décision', 'booléen')], reference)):
+            entrees, sorties, cas = commun.temoins(None, self.Runtime, reference, 'stub.catala_fr', maximum=2)
+
+        self.assertEqual(cas, [({'garde': False}, {'décision': False}), ({'garde': True}, {'décision': True})])
+        bloc = commun.bloc_de_test(self.SRC, entrees, sorties, cas, 'stub.py')
+        self.assertIn('définition t1.garde égal à faux', bloc)
+        self.assertIn('assertion non t1.décision', bloc)
+        self.assertIn('définition t2.garde égal à vrai', bloc)
+        self.assertIn('assertion t2.décision', bloc)
+        # Typecheck indisponible ici : le mutant synthétique est évalué sur les mêmes entrées.
+        self.assertTrue(all(y == reference(x) for x, y in cas))
+        self.assertTrue(all(y != {'décision': not x['garde']} for x, y in cas))
+        self.assertTrue(any(y != {'décision': True} for _x, y in cas))
+        self.assertTrue(any(y != {'décision': False} for _x, y in cas))
+
+    def test_une_sortie_non_representable_ne_produit_pas_de_fausse_assertion(self):
+        y = {'signal': True, 'fraction': Fraction(1, 3)}
+        ins = [('garde', 'booléen')]
+        outs = [('signal', 'booléen'), ('fraction', 'optionnel de décimal')]
+        x = {'garde': True}
+        self.assertEqual(commun.cas_rendable(ins, outs, x, y),
+                         ({'garde': 'vrai'}, {'signal': 'vrai'}))
+        self.assertIsNone(commun.cas_rendable(ins, outs[1:], x, y))
+        self.assertIsNone(commun.litteral('liste de décimal', [Fraction(1, 3)]))
+        self.assertEqual(commun.litteral('optionnel de décimal', None), 'Absent')
 
 
 if __name__ == '__main__':
