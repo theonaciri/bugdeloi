@@ -96,7 +96,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
 
 <a
   href="#contenu"
-  class="sr-only-focusable fixed left-3 top-3 z-50 rounded-[var(--radius)] border border-brand bg-surface px-4 py-2 text-small font-semibold text-ink shadow-md"
+  class="fixed left-3 top-3 z-50 rounded-[var(--radius)] border border-brand bg-surface px-4 py-2 text-small font-semibold text-ink shadow-md [clip-path:inset(50%)] focus:[clip-path:none]"
 >
   Aller au contenu
 </a>
