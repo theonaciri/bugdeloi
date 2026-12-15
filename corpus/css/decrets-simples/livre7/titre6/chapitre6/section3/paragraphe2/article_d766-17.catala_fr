@@ -1,0 +1,199 @@
+#### Article D766-17|LEGIARTI000006738753
+
+Les listes de candidats sont affichées dix jours avant le jour de l'élection au secrétariat général du conseil supérieur des Français de l'étranger et à la caisse des Français de l'étranger. En cas de contestation, prévue à l'article D. 766-15, la liste arrêtée après décision du tribunal est affichée quarante-huit heures avant le scrutin.
+
+Interface `AffichageListesElectionCfe@v2`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+Hors contestation, la date limite est celle du scrutin moins dix jours. En cas de contestation, la date J−2 est un repère civil ; le verdict requiert l’écart réel de 48 heures et la preuve que la liste affichée a été arrêtée après la décision du tribunal.
+
+```catala
+déclaration énumération AffichageListesElectionCfeLectureDeLaBorne:
+  -- JourLimiteInclus
+  -- JourLimiteExclu
+
+déclaration énumération AffichageListesElectionCfeDelai:
+  -- DansLeDelai
+  -- HorsDelai
+  -- DelaiAQualifier
+
+déclaration champ d'application AffichageListesElectionCfe:
+  entrée date_d_application contenu date
+  entrée date_de_l_election contenu date
+  entrée date_d_affichage contenu date
+  entrée contestation_devant_le_tribunal contenu booléen
+  entrée appréciation_lecture_de_la_borne contenu optionnel de AffichageListesElectionCfeLectureDeLaBorne
+  entrée appréciation_affichage_au_moins_48_heures_avant_scrutin contenu optionnel de booléen
+  entrée appréciation_liste_arrêtée_après_décision_du_tribunal contenu optionnel de booléen
+  résultat date_limite_d_affichage contenu date
+  résultat affichage_dans_le_delai contenu AffichageListesElectionCfeDelai
+
+champ d'application AffichageListesElectionCfe:
+  # LEGIARTI000006738753, date de début de la version : l'article ne s'applique qu'à partir de cette date.
+  assertion date_d_application >= |2002-04-21|
+
+  # Article D766-17, deuxième phrase : quarante-huit heures avant le scrutin. Le jour civil J−2 n’est ici qu’un repère.
+  définition date_limite_d_affichage égal à
+    si contestation_devant_le_tribunal alors date_de_l_election - 2 jour
+    # Article D766-17, première phrase : dix jours avant le jour de l'élection.
+    sinon date_de_l_election - 10 jour
+
+  définition affichage_dans_le_delai égal à
+    si contestation_devant_le_tribunal alors
+      (si appréciation_affichage_au_moins_48_heures_avant_scrutin = Présent contenu faux
+          ou appréciation_liste_arrêtée_après_décision_du_tribunal = Présent contenu faux alors HorsDelai
+       sinon si appréciation_affichage_au_moins_48_heures_avant_scrutin = Présent contenu vrai
+          et appréciation_liste_arrêtée_après_décision_du_tribunal = Présent contenu vrai alors DansLeDelai
+       sinon DelaiAQualifier)
+    sinon
+      (si date_d_affichage < date_limite_d_affichage alors DansLeDelai
+       sinon si date_d_affichage > date_limite_d_affichage alors HorsDelai
+       sinon selon appréciation_lecture_de_la_borne sous forme
+       -- Présent contenu lecture : (selon lecture sous forme
+          -- JourLimiteInclus : DansLeDelai
+          -- JourLimiteExclu : HorsDelai)
+       -- Absent : DelaiAQualifier)
+
+#[test]
+déclaration champ d'application TestSansContestationLectureInclus:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestSansContestationLectureInclus:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 avril 2026 moins 10 jours = 20 avril 2026, affichage le jour limite inclus.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-20|
+  définition x.contestation_devant_le_tribunal égal à faux
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Absent
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Absent
+  assertion x.date_limite_d_affichage = |2026-04-20|
+  assertion x.affichage_dans_le_delai = DansLeDelai
+
+#[test]
+déclaration champ d'application TestSansContestationLectureExclue:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestSansContestationLectureExclue:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; limite le 20 avril 2026, jour limite exclu, affichage ce jour-là.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-20|
+  définition x.contestation_devant_le_tribunal égal à faux
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteExclu
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Absent
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Absent
+  assertion x.date_limite_d_affichage = |2026-04-20|
+  assertion x.affichage_dans_le_delai = HorsDelai
+
+#[test]
+déclaration champ d'application TestSansContestationSansLecture:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestSansContestationSansLecture:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; limite le 20 avril 2026, lecture non retenue, affichage ce jour-là.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-20|
+  définition x.contestation_devant_le_tribunal égal à faux
+  définition x.appréciation_lecture_de_la_borne égal à Absent
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Absent
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Absent
+  assertion x.date_limite_d_affichage = |2026-04-20|
+  assertion x.affichage_dans_le_delai = DelaiAQualifier
+
+#[test]
+déclaration champ d'application TestSansContestationAffichageTardif:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestSansContestationAffichageTardif:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; limite le 20 avril 2026, affichage le 21 avril, donc après la limite.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-21|
+  définition x.contestation_devant_le_tribunal égal à faux
+  définition x.appréciation_lecture_de_la_borne égal à Absent
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Absent
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Absent
+  assertion x.date_limite_d_affichage = |2026-04-20|
+  assertion x.affichage_dans_le_delai = HorsDelai
+
+#[test]
+déclaration champ d'application TestAvecContestationLectureInclus:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestAvecContestationLectureInclus:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 avril 2026 moins 2 jours = 28 avril 2026, affichage le jour limite inclus.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-28|
+  définition x.contestation_devant_le_tribunal égal à vrai
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Présent contenu vrai
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Présent contenu vrai
+  assertion x.date_limite_d_affichage = |2026-04-28|
+  assertion x.affichage_dans_le_delai = DansLeDelai
+
+#[test]
+déclaration champ d'application TestAvecContestationAffichageTardif:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestAvecContestationAffichageTardif:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; limite le 28 avril 2026, affichage le 29 avril, donc après la limite.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-29|
+  définition x.contestation_devant_le_tribunal égal à vrai
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Présent contenu faux
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Présent contenu vrai
+  assertion x.date_limite_d_affichage = |2026-04-28|
+  assertion x.affichage_dans_le_delai = HorsDelai
+
+#[test]
+déclaration champ d'application TestContestation38HeuresD76617:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestContestation38HeuresD76617:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : scrutin à 08 h, affichage à 18 h deux jours civils avant, seulement 38 heures.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-28|
+  définition x.contestation_devant_le_tribunal égal à vrai
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Présent contenu faux
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Présent contenu vrai
+  assertion x.date_limite_d_affichage = |2026-04-28|
+  assertion x.affichage_dans_le_delai = HorsDelai
+
+#[test]
+déclaration champ d'application TestContestationAvantJugementD76617:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestContestationAvantJugementD76617:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : affichage horodaté à temps mais n’ayant pas pour objet la liste arrêtée après jugement.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-28|
+  définition x.contestation_devant_le_tribunal égal à vrai
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Présent contenu vrai
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Présent contenu faux
+  assertion x.date_limite_d_affichage = |2026-04-28|
+  assertion x.affichage_dans_le_delai = HorsDelai
+
+#[test]
+déclaration champ d'application TestContestationHoraireInconnuD76617:
+  x champ d'application AffichageListesElectionCfe
+champ d'application TestContestationHoraireInconnuD76617:
+  # LEGIARTI000006738753, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : J−2 connu mais l’écart réel de 48 heures n’est pas établi.
+  définition x.date_de_l_election égal à |2026-04-30|
+  définition x.date_d_affichage égal à |2026-04-28|
+  définition x.contestation_devant_le_tribunal égal à vrai
+  définition x.appréciation_lecture_de_la_borne égal à Présent contenu JourLimiteInclus
+  définition x.appréciation_affichage_au_moins_48_heures_avant_scrutin égal à Absent
+  définition x.appréciation_liste_arrêtée_après_décision_du_tribunal égal à Présent contenu vrai
+  assertion x.date_limite_d_affichage = |2026-04-28|
+  assertion x.affichage_dans_le_delai = DelaiAQualifier
+```

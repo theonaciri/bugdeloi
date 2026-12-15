@@ -1,0 +1,234 @@
+#### Article D712-12|LEGIARTI000006738820
+
+En cas de maladie, le fonctionnaire qui ne peut bénéficier de l'un des régimes de congé de maladie, de congé de longue maladie ou de congé de longue durée, prévus par la loi n° 84-16 du 11 janvier 1984 portant dispositions statutaires relatives à la Fonction publique de l'Etat, mais qui remplit les conditions fixées par le livre III du présent code pour avoir droit à l'indemnité journalière mentionnée au 4° de l'article L. 321-1, a droit à une indemnité égale à la somme des éléments suivants : 1°) la moitié ou les deux tiers, suivant le cas, du traitement et des indemnités accessoires, à l'exclusion de celles qui sont attachées à l'exercice des fonctions ou qui ont le caractère de remboursement de frais ; 2°) la moitié ou les deux tiers, suivant les cas, soit de l'indemnité de résidence perçue au moment de l'arrêt de travail s'il est établi que l'intéressé, son conjoint ou les enfants à sa charge continuent à résider dans la localité où ledit intéressé exerce ses fonctions, soit, dans le cas contraire, de la plus avantageuse des indemnités de résidence afférentes aux localités où le fonctionnaire, son conjoint ou les enfants à sa charge résident depuis l'arrêt de travail, sans que cette somme puisse être supérieure à celle calculée dans le premier cas ; 3°) la totalité des avantages familiaux. Toutefois, les maxima prévus par la réglementation du régime général de sécurité sociale sont applicables dans les cas mentionnés au présent article.
+
+Interface `IndemniteMaladieD712_12@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le champ d'application prend la situation du fonctionnaire et renvoie si l'indemnité est due, puis son montant avant et après le plafond du régime général. Les sommes sont calculées avec `combine`, sans module `Argent`.
+
+```catala
+# Déclaration recopiée de la fiche N1. Sa dernière ligne étant tronquée, les entrées et sorties restantes sont complétées d'après sa liste Entrées / Sorties.
+
+déclaration énumération TauxIndemniteD712_12:
+  -- Moitié
+  -- DeuxTiers
+
+déclaration énumération MontantIndemniteD712_12:
+  -- Montant contenu argent
+  -- SansDroit
+  -- MontantÀQualifier
+
+déclaration structure IndemniteAccessoireD712_12:
+  donnée montant contenu argent
+  donnée attachée_à_l_exercice_des_fonctions contenu booléen
+  donnée remboursement_de_frais contenu booléen
+
+déclaration champ d'application IndemniteMaladieD712_12:
+  entrée date_d_application contenu date
+  entrée en_cas_de_maladie contenu booléen
+  entrée peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée contenu booléen
+  entrée remplit_conditions_livre_III_pour_indemnité_journalière contenu booléen
+  entrée traitement contenu argent
+  entrée indemnités_accessoires contenu liste de IndemniteAccessoireD712_12
+  entrée appréciation_taux_moitié_ou_deux_tiers contenu optionnel de TauxIndemniteD712_12
+  entrée indemnité_de_résidence_au_moment_de_l_arrêt contenu argent
+  entrée réside_dans_la_localité_d_exercice_depuis_l_arrêt contenu booléen
+  entrée indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt contenu liste de argent
+  entrée avantages_familiaux contenu argent
+  entrée maxima_régime_général_applicable contenu optionnel de argent
+  résultat droit_à_l_indemnité contenu booléen
+  résultat indemnité_avant_plafond contenu MontantIndemniteD712_12
+  résultat indemnité_à_verser contenu MontantIndemniteD712_12
+  interne base_traitement_et_accessoires contenu argent
+  interne plus_avantageuse_localité contenu argent
+  interne base_résidence contenu argent
+  interne fraction contenu optionnel de décimal
+
+champ d'application IndemniteMaladieD712_12:
+  # LEGIARTI000006738820, date de début de la version : 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  définition droit_à_l_indemnité égal à
+    en_cas_de_maladie
+    et (non peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée)
+    et remplit_conditions_livre_III_pour_indemnité_journalière
+
+  définition base_traitement_et_accessoires égal à
+    combine tout i parmi indemnités_accessoires
+    dans s initialement traitement
+    avec (si (non i.attachée_à_l_exercice_des_fonctions) et (non i.remboursement_de_frais) alors s + i.montant sinon s)
+
+  définition plus_avantageuse_localité égal à
+    combine tout m parmi indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt
+    # LEGIARTI000006738820, 2° : point de départ de la comparaison, sans localité retenue.
+    dans s initialement 0 €
+    avec (si m > s alors m sinon s)
+
+  # TODO juridique : le texte ne dit pas si le plafond du premier cas (indemnité de résidence au moment de l'arrêt) s'applique aussi lorsque l'intéressé ne réside plus dans la localité d'exercice. Lecture retenue : il ne borne que la seconde hypothèse, la plus avantageuse des localités, « sans que cette somme puisse être supérieure à celle calculée dans le premier cas ».
+  définition base_résidence égal à
+    si réside_dans_la_localité_d_exercice_depuis_l_arrêt alors indemnité_de_résidence_au_moment_de_l_arrêt
+    sinon si plus_avantageuse_localité < indemnité_de_résidence_au_moment_de_l_arrêt alors plus_avantageuse_localité
+    sinon indemnité_de_résidence_au_moment_de_l_arrêt
+
+  définition fraction égal à
+    selon appréciation_taux_moitié_ou_deux_tiers sous forme
+    -- Présent contenu t : Présent contenu (selon t sous forme
+      # LEGIARTI000006738820, 1° et 2° : la moitié du montant.
+      -- Moitié : 0,5
+      # LEGIARTI000006738820, 1° et 2° : les deux tiers du montant.
+      -- DeuxTiers : 2,0 / 3,0)
+    -- Absent : Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal, sur chaque terme.
+  définition indemnité_avant_plafond égal à
+    si non droit_à_l_indemnité alors SansDroit
+    sinon selon fraction sous forme
+    -- Présent contenu f : Montant contenu ((base_traitement_et_accessoires * f) + (base_résidence * f) + avantages_familiaux)
+    -- Absent : MontantÀQualifier
+
+  définition indemnité_à_verser égal à
+    selon indemnité_avant_plafond sous forme
+    -- Montant contenu m : (selon maxima_régime_général_applicable sous forme
+      -- Présent contenu p : Montant contenu (si m > p alors p sinon m)
+      -- Absent : Montant contenu m)
+    -- SansDroit : SansDroit
+    -- MontantÀQualifier : MontantÀQualifier
+
+#[test]
+déclaration champ d'application TestIndemniteCasApplication:
+  indemnité champ d'application IndemniteMaladieD712_12
+
+champ d'application TestIndemniteCasApplication:
+  # LEGIARTI000006738820, date de début de la version : le cas s'applique dès le premier jour.
+  définition indemnité.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; (2 000 € + 300 €) × 1/2 + 100 € × 1/2 + 400 € = 1 600 €.
+  définition indemnité.en_cas_de_maladie égal à vrai
+  définition indemnité.peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée égal à faux
+  définition indemnité.remplit_conditions_livre_III_pour_indemnité_journalière égal à vrai
+  définition indemnité.traitement égal à 2 000 €
+  définition indemnité.indemnités_accessoires égal à [IndemniteAccessoireD712_12 { -- montant: 300 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: faux }; IndemniteAccessoireD712_12 { -- montant: 50 € -- attachée_à_l_exercice_des_fonctions: vrai -- remboursement_de_frais: faux }; IndemniteAccessoireD712_12 { -- montant: 20 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: vrai }]
+  définition indemnité.appréciation_taux_moitié_ou_deux_tiers égal à Présent contenu Moitié
+  définition indemnité.indemnité_de_résidence_au_moment_de_l_arrêt égal à 100 €
+  définition indemnité.réside_dans_la_localité_d_exercice_depuis_l_arrêt égal à vrai
+  définition indemnité.indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt égal à [80 €; 120 €]
+  définition indemnité.avantages_familiaux égal à 400 €
+  définition indemnité.maxima_régime_général_applicable égal à Absent
+  assertion indemnité.droit_à_l_indemnité = vrai
+  assertion indemnité.indemnité_avant_plafond = Montant contenu 1 600 €
+  assertion indemnité.indemnité_à_verser = Montant contenu 1 600 €
+
+#[test]
+déclaration champ d'application TestIndemniteCasPlafond:
+  indemnité champ d'application IndemniteMaladieD712_12
+
+champ d'application TestIndemniteCasPlafond:
+  # LEGIARTI000006738820, date de début de la version : le cas s'applique dès le premier jour.
+  définition indemnité.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; (2 400 € + 300 €) × 2/3 + 120 € × 2/3 + 300 € = 2 180 €, plafonnés à 1 000 €.
+  définition indemnité.en_cas_de_maladie égal à vrai
+  définition indemnité.peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée égal à faux
+  définition indemnité.remplit_conditions_livre_III_pour_indemnité_journalière égal à vrai
+  définition indemnité.traitement égal à 2 400 €
+  définition indemnité.indemnités_accessoires égal à [IndemniteAccessoireD712_12 { -- montant: 300 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: faux }]
+  définition indemnité.appréciation_taux_moitié_ou_deux_tiers égal à Présent contenu DeuxTiers
+  définition indemnité.indemnité_de_résidence_au_moment_de_l_arrêt égal à 120 €
+  définition indemnité.réside_dans_la_localité_d_exercice_depuis_l_arrêt égal à faux
+  définition indemnité.indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt égal à [90 €; 150 €]
+  définition indemnité.avantages_familiaux égal à 300 €
+  définition indemnité.maxima_régime_général_applicable égal à Présent contenu 1 000 €
+  assertion indemnité.droit_à_l_indemnité = vrai
+  assertion indemnité.indemnité_avant_plafond = Montant contenu 2 180 €
+  assertion indemnité.indemnité_à_verser = Montant contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestIndemniteAppréciationAbsente:
+  indemnité champ d'application IndemniteMaladieD712_12
+
+champ d'application TestIndemniteAppréciationAbsente:
+  # LEGIARTI000006738820, date de début de la version : le cas s'applique dès le premier jour.
+  définition indemnité.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux n'étant pas qualifié, aucun montant n'est calculé.
+  définition indemnité.en_cas_de_maladie égal à vrai
+  définition indemnité.peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée égal à faux
+  définition indemnité.remplit_conditions_livre_III_pour_indemnité_journalière égal à vrai
+  définition indemnité.traitement égal à 2 000 €
+  définition indemnité.indemnités_accessoires égal à [IndemniteAccessoireD712_12 { -- montant: 300 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: faux }]
+  définition indemnité.appréciation_taux_moitié_ou_deux_tiers égal à Absent
+  définition indemnité.indemnité_de_résidence_au_moment_de_l_arrêt égal à 100 €
+  définition indemnité.réside_dans_la_localité_d_exercice_depuis_l_arrêt égal à vrai
+  définition indemnité.indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt égal à [80 €]
+  définition indemnité.avantages_familiaux égal à 400 €
+  définition indemnité.maxima_régime_général_applicable égal à Absent
+  assertion indemnité.droit_à_l_indemnité = vrai
+  assertion indemnité.indemnité_avant_plafond = MontantÀQualifier
+  assertion indemnité.indemnité_à_verser = MontantÀQualifier
+
+#[test]
+déclaration champ d'application TestIndemniteSansDroitMaladie:
+  indemnité champ d'application IndemniteMaladieD712_12
+
+champ d'application TestIndemniteSansDroitMaladie:
+  # LEGIARTI000006738820, date de début de la version : le cas s'applique dès le premier jour.
+  définition indemnité.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans maladie, l'article ne s'applique pas.
+  définition indemnité.en_cas_de_maladie égal à faux
+  définition indemnité.peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée égal à faux
+  définition indemnité.remplit_conditions_livre_III_pour_indemnité_journalière égal à vrai
+  définition indemnité.traitement égal à 2 000 €
+  définition indemnité.indemnités_accessoires égal à [IndemniteAccessoireD712_12 { -- montant: 300 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: faux }]
+  définition indemnité.appréciation_taux_moitié_ou_deux_tiers égal à Présent contenu Moitié
+  définition indemnité.indemnité_de_résidence_au_moment_de_l_arrêt égal à 100 €
+  définition indemnité.réside_dans_la_localité_d_exercice_depuis_l_arrêt égal à vrai
+  définition indemnité.indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt égal à [80 €]
+  définition indemnité.avantages_familiaux égal à 400 €
+  définition indemnité.maxima_régime_général_applicable égal à Absent
+  assertion indemnité.droit_à_l_indemnité = faux
+  assertion indemnité.indemnité_avant_plafond = SansDroit
+  assertion indemnité.indemnité_à_verser = SansDroit
+
+#[test]
+déclaration champ d'application TestIndemniteSansDroitCongé:
+  indemnité champ d'application IndemniteMaladieD712_12
+
+champ d'application TestIndemniteSansDroitCongé:
+  # LEGIARTI000006738820, date de début de la version : le cas s'applique dès le premier jour.
+  définition indemnité.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un régime de congé est ouvert, l'article ne s'applique pas.
+  définition indemnité.en_cas_de_maladie égal à vrai
+  définition indemnité.peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée égal à vrai
+  définition indemnité.remplit_conditions_livre_III_pour_indemnité_journalière égal à vrai
+  définition indemnité.traitement égal à 2 000 €
+  définition indemnité.indemnités_accessoires égal à [IndemniteAccessoireD712_12 { -- montant: 300 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: faux }]
+  définition indemnité.appréciation_taux_moitié_ou_deux_tiers égal à Présent contenu Moitié
+  définition indemnité.indemnité_de_résidence_au_moment_de_l_arrêt égal à 100 €
+  définition indemnité.réside_dans_la_localité_d_exercice_depuis_l_arrêt égal à vrai
+  définition indemnité.indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt égal à [80 €]
+  définition indemnité.avantages_familiaux égal à 400 €
+  définition indemnité.maxima_régime_général_applicable égal à Absent
+  assertion indemnité.droit_à_l_indemnité = faux
+  assertion indemnité.indemnité_avant_plafond = SansDroit
+  assertion indemnité.indemnité_à_verser = SansDroit
+
+#[test]
+déclaration champ d'application TestIndemniteSansDroitLivreIII:
+  indemnité champ d'application IndemniteMaladieD712_12
+
+champ d'application TestIndemniteSansDroitLivreIII:
+  # LEGIARTI000006738820, date de début de la version : le cas s'applique dès le premier jour.
+  définition indemnité.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans les conditions du livre III, l'article ne s'applique pas.
+  définition indemnité.en_cas_de_maladie égal à vrai
+  définition indemnité.peut_bénéficier_d_un_congé_de_maladie_ou_de_longue_maladie_ou_de_longue_durée égal à faux
+  définition indemnité.remplit_conditions_livre_III_pour_indemnité_journalière égal à faux
+  définition indemnité.traitement égal à 2 000 €
+  définition indemnité.indemnités_accessoires égal à [IndemniteAccessoireD712_12 { -- montant: 300 € -- attachée_à_l_exercice_des_fonctions: faux -- remboursement_de_frais: faux }]
+  définition indemnité.appréciation_taux_moitié_ou_deux_tiers égal à Présent contenu Moitié
+  définition indemnité.indemnité_de_résidence_au_moment_de_l_arrêt égal à 100 €
+  définition indemnité.réside_dans_la_localité_d_exercice_depuis_l_arrêt égal à vrai
+  définition indemnité.indemnités_de_résidence_des_localités_de_résidence_depuis_l_arrêt égal à [80 €]
+  définition indemnité.avantages_familiaux égal à 400 €
+  définition indemnité.maxima_régime_général_applicable égal à Absent
+  assertion indemnité.droit_à_l_indemnité = faux
+  assertion indemnité.indemnité_avant_plafond = SansDroit
+  assertion indemnité.indemnité_à_verser = SansDroit
+```

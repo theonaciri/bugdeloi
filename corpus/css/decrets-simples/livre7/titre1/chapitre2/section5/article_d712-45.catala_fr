@@ -1,0 +1,125 @@
+#### Article D712-45|LEGIARTI000006738852
+
+Le stagiaire qui remplit les conditions fixées par le chapitre 1er du titre IV du livre III pour prétendre au bénéfice d'une pension d'invalidité a droit à une pension liquidée conformément aux prescriptions dudit chapitre, sous réserve des dispositions des alinéas ci-après. Le salaire servant de base au calcul de la pension est le dernier traitement annuel d'activité. Lorsque l'intéressé ayant, en vertu des dispositions statutaires ou du règlement intérieur de l'école, épuisé ses droits soit à un congé de maladie ou de longue durée, soit, le cas échéant, à un congé sans traitement, est licencié ou considéré comme démissionnaire et a droit à une pension, celle-ci est accordée à compter de l'expiration du dernier congé de maladie ou de longue durée ou du congé sans traitement. La liquidation de la pension est effectuée soit sur demande de l'intéressé, soit d'office par l'administration ou l'école dont il relève. Toutefois, cette liquidation ne peut être demandée par l'administration ou l'école tant que l'intéressé n'a pas épuisé ses droits à congé de longue durée. La pension d'invalidité est suspendue au cas où le bénéficiaire reprend ses fonctions.
+
+Interface `PensionInvaliditeStagiaireD712_45@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit le dernier traitement annuel d'activité, la situation de licenciement ou de démission avec droit à pension, la date d'expiration du dernier congé si elle existe, l'épuisement des droits à congé de longue durée et la reprise de fonctions. La sortie donne le salaire de base, l'ouverture de la pension, la faculté de liquidation d'office et la suspension.
+
+```catala
+déclaration énumération OuverturePensionD712_45:
+  -- NonRegleeParCetArticle
+  -- Inconnue
+  -- DateOuverture contenu date
+
+déclaration champ d'application PensionInvaliditeStagiaireD712_45:
+  entrée date_d_application contenu date
+  entrée dernier_traitement_annuel_d_activité contenu argent
+  entrée licencié_ou_considéré_démissionnaire_avec_droit_à_pension contenu booléen
+  entrée date_expiration_du_dernier_congé contenu optionnel de date
+  entrée droits_à_congé_de_longue_durée_épuisés contenu booléen
+  entrée reprise_de_fonctions contenu booléen
+  résultat salaire_de_base_de_la_pension contenu argent
+  résultat ouverture_de_la_pension contenu OuverturePensionD712_45
+  résultat liquidation_d_office_autorisée contenu booléen
+  résultat pension_suspendue contenu booléen
+
+champ d'application PensionInvaliditeStagiaireD712_45:
+  # LEGIARTI000006738852, version applicable à compter du 1985-12-21 : l'article ne s'applique qu'à partir de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D712-45, deuxième phrase : le salaire de base est le dernier traitement annuel d'activité, sans moyenne ni prorata.
+  définition salaire_de_base_de_la_pension égal à dernier_traitement_annuel_d_activité
+
+  # Article D712-45, troisième phrase : pension accordée à compter de l'expiration du dernier congé, si l'intéressé est licencié ou considéré comme démissionnaire avec droit à pension.
+  définition ouverture_de_la_pension égal à
+    si licencié_ou_considéré_démissionnaire_avec_droit_à_pension alors
+      (selon date_expiration_du_dernier_congé sous forme
+       -- Présent contenu date_du_congé : DateOuverture contenu date_du_congé
+       -- Absent : Inconnue)
+    sinon NonRegleeParCetArticle
+
+  # Article D712-45, quatrième phrase : la liquidation d'office n'est possible qu'après épuisement des droits à congé de longue durée.
+  définition liquidation_d_office_autorisée égal à droits_à_congé_de_longue_durée_épuisés
+
+  # Article D712-45, dernière phrase : la pension est suspendue en cas de reprise de fonctions.
+  définition pension_suspendue égal à reprise_de_fonctions
+
+#[test]
+déclaration champ d'application TestPensionStagiaireApplicable:
+  bénéficiaire champ d'application PensionInvaliditeStagiaireD712_45
+
+champ d'application TestPensionStagiaireApplicable:
+  # LEGIARTI000006738852, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire repris tel quel, ouverture à l'expiration du congé.
+  définition bénéficiaire.dernier_traitement_annuel_d_activité égal à 30 000 €
+  définition bénéficiaire.licencié_ou_considéré_démissionnaire_avec_droit_à_pension égal à vrai
+  définition bénéficiaire.date_expiration_du_dernier_congé égal à Présent contenu |1990-03-01|
+  définition bénéficiaire.droits_à_congé_de_longue_durée_épuisés égal à vrai
+  définition bénéficiaire.reprise_de_fonctions égal à faux
+  assertion bénéficiaire.salaire_de_base_de_la_pension = 30 000 €
+  assertion bénéficiaire.ouverture_de_la_pension = DateOuverture contenu |1990-03-01|
+  assertion bénéficiaire.liquidation_d_office_autorisée = vrai
+  assertion bénéficiaire.pension_suspendue = faux
+
+#[test]
+déclaration champ d'application TestPensionStagiaireDateManquante:
+  bénéficiaire champ d'application PensionInvaliditeStagiaireD712_45
+
+champ d'application TestPensionStagiaireDateManquante:
+  # LEGIARTI000006738852, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'expiration absente, donc ouverture inconnue.
+  définition bénéficiaire.dernier_traitement_annuel_d_activité égal à 30 000 €
+  définition bénéficiaire.licencié_ou_considéré_démissionnaire_avec_droit_à_pension égal à vrai
+  définition bénéficiaire.date_expiration_du_dernier_congé égal à Absent
+  définition bénéficiaire.droits_à_congé_de_longue_durée_épuisés égal à vrai
+  définition bénéficiaire.reprise_de_fonctions égal à faux
+  assertion bénéficiaire.ouverture_de_la_pension = Inconnue
+
+#[test]
+déclaration champ d'application TestPensionStagiaireNonLicencie:
+  bénéficiaire champ d'application PensionInvaliditeStagiaireD712_45
+
+champ d'application TestPensionStagiaireNonLicencie:
+  # LEGIARTI000006738852, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans licenciement ni démission avec droit à pension, l'article ne règle pas l'ouverture.
+  définition bénéficiaire.dernier_traitement_annuel_d_activité égal à 30 000 €
+  définition bénéficiaire.licencié_ou_considéré_démissionnaire_avec_droit_à_pension égal à faux
+  définition bénéficiaire.date_expiration_du_dernier_congé égal à Présent contenu |1990-03-01|
+  définition bénéficiaire.droits_à_congé_de_longue_durée_épuisés égal à vrai
+  définition bénéficiaire.reprise_de_fonctions égal à faux
+  assertion bénéficiaire.ouverture_de_la_pension = NonRegleeParCetArticle
+
+#[test]
+déclaration champ d'application TestPensionStagiaireLongueDureeNonEpuisee:
+  bénéficiaire champ d'application PensionInvaliditeStagiaireD712_45
+
+champ d'application TestPensionStagiaireLongueDureeNonEpuisee:
+  # LEGIARTI000006738852, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; congé de longue durée non épuisé, donc liquidation d'office interdite.
+  définition bénéficiaire.dernier_traitement_annuel_d_activité égal à 30 000 €
+  définition bénéficiaire.licencié_ou_considéré_démissionnaire_avec_droit_à_pension égal à vrai
+  définition bénéficiaire.date_expiration_du_dernier_congé égal à Présent contenu |1990-03-01|
+  définition bénéficiaire.droits_à_congé_de_longue_durée_épuisés égal à faux
+  définition bénéficiaire.reprise_de_fonctions égal à faux
+  assertion bénéficiaire.liquidation_d_office_autorisée = faux
+
+#[test]
+déclaration champ d'application TestPensionStagiaireReprise:
+  bénéficiaire champ d'application PensionInvaliditeStagiaireD712_45
+
+champ d'application TestPensionStagiaireReprise:
+  # LEGIARTI000006738852, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; reprise de fonctions, donc pension suspendue.
+  définition bénéficiaire.dernier_traitement_annuel_d_activité égal à 30 000 €
+  définition bénéficiaire.licencié_ou_considéré_démissionnaire_avec_droit_à_pension égal à vrai
+  définition bénéficiaire.date_expiration_du_dernier_congé égal à Présent contenu |1990-03-01|
+  définition bénéficiaire.droits_à_congé_de_longue_durée_épuisés égal à vrai
+  définition bénéficiaire.reprise_de_fonctions égal à vrai
+  assertion bénéficiaire.pension_suspendue = vrai
+```

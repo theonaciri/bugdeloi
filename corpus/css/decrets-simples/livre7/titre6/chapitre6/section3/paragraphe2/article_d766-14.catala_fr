@@ -1,0 +1,132 @@
+#### Article D766-14|LEGIARTI000006738746
+
+Aucun remplacement ou retrait de candidature ne peut être opéré après le dépôt de la liste. Toutefois, un candidat décédé peut être remplacé jusqu'à l'expiration du délai de dépôt des candidatures.
+
+Interface `ModificationListeCfe@v1`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+La sortie est `HorsChamp` avant le dépôt de la liste, `ExceptionApplicable` pour le remplacement d'un candidat décédé jusqu'à l'expiration du délai (jour inclus), et `ModificationInterdite` dans les autres cas après le dépôt.
+
+```catala
+déclaration énumération ModificationListeCfeType:
+  -- Remplacement
+  -- Retrait
+
+déclaration énumération ModificationListeCfeDecision:
+  -- HorsChamp
+  -- ExceptionApplicable
+  -- ModificationInterdite
+
+déclaration champ d'application ModificationListeCfe:
+  entrée date_d_application contenu date
+  entrée type_de_modification contenu ModificationListeCfeType
+  entrée liste_deja_deposee contenu booléen
+  entrée candidat_decede contenu booléen
+  entrée date_de_modification contenu date
+  entrée date_limite_de_depot_des_candidatures contenu date
+  résultat modification_autorisee contenu ModificationListeCfeDecision
+  interne est_exception contenu booléen
+
+champ d'application ModificationListeCfe:
+  # LEGIARTI000006738746, version applicable à compter du 2002-04-21 : la règle ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |2002-04-21|
+
+  # LEGIARTI000006738746, deuxième phrase : remplacement d'un candidat décédé jusqu'à l'expiration du délai de dépôt, jour inclus.
+  définition est_exception égal à
+    (type_de_modification = Remplacement) et candidat_decede et (date_de_modification <= date_limite_de_depot_des_candidatures)
+
+  # LEGIARTI000006738746, première phrase : avant le dépôt de la liste, l'article ne régit pas la modification.
+  définition modification_autorisee sous condition non liste_deja_deposee conséquence égal à HorsChamp
+
+  # LEGIARTI000006738746, première phrase : après le dépôt de la liste, aucun remplacement ni retrait.
+  étiquette règle_interdiction
+  définition modification_autorisee sous condition liste_deja_deposee conséquence égal à ModificationInterdite
+
+  # LEGIARTI000006738746, deuxième phrase : « Toutefois, … » écarte l'interdiction.
+  étiquette exception_remplacement exception règle_interdiction
+  définition modification_autorisee sous condition liste_deja_deposee et est_exception conséquence égal à ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestModificationExceptionApplicable:
+  m champ d'application ModificationListeCfe
+
+champ d'application TestModificationExceptionApplicable:
+  # LEGIARTI000006738746, date de début de la version : le cas s'applique dès le premier jour.
+  définition m.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remplacement d'un candidat décédé, liste déjà déposée, modification le dernier jour du délai : ExceptionApplicable.
+  définition m.type_de_modification égal à Remplacement
+  définition m.liste_deja_deposee égal à vrai
+  définition m.candidat_decede égal à vrai
+  # Cas d'essai synthétique : modification le jour de l'expiration, borne incluse.
+  définition m.date_de_modification égal à |2026-01-15|
+  # Cas d'essai synthétique : expiration du délai de dépôt des candidatures.
+  définition m.date_limite_de_depot_des_candidatures égal à |2026-01-15|
+  assertion m.modification_autorisee = ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestModificationHorsChamp:
+  m champ d'application ModificationListeCfe
+
+champ d'application TestModificationHorsChamp:
+  # LEGIARTI000006738746, date de début de la version : le cas s'applique dès le premier jour.
+  définition m.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : même cas que le test d'exception, mais la liste n'est pas encore déposée : HorsChamp.
+  définition m.type_de_modification égal à Remplacement
+  définition m.liste_deja_deposee égal à faux
+  définition m.candidat_decede égal à vrai
+  # Cas d'essai synthétique : modification avant l'expiration.
+  définition m.date_de_modification égal à |2026-01-10|
+  # Cas d'essai synthétique : expiration du délai de dépôt des candidatures.
+  définition m.date_limite_de_depot_des_candidatures égal à |2026-01-15|
+  assertion m.modification_autorisee = HorsChamp
+
+#[test]
+déclaration champ d'application TestModificationRetrait:
+  m champ d'application ModificationListeCfe
+
+champ d'application TestModificationRetrait:
+  # LEGIARTI000006738746, date de début de la version : le cas s'applique dès le premier jour.
+  définition m.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : retrait d'un candidat décédé après le dépôt, avant l'expiration : l'exception ne couvre que le remplacement, donc ModificationInterdite.
+  définition m.type_de_modification égal à Retrait
+  définition m.liste_deja_deposee égal à vrai
+  définition m.candidat_decede égal à vrai
+  # Cas d'essai synthétique : modification avant l'expiration.
+  définition m.date_de_modification égal à |2026-01-10|
+  # Cas d'essai synthétique : expiration du délai de dépôt des candidatures.
+  définition m.date_limite_de_depot_des_candidatures égal à |2026-01-15|
+  assertion m.modification_autorisee = ModificationInterdite
+
+#[test]
+déclaration champ d'application TestModificationCandidatVivant:
+  m champ d'application ModificationListeCfe
+
+champ d'application TestModificationCandidatVivant:
+  # LEGIARTI000006738746, date de début de la version : le cas s'applique dès le premier jour.
+  définition m.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : remplacement d'un candidat vivant après le dépôt, avant l'expiration : l'exception ne vaut que pour un candidat décédé, donc ModificationInterdite.
+  définition m.type_de_modification égal à Remplacement
+  définition m.liste_deja_deposee égal à vrai
+  définition m.candidat_decede égal à faux
+  # Cas d'essai synthétique : modification avant l'expiration.
+  définition m.date_de_modification égal à |2026-01-10|
+  # Cas d'essai synthétique : expiration du délai de dépôt des candidatures.
+  définition m.date_limite_de_depot_des_candidatures égal à |2026-01-15|
+  assertion m.modification_autorisee = ModificationInterdite
+
+#[test]
+déclaration champ d'application TestModificationApresExpiration:
+  m champ d'application ModificationListeCfe
+
+champ d'application TestModificationApresExpiration:
+  # LEGIARTI000006738746, date de début de la version : le cas s'applique dès le premier jour.
+  définition m.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : remplacement d'un candidat décédé après le dépôt, un jour après l'expiration : ModificationInterdite.
+  définition m.type_de_modification égal à Remplacement
+  définition m.liste_deja_deposee égal à vrai
+  définition m.candidat_decede égal à vrai
+  # Cas d'essai synthétique : modification le lendemain de l'expiration.
+  définition m.date_de_modification égal à |2026-01-16|
+  # Cas d'essai synthétique : expiration du délai de dépôt des candidatures.
+  définition m.date_limite_de_depot_des_candidatures égal à |2026-01-15|
+  assertion m.modification_autorisee = ModificationInterdite
+```
