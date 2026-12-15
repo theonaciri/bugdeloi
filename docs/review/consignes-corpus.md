@@ -22,8 +22,8 @@ le numéro de version le plus élevé parmi `corpus/analyses/<LEGIARTI>.vN.md`, 
 4. Constantes de la règle : chaque montant, taux, seuil, durée ou date des définitions et règles du champ
    d'application (hors tests) est précédé, dans les trois lignes au-dessus, d'un commentaire qui cite
    l'article et l'alinéa qui le fixent. Aucune valeur de règle absente du texte.
-5. Version : une assertion borne `date_d_application` au début de validité de la version citée (et à sa fin
-   si elle est connue).
+5. Version : contrôle les bornes LEGI et leur ordre par rapport au délai métier ; voir
+   [C-T7](corpus.md#traductions-n2-c-t-agentsmd-7-et-7-bis-points-8-à-11).
 6. Tests : au moins un champ d'application `#[test]` avec des `assertion`, un cas par règle, par branche et
    par exclusion (un cas où l'article s'applique, un cas par condition booléenne mise seule à la valeur qui
    écarte l'article, un cas par valeur d'énumération, et des valeurs distinctes pour les entrées entre lesquelles la
@@ -51,8 +51,8 @@ le numéro de version le plus élevé parmi `corpus/analyses/<LEGIARTI>.vN.md`, 
     - valeur d'énumération ;
     - périodes chevauchantes ou finissant le même jour ;
     - scénario irréalisable à corriger.
-      Arrondi : un produit `argent` × `décimal` arrondi au centime par Catala, accompagné d'un `# TODO juridique`,
-      suffit quand l'écart possible reste inférieur à 1 € ; un finding `ARRONDI` (AGENTS.md §4.4) n'existe qu'au-delà.
+      Arrondi : applique le critère C-T6 du [guide N2](corpus.md#traductions-n2-c-t-agentsmd-7-et-7-bis-points-8-à-11),
+      indépendamment du seuil de classement `ARRONDI` (AGENTS.md §4.4).
       Compilation et contrôles déjà garantis par `corpus-check` (ne pas répéter ni commenter quand la CI est verte) :
 
 - empreinte et texte officiel LEGI identiques à la fiche d'analyse ;
@@ -92,7 +92,8 @@ Distinction des provenances (`source.kind`) :
    BOFiP réel, soit de passer le cas complémentaire en `kind: llm_blind`).
 2. Exactitude juridique des résultats attendus des cas `llm_blind` par rapport au texte LEGI et à l'interface.
 3. Respect de `blind_to` : aucun signe que les cas ont été recopiés depuis les tests internes du `.catala_fr`.
-4. Couverture d'au moins un seuil ou une borne de la règle (y compris via un cas complémentaire `llm_blind`).
+4. Couverture et force des cas : applique C-O4 du [guide N3](corpus.md#oracles-n3-c-o-agentsmd-41-et-43),
+   y compris via un cas complémentaire `llm_blind`.
    Ne bloque pas (`REQUEST_CHANGES`) sur le style, le nombre de cas ou la présence de cas `llm_blind`
    complémentaires dès lors que le nœud a au moins un cas non-LLM exact, couvre au moins un seuil ou une borne
    et qu'aucune valeur attendue n'est fausse.
@@ -127,7 +128,7 @@ elle dit explicitement ce qui change par rapport à la version précédente.
 Applique ensuite la méthode d'analyse de `corpus/README.md` :
 
 1. Fais le **test des deux cas aux mêmes entrées** : signale si deux situations juridiquement différentes donnent les mêmes entrées (ex. établissement principal vs secondaire, double consommation d'un même montant, identifiant de regroupement manquant). Ne demande pas toutefois de rendre optionnel chaque sous-champ d'une structure d'historique pour des relevés partiels quand la fiche documente explicitement que son contrat attend des relevés complets.
-2. Vérifie l'unité de calcul (par engagement, par opération, par exercice), l'ordre des décisions (admission, exécution, manquement) et l'état antérieur nécessaire pour les règles étalées dans le temps (ex. tranches déjà imposées).
+2. Vérifie l'unité de calcul (par engagement, par opération, par exercice), l'ordre des décisions (admission, exécution, manquement) et l'état antérieur nécessaire pour les règles étalées dans le temps (ex. tranches déjà imposées). Applique C-A2 et C-A7 du [guide N1](corpus.md#fiches-danalyse-n1-c-a-agentsmd-7-bis-points-1-à-7).
 3. **Distinction stricte Loi vs Doctrine (BOFiP) et Jurisprudence (AGENTS.md §3.3)** : ne demande JAMAIS d'intégrer une règle issue du BOFiP ou de la jurisprudence (Conseil d'État, Cour de cassation) dans la couche Loi ; recommande au plus une mention dans « Limite de la fiche ».
 4. **Dates LEGI** : ne conteste pas une date de début ou de fin issue de la base LEGI locale sur la seule foi d'une page web en cache sans vérifier le texte consolidé (ordonnance ou loi modificative au Journal officiel).
 5. **Ne bloque pas (`REQUEST_CHANGES`) sur des cas spéculatifs ou jurisprudentiels** : réserve les commentaires bloquants aux erreurs factuelles ou omissions manifestes du texte LEGI littéral.
