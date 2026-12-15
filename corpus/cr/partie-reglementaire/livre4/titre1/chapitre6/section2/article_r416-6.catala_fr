@@ -2,13 +2,15 @@
 
 Feux de croisement. I. - Les cyclomoteurs et les quadricycles légers à moteur doivent circuler avec le ou leurs feux de croisement allumés. II. - Les autres véhicules à moteur doivent circuler avec le ou leurs feux de croisement allumés, à l'exclusion des feux de route : 1° Quand le véhicule risque d'éblouir d'autres usagers : a) Au moment où il s'apprête à croiser un autre véhicule ; b) Lorsqu'il suit un autre véhicule à faible distance, sauf lors d'une manoeuvre de dépassement ; 2° Quand le véhicule circule en agglomération sur une route suffisamment éclairée et hors agglomération sur une route éclairée en continu dès lors que cet éclairage est tel qu'il permet au conducteur de voir distinctement à une distance suffisante ; 3° Quand la visibilité est réduite en raison des circonstances atmosphériques. Toutefois, en agglomération, même par temps de pluie, cette disposition ne s'applique pas aux véhicules à moteur autres que les motocyclettes qui circulent avec au moins leurs feux de position allumés, lorsque la chaussée est suffisamment éclairée et que cet éclairage permet au conducteur de voir distinctement à une distance suffisante. III. - La substitution des feux de croisement aux feux de route doit se faire suffisamment à l'avance pour ne pas gêner la progression des autres usagers. IV. - Lorsqu'il est fait usage des feux de route, les feux de croisement peuvent être utilisés simultanément. V. - Le fait, pour tout conducteur, de contrevenir aux dispositions du présent article est puni de l'amende prévue pour les contraventions de la quatrième classe.
 
-Interface `RouteR416_6@v1`.
+Interface `RouteR416_6@v2`.
 
 ```catala
 déclaration champ d'application RouteR416_6:
   entrée date_d_application contenu date
   entrée cyclomoteur_ou_quadricycle_leger contenu booléen
   entrée feux_croisement_allumes contenu booléen
+  entrée feux_route_allumes contenu booléen
+  entrée nuit_ou_visibilité_insuffisante contenu booléen
   entrée vehicule_moteur_non_cyclo_ni_quadri contenu booléen
   entrée croisement_autre_vehicule contenu booléen
   entrée suit_vehicule_faible_distance contenu booléen
@@ -20,6 +22,10 @@ déclaration champ d'application RouteR416_6:
   entrée visibilite_reduite_atmospherique contenu booléen
   entrée motocyclette contenu booléen
   entrée feux_position_allumes contenu booléen
+  interne risque_éblouissement contenu booléen
+  interne éclairage_du_2e contenu booléen
+  interne dérogation_atmosphérique_du_3e contenu booléen
+  interne croisement_exclusif_requis contenu booléen
   résultat infraction_feux_croisement_cyclo contenu booléen
   résultat infraction_feux_croisement_vehicule contenu booléen
   résultat classe_contravention contenu entier
@@ -27,9 +33,31 @@ déclaration champ d'application RouteR416_6:
 champ d'application RouteR416_6:
   # Début de version LEGI 2001-06-01 · LEGIARTI000006842262
   assertion date_d_application >= |2001-06-01|
-  # Article R416-6 | LEGIARTI000006842262@2001-06-01 — I : cyclomoteurs et quadricycles légers à moteur circulent avec feux de croisement allumés (entrées cyclomoteur_ou_quadricycle_leger, feux_croisement_allumes). II : les autres véhicules à moteur ont les feux de croisement allumés, hors feux de route, dans trois cas : cond1 = 1° croisement d’un autre véhicule (croisement_autre_vehicule) ou suivi à faible distance hors dépassement (suit_vehicule_faible_distance, depassement_en_cours) ; cond2 = 2° agglomération sur route suffisamment éclairée (route_suffisamment_eclairee) ou hors agglomération sur route éclairée en continu permettant de voir à distance suffisante (route_eclairee_en_continu, eclairage_permet_voir_distance) ; cond3 = 3° visibilité réduite par les circonstances atmosphériques (visibilite_reduite_atmospherique). Exception « toutefois » : en agglomération, même sous la pluie, cond2 et cond3 ne s’appliquent pas aux véhicules autres que motocyclettes, feux de position allumés, route suffisamment éclairée et distance de vue suffisante (exc, entrées motocyclette et feux_position_allumes). TODO juridique : la portée du « toutefois » est lue comme ne valant que pour cond2 et cond3 ; la cond1 reste applicable. III : substitution à anticiper, non calculable. IV : feux de croisement pouvant rester allumés avec les feux de route, sans obligation. Sanction : quatrième classe (classe 4). Constantes : aucune chiffrée, le texte ne fixe que les cas.
-  définition infraction_feux_croisement_cyclo égal à cyclomoteur_ou_quadricycle_leger et (non feux_croisement_allumes)
-  définition infraction_feux_croisement_vehicule égal à vehicule_moteur_non_cyclo_ni_quadri et (non feux_croisement_allumes) et ((croisement_autre_vehicule ou (suit_vehicule_faible_distance et (non depassement_en_cours))) ou (((en_agglomeration et route_suffisamment_eclairee) ou ((non en_agglomeration) et route_eclairee_en_continu et eclairage_permet_voir_distance) ou visibilite_reduite_atmospherique) et (non (en_agglomeration et (non motocyclette) et feux_position_allumes et route_suffisamment_eclairee et eclairage_permet_voir_distance))))
+  # Articles R416-4 et R416-6, I : champ de nuit ou par visibilité insuffisante ; le I exige les feux de croisement.
+  définition infraction_feux_croisement_cyclo égal à
+    nuit_ou_visibilité_insuffisante et cyclomoteur_ou_quadricycle_leger et non feux_croisement_allumes
+
+  # R416-6, II, 1° : croisement ou suivi à faible distance hors dépassement.
+  définition risque_éblouissement égal à
+    croisement_autre_vehicule ou (suit_vehicule_faible_distance et non depassement_en_cours)
+
+  # R416-6, II, 2° : motif d’éclairage de la route, indépendant de la météo.
+  définition éclairage_du_2e égal à
+    (en_agglomeration et route_suffisamment_eclairee)
+    ou (non en_agglomeration et route_eclairee_en_continu et eclairage_permet_voir_distance)
+
+  # R416-6, II, 3° : l’exception ne neutralise que le motif atmosphérique.
+  définition dérogation_atmosphérique_du_3e égal à
+    en_agglomeration et non motocyclette et feux_position_allumes
+    et route_suffisamment_eclairee et eclairage_permet_voir_distance
+
+  définition croisement_exclusif_requis égal à
+    nuit_ou_visibilité_insuffisante et vehicule_moteur_non_cyclo_ni_quadri
+    et (risque_éblouissement ou éclairage_du_2e ou (visibilite_reduite_atmospherique et non dérogation_atmosphérique_du_3e))
+
+  # R416-6, II et IV : l’usage simultané ne déroge pas à l’exclusion des feux de route quand le II s’applique.
+  définition infraction_feux_croisement_vehicule égal à
+    croisement_exclusif_requis et (non feux_croisement_allumes ou feux_route_allumes)
   # Article R416-6 | LEGIARTI000006842262@2001-06-01 — Sanction : quatrième classe pour le manquement aux I et II ; hors manquement, 0 (sortie de convention, aucune contravention).
   définition classe_contravention égal à si infraction_feux_croisement_cyclo ou infraction_feux_croisement_vehicule alors 4 sinon 0
 ```
@@ -44,12 +72,21 @@ déclaration champ d'application TestRouteR416_6:
   cas_5 champ d'application RouteR416_6
   cas_6 champ d'application RouteR416_6
   cas_7 champ d'application RouteR416_6
+  route_et_croisement_incompatibles champ d'application RouteR416_6
+  cumul_hors_du_ii champ d'application RouteR416_6
+  hors_champ_de_jour champ d'application RouteR416_6
+  cyclo_de_jour_hors_champ champ d'application RouteR416_6
+  positions_seuls_route_eclairee champ d'application RouteR416_6
+  positions_pluie_route_eclairee champ d'application RouteR416_6
+  route_allume_sous_la_pluie champ d'application RouteR416_6
 
 champ d'application TestRouteR416_6:
   # Cas d'essai synthétique : article R416-6 (LEGIARTI000006842262), scénario 1, version du 2001-06-01.
   définition cas_1.date_d_application égal à |2001-06-01|
   définition cas_1.cyclomoteur_ou_quadricycle_leger égal à vrai
   définition cas_1.feux_croisement_allumes égal à faux
+  définition cas_1.feux_route_allumes égal à faux
+  définition cas_1.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_1.vehicule_moteur_non_cyclo_ni_quadri égal à faux
   définition cas_1.croisement_autre_vehicule égal à faux
   définition cas_1.suit_vehicule_faible_distance égal à faux
@@ -67,6 +104,8 @@ champ d'application TestRouteR416_6:
   définition cas_2.date_d_application égal à |2001-06-01|
   définition cas_2.cyclomoteur_ou_quadricycle_leger égal à vrai
   définition cas_2.feux_croisement_allumes égal à vrai
+  définition cas_2.feux_route_allumes égal à faux
+  définition cas_2.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_2.vehicule_moteur_non_cyclo_ni_quadri égal à faux
   définition cas_2.croisement_autre_vehicule égal à faux
   définition cas_2.suit_vehicule_faible_distance égal à faux
@@ -83,6 +122,8 @@ champ d'application TestRouteR416_6:
   définition cas_3.date_d_application égal à |2001-06-01|
   définition cas_3.cyclomoteur_ou_quadricycle_leger égal à faux
   définition cas_3.feux_croisement_allumes égal à faux
+  définition cas_3.feux_route_allumes égal à faux
+  définition cas_3.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_3.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
   définition cas_3.croisement_autre_vehicule égal à vrai
   définition cas_3.suit_vehicule_faible_distance égal à faux
@@ -100,6 +141,8 @@ champ d'application TestRouteR416_6:
   définition cas_4.date_d_application égal à |2001-06-01|
   définition cas_4.cyclomoteur_ou_quadricycle_leger égal à faux
   définition cas_4.feux_croisement_allumes égal à vrai
+  définition cas_4.feux_route_allumes égal à faux
+  définition cas_4.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_4.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
   définition cas_4.croisement_autre_vehicule égal à vrai
   définition cas_4.suit_vehicule_faible_distance égal à faux
@@ -116,6 +159,8 @@ champ d'application TestRouteR416_6:
   définition cas_5.date_d_application égal à |2001-06-01|
   définition cas_5.cyclomoteur_ou_quadricycle_leger égal à faux
   définition cas_5.feux_croisement_allumes égal à faux
+  définition cas_5.feux_route_allumes égal à faux
+  définition cas_5.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_5.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
   définition cas_5.croisement_autre_vehicule égal à faux
   définition cas_5.suit_vehicule_faible_distance égal à vrai
@@ -132,6 +177,8 @@ champ d'application TestRouteR416_6:
   définition cas_6.date_d_application égal à |2001-06-01|
   définition cas_6.cyclomoteur_ou_quadricycle_leger égal à faux
   définition cas_6.feux_croisement_allumes égal à faux
+  définition cas_6.feux_route_allumes égal à faux
+  définition cas_6.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_6.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
   définition cas_6.croisement_autre_vehicule égal à faux
   définition cas_6.suit_vehicule_faible_distance égal à vrai
@@ -148,6 +195,8 @@ champ d'application TestRouteR416_6:
   définition cas_7.date_d_application égal à |2001-06-01|
   définition cas_7.cyclomoteur_ou_quadricycle_leger égal à faux
   définition cas_7.feux_croisement_allumes égal à faux
+  définition cas_7.feux_route_allumes égal à faux
+  définition cas_7.nuit_ou_visibilité_insuffisante égal à vrai
   définition cas_7.vehicule_moteur_non_cyclo_ni_quadri égal à faux
   définition cas_7.croisement_autre_vehicule égal à vrai
   définition cas_7.suit_vehicule_faible_distance égal à vrai
@@ -160,4 +209,137 @@ champ d'application TestRouteR416_6:
   définition cas_7.motocyclette égal à faux
   définition cas_7.feux_position_allumes égal à faux
   assertion cas_7.classe_contravention = 0
+  # II, 1° : le croisement est allumé mais le feu de route doit être éteint.
+  définition route_et_croisement_incompatibles.date_d_application égal à |2001-06-01|
+  définition route_et_croisement_incompatibles.cyclomoteur_ou_quadricycle_leger égal à faux
+  définition route_et_croisement_incompatibles.feux_croisement_allumes égal à vrai
+  définition route_et_croisement_incompatibles.feux_route_allumes égal à vrai
+  définition route_et_croisement_incompatibles.nuit_ou_visibilité_insuffisante égal à vrai
+  définition route_et_croisement_incompatibles.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
+  définition route_et_croisement_incompatibles.croisement_autre_vehicule égal à vrai
+  définition route_et_croisement_incompatibles.suit_vehicule_faible_distance égal à faux
+  définition route_et_croisement_incompatibles.depassement_en_cours égal à faux
+  définition route_et_croisement_incompatibles.en_agglomeration égal à faux
+  définition route_et_croisement_incompatibles.route_suffisamment_eclairee égal à faux
+  définition route_et_croisement_incompatibles.route_eclairee_en_continu égal à faux
+  définition route_et_croisement_incompatibles.eclairage_permet_voir_distance égal à faux
+  définition route_et_croisement_incompatibles.visibilite_reduite_atmospherique égal à faux
+  définition route_et_croisement_incompatibles.motocyclette égal à faux
+  définition route_et_croisement_incompatibles.feux_position_allumes égal à faux
+  assertion route_et_croisement_incompatibles.infraction_feux_croisement_vehicule = vrai
+  assertion route_et_croisement_incompatibles.classe_contravention = 4
+  # IV : cumul possible hors des motifs du II.
+  définition cumul_hors_du_ii.date_d_application égal à |2001-06-01|
+  définition cumul_hors_du_ii.cyclomoteur_ou_quadricycle_leger égal à faux
+  définition cumul_hors_du_ii.feux_croisement_allumes égal à vrai
+  définition cumul_hors_du_ii.feux_route_allumes égal à vrai
+  définition cumul_hors_du_ii.nuit_ou_visibilité_insuffisante égal à vrai
+  définition cumul_hors_du_ii.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
+  définition cumul_hors_du_ii.croisement_autre_vehicule égal à faux
+  définition cumul_hors_du_ii.suit_vehicule_faible_distance égal à faux
+  définition cumul_hors_du_ii.depassement_en_cours égal à faux
+  définition cumul_hors_du_ii.en_agglomeration égal à faux
+  définition cumul_hors_du_ii.route_suffisamment_eclairee égal à faux
+  définition cumul_hors_du_ii.route_eclairee_en_continu égal à faux
+  définition cumul_hors_du_ii.eclairage_permet_voir_distance égal à faux
+  définition cumul_hors_du_ii.visibilite_reduite_atmospherique égal à faux
+  définition cumul_hors_du_ii.motocyclette égal à faux
+  définition cumul_hors_du_ii.feux_position_allumes égal à faux
+  assertion cumul_hors_du_ii.infraction_feux_croisement_vehicule = faux
+  assertion cumul_hors_du_ii.classe_contravention = 0
+  # R416-4 : jour de bonne visibilité ; le II ne se déclenche pas.
+  définition hors_champ_de_jour.date_d_application égal à |2001-06-01|
+  définition hors_champ_de_jour.cyclomoteur_ou_quadricycle_leger égal à faux
+  définition hors_champ_de_jour.feux_croisement_allumes égal à vrai
+  définition hors_champ_de_jour.feux_route_allumes égal à vrai
+  définition hors_champ_de_jour.nuit_ou_visibilité_insuffisante égal à faux
+  définition hors_champ_de_jour.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
+  définition hors_champ_de_jour.croisement_autre_vehicule égal à vrai
+  définition hors_champ_de_jour.suit_vehicule_faible_distance égal à faux
+  définition hors_champ_de_jour.depassement_en_cours égal à faux
+  définition hors_champ_de_jour.en_agglomeration égal à faux
+  définition hors_champ_de_jour.route_suffisamment_eclairee égal à faux
+  définition hors_champ_de_jour.route_eclairee_en_continu égal à faux
+  définition hors_champ_de_jour.eclairage_permet_voir_distance égal à faux
+  définition hors_champ_de_jour.visibilite_reduite_atmospherique égal à faux
+  définition hors_champ_de_jour.motocyclette égal à faux
+  définition hors_champ_de_jour.feux_position_allumes égal à faux
+  assertion hors_champ_de_jour.infraction_feux_croisement_vehicule = faux
+  assertion hors_champ_de_jour.classe_contravention = 0
+  # R416-4 et R416-6 I : ce champ ne statue pas sur d’autres dispositions applicables de jour.
+  définition cyclo_de_jour_hors_champ.date_d_application égal à |2001-06-01|
+  définition cyclo_de_jour_hors_champ.cyclomoteur_ou_quadricycle_leger égal à vrai
+  définition cyclo_de_jour_hors_champ.feux_croisement_allumes égal à faux
+  définition cyclo_de_jour_hors_champ.feux_route_allumes égal à faux
+  définition cyclo_de_jour_hors_champ.nuit_ou_visibilité_insuffisante égal à faux
+  définition cyclo_de_jour_hors_champ.vehicule_moteur_non_cyclo_ni_quadri égal à faux
+  définition cyclo_de_jour_hors_champ.croisement_autre_vehicule égal à faux
+  définition cyclo_de_jour_hors_champ.suit_vehicule_faible_distance égal à faux
+  définition cyclo_de_jour_hors_champ.depassement_en_cours égal à faux
+  définition cyclo_de_jour_hors_champ.en_agglomeration égal à faux
+  définition cyclo_de_jour_hors_champ.route_suffisamment_eclairee égal à faux
+  définition cyclo_de_jour_hors_champ.route_eclairee_en_continu égal à faux
+  définition cyclo_de_jour_hors_champ.eclairage_permet_voir_distance égal à faux
+  définition cyclo_de_jour_hors_champ.visibilite_reduite_atmospherique égal à faux
+  définition cyclo_de_jour_hors_champ.motocyclette égal à faux
+  définition cyclo_de_jour_hors_champ.feux_position_allumes égal à faux
+  assertion non cyclo_de_jour_hors_champ.infraction_feux_croisement_cyclo
+  assertion cyclo_de_jour_hors_champ.classe_contravention = 0
+  # II, 2° : les feux de position seuls ne satisfont pas le motif d’éclairage, même sans pluie.
+  définition positions_seuls_route_eclairee.date_d_application égal à |2001-06-01|
+  définition positions_seuls_route_eclairee.cyclomoteur_ou_quadricycle_leger égal à faux
+  définition positions_seuls_route_eclairee.feux_croisement_allumes égal à faux
+  définition positions_seuls_route_eclairee.feux_route_allumes égal à faux
+  définition positions_seuls_route_eclairee.nuit_ou_visibilité_insuffisante égal à vrai
+  définition positions_seuls_route_eclairee.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
+  définition positions_seuls_route_eclairee.croisement_autre_vehicule égal à faux
+  définition positions_seuls_route_eclairee.suit_vehicule_faible_distance égal à faux
+  définition positions_seuls_route_eclairee.depassement_en_cours égal à faux
+  définition positions_seuls_route_eclairee.en_agglomeration égal à vrai
+  définition positions_seuls_route_eclairee.route_suffisamment_eclairee égal à vrai
+  définition positions_seuls_route_eclairee.route_eclairee_en_continu égal à faux
+  définition positions_seuls_route_eclairee.eclairage_permet_voir_distance égal à vrai
+  définition positions_seuls_route_eclairee.visibilite_reduite_atmospherique égal à faux
+  définition positions_seuls_route_eclairee.motocyclette égal à faux
+  définition positions_seuls_route_eclairee.feux_position_allumes égal à vrai
+  assertion positions_seuls_route_eclairee.infraction_feux_croisement_vehicule = vrai
+  assertion positions_seuls_route_eclairee.classe_contravention = 4
+  # II, 2° et 3° : l’exception atmosphérique ne neutralise pas le motif indépendant d’éclairage.
+  définition positions_pluie_route_eclairee.date_d_application égal à |2001-06-01|
+  définition positions_pluie_route_eclairee.cyclomoteur_ou_quadricycle_leger égal à faux
+  définition positions_pluie_route_eclairee.feux_croisement_allumes égal à faux
+  définition positions_pluie_route_eclairee.feux_route_allumes égal à faux
+  définition positions_pluie_route_eclairee.nuit_ou_visibilité_insuffisante égal à vrai
+  définition positions_pluie_route_eclairee.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
+  définition positions_pluie_route_eclairee.croisement_autre_vehicule égal à faux
+  définition positions_pluie_route_eclairee.suit_vehicule_faible_distance égal à faux
+  définition positions_pluie_route_eclairee.depassement_en_cours égal à faux
+  définition positions_pluie_route_eclairee.en_agglomeration égal à vrai
+  définition positions_pluie_route_eclairee.route_suffisamment_eclairee égal à vrai
+  définition positions_pluie_route_eclairee.route_eclairee_en_continu égal à faux
+  définition positions_pluie_route_eclairee.eclairage_permet_voir_distance égal à vrai
+  définition positions_pluie_route_eclairee.visibilite_reduite_atmospherique égal à vrai
+  définition positions_pluie_route_eclairee.motocyclette égal à faux
+  définition positions_pluie_route_eclairee.feux_position_allumes égal à vrai
+  assertion positions_pluie_route_eclairee.infraction_feux_croisement_vehicule = vrai
+  assertion positions_pluie_route_eclairee.classe_contravention = 4
+  # II, 2° : même sous la pluie, l’exception du 3° n’autorise pas les feux de route sur chaussée suffisamment éclairée.
+  définition route_allume_sous_la_pluie.date_d_application égal à |2001-06-01|
+  définition route_allume_sous_la_pluie.cyclomoteur_ou_quadricycle_leger égal à faux
+  définition route_allume_sous_la_pluie.feux_croisement_allumes égal à vrai
+  définition route_allume_sous_la_pluie.feux_route_allumes égal à vrai
+  définition route_allume_sous_la_pluie.nuit_ou_visibilité_insuffisante égal à vrai
+  définition route_allume_sous_la_pluie.vehicule_moteur_non_cyclo_ni_quadri égal à vrai
+  définition route_allume_sous_la_pluie.croisement_autre_vehicule égal à faux
+  définition route_allume_sous_la_pluie.suit_vehicule_faible_distance égal à faux
+  définition route_allume_sous_la_pluie.depassement_en_cours égal à faux
+  définition route_allume_sous_la_pluie.en_agglomeration égal à vrai
+  définition route_allume_sous_la_pluie.route_suffisamment_eclairee égal à vrai
+  définition route_allume_sous_la_pluie.route_eclairee_en_continu égal à faux
+  définition route_allume_sous_la_pluie.eclairage_permet_voir_distance égal à vrai
+  définition route_allume_sous_la_pluie.visibilite_reduite_atmospherique égal à vrai
+  définition route_allume_sous_la_pluie.motocyclette égal à faux
+  définition route_allume_sous_la_pluie.feux_position_allumes égal à vrai
+  assertion route_allume_sous_la_pluie.infraction_feux_croisement_vehicule = vrai
+  assertion route_allume_sous_la_pluie.classe_contravention = 4
 ```
