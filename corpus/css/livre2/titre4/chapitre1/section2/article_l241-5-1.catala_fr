@@ -4,7 +4,7 @@ Pour tenir compte des risques particuliers encourus par les salariés mis à la 
 
 Interface `RepartitionCoutAccidentTravailInterim@v1`. Version applicable à compter du 1990-07-14, sans date de fin connue.
 
-L'appelant fournit les conditions de l'accident et de l'entreprise utilisatrice. La sortie donne la part du coût restant à l'entreprise utilisatrice, la part restant à l'employeur, et si celui-ci doit appeler l'entreprise utilisatrice en la cause.
+L’entrée `entreprise_utilisatrice_redevable_cotisations` vaut aussi vrai pour une collectivité, un établissement ou une entreprise autorisés au titre de L. 413-13 ou L. 413-14, même sans cotisations classiques. L'appelant fournit les conditions de l'accident et de l'entreprise utilisatrice. La sortie donne la part du coût restant à l'entreprise utilisatrice, la part restant à l'employeur, et si celui-ci doit appeler l'entreprise utilisatrice en la cause.
 
 ```catala
 déclaration champ d'application RepartitionCoutAccidentTravailInterim:
@@ -26,10 +26,10 @@ champ d'application RepartitionCoutAccidentTravailInterim:
   assertion date_d_application >= |1990-07-14|
 
   # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du coût par la part.
-  # LEGIARTI000006742333, premier alinéa : la part de l'entreprise utilisatrice ne s'applique que si elle est soumise aux cotisations de l'article L. 241-5.
+  # LEGIARTI000006742333, alinéas 1 et 4 : le critère couvre les cotisations L. 241-5 ou l'autorisation L. 413-13 / L. 413-14.
   définition part_legale_utilisatrice égal à
     si entreprise_utilisatrice_redevable_cotisations et non entreprise_utilisatrice_defaillante alors cout_accident_ou_maladie_professionnelle * part_du_cout_imputee_a_l_entreprise_utilisatrice
-    # LEGIARTI000006742333, deuxième alinéa : en cas de défaillance, ou hors cotisations, le coût est supporté par l'employeur ; part nulle pour l'entreprise utilisatrice.
+    # LEGIARTI000006742333, deuxième alinéa : en cas de défaillance, ou hors de ces deux cas, le coût est supporté par l'employeur ; part nulle pour l'entreprise utilisatrice.
     sinon 0 €
 
   # TODO juridique : le juge peut procéder à une répartition différente (troisième alinéa) ; sa part prime ici sur la répartition légale, y compris en cas de défaillance.
@@ -53,6 +53,29 @@ déclaration champ d'application TestPartLegale:
 champ d'application TestPartLegale:
   # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
   définition repartition.date_d_application égal à |1990-07-14|
+  définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
+  définition repartition.entreprise_utilisatrice_defaillante égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,4 = 4 000 €.
+  définition repartition.cout_accident_ou_maladie_professionnelle égal à 10 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part légale fixée à 0,4.
+  définition repartition.part_du_cout_imputee_a_l_entreprise_utilisatrice égal à 0,4
+  définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
+  définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
+  définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_entreprise_utilisatrice = 4 000 €
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 4 000 € = 6 000 €.
+  assertion repartition.charge_employeur = 6 000 €
+  assertion repartition.appel_en_garantie_de_l_entreprise_utilisatrice_requis = faux
+
+#[test]
+déclaration champ d'application TestPartLegaleUtilisateurAutorise:
+  repartition champ d'application RepartitionCoutAccidentTravailInterim
+
+champ d'application TestPartLegaleUtilisateurAutorise:
+  # LEGIARTI000006742333, date de début de la version : le cas s'applique dès le premier jour.
+  définition repartition.date_d_application égal à |1990-07-14|
+  # Alinéa 4 : autorisation L. 413-13, sans cotisations classiques ; le critère agrégé vaut vrai.
   définition repartition.entreprise_utilisatrice_redevable_cotisations égal à vrai
   définition repartition.entreprise_utilisatrice_defaillante égal à faux
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,4 = 4 000 €.
@@ -108,7 +131,7 @@ champ d'application TestNonRedevable:
   définition repartition.action_en_responsabilite_pour_faute_inexcusable égal à faux
   définition repartition.entreprise_utilisatrice_mise_en_cause égal à faux
   définition repartition.appréciation_répartition_retenue_par_le_juge égal à Absent
-  # LEGIARTI000006742333, premier alinéa : hors cotisations, aucune part à l'entreprise utilisatrice.
+  # LEGIARTI000006742333, alinéas 1 et 4 : hors cotisations et sans autorisation, aucune part à l'entreprise utilisatrice.
   assertion repartition.charge_entreprise_utilisatrice = 0 €
   # LEGIARTI000006742333, deuxième alinéa : coût entier pour l'employeur.
   assertion repartition.charge_employeur = 10 000 €
