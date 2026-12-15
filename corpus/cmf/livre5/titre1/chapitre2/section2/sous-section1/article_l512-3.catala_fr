@@ -4,9 +4,13 @@ I. - Le capital des banques populaires doit être constitué par sept souscripte
 
 Interface `BanquePopulaireCapital@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
 
-L'appelant fournit le nombre de souscripteurs, les taux, le surplus des bénéfices et les prélèvements de chaque client sociétaire. Les sorties indiquent si le seuil de sept souscripteurs et le plafond d'intérêt sont respectés, et donnent la part du surplus de chaque client au prorata de ses prélèvements.
+L'appelant fournit le nombre de souscripteurs, les taux, le surplus des bénéfices et les prélèvements de chaque client sociétaire. Les sorties indiquent si le seuil de sept souscripteurs et le plafond d'intérêt sont respectés, et donnent la part du surplus de chaque client au prorata de ses prélèvements. Pour préserver le total au centime, chaque part est la différence entre deux quotas cumulés arrondis ; l’ordre des clients fourni par l’appelant doit être stable.
 
 ```catala
+déclaration structure CumulRépartitionBanquePopulaire:
+  donnée prélèvements_cumulés contenu argent
+  donnée parts contenu liste de argent
+
 déclaration champ d'application BanquePopulaireCapital:
   entrée date_d_application contenu date
   entrée nombre_souscripteurs contenu entier
@@ -18,6 +22,7 @@ déclaration champ d'application BanquePopulaireCapital:
   résultat taux_intérêt_conforme contenu booléen
   résultat répartition_du_surplus contenu optionnel de liste de argent
   interne total_des_prélèvements contenu argent
+  interne répartition_cumulée contenu CumulRépartitionBanquePopulaire
 
 champ d'application BanquePopulaireCapital:
   # LEGIARTI000006654829, version applicable à compter du 2001-01-01 : la situation n'est appréciée qu'à partir de cette date.
@@ -35,7 +40,20 @@ champ d'application BanquePopulaireCapital:
   # LEGIARTI000006654829, II : répartition du surplus au prorata des prélèvements de chaque client.
   # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un montant par un décimal.
   définition répartition_du_surplus sous condition total_des_prélèvements > 0 € conséquence égal à
-    Présent contenu (transforme chaque p parmi prélèvements_par_client en (surplus_des_bénéfices * (p / total_des_prélèvements)))
+    Présent contenu répartition_cumulée.parts
+
+  # Quotas cumulés : le dernier quota est le surplus entier. Les différences conservent tous les centimes.
+  définition répartition_cumulée égal à
+    combine tout p parmi prélèvements_par_client
+    # CMF, article L512-3, II : répartir le surplus entier ; cumul nul avant le premier client.
+    dans cumul initialement CumulRépartitionBanquePopulaire { -- prélèvements_cumulés: 0 € -- parts: [] }
+    avec CumulRépartitionBanquePopulaire {
+      -- prélèvements_cumulés: cumul.prélèvements_cumulés + p
+      -- parts: cumul.parts ++ [
+        (surplus_des_bénéfices * ((cumul.prélèvements_cumulés + p) / total_des_prélèvements))
+        - (surplus_des_bénéfices * (cumul.prélèvements_cumulés / total_des_prélèvements))
+      ]
+    }
 
   # LEGIARTI000006654829, II : aucune répartition si le total des prélèvements est nul, cas que le texte ne règle pas.
   définition répartition_du_surplus sous condition total_des_prélèvements = 0 € conséquence égal à Absent
@@ -103,4 +121,21 @@ champ d'application TestBanquePopulaireSansPrélèvement:
   définition x.surplus_des_bénéfices égal à 1 000 €
   définition x.prélèvements_par_client égal à []
   assertion x.répartition_du_surplus = Absent
+
+#[test]
+déclaration champ d'application TestRépartitionConserveUnCentimeL5123:
+  x champ d'application BanquePopulaireCapital
+
+champ d'application TestRépartitionConserveUnCentimeL5123:
+  # LEGIARTI000006654829, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2001-01-01|
+  # Cas d’essai synthétique : un centime doit être réparti sans perte entre trois clients égaux.
+  définition x.nombre_souscripteurs égal à 7
+  définition x.taux_intérêt_servi égal à 0,04
+  définition x.taux_maximum_légal égal à 0,05
+  définition x.surplus_des_bénéfices égal à 0,01 €
+  définition x.prélèvements_par_client égal à [1 €; 1 €; 1 €]
+  assertion x.capital_constitué = vrai
+  assertion x.taux_intérêt_conforme = vrai
+  assertion x.répartition_du_surplus = Présent contenu [0 €; 0,01 €; 0 €]
 ```

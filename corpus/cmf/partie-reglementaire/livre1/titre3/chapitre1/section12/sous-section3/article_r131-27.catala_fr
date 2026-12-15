@@ -2,9 +2,9 @@
 
 La Banque de France annule la déclaration d'incident de paiement sur la demande du tiré dans les cas suivants : 1° Lorsque le refus de paiement ou l'établissement de l'avis de non-paiement résulte d'une erreur du tiré ; 2° Lorsqu'il est établi par le titulaire du compte qu'un événement qui n'est pas imputable à l'une des personnes habilitées à tirer des chèques sur le compte a entraîné la disparition de la provision. La mesure d'interdiction d'émettre des chèques mise en oeuvre par le tiré cesse alors d'avoir effet. La Banque de France avise le tiré qu'elle a procédé à l'annulation. Le tiré doit en informer son client et compléter l'enregistrement prévu par l'article R. 131-12 par la mention de l'annulation et de sa cause. Lorsque le titulaire du compte lui demande de faire application de la procédure prévue par le présent article, le tiré, s'il donne suite, saisit la Banque de France au plus tard le dixième jour ouvré suivant cette demande. Il en avise son client dans le même délai. Son silence à l'issue du délai vaut refus.
 
-Interface `AnnulationDIncidentEtDélaiDeSaisine@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+Interface `AnnulationDIncidentEtDélaiDeSaisine@v2`. Version applicable à compter du 2006-09-07, sans date de fin connue.
 
-L'appelant fournit la demande du titulaire, la cause, le calendrier des jours ouvrés (supposé trié) et les dates d'évaluation et de saisine. La sortie indique si la Banque de France annule la déclaration, l'échéance de saisine calculée et la suite donnée à la demande. Pour traduire le dixième jour ouvré, un état intermédiaire `ÉtatDuCalendrierDeSaisine` est ajouté après les énumérations : c'est une structure de calcul, pas une entrée ni un résultat de l'interface figée.
+L'appelant fournit la demande du titulaire, la cause, le calendrier des jours ouvrés (supposé trié) et les dates d'évaluation et de saisine. La sortie indique si un motif ouvrant l’annulation est établi, sans conclure que la Banque de France a pris une décision, l'échéance de saisine calculée et la suite donnée à la demande. Pour traduire le dixième jour ouvré, un état intermédiaire `ÉtatDuCalendrierDeSaisine` est ajouté après les énumérations : c'est une structure de calcul, pas une entrée ni un résultat de l'interface figée.
 
 ```catala
 déclaration énumération CauseDeLaDemandeDAnnulation:
@@ -22,6 +22,9 @@ déclaration énumération SuiteDeLaDemande:
   -- DélaiEnCours
   -- SaisineDansLeDélai
   -- RefusAcquis
+  -- SaisineHorsDélai
+  -- SaisineIncohérente
+  -- RéponseÀQualifier
 
 déclaration structure ÉtatDuCalendrierDeSaisine:
   donnée nombre_de_jours_comptés contenu entier
@@ -34,7 +37,8 @@ déclaration champ d'application AnnulationDIncidentEtDélaiDeSaisine:
   entrée jours_ouvrés_après_la_demande contenu liste de date
   entrée date_de_saisine_de_la_banque_de_france contenu optionnel de date
   entrée date_d_évaluation contenu date
-  résultat annulation_prononcée contenu booléen
+  entrée silence_du_tiré_établi contenu booléen
+  résultat motif_d_annulation_établi contenu booléen
   résultat échéance_de_saisine contenu ÉchéanceDeSaisine
   résultat suite_de_la_demande contenu SuiteDeLaDemande
   interne calendrier contenu ÉtatDuCalendrierDeSaisine
@@ -44,7 +48,7 @@ champ d'application AnnulationDIncidentEtDélaiDeSaisine:
   assertion date_d_application >= |2006-09-07|
 
   # LEGIARTI000006678948, première phrase : annulation sur demande du tiré pour erreur du tiré ou événement non imputable (vrai seulement pour ces deux causes).
-  définition annulation_prononcée égal à
+  définition motif_d_annulation_établi égal à
     selon cause_de_la_demande_d_annulation sous forme
     -- PasDeDemande : faux
     -- ErreurDuTiré : vrai
@@ -71,8 +75,15 @@ champ d'application AnnulationDIncidentEtDélaiDeSaisine:
     -- PasDEchéance : PasDeSuite
     -- Calculée contenu date_limite :
       (selon date_de_saisine_de_la_banque_de_france sous forme
-      -- Présent contenu saisine : si saisine <= date_limite alors SaisineDansLeDélai sinon RefusAcquis
-      -- Absent : si date_d_évaluation <= date_limite alors DélaiEnCours sinon RefusAcquis)
+      -- Présent contenu saisine :
+         (selon date_de_la_demande_du_titulaire sous forme
+          -- Absent : SaisineIncohérente
+          -- Présent contenu demande :
+             si saisine < demande ou saisine > date_d_évaluation alors SaisineIncohérente
+             sinon si saisine <= date_limite alors SaisineDansLeDélai sinon SaisineHorsDélai)
+      -- Absent :
+         (si date_d_évaluation <= date_limite alors DélaiEnCours
+          sinon si silence_du_tiré_établi alors RefusAcquis sinon RéponseÀQualifier))
 
   # LEGIARTI000006678948, dernière phrase : l'appelant garantit au moins dix jours ouvrés (10) après la demande.
   assertion (date_de_la_demande_du_titulaire = Absent) ou ((nombre de jours_ouvrés_après_la_demande) >= 10)
@@ -88,8 +99,9 @@ champ d'application TestErreurTiréDélaiEnCours:
   définition essai.date_de_la_demande_du_titulaire égal à Présent contenu |2026-01-05|
   définition essai.jours_ouvrés_après_la_demande égal à [|2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-12|; |2026-01-13|; |2026-01-14|; |2026-01-15|; |2026-01-16|; |2026-01-19|]
   définition essai.date_de_saisine_de_la_banque_de_france égal à Absent
+  définition essai.silence_du_tiré_établi égal à vrai
   définition essai.date_d_évaluation égal à |2026-01-10|
-  assertion essai.annulation_prononcée = vrai
+  assertion essai.motif_d_annulation_établi = vrai
   assertion essai.échéance_de_saisine = Calculée contenu |2026-01-19|
   assertion essai.suite_de_la_demande = DélaiEnCours
 
@@ -104,8 +116,9 @@ champ d'application TestSansDemande:
   définition essai.date_de_la_demande_du_titulaire égal à Absent
   définition essai.jours_ouvrés_après_la_demande égal à [|2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-12|; |2026-01-13|; |2026-01-14|; |2026-01-15|; |2026-01-16|; |2026-01-19|]
   définition essai.date_de_saisine_de_la_banque_de_france égal à Absent
+  définition essai.silence_du_tiré_établi égal à vrai
   définition essai.date_d_évaluation égal à |2026-01-10|
-  assertion essai.annulation_prononcée = faux
+  assertion essai.motif_d_annulation_établi = faux
   assertion essai.échéance_de_saisine = PasDEchéance
   assertion essai.suite_de_la_demande = PasDeSuite
 
@@ -114,14 +127,15 @@ déclaration champ d'application TestAutreCauseRefusAcquis:
   essai champ d'application AnnulationDIncidentEtDélaiDeSaisine
 
 champ d'application TestAutreCauseRefusAcquis:
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; autre cause, aucune annulation ; évaluation le 25 janvier, après le 19 janvier, sans saisine, donc refus acquis.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; autre cause, aucun motif d’annulation établi ; évaluation le 25 janvier, après le 19 janvier, sans saisine, donc refus acquis.
   définition essai.date_d_application égal à |2006-09-07|
   définition essai.cause_de_la_demande_d_annulation égal à AutreCause
   définition essai.date_de_la_demande_du_titulaire égal à Présent contenu |2026-01-05|
   définition essai.jours_ouvrés_après_la_demande égal à [|2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-12|; |2026-01-13|; |2026-01-14|; |2026-01-15|; |2026-01-16|; |2026-01-19|]
   définition essai.date_de_saisine_de_la_banque_de_france égal à Absent
+  définition essai.silence_du_tiré_établi égal à vrai
   définition essai.date_d_évaluation égal à |2026-01-25|
-  assertion essai.annulation_prononcée = faux
+  assertion essai.motif_d_annulation_établi = faux
   assertion essai.échéance_de_saisine = Calculée contenu |2026-01-19|
   assertion essai.suite_de_la_demande = RefusAcquis
 
@@ -130,14 +144,15 @@ déclaration champ d'application TestEvenementNonImputableSaisineDansLeDelai:
   essai champ d'application AnnulationDIncidentEtDélaiDeSaisine
 
 champ d'application TestEvenementNonImputableSaisineDansLeDelai:
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; événement non imputable, annulation vraie ; saisine le 19 janvier, dernier jour du délai, donc saisine dans le délai.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; événement non imputable, motif d’annulation établi ; saisine le 19 janvier, dernier jour du délai, donc saisine dans le délai.
   définition essai.date_d_application égal à |2006-09-07|
   définition essai.cause_de_la_demande_d_annulation égal à ÉvénementNonImputableAuxPersonnesHabilitées
   définition essai.date_de_la_demande_du_titulaire égal à Présent contenu |2026-01-05|
   définition essai.jours_ouvrés_après_la_demande égal à [|2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-12|; |2026-01-13|; |2026-01-14|; |2026-01-15|; |2026-01-16|; |2026-01-19|]
   définition essai.date_de_saisine_de_la_banque_de_france égal à Présent contenu |2026-01-19|
+  définition essai.silence_du_tiré_établi égal à vrai
   définition essai.date_d_évaluation égal à |2026-01-19|
-  assertion essai.annulation_prononcée = vrai
+  assertion essai.motif_d_annulation_établi = vrai
   assertion essai.échéance_de_saisine = Calculée contenu |2026-01-19|
   assertion essai.suite_de_la_demande = SaisineDansLeDélai
 
@@ -146,14 +161,32 @@ déclaration champ d'application TestSaisineTardiveRefusAcquis:
   essai champ d'application AnnulationDIncidentEtDélaiDeSaisine
 
 champ d'application TestSaisineTardiveRefusAcquis:
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 20 janvier, au-delà du 19 janvier, donc refus acquis.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 20 janvier, au-delà du 19 janvier, donc hors délai.
   définition essai.date_d_application égal à |2006-09-07|
   définition essai.cause_de_la_demande_d_annulation égal à ErreurDuTiré
   définition essai.date_de_la_demande_du_titulaire égal à Présent contenu |2026-01-05|
   définition essai.jours_ouvrés_après_la_demande égal à [|2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-12|; |2026-01-13|; |2026-01-14|; |2026-01-15|; |2026-01-16|; |2026-01-19|]
   définition essai.date_de_saisine_de_la_banque_de_france égal à Présent contenu |2026-01-20|
+  définition essai.silence_du_tiré_établi égal à vrai
   définition essai.date_d_évaluation égal à |2026-01-21|
-  assertion essai.annulation_prononcée = vrai
+  assertion essai.motif_d_annulation_établi = vrai
   assertion essai.échéance_de_saisine = Calculée contenu |2026-01-19|
-  assertion essai.suite_de_la_demande = RefusAcquis
+  assertion essai.suite_de_la_demande = SaisineHorsDélai
+
+#[test]
+déclaration champ d'application TestSaisinePrécèdeDemandeR13127:
+  essai champ d'application AnnulationDIncidentEtDélaiDeSaisine
+
+champ d'application TestSaisinePrécèdeDemandeR13127:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 4 janvier, avant la demande du 5.
+  définition essai.date_d_application égal à |2006-09-07|
+  définition essai.cause_de_la_demande_d_annulation égal à ErreurDuTiré
+  définition essai.date_de_la_demande_du_titulaire égal à Présent contenu |2026-01-05|
+  définition essai.jours_ouvrés_après_la_demande égal à [|2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-12|; |2026-01-13|; |2026-01-14|; |2026-01-15|; |2026-01-16|; |2026-01-19|]
+  définition essai.date_de_saisine_de_la_banque_de_france égal à Présent contenu |2026-01-04|
+  définition essai.silence_du_tiré_établi égal à vrai
+  définition essai.date_d_évaluation égal à |2026-01-21|
+  assertion essai.motif_d_annulation_établi = vrai
+  assertion essai.échéance_de_saisine = Calculée contenu |2026-01-19|
+  assertion essai.suite_de_la_demande = SaisineIncohérente
 ```
