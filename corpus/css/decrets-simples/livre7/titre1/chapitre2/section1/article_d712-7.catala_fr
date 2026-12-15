@@ -1,0 +1,101 @@
+#### Article D712-7|LEGIARTI000006738414
+
+Pour les fonctionnaires placés en position de congé spécial, l'Etat verse la cotisation fixée à l'article D. 712-38. Lorsqu'ils n'exercent pas une activité relevant d'un régime obligatoire de sécurité sociale, ils reçoivent des prestations en nature des assurances maladie et maternité dans les conditions prévues par l'article D. 712-11. S'ils viennent à décéder, leurs ayants cause ont droit au capital décès, dans les conditions prévues à la sous-section 3 de la section 2 du présent chapitre.
+
+Interface `CongeSpecialD712_7@v1`. Version applicable à compter du 1997-12-30, sans date de fin connue.
+
+L'appelant fournit la position de congé spécial, l'exercice d'une activité relevant d'un régime obligatoire et le décès du fonctionnaire, à la date d'application. Les trois sorties valent `Absent` hors de la position de congé spécial, que l'article ne régit pas.
+
+```catala
+déclaration champ d'application CongeSpecialD712_7:
+  entrée date_d_application contenu date
+  entrée position_congé_spécial contenu booléen
+  entrée exerce_activité_régime_obligatoire contenu booléen
+  entrée décédé contenu booléen
+  résultat cotisation_versée_par_état contenu optionnel de booléen
+  résultat prestations_en_nature_maladie_maternité contenu optionnel de booléen
+  résultat droit_capital_décès_ayants_cause contenu optionnel de booléen
+
+champ d'application CongeSpecialD712_7:
+  # LEGIARTI000006738414, version applicable à compter du 1997-12-30 : la version ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |1997-12-30|
+
+  # Article D. 712-7, alinéa 1 : hors de la position de congé spécial, l'article ne régit pas la situation.
+  définition cotisation_versée_par_état sous condition non position_congé_spécial conséquence égal à Absent
+  # Article D. 712-7, alinéa 1 : en position de congé spécial, l'État verse la cotisation fixée à l'article D. 712-38.
+  définition cotisation_versée_par_état sous condition position_congé_spécial conséquence égal à Présent contenu vrai
+
+  # Article D. 712-7, alinéa 1 : hors de la position de congé spécial, l'article ne régit pas la situation.
+  définition prestations_en_nature_maladie_maternité sous condition non position_congé_spécial conséquence égal à Absent
+  # Article D. 712-7, alinéa 2 : sans activité relevant d'un régime obligatoire, prestations en nature dans les conditions de l'article D. 712-11.
+  définition prestations_en_nature_maladie_maternité sous condition position_congé_spécial et non exerce_activité_régime_obligatoire conséquence égal à Présent contenu vrai
+  # TODO juridique : le texte ne fixe pas de résultat en position avec activité ; lecture retenue : l'article ne donne pas de prestations (faux), elles relèvent du régime obligatoire.
+  définition prestations_en_nature_maladie_maternité sous condition position_congé_spécial et exerce_activité_régime_obligatoire conséquence égal à Présent contenu faux
+
+  # Article D. 712-7, alinéa 1 : hors de la position de congé spécial, l'article ne régit pas la situation.
+  définition droit_capital_décès_ayants_cause sous condition non position_congé_spécial conséquence égal à Absent
+  # Article D. 712-7, alinéa 3 : en cas de décès, les ayants cause ont droit au capital décès.
+  définition droit_capital_décès_ayants_cause sous condition position_congé_spécial et décédé conséquence égal à Présent contenu vrai
+  # TODO juridique : le texte ne fixe pas de résultat sans décès ; lecture retenue : pas de droit au capital décès (faux) tant que le fonctionnaire n'est pas décédé.
+  définition droit_capital_décès_ayants_cause sous condition position_congé_spécial et non décédé conséquence égal à Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCongeSpecialActif:
+  fonctionnaire champ d'application CongeSpecialD712_7
+
+champ d'application TestCongeSpecialActif:
+  # Article D. 712-7, début de la version (LEGIARTI000006738414) : le cas s'applique dès le premier jour.
+  définition fonctionnaire.date_d_application égal à |1997-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en position, sans activité, non décédé : cotisation et prestations vraies, capital faux.
+  définition fonctionnaire.position_congé_spécial égal à vrai
+  définition fonctionnaire.exerce_activité_régime_obligatoire égal à faux
+  définition fonctionnaire.décédé égal à faux
+  assertion fonctionnaire.cotisation_versée_par_état = Présent contenu vrai
+  assertion fonctionnaire.prestations_en_nature_maladie_maternité = Présent contenu vrai
+  assertion fonctionnaire.droit_capital_décès_ayants_cause = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCongeSpecialHorsPosition:
+  fonctionnaire champ d'application CongeSpecialD712_7
+
+champ d'application TestCongeSpecialHorsPosition:
+  # Article D. 712-7, début de la version (LEGIARTI000006738414) : le cas s'applique dès le premier jour.
+  définition fonctionnaire.date_d_application égal à |1997-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors position, les trois sorties sont Absent quelles que soient les autres entrées.
+  définition fonctionnaire.position_congé_spécial égal à faux
+  définition fonctionnaire.exerce_activité_régime_obligatoire égal à vrai
+  définition fonctionnaire.décédé égal à vrai
+  assertion fonctionnaire.cotisation_versée_par_état = Absent
+  assertion fonctionnaire.prestations_en_nature_maladie_maternité = Absent
+  assertion fonctionnaire.droit_capital_décès_ayants_cause = Absent
+
+#[test]
+déclaration champ d'application TestCongeSpecialAvecActivite:
+  fonctionnaire champ d'application CongeSpecialD712_7
+
+champ d'application TestCongeSpecialAvecActivite:
+  # Article D. 712-7, début de la version (LEGIARTI000006738414) : le cas s'applique dès le premier jour.
+  définition fonctionnaire.date_d_application égal à |1997-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en position avec activité relevant d'un régime obligatoire : prestations faux (lecture retenue), cotisation vraie, capital faux.
+  définition fonctionnaire.position_congé_spécial égal à vrai
+  définition fonctionnaire.exerce_activité_régime_obligatoire égal à vrai
+  définition fonctionnaire.décédé égal à faux
+  assertion fonctionnaire.cotisation_versée_par_état = Présent contenu vrai
+  assertion fonctionnaire.prestations_en_nature_maladie_maternité = Présent contenu faux
+  assertion fonctionnaire.droit_capital_décès_ayants_cause = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCongeSpecialDeces:
+  fonctionnaire champ d'application CongeSpecialD712_7
+
+champ d'application TestCongeSpecialDeces:
+  # Article D. 712-7, début de la version (LEGIARTI000006738414) : le cas s'applique dès le premier jour.
+  définition fonctionnaire.date_d_application égal à |1997-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en position, sans activité, décédé : capital vrai, cotisation et prestations vraies.
+  définition fonctionnaire.position_congé_spécial égal à vrai
+  définition fonctionnaire.exerce_activité_régime_obligatoire égal à faux
+  définition fonctionnaire.décédé égal à vrai
+  assertion fonctionnaire.cotisation_versée_par_état = Présent contenu vrai
+  assertion fonctionnaire.prestations_en_nature_maladie_maternité = Présent contenu vrai
+  assertion fonctionnaire.droit_capital_décès_ayants_cause = Présent contenu vrai
+```

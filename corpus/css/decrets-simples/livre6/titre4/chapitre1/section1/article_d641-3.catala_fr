@@ -1,0 +1,272 @@
+#### Article D641-3|LEGIARTI000006738103
+
+Les délibérations ayant pour objet la modification des statuts sont adoptées à la majorité des membres du conseil représentant au moins les deux tiers des voix. Les autres décisions sont prises à la majorité des voix. En cas de partage égal des voix, celle du président est prépondérante.
+
+Interface `DélibérationConseilCaisse@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+Le texte est lu selon la fiche : les statuts exigent la majorité des membres et les deux tiers des voix ; les autres décisions suivent les voix pour et contre, avec la voix du président en cas d'égalité. L'appelant fournit les comptes de vote, et la base de la majorité simple reste optionnelle (absente, deux lectures divergentes donnent `ÀQualifier`).
+
+```catala
+déclaration énumération DélibérationConseilCaisseBaseMajorité:
+  -- VoixExprimées
+  -- VoixStatutairesTotales
+
+déclaration énumération DélibérationConseilCaisseRésultat:
+  -- Adoptée
+  -- Rejetée
+  -- ÀQualifier
+
+déclaration champ d'application DélibérationConseilCaisse:
+  entrée date_d_application contenu date
+  entrée objet_modification_des_statuts contenu booléen
+  entrée membres_du_conseil contenu entier
+  entrée membres_votant_pour contenu entier
+  entrée voix_représentées_par_les_membres_votant_pour contenu entier
+  entrée voix_pour contenu entier
+  entrée voix_contre contenu entier
+  entrée voix_statuaires_totales contenu entier
+  entrée vote_du_président_pour contenu optionnel de booléen
+  entrée appréciation_base_de_la_majorité_des_voix contenu optionnel de DélibérationConseilCaisseBaseMajorité
+  résultat majorité_des_membres_atteinte contenu booléen
+  résultat deux_tiers_des_voix_atteints contenu booléen
+  résultat résultat_de_la_délibération contenu DélibérationConseilCaisseRésultat
+  interne voix_pour_dépassent_voix_contre contenu booléen
+  interne voix_pour_égales_voix_contre contenu booléen
+  interne majorité_voix_statutaires_atteinte contenu booléen
+
+champ d'application DélibérationConseilCaisse:
+  # LEGIARTI000006738103, version applicable du 2004-01-01 : borne de validité de la version.
+  assertion date_d_application >= |2004-01-01|
+
+  # Article D641-3, première phrase : plus de la moitié des membres (facteur 2 = deux fois les membres votant pour).
+  définition majorité_des_membres_atteinte égal à (2 * membres_votant_pour) > membres_du_conseil
+
+  # Article D641-3, première phrase : deux tiers des voix, lu comme 3 × voix représentées ≥ 2 × voix statutaires totales.
+  définition deux_tiers_des_voix_atteints égal à (3 * voix_représentées_par_les_membres_votant_pour) >= (2 * voix_statuaires_totales)
+
+  # Article D641-3, deuxième phrase : voix pour strictement supérieures aux voix contre.
+  définition voix_pour_dépassent_voix_contre égal à voix_pour > voix_contre
+
+  # Article D641-3, troisième phrase : égalité des voix pour et contre, la voix du président tranche.
+  définition voix_pour_égales_voix_contre égal à voix_pour = voix_contre
+
+  # Article D641-3, deuxième phrase, lecture « voix statutaires » : voix pour au-delà de la moitié (facteur 2) des voix statutaires.
+  définition majorité_voix_statutaires_atteinte égal à voix_pour_dépassent_voix_contre et ((2 * voix_pour) > voix_statuaires_totales)
+
+  définition résultat_de_la_délibération égal à
+    si objet_modification_des_statuts alors
+      (si majorité_des_membres_atteinte et deux_tiers_des_voix_atteints alors Adoptée sinon Rejetée)
+    # Article D641-3, troisième phrase : en cas de partage égal, la voix du président est prépondérante ; à défaut, à qualifier.
+    sinon si voix_pour_égales_voix_contre alors
+      (selon vote_du_président_pour sous forme
+       -- Présent contenu v : (si v alors Adoptée sinon Rejetée)
+       -- Absent : ÀQualifier)
+    # Article D641-3, deuxième phrase : base absente, lectures divergentes donnent à qualifier.
+    sinon si appréciation_base_de_la_majorité_des_voix = Absent alors
+      (si voix_pour_dépassent_voix_contre = majorité_voix_statutaires_atteinte alors
+         (si voix_pour_dépassent_voix_contre alors Adoptée sinon Rejetée)
+       sinon ÀQualifier)
+    # Article D641-3, deuxième phrase : base des voix statutaires totales.
+    sinon si appréciation_base_de_la_majorité_des_voix = Présent contenu VoixStatutairesTotales alors
+      (si majorité_voix_statutaires_atteinte alors Adoptée sinon Rejetée)
+    # Article D641-3, deuxième phrase : base des voix exprimées.
+    sinon (si voix_pour_dépassent_voix_contre alors Adoptée sinon Rejetée)
+
+#[test]
+déclaration champ d'application TestDélibérationStatutsAdoptée:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationStatutsAdoptée:
+  # LEGIARTI000006738103, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 14 > 10 et 3 × 7 = 21 ≥ 2 × 10 = 20, donc adoptée.
+  définition x.objet_modification_des_statuts égal à vrai
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 7
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 7
+  définition x.voix_pour égal à 7
+  définition x.voix_contre égal à 0
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Adoptée
+
+#[test]
+déclaration champ d'application TestDélibérationStatutsMajoritéMembresNonAtteinte:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationStatutsMajoritéMembresNonAtteinte:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 × 5 = 10 n'est pas > 10, donc rejetée (les deux tiers seuls sont atteints).
+  définition x.objet_modification_des_statuts égal à vrai
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 5
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 7
+  définition x.voix_pour égal à 7
+  définition x.voix_contre égal à 0
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Rejetée
+
+#[test]
+déclaration champ d'application TestDélibérationStatutsDeuxTiersNonAtteints:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationStatutsDeuxTiersNonAtteints:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 × 6 = 18 < 2 × 10 = 20, donc rejetée (la majorité des membres est atteinte).
+  définition x.objet_modification_des_statuts égal à vrai
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 7
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 6
+  définition x.voix_pour égal à 7
+  définition x.voix_contre égal à 0
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Rejetée
+
+#[test]
+déclaration champ d'application TestDélibérationAutresDécisionsAdoptée:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationAutresDécisionsAdoptée:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 > 2 et 2 × 6 = 12 > 10, les deux lectures concordent : adoptée.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 6
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 6
+  définition x.voix_pour égal à 6
+  définition x.voix_contre égal à 2
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Adoptée
+
+#[test]
+déclaration champ d'application TestDélibérationBaseAbsenteDivergente:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationBaseAbsenteDivergente:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 > 2 mais 2 × 6 = 12 n'est pas > 12 : lectures divergentes, à qualifier.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 12
+  définition x.membres_votant_pour égal à 6
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 6
+  définition x.voix_pour égal à 6
+  définition x.voix_contre égal à 2
+  définition x.voix_statuaires_totales égal à 12
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDélibérationBaseStatutairesRejetée:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationBaseStatutairesRejetée:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes voix que le cas précédent, base statutaire : 12 n'est pas > 12, rejetée.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 12
+  définition x.membres_votant_pour égal à 6
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 6
+  définition x.voix_pour égal à 6
+  définition x.voix_contre égal à 2
+  définition x.voix_statuaires_totales égal à 12
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Présent contenu VoixStatutairesTotales
+  assertion x.résultat_de_la_délibération = Rejetée
+
+#[test]
+déclaration champ d'application TestDélibérationBaseExpriméesAdoptée:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationBaseExpriméesAdoptée:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes voix que le cas précédent, base exprimée : 6 > 2, adoptée.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 12
+  définition x.membres_votant_pour égal à 6
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 6
+  définition x.voix_pour égal à 6
+  définition x.voix_contre égal à 2
+  définition x.voix_statuaires_totales égal à 12
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Présent contenu VoixExprimées
+  assertion x.résultat_de_la_délibération = Adoptée
+
+#[test]
+déclaration champ d'application TestDélibérationÉgalitéPrésidentPour:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationÉgalitéPrésidentPour:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 = 5, la voix du président (pour) tranche : adoptée.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 5
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 5
+  définition x.voix_pour égal à 5
+  définition x.voix_contre égal à 5
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Présent contenu vrai
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Adoptée
+
+#[test]
+déclaration champ d'application TestDélibérationÉgalitéPrésidentContre:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationÉgalitéPrésidentContre:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 = 5, la voix du président (contre) tranche : rejetée.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 5
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 5
+  définition x.voix_pour égal à 5
+  définition x.voix_contre égal à 5
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Présent contenu faux
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Rejetée
+
+#[test]
+déclaration champ d'application TestDélibérationÉgalitéSansPrésident:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationÉgalitéSansPrésident:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 = 5 et vote présidentiel absent : à qualifier.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 5
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 5
+  définition x.voix_pour égal à 5
+  définition x.voix_contre égal à 5
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDélibérationAutresDécisionsRejetée:
+  x champ d'application DélibérationConseilCaisse
+champ d'application TestDélibérationAutresDécisionsRejetée:
+  # LEGIARTI000006738103, date de début de la version.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 < 6 et 2 × 3 = 6 n'est pas > 10 : minoritaires, rejetée.
+  définition x.objet_modification_des_statuts égal à faux
+  définition x.membres_du_conseil égal à 10
+  définition x.membres_votant_pour égal à 3
+  définition x.voix_représentées_par_les_membres_votant_pour égal à 3
+  définition x.voix_pour égal à 3
+  définition x.voix_contre égal à 6
+  définition x.voix_statuaires_totales égal à 10
+  définition x.vote_du_président_pour égal à Absent
+  définition x.appréciation_base_de_la_majorité_des_voix égal à Absent
+  assertion x.résultat_de_la_délibération = Rejetée
+```

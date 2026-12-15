@@ -1,0 +1,101 @@
+#### Article D643-11|LEGIARTI000006738161
+
+Le versement des cotisations annuelles des conjoints collaborateurs définies à l'article D. 642-5-2 ouvre droit à l'acquisition d'un nombre de points calculés dans les conditions prévues au troisième alinéa de l'article D. 643-1 et à la détermination des périodes d'assurance dans les conditions définies à l'article D. 643-3. Les prestations du conjoint collaborateur peuvent être liquidées sur sa demande dans les conditions prévues au I de l'article L. 643-3.
+
+Interface `ConjointCollaborateurD643_11@v1`. Version applicable à compter du 2007-04-21, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation, la qualité de conjoint collaborateur, le versement des cotisations annuelles et la demande de liquidation. Le versement des cotisations ouvre droit aux points et aux périodes d'assurance, et les prestations peuvent être liquidées sur demande. Les trois sorties valent `Absent` hors du cas du conjoint collaborateur. Le nombre de points et le calcul des périodes ne sont pas formalisés ici : ils renvoient au troisième alinéa de l'article D. 643-1 et à l'article D. 643-3.
+
+```catala
+déclaration champ d'application ConjointCollaborateurD643_11:
+  entrée date_d_application contenu date
+  entrée qualité_conjoint_collaborateur contenu booléen
+  entrée cotisations_annuelles_versées contenu booléen
+  entrée demande_liquidation contenu booléen
+  résultat droit_acquisition_points contenu optionnel de booléen
+  résultat droit_détermination_périodes_assurance contenu optionnel de booléen
+  résultat prestations_liquidables_sur_demande contenu optionnel de booléen
+
+champ d'application ConjointCollaborateurD643_11:
+  # LEGIARTI000006738161, version applicable à compter du 2007-04-21 : la version commence à cette date.
+  assertion date_d_application >= |2007-04-21|
+
+  # Article D. 643-11, alinéa 1 : le versement des cotisations annuelles ouvre droit à l'acquisition de points.
+  définition droit_acquisition_points égal à
+    si qualité_conjoint_collaborateur alors Présent contenu cotisations_annuelles_versées
+    # Hors champ : la personne n'est pas conjointe collaboratrice, l'article ne régit pas son cas.
+    sinon Absent
+
+  # Article D. 643-11, alinéa 1 : le même versement ouvre droit à la détermination des périodes d'assurance.
+  définition droit_détermination_périodes_assurance égal à
+    si qualité_conjoint_collaborateur alors Présent contenu cotisations_annuelles_versées
+    # Hors champ : la personne n'est pas conjointe collaboratrice, l'article ne régit pas son cas.
+    sinon Absent
+
+  # TODO juridique : le texte fixe une faculté (« peuvent être liquidées sur sa demande ») sans condition de cotisations. La sortie suit la demande de liquidation, seul signal que fournit l'interface. À valider.
+  # Article D. 643-11, alinéa 2 : les prestations peuvent être liquidées sur demande.
+  définition prestations_liquidables_sur_demande égal à
+    si qualité_conjoint_collaborateur alors Présent contenu demande_liquidation
+    # Hors champ : la personne n'est pas conjointe collaboratrice, l'article ne régit pas son cas.
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestConjointApplicable:
+  conjoint champ d'application ConjointCollaborateurD643_11
+
+champ d'application TestConjointApplicable:
+  # LEGIARTI000006738161, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint.date_d_application égal à |2007-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint, cotisations versées et liquidation demandée, les trois droits sont ouverts.
+  définition conjoint.qualité_conjoint_collaborateur égal à vrai
+  définition conjoint.cotisations_annuelles_versées égal à vrai
+  définition conjoint.demande_liquidation égal à vrai
+  assertion conjoint.droit_acquisition_points = Présent contenu vrai
+  assertion conjoint.droit_détermination_périodes_assurance = Présent contenu vrai
+  assertion conjoint.prestations_liquidables_sur_demande = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConjointHorsChamp:
+  conjoint champ d'application ConjointCollaborateurD643_11
+
+champ d'application TestConjointHorsChamp:
+  # LEGIARTI000006738161, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint.date_d_application égal à |2007-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non conjointe, l'article ne s'applique pas, les trois sorties sont Absent.
+  définition conjoint.qualité_conjoint_collaborateur égal à faux
+  définition conjoint.cotisations_annuelles_versées égal à vrai
+  définition conjoint.demande_liquidation égal à vrai
+  assertion conjoint.droit_acquisition_points = Absent
+  assertion conjoint.droit_détermination_périodes_assurance = Absent
+  assertion conjoint.prestations_liquidables_sur_demande = Absent
+
+#[test]
+déclaration champ d'application TestCotisationsNonVersees:
+  conjoint champ d'application ConjointCollaborateurD643_11
+
+champ d'application TestCotisationsNonVersees:
+  # LEGIARTI000006738161, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint.date_d_application égal à |2007-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint sans cotisations versées, les deux droits liés aux cotisations sont faux, la liquidation demandée reste ouverte.
+  définition conjoint.qualité_conjoint_collaborateur égal à vrai
+  définition conjoint.cotisations_annuelles_versées égal à faux
+  définition conjoint.demande_liquidation égal à vrai
+  assertion conjoint.droit_acquisition_points = Présent contenu faux
+  assertion conjoint.droit_détermination_périodes_assurance = Présent contenu faux
+  assertion conjoint.prestations_liquidables_sur_demande = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestLiquidationNonDemandee:
+  conjoint champ d'application ConjointCollaborateurD643_11
+
+champ d'application TestLiquidationNonDemandee:
+  # LEGIARTI000006738161, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint.date_d_application égal à |2007-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint avec cotisations versées mais sans demande de liquidation, les droits liés aux cotisations restent vrais et la liquidation sur demande est fausse.
+  définition conjoint.qualité_conjoint_collaborateur égal à vrai
+  définition conjoint.cotisations_annuelles_versées égal à vrai
+  définition conjoint.demande_liquidation égal à faux
+  assertion conjoint.droit_acquisition_points = Présent contenu vrai
+  assertion conjoint.droit_détermination_périodes_assurance = Présent contenu vrai
+  assertion conjoint.prestations_liquidables_sur_demande = Présent contenu faux
+```

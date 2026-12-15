@@ -1,0 +1,82 @@
+#### Article D544-4|LEGIARTI000006737270
+
+Le nombre d'allocations journalières versées pour un même enfant au titre d'un mois civil à l'un ou aux deux membres du couple ne peut être supérieur à 22.
+
+Interface `PlafondMensuelAjpp@v1`. Version applicable à compter du 2006-06-04, sans date de fin connue.
+
+L'appelant fournit les décomptes des deux membres du couple pour un même enfant et un même mois civil, le second étant `Absent` si un seul membre exerce le droit. La sortie donne le total décompté pour l'enfant, la part versable plafonnée à 22 et l'excédent non versable.
+
+```catala
+déclaration champ d'application PlafondMensuelAjpp:
+  entrée date_d_application contenu date
+  entrée nombre_d_allocations_journalières_décomptées_pour_le_premier_membre_du_couple contenu entier
+  entrée nombre_d_allocations_journalières_décomptées_pour_le_second_membre_du_couple contenu optionnel de entier
+  résultat nombre_total_décompté_pour_l_enfant contenu entier
+  résultat nombre_pouvant_être_versé contenu entier
+  résultat nombre_excédentaire contenu entier
+  interne total_brut contenu entier
+
+champ d'application PlafondMensuelAjpp:
+  # LEGIARTI000006737270, date de début de la version : 2006-06-04.
+  assertion date_d_application >= |2006-06-04|
+
+  # LEGIARTI000006737270, alinéa unique : le total est la somme des décomptes des deux membres du couple, sans doublement pour l'enfant.
+  définition total_brut égal à
+    selon nombre_d_allocations_journalières_décomptées_pour_le_second_membre_du_couple sous forme
+    -- Présent contenu second_membre : nombre_d_allocations_journalières_décomptées_pour_le_premier_membre_du_couple + second_membre
+    -- Absent : nombre_d_allocations_journalières_décomptées_pour_le_premier_membre_du_couple
+
+  définition nombre_total_décompté_pour_l_enfant égal à total_brut
+
+  # LEGIARTI000006737270, alinéa unique : au plus 22 allocations pour un même enfant au titre d'un mois civil.
+  définition nombre_pouvant_être_versé égal à
+    si total_brut <= 22 alors total_brut sinon 22
+
+  # LEGIARTI000006737270, alinéa unique : la part du total dépassant 22 n'est pas versable.
+  définition nombre_excédentaire égal à
+    si total_brut <= 22 alors 0 sinon total_brut - 22
+
+#[test]
+déclaration champ d'application TestPlafondMensuelAjppSeul:
+  bénéficiaire champ d'application PlafondMensuelAjpp
+
+champ d'application TestPlafondMensuelAjppSeul:
+  # LEGIARTI000006737270, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul membre, 10 allocations : total 10, versable 10, excédent 0.
+  définition bénéficiaire.nombre_d_allocations_journalières_décomptées_pour_le_premier_membre_du_couple égal à 10
+  définition bénéficiaire.nombre_d_allocations_journalières_décomptées_pour_le_second_membre_du_couple égal à Absent
+  assertion bénéficiaire.nombre_total_décompté_pour_l_enfant = 10
+  assertion bénéficiaire.nombre_pouvant_être_versé = 10
+  assertion bénéficiaire.nombre_excédentaire = 0
+
+#[test]
+déclaration champ d'application TestPlafondMensuelAjppBorne:
+  bénéficiaire champ d'application PlafondMensuelAjpp
+
+champ d'application TestPlafondMensuelAjppBorne:
+  # LEGIARTI000006737270, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux membres, 11 + 11 = 22 : total 22, versable 22, excédent 0 (exactement 22 est permis).
+  définition bénéficiaire.nombre_d_allocations_journalières_décomptées_pour_le_premier_membre_du_couple égal à 11
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deuxième membre 11, somme 22.
+  définition bénéficiaire.nombre_d_allocations_journalières_décomptées_pour_le_second_membre_du_couple égal à Présent contenu 11
+  assertion bénéficiaire.nombre_total_décompté_pour_l_enfant = 22
+  assertion bénéficiaire.nombre_pouvant_être_versé = 22
+  assertion bénéficiaire.nombre_excédentaire = 0
+
+#[test]
+déclaration champ d'application TestPlafondMensuelAjppDepassement:
+  bénéficiaire champ d'application PlafondMensuelAjpp
+
+champ d'application TestPlafondMensuelAjppDepassement:
+  # LEGIARTI000006737270, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 + 13 = 25 : total 25, versable 22, excédent 3.
+  définition bénéficiaire.nombre_d_allocations_journalières_décomptées_pour_le_premier_membre_du_couple égal à 12
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deuxième membre 13, somme 25.
+  définition bénéficiaire.nombre_d_allocations_journalières_décomptées_pour_le_second_membre_du_couple égal à Présent contenu 13
+  assertion bénéficiaire.nombre_total_décompté_pour_l_enfant = 25
+  assertion bénéficiaire.nombre_pouvant_être_versé = 22
+  assertion bénéficiaire.nombre_excédentaire = 3
+```

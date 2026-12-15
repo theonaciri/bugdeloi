@@ -1,0 +1,177 @@
+#### Article D644-2|LEGIARTI000006738164
+
+Pour la mise en œuvre du deuxième alinéa de l'article L. 644-3, les délibérations des sections professionnelles approuvant des modifications statutaires portant notamment sur l'assiette et le taux ou, le cas échéant, le montant des cotisations doivent être prises à l'unanimité. Ces modifications statutaires sont transmises à la Caisse nationale des professions libérales, en application de l'article D. 641-6, accompagnées des avis des organisations syndicales et professionnelles les plus représentatives des professions intéressées. L'avis des organisations syndicales et professionnelles doit porter mention du fait que ces organisations ont pris connaissance de l'assiette et du taux de cotisations proposées et faire état de leurs observations éventuelles. Les sections professionnelles peuvent procéder à la consultation par référendum prévue à l'article L. 644-1.
+
+Interface `DeliberationSectionProfessionnelle@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit les votes, les avis et la demande de référendum ; la sortie `délibération_valide` vaut `Absent` hors de l'assiette, du taux ou du montant des cotisations.
+
+```catala
+déclaration champ d'application DeliberationSectionProfessionnelle:
+  entrée date_d_application contenu date
+  entrée délibération_porte_sur_assiette_taux_ou_montant contenu booléen
+  entrée nombre_membres_délibérants contenu entier
+  entrée nombre_voix_favorables contenu entier
+  entrée avis_organisations_accompagne contenu booléen
+  entrée avis_mentionne_prise_connaissance contenu booléen
+  entrée référendum_demandé contenu booléen
+  résultat délibération_valide contenu optionnel de booléen
+  résultat transmission_à_caisse_nationale contenu booléen
+  résultat avis_conforme contenu booléen
+  résultat référendum_possible contenu booléen
+
+champ d'application DeliberationSectionProfessionnelle:
+  # LEGIARTI000006738164, version applicable à compter du 2004-01-01 : le texte ne s'applique pas avant cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  # TODO juridique : le texte ne fixe pas de quorum ; zéro membre délibérant ne vaut pas unanimité.
+  # LEGIARTI000006738164, premier alinéa : l'unanimité suppose au moins un membre prenant part à la délibération.
+  définition délibération_valide égal à
+    si délibération_porte_sur_assiette_taux_ou_montant
+    alors Présent contenu ((nombre_membres_délibérants > 0) et (nombre_voix_favorables = nombre_membres_délibérants))
+    sinon Absent
+
+  # LEGIARTI000006738164, deuxième alinéa : transmission des modifications de l'assiette, du taux ou du montant, accompagnées des avis.
+  définition transmission_à_caisse_nationale égal à
+    délibération_porte_sur_assiette_taux_ou_montant et avis_organisations_accompagne
+
+  # LEGIARTI000006738164, troisième alinéa : l'avis doit mentionner la prise de connaissance de l'assiette et du taux.
+  définition avis_conforme égal à avis_mentionne_prise_connaissance
+
+  # TODO juridique : le renvoi à l'article L. 644-1 n'est pas formalisé ; la sortie reprend la demande de référendum.
+  # LEGIARTI000006738164, quatrième alinéa : la section peut procéder à la consultation par référendum.
+  définition référendum_possible égal à référendum_demandé
+
+#[test]
+déclaration champ d'application TestDeliberationUnanime:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestDeliberationUnanime:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 voix sur 5 membres, unanimité atteinte.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à vrai
+  définition delib.nombre_membres_délibérants égal à 5
+  définition delib.nombre_voix_favorables égal à 5
+  définition delib.avis_organisations_accompagne égal à vrai
+  définition delib.avis_mentionne_prise_connaissance égal à vrai
+  définition delib.référendum_demandé égal à vrai
+  assertion delib.délibération_valide = Présent contenu vrai
+  assertion delib.transmission_à_caisse_nationale = vrai
+  assertion delib.avis_conforme = vrai
+  assertion delib.référendum_possible = vrai
+
+#[test]
+déclaration champ d'application TestVoixNonUnanimes:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestVoixNonUnanimes:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 voix sur 5 membres, unanimité manquée.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à vrai
+  définition delib.nombre_membres_délibérants égal à 5
+  définition delib.nombre_voix_favorables égal à 4
+  définition delib.avis_organisations_accompagne égal à vrai
+  définition delib.avis_mentionne_prise_connaissance égal à vrai
+  définition delib.référendum_demandé égal à vrai
+  assertion delib.délibération_valide = Présent contenu faux
+  assertion delib.transmission_à_caisse_nationale = vrai
+  assertion delib.avis_conforme = vrai
+  assertion delib.référendum_possible = vrai
+
+#[test]
+déclaration champ d'application TestAucunMembre:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestAucunMembre:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun membre, donc aucune unanimité.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à vrai
+  définition delib.nombre_membres_délibérants égal à 0
+  définition delib.nombre_voix_favorables égal à 0
+  définition delib.avis_organisations_accompagne égal à vrai
+  définition delib.avis_mentionne_prise_connaissance égal à vrai
+  définition delib.référendum_demandé égal à vrai
+  assertion delib.délibération_valide = Présent contenu faux
+  assertion delib.transmission_à_caisse_nationale = vrai
+  assertion delib.avis_conforme = vrai
+  assertion delib.référendum_possible = vrai
+
+#[test]
+déclaration champ d'application TestHorsChampAssiette:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestHorsChampAssiette:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération hors assiette ni taux ni montant, donc pas de majorité fixée.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à faux
+  définition delib.nombre_membres_délibérants égal à 5
+  définition delib.nombre_voix_favorables égal à 4
+  définition delib.avis_organisations_accompagne égal à vrai
+  définition delib.avis_mentionne_prise_connaissance égal à vrai
+  définition delib.référendum_demandé égal à vrai
+  assertion delib.délibération_valide = Absent
+  assertion delib.transmission_à_caisse_nationale = faux
+  assertion delib.avis_conforme = vrai
+  assertion delib.référendum_possible = vrai
+
+#[test]
+déclaration champ d'application TestSansAvisOrganisations:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestSansAvisOrganisations:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis des organisations absents de la transmission.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à vrai
+  définition delib.nombre_membres_délibérants égal à 5
+  définition delib.nombre_voix_favorables égal à 5
+  définition delib.avis_organisations_accompagne égal à faux
+  définition delib.avis_mentionne_prise_connaissance égal à vrai
+  définition delib.référendum_demandé égal à vrai
+  assertion delib.délibération_valide = Présent contenu vrai
+  assertion delib.transmission_à_caisse_nationale = faux
+  assertion delib.avis_conforme = vrai
+  assertion delib.référendum_possible = vrai
+
+#[test]
+déclaration champ d'application TestSansMentionPriseConnaissance:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestSansMentionPriseConnaissance:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis sans mention de prise de connaissance.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à vrai
+  définition delib.nombre_membres_délibérants égal à 5
+  définition delib.nombre_voix_favorables égal à 5
+  définition delib.avis_organisations_accompagne égal à vrai
+  définition delib.avis_mentionne_prise_connaissance égal à faux
+  définition delib.référendum_demandé égal à vrai
+  assertion delib.délibération_valide = Présent contenu vrai
+  assertion delib.transmission_à_caisse_nationale = vrai
+  assertion delib.avis_conforme = faux
+  assertion delib.référendum_possible = vrai
+
+#[test]
+déclaration champ d'application TestSansReferendumDemande:
+  delib champ d'application DeliberationSectionProfessionnelle
+
+champ d'application TestSansReferendumDemande:
+  # LEGIARTI000006738164, date de début de la version : le cas s'applique dès le premier jour.
+  définition delib.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun référendum demandé.
+  définition delib.délibération_porte_sur_assiette_taux_ou_montant égal à vrai
+  définition delib.nombre_membres_délibérants égal à 5
+  définition delib.nombre_voix_favorables égal à 5
+  définition delib.avis_organisations_accompagne égal à vrai
+  définition delib.avis_mentionne_prise_connaissance égal à vrai
+  définition delib.référendum_demandé égal à faux
+  assertion delib.délibération_valide = Présent contenu vrai
+  assertion delib.transmission_à_caisse_nationale = vrai
+  assertion delib.avis_conforme = vrai
+  assertion delib.référendum_possible = faux
+```
