@@ -1,0 +1,102 @@
+#### Article D711-3|LEGIARTI000006738400
+
+Pour les personnes qui remplissent les conditions définies à l'article L. 136-1 et qui relèvent d'un régime spécial de sécurité sociale, est fixé à 1 % le taux des cotisations mentionnées à l'article L. 711-2 assises sur : 1° Les avantages de retraite complémentaire servis aux pensionnés des régimes spéciaux par des institutions relevant du titre II du livre IX ; 2° Les avantages de retraite complémentaire servis par les organismes gestionnaires des régimes spéciaux aux assurés qui sont titulaires d'avantages de retraite de base attribués, par ces mêmes organismes, au titre de l'article D. 173-1.
+
+Interface `CotisationRetraiteComplementaireRegimesSpeciaux@v1`. Version applicable à compter du 2003-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation, les deux conditions booléennes et les deux montants d'avantages de retraite complémentaire. La sortie donne, pour chacun des deux alinéas, l'assiette et la cotisation à 1 %, ainsi que leur somme. Les cinq montants sont `Absent` hors du champ de l'article.
+
+```catala
+déclaration champ d'application CotisationRetraiteComplementaireRegimesSpeciaux:
+  entrée date_d_application contenu date
+  entrée remplit_conditions_L136_1 contenu booléen
+  entrée relève_régime_spécial contenu booléen
+  entrée avantages_institutions_livre_IX contenu argent
+  entrée avantages_organismes_régimes_spéciaux contenu argent
+  résultat assiette_1 contenu optionnel de argent
+  résultat assiette_2 contenu optionnel de argent
+  résultat cotisation_1 contenu optionnel de argent
+  résultat cotisation_2 contenu optionnel de argent
+  résultat cotisation_totale contenu optionnel de argent
+  interne conditions_remplies contenu booléen
+
+champ d'application CotisationRetraiteComplementaireRegimesSpeciaux:
+  # LEGIARTI000006738400, version applicable à compter du 2003-01-01.
+  assertion date_d_application >= |2003-01-01|
+
+  définition conditions_remplies égal à remplit_conditions_L136_1 et relève_régime_spécial
+
+  définition assiette_1 sous condition conditions_remplies conséquence égal à Présent contenu avantages_institutions_livre_IX
+  définition assiette_1 sous condition non conditions_remplies conséquence égal à Absent
+
+  définition assiette_2 sous condition conditions_remplies conséquence égal à Présent contenu avantages_organismes_régimes_spéciaux
+  définition assiette_2 sous condition non conditions_remplies conséquence égal à Absent
+
+  # CSS, article D. 711-3 : taux de 1 % sur les avantages visés au 1°.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition cotisation_1 sous condition conditions_remplies conséquence égal à Présent contenu (avantages_institutions_livre_IX * 1 %)
+  définition cotisation_1 sous condition non conditions_remplies conséquence égal à Absent
+
+  # CSS, article D. 711-3 : taux de 1 % sur les avantages visés au 2°.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition cotisation_2 sous condition conditions_remplies conséquence égal à Présent contenu (avantages_organismes_régimes_spéciaux * 1 %)
+  définition cotisation_2 sous condition non conditions_remplies conséquence égal à Absent
+
+  # CSS, article D. 711-3 : cotisation totale, somme des deux cotisations à 1 %.
+  définition cotisation_totale sous condition conditions_remplies conséquence égal à Présent contenu ((avantages_institutions_livre_IX * 1 %) + (avantages_organismes_régimes_spéciaux * 1 %))
+  définition cotisation_totale sous condition non conditions_remplies conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestCotisationRegimesSpeciauxApplicable:
+  x champ d'application CotisationRetraiteComplementaireRegimesSpeciaux
+
+champ d'application TestCotisationRegimesSpeciauxApplicable:
+  # LEGIARTI000006738400, début de validité : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-01-01|
+  définition x.remplit_conditions_L136_1 égal à vrai
+  définition x.relève_régime_spécial égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € × 1 % = 10 €, 500 € × 1 % = 5 €, total 15 €.
+  définition x.avantages_institutions_livre_IX égal à 1 000 €
+  définition x.avantages_organismes_régimes_spéciaux égal à 500 €
+  assertion x.assiette_1 = Présent contenu 1 000 €
+  assertion x.assiette_2 = Présent contenu 500 €
+  assertion x.cotisation_1 = Présent contenu 10 €
+  assertion x.cotisation_2 = Présent contenu 5 €
+  assertion x.cotisation_totale = Présent contenu 15 €
+
+#[test]
+déclaration champ d'application TestCotisationRegimesSpeciauxSansL136_1:
+  x champ d'application CotisationRetraiteComplementaireRegimesSpeciaux
+
+champ d'application TestCotisationRegimesSpeciauxSansL136_1:
+  # LEGIARTI000006738400, début de validité.
+  définition x.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : seule la condition L. 136-1 est écartée ; l'article ne vise pas ce cas, toutes les sorties sont Absent.
+  définition x.remplit_conditions_L136_1 égal à faux
+  définition x.relève_régime_spécial égal à vrai
+  définition x.avantages_institutions_livre_IX égal à 1 000 €
+  définition x.avantages_organismes_régimes_spéciaux égal à 500 €
+  assertion x.assiette_1 = Absent
+  assertion x.assiette_2 = Absent
+  assertion x.cotisation_1 = Absent
+  assertion x.cotisation_2 = Absent
+  assertion x.cotisation_totale = Absent
+
+#[test]
+déclaration champ d'application TestCotisationRegimesSpeciauxSansRegimeSpecial:
+  x champ d'application CotisationRetraiteComplementaireRegimesSpeciaux
+
+champ d'application TestCotisationRegimesSpeciauxSansRegimeSpecial:
+  # LEGIARTI000006738400, début de validité.
+  définition x.date_d_application égal à |2003-01-01|
+  définition x.remplit_conditions_L136_1 égal à vrai
+  # Cas d'essai synthétique : seule la condition de régime spécial est écartée ; l'article ne vise pas ce cas, toutes les sorties sont Absent.
+  définition x.relève_régime_spécial égal à faux
+  définition x.avantages_institutions_livre_IX égal à 1 000 €
+  définition x.avantages_organismes_régimes_spéciaux égal à 500 €
+  assertion x.assiette_1 = Absent
+  assertion x.assiette_2 = Absent
+  assertion x.cotisation_1 = Absent
+  assertion x.cotisation_2 = Absent
+  assertion x.cotisation_totale = Absent
+```

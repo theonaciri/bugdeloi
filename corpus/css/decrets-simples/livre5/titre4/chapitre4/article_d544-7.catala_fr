@@ -1,0 +1,174 @@
+#### Article D544-7|LEGIARTI000006737277
+
+Lorsque la maladie, le handicap ou l'accident de l'enfant occasionnent directement des dépenses mensuelles supérieures ou égales à un montant fixé à 27,19 % de la base mensuelle de calcul des allocations familiales, un complément forfaitaire mensuel pour frais du même montant est attribué. Pour l'attribution du complément pour frais, le montant des ressources du ménage ou de la personne assumant la charge du ou des enfants, apprécié dans les conditions prévues à l'article R. 532-1, ne doit pas dépasser le plafond annuel fixé en application de l'article R. 522-2.
+
+Interface `ComplémentFraisPrésenceParentale@v1`. Version applicable à compter du 2006-06-04, sans date de fin connue.
+
+L'appelant fournit la date d'application, la base mensuelle des allocations familiales, les dépenses mensuelles de l'enfant, et si elles sont connues les ressources du ménage et le plafond annuel. La sortie donne le seuil de dépenses, l'état de la condition de ressources, l'éligibilité et le complément forfaitaire, qui n'est présent que si l'éligibilité est `Éligible`.
+
+```catala
+déclaration énumération ComplémentFraisPrésenceParentaleÉligibilité:
+  -- Éligible
+  -- NonÉligible
+  -- ÀQualifier
+
+déclaration champ d'application ComplémentFraisPrésenceParentale:
+  entrée date_d_application contenu date
+  entrée base_mensuelle_des_allocations_familiales contenu argent
+  entrée dépenses_mensuelles_pour_l_enfant contenu argent
+  entrée ressources_du_ménage_selon_l_article_R_532_1 contenu optionnel de argent
+  entrée plafond_annuel_selon_l_article_R_522_2 contenu optionnel de argent
+  résultat seuil_de_dépenses contenu argent
+  résultat condition_de_ressources_remplie contenu optionnel de booléen
+  résultat éligibilité_au_complément contenu ComplémentFraisPrésenceParentaleÉligibilité
+  résultat complément_forfaitaire_mensuel contenu optionnel de argent
+
+champ d'application ComplémentFraisPrésenceParentale:
+  # LEGI LEGIARTI000006737277, version applicable du 2006-06-04 : date de début de la version.
+  assertion date_d_application >= |2006-06-04|
+
+  # TODO juridique : le texte ne fixe pas d'arrondi pour 27,19 % d'un montant ; l'écart entre deux arrondis reste inférieur à un euro.
+  # CSS, article D544-7, premier alinéa : seuil de 27,19 % de la base mensuelle de calcul des allocations familiales.
+  définition seuil_de_dépenses égal à base_mensuelle_des_allocations_familiales * 27,19 %
+
+  # CSS, article D544-7, deuxième alinéa : condition de ressources, ressources au plus égales au plafond.
+  définition condition_de_ressources_remplie égal à
+    selon ressources_du_ménage_selon_l_article_R_532_1 sous forme
+    -- Absent : Absent
+    -- Présent contenu ressources :
+      (selon plafond_annuel_selon_l_article_R_522_2 sous forme
+       -- Absent : Absent
+       -- Présent contenu plafond : Présent contenu (ressources <= plafond))
+
+  # CSS, article D544-7, premier et deuxième alinéas : éligibilité combinée.
+  définition éligibilité_au_complément égal à
+    si dépenses_mensuelles_pour_l_enfant < seuil_de_dépenses alors NonÉligible
+    sinon (selon condition_de_ressources_remplie sous forme
+    -- Présent contenu r : (si r alors Éligible sinon NonÉligible)
+    -- Absent : ÀQualifier)
+
+  # CSS, article D544-7, premier alinéa : le complément n'existe que si l'éligibilité est acquise.
+  définition complément_forfaitaire_mensuel égal à
+    selon éligibilité_au_complément sous forme
+    -- Éligible : Présent contenu seuil_de_dépenses
+    -- NonÉligible : Absent
+    -- ÀQualifier : Absent
+
+#[test]
+déclaration champ d'application TestComplémentÉligible:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestComplémentÉligible:
+  # LEGIARTI000006737277, date de début de la version : le cas s'applique dès le premier jour.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 27,19 % × 1 000 € = 271,90 €.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 300 €
+  # Cas d'essai synthétique : ressources sous le plafond, valeurs choisies pour le test.
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Présent contenu 10 000 €
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Présent contenu 12 000 €
+  # Cas d'essai synthétique : 27,19 % × 1 000 € = 271,90 €.
+  assertion c.seuil_de_dépenses = 271,90 €
+  assertion c.condition_de_ressources_remplie = Présent contenu vrai
+  assertion c.éligibilité_au_complément = Éligible
+  # Cas d'essai synthétique : le complément est égal au seuil, 271,90 €.
+  assertion c.complément_forfaitaire_mensuel = Présent contenu 271,90 €
+
+#[test]
+déclaration champ d'application TestSeuilInclusif:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestSeuilInclusif:
+  # LEGIARTI000006737277, date de début de la version.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : dépenses égales au seuil, 27,19 % × 1 000 € = 271,90 €.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 271,90 €
+  # Cas d'essai synthétique : ressources égales au plafond, comparaison au plus égal.
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Présent contenu 12 000 €
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Présent contenu 12 000 €
+  assertion c.condition_de_ressources_remplie = Présent contenu vrai
+  assertion c.éligibilité_au_complément = Éligible
+  # Cas d'essai synthétique : 27,19 % × 1 000 € = 271,90 €.
+  assertion c.complément_forfaitaire_mensuel = Présent contenu 271,90 €
+
+#[test]
+déclaration champ d'application TestDépensesSousSeuil:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestDépensesSousSeuil:
+  # LEGIARTI000006737277, date de début de la version.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : dépenses sous le seuil de 271,90 €, valeurs choisies pour le test.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 200 €
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Présent contenu 10 000 €
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Présent contenu 12 000 €
+  assertion c.condition_de_ressources_remplie = Présent contenu vrai
+  assertion c.éligibilité_au_complément = NonÉligible
+  assertion c.complément_forfaitaire_mensuel = Absent
+
+#[test]
+déclaration champ d'application TestRessourcesAuDessusPlafond:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestRessourcesAuDessusPlafond:
+  # LEGIARTI000006737277, date de début de la version.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : dépenses suffisantes, ressources au-delà du plafond d'un euro, valeurs choisies pour le test.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 300 €
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Présent contenu 12 001 €
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Présent contenu 12 000 €
+  assertion c.condition_de_ressources_remplie = Présent contenu faux
+  assertion c.éligibilité_au_complément = NonÉligible
+  assertion c.complément_forfaitaire_mensuel = Absent
+
+#[test]
+déclaration champ d'application TestRessourcesInconnues:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestRessourcesInconnues:
+  # LEGIARTI000006737277, date de début de la version.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : dépenses suffisantes, ressources inconnues, valeurs choisies pour le test.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 300 €
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Absent
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Présent contenu 12 000 €
+  assertion c.condition_de_ressources_remplie = Absent
+  assertion c.éligibilité_au_complément = ÀQualifier
+  assertion c.complément_forfaitaire_mensuel = Absent
+
+#[test]
+déclaration champ d'application TestPlafondInconnu:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestPlafondInconnu:
+  # LEGIARTI000006737277, date de début de la version.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : dépenses suffisantes, plafond inconnu, valeurs choisies pour le test.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 300 €
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Présent contenu 10 000 €
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Absent
+  assertion c.condition_de_ressources_remplie = Absent
+  assertion c.éligibilité_au_complément = ÀQualifier
+  assertion c.complément_forfaitaire_mensuel = Absent
+
+#[test]
+déclaration champ d'application TestDépensesSousSeuilRessourcesInconnues:
+  c champ d'application ComplémentFraisPrésenceParentale
+
+champ d'application TestDépensesSousSeuilRessourcesInconnues:
+  # LEGIARTI000006737277, date de début de la version.
+  définition c.date_d_application égal à |2006-06-04|
+  # Cas d'essai synthétique : dépenses sous le seuil de 271,90 € et ressources inconnues, valeurs choisies pour le test.
+  définition c.base_mensuelle_des_allocations_familiales égal à 1 000 €
+  définition c.dépenses_mensuelles_pour_l_enfant égal à 200 €
+  définition c.ressources_du_ménage_selon_l_article_R_532_1 égal à Absent
+  définition c.plafond_annuel_selon_l_article_R_522_2 égal à Absent
+  assertion c.condition_de_ressources_remplie = Absent
+  assertion c.éligibilité_au_complément = NonÉligible
+  assertion c.complément_forfaitaire_mensuel = Absent
+```
