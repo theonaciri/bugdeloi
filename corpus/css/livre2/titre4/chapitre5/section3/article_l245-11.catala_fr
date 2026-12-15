@@ -1,0 +1,146 @@
+#### Article L245-11|LEGIARTI000006742164
+
+La cotisation n'est pas déductible pour l'établissement de l'impôt sur le revenu ou, le cas échéant, de l'impôt sur les sociétés dû par le consommateur.
+
+Interface `CotisationAlcoolNonDéductible@v1`. Version applicable à compter du 1997-12-23, sans date de fin connue.
+
+L'appelant fournit la date d'examen, le montant de la cotisation, le total des charges déductibles déclarées (cotisation comprise) et la qualité de soumis ou non à l'impôt sur les sociétés. La sortie indique l'impôt concerné, toujours non déductible, les charges retenues après diminution de la cotisation (`Absent` si le total est insuffisant), la réintégration à l'assiette et la cohérence des entrées.
+
+```catala
+déclaration énumération ImpôtDûParLeConsommateur:
+  -- ImpôtSurLeRevenu
+  -- ImpôtSurLesSociétés
+  -- ImpôtÀQualifier
+
+déclaration champ d'application CotisationAlcoolNonDéductible:
+  entrée date_d_application contenu date
+  entrée montant_de_la_cotisation contenu argent
+  entrée charges_déductibles_déclarées_y_compris_la_cotisation contenu argent
+  entrée consommateur_soumis_à_l_impôt_sur_les_sociétés contenu optionnel de booléen
+  résultat impôt_concerné contenu ImpôtDûParLeConsommateur
+  résultat cotisation_déductible contenu booléen
+  résultat charges_déductibles_retenues contenu optionnel de argent
+  résultat réintégration_à_l_assiette contenu argent
+  résultat entrées_cohérentes contenu booléen
+  interne charges_suffisantes contenu booléen
+
+champ d'application CotisationAlcoolNonDéductible:
+  # LEGIARTI000006742164, date de début de la version : la règle ne vaut qu'à compter du 1997-12-23.
+  assertion date_d_application >= |1997-12-23|
+
+  # LEGIARTI000006742164, alinéa unique : la cotisation n'est pas déductible.
+  définition cotisation_déductible égal à faux
+
+  # LEGIARTI000006742164, alinéa unique : le total doit couvrir la cotisation pour qu'une diminution ait lieu.
+  définition charges_suffisantes égal à charges_déductibles_déclarées_y_compris_la_cotisation >= montant_de_la_cotisation
+
+  définition entrées_cohérentes égal à charges_suffisantes
+
+  définition charges_déductibles_retenues égal à
+    si charges_suffisantes alors Présent contenu (charges_déductibles_déclarées_y_compris_la_cotisation - montant_de_la_cotisation)
+    sinon Absent
+
+  définition réintégration_à_l_assiette égal à montant_de_la_cotisation
+
+  # LEGIARTI000006742164, alinéa unique : l'impôt sur les sociétés ne s'applique que si le consommateur y est soumis ; sinon l'impôt sur le revenu, et Absent donne « à qualifier ».
+  définition impôt_concerné égal à
+    selon consommateur_soumis_à_l_impôt_sur_les_sociétés sous forme
+    -- Présent contenu soumis : si soumis alors ImpôtSurLesSociétés sinon ImpôtSurLeRevenu
+    -- Absent : ImpôtÀQualifier
+
+#[test]
+déclaration champ d'application TestCotisationAlcoolIS:
+  x champ d'application CotisationAlcoolNonDéductible
+
+champ d'application TestCotisationAlcoolIS:
+  # LEGIARTI000006742164, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1997-12-23|
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.montant_de_la_cotisation égal à 1 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.charges_déductibles_déclarées_y_compris_la_cotisation égal à 5 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, consommateur soumis à l'IS.
+  définition x.consommateur_soumis_à_l_impôt_sur_les_sociétés égal à Présent contenu vrai
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique ; 5 000 € − 1 000 € = 4 000 € retenus.
+  assertion x.impôt_concerné = ImpôtSurLesSociétés
+  # LEGIARTI000006742164, alinéa unique : cotisation jamais déductible.
+  assertion x.cotisation_déductible = faux
+  # LEGIARTI000006742164, alinéa unique : 5 000 € − 1 000 € = 4 000 €.
+  assertion x.charges_déductibles_retenues = Présent contenu 4 000 €
+  # LEGIARTI000006742164, alinéa unique : réintégration égale à la cotisation de 1 000 €.
+  assertion x.réintégration_à_l_assiette = 1 000 €
+  # LEGIARTI000006742164, alinéa unique : total couvrant la cotisation, entrées cohérentes.
+  assertion x.entrées_cohérentes = vrai
+
+#[test]
+déclaration champ d'application TestCotisationAlcoolIR:
+  x champ d'application CotisationAlcoolNonDéductible
+
+champ d'application TestCotisationAlcoolIR:
+  # LEGIARTI000006742164, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1997-12-23|
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.montant_de_la_cotisation égal à 1 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.charges_déductibles_déclarées_y_compris_la_cotisation égal à 5 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, consommateur non soumis à l'IS.
+  définition x.consommateur_soumis_à_l_impôt_sur_les_sociétés égal à Présent contenu faux
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique ; l'impôt visé est l'IR.
+  assertion x.impôt_concerné = ImpôtSurLeRevenu
+  # LEGIARTI000006742164, alinéa unique : cotisation jamais déductible.
+  assertion x.cotisation_déductible = faux
+  # LEGIARTI000006742164, alinéa unique : 5 000 € − 1 000 € = 4 000 €.
+  assertion x.charges_déductibles_retenues = Présent contenu 4 000 €
+  # LEGIARTI000006742164, alinéa unique : réintégration égale à la cotisation de 1 000 €.
+  assertion x.réintégration_à_l_assiette = 1 000 €
+  # LEGIARTI000006742164, alinéa unique : total couvrant la cotisation, entrées cohérentes.
+  assertion x.entrées_cohérentes = vrai
+
+#[test]
+déclaration champ d'application TestCotisationAlcoolÀQualifier:
+  x champ d'application CotisationAlcoolNonDéductible
+
+champ d'application TestCotisationAlcoolÀQualifier:
+  # LEGIARTI000006742164, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1997-12-23|
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.montant_de_la_cotisation égal à 1 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.charges_déductibles_déclarées_y_compris_la_cotisation égal à 5 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, qualité non encore établie.
+  définition x.consommateur_soumis_à_l_impôt_sur_les_sociétés égal à Absent
+  # LEGIARTI000006742164, alinéa unique : qualité absente, impôt à qualifier.
+  assertion x.impôt_concerné = ImpôtÀQualifier
+  # LEGIARTI000006742164, alinéa unique : cotisation jamais déductible.
+  assertion x.cotisation_déductible = faux
+  # LEGIARTI000006742164, alinéa unique : 5 000 € − 1 000 € = 4 000 €.
+  assertion x.charges_déductibles_retenues = Présent contenu 4 000 €
+  # LEGIARTI000006742164, alinéa unique : réintégration égale à la cotisation de 1 000 €.
+  assertion x.réintégration_à_l_assiette = 1 000 €
+  # LEGIARTI000006742164, alinéa unique : total couvrant la cotisation, entrées cohérentes.
+  assertion x.entrées_cohérentes = vrai
+
+#[test]
+déclaration champ d'application TestCotisationAlcoolInsuffisante:
+  x champ d'application CotisationAlcoolNonDéductible
+
+champ d'application TestCotisationAlcoolInsuffisante:
+  # LEGIARTI000006742164, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1997-12-23|
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, valeur absente du texte.
+  définition x.montant_de_la_cotisation égal à 1 000 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, total inférieur à la cotisation.
+  définition x.charges_déductibles_déclarées_y_compris_la_cotisation égal à 500 €
+  # LEGIARTI000006742164, alinéa unique : cas d'essai synthétique, consommateur non soumis à l'IS.
+  définition x.consommateur_soumis_à_l_impôt_sur_les_sociétés égal à Présent contenu faux
+  # LEGIARTI000006742164, alinéa unique : l'impôt visé est l'IR.
+  assertion x.impôt_concerné = ImpôtSurLeRevenu
+  # LEGIARTI000006742164, alinéa unique : cotisation jamais déductible.
+  assertion x.cotisation_déductible = faux
+  # LEGIARTI000006742164, alinéa unique : total inférieur à la cotisation, charges retenues absentes.
+  assertion x.charges_déductibles_retenues = Absent
+  # LEGIARTI000006742164, alinéa unique : réintégration égale à la cotisation de 1 000 €.
+  assertion x.réintégration_à_l_assiette = 1 000 €
+  # LEGIARTI000006742164, alinéa unique : total inférieur à la cotisation, entrées incohérentes.
+  assertion x.entrées_cohérentes = faux
+```

@@ -1,0 +1,156 @@
+#### Article L311-6|LEGIARTI000006742440
+
+Est affilié au régime général de sécurité sociale le conjoint d'un travailleur non salarié qui participe effectivement à l'entreprise ou à l'activité de son époux, à titre professionnel et habituel, et perçoit un salaire correspondant au salaire normal de sa catégorie professionnelle. S'il exerce au sein de l'entreprise des activités diverses ou une activité qui n'est pas définie par une convention collective, sa rémunération horaire minimale est égale au salaire minimum de croissance.
+
+Interface `AffiliationConjointTravailleurNonSalarié@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le champ d'application reçoit les appréciations de la situation de la personne et renvoie son statut d'affiliation, ainsi que la rémunération horaire minimale lorsque l'activité est diverse ou non définie par une convention collective. L'article ne contient aucune constante chiffrée : le salaire minimum de croissance est une entrée.
+
+```catala
+déclaration énumération StatutAffiliationConjoint:
+  -- HorsChamp
+  -- Affilié
+  -- NonAffilié
+
+déclaration champ d'application AffiliationConjointTravailleurNonSalarié:
+  entrée date_d_application contenu date
+  entrée travailleur_non_salarié contenu booléen
+  entrée appréciation_conjoint_au_sens_de_l_article contenu booléen
+  entrée appréciation_participation_effective_et_habituelle_à_l_entreprise contenu booléen
+  entrée appréciation_salaire_normal_de_la_catégorie_professionnelle contenu booléen
+  entrée activité_diverse_ou_non_définie_par_convention_collective contenu booléen
+  entrée salaire_minimum_de_croissance_horaire contenu argent
+  résultat statut_d_affiliation contenu StatutAffiliationConjoint
+  résultat rémunération_horaire_minimale contenu optionnel de argent
+  interne est_conjoint_et_non_salarié contenu booléen
+  interne conditions_d_affiliation_établies contenu booléen
+
+champ d'application AffiliationConjointTravailleurNonSalarié:
+  # LEGIARTI000006742440, version applicable à compter du 1985-12-21 : la version ne s'applique pas avant cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006742440, première phrase : la personne doit être le conjoint d'un travailleur non salarié.
+  définition est_conjoint_et_non_salarié égal à
+    appréciation_conjoint_au_sens_de_l_article et travailleur_non_salarié
+
+  # LEGIARTI000006742440, première phrase : participation effective et habituelle, et salaire normal de la catégorie.
+  définition conditions_d_affiliation_établies égal à
+    appréciation_participation_effective_et_habituelle_à_l_entreprise
+    et appréciation_salaire_normal_de_la_catégorie_professionnelle
+
+  # LEGIARTI000006742440, première phrase : hors du champ si la personne n'est pas le conjoint d'un travailleur non salarié.
+  définition statut_d_affiliation sous condition non est_conjoint_et_non_salarié
+  conséquence égal à HorsChamp
+
+  # LEGIARTI000006742440, première phrase : affilié si les deux appréciations sont vraies.
+  définition statut_d_affiliation sous condition est_conjoint_et_non_salarié et conditions_d_affiliation_établies
+  conséquence égal à Affilié
+
+  # LEGIARTI000006742440, première phrase : non affilié dans les autres cas.
+  définition statut_d_affiliation sous condition est_conjoint_et_non_salarié et non conditions_d_affiliation_établies
+  conséquence égal à NonAffilié
+
+  # LEGIARTI000006742440, seconde phrase : salaire minimum de croissance lorsque l'activité est diverse ou non définie par une convention collective.
+  définition rémunération_horaire_minimale sous condition activité_diverse_ou_non_définie_par_convention_collective
+  conséquence égal à Présent contenu salaire_minimum_de_croissance_horaire
+
+  # LEGIARTI000006742440, seconde phrase : l'article ne fixe aucun minimum dans les autres cas.
+  définition rémunération_horaire_minimale sous condition non activité_diverse_ou_non_définie_par_convention_collective
+  conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestAffiliationNominale:
+  x champ d'application AffiliationConjointTravailleurNonSalarié
+champ d'application TestAffiliationNominale:
+  # LEGIARTI000006742440, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont vraies, sans activité diverse, donc statut Affilié et aucun minimum.
+  définition x.travailleur_non_salarié égal à vrai
+  définition x.appréciation_conjoint_au_sens_de_l_article égal à vrai
+  définition x.appréciation_participation_effective_et_habituelle_à_l_entreprise égal à vrai
+  définition x.appréciation_salaire_normal_de_la_catégorie_professionnelle égal à vrai
+  définition x.activité_diverse_ou_non_définie_par_convention_collective égal à faux
+  définition x.salaire_minimum_de_croissance_horaire égal à 11,88 €
+  assertion x.statut_d_affiliation = Affilié
+  assertion x.rémunération_horaire_minimale = Absent
+
+#[test]
+déclaration champ d'application TestAffiliationActiviteDiverse:
+  x champ d'application AffiliationConjointTravailleurNonSalarié
+champ d'application TestAffiliationActiviteDiverse:
+  # LEGIARTI000006742440, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affilié avec activité diverse, donc minimum égal au salaire minimum de croissance reçu.
+  définition x.travailleur_non_salarié égal à vrai
+  définition x.appréciation_conjoint_au_sens_de_l_article égal à vrai
+  définition x.appréciation_participation_effective_et_habituelle_à_l_entreprise égal à vrai
+  définition x.appréciation_salaire_normal_de_la_catégorie_professionnelle égal à vrai
+  définition x.activité_diverse_ou_non_définie_par_convention_collective égal à vrai
+  définition x.salaire_minimum_de_croissance_horaire égal à 11,88 €
+  assertion x.statut_d_affiliation = Affilié
+  assertion x.rémunération_horaire_minimale = Présent contenu 11,88 €
+
+#[test]
+déclaration champ d'application TestHorsChampNonConjoint:
+  x champ d'application AffiliationConjointTravailleurNonSalarié
+champ d'application TestHorsChampNonConjoint:
+  # LEGIARTI000006742440, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'appréciation de conjoint est fausse, donc hors champ.
+  définition x.travailleur_non_salarié égal à vrai
+  définition x.appréciation_conjoint_au_sens_de_l_article égal à faux
+  définition x.appréciation_participation_effective_et_habituelle_à_l_entreprise égal à vrai
+  définition x.appréciation_salaire_normal_de_la_catégorie_professionnelle égal à vrai
+  définition x.activité_diverse_ou_non_définie_par_convention_collective égal à faux
+  définition x.salaire_minimum_de_croissance_horaire égal à 11,88 €
+  assertion x.statut_d_affiliation = HorsChamp
+  assertion x.rémunération_horaire_minimale = Absent
+
+#[test]
+déclaration champ d'application TestHorsChampNonTravailleurNonSalarie:
+  x champ d'application AffiliationConjointTravailleurNonSalarié
+champ d'application TestHorsChampNonTravailleurNonSalarie:
+  # LEGIARTI000006742440, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le statut de travailleur non salarié est faux, donc hors champ.
+  définition x.travailleur_non_salarié égal à faux
+  définition x.appréciation_conjoint_au_sens_de_l_article égal à vrai
+  définition x.appréciation_participation_effective_et_habituelle_à_l_entreprise égal à vrai
+  définition x.appréciation_salaire_normal_de_la_catégorie_professionnelle égal à vrai
+  définition x.activité_diverse_ou_non_définie_par_convention_collective égal à faux
+  définition x.salaire_minimum_de_croissance_horaire égal à 11,88 €
+  assertion x.statut_d_affiliation = HorsChamp
+  assertion x.rémunération_horaire_minimale = Absent
+
+#[test]
+déclaration champ d'application TestNonAffilieSansParticipation:
+  x champ d'application AffiliationConjointTravailleurNonSalarié
+champ d'application TestNonAffilieSansParticipation:
+  # LEGIARTI000006742440, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la participation effective et habituelle est fausse, donc non affilié.
+  définition x.travailleur_non_salarié égal à vrai
+  définition x.appréciation_conjoint_au_sens_de_l_article égal à vrai
+  définition x.appréciation_participation_effective_et_habituelle_à_l_entreprise égal à faux
+  définition x.appréciation_salaire_normal_de_la_catégorie_professionnelle égal à vrai
+  définition x.activité_diverse_ou_non_définie_par_convention_collective égal à faux
+  définition x.salaire_minimum_de_croissance_horaire égal à 11,88 €
+  assertion x.statut_d_affiliation = NonAffilié
+  assertion x.rémunération_horaire_minimale = Absent
+
+#[test]
+déclaration champ d'application TestNonAffilieSansSalaireNormal:
+  x champ d'application AffiliationConjointTravailleurNonSalarié
+champ d'application TestNonAffilieSansSalaireNormal:
+  # LEGIARTI000006742440, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le salaire normal de la catégorie est faux, donc non affilié.
+  définition x.travailleur_non_salarié égal à vrai
+  définition x.appréciation_conjoint_au_sens_de_l_article égal à vrai
+  définition x.appréciation_participation_effective_et_habituelle_à_l_entreprise égal à vrai
+  définition x.appréciation_salaire_normal_de_la_catégorie_professionnelle égal à faux
+  définition x.activité_diverse_ou_non_définie_par_convention_collective égal à faux
+  définition x.salaire_minimum_de_croissance_horaire égal à 11,88 €
+  assertion x.statut_d_affiliation = NonAffilié
+  assertion x.rémunération_horaire_minimale = Absent
+```

@@ -1,0 +1,143 @@
+#### Article L231-11|LEGIARTI000006741869
+
+L'exercice du mandat de membre du conseil ou d'administrateur ne peut être une cause de rupture par l'employeur du contrat de travail, à peine de dommages et intérêts au profit du salarié. Le licenciement par l'employeur d'un salarié exerçant le mandat de membre du conseil ou d'administrateur ou ayant cessé son mandat depuis moins de six mois est soumis à la procédure prévue par l'article L. 412-18 du code du travail. Il en est de même du licenciement des candidats aux mandats de membre du conseil ou d'administrateur dès la publication des candidatures et pendant une durée de trois mois. Lorsque le membre du conseil ou l'administrateur salarié est titulaire d'un contrat à durée déterminée ou d'un contrat de travail temporaire, il bénéficie des mêmes garanties et protections que celles qui sont accordées par ce même article L. 412-18 aux délégués syndicaux titulaires de tels contrats. Dans les branches d'activité à caractère saisonnier, les délais de protection définis au deuxième alinéa du présent article sont prolongés d'une durée égale à la période habituelle.
+
+Interface `ProtectionDuMembreDuConseil@v1`. Version applicable à compter du 2004-08-17, sans date de fin connue.
+
+L'appelant fournit la date de début de la protection (fin du mandat ou publication des candidatures), la qualité du salarié, le caractère saisonnier de la branche et, si elle est connue, la période habituelle. La sortie donne la durée de protection à appliquer à partir de cette date.
+
+```catala
+déclaration énumération ProtectionDuMembreDuConseilQualité:
+  -- MembreEnExercice
+  -- AncienMembre
+  -- Candidat
+  -- ÀQualifier
+
+déclaration énumération ProtectionDuMembreDuConseilDécision:
+  -- ProcédureSpécialeApplicable contenu optionnel de durée
+  -- ÀQualifierDécision
+
+déclaration champ d'application ProtectionDuMembreDuConseil:
+  entrée date_d_application contenu date
+  entrée qualité contenu ProtectionDuMembreDuConseilQualité
+  entrée branche_à_caractère_saisonnier contenu booléen
+  entrée période_habituelle_de_la_branche contenu optionnel de durée
+  résultat protection contenu ProtectionDuMembreDuConseilDécision
+  interne durée_de_base contenu optionnel de durée
+  interne saison_à_qualifier contenu booléen
+
+champ d'application ProtectionDuMembreDuConseil:
+  # LEGIARTI000006741869, alinéa unique : la version est applicable à compter du 2004-08-17.
+  assertion date_d_application >= |2004-08-17|
+
+  définition durée_de_base égal à
+    selon qualité sous forme
+    # LEGIARTI000006741869, alinéa unique : six mois après la fin du mandat, le licenciement étant soumis à la procédure tant que le mandat a cessé depuis moins de six mois.
+    -- AncienMembre : Présent contenu 6 mois
+    # LEGIARTI000006741869, alinéa unique : trois mois à compter de la publication des candidatures.
+    -- Candidat : Présent contenu 3 mois
+    -- MembreEnExercice : Absent
+    -- ÀQualifier : Absent
+
+  définition saison_à_qualifier égal à
+    branche_à_caractère_saisonnier et période_habituelle_de_la_branche = Absent
+
+  # TODO juridique : le texte ne fixe pas la convention du jour d'échéance ; la sortie est une durée, l'appelant applique l'ajout de mois à partir de la date de début.
+  définition protection égal à
+    selon durée_de_base sous forme
+    -- Présent contenu base :
+      si saison_à_qualifier alors ÀQualifierDécision
+      sinon si branche_à_caractère_saisonnier alors
+        (selon période_habituelle_de_la_branche sous forme
+        -- Présent contenu période : ProcédureSpécialeApplicable contenu (Présent contenu (base + période))
+        -- Absent : ÀQualifierDécision)
+      sinon ProcédureSpécialeApplicable contenu (Présent contenu base)
+    -- Absent :
+      (selon qualité sous forme
+      -- ÀQualifier : ÀQualifierDécision
+      -- n'importe quel : ProcédureSpécialeApplicable contenu Absent)
+
+#[test]
+déclaration champ d'application TestProtectionAncienMembre:
+  x champ d'application ProtectionDuMembreDuConseil
+
+champ d'application TestProtectionAncienMembre:
+  # LEGIARTI000006741869, alinéa unique : la version s'applique dès le 2004-08-17.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancien membre hors branche saisonnière.
+  définition x.qualité égal à AncienMembre
+  définition x.branche_à_caractère_saisonnier égal à faux
+  définition x.période_habituelle_de_la_branche égal à Absent
+  # LEGIARTI000006741869, alinéa unique : six mois après la fin du mandat ; 6 mois.
+  assertion x.protection = ProcédureSpécialeApplicable contenu (Présent contenu 6 mois)
+
+#[test]
+déclaration champ d'application TestProtectionCandidat:
+  x champ d'application ProtectionDuMembreDuConseil
+
+champ d'application TestProtectionCandidat:
+  # LEGIARTI000006741869, alinéa unique : la version s'applique dès le 2004-08-17.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat hors branche saisonnière, avec une période qui doit être ignorée.
+  définition x.qualité égal à Candidat
+  définition x.branche_à_caractère_saisonnier égal à faux
+  définition x.période_habituelle_de_la_branche égal à Présent contenu 2 mois
+  # LEGIARTI000006741869, alinéa unique : trois mois à compter de la publication des candidatures ; 3 mois.
+  assertion x.protection = ProcédureSpécialeApplicable contenu (Présent contenu 3 mois)
+
+#[test]
+déclaration champ d'application TestProtectionMembreEnExercice:
+  x champ d'application ProtectionDuMembreDuConseil
+
+champ d'application TestProtectionMembreEnExercice:
+  # LEGIARTI000006741869, alinéa unique : la version s'applique dès le 2004-08-17.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre en exercice, fin du mandat inconnue.
+  définition x.qualité égal à MembreEnExercice
+  définition x.branche_à_caractère_saisonnier égal à faux
+  définition x.période_habituelle_de_la_branche égal à Absent
+  # LEGIARTI000006741869, alinéa unique : protection pendant le mandat, durée inconnue.
+  assertion x.protection = ProcédureSpécialeApplicable contenu Absent
+
+#[test]
+déclaration champ d'application TestProtectionQualitéÀQualifier:
+  x champ d'application ProtectionDuMembreDuConseil
+
+champ d'application TestProtectionQualitéÀQualifier:
+  # LEGIARTI000006741869, alinéa unique : la version s'applique dès le 2004-08-17.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité non tranchée.
+  définition x.qualité égal à ÀQualifier
+  définition x.branche_à_caractère_saisonnier égal à faux
+  définition x.période_habituelle_de_la_branche égal à Absent
+  # LEGIARTI000006741869, alinéa unique : qualité non tranchée, sortie à qualifier.
+  assertion x.protection = ÀQualifierDécision
+
+#[test]
+déclaration champ d'application TestProtectionAncienMembreSaisonnier:
+  x champ d'application ProtectionDuMembreDuConseil
+
+champ d'application TestProtectionAncienMembreSaisonnier:
+  # LEGIARTI000006741869, alinéa unique : la version s'applique dès le 2004-08-17.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancien membre en branche saisonnière, période habituelle de 2 mois ; 6 mois + 2 mois = 8 mois.
+  définition x.qualité égal à AncienMembre
+  définition x.branche_à_caractère_saisonnier égal à vrai
+  définition x.période_habituelle_de_la_branche égal à Présent contenu 2 mois
+  # LEGIARTI000006741869, alinéa unique : délais de six mois prolongés de la période habituelle ; 8 mois.
+  assertion x.protection = ProcédureSpécialeApplicable contenu (Présent contenu 8 mois)
+
+#[test]
+déclaration champ d'application TestProtectionCandidatSaisonnierSansPériode:
+  x champ d'application ProtectionDuMembreDuConseil
+
+champ d'application TestProtectionCandidatSaisonnierSansPériode:
+  # LEGIARTI000006741869, alinéa unique : la version s'applique dès le 2004-08-17.
+  définition x.date_d_application égal à |2004-08-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat en branche saisonnière sans période habituelle connue.
+  définition x.qualité égal à Candidat
+  définition x.branche_à_caractère_saisonnier égal à vrai
+  définition x.période_habituelle_de_la_branche égal à Absent
+  # LEGIARTI000006741869, alinéa unique : période habituelle manquante, sortie à qualifier.
+  assertion x.protection = ÀQualifierDécision
+```

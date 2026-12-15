@@ -1,0 +1,76 @@
+#### Article L245-5-4|LEGIARTI000006742401
+
+La contribution est exclue des charges déductibles pour l'assiette de l'impôt sur le revenu ou de l'impôt sur les sociétés.
+
+Interface `ContributionNonDéductible@v1`. Version applicable à compter du 2003-12-19, sans date de fin connue.
+
+L'appelant fournit la contribution et le total des charges déductibles déclarées, y compris la contribution. La sortie `charges_déductibles_retenues` vaut `Absent` si ce total est inférieur à la contribution, ce qui signale des entrées incohérentes.
+
+```catala
+déclaration champ d'application ContributionNonDéductible:
+  entrée date_d_application contenu date
+  entrée montant_de_la_contribution contenu argent
+  entrée charges_déductibles_déclarées_y_compris_la_contribution contenu argent
+  résultat contribution_déductible contenu booléen
+  résultat charges_déductibles_retenues contenu optionnel de argent
+  résultat réintégration_à_l_assiette contenu argent
+
+champ d'application ContributionNonDéductible:
+  # LEGIARTI000006742401, date de début de la version : 2003-12-19.
+  # Note LEGI : loi 2003-1199 du 18 décembre 2003, art. 14 III, première application à l'assiette de 2003.
+  # Avant cette date, l'exclusion ne s'applique pas à l'assiette.
+  assertion date_d_application >= |2003-12-19|
+
+  # Article L245-5-4, alinéa unique : la contribution est exclue des charges déductibles, quel que soit l'impôt.
+  définition contribution_déductible égal à faux
+
+  # Article L245-5-4, alinéa unique : total diminué de la contribution ; Absent si le total déclaré est inférieur.
+  définition charges_déductibles_retenues égal à
+    si charges_déductibles_déclarées_y_compris_la_contribution < montant_de_la_contribution alors Absent
+    sinon Présent contenu (charges_déductibles_déclarées_y_compris_la_contribution - montant_de_la_contribution)
+
+  # Article L245-5-4, alinéa unique : la contribution est réintégrée à l'assiette lorsqu'elle y a été comprise.
+  définition réintégration_à_l_assiette égal à montant_de_la_contribution
+
+#[test]
+déclaration champ d'application TestContributionNonDéductibleCourant:
+  x champ d'application ContributionNonDéductible
+
+champ d'application TestContributionNonDéductibleCourant:
+  # LEGIARTI000006742401, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-12-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 000 € − 1 000 € = 4 000 €, réintégration de 1 000 €.
+  définition x.montant_de_la_contribution égal à 1 000 €
+  définition x.charges_déductibles_déclarées_y_compris_la_contribution égal à 5 000 €
+  assertion x.contribution_déductible = faux
+  assertion x.charges_déductibles_retenues = Présent contenu 4 000 €
+  assertion x.réintégration_à_l_assiette = 1 000 €
+
+#[test]
+déclaration champ d'application TestContributionNonDéductibleIncohérent:
+  x champ d'application ContributionNonDéductible
+
+champ d'application TestContributionNonDéductibleIncohérent:
+  # LEGIARTI000006742401, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-12-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € < 1 000 €, donc Absent.
+  définition x.montant_de_la_contribution égal à 1 000 €
+  définition x.charges_déductibles_déclarées_y_compris_la_contribution égal à 500 €
+  assertion x.contribution_déductible = faux
+  assertion x.charges_déductibles_retenues = Absent
+  assertion x.réintégration_à_l_assiette = 1 000 €
+
+#[test]
+déclaration champ d'application TestContributionNonDéductibleBorne:
+  x champ d'application ContributionNonDéductible
+
+champ d'application TestContributionNonDéductibleBorne:
+  # LEGIARTI000006742401, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2003-12-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total égal à la contribution, donc 0 € retenu.
+  définition x.montant_de_la_contribution égal à 1 000 €
+  définition x.charges_déductibles_déclarées_y_compris_la_contribution égal à 1 000 €
+  assertion x.contribution_déductible = faux
+  assertion x.charges_déductibles_retenues = Présent contenu 0 €
+  assertion x.réintégration_à_l_assiette = 1 000 €
+```
