@@ -8,9 +8,11 @@ import {
   buildSkeletonHeader,
   buildTranslateHeader,
   chooseTransport,
+  classifyCatalaCheck,
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
+  frozenInterfaceErrors,
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
@@ -18,12 +20,20 @@ import {
   parseModelSpec,
   parseServerInfo,
   parseT3ThreadJson,
+  TRANSLATE_TEST_EXAMPLE,
   uncitedConstants,
   validateOracleYaml,
   validateTranslateContent,
 } from './factory.ts'
 
 describe('scripts/factory.ts', () => {
+  test('n’accepte que le code de sortie 0 de Catala', () => {
+    expect(classifyCatalaCheck(0, 'avertissement')).toEqual({ kind: 'passed' })
+    expect(classifyCatalaCheck(1, '').kind).toBe('invalid')
+    expect(classifyCatalaCheck(125, '').kind).toBe('unavailable')
+    expect(classifyCatalaCheck(null, '').kind).toBe('unavailable')
+  })
+
   test('infère correctement la famille de chaque modèle', () => {
     expect(inferFamily('deepseek-v4.1-flash-free')).toBe('deepseek')
     expect(inferFamily('subq-savant-1.4-free')).toBe('local-autre')
@@ -263,5 +273,44 @@ describe('scripts/factory.ts', () => {
     expect(header).toContain('version applicable du 2026-01-01 (sans date de fin connue).')
     expect(header).toContain('Hiérarchie LEGI : Livre I > Titre I.')
     expect(header).toContain('> Ligne 1.\n>\n> Ligne 2.')
+  })
+
+  test("l'interface figée de la fiche N1 est recopiée et citée à l'identique", () => {
+    const sheet = [
+      '## Interface proposée',
+      '',
+      '`CasTest@v1`',
+      '',
+      '```catala',
+      "déclaration champ d'application CasTest:",
+      '  entrée date_d_application contenu date',
+      '  entrée revenu contenu argent',
+      '  résultat montant contenu argent',
+      '```',
+    ].join('\n')
+    const good = [
+      'Interface `CasTest@v1`.',
+      '',
+      '```catala',
+      "déclaration champ d'application CasTest:",
+      '  entrée date_d_application contenu date',
+      '  entrée revenu contenu argent',
+      '  interne seuil contenu argent',
+      '  résultat montant contenu argent',
+      '```',
+    ].join('\n')
+    expect(frozenInterfaceErrors(good, sheet)).toEqual([])
+    expect(
+      frozenInterfaceErrors(
+        good.replace('entrée revenu contenu argent', 'entrée revenu contenu entier'),
+        sheet,
+      ),
+    ).toHaveLength(1)
+    expect(frozenInterfaceErrors(good.replace('`CasTest@v1`', 'CasTest@v1'), sheet)).toHaveLength(1)
+  })
+
+  test("l'exemple de test du prompt n'utilise que l'apostrophe droite acceptée par Catala", () => {
+    expect(TRANSLATE_TEST_EXAMPLE).toContain("champ d'application TestX:")
+    expect(TRANSLATE_TEST_EXAMPLE).not.toContain('d’application')
   })
 })

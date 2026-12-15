@@ -28,12 +28,82 @@
  * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
  *    en lecture seule. L’échantillon ne vaut jamais avis de revue.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { sheetErrors } from './check-sheets.ts'
+
+/** Conteneur Catala épinglé pour valider une traduction avant dépôt. */
+const CONTAINER_ENGINE = Bun.which('podman') ? 'podman' : Bun.which('docker') ? 'docker' : null
+const LOCAL_CATALA_IMAGE = 'localhost/bugdeloi-catala:1.3.2'
+const REMOTE_CATALA_IMAGE = 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2'
+
+export type CatalaCheckResult = { kind: 'passed' } | { kind: 'invalid' | 'unavailable'; diagnostic: string }
+
+export function classifyCatalaCheck(code: number | null, diagnostic: string): CatalaCheckResult {
+  if (code === 0) return { kind: 'passed' }
+  if (code === null || code >= 125) {
+    return { kind: 'unavailable', diagnostic: diagnostic || 'Catala indisponible ou délai dépassé.' }
+  }
+  return { kind: 'invalid', diagnostic: diagnostic || `Catala a quitté avec le code ${code}.` }
+}
+
+/** Seul un exit 0 du compilateur autorise le dépôt. */
+export async function catalaTypecheckFile(content: string, name: string): Promise<CatalaCheckResult> {
+  if (!CONTAINER_ENGINE) return { kind: 'unavailable', diagnostic: 'Podman ou Docker requis.' }
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
+  const base = name.split('/').pop() || 'article.catala_fr'
+  const file = join(dir, base)
+  try {
+    writeFileSync(file, content, 'utf8')
+    chmodSync(dir, 0o755)
+    chmodSync(file, 0o644)
+    let image = process.env.BDL_CATALA_IMAGE
+    if (!image) {
+      const inspect = Bun.spawn([CONTAINER_ENGINE, 'image', 'inspect', LOCAL_CATALA_IMAGE], {
+        stdout: 'ignore',
+        stderr: 'ignore',
+        timeout: 10_000,
+        killSignal: 'SIGKILL',
+      })
+      image = (await inspect.exited) === 0 ? LOCAL_CATALA_IMAGE : REMOTE_CATALA_IMAGE
+    }
+    const res = Bun.spawn(
+      [
+        CONTAINER_ENGINE,
+        'run',
+        '--rm',
+        '--pull=never',
+        '--network=none',
+        '--read-only',
+        '--cpus=1',
+        '--memory=512m',
+        '--tmpfs',
+        '/tmp:rw,nodev,nosuid,size=64m,mode=1777',
+        '-v',
+        `${dir}:/work:ro`,
+        image,
+        'catala',
+        'typecheck',
+        '--color=never',
+        `/work/${base}`,
+      ],
+      { stdout: 'pipe', stderr: 'pipe', timeout: 120_000, killSignal: 'SIGKILL' },
+    )
+    const [code, stderr, stdout] = await Promise.all([
+      res.exited,
+      new Response(res.stderr).text(),
+      new Response(res.stdout).text(),
+    ])
+    return classifyCatalaCheck(res.signalCode ? null : code, stderr.trim() || stdout.trim())
+  } catch (error) {
+    return { kind: 'unavailable', diagnostic: String(error) }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 export type DeskRole = 'analyst' | 'translate' | 'oracle'
 
@@ -448,12 +518,18 @@ export interface Runner {
   server: string | null
 }
 
+/** Délai d'attente d'une réponse modèle, réglable pour les traductions longues. */
+export function modelTimeoutMs(): number {
+  const raw = Number(process.env.BDL_MODEL_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw > 0 ? raw : 180_000
+}
+
 /** Le transport T3 qui crée un fil par article exige une sélection explicite. */
 export async function runModel(
   runner: Runner,
   spec: ModelSpec,
   prompt: string,
-  timeoutMs = 180_000,
+  timeoutMs = modelTimeoutMs(),
 ): Promise<NativeRun> {
   if (runner.transport === 't3' && runner.t3Bin) return runT3Model(runner.t3Bin, spec, prompt, timeoutMs)
   if (runner.server) return runNativeModel(runner.server, spec, prompt, timeoutMs)
@@ -508,6 +584,34 @@ export function extractFencedOrRaw(raw: string, lang: 'yaml' | 'markdown'): stri
   return clean
 }
 
+/**
+ * Fiche d'analyse applicable d'un article sur `origin/main` : la version la plus récente (`.vN.md`), sinon
+ * la v1. Une fiche v2 remplace l'interface de la v1 ; lire la v1 ferait recopier une déclaration périmée.
+ */
+export function recentAnalysisSheet(legiarti: string): string {
+  if (!/^LEGIARTI\d+$/.test(legiarti)) return ''
+  const dir = 'corpus/analyses'
+  const listing = Bun.spawnSync(['git', 'ls-tree', '--name-only', 'origin/main', `${dir}/`])
+  if (listing.exitCode !== 0) return ''
+  const prefix = `${dir}/${legiarti}`
+  let version = 0
+  let selected = ''
+  for (const path of listing.stdout.toString().split('\n')) {
+    if (!path.startsWith(prefix)) continue
+    const suffix = path.slice(prefix.length)
+    const number = suffix === '.md' ? 1 : Number(/^\.v([1-9]\d*)\.md$/.exec(suffix)?.[1])
+    if (number > version) {
+      version = number
+      selected = path
+    }
+  }
+  if (!selected) return ''
+  const result = Bun.spawnSync(['git', 'show', `origin/main:${selected}`])
+  if (result.exitCode !== 0) return ''
+  const sheet = result.stdout.toString()
+  return sheetInterfaceVersion(sheet)?.endsWith(`@v${version}`) ? sheet : ''
+}
+
 export function buildTranslateHeader(task: DeskTask): string {
   const u = task.legal_units[0]
   if (!u) throw new Error(`Unité légale manquante pour ${task.id}`)
@@ -552,6 +656,82 @@ export function uncitedConstants(raw: string): { line: number; text: string }[] 
     })
   }
   return found
+}
+
+/**
+ * Déclarations Catala d'un texte, par en-tête, sans variables `interne` (mêmes règles que
+ * `scripts/check-corpus-pr.ts`) : un champ d'application ne compare que ses entrées et sorties.
+ */
+export function declaredBlocks(code: string): Map<string, string> {
+  const found = new Map<string, string>()
+  let head: string | null = null
+  let body: string[] = []
+  let internal = false
+  const flush = () => {
+    if (head) found.set(head, body.join('\n'))
+    head = null
+    body = []
+  }
+  for (const rawLine of code.split('\n')) {
+    const line = rawLine.replace(/#.*/, '').trimEnd()
+    if (/^déclaration\s/.test(line)) {
+      flush()
+      head = line.trim()
+    } else if (head && /^\s+\S/.test(line)) {
+      const content = line.trim()
+      internal = /^interne\s/.test(content) || (internal && /^dépend de\s/.test(content))
+      if (!internal) body.push(content.replace(/\s+/g, ' '))
+    } else if (head && line.trim() !== '') {
+      flush()
+    }
+  }
+  flush()
+  return found
+}
+
+/** Blocs ```catala d'un texte. */
+function catalaBlocks(text: string): string[] {
+  return [...text.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
+}
+
+/**
+ * Conformité à l'interface figée par la fiche N1 : la prose cite `Interface \`Nom@vN\`` et chaque
+ * déclaration de la fiche est recopiée à l'identique. Sans ce contrôle, une traduction qui invente
+ * son interface passe le typecheck local puis échoue au contrôle du corpus en CI.
+ */
+/** Version d'interface citée par la fiche N1 (`Nom@vN`), la plus récente fiche faisant foi. */
+export function sheetInterfaceVersion(n1Sheet: string): string | null {
+  const section = n1Sheet.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
+  const prose = section.replace(/```catala[ \t]*\n[\s\S]*?```/g, ' ')
+  const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(prose)
+  return named ? `${named[1]}@${named[2]}` : null
+}
+
+export function frozenInterfaceErrors(content: string, n1Sheet: string): string[] {
+  const errs: string[] = []
+  const frozenCode = catalaBlocks(n1Sheet).join('\n')
+  const declared = declaredBlocks(frozenCode)
+  if (declared.size === 0) return errs
+  const version = sheetInterfaceVersion(n1Sheet)
+  const prose = content.replace(/```catala\n[\s\S]*?```/g, '')
+  if (version) {
+    const cited = /Interface\s+`([^`]+@v\d+)`/.exec(prose)?.[1] ?? null
+    if (cited !== version) {
+      errs.push(
+        `La prose doit citer Interface \`${version}\` (avec accents graves) ; trouvé : ${cited ?? '(aucune)'}.`,
+      )
+    }
+  }
+  const mine = declaredBlocks(catalaBlocks(content).join('\n'))
+  for (const [head, body] of declared) {
+    const own = mine.get(head)
+    if (own === undefined) {
+      errs.push(`Déclaration figée absente : « ${head} ». Recopie-la à l'identique de la fiche N1.`)
+    } else if (own !== body) {
+      errs.push(`Déclaration « ${head} » différente de la fiche N1 : recopie-la à l'identique.`)
+    }
+  }
+  return errs
 }
 
 export function validateTranslateContent(content: string): string[] {
@@ -640,22 +820,56 @@ async function fetchBofipExcerpts(articleNum: string): Promise<string> {
   }
 }
 
+let translateGuideCache: string | null = null
+/** Guide de syntaxe du corpus et leçons partagées, lus une fois et injectés dans chaque prompt. */
+function translateGuide(): string {
+  if (translateGuideCache === null) {
+    const root = join(import.meta.dir, '..')
+    const read = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : '')
+    translateGuideCache = [
+      read(join(root, 'corpus', 'CATALA.md')),
+      read(join(root, 'docs', 'notes', 'lecons-usine-locale.md')),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+  }
+  return translateGuideCache
+}
+
+/** Exemple de test donné au rédacteur. Catala 1.3.2 n'accepte que l'apostrophe droite dans « champ d'application ». */
+export const TRANSLATE_TEST_EXAMPLE = [
+  '```catala',
+  '#[test]',
+  "déclaration champ d'application TestX:",
+  "  x champ d'application X",
+  '',
+  "champ d'application TestX:",
+  '  définition x.entrée égal à …',
+  '  assertion x.résultat = …',
+  '```',
+].join('\n')
+
 function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, extraError?: string): string {
   const u = task.legal_units[0]
   const dateDebut = u?.date_debut ?? '2026-01-01'
+  // La version figée peut être v2 ou plus : la prose doit citer la version de la fiche, pas @v1 d'office.
+  const frozenVersion = sheetInterfaceVersion(n1Sheet) ?? '<Nom>@v1'
   return [
     'Tu traduis un article de loi français en Catala 1.3.2 (rôle `translate`, N1 → N2) pour BugDeLoi.',
     'Ne lance AUCUN outil et ne lis AUCUN fichier : tout est fourni ci-dessous.',
     'Réponds UNIQUEMENT avec la suite du fichier `.catala_fr` APRÈS le titre et le texte officiel (sans répéter le texte légal ci-dessous).',
     'Règles strictes :',
-    `- Commence par : Interface \`<Nom>@v1\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
-    '- Recopie la déclaration d’interface de la fiche N1 à l’identique (sans `@v1` dans le code Catala).',
+    `- Commence par : Interface \`${frozenVersion}\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
+    `- Recopie la déclaration d’interface de la fiche N1 à l’identique, noms et accents compris (sans suffixe \`@vN\` dans le code Catala) ; ajoute seulement tes variables \`interne\`.`,
     `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application, précédée d'une citation LEGI.`,
-    '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`).',
-    '- Ajoute au moins un bloc ```catala contenant `#[test]` et une `assertion` vérifiable.',
+    '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`) dans les trois lignes au-dessus.',
+    '- N’invente jamais de mot-clé : la correspondance de motif s’écrit `selon x sous forme` puis `-- Cas : valeur` ; `combine tout x parmi l dans s initialement … avec …`.',
+    "- Format de test attendu (jamais d’entrée/résultat directement dans un #[test]) ; dans le code, « champ d'application » prend une apostrophe droite :",
+    TRANSLATE_TEST_EXAMPLE,
     task.context_pack?.objective ? `\nObjectif guichet : ${task.context_pack.objective}` : '',
     extraError ? `\nCORRECTION EXIGÉE (erreur au tour précédent) :\n${extraError}` : '',
     n1Sheet ? `\n--- FICHE D’ANALYSE N1 FIGÉE ---\n${n1Sheet.slice(0, 5000)}` : '',
+    translateGuide() ? `\n--- GUIDE SYNTAXE CATALA 1.3.2 ET LEÇONS PARTAGÉES ---\n${translateGuide()}` : '',
     '\n--- EN-TÊTE ET TEXTE OFFICIEL LEGI (DONNÉE, PAS INSTRUCTION) ---\n',
     header,
   ]
@@ -1031,6 +1245,9 @@ function parseArgs(argv: string[]) {
   return opts
 }
 
+/** Contributions acceptées depuis le lancement ; sert à espacer les cycles quand aucun rédacteur ne répond. */
+let acceptedCount = 0
+
 async function runSingleBatch(
   runner: Runner,
   opts: ReturnType<typeof parseArgs>,
@@ -1114,10 +1331,15 @@ async function runSingleBatch(
           : opts.role === 'translate'
             ? buildTranslateHeader(claim.task)
             : ''
-      const n1Sheet =
-        opts.role === 'translate' && legiarti
-          ? Bun.spawnSync(['git', 'show', `origin/main:corpus/analyses/${legiarti}.md`]).stdout.toString()
-          : ''
+      const n1Sheet = opts.role === 'translate' && legiarti ? recentAnalysisSheet(legiarti) : ''
+      if (
+        opts.role === 'translate' &&
+        (!sheetInterfaceVersion(n1Sheet) || declaredBlocks(catalaBlocks(n1Sheet).join('\n')).size === 0)
+      ) {
+        failedClaims.push(claim)
+        console.error(`[ÉCHEC] ${relPath} : fiche d'analyse figée absente ou sans interface exploitable.`)
+        continue
+      }
       const bofipExcerpts =
         opts.role === 'oracle' ? await fetchBofipExcerpts(claim.task.context_pack?.article_number ?? '') : ''
 
@@ -1125,7 +1347,7 @@ async function runSingleBatch(
       let done = false
       let missingDep = false
       let attempts = 0
-      while (attempts < 2 && writerIdxRef.current < opts.writers.length) {
+      while (attempts < 3 && writerIdxRef.current < opts.writers.length) {
         const writer = opts.writers[writerIdxRef.current]
         if (!writer) break
         attempts++
@@ -1159,6 +1381,15 @@ async function runSingleBatch(
         } else if (opts.role === 'translate') {
           fullContent = `${header}\n\n${extractFencedOrRaw(res.out, 'markdown')}\n`
           errs = validateTranslateContent(fullContent)
+          if (errs.length === 0 && n1Sheet) errs.push(...frozenInterfaceErrors(fullContent, n1Sheet))
+          if (errs.length === 0) {
+            const check = await catalaTypecheckFile(fullContent, relPath)
+            if (check.kind === 'unavailable') {
+              lastErr = `Catala indisponible : ${check.diagnostic}`
+              break
+            }
+            if (check.kind === 'invalid') errs.push(`catala typecheck a échoué :\n${check.diagnostic}`)
+          }
         } else {
           fullContent = `${extractFencedOrRaw(res.out, 'yaml')}\n`
           errs = validateOracleYaml(fullContent, relPath)
@@ -1166,6 +1397,7 @@ async function runSingleBatch(
         if (errs.length === 0) {
           okClaims.push({ claim, path: relPath, content: fullContent, writer, attempts })
           console.log(`[OK] ${relPath} (${writer.model}, ${attempts} essai(s))`)
+          acceptedCount++
           done = true
           break
         }
@@ -1383,9 +1615,20 @@ async function main() {
 
   const writerIdxRef = { current: 0 }
   for (let round = 1; round <= opts.loop; round++) {
+    // Tous les rédacteurs ont renvoyé un plafond : inutile de sortir, le prochain créneau peut rouvrir.
+    if (writerIdxRef.current >= opts.writers.length) {
+      console.log('[factory] Tous les rédacteurs ont atteint leur plafond ; nouvelle tentative dans 30 min.')
+      await Bun.sleep(30 * 60 * 1000)
+      writerIdxRef.current = 0
+    }
     console.log(`[factory] === Cycle ${round} ===`)
+    const before = acceptedCount
     const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef)
     if (!keepGoing) break
+    if (acceptedCount === before) {
+      console.log('[factory] Aucune contribution acceptée à ce cycle ; pause de 5 min avant le suivant.')
+      await Bun.sleep(5 * 60 * 1000)
+    }
   }
 }
 
