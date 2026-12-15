@@ -57,14 +57,20 @@ export function sheetErrors(
   }
   if (sheet.includes('\uFFFD') || /appr\?\?ciation/i.test(sheet))
     fail('caractères UTF-8 corrompus détectés (« \uFFFD » ou « appr??ciation »).')
-  const block = interfaceBlock(sheet)
-  if (isNew && block === null && sheetNeedsInterface(sheet))
+  const markdown = sheet.replace(/<!--[\s\S]*?-->/g, '')
+  const block = interfaceBlock(markdown)
+  if (isNew && block === null && sheetNeedsInterface(markdown))
     fail(
       'une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala. Si l’article est hors périmètre, la section « Classement » dit « hors périmètre » et n’emploie ni « calculable » seul ni « entrée d’appréciation ».',
     )
-  if (block === null && /```catala/.test(sheet))
+  if (block === null && /^ {0,3}```catala[ \t]*\r?$/m.test(markdown))
     fail('bloc ```catala non fermé : il manque la ligne de fermeture ```.')
   if (block) {
+    for (const match of block.matchAll(
+      /^\s*(data|input|output|entrada|salida)\s+(\S+)\s*:?\s*contenu\b/gim,
+    )) {
+      fail(`mot-clé « ${match[1]} » non français : écris « donnée », « entrée » ou « résultat ».`)
+    }
     for (const match of block.matchAll(/^\s*(donnée|entrée|résultat|interne)\s+([^\s:]+):\s+contenu\b/gm)) {
       fail(`syntaxe Catala invalide : retire « : » après « ${match[2]} » devant « contenu ».`)
     }
@@ -239,6 +245,28 @@ export function sheetErrors(
         unknownTypes.add(typeName)
         fail(`type « ${typeName} » non déclaré dans ce bloc d’interface.`)
       }
+    }
+    const englishOption = /\bSome\s+(?:true|false|\()/.exec(sheet)
+    if (englishOption) {
+      fail(
+        `syntaxe anglaise « ${englishOption[0]} » : en Catala français, écris « Présent contenu vrai », « Présent contenu faux » ou « Présent contenu … ».`,
+      )
+    }
+    const interfaceSection =
+      markdown
+        .replace(/\r\n/g, '\n')
+        .split(/^##\s+Interface[^\n]*\n/im)[1]
+        ?.split(/^##\s+/m)[0] ?? ''
+    const announcedName = /`(\p{Lu}[\p{L}\p{N}_']*)@v\d+`/u.exec(
+      interfaceSection.split('```catala')[0] ?? '',
+    )?.[1]
+    const declaredScopes = [...declared.entries()]
+      .filter(([, kind]) => kind === "le champ d'application")
+      .map(([name]) => name)
+    if (announcedName && declaredScopes.length === 1 && declaredScopes[0] !== announcedName) {
+      fail(
+        `le nom d'interface « ${announcedName}@v… » ne correspond pas au champ d'application déclaré « ${declaredScopes[0]} ».`,
+      )
     }
   }
   for (const message of sheetConsistencyErrors(sheet, versionNum)) fail(message)
