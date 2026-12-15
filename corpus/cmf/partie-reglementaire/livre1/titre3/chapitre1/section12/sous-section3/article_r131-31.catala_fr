@@ -5,47 +5,55 @@ Le tiré avise la Banque de France de la régularisation au plus tard le deuxiè
 Interface `AvisDeRégularisation@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
 
 ```catala
+déclaration structure ÉtatJoursOuvrés:
+  donnée vus contenu entier
+  donnée deuxième contenu optionnel de date
+
 déclaration champ d'application AvisDeRégularisation:
   entrée date_d_application contenu date
   entrée date_de_justification_de_la_régularisation contenu date
-  entrée jours_ouvrés_après_la_justification contenu liste de date
+  entrée jours_ouvres_apres_la_justification contenu liste de date
   entrée nombre_d_avis_de_non_paiement contenu entier
+  interne état_jours_ouvrés contenu ÉtatJoursOuvrés
   résultat date_limite_d_avis contenu date
   résultat nombre_d_avis_de_régularisation contenu entier
 
 champ d'application AvisDeRégularisation:
-  # LEGIARTI000006678984
+  # LEGIARTI000006678984, début de validité de la version.
   assertion date_d_application >= |2006-09-07|
 
-  # LEGIARTI000006678984
-  assertion
-    correspondance jours_ouvrés_après_la_justification avec
-    | _ :: _ :: _ -> vrai
-    | _ -> faux
-
-  # LEGIARTI000006678984
+  # LEGIARTI000006678984 : « au plus tard le deuxième jour ouvré suivant la justification ».
+  définition état_jours_ouvrés égal à
+    combine tout j parmi jours_ouvres_apres_la_justification
+    dans s initialement ÉtatJoursOuvrés { -- vus: 0 -- deuxième: Absent }
+    avec (si s.vus = 1 alors
+      ÉtatJoursOuvrés { -- vus: s.vus + 1 -- deuxième: Présent contenu j }
+    sinon
+      ÉtatJoursOuvrés { -- vus: s.vus + 1 -- deuxième: s.deuxième })
+  # TODO juridique : moins de deux jours ouvrés fournis, retour à la date de justification.
   définition date_limite_d_avis égal à
-    correspondance jours_ouvrés_après_la_justification avec
-    | _ :: deuxième :: _ -> deuxième
-    | _ -> date_de_justification_de_la_régularisation
+    selon état_jours_ouvrés.deuxième sous forme
+    -- Présent contenu j : j
+    -- Absent : date_de_justification_de_la_régularisation
 
-  # LEGIARTI000006678984
+  # LEGIARTI000006678984 : « par un seul avis de la régularisation de tous les incidents ».
   définition nombre_d_avis_de_régularisation égal à
     si nombre_d_avis_de_non_paiement >= 1 alors 1 sinon 0
 ```
 
 ```catala
-# LEGIARTI000006678984
 #[test]
+déclaration champ d'application TestAvisDeRégularisation:
+  avis champ d'application AvisDeRégularisation
+
 champ d'application TestAvisDeRégularisation:
-  entrée date_d_application contenu |2006-09-07|
-  entrée date_de_justification_de_la_régularisation contenu |2006-09-01|
-  entrée jours_ouvrés_après_la_justification contenu [|2006-09-04|; |2006-09-05|; |2006-09-06|]
-  entrée nombre_d_avis_de_non_paiement contenu 2
-  résultat date_limite_d_avis contenu |2006-09-05|
-  résultat nombre_d_avis_de_régularisation contenu 1
-  # LEGIARTI000006678984
-  assertion date_limite_d_avis = |2006-09-05|
-  # LEGIARTI000006678984
-  assertion nombre_d_avis_de_régularisation = 1
+  # Cas d'essai synthétique : trois jours ouvrés après la justification.
+  définition avis.date_d_application égal à |2006-09-07|
+  définition avis.date_de_justification_de_la_régularisation égal à |2006-09-01|
+  définition avis.jours_ouvres_apres_la_justification égal à [|2006-09-04|; |2006-09-05|; |2006-09-06|]
+  définition avis.nombre_d_avis_de_non_paiement égal à 2
+  # LEGIARTI000006678984 : le deuxième jour ouvré suivant la justification.
+  assertion avis.date_limite_d_avis = |2006-09-05|
+  # LEGIARTI000006678984 : un seul avis pour tous les incidents.
+  assertion avis.nombre_d_avis_de_régularisation = 1
 ```
