@@ -65,6 +65,9 @@ export function sheetErrors(
   if (block === null && /```catala/.test(sheet))
     fail('bloc ```catala non fermé : il manque la ligne de fermeture ```.')
   if (block) {
+    for (const match of block.matchAll(/^\s*(donnée|entrée|résultat|interne)\s+([^\s:]+):\s+contenu\b/gm)) {
+      fail(`syntaxe Catala invalide : retire « : » après « ${match[2]} » devant « contenu ».`)
+    }
     for (const match of block.matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
       if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
     }
@@ -74,7 +77,39 @@ export function sheetErrors(
     if (/^\s*déclaration\s+énumération\s+\S+\s*\{/m.test(block))
       fail('syntaxe Catala invalide : un nom d’énumération est suivi de « : », jamais de « { ».')
     const blockLines = block.split('\n').map((rawLine) => rawLine.replace(/#.*/, '').trimEnd())
+    const upperIdent = /^\p{Lu}[\p{L}\p{N}_']*$/u
+    const lowerIdent = /^[\p{Ll}_][\p{L}\p{N}_']*$/u
+    let currentDeclKind: 'scope' | 'enum' | 'structure' | null = null
+    let currentDeclName: string | null = null
+    let scopeVars = new Set<string>()
     for (const [index, line] of blockLines.entries()) {
+      const missingDecl = /^(énumération|structure)\s+\p{Lu}/u.exec(line)
+      if (missingDecl?.[1])
+        fail(`syntaxe Catala invalide : écris « déclaration ${missingDecl[1]} … » pour déclarer un type.`)
+      const declHead =
+        /^\s*déclaration\s+(champ d'application|énumération|structure)\s+([^\s:{]+)\s*:?$/.exec(line)
+      if (declHead?.[1] && declHead[2]) {
+        currentDeclKind =
+          declHead[1] === "champ d'application"
+            ? 'scope'
+            : declHead[1] === 'énumération'
+              ? 'enum'
+              : 'structure'
+        const validDeclName = upperIdent.test(declHead[2])
+        currentDeclName = validDeclName ? declHead[2] : null
+        scopeVars = new Set<string>()
+        if (!/@v\d+$/.test(declHead[2]) && !validDeclName)
+          fail(
+            `identifiant Catala invalide « ${declHead[2]} » : seuls les lettres, chiffres, « _ » et « ' » sont admis, en commençant par une majuscule.`,
+          )
+      } else if (/^\S/.test(line)) {
+        currentDeclKind = null
+        currentDeclName = null
+      }
+      if (currentDeclKind === 'scope' && /^\s+assertion\b/.test(line))
+        fail(
+          "syntaxe Catala invalide : « assertion » n’est pas admise dans un bloc « déclaration champ d'application » (elle va dans le corps du champ d’application).",
+        )
       if (/^\s*champ\s+\S+\s+contenu\s/.test(line))
         fail('syntaxe Catala invalide : déclare chaque champ de structure avec « donnée nom contenu type ».')
       if (/^\s*\|\s+\p{Lu}/u.test(line))
@@ -84,7 +119,7 @@ export function sheetErrors(
       if (/^\s*déclaration\s+champ d'application\s+\S+@v\d+\s*:?$/.test(line))
         fail('syntaxe Catala invalide : garde la version @vN dans la prose et retire-la du nom Catala.')
       if (
-        /^\s*déclaration\s+(?:champ d'application|énumération|structure)\s+[\p{L}_][\p{L}\p{N}_]*$/u.test(
+        /^\s*déclaration\s+(?:champ d'application|énumération|structure)\s+[\p{L}_][\p{L}\p{N}_']*$/u.test(
           line,
         ) &&
         !blockLines
@@ -109,6 +144,39 @@ export function sheetErrors(
       const lst = /^\s*(?:donnée|entrée|résultat)\s+\S+\s+contenu\s+liste\s+(?!de\b)(\S+)/.exec(line)
       if (lst?.[1])
         fail(`syntaxe Catala invalide : « liste ${lst[1]} » doit s’écrire « liste de ${lst[1]} ».`)
+      const memberDecl =
+        /^\s+(?:entrée|résultat|interne|donnée)\s+([^\s:]+):?\s+(?:contenu|condition|champ d'application)\b/.exec(
+          line,
+        )
+      if (memberDecl?.[1]) {
+        const varName = memberDecl[1]
+        if (!lowerIdent.test(varName) && !varName.includes('\uFFFD') && !/appr\?\?ciation/i.test(varName))
+          fail(
+            `identifiant Catala invalide « ${varName} » : seuls les lettres, chiffres, « _ » et « ' » sont admis, en commençant par une minuscule ou « _ ».`,
+          )
+        if (currentDeclKind === 'scope') {
+          if (scopeVars.has(varName))
+            fail(`variable « ${varName} » déclarée deux fois dans le même champ d'application.`)
+          scopeVars.add(varName)
+        }
+      }
+      if (currentDeclKind === 'enum') {
+        const varMatch = /^\s*--\s+([^\s:]+)/.exec(line)
+        if (varMatch?.[1] && !upperIdent.test(varMatch[1]))
+          fail(
+            `variante Catala invalide « ${varMatch[1]} » : seuls les lettres, chiffres, « _ » et « ' » sont admis, en commençant par une majuscule.`,
+          )
+      }
+      if ((currentDeclKind === 'enum' || currentDeclKind === 'structure') && currentDeclName) {
+        const contentPart = /\bcontenu\s+(.+)$/.exec(line)?.[1]
+        if (
+          contentPart &&
+          new RegExp(`(?<![\\p{L}\\p{N}_'.])${currentDeclName}(?![\\p{L}\\p{N}_'.])`, 'u').test(contentPart)
+        )
+          fail(
+            `type récursif « ${currentDeclName} » interdit par Catala : un type ne peut pas se référencer lui-même.`,
+          )
+      }
     }
     const seenVariants = new Map<string, string>()
     let currentEnum: string | null = null
@@ -154,6 +222,23 @@ export function sheetErrors(
           `« ${name} » nomme à la fois ${prev} et ${kinds[kind]} : Catala refuse deux déclarations du même nom ; renomme l'une d'elles.`,
         )
       else declared.set(name, kinds[kind] ?? kind)
+    }
+    const unknownTypes = new Set<string>()
+    for (const line of blockLines) {
+      const contentPart = /\bcontenu\s+(.+)$/.exec(line)?.[1]
+      if (!contentPart) continue
+      const typeMatch = /^(?:(?:optionnel|liste)\s+de\s+)*([^\s.,()]+)/.exec(contentPart.trim())
+      const typeName = typeMatch?.[1]
+      if (
+        typeName &&
+        upperIdent.test(typeName) &&
+        !declared.has(typeName) &&
+        !unknownTypes.has(typeName) &&
+        !contentPart.includes(`${typeName}.`)
+      ) {
+        unknownTypes.add(typeName)
+        fail(`type « ${typeName} » non déclaré dans ce bloc d’interface.`)
+      }
     }
   }
   for (const message of sheetConsistencyErrors(sheet, versionNum)) fail(message)

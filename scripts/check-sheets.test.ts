@@ -571,6 +571,46 @@ describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes
       expect.stringContaining('UTF-8 corrompus'),
     ])
   })
+
+  test('refuse les erreurs récurrentes de syntaxe et de typage Catala hors ligne', () => {
+    const s = validSheet(
+      [
+        'énumération SansMotCle:',
+        '  -- Ok',
+        'déclaration énumération RecType:',
+        '  -- Fin',
+        '  -- Suite contenu RecType',
+        '  -- Variante1°',
+        "déclaration champ d'application Test:",
+        '  entrée doublon contenu booléen',
+        '  résultat doublon: contenu TypeInconnu',
+        '  entrée limite_au_19° contenu entier',
+        '  assertion date_d_application >= |2026-01-01|',
+      ].join('\n'),
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('écris « déclaration énumération … »'))).toBe(true)
+    expect(errs.some((e) => e.includes('type récursif « RecType »'))).toBe(true)
+    expect(errs.some((e) => e.includes('variante Catala invalide « Variante1° »'))).toBe(true)
+    expect(errs.some((e) => e.includes('retire « : » après « doublon »'))).toBe(true)
+    expect(errs.some((e) => e.includes('variable « doublon » déclarée deux fois'))).toBe(true)
+    expect(errs.some((e) => e.includes('identifiant Catala invalide « limite_au_19° »'))).toBe(true)
+    expect(errs.some((e) => e.includes('« assertion » n’est pas admise'))).toBe(true)
+    expect(errs.some((e) => e.includes('type « TypeInconnu » non déclaré'))).toBe(true)
+  })
+
+  test('ne lève pas d’exception sur un nom de type contenant des métacaractères regex', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération Type(Invalide[1]:',
+        '  -- Cas contenu entier',
+        "déclaration champ d'application Test:",
+        '  entrée x contenu entier',
+      ].join('\n'),
+    )
+    const errs = sheetErrors('LEGIARTI000000000001.md', s, undefined, true)
+    expect(errs.some((e) => e.includes('identifiant Catala invalide « Type(Invalide[1] »'))).toBe(true)
+  })
 })
 
 describe('projection LEGI par lot', () => {
