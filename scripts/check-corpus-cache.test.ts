@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { corpusSnapshot } from './check-corpus-cache.ts'
@@ -14,6 +14,8 @@ test('la clé suit les contenus, les chemins et les contrôles, sans suivre les 
     for (const path of [
       'scripts/check-corpus-pr.ts',
       'scripts/check-corpus-cache.ts',
+      'scripts/corpus-interface-migration.ts',
+      'scripts/corpus-oracle-rebinding.ts',
       'scripts/corpus-sheet.ts',
       'scripts/catala-test-assertions.ts',
       'packages/core/src/legi.ts',
@@ -46,6 +48,11 @@ test('la clé suit les contenus, les chemins et les contrôles, sans suivre les 
     writeFileSync(join(dir, 'corpus/analyses/a.md'), 'b')
     expect(corpusKey(dir)).not.toBe(initial)
     writeFileSync(join(dir, 'corpus/analyses/a.md'), 'a')
+    expect(corpusKey(dir)).toBe(initial)
+    const checked = join(dir, 'corpus/analyses/a.md')
+    chmodSync(checked, 0o755)
+    expect(corpusKey(dir)).not.toBe(initial)
+    chmodSync(checked, 0o644)
     expect(corpusKey(dir)).toBe(initial)
     writeFileSync(join(dir, 'corpus/x.ts'), '')
     expect(corpusKey(dir)).not.toBe(initial)

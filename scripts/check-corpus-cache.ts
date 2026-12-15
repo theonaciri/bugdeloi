@@ -5,6 +5,8 @@ import { join, sep } from 'node:path'
 const sources = [
   'scripts/check-corpus-pr.ts',
   'scripts/check-corpus-cache.ts',
+  'scripts/corpus-interface-migration.ts',
+  'scripts/corpus-oracle-rebinding.ts',
   'scripts/corpus-sheet.ts',
   'scripts/catala-test-assertions.ts',
   'packages/core/src/legi.ts',
@@ -42,7 +44,7 @@ export function corpusSnapshot(root = '.') {
           for (const id of text.match(/LEGIARTI\d{12}/g) ?? []) references.add(id)
         }
       }
-      hash.update(JSON.stringify([path, bytes.length])).update(bytes)
+      hash.update(JSON.stringify([path, bytes.length, stat.mode & 0o111])).update(bytes)
     }
     // Aucune relecture du disque en cas de défaut de cache, même pour les listes de fichiers.
     return {

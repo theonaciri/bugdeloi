@@ -31,28 +31,13 @@ import {
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { cached, corpusSnapshot, remember } from './check-corpus-cache.ts'
 import { runN4Checks } from './check-n4.ts'
+import { indexSheets, interfaceTarget, readCorpusBase } from './corpus-interface-migration.ts'
+import { checkOracleRebinding, type OracleMigration } from './corpus-oracle-rebinding.ts'
 import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
 // Même lecture pour les fiches, les traductions et les déclarations utilisées par les oracles.
 function readCorpusText(path: string): string {
   return readRaw(path).replaceAll('\r\n', '\n')
-}
-
-/** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
-function indexAnalyses(dir: string) {
-  const index = new Map<string, { path: string; version: number }>()
-  if (!snapshot && !existsSync(dir)) return index
-  const names = snapshot
-    ? snapshot.scan('analyses/*').map((path) => path.slice('analyses/'.length))
-    : readdirSync(dir)
-  for (const name of names) {
-    const match = /^(LEGIARTI\d{12})(?:\.v(\d+))?\.md$/.exec(name)
-    if (!match?.[1]) continue
-    const version = match[2] ? Number(match[2]) : 1
-    const best = index.get(match[1])
-    if (!best || version > best.version) index.set(match[1], { path: join(dir, name), version })
-  }
-  return index
 }
 
 /**
@@ -172,19 +157,40 @@ function checkN4() {
     process.exit(1)
   }
 }
+const base = (() => {
+  try {
+    return readCorpusBase(process.argv.slice(2))
+  } catch (error) {
+    console.error(`[BASE ECHEC] ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  }
+})()
 const snapshot = process.argv.includes('--local-cache') && !process.env.CI ? corpusSnapshot() : null
 const readRaw = snapshot?.read ?? ((path: string) => readFileSync(path, 'utf8'))
 const scan =
   snapshot?.scan ?? ((pattern: string) => Array.from(new Bun.Glob(pattern).scanSync({ cwd: workdir })))
-if (snapshot && cached(snapshot.key)) {
+const cacheKey = snapshot ? `${snapshot.key}:${base.sha}` : null
+if (cacheKey && cached(cacheKey)) {
   checkN4()
   console.log('[OK] Corpus inchangé (cache local), contrôle N4 rejoué.')
   process.exit(0)
 }
-const analyses = indexAnalyses(join(workdir, 'analyses'))
+const analyses = indexSheets(
+  (snapshot
+    ? snapshot.scan('analyses/*')
+    : existsSync(join(workdir, 'analyses'))
+      ? readdirSync(join(workdir, 'analyses')).map((name) => `analyses/${name}`)
+      : []
+  ).map((path) => `corpus/${path}`),
+)
+const pending = new Map<string, { from: string; to: string }>()
+const migrations: OracleMigration[] = []
 const files = scan('**/*.catala_fr')
   .map((f) => f.replaceAll('\\', '/'))
   .sort()
+
+const currentFiles = new Set(files.map((file) => `corpus/${file}`))
+let translationChanged = base.translationPaths.some((path) => !currentFiles.has(path))
 
 if (files.length === 0) {
   console.error('[ECHEC] Aucun fichier .catala_fr trouvé dans corpus/.')
@@ -322,8 +328,37 @@ for (const file of files) {
       [...b.matchAll(/^\s*déclaration\s+champ d'application\s+([^\s:]+)\s*:/gm)].map((m) => m[1]),
     ),
   )
+  const cited = /Interface `([^`]+@v(\d+))`/.exec(prose)
+  const translationUnchanged = isInterface || base.matches(join(workdir, file))
+  translationChanged ||= !translationUnchanged
   for (const legiarti of headings) {
-    const sheet = legiarti && !isInterface ? (analyses.get(legiarti)?.path ?? null) : null
+    const result = !isInterface
+      ? interfaceTarget({
+          current: analyses.get(legiarti),
+          base: base.sheets.get(legiarti),
+          cites: cited?.[2] ? Number(cited[2]) : null,
+          translationUnchanged,
+          sameSheet: base.matches,
+        })
+      : {}
+    if (result.failure) {
+      report(`[N2 MIGRATION] ${file} (${legiarti}) : ${result.failure}`)
+      continue
+    }
+    const sheet = result.target?.path ?? null
+    if (result.pending && sheet) pending.set(legiarti, { from: sheet, to: result.pending.path })
+    if (!translationUnchanged && result.target && result.target.version > 1) {
+      const oldRaw = base.read(join(workdir, file))
+      const oldInterface =
+        oldRaw && /Interface `([^`]+@v\d+)`/.exec(oldRaw.replace(/```catala[\s\S]*?```/g, ' '))?.[1]
+      const newInterface = cited?.[1]
+      if (oldRaw && oldInterface && newInterface && oldInterface !== newInterface) {
+        migrations.push({
+          from: { interface: oldInterface, module: extractModuleTypes(oldRaw).moduleName },
+          to: { interface: newInterface, module: extractModuleTypes(raw).moduleName },
+        })
+      }
+    }
     if (legiarti && !isInterface && !sheet && !WITHOUT_SHEET.has(file)) {
       report(
         `[N2 ECHEC] ${file} : aucune fiche d'analyse corpus/analyses/${legiarti}.md. Une traduction suit une fiche fusionnée.`,
@@ -333,6 +368,11 @@ for (const file of files) {
     if (sheet && !frozen) {
       report(
         `[N2 ECHEC] ${file} : ${sheet} n'a pas de citation en \`>\` dont l'empreinte égale son SHA-256 (sans bloc de code autour du texte). Le texte et l'interface ne peuvent pas être contrôlés.`,
+      )
+    }
+    if (result.pending && (!frozen?.declared || !frozen.version || frozen.version !== cited?.[1])) {
+      report(
+        `[N2 MIGRATION] ${file} : l’interface historique ${cited?.[1] ?? '(absente)'} doit être déclarée à l’identique dans ${sheet}.`,
       )
     }
     const joined = codeBlocks.join('\n')
@@ -364,10 +404,10 @@ for (const file of files) {
           )
         }
       }
-      const cited = /Interface `([^`]+@v\d+)`/.exec(prose)?.[1] ?? null
-      if (frozen.version && cited !== frozen.version) {
+      const reference = cited?.[1] ?? null
+      if (frozen.version && reference !== frozen.version) {
         report(
-          `[N2 ECHEC] ${file} : le fichier cite l'interface ${cited ?? '(aucune)'} alors que l'interface figée est ${frozen.version} (${frozen.file}). Cite Interface \`Nom@vN\` dans la prose hors bloc Catala.`,
+          `[N2 ECHEC] ${file} : le fichier cite l'interface ${reference ?? '(aucune)'} alors que l'interface figée est ${frozen.version} (${frozen.file}). Cite Interface \`Nom@vN\` dans la prose hors bloc Catala.`,
         )
       }
     }
@@ -417,6 +457,15 @@ for (const file of v2Analyses) {
     console.error(`[N1 ECHEC] ${file} : une fiche v2+ doit déclarer son interface dans un bloc \`\`\`catala.`)
     process.exit(1)
   }
+  const version = /\.v([1-9]\d*)\.md$/.exec(file)?.[1]
+  if (
+    !version ||
+    Number(version) < 2 ||
+    !frozenAnalysis(join(workdir, file))?.version?.endsWith(`@v${version}`)
+  ) {
+    console.error(`[N1 ECHEC] ${file} : la version déclarée dans la fiche doit correspondre à son nom.`)
+    process.exit(1)
+  }
   for (const match of block.matchAll(fieldRe)) {
     const name = match[2]
     if (name && RESERVED.has(name)) {
@@ -432,6 +481,16 @@ const oracleFiles = scan('oracles/**/*.yaml')
   .map((f) => f.replaceAll('\\', '/'))
   .sort()
 let oracleCasesCount = 0
+if (translationChanged) {
+  const kept = new Set(oracleFiles.map((file) => `corpus/${file}`))
+  const deleted = base.oraclePaths.filter((path) => !kept.has(path))
+  if (deleted.length) {
+    console.error(
+      `[N3 ECHEC] Pas de suppression d’oracle dans un lot de traduction N2 : ${deleted.join(', ')}.`,
+    )
+    process.exit(1)
+  }
+}
 const byModuleScope = new Map<string, ScopeSchema>()
 const byScope = new Map<string, ScopeSchema[]>()
 if (oracleFiles.length > 0) {
@@ -472,6 +531,19 @@ for (const file of oracleFiles) {
     for (const err of res.errors) console.error(`[N3 ORACLE SCHEMA] ${err}`)
     process.exit(1)
   }
+  if (translationChanged && !base.matches(join(workdir, file))) {
+    try {
+      const previous = base.read(join(workdir, file))
+      if (previous === null) throw new Error('nouveau fichier : le déposer en PR N3 indépendante')
+      const originals = validateOracleCases(Bun.YAML.parse(previous), file)
+      if (originals.errors.length) throw new Error(originals.errors.join('; '))
+      const failures = checkOracleRebinding(originals.cases, res.cases, migrations)
+      if (failures.length) throw new Error(failures.join('; '))
+    } catch (error) {
+      console.error(`[N3 REBRANCHEMENT] ${file} : ${error instanceof Error ? error.message : String(error)}.`)
+      process.exit(1)
+    }
+  }
   for (const entry of res.cases) {
     if (!isIndependentOracle(entry)) continue
     const scopeName = interfaceScopeName(entry.interface)
@@ -510,7 +582,10 @@ for (const file of oracleFiles) {
 }
 
 checkN4()
-if (snapshot) remember(snapshot.key)
+for (const [id, migration] of pending) {
+  console.log(`[N1 EN ATTENTE DE N2] ${id} : ${migration.to} déclarée, N2/N3 restent sur ${migration.from}.`)
+}
+if (cacheKey && pending.size === 0) remember(cacheKey)
 
 console.log(
   `[OK] Corpus PR check : ${files.length} fichiers, ${seenLegiarti.size} LEGIARTI uniques, ${seenSymbols.size} déclarations Catala uniques, ${v2Analyses.length} fiches v2, ${oracleFiles.length} fichiers d'oracles (${oracleCasesCount} cas).`,

@@ -4,6 +4,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '../packages/core/src/legi.ts'
 
+function git(cwd: string, ...args: string[]) {
+  const result = Bun.spawnSync(['git', ...args], { cwd })
+  if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+  return result.stdout.toString().trim()
+}
+
+function commit(dir: string) {
+  git(dir, 'add', 'corpus')
+  git(dir, '-c', 'user.name=Tests', '-c', 'user.email=tests@example.invalid', 'commit', '-qm', 'Fixture')
+  return git(dir, 'rev-parse', 'HEAD')
+}
+
 test('un passage refuse tous les fichiers fautifs et rapporte aussi les erreurs après la première constante', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bdl-diagnostics-'))
   try {
@@ -37,9 +49,12 @@ test('un passage refuse tous les fichiers fautifs et rapporte aussi les erreurs 
       ].join('\n'),
     )
     writeFileSync(join(corpus, 'b.catala_fr'), 'Fichier sans titre')
-    const result = Bun.spawnSync([process.execPath, join(import.meta.dir, 'check-corpus-pr.ts')], {
-      cwd: dir,
-    })
+    git(dir, 'init', '-q')
+    const base = commit(dir)
+    const result = Bun.spawnSync(
+      [process.execPath, join(import.meta.dir, 'check-corpus-pr.ts'), '--base', base],
+      { cwd: dir },
+    )
     const errors = result.stderr.toString()
     expect(result.exitCode).toBe(1)
     expect(errors).toContain('a.catala_fr : constante sans citation')
@@ -47,6 +62,116 @@ test('un passage refuse tous les fichiers fautifs et rapporte aussi les erreurs 
     expect(errors).toContain('En-tête LEGIARTI introuvable dans b.catala_fr')
     expect(errors).toContain('2 fichiers Catala examinés')
     expect(result.stdout.toString()).not.toContain('[OK]')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant approbation ou à signature divergente', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-interface-migration-'))
+  try {
+    git(dir, 'init', '-q')
+    const corpus = join(dir, 'corpus')
+    mkdirSync(join(corpus, 'analyses'), { recursive: true })
+    const id = 'LEGIARTI000000000001'
+    const v1 = join(corpus, 'analyses', `${id}.md`)
+    const v2 = join(corpus, 'analyses', `${id}.v2.md`)
+    const catala = join(corpus, 'a.catala_fr')
+    mkdirSync(join(corpus, 'oracles'))
+    const oracle = join(corpus, 'oracles', 'a.yaml')
+    const writeOracle = (version: number, assertion = true, input: boolean | null = null) =>
+      writeFileSync(
+        oracle,
+        JSON.stringify([
+          {
+            id: 'meme-cas',
+            interface: `Exemple@v${version}`,
+            source: {
+              kind: 'brochure_officielle',
+              ref: 'Source fictive pour tester le raccordement du validateur',
+              retrieved: '2026-01-01',
+              legal_units: [`${id}@2026-01-01`],
+            },
+            author: { handle: 'test', family: 'openai', role: 'oracle' },
+            blind_to: ['a.catala_fr'],
+            inputs: version === 1 ? { x: 1 } : { x: 1, nouveau: input },
+            expected: { valide: assertion },
+          },
+        ]),
+      )
+    const declaration = (type: string) =>
+      `déclaration champ d'application Exemple:\n  entrée x contenu ${type}${type === 'décimal' ? '\n  entrée nouveau contenu optionnel de booléen' : ''}\n  résultat valide contenu booléen`
+    const sheet = (version: number, type: string) =>
+      `SHA-256 \`${sha256Hex('Exemple')}\`\n\n> Exemple\n\n## Interface proposée\n\n\`Exemple@v${version}\`\n\n\`\`\`catala\n${declaration(type)}\n\`\`\`\n`
+    const translation = (version: number, type: string) =>
+      [
+        `#### Article exemple|${id}`,
+        '',
+        'Exemple',
+        '',
+        `Interface \`Exemple@v${version}\``,
+        '',
+        '```catala',
+        declaration(type),
+        "champ d'application Exemple:",
+        '  définition valide égal à vrai',
+        '#[test]',
+        "déclaration champ d'application TestExemple:",
+        '  interne resultat contenu Exemple',
+        "champ d'application TestExemple:",
+        '  assertion vrai',
+        '```',
+      ].join('\n')
+    const check = (base: string) =>
+      Bun.spawnSync([process.execPath, join(import.meta.dir, 'check-corpus-pr.ts'), '--base', base], {
+        cwd: dir,
+      })
+
+    writeFileSync(v1, sheet(1, 'entier'))
+    writeFileSync(catala, translation(1, 'entier'))
+    writeOracle(1)
+    const first = commit(dir)
+    expect(check(first).exitCode).toBe(0)
+
+    writeFileSync(v2, sheet(2, 'décimal'))
+    writeFileSync(v2, sheet(1, 'décimal'))
+    expect(check(first).stderr.toString()).toContain(
+      'la version déclarée dans la fiche doit correspondre à son nom',
+    )
+    writeFileSync(v2, sheet(2, 'décimal'))
+    const n1Only = check(first)
+    expect(n1Only.exitCode).toBe(0)
+    expect(n1Only.stdout.toString()).toContain('N1 EN ATTENTE DE N2')
+
+    writeFileSync(v1, sheet(1, 'entier') + '\nModification de la fiche.')
+    expect(check(first).stderr.toString()).toContain('fiche historique épinglée')
+    writeFileSync(v1, sheet(1, 'entier'))
+
+    writeFileSync(catala, translation(2, 'décimal'))
+    expect(check(first).stderr.toString()).toContain('Déposer la fiche séparément')
+    writeFileSync(catala, translation(1, 'entier'))
+    const second = commit(dir)
+
+    writeFileSync(catala, translation(1, 'entier') + '\nChangement sur le vieux contrat.')
+    expect(check(second).stderr.toString()).toContain('pas la dernière interface')
+    writeFileSync(catala, translation(2, 'entier'))
+    expect(check(second).stderr.toString()).toContain('diffère de la déclaration figée')
+    writeFileSync(catala, translation(2, 'décimal'))
+    expect(check(second).stderr.toString()).toContain('N3 ORACLE INTERFACE')
+    writeOracle(2, false)
+    expect(check(second).stderr.toString()).toContain('provenance, source et attendus')
+    writeOracle(2, true, false)
+    expect(check(second).stderr.toString()).toContain('faits non préservés (nouveau)')
+    writeOracle(2)
+    const migrated = check(second)
+    expect(migrated.exitCode).toBe(0)
+    expect(migrated.stdout.toString()).not.toContain('N1 EN ATTENTE DE N2')
+
+    const third = commit(dir)
+    writeFileSync(catala, translation(1, 'entier'))
+    expect(check(third).stderr.toString()).toContain('pas la dernière interface')
+    rmSync(v2)
+    expect(check(third).stderr.toString()).toContain('retrait de la dernière fiche')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

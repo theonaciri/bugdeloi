@@ -6,7 +6,10 @@ on:
     branches: [main]
     paths:
       - "corpus/**"
-      - "scripts/check-corpus-pr.ts"
+      - "scripts/check-corpus*.ts"
+      - "scripts/corpus-interface-migration.ts"
+      - "scripts/corpus-oracle-rebinding.ts"
+      - ".github/workflows/corpus-check.yml"
   workflow_dispatch:
 
 permissions:
@@ -61,14 +64,26 @@ jobs:
             exit "$status"
           }
 
-          bun scripts/check-corpus-pr.ts > "$log" 2>&1 || {
+          # La base est une donnée de la porte, pas le HEAD de la branche du contributeur.
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'base de la PR' "$?"
+              ;;
+            push)
+              BASE_SHA=$(git rev-parse --verify HEAD^1 2> "$log") || finish FAULT 'premier parent de main' "$?"
+              ;;
+            *)
+              BASE_SHA=$(git rev-parse --verify HEAD 2> "$log") || finish FAULT 'instantané de corpus' "$?"
+              ;;
+          esac
+          bun scripts/check-corpus-pr.ts --base "$BASE_SHA" > "$log" 2>&1 || {
             status=$?
             # Le commentaire reste court. Le journal donne aussi le début du lot en cas de troncature.
             if (( $(wc -l < "$log") > 30 || $(wc -c < "$log") > 4000 )); then
               head -c 65536 "$log" | tr -d '\r' | sed 's/^/| /'
               printf '\nFin du relevé ci-dessous. Pour tout relire, lancer bun scripts/check-corpus-pr.ts.\n'
             fi
-            finish REJECTED 'N1 · anti-doublon' "$status"
+            finish REJECTED 'Corpus · intégrité N1/N2/N3' "$status"
           }
 
           IMAGE="ghcr.io/${REPOSITORY_OWNER,,}/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328"
@@ -76,7 +91,6 @@ jobs:
 
           # Fiches ajoutées ou modifiées par la PR : comparées à LEGI, interface vérifiée par Catala.
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-            BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'N1 · base de la PR' "$?"
             printf 'N1 · comparaison de %s à %s (fusion)\n' "$BASE_SHA" "$GITHUB_SHA"
             SHEET_DIR=$(mktemp -d)
             status=0
@@ -133,7 +147,9 @@ jobs:
           ORACLE_DIR=$(mktemp -d)
           trap 'rm -rf "$log" "$STAGE" "$ORACLE_DIR"' EXIT
           chmod 755 "$ORACLE_DIR"
-          mapfile -t ORACLE_FILES < <(bun scripts/check-oracles.ts --emit-dir "$ORACLE_DIR" 2> "$log") || finish REJECTED 'N3 · génération oracles' "$?"
+          # mapfile appliqué à une substitution de processus masque l'échec du générateur.
+          bun scripts/check-oracles.ts --emit-dir "$ORACLE_DIR" > "$ORACLE_DIR/.files" 2> "$log" || finish REJECTED 'N3 · génération oracles' "$?"
+          mapfile -t ORACLE_FILES < "$ORACLE_DIR/.files"
           if (( ${#ORACLE_FILES[@]} )); then
             # Même défaut de clerk pour les oracles : copie renommée, inclusions et chemins ajustés.
             ORACLE_STAGE=$(mktemp -d)
