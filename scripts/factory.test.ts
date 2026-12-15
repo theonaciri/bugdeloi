@@ -19,6 +19,7 @@ import {
   parseModelSpec,
   parseServerInfo,
   parseT3ThreadJson,
+  TRANSLATE_TEST_EXAMPLE,
   uncitedConstants,
   validateOracleYaml,
   validateTranslateContent,
@@ -298,5 +299,10 @@ describe('scripts/factory.ts', () => {
       ),
     ).toHaveLength(1)
     expect(frozenInterfaceErrors(good.replace('`CasTest@v1`', 'CasTest@v1'), sheet)).toHaveLength(1)
+  })
+
+  test("l'exemple de test du prompt n'utilise que l'apostrophe droite acceptée par Catala", () => {
+    expect(TRANSLATE_TEST_EXAMPLE).toContain("champ d'application TestX:")
+    expect(TRANSLATE_TEST_EXAMPLE).not.toContain('d’application')
   })
 })

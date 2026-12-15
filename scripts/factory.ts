@@ -78,6 +78,14 @@ export async function catalaTypecheckFile(content: string, name: string): Promis
       { timeout: 120_000 },
     )
     if (res.exitCode === 0) return null
+    // 125 à 127 : le moteur de conteneurs n'a pas lancé catala (image absente, commande introuvable) ;
+    // null : délai dépassé. Une panne d'outillage n'est pas une erreur du rédacteur : la CI tranchera.
+    if (res.exitCode === null || [125, 126, 127].includes(res.exitCode)) {
+      console.warn(
+        `[factory] catala typecheck non exécuté (${CONTAINER_ENGINE}, code ${res.exitCode ?? 'délai'}) : ${res.stderr.toString().trim().slice(0, 300)}`,
+      )
+      return null
+    }
     return (res.stderr.toString() || res.stdout.toString()).trim()
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -804,6 +812,19 @@ function translateGuide(): string {
   return translateGuideCache
 }
 
+/** Exemple de test donné au rédacteur. Catala 1.3.2 n'accepte que l'apostrophe droite dans « champ d'application ». */
+export const TRANSLATE_TEST_EXAMPLE = [
+  '```catala',
+  '#[test]',
+  "déclaration champ d'application TestX:",
+  "  x champ d'application X",
+  '',
+  "champ d'application TestX:",
+  '  définition x.entrée égal à …',
+  '  assertion x.résultat = …',
+  '```',
+].join('\n')
+
 function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, extraError?: string): string {
   const u = task.legal_units[0]
   const dateDebut = u?.date_debut ?? '2026-01-01'
@@ -819,16 +840,8 @@ function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, e
     `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application, précédée d'une citation LEGI.`,
     '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`) dans les trois lignes au-dessus.',
     '- N’invente jamais de mot-clé : la correspondance de motif s’écrit `selon x sous forme` puis `-- Cas : valeur` ; `combine tout x parmi l dans s initialement … avec …`.',
-    '- Format de test attendu (jamais d’entrée/résultat directement dans un #[test]) :',
-    '```catala',
-    '#[test]',
-    'déclaration champ d’application TestX:',
-    '  x champ d’application X',
-    '',
-    'champ d’application TestX:',
-    '  définition x.entrée égal à …',
-    '  assertion x.résultat = …',
-    '```',
+    "- Format de test attendu (jamais d’entrée/résultat directement dans un #[test]) ; dans le code, « champ d'application » prend une apostrophe droite :",
+    TRANSLATE_TEST_EXAMPLE,
     task.context_pack?.objective ? `\nObjectif guichet : ${task.context_pack.objective}` : '',
     extraError ? `\nCORRECTION EXIGÉE (erreur au tour précédent) :\n${extraError}` : '',
     n1Sheet ? `\n--- FICHE D’ANALYSE N1 FIGÉE ---\n${n1Sheet.slice(0, 5000)}` : '',
