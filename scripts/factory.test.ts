@@ -8,6 +8,7 @@ import {
   buildSkeletonHeader,
   buildTranslateHeader,
   chooseTransport,
+  classifyCatalaCheck,
   effectiveConcurrency,
   extractFencedOrRaw,
   extractSections,
@@ -26,6 +27,13 @@ import {
 } from './factory.ts'
 
 describe('scripts/factory.ts', () => {
+  test('n’accepte que le code de sortie 0 de Catala', () => {
+    expect(classifyCatalaCheck(0, 'avertissement')).toEqual({ kind: 'passed' })
+    expect(classifyCatalaCheck(1, '').kind).toBe('invalid')
+    expect(classifyCatalaCheck(125, '').kind).toBe('unavailable')
+    expect(classifyCatalaCheck(null, '').kind).toBe('unavailable')
+  })
+
   test('infère correctement la famille de chaque modèle', () => {
     expect(inferFamily('deepseek-v4.1-flash-free')).toBe('deepseek')
     expect(inferFamily('subq-savant-1.4-free')).toBe('local-autre')

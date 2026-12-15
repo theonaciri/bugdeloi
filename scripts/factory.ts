@@ -37,16 +37,24 @@ import { sheetErrors } from './check-sheets.ts'
 
 /** Conteneur Catala épinglé pour valider une traduction avant dépôt. */
 const CONTAINER_ENGINE = Bun.which('podman') ? 'podman' : Bun.which('docker') ? 'docker' : null
-const CATALA_IMAGE =
-  process.env.BDL_CATALA_IMAGE ??
-  (CONTAINER_ENGINE &&
-  Bun.spawnSync([CONTAINER_ENGINE, 'image', 'exists', 'localhost/bugdeloi-catala:1.3.2']).exitCode === 0
-    ? 'localhost/bugdeloi-catala:1.3.2'
-    : 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2')
+const LOCAL_CATALA_IMAGE = 'localhost/bugdeloi-catala:1.3.2'
+const REMOTE_CATALA_IMAGE = 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2'
 
-/** Contrôle syntaxe et types du fichier `.catala_fr` dans l'image épinglée (null si aucun conteneur). */
-export async function catalaTypecheckFile(content: string, name: string): Promise<string | null> {
-  if (!CONTAINER_ENGINE) return null
+export type CatalaCheckResult =
+  | { kind: 'passed' }
+  | { kind: 'invalid' | 'unavailable'; diagnostic: string }
+
+export function classifyCatalaCheck(code: number | null, diagnostic: string): CatalaCheckResult {
+  if (code === 0) return { kind: 'passed' }
+  if (code === null || code >= 125) {
+    return { kind: 'unavailable', diagnostic: diagnostic || 'Catala indisponible ou délai dépassé.' }
+  }
+  return { kind: 'invalid', diagnostic: diagnostic || `Catala a quitté avec le code ${code}.` }
+}
+
+/** Seul un exit 0 du compilateur autorise le dépôt. */
+export async function catalaTypecheckFile(content: string, name: string): Promise<CatalaCheckResult> {
+  if (!CONTAINER_ENGINE) return { kind: 'unavailable', diagnostic: 'Podman ou Docker requis.' }
   const dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
   const base = name.split('/').pop() || 'article.catala_fr'
   const file = join(dir, base)
@@ -54,7 +62,17 @@ export async function catalaTypecheckFile(content: string, name: string): Promis
     writeFileSync(file, content, 'utf8')
     chmodSync(dir, 0o755)
     chmodSync(file, 0o644)
-    const res = Bun.spawnSync(
+    let image = process.env.BDL_CATALA_IMAGE
+    if (!image) {
+      const inspect = Bun.spawn([CONTAINER_ENGINE, 'image', 'inspect', LOCAL_CATALA_IMAGE], {
+        stdout: 'ignore',
+        stderr: 'ignore',
+        timeout: 10_000,
+        killSignal: 'SIGKILL',
+      })
+      image = (await inspect.exited) === 0 ? LOCAL_CATALA_IMAGE : REMOTE_CATALA_IMAGE
+    }
+    const res = Bun.spawn(
       [
         CONTAINER_ENGINE,
         'run',
@@ -68,25 +86,22 @@ export async function catalaTypecheckFile(content: string, name: string): Promis
         '/tmp:rw,nodev,nosuid,size=64m,mode=1777',
         '-v',
         `${dir}:/work:ro`,
-        CATALA_IMAGE,
+        image,
         'catala',
         'typecheck',
-        '--no-stdlib',
         '--color=never',
         `/work/${base}`,
       ],
-      { timeout: 120_000 },
+      { stdout: 'pipe', stderr: 'pipe', timeout: 120_000, killSignal: 'SIGKILL' },
     )
-    if (res.exitCode === 0) return null
-    // 125 à 127 : le moteur de conteneurs n'a pas lancé catala (image absente, commande introuvable) ;
-    // null : délai dépassé. Une panne d'outillage n'est pas une erreur du rédacteur : la CI tranchera.
-    if (res.exitCode === null || [125, 126, 127].includes(res.exitCode)) {
-      console.warn(
-        `[factory] catala typecheck non exécuté (${CONTAINER_ENGINE}, code ${res.exitCode ?? 'délai'}) : ${res.stderr.toString().trim().slice(0, 300)}`,
-      )
-      return null
-    }
-    return (res.stderr.toString() || res.stdout.toString()).trim()
+    const [code, stderr, stdout] = await Promise.all([
+      res.exited,
+      new Response(res.stderr).text(),
+      new Response(res.stdout).text(),
+    ])
+    return classifyCatalaCheck(res.signalCode ? null : code, stderr.trim() || stdout.trim())
+  } catch (error) {
+    return { kind: 'unavailable', diagnostic: String(error) }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -576,16 +591,27 @@ export function extractFencedOrRaw(raw: string, lang: 'yaml' | 'markdown'): stri
  * la v1. Une fiche v2 remplace l'interface de la v1 ; lire la v1 ferait recopier une déclaration périmée.
  */
 export function recentAnalysisSheet(legiarti: string): string {
-  const show = (path: string) => Bun.spawnSync(['git', 'show', `origin/main:${path}`])
-  const latest = show(`corpus/analyses/${legiarti}.md`)
-  if (latest.exitCode !== 0) return ''
-  let found = latest.stdout.toString()
-  for (let v = 2; v <= 9; v++) {
-    const res = show(`corpus/analyses/${legiarti}.v${v}.md`)
-    if (res.exitCode !== 0) break
-    found = res.stdout.toString()
+  if (!/^LEGIARTI\d+$/.test(legiarti)) return ''
+  const dir = 'corpus/analyses'
+  const listing = Bun.spawnSync(['git', 'ls-tree', '--name-only', 'origin/main', `${dir}/`])
+  if (listing.exitCode !== 0) return ''
+  const prefix = `${dir}/${legiarti}`
+  let version = 0
+  let selected = ''
+  for (const path of listing.stdout.toString().split('\n')) {
+    if (!path.startsWith(prefix)) continue
+    const suffix = path.slice(prefix.length)
+    const number = suffix === '.md' ? 1 : Number(/^\.v([1-9]\d*)\.md$/.exec(suffix)?.[1])
+    if (number > version) {
+      version = number
+      selected = path
+    }
   }
-  return found
+  if (!selected) return ''
+  const result = Bun.spawnSync(['git', 'show', `origin/main:${selected}`])
+  if (result.exitCode !== 0) return ''
+  const sheet = result.stdout.toString()
+  return sheetInterfaceVersion(sheet)?.endsWith(`@v${version}`) ? sheet : ''
 }
 
 export function buildTranslateHeader(task: DeskTask): string {
@@ -1308,6 +1334,14 @@ async function runSingleBatch(
             ? buildTranslateHeader(claim.task)
             : ''
       const n1Sheet = opts.role === 'translate' && legiarti ? recentAnalysisSheet(legiarti) : ''
+      if (
+        opts.role === 'translate' &&
+        (!sheetInterfaceVersion(n1Sheet) || declaredBlocks(catalaBlocks(n1Sheet).join('\n')).size === 0)
+      ) {
+        failedClaims.push(claim)
+        console.error(`[ÉCHEC] ${relPath} : fiche d'analyse figée absente ou sans interface exploitable.`)
+        continue
+      }
       const bofipExcerpts =
         opts.role === 'oracle' ? await fetchBofipExcerpts(claim.task.context_pack?.article_number ?? '') : ''
 
@@ -1351,8 +1385,12 @@ async function runSingleBatch(
           errs = validateTranslateContent(fullContent)
           if (errs.length === 0 && n1Sheet) errs.push(...frozenInterfaceErrors(fullContent, n1Sheet))
           if (errs.length === 0) {
-            const catalaErr = await catalaTypecheckFile(fullContent, relPath)
-            if (catalaErr) errs.push(`catala typecheck a échoué :\n${catalaErr}`)
+            const check = await catalaTypecheckFile(fullContent, relPath)
+            if (check.kind === 'unavailable') {
+              lastErr = `Catala indisponible : ${check.diagnostic}`
+              break
+            }
+            if (check.kind === 'invalid') errs.push(`catala typecheck a échoué :\n${check.diagnostic}`)
           }
         } else {
           fullContent = `${extractFencedOrRaw(res.out, 'yaml')}\n`
