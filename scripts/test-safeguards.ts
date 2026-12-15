@@ -185,12 +185,34 @@ function copyTree(target: string) {
   }
 }
 
-async function runCheck(check: Mutant['check'], tree: string) {
+/** Fixe une base Git réelle pour la copie jetable : le témoin doit passer le même contrôle qu’en CI. */
+function snapshotBaseline(tree: string) {
+  function git(...args: string[]): string {
+    const result = Bun.spawnSync(['git', ...args], { cwd: tree })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim() || args.join(' '))
+    return result.stdout.toString().trim()
+  }
+  git('init', '--quiet')
+  git('add', '--', 'corpus')
+  git(
+    '-c',
+    'user.name=Corpus tests',
+    '-c',
+    'user.email=tests@example.invalid',
+    'commit',
+    '--quiet',
+    '-m',
+    'Témoin',
+  )
+  return git('rev-parse', '--verify', 'HEAD')
+}
+
+async function runCheck(check: Mutant['check'], tree: string, base: string) {
   if (check === 'oracles') {
     const result = await runOracleChecks(join(tree, 'corpus'))
     return { rejected: !result.ok, output: result.errors.join('\n') }
   }
-  const run = Bun.spawnSync([process.execPath, join(root, 'scripts/check-corpus-pr.ts')], {
+  const run = Bun.spawnSync([process.execPath, join(root, 'scripts/check-corpus-pr.ts'), '--base', base], {
     cwd: tree,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -203,10 +225,11 @@ export async function testSafeguards({ withSandbox }: { withSandbox: boolean }) 
   const tree = mkdtempSync(join(tmpdir(), 'bdl-safeguards-'))
   try {
     copyTree(tree)
-    const control = await runCheck('corpus', tree)
+    const base = snapshotBaseline(tree)
+    const control = await runCheck('corpus', tree, base)
     if (control.rejected) throw new Error(`Témoin rejeté sans mutation :\n${control.output}`)
     if (withSandbox) {
-      const oracles = await runCheck('oracles', tree)
+      const oracles = await runCheck('oracles', tree, base)
       if (oracles.rejected) throw new Error(`Témoin d'oracle rejeté sans mutation :\n${oracles.output}`)
     }
     const all = [...corpusMutants(join(tree, 'corpus')), ...oracleMutants()]
@@ -219,7 +242,7 @@ export async function testSafeguards({ withSandbox }: { withSandbox: boolean }) 
       if (altered === null || altered === original) throw new Error(`Mutant sans effet : ${mutant.id}.`)
       writeFileSync(path, altered)
       try {
-        const { rejected, output } = await runCheck(mutant.check, tree)
+        const { rejected, output } = await runCheck(mutant.check, tree, base)
         if (!rejected || !mutant.expect.test(output)) survivors.push(mutant.id)
       } finally {
         writeFileSync(path, original)
