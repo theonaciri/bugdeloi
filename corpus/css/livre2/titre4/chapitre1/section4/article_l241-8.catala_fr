@@ -1,0 +1,70 @@
+#### Article L241-8|LEGIARTI000006741925
+
+La contribution de l'employeur reste exclusivement à sa charge, toute convention contraire étant nulle de plein droit.
+
+Interface `ChargeDesContributionsPatronales@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+Le champ d'application reçoit la contribution due et la part qu'une convention met à la charge du salarié. La contribution reste intégralement à la charge de l'employeur. La sortie `convention_contraire_est_nulle` signale une convention qui transfère une part, et vaut `Absent` sans convention.
+
+```catala
+déclaration champ d'application ChargeDesContributionsPatronales:
+  entrée date_d_application contenu date
+  entrée contribution_patronale_due contenu argent
+  entrée montant_mis_à_la_charge_du_salarié_par_une_convention contenu optionnel de argent
+  résultat montant_à_la_charge_de_l_employeur contenu argent
+  résultat convention_contraire_est_nulle contenu optionnel de booléen
+
+champ d'application ChargeDesContributionsPatronales:
+  # LEGIARTI000006741925, version applicable du 1988-01-06 : la règle ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |1988-01-06|
+
+  # Article L241-8, alinéa unique : la contribution reste exclusivement à la charge de l'employeur.
+  définition montant_à_la_charge_de_l_employeur égal à contribution_patronale_due
+
+  # Article L241-8, alinéa unique : toute convention contraire est nulle de plein droit.
+  définition convention_contraire_est_nulle égal à
+    selon montant_mis_à_la_charge_du_salarié_par_une_convention sous forme
+    # Article L241-8, alinéa unique : un montant strictement positif est un transfert, zéro n'en est pas un.
+    -- Présent contenu montant_transféré :
+      si montant_transféré > 0 € alors Présent contenu vrai sinon Présent contenu faux
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestChargeDesContributionsPatronalesSansConvention:
+  x champ d'application ChargeDesContributionsPatronales
+
+champ d'application TestChargeDesContributionsPatronalesSansConvention:
+  # LEGIARTI000006741925, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans convention, 1 000 € restent à la charge de l'employeur et rien n'est à annuler.
+  définition x.contribution_patronale_due égal à 1 000 €
+  définition x.montant_mis_à_la_charge_du_salarié_par_une_convention égal à Absent
+  assertion x.montant_à_la_charge_de_l_employeur = 1 000 €
+  assertion x.convention_contraire_est_nulle = Absent
+
+#[test]
+déclaration champ d'application TestChargeDesContributionsPatronalesConventionZero:
+  x champ d'application ChargeDesContributionsPatronales
+
+champ d'application TestChargeDesContributionsPatronalesConventionZero:
+  # LEGIARTI000006741925, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une convention qui ne transfère rien donne faux, et 1 000 € restent à la charge de l'employeur.
+  définition x.contribution_patronale_due égal à 1 000 €
+  définition x.montant_mis_à_la_charge_du_salarié_par_une_convention égal à Présent contenu 0 €
+  assertion x.montant_à_la_charge_de_l_employeur = 1 000 €
+  assertion x.convention_contraire_est_nulle = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestChargeDesContributionsPatronalesConventionContraire:
+  x champ d'application ChargeDesContributionsPatronales
+
+champ d'application TestChargeDesContributionsPatronalesConventionContraire:
+  # LEGIARTI000006741925, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une convention qui transfère 300 € est nulle, et les 1 000 € restent à la charge de l'employeur.
+  définition x.contribution_patronale_due égal à 1 000 €
+  définition x.montant_mis_à_la_charge_du_salarié_par_une_convention égal à Présent contenu 300 €
+  assertion x.montant_à_la_charge_de_l_employeur = 1 000 €
+  assertion x.convention_contraire_est_nulle = Présent contenu vrai
+```

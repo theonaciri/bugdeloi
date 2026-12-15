@@ -1,0 +1,75 @@
+#### Article L224-3|LEGIARTI000006741786
+
+Le directeur de chaque caisse nationale et de l'Agence centrale des organismes de sécurité sociale représente la caisse ou l'agence en justice et dans les actes de la vie civile. Il peut donner mandat à cet effet à certains agents de la caisse ou de l'agence.
+
+Interface `RepresentationEnJusticeCaisseNationale@v1`. Version applicable à compter du 1994-07-27, sans date de fin connue.
+
+Le champ d'application reçoit la qualité de la personne et, pour un agent, la preuve d'un mandat. Il renvoie si la personne peut représenter l'organisme et si elle peut donner mandat à des agents. Seul le directeur peut donner mandat, et un agent ne représente l'organisme que muni d'un mandat.
+
+```catala
+déclaration énumération QualitéDuReprésentant:
+  -- Directeur
+  -- Agent
+
+déclaration champ d'application RepresentationEnJusticeCaisseNationale:
+  entrée date_d_application contenu date
+  entrée qualité_du_représentant contenu QualitéDuReprésentant
+  entrée mandat_reçu contenu booléen
+  résultat peut_représenter contenu booléen
+  résultat peut_donner_mandat contenu booléen
+
+champ d'application RepresentationEnJusticeCaisseNationale:
+  # LEGIARTI000006741786, version applicable à compter du 1994-07-27 : la règle ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |1994-07-27|
+
+  # LEGIARTI000006741786, premier alinéa : le directeur représente la caisse ; un agent ne la représente que muni d'un mandat.
+  définition peut_représenter égal à
+    selon qualité_du_représentant sous forme
+    -- Directeur : vrai
+    -- Agent : mandat_reçu
+
+  # LEGIARTI000006741786, premier alinéa : le directeur peut donner mandat à certains agents ; la phrase ne prévoit pas de mandat donné par un agent.
+  définition peut_donner_mandat égal à
+    selon qualité_du_représentant sous forme
+    -- Directeur : vrai
+    -- Agent : faux
+
+#[test]
+déclaration champ d'application TestRepresentationDirecteur:
+  x champ d'application RepresentationEnJusticeCaisseNationale
+
+champ d'application TestRepresentationDirecteur:
+  # LEGIARTI000006741786, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1994-07-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le directeur représente et donne mandat sans mandat reçu.
+  définition x.qualité_du_représentant égal à QualitéDuReprésentant.Directeur
+  définition x.mandat_reçu égal à faux
+  assertion x.peut_représenter = vrai
+  assertion x.peut_donner_mandat = vrai
+
+#[test]
+déclaration champ d'application TestRepresentationAgentAvecMandat:
+  x champ d'application RepresentationEnJusticeCaisseNationale
+
+champ d'application TestRepresentationAgentAvecMandat:
+  # LEGIARTI000006741786, date postérieure à la version : le cas s'applique.
+  définition x.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'agent muni d'un mandat représente, sans pouvoir donner mandat.
+  définition x.qualité_du_représentant égal à QualitéDuReprésentant.Agent
+  définition x.mandat_reçu égal à vrai
+  assertion x.peut_représenter = vrai
+  assertion x.peut_donner_mandat = faux
+
+#[test]
+déclaration champ d'application TestRepresentationAgentSansMandat:
+  x champ d'application RepresentationEnJusticeCaisseNationale
+
+champ d'application TestRepresentationAgentSansMandat:
+  # LEGIARTI000006741786, date postérieure à la version : le cas s'applique.
+  définition x.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'agent sans mandat ne représente pas et ne donne pas mandat.
+  définition x.qualité_du_représentant égal à QualitéDuReprésentant.Agent
+  définition x.mandat_reçu égal à faux
+  assertion x.peut_représenter = faux
+  assertion x.peut_donner_mandat = faux
+```

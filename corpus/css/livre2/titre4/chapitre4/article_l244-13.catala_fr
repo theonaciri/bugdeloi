@@ -1,0 +1,136 @@
+#### Article L244-13|LEGIARTI000006742110
+
+Sont nulles de plein droit et de nul effet les obligations contractées pour rémunération de leurs services ou avances envers les intermédiaires qui, moyennant émoluments convenus au préalable, offrent ou acceptent de prêter leurs services en vue d'obtenir, au profit de quiconque, le bénéfice d'une remise, même partielle, sur les sommes réclamées par les organismes de sécurité sociale en exécution de dispositions légales ou réglementaires. Tout intermédiaire convaincu d'avoir offert ses services dans le but spécifié au premier alinéa du présent article sera puni d'une amende de 1 500 euros (1) et, en cas de récidive, d'un emprisonnement de six mois et d'une amende de 3 750 euros (2). Le tribunal peut ordonner, dans tous les cas, que le jugement de condamnation sera publié, intégralement ou par extraits, dans les journaux qu'il désigne et affiché dans les lieux qu'il indique, le tout aux frais du contrevenant sans que le coût total de ces différentes opérations puisse dépasser 15 euros. (1) Amende applicable depuis le 1er mars 1994 - contravention de 5° classe. (2) Amende applicable depuis le 1er mars 1994 - délit.
+
+Interface `IntermédiairesRemiseSécuritéSociale@v1`. Version applicable à compter du 1994-03-01, sans date de fin connue.
+
+L'appelant fournit les qualifications juridiques (obligation, infraction, récidive, publication ordonnée). Le champ d'application renvoie la nullité de l'obligation, l'amende, l'emprisonnement éventuel et le plafond de publication. Hors conviction, aucune peine n'est prévue : l'emprisonnement suppose donc à la fois la conviction et la récidive.
+
+```catala
+déclaration énumération AmendeEncourue:
+  -- AucuneAmende
+  -- AmendeÉtablie contenu argent
+
+déclaration champ d'application IntermédiairesRemiseSécuritéSociale:
+  entrée date_d_application contenu date
+  entrée appréciation_obligation_contractée_pour_une_remise contenu booléen
+  entrée appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services contenu booléen
+  entrée récidive contenu booléen
+  entrée appréciation_publication_ordonnée_par_le_tribunal contenu booléen
+  résultat obligation_nulle contenu booléen
+  résultat amende_encourue contenu AmendeEncourue
+  résultat emprisonnement_encouru contenu optionnel de durée
+  résultat publication_ordonnée contenu booléen
+  résultat plafond_du_coût_total_de_publication contenu argent
+
+champ d'application IntermédiairesRemiseSécuritéSociale:
+  # LEGIARTI000006742110, version applicable à compter du 1994-03-01 : la situation n'est examinée qu'à partir de cette date.
+  assertion date_d_application >= |1994-03-01|
+
+  définition obligation_nulle égal à appréciation_obligation_contractée_pour_une_remise
+
+  définition amende_encourue égal à
+    si appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services alors
+      (si récidive
+       # CSS, article L244-13, alinéa 2 : amende de 3 750 euros en cas de récidive, qui remplace celle de 1 500 euros.
+       alors AmendeÉtablie contenu 3 750 €
+       # CSS, article L244-13, alinéa 2 : amende de 1 500 euros hors récidive.
+       sinon AmendeÉtablie contenu 1 500 €)
+    sinon AucuneAmende
+
+  définition emprisonnement_encouru égal à
+    si appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services et récidive
+    # CSS, article L244-13, alinéa 2 : emprisonnement de six mois en cas de récidive.
+    alors Présent contenu 6 mois
+    sinon Absent
+
+  définition publication_ordonnée égal à appréciation_publication_ordonnée_par_le_tribunal
+
+  # CSS, article L244-13, alinéa 3 : le coût total des opérations de publication ne peut dépasser 15 euros.
+  définition plafond_du_coût_total_de_publication égal à 15 €
+
+#[test]
+déclaration champ d'application TestIntermédiairesRemiseSécuritéSociale:
+  x champ d'application IntermédiairesRemiseSécuritéSociale
+
+champ d'application TestIntermédiairesRemiseSécuritéSociale:
+  # LEGIARTI000006742110, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1994-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligation qualifiée, infraction établie, hors récidive, publication ordonnée : amende 1 500 €, pas d'emprisonnement.
+  définition x.appréciation_obligation_contractée_pour_une_remise égal à vrai
+  définition x.appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services égal à vrai
+  définition x.récidive égal à faux
+  définition x.appréciation_publication_ordonnée_par_le_tribunal égal à vrai
+  # CSS, article L244-13, alinéa 2 : amende de 1 500 euros hors récidive.
+  assertion x.amende_encourue = AmendeÉtablie contenu 1 500 €
+  assertion x.emprisonnement_encouru = Absent
+  assertion x.obligation_nulle = vrai
+  assertion x.publication_ordonnée = vrai
+  # CSS, article L244-13, alinéa 3 : plafond de 15 euros.
+  assertion x.plafond_du_coût_total_de_publication = 15 €
+
+#[test]
+déclaration champ d'application TestIntermédiairesRécidive:
+  x champ d'application IntermédiairesRemiseSécuritéSociale
+
+champ d'application TestIntermédiairesRécidive:
+  # LEGIARTI000006742110, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1994-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction établie en récidive : amende 3 750 € et six mois d'emprisonnement.
+  définition x.appréciation_obligation_contractée_pour_une_remise égal à vrai
+  définition x.appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services égal à vrai
+  définition x.récidive égal à vrai
+  définition x.appréciation_publication_ordonnée_par_le_tribunal égal à faux
+  # CSS, article L244-13, alinéa 2 : amende de 3 750 euros et emprisonnement de six mois en récidive.
+  assertion x.amende_encourue = AmendeÉtablie contenu 3 750 €
+  assertion x.emprisonnement_encouru = Présent contenu 6 mois
+  assertion x.obligation_nulle = vrai
+  assertion x.publication_ordonnée = faux
+
+#[test]
+déclaration champ d'application TestIntermédiairesObligationNonQualifiée:
+  x champ d'application IntermédiairesRemiseSécuritéSociale
+
+champ d'application TestIntermédiairesObligationNonQualifiée:
+  # LEGIARTI000006742110, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1994-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligation non qualifiée, les autres qualifications restant vraies : l'obligation n'est pas nulle, l'amende reste de 1 500 €.
+  définition x.appréciation_obligation_contractée_pour_une_remise égal à faux
+  définition x.appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services égal à vrai
+  définition x.récidive égal à faux
+  définition x.appréciation_publication_ordonnée_par_le_tribunal égal à vrai
+  assertion x.obligation_nulle = faux
+  # CSS, article L244-13, alinéa 2 : amende de 1 500 euros hors récidive.
+  assertion x.amende_encourue = AmendeÉtablie contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestIntermédiairesNonConvaincu:
+  x champ d'application IntermédiairesRemiseSécuritéSociale
+
+champ d'application TestIntermédiairesNonConvaincu:
+  # LEGIARTI000006742110, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1994-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intermédiaire non convaincu : aucune amende, pas d'emprisonnement.
+  définition x.appréciation_obligation_contractée_pour_une_remise égal à vrai
+  définition x.appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services égal à faux
+  définition x.récidive égal à faux
+  définition x.appréciation_publication_ordonnée_par_le_tribunal égal à vrai
+  assertion x.amende_encourue = AucuneAmende
+  assertion x.emprisonnement_encouru = Absent
+
+#[test]
+déclaration champ d'application TestIntermédiairesPublicationNonOrdonnée:
+  x champ d'application IntermédiairesRemiseSécuritéSociale
+
+champ d'application TestIntermédiairesPublicationNonOrdonnée:
+  # LEGIARTI000006742110, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1994-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication non ordonnée, les autres qualifications restant vraies : la publication n'est pas reçue, le plafond reste de 15 €.
+  définition x.appréciation_obligation_contractée_pour_une_remise égal à vrai
+  définition x.appréciation_intermédiaire_convaincu_d_avoir_offert_ses_services égal à vrai
+  définition x.récidive égal à faux
+  définition x.appréciation_publication_ordonnée_par_le_tribunal égal à faux
+  assertion x.publication_ordonnée = faux
+  # CSS, article L244-13, alinéa 3 : plafond de 15 euros.
+  assertion x.plafond_du_coût_total_de_publication = 15 €
+```

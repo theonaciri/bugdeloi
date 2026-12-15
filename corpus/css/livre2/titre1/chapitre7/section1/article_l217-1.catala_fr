@@ -1,0 +1,139 @@
+#### Article L217-1|LEGIARTI000006741726
+
+Toute caisse élabore un règlement intérieur relatif aux formalités que doivent remplir les intéressés pour bénéficier des prestations de l'assurance. Ce règlement est opposable aux assurés lorsqu'il a été porté à leur connaissance.
+
+Interface `OpposabilitéRèglementIntérieur@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+Le champ d'application renvoie `Opposable`, `NonOpposable`, `OpposabilitéÀQualifier` ou `HorsChamp` selon l'existence du règlement, le mode d'information et la lecture retenue de « porté à leur connaissance ». Tant que la lecture n'est pas qualifiée (`Absent`), une publication générale seule donne `OpposabilitéÀQualifier`.
+
+```catala
+déclaration énumération MoyenDInformation:
+  -- NotificationIndividuelle
+  -- PublicationGénérale
+  -- AucuneInformation
+
+déclaration énumération LectureDeLaConnaissance:
+  -- ConnaissanceIndividuelleRequise
+  -- PublicationSuffit
+
+déclaration énumération OpposabilitéRèglementDécision:
+  -- HorsChamp
+  -- NonOpposable
+  -- OpposabilitéÀQualifier
+  -- Opposable
+
+déclaration champ d'application OpposabilitéRèglementIntérieur:
+  entrée date_d_application contenu date
+  entrée règlement_intérieur_établi contenu booléen
+  entrée moyen_d_information contenu MoyenDInformation
+  entrée appréciation_lecture_de_la_connaissance contenu optionnel de LectureDeLaConnaissance
+  résultat opposabilité_du_règlement contenu OpposabilitéRèglementDécision
+
+champ d'application OpposabilitéRèglementIntérieur:
+  # LEGI LEGIARTI000006741726, date de début de la version : 1988-01-06, sans date de fin connue.
+  assertion date_d_application >= |1988-01-06|
+
+  # TODO juridique : le texte ne fixe ni le mode d'information ni la lecture de « porté à leur connaissance » ; voir fiche, Candidat AMBIGUITE.
+  # Article L217-1, alinéa 2 : le règlement est opposable aux assurés lorsqu'il a été porté à leur connaissance.
+  définition opposabilité_du_règlement égal à
+    si non règlement_intérieur_établi alors HorsChamp
+    sinon (selon moyen_d_information sous forme
+      -- NotificationIndividuelle : Opposable
+      -- AucuneInformation : NonOpposable
+      -- PublicationGénérale : (selon appréciation_lecture_de_la_connaissance sous forme
+        -- Présent contenu lecture : (selon lecture sous forme
+          -- ConnaissanceIndividuelleRequise : NonOpposable
+          -- PublicationSuffit : Opposable)
+        -- Absent : OpposabilitéÀQualifier))
+
+#[test]
+déclaration champ d'application TestOpposabilitéNotificationIndividuelle:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéNotificationIndividuelle:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; règlement établi et notifié individuellement, donc opposable.
+  définition x.règlement_intérieur_établi égal à vrai
+  définition x.moyen_d_information égal à NotificationIndividuelle
+  définition x.appréciation_lecture_de_la_connaissance égal à Absent
+  assertion x.opposabilité_du_règlement = Opposable
+
+#[test]
+déclaration champ d'application TestOpposabilitéHorsChamp:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéHorsChamp:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le règlement non établi écarte l'article, donc hors champ.
+  définition x.règlement_intérieur_établi égal à faux
+  définition x.moyen_d_information égal à PublicationGénérale
+  définition x.appréciation_lecture_de_la_connaissance égal à Absent
+  assertion x.opposabilité_du_règlement = HorsChamp
+
+#[test]
+déclaration champ d'application TestOpposabilitéAucuneInformation:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéAucuneInformation:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; règlement établi sans aucune information, non opposable sous les deux lectures.
+  définition x.règlement_intérieur_établi égal à vrai
+  définition x.moyen_d_information égal à AucuneInformation
+  définition x.appréciation_lecture_de_la_connaissance égal à Absent
+  assertion x.opposabilité_du_règlement = NonOpposable
+
+#[test]
+déclaration champ d'application TestOpposabilitéPublicationLectureAbsente:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéPublicationLectureAbsente:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication générale seule, lecture non qualifiée, donc à qualifier.
+  définition x.règlement_intérieur_établi égal à vrai
+  définition x.moyen_d_information égal à PublicationGénérale
+  définition x.appréciation_lecture_de_la_connaissance égal à Absent
+  assertion x.opposabilité_du_règlement = OpposabilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestOpposabilitéPublicationConnaissanceIndividuelle:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéPublicationConnaissanceIndividuelle:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication générale, lecture « connaissance individuelle requise », donc non opposable.
+  définition x.règlement_intérieur_établi égal à vrai
+  définition x.moyen_d_information égal à PublicationGénérale
+  définition x.appréciation_lecture_de_la_connaissance égal à Présent contenu ConnaissanceIndividuelleRequise
+  assertion x.opposabilité_du_règlement = NonOpposable
+
+#[test]
+déclaration champ d'application TestOpposabilitéPublicationSuffit:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéPublicationSuffit:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication générale, lecture « publication suffit », donc opposable.
+  définition x.règlement_intérieur_établi égal à vrai
+  définition x.moyen_d_information égal à PublicationGénérale
+  définition x.appréciation_lecture_de_la_connaissance égal à Présent contenu PublicationSuffit
+  assertion x.opposabilité_du_règlement = Opposable
+
+#[test]
+déclaration champ d'application TestOpposabilitéNotificationNonPubliée:
+  x champ d'application OpposabilitéRèglementIntérieur
+
+champ d'application TestOpposabilitéNotificationNonPubliée:
+  # LEGI LEGIARTI000006741726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notifié individuellement mais non publié, opposable sous les deux lectures.
+  définition x.règlement_intérieur_établi égal à vrai
+  définition x.moyen_d_information égal à NotificationIndividuelle
+  définition x.appréciation_lecture_de_la_connaissance égal à Présent contenu ConnaissanceIndividuelleRequise
+  assertion x.opposabilité_du_règlement = Opposable
+```

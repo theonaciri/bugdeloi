@@ -1,0 +1,144 @@
+#### Article L241-7|LEGIARTI000006741923
+
+L'assuré est tenu de verser entre les mains de l'employeur sa contribution sur les sommes perçues par lui directement ou par l'entremise d'un tiers à titre de pourboires. Le non-versement de cette contribution est une cause de résiliation du contrat de travail.
+
+Interface `ContributionSurPourboires@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+L'appelant fournit les pourboires perçus directement et ceux perçus par l'entremise d'un tiers, ainsi que le versement éventuel de la contribution. La sortie donne l'assiette (somme des pourboires, ou état inconnu) et la cause de résiliation. Le taux n'est pas fixé par l'article : le montant de la contribution n'est pas calculé.
+
+```catala
+déclaration énumération ContributionSurPourboiresAssiette:
+  -- PourboiresPerçus contenu argent
+  -- AucuneSommePerçue
+  -- ÀQualifier
+
+déclaration énumération ContributionSurPourboiresRésiliation:
+  -- CauseDeRésiliationÉtablie
+  -- AucuneCauseDeRésiliation
+  -- ÀQualifierRésiliation
+
+déclaration champ d'application ContributionSurPourboires:
+  entrée date_d_application contenu date
+  entrée pourboires_perçus_directement contenu optionnel de argent
+  entrée pourboires_perçus_par_l_entremise_d_un_tiers contenu optionnel de argent
+  entrée contribution_versée_entre_les_mains_de_l_employeur contenu optionnel de booléen
+  résultat assiette contenu ContributionSurPourboiresAssiette
+  résultat résiliation contenu ContributionSurPourboiresRésiliation
+
+champ d'application ContributionSurPourboires:
+  # LEGIARTI000006741923, version applicable à compter du 1988-01-06 : borne de validité de la version.
+  assertion date_d_application >= |1988-01-06|
+
+  # LEGIARTI000006741923, premier alinéa : l'assiette est la somme des pourboires reçus par les deux canaux ; un canal non renseigné laisse l'assiette ÀQualifier.
+  définition assiette égal à
+    selon pourboires_perçus_directement sous forme
+    -- Présent contenu directement :
+      (selon pourboires_perçus_par_l_entremise_d_un_tiers sous forme
+       -- Présent contenu par_tiers :
+         # LEGIARTI000006741923, premier alinéa : une somme nulle ne donne aucune contribution due.
+         si (directement + par_tiers) = 0 € alors AucuneSommePerçue
+         sinon PourboiresPerçus contenu (directement + par_tiers)
+       -- Absent : ÀQualifier)
+    -- Absent : ÀQualifier
+
+  # LEGIARTI000006741923, deuxième alinéa : cause de résiliation établie si une contribution due n'a pas été versée ; sinon aucune cause, ou ÀQualifier si une donnée manque.
+  définition résiliation égal à
+    selon assiette sous forme
+    -- ÀQualifier : ÀQualifierRésiliation
+    -- AucuneSommePerçue : AucuneCauseDeRésiliation
+    -- PourboiresPerçus contenu montant_perçu :
+      (selon contribution_versée_entre_les_mains_de_l_employeur sous forme
+       -- Présent contenu versée :
+         si versée alors AucuneCauseDeRésiliation
+         sinon CauseDeRésiliationÉtablie
+       -- Absent : ÀQualifierRésiliation)
+
+#[test]
+déclaration champ d'application TestContributionApplicable:
+  c champ d'application ContributionSurPourboires
+
+champ d'application TestContributionApplicable:
+  # LEGIARTI000006741923 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition c.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 € + 20 € = 50 €, non versée.
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_directement égal à Présent contenu 30 €
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_par_l_entremise_d_un_tiers égal à Présent contenu 20 €
+  définition c.contribution_versée_entre_les_mains_de_l_employeur égal à Présent contenu faux
+  # LEGIARTI000006741923 : résultat attendu d'après la règle d'assiette.
+  assertion c.assiette = PourboiresPerçus contenu 50 €
+  # LEGIARTI000006741923 : résultat attendu d'après la règle de résiliation.
+  assertion c.résiliation = CauseDeRésiliationÉtablie
+
+#[test]
+déclaration champ d'application TestContributionVersée:
+  c champ d'application ContributionSurPourboires
+
+champ d'application TestContributionVersée:
+  # LEGIARTI000006741923 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition c.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 € + 20 € = 50 €, versée.
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_directement égal à Présent contenu 30 €
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_par_l_entremise_d_un_tiers égal à Présent contenu 20 €
+  définition c.contribution_versée_entre_les_mains_de_l_employeur égal à Présent contenu vrai
+  # LEGIARTI000006741923 : résultat attendu d'après la règle d'assiette.
+  assertion c.assiette = PourboiresPerçus contenu 50 €
+  # LEGIARTI000006741923 : résultat attendu ; la contribution versée écarte la cause de résiliation.
+  assertion c.résiliation = AucuneCauseDeRésiliation
+
+#[test]
+déclaration champ d'application TestSommeNulle:
+  c champ d'application ContributionSurPourboires
+
+champ d'application TestSommeNulle:
+  # LEGIARTI000006741923 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition c.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0 € + 0 € = 0 €, aucune contribution due.
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; somme nulle d'essai.
+  définition c.pourboires_perçus_directement égal à Présent contenu 0 €
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; somme nulle d'essai.
+  définition c.pourboires_perçus_par_l_entremise_d_un_tiers égal à Présent contenu 0 €
+  définition c.contribution_versée_entre_les_mains_de_l_employeur égal à Présent contenu faux
+  # LEGIARTI000006741923 : résultat attendu d'après la règle d'assiette.
+  assertion c.assiette = AucuneSommePerçue
+  # LEGIARTI000006741923 : résultat attendu ; sans contribution due, aucune cause n'est établie.
+  assertion c.résiliation = AucuneCauseDeRésiliation
+
+#[test]
+déclaration champ d'application TestCanalInconnu:
+  c champ d'application ContributionSurPourboires
+
+champ d'application TestCanalInconnu:
+  # LEGIARTI000006741923 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition c.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; canal tiers non reçu, donc assiette inconnue.
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_directement égal à Présent contenu 30 €
+  définition c.pourboires_perçus_par_l_entremise_d_un_tiers égal à Absent
+  définition c.contribution_versée_entre_les_mains_de_l_employeur égal à Présent contenu faux
+  # LEGIARTI000006741923 : résultat attendu ; un canal inconnu ne vaut pas zéro.
+  assertion c.assiette = ÀQualifier
+  # LEGIARTI000006741923 : résultat attendu ; assiette inconnue, donc résiliation à qualifier.
+  assertion c.résiliation = ÀQualifierRésiliation
+
+#[test]
+déclaration champ d'application TestVersementInconnu:
+  c champ d'application ContributionSurPourboires
+
+champ d'application TestVersementInconnu:
+  # LEGIARTI000006741923 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition c.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 € + 20 € = 50 €, versement inconnu.
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_directement égal à Présent contenu 30 €
+  # LEGIARTI000006741923 : cadre de la règle d'assiette ; montant d'essai.
+  définition c.pourboires_perçus_par_l_entremise_d_un_tiers égal à Présent contenu 20 €
+  définition c.contribution_versée_entre_les_mains_de_l_employeur égal à Absent
+  # LEGIARTI000006741923 : résultat attendu d'après la règle d'assiette.
+  assertion c.assiette = PourboiresPerçus contenu 50 €
+  # LEGIARTI000006741923 : résultat attendu ; un versement inconnu laisse la résiliation à qualifier.
+  assertion c.résiliation = ÀQualifierRésiliation
+```
