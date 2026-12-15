@@ -564,19 +564,6 @@ export function extractFencedOrRaw(raw: string, lang: 'yaml' | 'markdown'): stri
 }
 
 /**
- * Fiche d'analyse en vigueur d'un article sur `origin/main` : la version la plus récente
- * (`<LEGIARTI>.vN.md` la plus haute) fait foi, sinon la fiche v1. Lire la v1 alors qu'une v2 existe
- * demanderait de recopier une interface périmée, et le contrôle du corpus refuserait le fichier.
- */
-export function recentAnalysisSheet(legiarti: string): string {
-  for (let v = 9; v >= 2; v--) {
-    const out = Bun.spawnSync(['git', 'show', `origin/main:corpus/analyses/${legiarti}.v${v}.md`])
-    if (out.exitCode === 0) return out.stdout.toString()
-  }
-  return Bun.spawnSync(['git', 'show', `origin/main:corpus/analyses/${legiarti}.md`]).stdout.toString()
-}
-
-/**
  * Fiche d'analyse applicable d'un article sur `origin/main` : la version la plus récente (`.vN.md`), sinon
  * la v1. Une fiche v2 remplace l'interface de la v1 ; lire la v1 ferait recopier une déclaration périmée.
  */
