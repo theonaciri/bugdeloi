@@ -667,15 +667,20 @@ function catalaBlocks(text: string): string[] {
  * déclaration de la fiche est recopiée à l'identique. Sans ce contrôle, une traduction qui invente
  * son interface passe le typecheck local puis échoue au contrôle du corpus en CI.
  */
+/** Version d'interface citée par la fiche N1 (`Nom@vN`), la plus récente fiche faisant foi. */
+export function sheetInterfaceVersion(n1Sheet: string): string | null {
+  const section = n1Sheet.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
+  const prose = section.replace(/```catala[ \t]*\n[\s\S]*?```/g, ' ')
+  const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(prose)
+  return named ? `${named[1]}@${named[2]}` : null
+}
+
 export function frozenInterfaceErrors(content: string, n1Sheet: string): string[] {
   const errs: string[] = []
   const frozenCode = catalaBlocks(n1Sheet).join('\n')
   const declared = declaredBlocks(frozenCode)
   if (declared.size === 0) return errs
-  const section = n1Sheet.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  const sectionProse = section.replace(/```catala[ \t]*\n[\s\S]*?```/g, ' ')
-  const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(sectionProse)
-  const version = named ? `${named[1]}@${named[2]}` : null
+  const version = sheetInterfaceVersion(n1Sheet)
   const prose = content.replace(/```catala\n[\s\S]*?```/g, '')
   if (version) {
     const cited = /Interface\s+`([^`]+@v\d+)`/.exec(prose)?.[1] ?? null
@@ -802,13 +807,15 @@ function translateGuide(): string {
 function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, extraError?: string): string {
   const u = task.legal_units[0]
   const dateDebut = u?.date_debut ?? '2026-01-01'
+  // La version figée peut être v2 ou plus : la prose doit citer la version de la fiche, pas @v1 d'office.
+  const frozenVersion = sheetInterfaceVersion(n1Sheet) ?? '<Nom>@v1'
   return [
     'Tu traduis un article de loi français en Catala 1.3.2 (rôle `translate`, N1 → N2) pour BugDeLoi.',
     'Ne lance AUCUN outil et ne lis AUCUN fichier : tout est fourni ci-dessous.',
     'Réponds UNIQUEMENT avec la suite du fichier `.catala_fr` APRÈS le titre et le texte officiel (sans répéter le texte légal ci-dessous).',
     'Règles strictes :',
-    `- Commence par : Interface \`<Nom>@v1\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
-    '- Recopie la déclaration d’interface de la fiche N1 à l’identique, noms et accents compris (sans `@v1` dans le code Catala) ; ajoute seulement tes variables `interne`.',
+    `- Commence par : Interface \`${frozenVersion}\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
+    `- Recopie la déclaration d’interface de la fiche N1 à l’identique, noms et accents compris (sans suffixe \`@vN\` dans le code Catala) ; ajoute seulement tes variables \`interne\`.`,
     `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application, précédée d'une citation LEGI.`,
     '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`) dans les trois lignes au-dessus.',
     '- N’invente jamais de mot-clé : la correspondance de motif s’écrit `selon x sous forme` puis `-- Cas : valeur` ; `combine tout x parmi l dans s initialement … avec …`.',
