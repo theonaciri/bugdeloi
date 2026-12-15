@@ -33,6 +33,8 @@ déclaration champ d'application RouteR223_8:
   entrée pieces_complementaires_demandees contenu booléen
   entrée jours_ouvrables_depuis_sollicitation contenu entier
   entrée jour_ouvrable_completion contenu optionnel de entier
+  interne delivrance_avant_fin_stage contenu booléen
+  interne reception_avant_fin_stage contenu booléen
   interne echeance_transmission contenu date
   interne stage_ouvrant_droit contenu booléen
   résultat attestation_due contenu booléen
@@ -48,7 +50,7 @@ déclaration champ d'application RouteR223_8:
 champ d'application RouteR223_8:
   # Début de version LEGI 2026-01-02 · LEGIARTI000053304270
   assertion date_d_application >= |2026-01-02|
-  # `date_constat` est le jour où l'on évalue la situation. Chaque acte garde sa propre date, `Absent` tant qu'il n'est pas accompli. SansObjet : le délai ne s'applique pas. NonOuvert : il ne court pas encore. EnCours : il court et l'acte reste à faire. Respecte : acte accompli à temps. Depasse : acte tardif, ou absent après l'échéance. AQualifier : les lectures du texte divergent et aucune n'a été retenue en entrée.
+  # `date_constat` est le jour où l'on évalue la situation. Chaque acte garde sa propre date, `Absent` tant qu'il n'est pas accompli. SansObjet : le délai ne s'applique pas. NonOuvert : il ne court pas encore. EnCours : il court et l'acte reste à faire. Respecte : acte accompli à temps. Depasse : acte tardif, ou absent après l'échéance. AQualifier : la chronologie de l’acte est incohérente ou les lectures du texte divergent sans choix reçu.
   # Concordance des entrées : le stage est terminé et un acte accompli l'a été au plus tard le jour du constat ; les pièces transmises au comptable comprennent l'attestation, donc délivrée ; la reconstitution suit la réception de l'attestation par le préfet. L'article ne dit pas si l'attestation est remise au stagiaire avant ou après sa transmission au préfet : aucun ordre n'est imposé.
   assertion date_fin_stage <= date_constat
   assertion selon date_delivrance_attestation sous forme
@@ -76,6 +78,15 @@ champ d'application RouteR223_8:
   assertion selon jour_ouvrable_completion sous forme
     -- Présent contenu jour_de_l_acte : jour_de_l_acte <= jours_ouvrables_depuis_sollicitation
     -- Absent : vrai
+  # Article R223-8, I et II : l’attestation d’un stage ne peut justifier un droit avant la fin de ce stage.
+  définition delivrance_avant_fin_stage égal à
+    selon date_delivrance_attestation sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte < date_fin_stage
+    -- Absent : faux
+  définition reception_avant_fin_stage égal à
+    selon date_reception_attestation sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte < date_fin_stage
+    -- Absent : faux
   # Article R223-8, I : attestation délivrée à toute personne qui a respecté les conditions d'assiduité et de participation.
   définition attestation_due égal à assiduite_respectee
   # Article R223-8, I : transmission au préfet « dans un délai de quinze jours à compter de la fin » du stage.
@@ -84,17 +95,18 @@ champ d'application RouteR223_8:
     si non attestation_due alors SansObjet
     sinon (
       selon date_transmission_attestation sous forme
-      -- Présent contenu date_de_l_acte : (si date_de_l_acte <= echeance_transmission alors Respecte sinon Depasse)
+      -- Présent contenu date_de_l_acte : (si date_de_l_acte < date_fin_stage alors AQualifier sinon si date_de_l_acte <= echeance_transmission alors Respecte sinon Depasse)
       -- Absent : (si date_constat <= echeance_transmission alors EnCours sinon Depasse)
     )
   # Article R223-8, II : l'attestation du stage du quatrième alinéa de L. 223-6 ouvre droit à la récupération de points.
   définition stage_ouvrant_droit égal à attestation_due et stage_art_L223_6
   # Article R223-8, II : « quatre points dans la limite du plafond affecté au permis ». C'est « l'attestation délivrée » qui y donne droit ; celle que le préfet a reçue suffit aussi, puisqu'il reconstitue alors les points (III).
-  définition points_apres_recuperation égal à si stage_ouvrant_droit et (date_delivrance_attestation != Absent ou date_reception_attestation != Absent) alors (si (points_actuels + 4) > plafond_points alors plafond_points sinon (points_actuels + 4)) sinon points_actuels
+  définition points_apres_recuperation égal à si stage_ouvrant_droit et ((date_delivrance_attestation != Absent et non delivrance_avant_fin_stage) ou (date_reception_attestation != Absent et non reception_avant_fin_stage)) alors (si (points_actuels + 4) > plafond_points alors plafond_points sinon (points_actuels + 4)) sinon points_actuels
   # Article R223-8, III : reconstitution dans un mois à compter de la réception de l'attestation qui ouvre droit aux points. Le délai ne court pas tant que le préfet n'a rien reçu.
   # TODO juridique : le texte ne dit ni si le jour anniversaire est compris, ni quel jour retenir quand il n'existe pas le mois suivant. Deux entrées d'appréciation portent ces choix. Sans elles, l'état est calculé si toutes les lectures concordent, et vaut AQualifier sinon.
   définition etat_reconstitution égal à
     si non stage_ouvrant_droit alors SansObjet
+    sinon si reception_avant_fin_stage alors AQualifier
     sinon (
       selon date_reception_attestation sous forme
       -- Présent contenu date_reception : (
@@ -113,7 +125,7 @@ champ d'application RouteR223_8:
     )
   # Article R223-8, III : la reconstitution « prend effet le lendemain de la dernière journée de stage », quelle que soit sa date. `Absent` tant qu'elle n'est pas faite, ou sans droit à récupération.
   définition date_effet_reconstitution égal à
-    si stage_ouvrant_droit alors (
+    si stage_ouvrant_droit et non reception_avant_fin_stage alors (
       selon date_reconstitution sous forme
       # « le lendemain », Article R223-8, III.
       -- Présent contenu date_de_l_acte : Présent contenu (date_fin_stage + 1 jour)
@@ -121,7 +133,7 @@ champ d'application RouteR223_8:
     ) sinon Absent
   # Article R223-8, IV : le délai part de la fin du stage, « ou de la date de délivrance de l'attestation de stage, si celle-ci est postérieure ». Sans attestation délivrée, il n'a pas encore de point de départ. `jours_ouvrables_depuis_reference` se compte depuis cette date.
   définition date_depart_delai_pieces égal à
-    si attestation_due et cas_art_R223_4 alors (
+    si attestation_due et cas_art_R223_4 et non delivrance_avant_fin_stage alors (
       selon date_delivrance_attestation sous forme
       -- Présent contenu date_delivrance : Présent contenu (si date_delivrance > date_fin_stage alors date_delivrance sinon date_fin_stage)
       -- Absent : Absent
@@ -129,20 +141,24 @@ champ d'application RouteR223_8:
   # Article R223-8, IV : dans le cas de l'article R. 223-4, attestation et pièces transmises « dans un délai de quinze jours ouvrables ».
   définition etat_transmission_pieces égal à
     si non (attestation_due et cas_art_R223_4) alors SansObjet
+    # Article R223-8, IV : aucun acte ni constat situé avant la date de référence ne peut satisfaire ce délai.
+    sinon si delivrance_avant_fin_stage ou jours_ouvrables_depuis_reference < 0 alors AQualifier
     sinon si date_delivrance_attestation = Absent alors NonOuvert
     sinon (
       selon jour_ouvrable_transmission_pieces sous forme
       # « quinze jours ouvrables », Article R223-8, IV.
-      -- Présent contenu jour_de_l_acte : (si jour_de_l_acte <= 15 alors Respecte sinon Depasse)
+      -- Présent contenu jour_de_l_acte : (si jour_de_l_acte < 0 alors AQualifier sinon si jour_de_l_acte <= 15 alors Respecte sinon Depasse)
       -- Absent : (si jours_ouvrables_depuis_reference <= 15 alors EnCours sinon Depasse)
     )
   # Article R223-8, IV : « délai de trente jours ouvrables pour compléter sa demande », si le comptable sollicite une pièce complémentaire.
   définition etat_completion_pieces égal à
     si non (attestation_due et cas_art_R223_4 et pieces_complementaires_demandees) alors SansObjet
+    # Article R223-8, IV : les trente jours ouvrables courent à partir de la sollicitation.
+    sinon si jours_ouvrables_depuis_sollicitation < 0 alors AQualifier
     sinon (
       selon jour_ouvrable_completion sous forme
       # « trente jours ouvrables », Article R223-8, IV.
-      -- Présent contenu jour_de_l_acte : (si jour_de_l_acte <= 30 alors Respecte sinon Depasse)
+      -- Présent contenu jour_de_l_acte : (si jour_de_l_acte < 0 alors AQualifier sinon si jour_de_l_acte <= 30 alors Respecte sinon Depasse)
       -- Absent : (si jours_ouvrables_depuis_sollicitation <= 30 alors EnCours sinon Depasse)
     )
   # Article R223-8, IV : « A défaut de transmission des pièces dans les délais impartis, la demande est rejetée. »
@@ -203,6 +219,14 @@ déclaration champ d'application TestRouteR223_8:
   attestation_transmise_avant_remise champ d'application RouteR223_8
   attestation_recue_sans_remise champ d'application RouteR223_8
   completion_evaluee_le_jour_meme champ d'application RouteR223_8
+  transmission_avant_fin_stage champ d'application RouteR223_8
+  transmission_fin_stage champ d'application RouteR223_8
+  pieces_avant_delivrance champ d'application RouteR223_8
+  pieces_jour_delivrance champ d'application RouteR223_8
+  pieces_avant_sollicitation champ d'application RouteR223_8
+  pieces_jour_sollicitation champ d'application RouteR223_8
+  delivrance_precede_fin_stage champ d'application RouteR223_8
+  reception_avant_dernier_jour_stage champ d'application RouteR223_8
 
 champ d'application TestRouteR223_8:
   # I : stage fini le 10 janvier, attestation transmise le 25, quinzième jour (borne atteinte), constat en avril.
@@ -1329,4 +1353,178 @@ champ d'application TestRouteR223_8:
   définition completion_evaluee_le_jour_meme.jour_ouvrable_completion égal à Présent contenu 30
   assertion completion_evaluee_le_jour_meme.etat_completion_pieces = Respecte
   assertion non completion_evaluee_le_jour_meme.demande_rejetee
+  # R223-8, I : envoi avant la fin du stage.
+  définition transmission_avant_fin_stage.date_d_application égal à |2026-01-02|
+  définition transmission_avant_fin_stage.date_constat égal à |2026-04-01|
+  définition transmission_avant_fin_stage.assiduite_respectee égal à vrai
+  définition transmission_avant_fin_stage.date_fin_stage égal à |2026-01-10|
+  définition transmission_avant_fin_stage.date_delivrance_attestation égal à Présent contenu |2026-01-10|
+  définition transmission_avant_fin_stage.date_transmission_attestation égal à Présent contenu |2026-01-09|
+  définition transmission_avant_fin_stage.stage_art_L223_6 égal à vrai
+  définition transmission_avant_fin_stage.points_actuels égal à 6
+  définition transmission_avant_fin_stage.plafond_points égal à 12
+  définition transmission_avant_fin_stage.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition transmission_avant_fin_stage.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition transmission_avant_fin_stage.appréciation_jour_anniversaire_compris égal à Absent
+  définition transmission_avant_fin_stage.appréciation_report_au_jour_suivant égal à Absent
+  définition transmission_avant_fin_stage.cas_art_R223_4 égal à faux
+  définition transmission_avant_fin_stage.jours_ouvrables_depuis_reference égal à 0
+  définition transmission_avant_fin_stage.jour_ouvrable_transmission_pieces égal à Absent
+  définition transmission_avant_fin_stage.pieces_complementaires_demandees égal à faux
+  définition transmission_avant_fin_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition transmission_avant_fin_stage.jour_ouvrable_completion égal à Absent
+  assertion transmission_avant_fin_stage.etat_transmission_attestation = AQualifier
+  # R223-8, I : envoi le jour de la fin du stage, borne basse incluse.
+  définition transmission_fin_stage.date_d_application égal à |2026-01-02|
+  définition transmission_fin_stage.date_constat égal à |2026-04-01|
+  définition transmission_fin_stage.assiduite_respectee égal à vrai
+  définition transmission_fin_stage.date_fin_stage égal à |2026-01-10|
+  définition transmission_fin_stage.date_delivrance_attestation égal à Présent contenu |2026-01-10|
+  définition transmission_fin_stage.date_transmission_attestation égal à Présent contenu |2026-01-10|
+  définition transmission_fin_stage.stage_art_L223_6 égal à vrai
+  définition transmission_fin_stage.points_actuels égal à 6
+  définition transmission_fin_stage.plafond_points égal à 12
+  définition transmission_fin_stage.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition transmission_fin_stage.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition transmission_fin_stage.appréciation_jour_anniversaire_compris égal à Absent
+  définition transmission_fin_stage.appréciation_report_au_jour_suivant égal à Absent
+  définition transmission_fin_stage.cas_art_R223_4 égal à faux
+  définition transmission_fin_stage.jours_ouvrables_depuis_reference égal à 0
+  définition transmission_fin_stage.jour_ouvrable_transmission_pieces égal à Absent
+  définition transmission_fin_stage.pieces_complementaires_demandees égal à faux
+  définition transmission_fin_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition transmission_fin_stage.jour_ouvrable_completion égal à Absent
+  assertion transmission_fin_stage.etat_transmission_attestation = Respecte
+  # R223-8, IV : pièces enregistrées avant le J0 de délivrance plus tardive.
+  définition pieces_avant_delivrance.date_d_application égal à |2026-01-02|
+  définition pieces_avant_delivrance.date_constat égal à |2026-04-01|
+  définition pieces_avant_delivrance.assiduite_respectee égal à vrai
+  définition pieces_avant_delivrance.date_fin_stage égal à |2026-01-10|
+  définition pieces_avant_delivrance.date_delivrance_attestation égal à Présent contenu |2026-01-15|
+  définition pieces_avant_delivrance.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_avant_delivrance.stage_art_L223_6 égal à vrai
+  définition pieces_avant_delivrance.points_actuels égal à 6
+  définition pieces_avant_delivrance.plafond_points égal à 12
+  définition pieces_avant_delivrance.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_avant_delivrance.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_avant_delivrance.appréciation_jour_anniversaire_compris égal à Absent
+  définition pieces_avant_delivrance.appréciation_report_au_jour_suivant égal à Absent
+  définition pieces_avant_delivrance.cas_art_R223_4 égal à vrai
+  définition pieces_avant_delivrance.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_avant_delivrance.jour_ouvrable_transmission_pieces égal à Présent contenu (-1)
+  définition pieces_avant_delivrance.pieces_complementaires_demandees égal à faux
+  définition pieces_avant_delivrance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_avant_delivrance.jour_ouvrable_completion égal à Absent
+  assertion pieces_avant_delivrance.etat_transmission_pieces = AQualifier
+  assertion non pieces_avant_delivrance.demande_rejetee
+  # R223-8, IV : dépôt exactement le jour de délivrance plus tardive.
+  définition pieces_jour_delivrance.date_d_application égal à |2026-01-02|
+  définition pieces_jour_delivrance.date_constat égal à |2026-04-01|
+  définition pieces_jour_delivrance.assiduite_respectee égal à vrai
+  définition pieces_jour_delivrance.date_fin_stage égal à |2026-01-10|
+  définition pieces_jour_delivrance.date_delivrance_attestation égal à Présent contenu |2026-01-15|
+  définition pieces_jour_delivrance.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_jour_delivrance.stage_art_L223_6 égal à vrai
+  définition pieces_jour_delivrance.points_actuels égal à 6
+  définition pieces_jour_delivrance.plafond_points égal à 12
+  définition pieces_jour_delivrance.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_jour_delivrance.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_jour_delivrance.appréciation_jour_anniversaire_compris égal à Absent
+  définition pieces_jour_delivrance.appréciation_report_au_jour_suivant égal à Absent
+  définition pieces_jour_delivrance.cas_art_R223_4 égal à vrai
+  définition pieces_jour_delivrance.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_jour_delivrance.jour_ouvrable_transmission_pieces égal à Présent contenu 0
+  définition pieces_jour_delivrance.pieces_complementaires_demandees égal à faux
+  définition pieces_jour_delivrance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_jour_delivrance.jour_ouvrable_completion égal à Absent
+  assertion pieces_jour_delivrance.etat_transmission_pieces = Respecte
+  # R223-8, IV : complément enregistré avant la sollicitation.
+  définition pieces_avant_sollicitation.date_d_application égal à |2026-01-02|
+  définition pieces_avant_sollicitation.date_constat égal à |2026-04-01|
+  définition pieces_avant_sollicitation.assiduite_respectee égal à vrai
+  définition pieces_avant_sollicitation.date_fin_stage égal à |2026-01-10|
+  définition pieces_avant_sollicitation.date_delivrance_attestation égal à Présent contenu |2026-01-10|
+  définition pieces_avant_sollicitation.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_avant_sollicitation.stage_art_L223_6 égal à vrai
+  définition pieces_avant_sollicitation.points_actuels égal à 6
+  définition pieces_avant_sollicitation.plafond_points égal à 12
+  définition pieces_avant_sollicitation.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_avant_sollicitation.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_avant_sollicitation.appréciation_jour_anniversaire_compris égal à Absent
+  définition pieces_avant_sollicitation.appréciation_report_au_jour_suivant égal à Absent
+  définition pieces_avant_sollicitation.cas_art_R223_4 égal à vrai
+  définition pieces_avant_sollicitation.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_avant_sollicitation.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition pieces_avant_sollicitation.pieces_complementaires_demandees égal à vrai
+  définition pieces_avant_sollicitation.jours_ouvrables_depuis_sollicitation égal à 30
+  définition pieces_avant_sollicitation.jour_ouvrable_completion égal à Présent contenu (-1)
+  assertion pieces_avant_sollicitation.etat_completion_pieces = AQualifier
+  assertion non pieces_avant_sollicitation.demande_rejetee
+  # R223-8, IV : complément à J0 de la sollicitation.
+  définition pieces_jour_sollicitation.date_d_application égal à |2026-01-02|
+  définition pieces_jour_sollicitation.date_constat égal à |2026-04-01|
+  définition pieces_jour_sollicitation.assiduite_respectee égal à vrai
+  définition pieces_jour_sollicitation.date_fin_stage égal à |2026-01-10|
+  définition pieces_jour_sollicitation.date_delivrance_attestation égal à Présent contenu |2026-01-10|
+  définition pieces_jour_sollicitation.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_jour_sollicitation.stage_art_L223_6 égal à vrai
+  définition pieces_jour_sollicitation.points_actuels égal à 6
+  définition pieces_jour_sollicitation.plafond_points égal à 12
+  définition pieces_jour_sollicitation.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_jour_sollicitation.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_jour_sollicitation.appréciation_jour_anniversaire_compris égal à Absent
+  définition pieces_jour_sollicitation.appréciation_report_au_jour_suivant égal à Absent
+  définition pieces_jour_sollicitation.cas_art_R223_4 égal à vrai
+  définition pieces_jour_sollicitation.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_jour_sollicitation.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition pieces_jour_sollicitation.pieces_complementaires_demandees égal à vrai
+  définition pieces_jour_sollicitation.jours_ouvrables_depuis_sollicitation égal à 30
+  définition pieces_jour_sollicitation.jour_ouvrable_completion égal à Présent contenu 0
+  assertion pieces_jour_sollicitation.etat_completion_pieces = Respecte
+  # R223-8, II et IV : une délivrance antérieure à la fin du stage ne donne pas de date de départ aux pièces.
+  définition delivrance_precede_fin_stage.date_d_application égal à |2026-01-02|
+  définition delivrance_precede_fin_stage.date_constat égal à |2026-04-01|
+  définition delivrance_precede_fin_stage.assiduite_respectee égal à vrai
+  définition delivrance_precede_fin_stage.date_fin_stage égal à |2026-01-10|
+  définition delivrance_precede_fin_stage.date_delivrance_attestation égal à Présent contenu |2026-01-09|
+  définition delivrance_precede_fin_stage.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition delivrance_precede_fin_stage.stage_art_L223_6 égal à vrai
+  définition delivrance_precede_fin_stage.points_actuels égal à 6
+  définition delivrance_precede_fin_stage.plafond_points égal à 12
+  définition delivrance_precede_fin_stage.date_reception_attestation égal à Absent
+  définition delivrance_precede_fin_stage.date_reconstitution égal à Absent
+  définition delivrance_precede_fin_stage.appréciation_jour_anniversaire_compris égal à Absent
+  définition delivrance_precede_fin_stage.appréciation_report_au_jour_suivant égal à Absent
+  définition delivrance_precede_fin_stage.cas_art_R223_4 égal à vrai
+  définition delivrance_precede_fin_stage.jours_ouvrables_depuis_reference égal à 40
+  définition delivrance_precede_fin_stage.jour_ouvrable_transmission_pieces égal à Absent
+  définition delivrance_precede_fin_stage.pieces_complementaires_demandees égal à faux
+  définition delivrance_precede_fin_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition delivrance_precede_fin_stage.jour_ouvrable_completion égal à Absent
+  assertion delivrance_precede_fin_stage.etat_transmission_pieces = AQualifier
+  assertion delivrance_precede_fin_stage.date_depart_delai_pieces = Absent
+  assertion delivrance_precede_fin_stage.points_apres_recuperation = 6
+  # R223-8, III : réception et reconstitution antérieures à la fin du stage ne sont pas validées.
+  définition reception_avant_dernier_jour_stage.date_d_application égal à |2026-01-02|
+  définition reception_avant_dernier_jour_stage.date_constat égal à |2026-04-01|
+  définition reception_avant_dernier_jour_stage.assiduite_respectee égal à vrai
+  définition reception_avant_dernier_jour_stage.date_fin_stage égal à |2026-01-10|
+  définition reception_avant_dernier_jour_stage.date_delivrance_attestation égal à Absent
+  définition reception_avant_dernier_jour_stage.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition reception_avant_dernier_jour_stage.stage_art_L223_6 égal à vrai
+  définition reception_avant_dernier_jour_stage.points_actuels égal à 6
+  définition reception_avant_dernier_jour_stage.plafond_points égal à 12
+  définition reception_avant_dernier_jour_stage.date_reception_attestation égal à Présent contenu |2026-01-09|
+  définition reception_avant_dernier_jour_stage.date_reconstitution égal à Présent contenu |2026-01-09|
+  définition reception_avant_dernier_jour_stage.appréciation_jour_anniversaire_compris égal à Absent
+  définition reception_avant_dernier_jour_stage.appréciation_report_au_jour_suivant égal à Absent
+  définition reception_avant_dernier_jour_stage.cas_art_R223_4 égal à faux
+  définition reception_avant_dernier_jour_stage.jours_ouvrables_depuis_reference égal à 0
+  définition reception_avant_dernier_jour_stage.jour_ouvrable_transmission_pieces égal à Absent
+  définition reception_avant_dernier_jour_stage.pieces_complementaires_demandees égal à faux
+  définition reception_avant_dernier_jour_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reception_avant_dernier_jour_stage.jour_ouvrable_completion égal à Absent
+  assertion reception_avant_dernier_jour_stage.etat_reconstitution = AQualifier
+  assertion reception_avant_dernier_jour_stage.date_effet_reconstitution = Absent
+  assertion reception_avant_dernier_jour_stage.points_apres_recuperation = 6
 ```
