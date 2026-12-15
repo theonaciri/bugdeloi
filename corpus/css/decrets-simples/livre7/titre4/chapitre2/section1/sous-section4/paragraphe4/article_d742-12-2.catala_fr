@@ -1,0 +1,135 @@
+#### Article D742-12-2|LEGIARTI000006738942
+
+Pour recevoir une pension d'invalidité, l'assuré doit justifier d'une durée minimum d'assurance de douze mois consécutifs à la date de la constatation de l'invalidité.
+
+Interface `DureeMinimaleAssuranceInvaliditeParentale@v1`. Version applicable à compter du 1988-07-01, sans date de fin connue.
+
+La durée est fournie en mois et la date de constatation n'entre pas dans le calcul, faute d'historique daté. Lecture (a) : seule la dernière période compte. Lecture (b) : la dernière période ou une période antérieure suffit, et la plus longue antérieure est retenue. Une inconnue ne donne `faux` que si aucune période connue n'atteint douze mois.
+
+```catala
+déclaration énumération DureeMinimaleAssuranceInvaliditeParentaleLecture:
+  -- PeriodeImmediatementPrecedente
+  -- ToutePeriodeConsecutiveAnterieure
+
+déclaration champ d'application DureeMinimaleAssuranceInvaliditeParentale:
+  entrée date_d_application contenu date
+  entrée date_de_constatation_de_l_invalidite contenu date
+  entrée duree_de_la_derniere_periode_d_assurance_continue contenu optionnel de durée
+  entrée duree_de_la_plus_longue_periode_d_assurance_continue_anterieure contenu optionnel de durée
+  entrée lecture_de_la_periode_requise contenu DureeMinimaleAssuranceInvaliditeParentaleLecture
+  résultat condition_de_duree_remplie contenu optionnel de booléen
+
+champ d'application DureeMinimaleAssuranceInvaliditeParentale:
+  # LEGIARTI000006738942, version applicable à compter du 1988-07-01.
+  assertion date_d_application >= |1988-07-01|
+
+  # TODO juridique : le texte admet deux lectures de « à la date de la constatation » (fiche N1, candidat AMBIGUITE) ; la lecture retenue est portée par lecture_de_la_periode_requise.
+  définition condition_de_duree_remplie égal à
+    selon lecture_de_la_periode_requise sous forme
+    -- PeriodeImmediatementPrecedente :
+      (selon duree_de_la_derniere_periode_d_assurance_continue sous forme
+        -- Présent contenu d :
+          # LEGIARTI000006738942, alinéa unique : douze mois consécutifs à la date de la constatation de l'invalidité.
+          Présent contenu (d >= 12 mois)
+        -- Absent : Absent)
+    -- ToutePeriodeConsecutiveAnterieure :
+      (selon duree_de_la_derniere_periode_d_assurance_continue sous forme
+        -- Présent contenu d :
+          # LEGIARTI000006738942, alinéa unique : douze mois consécutifs à la date de la constatation de l'invalidité.
+          si d >= 12 mois alors Présent contenu vrai
+          sinon (selon duree_de_la_plus_longue_periode_d_assurance_continue_anterieure sous forme
+            -- Présent contenu p :
+              # LEGIARTI000006738942, alinéa unique : douze mois consécutifs.
+              Présent contenu (p >= 12 mois)
+            -- Absent : Absent)
+        -- Absent :
+          (selon duree_de_la_plus_longue_periode_d_assurance_continue_anterieure sous forme
+            -- Présent contenu p :
+              # LEGIARTI000006738942, alinéa unique : douze mois consécutifs.
+              si p >= 12 mois alors Présent contenu vrai sinon Absent
+            -- Absent : Absent))
+
+#[test]
+déclaration champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureA12Mois:
+  x champ d'application DureeMinimaleAssuranceInvaliditeParentale
+
+champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureA12Mois:
+  # LEGIARTI000006738942, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-07-01|
+  définition x.date_de_constatation_de_l_invalidite égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 mois ≥ 12 mois, donc vrai.
+  définition x.duree_de_la_derniere_periode_d_assurance_continue égal à Présent contenu 12 mois
+  définition x.duree_de_la_plus_longue_periode_d_assurance_continue_anterieure égal à Absent
+  définition x.lecture_de_la_periode_requise égal à PeriodeImmediatementPrecedente
+  assertion x.condition_de_duree_remplie = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureA6Mois:
+  x champ d'application DureeMinimaleAssuranceInvaliditeParentale
+
+champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureA6Mois:
+  # LEGIARTI000006738942, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-07-01|
+  définition x.date_de_constatation_de_l_invalidite égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 mois < 12 mois, donc faux.
+  définition x.duree_de_la_derniere_periode_d_assurance_continue égal à Présent contenu 6 mois
+  définition x.duree_de_la_plus_longue_periode_d_assurance_continue_anterieure égal à Absent
+  définition x.lecture_de_la_periode_requise égal à PeriodeImmediatementPrecedente
+  assertion x.condition_de_duree_remplie = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureADerniereInconnue:
+  x champ d'application DureeMinimaleAssuranceInvaliditeParentale
+
+champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureADerniereInconnue:
+  # LEGIARTI000006738942, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-07-01|
+  définition x.date_de_constatation_de_l_invalidite égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la lecture (a) ignore la période antérieure de 14 mois, donc Absent.
+  définition x.duree_de_la_derniere_periode_d_assurance_continue égal à Absent
+  définition x.duree_de_la_plus_longue_periode_d_assurance_continue_anterieure égal à Présent contenu 14 mois
+  définition x.lecture_de_la_periode_requise égal à PeriodeImmediatementPrecedente
+  assertion x.condition_de_duree_remplie = Absent
+
+#[test]
+déclaration champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureB14MoisAnterieurs:
+  x champ d'application DureeMinimaleAssuranceInvaliditeParentale
+
+champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureB14MoisAnterieurs:
+  # LEGIARTI000006738942, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-07-01|
+  définition x.date_de_constatation_de_l_invalidite égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernière période de 6 mois, plus longue antérieure de 14 mois ≥ 12 mois, donc vrai en lecture (b).
+  définition x.duree_de_la_derniere_periode_d_assurance_continue égal à Présent contenu 6 mois
+  définition x.duree_de_la_plus_longue_periode_d_assurance_continue_anterieure égal à Présent contenu 14 mois
+  définition x.lecture_de_la_periode_requise égal à ToutePeriodeConsecutiveAnterieure
+  assertion x.condition_de_duree_remplie = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureB6MoisPartout:
+  x champ d'application DureeMinimaleAssuranceInvaliditeParentale
+
+champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureB6MoisPartout:
+  # LEGIARTI000006738942, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-07-01|
+  définition x.date_de_constatation_de_l_invalidite égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune période ≥ 12 mois, donc faux.
+  définition x.duree_de_la_derniere_periode_d_assurance_continue égal à Présent contenu 6 mois
+  définition x.duree_de_la_plus_longue_periode_d_assurance_continue_anterieure égal à Présent contenu 6 mois
+  définition x.lecture_de_la_periode_requise égal à ToutePeriodeConsecutiveAnterieure
+  assertion x.condition_de_duree_remplie = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureBInconnue:
+  x champ d'application DureeMinimaleAssuranceInvaliditeParentale
+
+champ d'application TestDureeMinimaleAssuranceInvaliditeParentaleLectureBInconnue:
+  # LEGIARTI000006738942, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-07-01|
+  définition x.date_de_constatation_de_l_invalidite égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune durée connue, donc Absent et non faux.
+  définition x.duree_de_la_derniere_periode_d_assurance_continue égal à Absent
+  définition x.duree_de_la_plus_longue_periode_d_assurance_continue_anterieure égal à Absent
+  définition x.lecture_de_la_periode_requise égal à ToutePeriodeConsecutiveAnterieure
+  assertion x.condition_de_duree_remplie = Absent
+```

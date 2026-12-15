@@ -1,0 +1,174 @@
+#### Article L357-20|LEGIARTI000006742705
+
+Pour l'application des dispositions du présent chapitre, il ne peut être opposé aux assurés une déchéance du droit à pension du fait d'une absence de versement de cotisations pendant la période comprise entre le 27 août 1939 et le 1er juin 1946.
+
+Interface `DéchéanceCotisationsL357_20@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’appartenance de l’assuré au chapitre des départements du Haut-Rhin, du Bas-Rhin et de la Moselle, ainsi que les bornes de l’absence de cotisations. La sortie indique si cette absence est couverte par l’interdiction de déchéance, si elle est hors période, si elle chevauche une borne, ou si les dates manquent.
+
+```catala
+déclaration énumération DéchéanceCotisationsL357_20Protection:
+  -- ProtectionAcquise
+  -- ProtectionNonAcquise
+  -- ProtectionÀQualifier
+  -- DatesInconnues
+  -- HorsChampDuChapitre
+
+déclaration champ d'application DéchéanceCotisationsL357_20:
+  entrée date_d_application contenu date
+  entrée assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle contenu booléen
+  entrée début_de_l_absence_de_cotisations contenu optionnel de date
+  entrée fin_de_l_absence_de_cotisations contenu optionnel de date
+  résultat protection_contre_la_déchéance contenu DéchéanceCotisationsL357_20Protection
+
+champ d'application DéchéanceCotisationsL357_20:
+  # LEGIARTI000006742705 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  définition protection_contre_la_déchéance égal à
+    si non assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle alors HorsChampDuChapitre
+    sinon (
+      selon début_de_l_absence_de_cotisations sous forme
+      -- Absent : DatesInconnues
+      -- Présent contenu date_de_debut :
+        (selon fin_de_l_absence_de_cotisations sous forme
+        -- Absent : DatesInconnues
+        -- Présent contenu date_de_fin :
+          # Article L357-20 : période comprise entre le 27 août 1939 et le 1er juin 1946.
+          # TODO juridique : bornes réputées incluses ; à rejouer si la lecture exclusive est retenue.
+          si date_de_debut >= |1939-08-27| et date_de_fin <= |1946-06-01| alors ProtectionAcquise
+          # Article L357-20 : absence entièrement hors de la période.
+          sinon si date_de_fin < |1939-08-27| ou date_de_debut > |1946-06-01| alors ProtectionNonAcquise
+          sinon ProtectionÀQualifier)
+    )
+
+#[test]
+déclaration champ d'application TestHorsChampDuChapitre:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestHorsChampDuChapitre:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors du chapitre, les dates de l'absence sont sans effet.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à faux
+  définition cas.début_de_l_absence_de_cotisations égal à Absent
+  définition cas.fin_de_l_absence_de_cotisations égal à Absent
+  assertion cas.protection_contre_la_déchéance = HorsChampDuChapitre
+
+#[test]
+déclaration champ d'application TestProtectionAcquise:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestProtectionAcquise:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence entièrement comprise dans la période.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1940-01-01|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1945-12-31|
+  assertion cas.protection_contre_la_déchéance = ProtectionAcquise
+
+#[test]
+déclaration champ d'application TestBorneDebutIncluse:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestBorneDebutIncluse:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début exactement au 27 août 1939.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1939-08-27|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1940-01-01|
+  assertion cas.protection_contre_la_déchéance = ProtectionAcquise
+
+#[test]
+déclaration champ d'application TestBorneFinIncluse:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestBorneFinIncluse:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin exactement au 1er juin 1946.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1945-01-01|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1946-06-01|
+  assertion cas.protection_contre_la_déchéance = ProtectionAcquise
+
+#[test]
+déclaration champ d'application TestProtectionNonAcquiseAvant:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestProtectionNonAcquiseAvant:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence entièrement antérieure à la période.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1938-01-01|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1939-08-26|
+  assertion cas.protection_contre_la_déchéance = ProtectionNonAcquise
+
+#[test]
+déclaration champ d'application TestProtectionNonAcquiseApres:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestProtectionNonAcquiseApres:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence entièrement postérieure à la période.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1946-06-02|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1947-01-01|
+  assertion cas.protection_contre_la_déchéance = ProtectionNonAcquise
+
+#[test]
+déclaration champ d'application TestProtectionAQualifierDebut:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestProtectionAQualifierDebut:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absence commence avant la période et finit dedans.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1939-08-01|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1940-01-01|
+  assertion cas.protection_contre_la_déchéance = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestProtectionAQualifierFin:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestProtectionAQualifierFin:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absence commence dedans et finit après la période.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1945-01-01|
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1946-06-02|
+  assertion cas.protection_contre_la_déchéance = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestDatesInconnuesDebut:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestDatesInconnuesDebut:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'absence inconnu.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Absent
+  définition cas.fin_de_l_absence_de_cotisations égal à Présent contenu |1945-01-01|
+  assertion cas.protection_contre_la_déchéance = DatesInconnues
+
+#[test]
+déclaration champ d'application TestDatesInconnuesFin:
+  cas champ d'application DéchéanceCotisationsL357_20
+
+champ d'application TestDatesInconnuesFin:
+  # LEGIARTI000006742705 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin de l'absence inconnue.
+  définition cas.assuré_relevant_du_chapitre_des_départements_du_haut_rhin_du_bas_rhin_et_de_la_moselle égal à vrai
+  définition cas.début_de_l_absence_de_cotisations égal à Présent contenu |1940-01-01|
+  définition cas.fin_de_l_absence_de_cotisations égal à Absent
+  assertion cas.protection_contre_la_déchéance = DatesInconnues
+```

@@ -1,0 +1,177 @@
+#### Article D766-10|LEGIARTI000006738738
+
+La liste électorale est établie en suivant l'ordre alphabétique par le ministre chargé des relations extérieures et est affichée au secrétariat général quinze jours avant la date de l'élection. La liste électorale est également affichée à la caisse des Français de l'étranger. Une copie de cette liste sert de feuille d'émargement. Dans les cinq jours de cet affichage, tout électeur peut adresser une réclamation au ministre chargé des relations extérieures pour demander l'inscription ou la radiation d'un électeur omis ou indûment inscrit. Le ministre chargé des relations extérieures se prononce dans les cinq jours. La liste éventuellement rectifiée est également affichée au secrétariat général et à la caisse des Français de l'étranger.
+
+Interface `ListeÉlectoraleCfe@v1`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+Le champ d'application reçoit les dates d'élection, d'affichage et de réclamation, ainsi que les deux appréciations qualifiées. Il renvoie l'échéance d'affichage, la limite de réclamation, la qualification de la réclamation et la date limite de la décision du ministre.
+
+```catala
+déclaration énumération ListeÉlectoraleCfeRéclamation:
+  -- AucuneRéclamation
+  -- RéclamationRecevable
+  -- RéclamationTardive
+  -- ÀQualifier
+
+déclaration énumération ListeÉlectoraleCfeDécisionStatut:
+  -- AucuneRéclamationStatut
+  -- DateFixée
+  -- ÀQualifierStatut
+
+déclaration structure ListeÉlectoraleCfeDécision:
+  donnée statut contenu ListeÉlectoraleCfeDécisionStatut
+  donnée date_limite contenu optionnel de date
+
+déclaration champ d'application ListeÉlectoraleCfe:
+  entrée date_d_application contenu date
+  entrée date_élection contenu date
+  entrée date_affichage_liste contenu date
+  entrée date_réclamation contenu optionnel de date
+  entrée appréciation_jour_limite_inclus contenu optionnel de booléen
+  entrée appréciation_point_de_départ_décision_ministre contenu optionnel de booléen
+  résultat date_au_plus_tard_affichage contenu date
+  résultat date_limite_réclamation contenu date
+  résultat réclamation contenu ListeÉlectoraleCfeRéclamation
+  résultat décision_ministre contenu ListeÉlectoraleCfeDécision
+  interne date_de_départ_décision contenu optionnel de date
+
+champ d'application ListeÉlectoraleCfe:
+  # LEGIARTI000006738738, date de début de la version : le texte s'applique à compter du 2002-04-21.
+  assertion date_d_application >= |2002-04-21|
+
+  # CSS, article D766-10, première phrase : la liste est affichée quinze jours avant la date de l'élection.
+  définition date_au_plus_tard_affichage égal à date_élection - 15 jour
+
+  # CSS, article D766-10, quatrième phrase : toute réclamation doit être adressée dans les cinq jours de l'affichage.
+  définition date_limite_réclamation égal à date_affichage_liste + 5 jour
+
+  # TODO juridique : le texte ne dit pas si une réclamation reçue avant l'affichage est recevable ; elle reste à qualifier.
+  définition réclamation égal à
+    selon date_réclamation sous forme
+    -- Absent : AucuneRéclamation
+    -- Présent contenu reçue :
+      si reçue < date_affichage_liste alors ÀQualifier
+      sinon si reçue < date_limite_réclamation alors RéclamationRecevable
+      sinon si reçue > date_limite_réclamation alors RéclamationTardive
+      sinon (selon appréciation_jour_limite_inclus sous forme
+             -- Absent : ÀQualifier
+             -- Présent contenu recevable :
+               si recevable alors RéclamationRecevable sinon RéclamationTardive)
+
+  définition date_de_départ_décision égal à
+    selon date_réclamation sous forme
+    -- Absent : Absent
+    -- Présent contenu reçue :
+      (selon appréciation_point_de_départ_décision_ministre sous forme
+       -- Absent : Absent
+       -- Présent contenu depuis_réception :
+         Présent contenu (si depuis_réception alors reçue sinon date_limite_réclamation))
+
+  # TODO juridique : le texte ne dit pas si la décision porte aussi sur une réclamation tardive ; elle est fixée pour toute réclamation adressée.
+  définition décision_ministre égal à ListeÉlectoraleCfeDécision {
+    -- statut: (selon date_réclamation sous forme
+               -- Absent : AucuneRéclamationStatut
+               -- Présent contenu reçue :
+                 (selon date_de_départ_décision sous forme
+                  -- Absent : ÀQualifierStatut
+                  -- Présent contenu départ : DateFixée))
+    -- date_limite: (selon date_de_départ_décision sous forme
+                     -- Absent : Absent
+                     -- Présent contenu départ :
+                       # CSS, article D766-10, cinquième phrase : le ministre se prononce dans les cinq jours du point de départ.
+                       Présent contenu (départ + 5 jour))
+  }
+
+#[test]
+déclaration champ d'application TestSansRéclamation:
+  x champ d'application ListeÉlectoraleCfe
+champ d'application TestSansRéclamation:
+  # LEGIARTI000006738738, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-04-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 mars 2026 − 15 jours = 28 février 2026 ; 20 février 2026 + 5 jours = 25 février 2026.
+  définition x.date_élection égal à |2026-03-15|
+  définition x.date_affichage_liste égal à |2026-02-20|
+  définition x.date_réclamation égal à Absent
+  définition x.appréciation_jour_limite_inclus égal à Absent
+  définition x.appréciation_point_de_départ_décision_ministre égal à Absent
+  assertion x.date_au_plus_tard_affichage = |2026-02-28|
+  assertion x.date_limite_réclamation = |2026-02-25|
+  assertion x.réclamation = AucuneRéclamation
+  assertion x.décision_ministre.statut = AucuneRéclamationStatut
+  assertion x.décision_ministre.date_limite = Absent
+
+#[test]
+déclaration champ d'application TestRéclamationRecevableDépartRéception:
+  x champ d'application ListeÉlectoraleCfe
+champ d'application TestRéclamationRecevableDépartRéception:
+  définition x.date_d_application égal à |2026-12-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réclamation du 22 février, avant la limite du 25 février, donc recevable ; départ à la réception, 22 février + 5 jours = 27 février 2026.
+  définition x.date_élection égal à |2026-03-15|
+  définition x.date_affichage_liste égal à |2026-02-20|
+  définition x.date_réclamation égal à Présent contenu |2026-02-22|
+  définition x.appréciation_jour_limite_inclus égal à Absent
+  définition x.appréciation_point_de_départ_décision_ministre égal à Présent contenu vrai
+  assertion x.réclamation = RéclamationRecevable
+  assertion x.décision_ministre.statut = DateFixée
+  assertion x.décision_ministre.date_limite = Présent contenu |2026-02-27|
+
+#[test]
+déclaration champ d'application TestJourLimiteRecevablePointFin:
+  x champ d'application ListeÉlectoraleCfe
+champ d'application TestJourLimiteRecevablePointFin:
+  définition x.date_d_application égal à |2026-12-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réclamation le cinquième jour, appréciée recevable ; départ à la fin du délai, 25 février + 5 jours = 2 mars 2026.
+  définition x.date_élection égal à |2026-03-15|
+  définition x.date_affichage_liste égal à |2026-02-20|
+  définition x.date_réclamation égal à Présent contenu |2026-02-25|
+  définition x.appréciation_jour_limite_inclus égal à Présent contenu vrai
+  définition x.appréciation_point_de_départ_décision_ministre égal à Présent contenu faux
+  assertion x.réclamation = RéclamationRecevable
+  assertion x.décision_ministre.statut = DateFixée
+  assertion x.décision_ministre.date_limite = Présent contenu |2026-03-02|
+
+#[test]
+déclaration champ d'application TestJourLimiteTardiveSansPoint:
+  x champ d'application ListeÉlectoraleCfe
+champ d'application TestJourLimiteTardiveSansPoint:
+  définition x.date_d_application égal à |2026-12-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réclamation le cinquième jour, appréciée tardive ; point de départ non qualifié, donc décision à qualifier.
+  définition x.date_élection égal à |2026-03-15|
+  définition x.date_affichage_liste égal à |2026-02-20|
+  définition x.date_réclamation égal à Présent contenu |2026-02-25|
+  définition x.appréciation_jour_limite_inclus égal à Présent contenu faux
+  définition x.appréciation_point_de_départ_décision_ministre égal à Absent
+  assertion x.réclamation = RéclamationTardive
+  assertion x.décision_ministre.statut = ÀQualifierStatut
+  assertion x.décision_ministre.date_limite = Absent
+
+#[test]
+déclaration champ d'application TestJourLimiteÀQualifier:
+  x champ d'application ListeÉlectoraleCfe
+champ d'application TestJourLimiteÀQualifier:
+  définition x.date_d_application égal à |2026-12-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réclamation le cinquième jour non appréciée, donc à qualifier ; départ à la réception, 25 février + 5 jours = 2 mars 2026.
+  définition x.date_élection égal à |2026-03-15|
+  définition x.date_affichage_liste égal à |2026-02-20|
+  définition x.date_réclamation égal à Présent contenu |2026-02-25|
+  définition x.appréciation_jour_limite_inclus égal à Absent
+  définition x.appréciation_point_de_départ_décision_ministre égal à Présent contenu vrai
+  assertion x.réclamation = ÀQualifier
+  assertion x.décision_ministre.statut = DateFixée
+  assertion x.décision_ministre.date_limite = Présent contenu |2026-03-02|
+
+#[test]
+déclaration champ d'application TestAprèsLimiteTardive:
+  x champ d'application ListeÉlectoraleCfe
+champ d'application TestAprèsLimiteTardive:
+  définition x.date_d_application égal à |2026-12-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réclamation le 26 février, après la limite du 25 février, donc tardive ; départ à la réception, 26 février + 5 jours = 3 mars 2026.
+  définition x.date_élection égal à |2026-03-15|
+  définition x.date_affichage_liste égal à |2026-02-20|
+  définition x.date_réclamation égal à Présent contenu |2026-02-26|
+  définition x.appréciation_jour_limite_inclus égal à Absent
+  définition x.appréciation_point_de_départ_décision_ministre égal à Présent contenu vrai
+  assertion x.réclamation = RéclamationTardive
+  assertion x.décision_ministre.statut = DateFixée
+  assertion x.décision_ministre.date_limite = Présent contenu |2026-03-03|
+```

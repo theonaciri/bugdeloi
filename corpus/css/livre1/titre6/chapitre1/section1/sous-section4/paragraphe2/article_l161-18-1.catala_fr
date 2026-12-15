@@ -1,0 +1,113 @@
+#### Article L161-18-1|LEGIARTI000006741251
+
+Pour l'attribution d'un avantage de vieillesse, la personne de nationalité étrangère résidant en France doit justifier de la régularité de son séjour en France par la production d'un titre ou document figurant sur une liste fixée par décret.
+
+Interface `RégularitéSéjourAvantageVieillesse@v1`. Version applicable à compter du 1993-08-29, sans date de fin connue.
+
+L'appelant fournit la nationalité, la résidence, la production d'un titre figurant sur la liste décrétale et les droits antérieurs à la loi 93-1027. La sortie indique si la condition de séjour est non applicable, exigée et non satisfaite, ou satisfaite, et si des droits antérieurs sont préservés.
+
+```catala
+déclaration énumération RégularitéSéjourAvantageVieillesseCondition:
+  -- NonApplicable
+  -- ExigéeNonSatisfaite
+  -- Satisfaite
+
+déclaration champ d'application RégularitéSéjourAvantageVieillesse:
+  entrée date_d_application contenu date
+  entrée nationalité_étrangère contenu booléen
+  entrée réside_en_France contenu booléen
+  entrée titre_ou_document_figurant_sur_la_liste_fixée_par_décret contenu booléen
+  entrée droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 contenu booléen
+  résultat justification_de_régularité_du_séjour contenu RégularitéSéjourAvantageVieillesseCondition
+  résultat droits_acquis_préservés contenu booléen
+  interne est_soumis_à_la_condition contenu booléen
+
+champ d'application RégularitéSéjourAvantageVieillesse:
+  # LEGIARTI000006741251, version applicable à compter du 1993-08-29 : la date d'examen ne peut pas précéder le début de validité.
+  assertion date_d_application >= |1993-08-29|
+
+  définition est_soumis_à_la_condition égal à nationalité_étrangère et réside_en_France
+
+  définition justification_de_régularité_du_séjour égal à
+    si non est_soumis_à_la_condition alors NonApplicable
+    sinon si titre_ou_document_figurant_sur_la_liste_fixée_par_décret alors Satisfaite
+    sinon ExigéeNonSatisfaite
+
+  # TODO juridique : la note LEGI (loi 93-1027, art. 48) maintient les droits acquis, sans dire si la condition de séjour cesse de s'appliquer à eux. Lecture retenue : la justification reste calculée à part, et droits_acquis_préservés reprend le fait d'entrée.
+  définition droits_acquis_préservés égal à droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027
+
+#[test]
+déclaration champ d'application TestRégularitéSéjourAvantageVieillesseSatisfaite:
+  bénéficiaire champ d'application RégularitéSéjourAvantageVieillesse
+
+champ d'application TestRégularitéSéjourAvantageVieillesseSatisfaite:
+  # LEGIARTI000006741251, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; étranger résidant avec document listé, donc Satisfaite.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.réside_en_France égal à vrai
+  définition bénéficiaire.titre_ou_document_figurant_sur_la_liste_fixée_par_décret égal à vrai
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à faux
+  assertion bénéficiaire.justification_de_régularité_du_séjour = Satisfaite
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestRégularitéSéjourAvantageVieillesseExigéeNonSatisfaite:
+  bénéficiaire champ d'application RégularitéSéjourAvantageVieillesse
+
+champ d'application TestRégularitéSéjourAvantageVieillesseExigéeNonSatisfaite:
+  # LEGIARTI000006741251, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; étranger résidant sans document listé, donc ExigéeNonSatisfaite.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.réside_en_France égal à vrai
+  définition bénéficiaire.titre_ou_document_figurant_sur_la_liste_fixée_par_décret égal à faux
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à faux
+  assertion bénéficiaire.justification_de_régularité_du_séjour = ExigéeNonSatisfaite
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestRégularitéSéjourAvantageVieillesseNonApplicableNationalité:
+  bénéficiaire champ d'application RégularitéSéjourAvantageVieillesse
+
+champ d'application TestRégularitéSéjourAvantageVieillesseNonApplicableNationalité:
+  # LEGIARTI000006741251, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans nationalité étrangère, la condition ne s'applique pas, donc NonApplicable.
+  définition bénéficiaire.nationalité_étrangère égal à faux
+  définition bénéficiaire.réside_en_France égal à vrai
+  définition bénéficiaire.titre_ou_document_figurant_sur_la_liste_fixée_par_décret égal à faux
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à faux
+  assertion bénéficiaire.justification_de_régularité_du_séjour = NonApplicable
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestRégularitéSéjourAvantageVieillesseNonApplicableRésidence:
+  bénéficiaire champ d'application RégularitéSéjourAvantageVieillesse
+
+champ d'application TestRégularitéSéjourAvantageVieillesseNonApplicableRésidence:
+  # LEGIARTI000006741251, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans résidence en France, la condition ne s'applique pas, donc NonApplicable.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.réside_en_France égal à faux
+  définition bénéficiaire.titre_ou_document_figurant_sur_la_liste_fixée_par_décret égal à faux
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à faux
+  assertion bénéficiaire.justification_de_régularité_du_séjour = NonApplicable
+  assertion bénéficiaire.droits_acquis_préservés = faux
+
+#[test]
+déclaration champ d'application TestRégularitéSéjourAvantageVieillesseDroitsAcquis:
+  bénéficiaire champ d'application RégularitéSéjourAvantageVieillesse
+
+champ d'application TestRégularitéSéjourAvantageVieillesseDroitsAcquis:
+  # LEGIARTI000006741251, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1993-08-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits ouverts avant la loi 93-1027 sans document listé : droits préservés, justification inchangée.
+  définition bénéficiaire.nationalité_étrangère égal à vrai
+  définition bénéficiaire.réside_en_France égal à vrai
+  définition bénéficiaire.titre_ou_document_figurant_sur_la_liste_fixée_par_décret égal à faux
+  définition bénéficiaire.droits_ouverts_avant_entrée_en_vigueur_de_la_loi_93_1027 égal à vrai
+  assertion bénéficiaire.justification_de_régularité_du_séjour = ExigéeNonSatisfaite
+  assertion bénéficiaire.droits_acquis_préservés = vrai
+```

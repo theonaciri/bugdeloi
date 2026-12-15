@@ -1,0 +1,59 @@
+#### Article L245-5|LEGIARTI000006742140
+
+La contribution est exclue des charges déductibles pour l'assiette de l'impôt sur le revenu ou de l'impôt sur les sociétés.
+
+Interface `ContributionNonDéductible@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+L'appelant fournit le montant de la contribution et le total des charges déductibles déclarées, y compris la contribution. La sortie `contribution_déductible` vaut toujours `faux`. `charges_déductibles_retenues` est le total diminué de la contribution, ou `Absent` si le total déclaré est inférieur à la contribution. `réintégration_à_l_assiette` reprend le montant de la contribution.
+
+```catala
+déclaration champ d'application ContributionNonDéductible:
+  entrée date_d_application contenu date
+  entrée montant_de_la_contribution contenu argent
+  entrée charges_déductibles_déclarées_y_compris_la_contribution contenu argent
+  résultat contribution_déductible contenu booléen
+  résultat charges_déductibles_retenues contenu optionnel de argent
+  résultat réintégration_à_l_assiette contenu argent
+
+champ d'application ContributionNonDéductible:
+  # LEGIARTI000006742140 : version applicable à compter du 1988-01-06.
+  assertion date_d_application >= |1988-01-06|
+
+  # LEGIARTI000006742140, alinéa unique : la contribution est exclue des charges déductibles.
+  définition contribution_déductible égal à faux
+
+  définition charges_déductibles_retenues égal à
+    si charges_déductibles_déclarées_y_compris_la_contribution < montant_de_la_contribution alors Absent
+    sinon Présent contenu (charges_déductibles_déclarées_y_compris_la_contribution - montant_de_la_contribution)
+
+  # LEGIARTI000006742140, alinéa unique : le montant de la contribution est réintégré à l'assiette s'il y a été compris.
+  définition réintégration_à_l_assiette égal à montant_de_la_contribution
+
+#[test]
+déclaration champ d'application TestContributionNonDéductible:
+  x champ d'application ContributionNonDéductible
+
+champ d'application TestContributionNonDéductible:
+  # LEGIARTI000006742140 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 000 € − 1 000 € = 4 000 €, réintégration de 1 000 €.
+  définition x.montant_de_la_contribution égal à 1 000 €
+  définition x.charges_déductibles_déclarées_y_compris_la_contribution égal à 5 000 €
+  assertion x.contribution_déductible = faux
+  assertion x.charges_déductibles_retenues = Présent contenu 4 000 €
+  assertion x.réintégration_à_l_assiette = 1 000 €
+
+#[test]
+déclaration champ d'application TestContributionNonDéductibleIncohérente:
+  y champ d'application ContributionNonDéductible
+
+champ d'application TestContributionNonDéductibleIncohérente:
+  # LEGIARTI000006742140 : date de début de la version.
+  définition y.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total déclaré 500 € < contribution 1 000 €, donc Absent.
+  définition y.montant_de_la_contribution égal à 1 000 €
+  définition y.charges_déductibles_déclarées_y_compris_la_contribution égal à 500 €
+  assertion y.contribution_déductible = faux
+  assertion y.charges_déductibles_retenues = Absent
+  assertion y.réintégration_à_l_assiette = 1 000 €
+```

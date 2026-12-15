@@ -1,0 +1,72 @@
+#### Article L162-21|LEGIARTI000006741571
+
+L'assuré ne peut être couvert de ses frais de traitement dans les établissements de santé de toute nature que si ces établissements sont autorisés à dispenser des soins aux assurés sociaux. Dans ces établissements de santé, il peut être demandé à l'assuré d'attester auprès des services administratifs de son identité, à l'occasion des soins qui lui sont dispensés, par la production d'un titre d'identité comportant sa photographie.
+
+Interface `CouvertureFraisTraitement@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation, si les frais se rapportent à un établissement de santé et si cet établissement est autorisé à dispenser des soins aux assurés sociaux. La sortie vaut `HorsChamp` hors établissement de santé, `CouvertureExclue` si l'établissement n'est pas autorisé, et `CouvertureNonExclue` s'il l'est.
+
+```catala
+déclaration énumération CouvertureFraisTraitementDécision:
+  -- HorsChamp
+  -- CouvertureExclue
+  -- CouvertureNonExclue
+
+déclaration champ d'application CouvertureFraisTraitement:
+  entrée date_d_application contenu date
+  entrée soins_dispenses_dans_un_etablissement_de_sante contenu booléen
+  entrée etablissement_autorise_a_dispenser_des_soins_aux_assures_sociaux contenu booléen
+  résultat couverture_des_frais_de_traitement contenu CouvertureFraisTraitementDécision
+
+champ d'application CouvertureFraisTraitement:
+  # LEGIARTI000006741571, version applicable à compter du 2005-01-01 : la règle ne vaut qu'à partir de cette date.
+  assertion date_d_application >= |2005-01-01|
+
+  # Alinéa 1 : la couverture dans un établissement de santé suppose une autorisation d'y dispenser des soins aux assurés sociaux.
+  définition couverture_des_frais_de_traitement égal à
+    si non soins_dispenses_dans_un_etablissement_de_sante alors HorsChamp
+    sinon si non etablissement_autorise_a_dispenser_des_soins_aux_assures_sociaux alors CouvertureExclue
+    sinon CouvertureNonExclue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCouvertureFraisTraitementNonExclue:
+  bénéficiaire champ d'application CouvertureFraisTraitement
+
+champ d'application TestCouvertureFraisTraitementNonExclue:
+  # LEGIARTI000006741571, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soins en établissement autorisé, couverture non exclue.
+  définition bénéficiaire.soins_dispenses_dans_un_etablissement_de_sante égal à vrai
+  définition bénéficiaire.etablissement_autorise_a_dispenser_des_soins_aux_assures_sociaux égal à vrai
+  assertion bénéficiaire.couverture_des_frais_de_traitement = CouvertureNonExclue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCouvertureFraisTraitementExclue:
+  bénéficiaire champ d'application CouvertureFraisTraitement
+
+champ d'application TestCouvertureFraisTraitementExclue:
+  # LEGIARTI000006741571, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement non autorisé seul mis à faux, couverture exclue.
+  définition bénéficiaire.soins_dispenses_dans_un_etablissement_de_sante égal à vrai
+  définition bénéficiaire.etablissement_autorise_a_dispenser_des_soins_aux_assures_sociaux égal à faux
+  assertion bénéficiaire.couverture_des_frais_de_traitement = CouvertureExclue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCouvertureFraisTraitementHorsChamp:
+  bénéficiaire champ d'application CouvertureFraisTraitement
+
+champ d'application TestCouvertureFraisTraitementHorsChamp:
+  # LEGIARTI000006741571, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soins hors établissement de santé seul mis à faux, hors champ.
+  définition bénéficiaire.soins_dispenses_dans_un_etablissement_de_sante égal à faux
+  définition bénéficiaire.etablissement_autorise_a_dispenser_des_soins_aux_assures_sociaux égal à vrai
+  assertion bénéficiaire.couverture_des_frais_de_traitement = HorsChamp
+```

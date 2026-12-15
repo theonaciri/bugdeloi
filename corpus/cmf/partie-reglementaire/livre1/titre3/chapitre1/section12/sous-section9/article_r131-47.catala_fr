@@ -1,0 +1,115 @@
+#### Article R131-47|LEGIARTI000006679186
+
+Lorsque le tiré a refusé le paiement d'un chèque pour un motif autre que l'absence ou l'insuffisance de la provision et que celle-ci est par ailleurs insuffisante pour en permettre le paiement, il doit établir à l'intention du bénéficiaire un avis indiquant le motif précis du rejet et mentionnant l'insuffisance de la provision. L'avis est annexé au chèque lors de la restitution de celui-ci au présentateur.
+
+Interface `AvisDeRefusDePaiementR131_47@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant fournit le motif du refus, l'insuffisance de la provision et la restitution du chèque. La sortie indique si le tiré doit établir l'avis, s'il doit être annexé au chèque et quel motif y figure.
+
+```catala
+déclaration énumération MotifDeRefusDePaiement:
+  -- AbsenceDeProvision
+  -- InsuffisanceDeProvision
+  -- AutreMotif
+
+déclaration champ d'application AvisDeRefusDePaiementR131_47:
+  entrée date_d_application contenu date
+  entrée motif_du_refus contenu MotifDeRefusDePaiement
+  entrée provision_insuffisante_pour_permettre_le_paiement contenu booléen
+  entrée chèque_restitué_au_présentateur contenu booléen
+  résultat avis_à_établir contenu booléen
+  résultat annexion_de_l_avis_au_chèque_requise contenu booléen
+  résultat motif_précis_du_rejet_à_indiquer contenu optionnel de MotifDeRefusDePaiement
+  interne autre_motif_que_provision contenu booléen
+
+champ d'application AvisDeRefusDePaiementR131_47:
+  # LEGIARTI000006679186, date de début de la version : l'article ne s'applique qu'à partir du 7 septembre 2006.
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006679186, première phrase : le motif doit être autre que l'absence ou l'insuffisance de la provision.
+  définition autre_motif_que_provision égal à
+    selon motif_du_refus sous forme
+    -- AbsenceDeProvision : faux
+    -- InsuffisanceDeProvision : faux
+    -- AutreMotif : vrai
+
+  définition avis_à_établir égal à
+    autre_motif_que_provision et provision_insuffisante_pour_permettre_le_paiement
+
+  définition motif_précis_du_rejet_à_indiquer égal à
+    si avis_à_établir alors Présent contenu motif_du_refus sinon Absent
+
+  # LEGIARTI000006679186, seconde phrase : l'avis est annexé lorsqu'il est à établir et que le chèque est restitué.
+  définition annexion_de_l_avis_au_chèque_requise égal à
+    avis_à_établir et chèque_restitué_au_présentateur
+
+#[test]
+déclaration champ d'application TestAvisApplicable:
+  x champ d'application AvisDeRefusDePaiementR131_47
+champ d'application TestAvisApplicable:
+  # LEGIARTI000006679186, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif autre, provision insuffisante, chèque restitué : avis à établir et annexé.
+  définition x.motif_du_refus égal à AutreMotif
+  définition x.provision_insuffisante_pour_permettre_le_paiement égal à vrai
+  définition x.chèque_restitué_au_présentateur égal à vrai
+  assertion x.avis_à_établir = vrai
+  assertion x.annexion_de_l_avis_au_chèque_requise = vrai
+  assertion x.motif_précis_du_rejet_à_indiquer = Présent contenu AutreMotif
+
+#[test]
+déclaration champ d'application TestAvisAbsenceDeProvision:
+  x champ d'application AvisDeRefusDePaiementR131_47
+champ d'application TestAvisAbsenceDeProvision:
+  # LEGIARTI000006679186, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif d'absence de provision exclu : pas d'avis.
+  définition x.motif_du_refus égal à AbsenceDeProvision
+  définition x.provision_insuffisante_pour_permettre_le_paiement égal à vrai
+  définition x.chèque_restitué_au_présentateur égal à vrai
+  assertion x.avis_à_établir = faux
+  assertion x.annexion_de_l_avis_au_chèque_requise = faux
+  assertion x.motif_précis_du_rejet_à_indiquer = Absent
+
+#[test]
+déclaration champ d'application TestAvisInsuffisanceDeProvision:
+  x champ d'application AvisDeRefusDePaiementR131_47
+champ d'application TestAvisInsuffisanceDeProvision:
+  # LEGIARTI000006679186, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif d'insuffisance de provision exclu : pas d'avis.
+  définition x.motif_du_refus égal à InsuffisanceDeProvision
+  définition x.provision_insuffisante_pour_permettre_le_paiement égal à vrai
+  définition x.chèque_restitué_au_présentateur égal à vrai
+  assertion x.avis_à_établir = faux
+  assertion x.annexion_de_l_avis_au_chèque_requise = faux
+  assertion x.motif_précis_du_rejet_à_indiquer = Absent
+
+#[test]
+déclaration champ d'application TestAvisProvisionSuffisante:
+  x champ d'application AvisDeRefusDePaiementR131_47
+champ d'application TestAvisProvisionSuffisante:
+  # LEGIARTI000006679186, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; provision non insuffisante : pas d'avis.
+  définition x.motif_du_refus égal à AutreMotif
+  définition x.provision_insuffisante_pour_permettre_le_paiement égal à faux
+  définition x.chèque_restitué_au_présentateur égal à vrai
+  assertion x.avis_à_établir = faux
+  assertion x.annexion_de_l_avis_au_chèque_requise = faux
+  assertion x.motif_précis_du_rejet_à_indiquer = Absent
+
+#[test]
+déclaration champ d'application TestAvisChequeNonRestitue:
+  x champ d'application AvisDeRefusDePaiementR131_47
+champ d'application TestAvisChequeNonRestitue:
+  # LEGIARTI000006679186, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chèque non restitué : avis à établir mais non annexé.
+  définition x.motif_du_refus égal à AutreMotif
+  définition x.provision_insuffisante_pour_permettre_le_paiement égal à vrai
+  définition x.chèque_restitué_au_présentateur égal à faux
+  assertion x.avis_à_établir = vrai
+  assertion x.annexion_de_l_avis_au_chèque_requise = faux
+  assertion x.motif_précis_du_rejet_à_indiquer = Présent contenu AutreMotif
+```

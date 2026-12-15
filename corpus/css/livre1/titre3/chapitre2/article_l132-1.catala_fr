@@ -1,0 +1,83 @@
+#### Article L132-1|LEGIARTI000006740146
+
+L'intégralité des dépenses exposées à l'occasion des interruptions volontaires de grossesse pratiquées dans les conditions prévues au troisième alinéa de l'article L. 2212-7 du code de la santé publique est prise en charge par les organismes d'assurance maladie. Un décret fixe, en tant que de besoin, les modalités d'application du présent article, et notamment les conditions permettant, pour les personnes visées à l'alinéa précédent, de respecter l'anonymat dans les procédures de prise en charge.
+
+Interface `PriseEnChargeIvg@v1`. Version applicable à compter du 2002-12-24, sans date de fin connue.
+
+L'appelant fournit la date d'application, les dépenses exposées et l'état de la condition tenant au troisième alinéa de l'article L. 2212-7 du code de la santé publique. La prise en charge est intégrale lorsque cette condition est remplie, non applicable lorsqu'elle ne l'est pas, et à qualifier lorsqu'elle n'est pas établie ; le montant n'est fixé que dans le premier cas. La seconde phrase, qui renvoie à un décret, reste hors périmètre.
+
+```catala
+déclaration énumération StatutConditionsL2212_7:
+  -- ConditionsRemplies
+  -- ConditionsNonRemplies
+  -- ConditionsNonEtablies
+
+déclaration énumération IssuePriseEnCharge:
+  -- PriseEnChargeIntegrale
+  -- PriseEnChargeNonApplicable
+  -- PriseEnChargeConditionsAQualifier
+
+déclaration champ d'application PriseEnChargeIvg:
+  entrée date_d_application contenu date
+  entrée depenses_exposees contenu argent
+  entrée statut_conditions_l2212_7 contenu StatutConditionsL2212_7
+  résultat issue_prise_en_charge contenu IssuePriseEnCharge
+  résultat montant_pris_en_charge contenu optionnel de argent
+
+champ d'application PriseEnChargeIvg:
+  # LEGIARTI000006740146, version applicable à compter du 2002-12-24, sans date de fin connue.
+  assertion date_d_application >= |2002-12-24|
+
+  # CSS, article L132-1, premier alinéa : prise en charge intégrale si les conditions du troisième alinéa de l'article L. 2212-7 sont remplies ; non applicable si elles ne le sont pas ; à qualifier si elles ne sont pas établies.
+  définition issue_prise_en_charge égal à
+    selon statut_conditions_l2212_7 sous forme
+    -- ConditionsRemplies : PriseEnChargeIntegrale
+    -- ConditionsNonRemplies : PriseEnChargeNonApplicable
+    -- ConditionsNonEtablies : PriseEnChargeConditionsAQualifier
+
+  # CSS, article L132-1, premier alinéa : en cas de prise en charge intégrale, le montant égale l'intégralité des dépenses exposées ; sinon aucun montant n'est fixé.
+  définition montant_pris_en_charge égal à
+    selon statut_conditions_l2212_7 sous forme
+    -- ConditionsRemplies : Présent contenu depenses_exposees
+    -- ConditionsNonRemplies : Absent
+    -- ConditionsNonEtablies : Absent
+
+#[test]
+déclaration champ d'application TestPriseEnChargeIvgConditionsRemplies:
+  x champ d'application PriseEnChargeIvg
+
+champ d'application TestPriseEnChargeIvgConditionsRemplies:
+  # LEGIARTI000006740146, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 350 € exposés, prise en charge intégrale = 350 €.
+  définition x.depenses_exposees égal à 350 €
+  définition x.statut_conditions_l2212_7 égal à ConditionsRemplies
+  assertion x.issue_prise_en_charge = PriseEnChargeIntegrale
+  assertion x.montant_pris_en_charge = Présent contenu 350 €
+
+#[test]
+déclaration champ d'application TestPriseEnChargeIvgConditionsNonRemplies:
+  x champ d'application PriseEnChargeIvg
+
+champ d'application TestPriseEnChargeIvgConditionsNonRemplies:
+  # LEGIARTI000006740146, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 200 € exposés, aucune prise en charge.
+  définition x.depenses_exposees égal à 200 €
+  définition x.statut_conditions_l2212_7 égal à ConditionsNonRemplies
+  assertion x.issue_prise_en_charge = PriseEnChargeNonApplicable
+  assertion x.montant_pris_en_charge = Absent
+
+#[test]
+déclaration champ d'application TestPriseEnChargeIvgConditionsNonEtablies:
+  x champ d'application PriseEnChargeIvg
+
+champ d'application TestPriseEnChargeIvgConditionsNonEtablies:
+  # LEGIARTI000006740146, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2002-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € exposés, montant non fixé.
+  définition x.depenses_exposees égal à 500 €
+  définition x.statut_conditions_l2212_7 égal à ConditionsNonEtablies
+  assertion x.issue_prise_en_charge = PriseEnChargeConditionsAQualifier
+  assertion x.montant_pris_en_charge = Absent
+```

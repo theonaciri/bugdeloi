@@ -1,0 +1,78 @@
+#### Article D757-9|LEGIARTI000006738671
+
+La majoration pour conjoint à charge est attribuée lorsque le conjoint du titulaire de l'allocation aux vieux travailleurs salariés a atteint l'âge de soixante ans.
+
+Interface `MajorationConjointChargeAvts@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, le statut de titulaire de l'allocation aux vieux travailleurs salariés, la qualification « conjoint à charge » et l'âge du conjoint en années révolues. La sortie vaut `Présent contenu vrai` quand les trois conditions sont réunies, et `Absent` quand la personne n'est pas titulaire de l'allocation.
+
+```catala
+déclaration champ d'application MajorationConjointChargeAvts:
+  entrée date_d_application contenu date
+  entrée titulaire_allocation_avts contenu booléen
+  entrée conjoint_à_charge contenu booléen
+  entrée âge_conjoint contenu entier
+  résultat majoration_attribuée contenu optionnel de booléen
+
+champ d'application MajorationConjointChargeAvts:
+  # LEGIARTI000006738671, date de début de la version : l'article s'applique à compter du 1er janvier 2004.
+  assertion date_d_application >= |2004-01-01|
+  # CSS, article D757-9 : l'article ne régit que le titulaire de l'allocation aux vieux travailleurs salariés ; hors de ce cas, aucune majoration n'est à évaluer.
+  définition majoration_attribuée sous condition non titulaire_allocation_avts
+    conséquence égal à Absent
+  # CSS, article D757-9 : majoration attribuée lorsque le conjoint à charge a atteint l'âge de soixante ans.
+  définition majoration_attribuée sous condition titulaire_allocation_avts
+    conséquence égal à Présent contenu (conjoint_à_charge et (âge_conjoint >= 60))
+
+#[test]
+déclaration champ d'application TestMajorationAttribuee:
+  x champ d'application MajorationConjointChargeAvts
+
+champ d'application TestMajorationAttribuee:
+  # LEGIARTI000006738671, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire, conjoint à charge, 60 ans : majoration attribuée.
+  définition x.titulaire_allocation_avts égal à vrai
+  définition x.conjoint_à_charge égal à vrai
+  définition x.âge_conjoint égal à 60
+  assertion x.majoration_attribuée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestAgeInferieurSoixante:
+  x champ d'application MajorationConjointChargeAvts
+
+champ d'application TestAgeInferieurSoixante:
+  # LEGIARTI000006738671, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 59 ans, seul critère qui écarte l'article : pas de majoration.
+  définition x.titulaire_allocation_avts égal à vrai
+  définition x.conjoint_à_charge égal à vrai
+  définition x.âge_conjoint égal à 59
+  assertion x.majoration_attribuée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConjointNonACharge:
+  x champ d'application MajorationConjointChargeAvts
+
+champ d'application TestConjointNonACharge:
+  # LEGIARTI000006738671, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint non à charge seul écarté, 65 ans : pas de majoration.
+  définition x.titulaire_allocation_avts égal à vrai
+  définition x.conjoint_à_charge égal à faux
+  définition x.âge_conjoint égal à 65
+  assertion x.majoration_attribuée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestNonTitulaire:
+  x champ d'application MajorationConjointChargeAvts
+
+champ d'application TestNonTitulaire:
+  # LEGIARTI000006738671, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire seul écarté, conjoint à charge de 65 ans : sortie Absent.
+  définition x.titulaire_allocation_avts égal à faux
+  définition x.conjoint_à_charge égal à vrai
+  définition x.âge_conjoint égal à 65
+  assertion x.majoration_attribuée = Absent
+```

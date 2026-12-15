@@ -1,0 +1,112 @@
+#### Article L361-5|LEGIARTI000006742714
+
+Le capital est incessible et insaisissable sauf pour le paiement de dettes alimentaires ou le recouvrement du capital indûment versé à la suite d'une manoeuvre frauduleuse ou d'une fausse déclaration.
+
+Interface `CapitalDécèsL361_5@v1`. Version applicable à compter du 1992-08-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, le motif de l'opération envisagée sur le capital d'assurance décès (saisie ou cession) et, lorsque le capital a été indûment versé, l'établissement éventuel d'une manœuvre frauduleuse ou d'une fausse déclaration. La sortie indique si une exception à l'incessibilité et à l'insaisissabilité s'applique, si le capital demeure protégé, ou si la fraude non établie laisse la qualification ouverte ; ces sorties ne varient pas à l'intérieur de la version citée.
+
+```catala
+déclaration énumération MotifL361_5:
+  -- MotifL361_5DetteAlimentaire
+  -- MotifL361_5CapitalIndûmentVersé
+  -- MotifL361_5AutreMotif
+
+déclaration énumération ExceptionL361_5:
+  -- ExceptionL361_5ExceptionApplicable
+  -- ExceptionL361_5CapitalProtégé
+  -- ExceptionL361_5ÀQualifier
+
+déclaration champ d'application CapitalDécèsL361_5:
+  entrée date_d_application contenu date
+  entrée motif contenu MotifL361_5
+  entrée manœuvreFrauduleuseOuFausseDéclarationÉtablie contenu optionnel de booléen
+  interne qualification_capital_indûment_versé contenu ExceptionL361_5
+  résultat exception_à_l_incessibilité_et_l_insaisissabilité contenu ExceptionL361_5
+
+champ d'application CapitalDécèsL361_5:
+  # LEGIARTI000006742714 : version applicable à compter du 1992-08-01, sans date de fin connue.
+  assertion date_d_application >= |1992-08-01|
+
+  # CSS, article L361-5 : recouvrement du capital indûment versé à la suite d'une
+  # manoeuvre frauduleuse ou d'une fausse déclaration ; la fraude non établie
+  # laisse la qualification ouverte.
+  définition qualification_capital_indûment_versé égal à
+    selon manœuvreFrauduleuseOuFausseDéclarationÉtablie sous forme
+    -- Présent contenu établie : si établie alors ExceptionL361_5ExceptionApplicable sinon ExceptionL361_5CapitalProtégé
+    -- Absent : ExceptionL361_5ÀQualifier
+
+  # CSS, article L361-5 : le capital est incessible et insaisissable, sauf pour le
+  # paiement de dettes alimentaires ou le recouvrement du capital indûment versé
+  # dans le cas de fraude ou fausse déclaration ci-dessus.
+  définition exception_à_l_incessibilité_et_l_insaisissabilité égal à
+    selon motif sous forme
+    -- MotifL361_5DetteAlimentaire : ExceptionL361_5ExceptionApplicable
+    -- MotifL361_5CapitalIndûmentVersé : qualification_capital_indûment_versé
+    -- MotifL361_5AutreMotif : ExceptionL361_5CapitalProtégé
+
+#[test]
+déclaration champ d'application TestL361_5DetteAlimentaire:
+  capital champ d'application CapitalDécèsL361_5
+
+champ d'application TestL361_5DetteAlimentaire:
+  # LEGIARTI000006742714 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition capital.date_d_application égal à |1992-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # dette alimentaire, fraude non renseignée : l'exception s'applique.
+  définition capital.motif égal à MotifL361_5DetteAlimentaire
+  définition capital.manœuvreFrauduleuseOuFausseDéclarationÉtablie égal à Absent
+  assertion capital.exception_à_l_incessibilité_et_l_insaisissabilité = ExceptionL361_5ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestL361_5CapitalIndûmentVerséFraudeÉtablie:
+  capital champ d'application CapitalDécèsL361_5
+
+champ d'application TestL361_5CapitalIndûmentVerséFraudeÉtablie:
+  # LEGIARTI000006742714 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition capital.date_d_application égal à |1992-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # capital indûment versé et fraude établie : l'exception s'applique.
+  définition capital.motif égal à MotifL361_5CapitalIndûmentVersé
+  définition capital.manœuvreFrauduleuseOuFausseDéclarationÉtablie égal à Présent contenu vrai
+  assertion capital.exception_à_l_incessibilité_et_l_insaisissabilité = ExceptionL361_5ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestL361_5CapitalIndûmentVerséFraudeNonÉtablie:
+  capital champ d'application CapitalDécèsL361_5
+
+champ d'application TestL361_5CapitalIndûmentVerséFraudeNonÉtablie:
+  # LEGIARTI000006742714 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition capital.date_d_application égal à |1992-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # capital indûment versé et fraude non établie : le capital reste protégé.
+  définition capital.motif égal à MotifL361_5CapitalIndûmentVersé
+  définition capital.manœuvreFrauduleuseOuFausseDéclarationÉtablie égal à Présent contenu faux
+  assertion capital.exception_à_l_incessibilité_et_l_insaisissabilité = ExceptionL361_5CapitalProtégé
+
+#[test]
+déclaration champ d'application TestL361_5CapitalIndûmentVerséFraudeNonRenseignée:
+  capital champ d'application CapitalDécèsL361_5
+
+champ d'application TestL361_5CapitalIndûmentVerséFraudeNonRenseignée:
+  # LEGIARTI000006742714 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition capital.date_d_application égal à |1992-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # capital indûment versé et fraude non renseignée : la qualification reste ouverte.
+  définition capital.motif égal à MotifL361_5CapitalIndûmentVersé
+  définition capital.manœuvreFrauduleuseOuFausseDéclarationÉtablie égal à Absent
+  assertion capital.exception_à_l_incessibilité_et_l_insaisissabilité = ExceptionL361_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestL361_5AutreMotif:
+  capital champ d'application CapitalDécèsL361_5
+
+champ d'application TestL361_5AutreMotif:
+  # LEGIARTI000006742714 : date de début de la version ; le cas s'applique dès le premier jour.
+  définition capital.date_d_application égal à |1992-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # autre motif, fraude non renseignée : le capital reste protégé.
+  définition capital.motif égal à MotifL361_5AutreMotif
+  définition capital.manœuvreFrauduleuseOuFausseDéclarationÉtablie égal à Absent
+  assertion capital.exception_à_l_incessibilité_et_l_insaisissabilité = ExceptionL361_5CapitalProtégé
+```

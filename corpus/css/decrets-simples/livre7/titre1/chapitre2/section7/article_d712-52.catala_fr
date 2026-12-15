@@ -1,0 +1,253 @@
+#### Article D712-52|LEGIARTI000006738425
+
+Les fonctionnaires mentionnés à l'article D. 712-50 ne bénéficient des dispositions des articles D. 712-11 et D. 712-12 que pendant les périodes au cours desquelles ils résident temporairement sur le territoire métropolitain et dans un département d'outre-mer. Toutefois, les membres de leur famille bénéficient des dispositions de l'article D. 712-11 lorsqu'ils résident ou séjournent sur le territoire métropolitain et dans un département d'outre-mer.
+
+Interface `OutreMerD712_52@v1`. Version applicable à compter du 2003-04-01, sans date de fin connue.
+
+L'appelant fournit la situation du fonctionnaire et de sa famille, ainsi que la lecture retenue de la conjonction « et » des lieux, si elle est retenue. `HorsChamp` signifie que la personne n'entre pas dans le champ de l'article ; `BénéficeÀQualifier` signale qu'un seul lieu est réuni et qu'aucune lecture n'est retenue.
+
+```catala
+déclaration énumération BénéficeOutreMerD712_52:
+  -- HorsChamp
+  -- Bénéficie
+  -- NeBénéficiePas
+  -- BénéficeÀQualifier
+
+déclaration champ d'application OutreMerD712_52:
+  entrée date_d_application contenu date
+  entrée fonctionnaire_mentionné_D712_50 contenu booléen
+  entrée réside_temporairement_métropole contenu booléen
+  entrée réside_temporairement_département_outre_mer contenu booléen
+  entrée appréciation_lecture_cumulative_lieux contenu optionnel de booléen
+  entrée membre_de_la_famille contenu booléen
+  entrée famille_réside_ou_séjourne_métropole contenu booléen
+  entrée famille_réside_ou_séjourne_département_outre_mer contenu booléen
+  résultat bénéficie_D712_11_et_D712_12 contenu BénéficeOutreMerD712_52
+  résultat famille_bénéficie_D712_11 contenu BénéficeOutreMerD712_52
+
+champ d'application OutreMerD712_52:
+  # LEGIARTI000006738425, version applicable à compter du 2003-04-01 : début de validité, sans date de fin connue.
+  assertion date_d_application >= |2003-04-01|
+
+  # TODO juridique : la conjonction « et » des lieux est ambiguë. Sans lecture retenue (appréciation absente), une résidence dans un seul lieu donne BénéficeÀQualifier ; avec lecture cumulative, les deux lieux sont requis ; avec lecture distributive, l'un ou l'autre suffit.
+  définition bénéficie_D712_11_et_D712_12 égal à
+    si non fonctionnaire_mentionné_D712_50 alors HorsChamp
+    sinon si réside_temporairement_métropole et réside_temporairement_département_outre_mer alors Bénéficie
+    sinon si non réside_temporairement_métropole et non réside_temporairement_département_outre_mer alors NeBénéficiePas
+    sinon (selon appréciation_lecture_cumulative_lieux sous forme
+      -- Présent contenu cumulative : (si cumulative alors NeBénéficiePas sinon Bénéficie)
+      -- Absent : BénéficeÀQualifier)
+
+  # TODO juridique : le membre de la famille n'est dans le champ que si le fonctionnaire est visé à D. 712-50 ; sinon HorsChamp. La même lecture de « et » que pour le fonctionnaire s'applique au lieu.
+  définition famille_bénéficie_D712_11 égal à
+    si (non fonctionnaire_mentionné_D712_50) ou (non membre_de_la_famille) alors HorsChamp
+    sinon si famille_réside_ou_séjourne_métropole et famille_réside_ou_séjourne_département_outre_mer alors Bénéficie
+    sinon si non famille_réside_ou_séjourne_métropole et non famille_réside_ou_séjourne_département_outre_mer alors NeBénéficiePas
+    sinon (selon appréciation_lecture_cumulative_lieux sous forme
+      -- Présent contenu cumulative : (si cumulative alors NeBénéficiePas sinon Bénéficie)
+      -- Absent : BénéficeÀQualifier)
+
+#[test]
+déclaration champ d'application TestBénéficieDeuxLieux:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestBénéficieDeuxLieux:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : fonctionnaire visé, résidence dans les deux lieux ; Bénéficie quelle que soit la lecture.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.bénéficie_D712_11_et_D712_12 = Bénéficie
+
+#[test]
+déclaration champ d'application TestHorsChampFonctionnaire:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestHorsChampFonctionnaire:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : même cas que le précédent, mais fonctionnaire non visé à D. 712-50 ; HorsChamp.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à faux
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.bénéficie_D712_11_et_D712_12 = HorsChamp
+
+#[test]
+déclaration champ d'application TestNeBénéficiePasAucunLieu:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestNeBénéficiePasAucunLieu:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : fonctionnaire visé, aucun des deux lieux ; NeBénéficiePas.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à faux
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à faux
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.bénéficie_D712_11_et_D712_12 = NeBénéficiePas
+
+#[test]
+déclaration champ d'application TestÀQualifierUnSeulLieu:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestÀQualifierUnSeulLieu:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : résidence en métropole seulement, lecture non retenue ; BénéficeÀQualifier.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à faux
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.bénéficie_D712_11_et_D712_12 = BénéficeÀQualifier
+
+#[test]
+déclaration champ d'application TestLectureDistributive:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestLectureDistributive:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : résidence en métropole seulement, lecture distributive retenue ; Bénéficie.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à faux
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Présent contenu faux
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.bénéficie_D712_11_et_D712_12 = Bénéficie
+
+#[test]
+déclaration champ d'application TestLectureCumulative:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestLectureCumulative:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : résidence en métropole seulement, lecture cumulative retenue ; NeBénéficiePas.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à faux
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Présent contenu vrai
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.bénéficie_D712_11_et_D712_12 = NeBénéficiePas
+
+#[test]
+déclaration champ d'application TestFamilleBénéficie:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestFamilleBénéficie:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : membre de la famille d'un fonctionnaire visé, famille dans les deux lieux ; Bénéficie.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à vrai
+  assertion bénéficiaire.famille_bénéficie_D712_11 = Bénéficie
+
+#[test]
+déclaration champ d'application TestFamilleMembreNonFamille:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestFamilleMembreNonFamille:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : même cas que le précédent, mais la personne n'est pas membre de la famille ; HorsChamp.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à vrai
+  assertion bénéficiaire.famille_bénéficie_D712_11 = HorsChamp
+
+#[test]
+déclaration champ d'application TestFamilleFonctionnaireNonVisé:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestFamilleFonctionnaireNonVisé:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : même cas que le premier, mais le fonctionnaire n'est pas visé à D. 712-50 ; HorsChamp.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à faux
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à vrai
+  assertion bénéficiaire.famille_bénéficie_D712_11 = HorsChamp
+
+#[test]
+déclaration champ d'application TestFamilleNeBénéficiePas:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestFamilleNeBénéficiePas:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : membre de la famille, famille hors des deux lieux ; NeBénéficiePas.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à faux
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.famille_bénéficie_D712_11 = NeBénéficiePas
+
+#[test]
+déclaration champ d'application TestFamilleÀQualifierUnSeulLieu:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestFamilleÀQualifierUnSeulLieu:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : famille dans un seul lieu, lecture non retenue ; BénéficeÀQualifier.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Absent
+  définition bénéficiaire.membre_de_la_famille égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.famille_bénéficie_D712_11 = BénéficeÀQualifier
+
+#[test]
+déclaration champ d'application TestFamilleLectureCumulative:
+  bénéficiaire champ d'application OutreMerD712_52
+
+champ d'application TestFamilleLectureCumulative:
+  # LEGIARTI000006738425, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2003-04-01|
+  # Cas d'essai synthétique : famille dans un seul lieu, lecture cumulative retenue ; NeBénéficiePas.
+  définition bénéficiaire.fonctionnaire_mentionné_D712_50 égal à vrai
+  définition bénéficiaire.réside_temporairement_métropole égal à vrai
+  définition bénéficiaire.réside_temporairement_département_outre_mer égal à vrai
+  définition bénéficiaire.appréciation_lecture_cumulative_lieux égal à Présent contenu vrai
+  définition bénéficiaire.membre_de_la_famille égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_métropole égal à vrai
+  définition bénéficiaire.famille_réside_ou_séjourne_département_outre_mer égal à faux
+  assertion bénéficiaire.famille_bénéficie_D712_11 = NeBénéficiePas
+```

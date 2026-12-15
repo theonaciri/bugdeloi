@@ -1,0 +1,175 @@
+#### Article R131-4|LEGIARTI000006678707
+
+La présentation et le protêt d'un chèque ne peuvent être faits qu'un jour ouvrable. Lorsque le dernier jour du délai fixé pour l'accomplissement des actes relatifs au chèque, et notamment pour la présentation ou pour l'établissement du protêt, est un jour férié légal, ce délai est prorogé jusqu'au premier jour ouvrable qui en suit l'expiration. Les jours fériés intermédiaires sont compris dans la computation du délai. Aux jours fériés légaux sont assimilés les jours où, aux termes des dispositions en vigueur, aucun paiement ne peut être exigé ni aucun protêt dressé.
+
+Interface `ProrogationDelaiActesCheque@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+Le guichet fournit le jour du terme, son statut (férié ou assimilé, ouvrable), la liste des jours ouvrés suivants et la lecture retenue pour un terme non ouvrable non férié. Sans lecture, le résultat reste `ProrogationAQualifier` ou `DateLimiteAQualifier`.
+
+```catala
+déclaration énumération ProrogationDelaiCheque:
+  -- Proroge
+  -- NonProroge
+  -- ProrogationAQualifier
+
+déclaration énumération DateLimiteActeCheque:
+  -- DateLimite contenu date
+  -- CalendrierInsuffisant
+  -- DateLimiteAQualifier
+
+déclaration champ d'application ProrogationDelaiActesCheque:
+  entrée date_d_application contenu date
+  entrée dernier_jour_du_delai contenu date
+  entrée jour_du_terme_est_ferie_ou_assimile contenu booléen
+  entrée jours_ouvrés_suivant_terme contenu liste de date
+  entrée dernier_jour_du_delai_est_ouvrable contenu booléen
+  entrée appréciation_prorogation_jour_non_ouvrable contenu optionnel de booléen
+  entrée jour_de_l_acte_est_ouvrable contenu booléen
+  résultat delai_proroge contenu ProrogationDelaiCheque
+  résultat date_limite_effective contenu DateLimiteActeCheque
+  résultat acte_peut_etre_accompli contenu booléen
+  interne premier_jour_ouvre_suivant contenu date
+  interne prorogation_s_applique contenu booléen
+  interne est_a_qualifier contenu booléen
+
+# LEGIARTI000006678707, version applicable à compter du 2006-09-07 : début de validité de la version.
+champ d'application ProrogationDelaiActesCheque:
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006678707, phrase 1 : l'acte ne peut être fait qu'un jour ouvrable ; le calendrier fournit ce caractère.
+  définition acte_peut_etre_accompli égal à jour_de_l_acte_est_ouvrable
+
+  # LEGIARTI000006678707, phrase 2 : premier jour ouvrable suivant le terme ; la liste est dans l'ordre, son minimum est le premier élément. Valeur neutre de calcul absente du texte.
+  définition premier_jour_ouvre_suivant égal à
+    combine tout d parmi jours_ouvrés_suivant_terme
+    dans s initialement |2999-01-01|
+    avec (si d < s alors d sinon s)
+
+  # TODO juridique : lecture de la phrase 2 pour un terme non ouvrable qui n'est pas férié légal (ex. samedi). Le texte ne tranche pas ; la lecture A (non prorogé) ou B (prorogé) est fournie par le guichet via appréciation_prorogation_jour_non_ouvrable.
+  définition prorogation_s_applique égal à
+    jour_du_terme_est_ferie_ou_assimile
+    ou ((non dernier_jour_du_delai_est_ouvrable) et (appréciation_prorogation_jour_non_ouvrable = Présent contenu vrai))
+
+  définition est_a_qualifier égal à
+    (non jour_du_terme_est_ferie_ou_assimile)
+    et (non dernier_jour_du_delai_est_ouvrable)
+    et (appréciation_prorogation_jour_non_ouvrable = Absent)
+
+  définition delai_proroge sous condition prorogation_s_applique conséquence égal à Proroge
+  définition delai_proroge sous condition (non prorogation_s_applique) et (non est_a_qualifier) conséquence égal à NonProroge
+  définition delai_proroge sous condition est_a_qualifier conséquence égal à ProrogationAQualifier
+
+  # LEGIARTI000006678707, phrase 2 : prorogation jusqu'au premier jour ouvrable suivant ; 0 jour ouvré fourni signifie calendrier insuffisant.
+  définition date_limite_effective sous condition prorogation_s_applique conséquence égal à
+    (si (nombre de jours_ouvrés_suivant_terme) = 0 alors CalendrierInsuffisant sinon DateLimite contenu premier_jour_ouvre_suivant)
+  définition date_limite_effective sous condition (non prorogation_s_applique) et (non est_a_qualifier) conséquence égal à DateLimite contenu dernier_jour_du_delai
+  définition date_limite_effective sous condition est_a_qualifier conséquence égal à DateLimiteAQualifier
+
+#[test]
+déclaration champ d'application TestProrogationDelaiActesCheque:
+  x champ d'application ProrogationDelaiActesCheque
+
+champ d'application TestProrogationDelaiActesCheque:
+  # LEGIARTI000006678707, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # LEGIARTI000006678707, cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 décembre 2026 férié, lundi 28 suivant.
+  définition x.dernier_jour_du_delai égal à |2026-12-25|
+  définition x.jour_du_terme_est_ferie_ou_assimile égal à vrai
+  définition x.jours_ouvrés_suivant_terme égal à [|2026-12-28|]
+  définition x.dernier_jour_du_delai_est_ouvrable égal à faux
+  définition x.appréciation_prorogation_jour_non_ouvrable égal à Absent
+  définition x.jour_de_l_acte_est_ouvrable égal à faux
+  assertion x.delai_proroge = Proroge
+  assertion x.date_limite_effective = DateLimite contenu |2026-12-28|
+  assertion x.acte_peut_etre_accompli = faux
+
+#[test]
+déclaration champ d'application TestProrogationDelaiActesCheque2:
+  x champ d'application ProrogationDelaiActesCheque
+
+champ d'application TestProrogationDelaiActesCheque2:
+  # LEGIARTI000006678707, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # LEGIARTI000006678707, cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mardi 15 décembre 2026 ouvrable, sans prorogation.
+  définition x.dernier_jour_du_delai égal à |2026-12-15|
+  définition x.jour_du_terme_est_ferie_ou_assimile égal à faux
+  définition x.jours_ouvrés_suivant_terme égal à [|2026-12-16|]
+  définition x.dernier_jour_du_delai_est_ouvrable égal à vrai
+  définition x.appréciation_prorogation_jour_non_ouvrable égal à Absent
+  définition x.jour_de_l_acte_est_ouvrable égal à vrai
+  assertion x.delai_proroge = NonProroge
+  assertion x.date_limite_effective = DateLimite contenu |2026-12-15|
+  assertion x.acte_peut_etre_accompli = vrai
+
+#[test]
+déclaration champ d'application TestProrogationDelaiActesCheque3:
+  x champ d'application ProrogationDelaiActesCheque
+
+champ d'application TestProrogationDelaiActesCheque3:
+  # LEGIARTI000006678707, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # LEGIARTI000006678707, cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; samedi 12 décembre 2026 non ouvrable non férié, lecture B retenue, lundi 14 suivant.
+  définition x.dernier_jour_du_delai égal à |2026-12-12|
+  définition x.jour_du_terme_est_ferie_ou_assimile égal à faux
+  définition x.jours_ouvrés_suivant_terme égal à [|2026-12-14|]
+  définition x.dernier_jour_du_delai_est_ouvrable égal à faux
+  définition x.appréciation_prorogation_jour_non_ouvrable égal à Présent contenu vrai
+  définition x.jour_de_l_acte_est_ouvrable égal à faux
+  assertion x.delai_proroge = Proroge
+  assertion x.date_limite_effective = DateLimite contenu |2026-12-14|
+  assertion x.acte_peut_etre_accompli = faux
+
+#[test]
+déclaration champ d'application TestProrogationDelaiActesCheque4:
+  x champ d'application ProrogationDelaiActesCheque
+
+champ d'application TestProrogationDelaiActesCheque4:
+  # LEGIARTI000006678707, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # LEGIARTI000006678707, cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; samedi 12 décembre 2026, lecture A retenue, pas de prorogation.
+  définition x.dernier_jour_du_delai égal à |2026-12-12|
+  définition x.jour_du_terme_est_ferie_ou_assimile égal à faux
+  définition x.jours_ouvrés_suivant_terme égal à [|2026-12-14|]
+  définition x.dernier_jour_du_delai_est_ouvrable égal à faux
+  définition x.appréciation_prorogation_jour_non_ouvrable égal à Présent contenu faux
+  définition x.jour_de_l_acte_est_ouvrable égal à faux
+  assertion x.delai_proroge = NonProroge
+  assertion x.date_limite_effective = DateLimite contenu |2026-12-12|
+  assertion x.acte_peut_etre_accompli = faux
+
+#[test]
+déclaration champ d'application TestProrogationDelaiActesCheque5:
+  x champ d'application ProrogationDelaiActesCheque
+
+champ d'application TestProrogationDelaiActesCheque5:
+  # LEGIARTI000006678707, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # LEGIARTI000006678707, cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; samedi 12 décembre 2026 sans lecture retenue, qualification en attente.
+  définition x.dernier_jour_du_delai égal à |2026-12-12|
+  définition x.jour_du_terme_est_ferie_ou_assimile égal à faux
+  définition x.jours_ouvrés_suivant_terme égal à [|2026-12-14|]
+  définition x.dernier_jour_du_delai_est_ouvrable égal à faux
+  définition x.appréciation_prorogation_jour_non_ouvrable égal à Absent
+  définition x.jour_de_l_acte_est_ouvrable égal à faux
+  assertion x.delai_proroge = ProrogationAQualifier
+  assertion x.date_limite_effective = DateLimiteAQualifier
+  assertion x.acte_peut_etre_accompli = faux
+
+#[test]
+déclaration champ d'application TestProrogationDelaiActesCheque6:
+  x champ d'application ProrogationDelaiActesCheque
+
+champ d'application TestProrogationDelaiActesCheque6:
+  # LEGIARTI000006678707, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-09-07|
+  # LEGIARTI000006678707, cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 décembre 2026 férié sans jour ouvré suivant fourni, calendrier insuffisant.
+  définition x.dernier_jour_du_delai égal à |2026-12-25|
+  définition x.jour_du_terme_est_ferie_ou_assimile égal à vrai
+  définition x.jours_ouvrés_suivant_terme égal à []
+  définition x.dernier_jour_du_delai_est_ouvrable égal à faux
+  définition x.appréciation_prorogation_jour_non_ouvrable égal à Absent
+  définition x.jour_de_l_acte_est_ouvrable égal à faux
+  assertion x.delai_proroge = Proroge
+  assertion x.date_limite_effective = CalendrierInsuffisant
+  assertion x.acte_peut_etre_accompli = faux
+```

@@ -1,0 +1,210 @@
+#### Article D766-21|LEGIARTI000006738765
+
+Toute propagande à l'étranger est interdite, à l'exception de l'envoi ou de la remise aux électeurs, sous pli fermé, des circulaires et bulletins de vote des candidats, effectués par le secrétariat général du conseil supérieur des Français de l'étranger.
+
+Interface `PropagandeElectoraleEtrangerCfe@v1`. Version applicable à compter du 2002-04-21, sans date de fin connue.
+
+L'appelant fournit la qualification de propagande (appréciation), les faits (lieu, mode, expéditeur, destinataire, nature du document) et la date d'application. La sortie indique si l'acte est hors du champ de l'article, s'il relève de l'exception de l'envoi ou de la remise officiels, ou s'il est interdit.
+
+```catala
+déclaration énumération PropagandeElectoraleEtrangerCfeLieu:
+  -- ALEtranger
+  -- EnFrance
+
+déclaration énumération PropagandeElectoraleEtrangerCfeMode:
+  -- EnvoiSousPliFerme
+  -- RemiseSousPliFerme
+  -- Autre
+
+déclaration énumération PropagandeElectoraleEtrangerCfeExpediteur:
+  -- SecretariatGeneralConseilSuperieur
+  -- AutreExpediteur
+
+déclaration énumération PropagandeElectoraleEtrangerCfeDecision:
+  -- HorsChamp
+  -- ExceptionApplicable
+  -- PropagandeInterdite
+
+déclaration champ d'application PropagandeElectoraleEtrangerCfe:
+  entrée date_d_application contenu date
+  entrée appréciation_caractere_de_propagande contenu booléen
+  entrée lieu contenu PropagandeElectoraleEtrangerCfeLieu
+  entrée mode contenu PropagandeElectoraleEtrangerCfeMode
+  entrée expediteur contenu PropagandeElectoraleEtrangerCfeExpediteur
+  entrée destinataire_est_electeur contenu booléen
+  entrée document_est_circulaire_ou_bulletin contenu booléen
+  résultat propagande_interdite contenu PropagandeElectoraleEtrangerCfeDecision
+  interne est_a_l_etranger contenu booléen
+  interne est_envoi_officiel contenu booléen
+
+champ d'application PropagandeElectoraleEtrangerCfe:
+  # LEGIARTI000006738765, date de début de la version : la règle s'applique dès le 2002-04-21.
+  assertion date_d_application >= |2002-04-21|
+
+  définition est_a_l_etranger égal à (lieu = ALEtranger)
+  définition est_envoi_officiel égal à
+    ((mode = EnvoiSousPliFerme) ou (mode = RemiseSousPliFerme))
+    et (expediteur = SecretariatGeneralConseilSuperieur)
+    et destinataire_est_electeur
+    et document_est_circulaire_ou_bulletin
+
+  # Article D766-21, phrase unique : hors de l'interdiction, la sortie vaut HorsChamp (fiche d'analyse, classement des alinéas).
+  étiquette cadre_hors_champ
+  définition propagande_interdite égal à HorsChamp
+
+  # Article D766-21, phrase unique : toute propagande à l'étranger est interdite.
+  étiquette interdiction exception cadre_hors_champ
+  définition propagande_interdite sous condition
+    appréciation_caractere_de_propagande et est_a_l_etranger
+    conséquence égal à PropagandeInterdite
+
+  # Article D766-21, phrase unique : exception de l'envoi ou de la remise aux électeurs, sous pli fermé, des circulaires et bulletins par le secrétariat général.
+  étiquette dérogation_officielle exception interdiction
+  définition propagande_interdite sous condition
+    appréciation_caractere_de_propagande et est_a_l_etranger et est_envoi_officiel
+    conséquence égal à ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestInterdictionAutre:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestInterdictionAutre:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mode Autre, donc hors exception.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à Autre
+  # Cas d'essai synthétique : expéditeur et destinataire conformes à l'exception, le mode seul l'écarte.
+  définition acte.expediteur égal à SecretariatGeneralConseilSuperieur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à vrai
+  # Résultat attendu : l'exception exige un envoi ou une remise sous pli fermé ; le mode Autre la écarte.
+  assertion acte.propagande_interdite = PropagandeInterdite
+
+#[test]
+déclaration champ d'application TestExceptionEnvoi:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestExceptionEnvoi:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : toutes les conditions de l'exception réunies, mode envoi sous pli fermé.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à EnvoiSousPliFerme
+  # Cas d'essai synthétique : expéditeur, destinataire électeur et document circulaire.
+  définition acte.expediteur égal à SecretariatGeneralConseilSuperieur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à vrai
+  # Résultat attendu : toutes les conditions de l'exception sont réunies.
+  assertion acte.propagande_interdite = ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestExceptionRemise:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestExceptionRemise:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : remise sous pli fermé, les autres conditions de l'exception réunies.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à RemiseSousPliFerme
+  # Cas d'essai synthétique : expéditeur, destinataire électeur et document circulaire.
+  définition acte.expediteur égal à SecretariatGeneralConseilSuperieur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à vrai
+  # Résultat attendu : la remise sous pli fermé relève de l'exception.
+  assertion acte.propagande_interdite = ExceptionApplicable
+
+#[test]
+déclaration champ d'application TestHorsChampAppreciation:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestHorsChampAppreciation:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : l'acte n'est pas une propagande, les autres faits réunissent l'exception.
+  définition acte.appréciation_caractere_de_propagande égal à faux
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à EnvoiSousPliFerme
+  # Cas d'essai synthétique : expéditeur, destinataire électeur et document circulaire.
+  définition acte.expediteur égal à SecretariatGeneralConseilSuperieur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à vrai
+  # Résultat attendu : hors du champ, l'article ne s'applique pas à un acte qui n'est pas une propagande.
+  assertion acte.propagande_interdite = HorsChamp
+
+#[test]
+déclaration champ d'application TestHorsChampFrance:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestHorsChampFrance:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : propagande en France, le reste identique à une propagande à l'étranger.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à EnFrance
+  définition acte.mode égal à Autre
+  # Cas d'essai synthétique : expéditeur, destinataire électeur et document circulaire.
+  définition acte.expediteur égal à AutreExpediteur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à faux
+  # Résultat attendu : l'article ne vise que la propagande à l'étranger ; en France, il ne régit pas le cas.
+  assertion acte.propagande_interdite = HorsChamp
+
+#[test]
+déclaration champ d'application TestAutreExpediteur:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestAutreExpediteur:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : envoi sous pli fermé, mais expéditeur autre que le secrétariat général.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à EnvoiSousPliFerme
+  # Cas d'essai synthétique : destinataire électeur et document circulaire.
+  définition acte.expediteur égal à AutreExpediteur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à vrai
+  # Résultat attendu : le secrétariat général est exigé ; un autre expéditeur écarte l'exception.
+  assertion acte.propagande_interdite = PropagandeInterdite
+
+#[test]
+déclaration champ d'application TestDestinataireNonElecteur:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestDestinataireNonElecteur:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : toutes les conditions réunies sauf le destinataire, qui n'est pas électeur.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à EnvoiSousPliFerme
+  # Cas d'essai synthétique : expéditeur et document circulaire.
+  définition acte.expediteur égal à SecretariatGeneralConseilSuperieur
+  définition acte.destinataire_est_electeur égal à faux
+  définition acte.document_est_circulaire_ou_bulletin égal à vrai
+  # Résultat attendu : sans destinataire électeur, l'exception ne s'applique pas.
+  assertion acte.propagande_interdite = PropagandeInterdite
+
+#[test]
+déclaration champ d'application TestDocumentNonCirculaire:
+  acte champ d'application PropagandeElectoraleEtrangerCfe
+
+champ d'application TestDocumentNonCirculaire:
+  # LEGIARTI000006738765, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2002-04-21|
+  # Cas d'essai synthétique : toutes les conditions réunies sauf le document, qui n'est ni circulaire ni bulletin.
+  définition acte.appréciation_caractere_de_propagande égal à vrai
+  définition acte.lieu égal à ALEtranger
+  définition acte.mode égal à EnvoiSousPliFerme
+  # Cas d'essai synthétique : expéditeur et destinataire électeur.
+  définition acte.expediteur égal à SecretariatGeneralConseilSuperieur
+  définition acte.destinataire_est_electeur égal à vrai
+  définition acte.document_est_circulaire_ou_bulletin égal à faux
+  # Résultat attendu : l'exception ne vise que les circulaires et bulletins de vote des candidats.
+  assertion acte.propagande_interdite = PropagandeInterdite
+```

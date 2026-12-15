@@ -1,0 +1,61 @@
+#### Article D541-1|LEGIARTI000006737166
+
+Le taux servant au calcul de l'allocation d'éducation de l'enfant handicapé proprement dite est fixé en pourcentage de la base mensuelle prévue à l'article L. 551-1 à 32 p. 100 pour chaque enfant à charge répondant aux conditions prévues à l'article R. 541-1.
+
+Interface `TauxAeehProprementDite@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+Le champ d'application reçoit la base mensuelle et le nombre d'enfants à charge remplissant les conditions de R. 541-1. Il calcule le taux de 32 p. 100, le montant par enfant et le montant total pour les enfants à charge.
+
+```catala
+déclaration champ d'application TauxAeehProprementDite:
+  entrée date_d_application contenu date
+  entrée base_mensuelle_de_calcul_des_allocations_familiales contenu argent
+  entrée nombre_d_enfants_à_charge_remplissant_les_conditions_de_l_article_R541_1 contenu entier
+  résultat taux_appliqué contenu décimal
+  résultat montant_par_enfant_à_charge contenu argent
+  résultat montant_total_pour_les_enfants_à_charge contenu argent
+
+champ d'application TauxAeehProprementDite:
+  # LEGIARTI000006737166, article D541-1 : version applicable à compter du 2006-01-01.
+  assertion date_d_application >= |2006-01-01|
+
+  # CSS, article D541-1 : taux de 32 p. 100, soit 0,32.
+  définition taux_appliqué égal à 0,32
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de la base par le taux.
+  # CSS, article D541-1 : 32 p. 100 de la base mensuelle prévue à l'article L. 551-1, soit 0,32.
+  définition montant_par_enfant_à_charge égal à base_mensuelle_de_calcul_des_allocations_familiales * 0,32
+
+  # Somme des montants par enfant à charge remplissant les conditions de R. 541-1.
+  définition montant_total_pour_les_enfants_à_charge égal à montant_par_enfant_à_charge * (décimal de nombre_d_enfants_à_charge_remplissant_les_conditions_de_l_article_R541_1)
+
+#[test]
+déclaration champ d'application TestTauxAeehProprementDite:
+  x champ d'application TauxAeehProprementDite
+
+champ d'application TestTauxAeehProprementDite:
+  # LEGIARTI000006737166, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 32 % de 1 000 € = 320 € par enfant, 2 enfants = 640 €.
+  définition x.base_mensuelle_de_calcul_des_allocations_familiales égal à 1 000 €
+  définition x.nombre_d_enfants_à_charge_remplissant_les_conditions_de_l_article_R541_1 égal à 2
+  # CSS, article D541-1 : 32 p. 100, soit 0,32.
+  assertion x.taux_appliqué = 0,32
+  assertion x.montant_par_enfant_à_charge = 320 €
+  assertion x.montant_total_pour_les_enfants_à_charge = 640 €
+
+#[test]
+déclaration champ d'application TestTauxAeehProprementDiteSansEnfant:
+  x champ d'application TauxAeehProprementDite
+
+champ d'application TestTauxAeehProprementDiteSansEnfant:
+  # LEGIARTI000006737166, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans enfant à charge, le total est nul.
+  définition x.base_mensuelle_de_calcul_des_allocations_familiales égal à 1 000 €
+  définition x.nombre_d_enfants_à_charge_remplissant_les_conditions_de_l_article_R541_1 égal à 0
+  # CSS, article D541-1 : 32 p. 100, soit 0,32.
+  assertion x.taux_appliqué = 0,32
+  assertion x.montant_par_enfant_à_charge = 320 €
+  assertion x.montant_total_pour_les_enfants_à_charge = 0 €
+```

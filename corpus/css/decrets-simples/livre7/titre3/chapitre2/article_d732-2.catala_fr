@@ -1,0 +1,92 @@
+#### Article D732-2|LEGIARTI000006738939
+
+Le président de la commission peut faire appel à des rapporteurs extérieurs qui perçoivent pour les dossiers qu'ils rapportent une rémunération égale au produit d'un nombre de vacations horaires par le taux unitaire de ces vacations. Le nombre de vacations alloué par dossier est fixé par le président de la commission. Le taux unitaire des vacations est fixé à 1/1 000 du traitement brut annuel afférent à l'indice brut 494 soumis à retenue pour pension. Ces vacations sont exclusives de toute autre rémunération pour travaux effectués pour le compte du ministre chargé de la sécurité sociale.
+
+Interface `VacationsRapporteursExterieursD7322@v1`. Version applicable à compter du 1991-04-08, sans date de fin connue.
+
+Le président peut désigner un rapporteur extérieur, dont la rémunération est le produit du nombre de vacations par le taux unitaire (1/1 000 du traitement brut annuel de l'indice 494). Si le texte exclut cette rémunération, elle est nulle ; sans rapporteur désigné, elle est `Absent`.
+
+```catala
+déclaration champ d'application VacationsRapporteursExterieursD7322:
+  entrée date_d_application contenu date
+  entrée rapporteur_exterieur_designe contenu booléen
+  entrée nombre_de_vacations_horaires_par_dossier contenu entier
+  entrée traitement_brut_annuel_indice_brut_494 contenu argent
+  entrée autre_remuneration_pour_travaux_pour_le_ministre contenu booléen
+  résultat taux_unitaire_d_une_vacation contenu argent
+  résultat remuneration_par_dossier contenu optionnel de argent
+  résultat vacations_exclues_par_une_autre_remuneration contenu booléen
+
+champ d'application VacationsRapporteursExterieursD7322:
+  # LEGIARTI000006738939, version applicable à compter du 1991-04-08.
+  assertion date_d_application >= |1991-04-08|
+
+  # CSS, article D732-2, troisième phrase : taux unitaire égal à 1/1 000 du traitement brut annuel de l'indice 494.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime, l'écart possible reste inférieur à 1 €.
+  définition taux_unitaire_d_une_vacation égal à traitement_brut_annuel_indice_brut_494 / 1000,0
+
+  # CSS, article D732-2, première phrase : rémunération égale au produit du nombre de vacations par le taux unitaire.
+  étiquette règle_de_rémunération
+  définition remuneration_par_dossier sous condition rapporteur_exterieur_designe
+    conséquence égal à Présent contenu (taux_unitaire_d_une_vacation * (décimal de nombre_de_vacations_horaires_par_dossier))
+
+  # CSS, article D732-2, quatrième phrase : vacations exclusives de toute autre rémunération, rémunération nulle.
+  exception règle_de_rémunération
+  définition remuneration_par_dossier sous condition rapporteur_exterieur_designe et autre_remuneration_pour_travaux_pour_le_ministre
+    conséquence égal à Présent contenu 0 €
+
+  # CSS, article D732-2, première phrase : sans rapporteur extérieur désigné, pas de rémunération.
+  définition remuneration_par_dossier sous condition non rapporteur_exterieur_designe
+    conséquence égal à Absent
+
+  définition vacations_exclues_par_une_autre_remuneration égal à
+    rapporteur_exterieur_designe et autre_remuneration_pour_travaux_pour_le_ministre
+
+#[test]
+déclaration champ d'application TestVacationsStandard:
+  x champ d'application VacationsRapporteursExterieursD7322
+
+champ d'application TestVacationsStandard:
+  # LEGIARTI000006738939, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1991-04-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 000 € / 1 000 = 60 € ; 60 € × 3 = 180 €.
+  définition x.rapporteur_exterieur_designe égal à vrai
+  définition x.nombre_de_vacations_horaires_par_dossier égal à 3
+  définition x.traitement_brut_annuel_indice_brut_494 égal à 60 000 €
+  définition x.autre_remuneration_pour_travaux_pour_le_ministre égal à faux
+  assertion x.taux_unitaire_d_une_vacation = 60 €
+  assertion x.remuneration_par_dossier = Présent contenu 180 €
+  assertion x.vacations_exclues_par_une_autre_remuneration = faux
+
+#[test]
+déclaration champ d'application TestSansRapporteur:
+  x champ d'application VacationsRapporteursExterieursD7322
+
+champ d'application TestSansRapporteur:
+  # LEGIARTI000006738939, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1991-04-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rapporteur désigné, la rémunération est Absent.
+  définition x.rapporteur_exterieur_designe égal à faux
+  définition x.nombre_de_vacations_horaires_par_dossier égal à 3
+  définition x.traitement_brut_annuel_indice_brut_494 égal à 60 000 €
+  définition x.autre_remuneration_pour_travaux_pour_le_ministre égal à faux
+  assertion x.taux_unitaire_d_une_vacation = 60 €
+  assertion x.remuneration_par_dossier = Absent
+  assertion x.vacations_exclues_par_une_autre_remuneration = faux
+
+#[test]
+déclaration champ d'application TestVacationsExclues:
+  x champ d'application VacationsRapporteursExterieursD7322
+
+champ d'application TestVacationsExclues:
+  # LEGIARTI000006738939, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1991-04-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre rémunération pour le ministre, donc rémunération nulle.
+  définition x.rapporteur_exterieur_designe égal à vrai
+  définition x.nombre_de_vacations_horaires_par_dossier égal à 3
+  définition x.traitement_brut_annuel_indice_brut_494 égal à 60 000 €
+  définition x.autre_remuneration_pour_travaux_pour_le_ministre égal à vrai
+  assertion x.taux_unitaire_d_une_vacation = 60 €
+  assertion x.remuneration_par_dossier = Présent contenu 0 €
+  assertion x.vacations_exclues_par_une_autre_remuneration = vrai
+```

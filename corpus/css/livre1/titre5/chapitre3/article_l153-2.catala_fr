@@ -1,0 +1,75 @@
+#### Article L153-2|LEGIARTI000006740511
+
+Les budgets des organismes de base ainsi que des établissements qu'ils gèrent sont soumis à l'approbation de leur organisme national de rattachement. Toutefois, les budgets des établissements relevant de la compétence tarifaire de l'Etat demeurent soumis à l'approbation de l'autorité compétente de l'Etat.
+
+Interface `ApprobationBudgetsSécuritéSociale@v1`. Version applicable à compter du 1994-07-27, sans date de fin connue.
+
+Le champ d'application reçoit la date d'application, si le budget concerne un établissement, et si les tarifs de cet établissement relèvent de la compétence de l'État. Il renvoie l'autorité à laquelle le budget est soumis pour approbation.
+
+```catala
+déclaration énumération AutoritéApprobationBudget:
+  -- OrganismeNationalDeRattachement
+  -- AutoritéCompétenteDeLÉtat
+
+déclaration champ d'application ApprobationBudgetsSécuritéSociale:
+  entrée date_d_application contenu date
+  entrée est_un_établissement contenu booléen
+  entrée relève_de_la_compétence_tarifaire_de_l_état contenu booléen
+  résultat autorité_d_approbation contenu AutoritéApprobationBudget
+
+champ d'application ApprobationBudgetsSécuritéSociale:
+  # LEGIARTI000006740511, date de début de la version : le texte ne vaut qu'à compter du 1994-07-27.
+  assertion date_d_application >= |1994-07-27|
+
+  # LEGIARTI000006740511, premier alinéa : les budgets des organismes de base et de leurs établissements sont soumis à l'approbation de l'organisme national de rattachement.
+  étiquette règle_générale
+  définition autorité_d_approbation égal à OrganismeNationalDeRattachement
+
+  # LEGIARTI000006740511, second alinéa (« Toutefois ») : les budgets des établissements relevant de la compétence tarifaire de l'État demeurent soumis à l'autorité compétente de l'État.
+  exception règle_générale
+  définition autorité_d_approbation sous condition est_un_établissement et relève_de_la_compétence_tarifaire_de_l_état conséquence égal à AutoritéCompétenteDeLÉtat
+
+#[test]
+déclaration champ d'application TestOrganismeDeBase:
+  x champ d'application ApprobationBudgetsSécuritéSociale
+
+champ d'application TestOrganismeDeBase:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; budget de l'organisme de base lui-même : rattachement national.
+  définition x.date_d_application égal à |1994-07-27|
+  définition x.est_un_établissement égal à faux
+  définition x.relève_de_la_compétence_tarifaire_de_l_état égal à faux
+  assertion x.autorité_d_approbation = OrganismeNationalDeRattachement
+
+#[test]
+déclaration champ d'application TestOrganismeDeBaseTarifsÉtat:
+  x champ d'application ApprobationBudgetsSécuritéSociale
+
+champ d'application TestOrganismeDeBaseTarifsÉtat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans établissement, la compétence tarifaire de l'État ne change rien : rattachement national.
+  définition x.date_d_application égal à |1994-07-27|
+  définition x.est_un_établissement égal à faux
+  définition x.relève_de_la_compétence_tarifaire_de_l_état égal à vrai
+  assertion x.autorité_d_approbation = OrganismeNationalDeRattachement
+
+#[test]
+déclaration champ d'application TestEtablissementHorsCompétenceÉtat:
+  x champ d'application ApprobationBudgetsSécuritéSociale
+
+champ d'application TestEtablissementHorsCompétenceÉtat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement dont les tarifs ne relèvent pas de l'État : rattachement national.
+  définition x.date_d_application égal à |1994-07-27|
+  définition x.est_un_établissement égal à vrai
+  définition x.relève_de_la_compétence_tarifaire_de_l_état égal à faux
+  assertion x.autorité_d_approbation = OrganismeNationalDeRattachement
+
+#[test]
+déclaration champ d'application TestEtablissementCompétenceÉtat:
+  x champ d'application ApprobationBudgetsSécuritéSociale
+
+champ d'application TestEtablissementCompétenceÉtat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement dont les tarifs relèvent de la compétence de l'État : autorité de l'État.
+  définition x.date_d_application égal à |1994-07-27|
+  définition x.est_un_établissement égal à vrai
+  définition x.relève_de_la_compétence_tarifaire_de_l_état égal à vrai
+  assertion x.autorité_d_approbation = AutoritéCompétenteDeLÉtat
+```

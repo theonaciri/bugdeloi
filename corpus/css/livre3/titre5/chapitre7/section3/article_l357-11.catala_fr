@@ -1,0 +1,211 @@
+#### Article L357-11|LEGIARTI000006742695
+
+Les titulaires de pensions de veuves ou de veufs allouées par application du code local des assurances sociales reçoivent une pension égale à une fraction de la pension d'invalidité qui a ou eût été accordée en vertu de l'article L. 357-8 au " de cujus ". Il en est de même pour les titulaires de pensions de veufs ou de veuves dues au titre de la loi du 20 décembre 1911 lorsque ceux-ci dépassent l'âge fixé en application du premier alinéa de l'article L. 357-2, ou sont atteints d'une incapacité de travail excédant le taux fixé en application de l'article L. 357-8 et appréciée dans les conditions de l'article 1258 du code local des assurances sociales.
+
+Interface `PensionVeuveL357_11@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le champ d’application reçoit le régime de pension, la pension d’invalidité éventuelle du de cujus et les données du titulaire ; il rend la pension attribuée, l’absence de droit faute de conditions réunies, ou l’impossibilité de calculer faute de pension d’invalidité connue.
+
+```catala
+déclaration énumération PensionVeuveL357_11Régime:
+  -- CodeLocalDesAssurancesSociales
+  -- LoiDu20Décembre1911
+
+déclaration énumération PensionVeuveL357_11Issue:
+  -- PensionDéterminée contenu argent
+  -- ConditionsNonRemplies
+  -- PensionDInvaliditéInconnue
+
+déclaration champ d'application PensionVeuveL357_11:
+  entrée date_d_application contenu date
+  entrée régime contenu PensionVeuveL357_11Régime
+  entrée pension_d_invalidité_du_de_cujus contenu optionnel de argent
+  entrée taux_appliqué contenu décimal
+  entrée âge_du_titulaire contenu entier
+  entrée âge_fixé_L357_2 contenu entier
+  entrée taux_d_incapacité_de_travail contenu décimal
+  entrée taux_fixé_L357_8 contenu décimal
+  entrée appréciation_incapacité_appréciée_selon_article_1258 contenu booléen
+  résultat pension_attribuée contenu PensionVeuveL357_11Issue
+  interne conditions_loi_1911_remplies contenu booléen
+
+champ d'application PensionVeuveL357_11:
+  # LEGIARTI000006742695 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L357-11, second alinéa : âge dépassé ou incapacité excédant le taux, appréciée selon l’article 1258.
+  définition conditions_loi_1911_remplies égal à
+    âge_du_titulaire > âge_fixé_L357_2 ou
+    (taux_d_incapacité_de_travail > taux_fixé_L357_8 et
+     appréciation_incapacité_appréciée_selon_article_1258)
+
+  # Article L357-11, premier alinéa : titulaires du code local des assurances sociales.
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime.
+  définition pension_attribuée sous condition (régime = CodeLocalDesAssurancesSociales) conséquence égal à
+    selon pension_d_invalidité_du_de_cujus sous forme
+    -- Présent contenu pension : PensionDéterminée contenu (pension * taux_appliqué)
+    -- Absent : PensionDInvaliditéInconnue
+
+  # Article L357-11, second alinéa : titulaires de la loi du 20 décembre 1911 hors des conditions.
+  définition pension_attribuée sous condition (régime = LoiDu20Décembre1911 et non conditions_loi_1911_remplies) conséquence égal à ConditionsNonRemplies
+
+  # Article L357-11, second alinéa : conditions réunies, la pension suit la règle du premier alinéa.
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime.
+  définition pension_attribuée sous condition (régime = LoiDu20Décembre1911 et conditions_loi_1911_remplies) conséquence égal à
+    selon pension_d_invalidité_du_de_cujus sous forme
+    -- Présent contenu pension : PensionDéterminée contenu (pension * taux_appliqué)
+    -- Absent : PensionDInvaliditéInconnue
+
+#[test]
+déclaration champ d'application TestCodeLocalPensionConnue:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestCodeLocalPensionConnue:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € × 0,5 = 500 €.
+  définition x.régime égal à CodeLocalDesAssurancesSociales
+  définition x.pension_d_invalidité_du_de_cujus égal à Présent contenu 1 000 €
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 60
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,2
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à faux
+  assertion x.pension_attribuée = PensionDéterminée contenu 500 €
+
+#[test]
+déclaration champ d'application TestCodeLocalPensionInconnue:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestCodeLocalPensionInconnue:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : pension d’invalidité du de cujus inconnue.
+  définition x.régime égal à CodeLocalDesAssurancesSociales
+  définition x.pension_d_invalidité_du_de_cujus égal à Absent
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 60
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,2
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à faux
+  assertion x.pension_attribuée = PensionDInvaliditéInconnue
+
+#[test]
+déclaration champ d'application TestLoi1911ConditionsNonRemplies:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911ConditionsNonRemplies:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : âge et incapacité sous les seuils, pension inconnue ; les conditions passent avant l’inconnue.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Absent
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 60
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,2
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à vrai
+  assertion x.pension_attribuée = ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestLoi1911AgeDépassé:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911AgeDépassé:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 66 > 65 ; 1 000 € × 0,5 = 500 €.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Présent contenu 1 000 €
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 66
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,2
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à faux
+  assertion x.pension_attribuée = PensionDéterminée contenu 500 €
+
+#[test]
+déclaration champ d'application TestLoi1911IncapacitéAppréciée:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911IncapacitéAppréciée:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : âge non dépassé, 0,6 > 0,5 et incapacité appréciée ; 1 000 € × 0,25 = 250 €.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Présent contenu 1 000 €
+  définition x.taux_appliqué égal à 0,25
+  définition x.âge_du_titulaire égal à 65
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,6
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à vrai
+  assertion x.pension_attribuée = PensionDéterminée contenu 250 €
+
+#[test]
+déclaration champ d'application TestLoi1911IncapacitéNonAppréciée:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911IncapacitéNonAppréciée:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 0,6 > 0,5 mais incapacité non appréciée selon l’article 1258.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Présent contenu 1 000 €
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 65
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,6
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à faux
+  assertion x.pension_attribuée = ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestLoi1911ConditionsRempliesPensionInconnue:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911ConditionsRempliesPensionInconnue:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 66 > 65, mais pension d’invalidité inconnue.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Absent
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 66
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,2
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à faux
+  assertion x.pension_attribuée = PensionDInvaliditéInconnue
+
+#[test]
+déclaration champ d'application TestLoi1911AgeÉgal:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911AgeÉgal:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : l’âge égal au seuil ne le dépasse pas.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Absent
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 65
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,2
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à vrai
+  assertion x.pension_attribuée = ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestLoi1911TauxÉgal:
+  x champ d'application PensionVeuveL357_11
+champ d'application TestLoi1911TauxÉgal:
+  # LEGIARTI000006742695, date de début de la version : le cas s’applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : le taux égal au seuil ne l’excède pas.
+  définition x.régime égal à LoiDu20Décembre1911
+  définition x.pension_d_invalidité_du_de_cujus égal à Absent
+  définition x.taux_appliqué égal à 0,5
+  définition x.âge_du_titulaire égal à 60
+  définition x.âge_fixé_L357_2 égal à 65
+  définition x.taux_d_incapacité_de_travail égal à 0,5
+  définition x.taux_fixé_L357_8 égal à 0,5
+  définition x.appréciation_incapacité_appréciée_selon_article_1258 égal à vrai
+  assertion x.pension_attribuée = ConditionsNonRemplies
+```

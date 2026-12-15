@@ -1,0 +1,266 @@
+#### Article D712-47|LEGIARTI000006738855
+
+Les stagiaires licenciés dans les conditions prévues à l'article 12 du décret n° 49-1239 du 13 septembre 1949 modifié, titulaires d'une rente en application du troisième alinéa dudit article et qui ne peuvent justifier des conditions requises par les articles L. 313-1 et L. 341-2, ont droit et ouvrent droit, sans participation aux frais, aux prestations en nature des assurances maladie et maternité, à condition toutefois que la rente corresponde à une incapacité de travail au moins égale à 66 2/3 p. 100. Les bénéficiaires de rentes de survivants, en application du quatrième alinéa de l'article 12 du décret n° 49-1239 du 13 septembre 1949 modifié, qui n'effectuent aucun travail salarié et n'exercent aucune activité rémunératrice ont droit et ouvrent droit aux prestations en nature de l'assurance maladie, dans la mesure où ils ne bénéficient pas déjà de ces prestations en vertu d'autres dispositions. Les prestations prévues au présent article sont à la charge de la caisse primaire d'assurance maladie dont relèvent les intéressés.
+
+Interface `PrestationsEnNatureD712_47@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la situation d'un stagiaire ou d'un survivant à la date d'application. Les sorties indiquent si le droit aux prestations en nature est ouvert : maladie et maternité pour le stagiaire, maladie pour le survivant.
+
+```catala
+déclaration champ d'application PrestationsEnNatureD712_47:
+  entrée date_d_application contenu date
+  entrée licencié_article_12_décret_49_1239 contenu booléen
+  entrée titulaire_rente_troisième_alinéa contenu booléen
+  entrée peut_justifier_conditions_l313_1_l341_2 contenu booléen
+  entrée taux_incapacité_travail contenu décimal
+  entrée bénéficiaire_rente_survivants_quatrième_alinéa contenu booléen
+  entrée effectue_travail_salarié contenu booléen
+  entrée exerce_activité_rémunératrice contenu booléen
+  entrée bénéficie_déjà_prestations_autres_dispositions contenu booléen
+  résultat droit_prestations_maladie_maternité contenu booléen
+  résultat droit_prestations_maladie_survivants contenu booléen
+
+champ d'application PrestationsEnNatureD712_47:
+  # LEGIARTI000006738855, date de début de la version : la règle ne s'applique qu'à partir du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  définition droit_prestations_maladie_maternité égal à
+    licencié_article_12_décret_49_1239 et titulaire_rente_troisième_alinéa
+    et non peut_justifier_conditions_l313_1_l341_2
+    # CSS, article D712-47, première phrase : rente correspondant à une incapacité d'au moins 66 2/3 p. 100, soit 3 × taux ≥ 200, seuil inclusif et sans arrondi.
+    et ((taux_incapacité_travail * 3,0) >= 200,0)
+
+  définition droit_prestations_maladie_survivants égal à
+    bénéficiaire_rente_survivants_quatrième_alinéa
+    et non effectue_travail_salarié
+    et non exerce_activité_rémunératrice
+    et non bénéficie_déjà_prestations_autres_dispositions
+
+#[test]
+déclaration champ d'application TestStagiaireApplique:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireApplique:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à vrai
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à vrai
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 70 × 3 = 210 ≥ 200, donc droit ouvert.
+  définition bénéficiaire.taux_incapacité_travail égal à 70,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = vrai
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestStagiaireSeuilExclu:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireSeuilExclu:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à vrai
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à vrai
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 66,66 × 3 = 199,98 < 200, donc droit refusé.
+  définition bénéficiaire.taux_incapacité_travail égal à 66,66
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestStagiaireSeuilInclus:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireSeuilInclus:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à vrai
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à vrai
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 66,67 × 3 = 200,01 ≥ 200, donc droit ouvert.
+  définition bénéficiaire.taux_incapacité_travail égal à 66,67
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = vrai
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestStagiaireSeuilPrecis:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireSeuilPrecis:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à vrai
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à vrai
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 66,668 × 3 = 200,004 ≥ 200 sans arrondi, donc droit ouvert (un arrondi à 66,67 l'admettrait aussi, mais l'arrondi à 66,66 le refuserait).
+  définition bénéficiaire.taux_incapacité_travail égal à 66,668
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = vrai
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestStagiaireNonLicencie:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireNonLicencie:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à faux
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à vrai
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 70 × 3 = 210 ≥ 200, seul le licenciement manque, donc droit refusé.
+  définition bénéficiaire.taux_incapacité_travail égal à 70,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestStagiaireSansRente:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireSansRente:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à vrai
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à faux
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 70 × 3 = 210 ≥ 200, seule la rente manque, donc droit refusé.
+  définition bénéficiaire.taux_incapacité_travail égal à 70,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestStagiaireJustifieConditions:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestStagiaireJustifieConditions:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à vrai
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à vrai
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 70 × 3 = 210 ≥ 200, seule la justification des conditions manque, donc droit refusé.
+  définition bénéficiaire.taux_incapacité_travail égal à 70,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestSurvivantApplique:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestSurvivantApplique:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à faux
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à faux
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rente du stagiaire, le taux n'intervient pas.
+  définition bénéficiaire.taux_incapacité_travail égal à 0,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à vrai
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = vrai
+
+#[test]
+déclaration champ d'application TestSurvivantNonBeneficiaireRente:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestSurvivantNonBeneficiaireRente:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à faux
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à faux
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rente de survivants, le taux n'intervient pas.
+  définition bénéficiaire.taux_incapacité_travail égal à 0,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à faux
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestSurvivantTravailSalarie:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestSurvivantTravailSalarie:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à faux
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à faux
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rente du stagiaire, le taux n'intervient pas.
+  définition bénéficiaire.taux_incapacité_travail égal à 0,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à vrai
+  définition bénéficiaire.effectue_travail_salarié égal à vrai
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestSurvivantActiviteRemuneratrice:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestSurvivantActiviteRemuneratrice:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à faux
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à faux
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rente du stagiaire, le taux n'intervient pas.
+  définition bénéficiaire.taux_incapacité_travail égal à 0,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à vrai
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à vrai
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à faux
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+
+#[test]
+déclaration champ d'application TestSurvivantAutresDispositions:
+  bénéficiaire champ d'application PrestationsEnNatureD712_47
+
+champ d'application TestSurvivantAutresDispositions:
+  # LEGIARTI000006738855, début de validité : test à la borne.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  définition bénéficiaire.licencié_article_12_décret_49_1239 égal à faux
+  définition bénéficiaire.titulaire_rente_troisième_alinéa égal à faux
+  définition bénéficiaire.peut_justifier_conditions_l313_1_l341_2 égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rente du stagiaire, le taux n'intervient pas.
+  définition bénéficiaire.taux_incapacité_travail égal à 0,0
+  définition bénéficiaire.bénéficiaire_rente_survivants_quatrième_alinéa égal à vrai
+  définition bénéficiaire.effectue_travail_salarié égal à faux
+  définition bénéficiaire.exerce_activité_rémunératrice égal à faux
+  définition bénéficiaire.bénéficie_déjà_prestations_autres_dispositions égal à vrai
+  assertion bénéficiaire.droit_prestations_maladie_maternité = faux
+  assertion bénéficiaire.droit_prestations_maladie_survivants = faux
+```

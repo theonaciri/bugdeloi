@@ -1,0 +1,264 @@
+#### Article D761-6|LEGIARTI000006739024
+
+Les personnels mentionnés aux articles L. 761-3 et L. 761-4 bénéficient des prestations en nature des assurances maladie, maternité et invalidité pendant toute la durée de leurs fonctions à l'étranger, dans les conditions et selon les tarifs de remboursement prévus en faveur des ressortissants du régime général détachés à l'étranger. Leurs ayants droit peuvent également prétendre aux prestations en nature des assurances maladie et maternité alors même qu'ils résident ou séjournent sur le territoire du ou des Etats où les personnels mentionnés aux articles L. 761-3 et L. 761-4 exercent leurs fonctions. Dans ce cas, les prestations en cause leur sont servies dans les mêmes conditions et selon les mêmes tarifs de remboursement que pour ces personnels. Les prestations en espèces des assurances maladie et maternité et le capital décès servis aux agents mentionnés aux articles L. 761-3 et L. 761-4 ou à leurs ayant droit en application des dispositions du livre III viennent, sauf disposition expresse contraire, en déduction, le cas échéant, des avantages qui, en cas de maladie, de maternité et de décès, sont dus aux intéressés par les ministères, services ou organismes concernés, en application soit du contrat d'engagement, soit de dispositions législatives ou réglementaires.
+
+Interface `PrestationsPersonnelsD761_6@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+La déclaration reprend la fiche à l'identique. Le champ d'application calcule le droit en nature selon la qualité et le risque, puis la somme déductible et le reste dû par les ministères. Sans appréciation du plafonnement, le reste est `Absent` quand la déduction dépasse les avantages dus.
+
+```catala
+déclaration énumération PrestationsPersonnelsD761_6Qualité:
+  -- Agent
+  -- AyantDroit
+
+déclaration énumération PrestationsPersonnelsD761_6Risque:
+  -- Maladie
+  -- Maternité
+  -- Invalidité
+
+déclaration énumération PrestationsPersonnelsD761_6Droit:
+  -- Ouvert
+  -- NonApplicable
+
+déclaration énumération PrestationsPersonnelsD761_6Plafonnement:
+  -- PlafonnéeAuxAvantages
+  -- NonPlafonnée
+
+déclaration champ d'application PrestationsPersonnelsD761_6:
+  entrée date_d_application contenu date
+  entrée qualité contenu PrestationsPersonnelsD761_6Qualité
+  entrée risque contenu PrestationsPersonnelsD761_6Risque
+  entrée prestations_en_espèces_maladie_maternité_servies contenu optionnel de argent
+  entrée capital_décès_servi contenu optionnel de argent
+  entrée avantages_dus_par_les_ministères contenu optionnel de argent
+  entrée disposition_expresse_contraire contenu booléen
+  entrée appréciation_plafonnement_de_la_déduction contenu optionnel de PrestationsPersonnelsD761_6Plafonnement
+  résultat droit_aux_prestations_en_nature contenu PrestationsPersonnelsD761_6Droit
+  résultat somme_des_prestations_déductibles contenu optionnel de argent
+  résultat reste_dû_par_les_ministères contenu optionnel de argent
+
+champ d'application PrestationsPersonnelsD761_6:
+  # LEGIARTI000006739024, version applicable à compter du 1985-12-21 : bornes de validité de l'article.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D761-6, première phrase : l'agent a droit aux prestations en nature pour tout risque ; l'ayant droit seulement pour la maladie et la maternité.
+  définition droit_aux_prestations_en_nature égal à
+    selon qualité sous forme
+    -- Agent : Ouvert
+    -- AyantDroit :
+      (selon risque sous forme
+        -- Maladie : Ouvert
+        -- Maternité : Ouvert
+        -- Invalidité : NonApplicable)
+
+  # CSS, article D761-6, deuxième phrase : la somme est nulle quand une disposition expresse contraire écarte la déduction ; sinon elle additionne les prestations en espèces et le capital décès.
+  définition somme_des_prestations_déductibles égal à
+    si disposition_expresse_contraire alors
+      # CSS, article D761-6, deuxième phrase : zéro quand une disposition expresse contraire écarte la déduction.
+      Présent contenu 0 €
+    sinon
+      (selon prestations_en_espèces_maladie_maternité_servies sous forme
+        -- Absent : Absent
+        -- Présent contenu montant_espèces :
+          (selon capital_décès_servi sous forme
+            -- Absent : Absent
+            -- Présent contenu montant_capital : Présent contenu (montant_espèces + montant_capital)))
+
+  # TODO juridique : le texte ne dit pas comment lire le plafonnement de la déduction lorsqu'elle dépasse les avantages ; l'appelant le qualifie, et sans qualification le résultat est Absent.
+  # CSS, article D761-6, deuxième phrase : avantages moins la déduction ; quand la déduction dépasse les avantages, le plafonnement décide.
+  définition reste_dû_par_les_ministères égal à
+    selon avantages_dus_par_les_ministères sous forme
+    -- Absent : Absent
+    -- Présent contenu montant_avantages :
+      (selon somme_des_prestations_déductibles sous forme
+        -- Absent : Absent
+        -- Présent contenu montant_déductible :
+          (si montant_déductible <= montant_avantages alors
+            Présent contenu (montant_avantages - montant_déductible)
+          sinon
+            (selon appréciation_plafonnement_de_la_déduction sous forme
+              -- Absent : Absent
+              -- Présent contenu plafonnement :
+                (selon plafonnement sous forme
+                  -- PlafonnéeAuxAvantages :
+                    # CSS, article D761-6, deuxième phrase : zéro quand le plafonnement borne la déduction aux avantages dus.
+                    Présent contenu 0 €
+                  -- NonPlafonnée : Présent contenu (montant_avantages - montant_déductible)))))
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6AgentMaladie:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6AgentMaladie:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à Agent
+  définition x.risque égal à Maladie
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Présent contenu 1 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.capital_décès_servi égal à Présent contenu 500 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.avantages_dus_par_les_ministères égal à Présent contenu 5 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Absent
+  # CSS, article D761-6 : cas d'essai synthétique ; 1 000 € + 500 € = 1 500 € ; 5 000 € − 1 500 € = 3 500 €.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  # CSS, article D761-6 : cas d'essai synthétique ; 1 000 € + 500 € = 1 500 €.
+  assertion x.somme_des_prestations_déductibles = Présent contenu 1 500 €
+  # CSS, article D761-6 : cas d'essai synthétique ; 5 000 € − 1 500 € = 3 500 €.
+  assertion x.reste_dû_par_les_ministères = Présent contenu 3 500 €
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6AyantDroitInvalidité:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6AyantDroitInvalidité:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à AyantDroit
+  définition x.risque égal à Invalidité
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Absent
+  définition x.capital_décès_servi égal à Absent
+  définition x.avantages_dus_par_les_ministères égal à Absent
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Absent
+  # CSS, article D761-6 : cas d'essai synthétique ; l'ayant droit en invalidité n'est pas visé par la deuxième phrase.
+  assertion x.droit_aux_prestations_en_nature = NonApplicable
+  assertion x.somme_des_prestations_déductibles = Absent
+  assertion x.reste_dû_par_les_ministères = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6AyantDroitMaladie:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6AyantDroitMaladie:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à AyantDroit
+  définition x.risque égal à Maladie
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Absent
+  définition x.capital_décès_servi égal à Absent
+  définition x.avantages_dus_par_les_ministères égal à Absent
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Absent
+  # CSS, article D761-6 : cas d'essai synthétique ; l'ayant droit en maladie bénéficie des prestations en nature.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  assertion x.somme_des_prestations_déductibles = Absent
+  assertion x.reste_dû_par_les_ministères = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6AyantDroitMaternitéContraire:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6AyantDroitMaternitéContraire:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à AyantDroit
+  définition x.risque égal à Maternité
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Présent contenu 800 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.capital_décès_servi égal à Présent contenu 200 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.avantages_dus_par_les_ministères égal à Présent contenu 600 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à vrai
+  définition x.appréciation_plafonnement_de_la_déduction égal à Absent
+  # CSS, article D761-6 : cas d'essai synthétique ; disposition expresse contraire, la déduction est nulle ; 600 € − 0 € = 600 €.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  assertion x.somme_des_prestations_déductibles = Présent contenu 0 €
+  assertion x.reste_dû_par_les_ministères = Présent contenu 600 €
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6AgentInvalidité:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6AgentInvalidité:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à Agent
+  définition x.risque égal à Invalidité
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Absent
+  définition x.capital_décès_servi égal à Absent
+  définition x.avantages_dus_par_les_ministères égal à Absent
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Absent
+  # CSS, article D761-6 : cas d'essai synthétique ; l'agent a droit aux prestations en nature pour tout risque.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  assertion x.somme_des_prestations_déductibles = Absent
+  assertion x.reste_dû_par_les_ministères = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6PlafonnéeAuxAvantages:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6PlafonnéeAuxAvantages:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à Agent
+  définition x.risque égal à Maladie
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Présent contenu 2 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.capital_décès_servi égal à Présent contenu 1 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.avantages_dus_par_les_ministères égal à Présent contenu 2 500 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Présent contenu PlafonnéeAuxAvantages
+  # CSS, article D761-6 : cas d'essai synthétique ; 2 000 € + 1 000 € = 3 000 € > 2 500 €, plafonnée : 0 €.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  assertion x.somme_des_prestations_déductibles = Présent contenu 3 000 €
+  assertion x.reste_dû_par_les_ministères = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6NonPlafonnée:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6NonPlafonnée:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à Agent
+  définition x.risque égal à Maladie
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Présent contenu 2 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.capital_décès_servi égal à Présent contenu 1 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.avantages_dus_par_les_ministères égal à Présent contenu 2 500 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Présent contenu NonPlafonnée
+  # CSS, article D761-6 : cas d'essai synthétique ; 2 500 € − 3 000 € = −500 € : différence négative, non plafonnée.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  assertion x.somme_des_prestations_déductibles = Présent contenu 3 000 €
+  assertion x.reste_dû_par_les_ministères = Présent contenu (2 500 € - 3 000 €)
+
+#[test]
+déclaration champ d'application TestPrestationsPersonnelsD761_6PlafonnementNonQualifié:
+  x champ d'application PrestationsPersonnelsD761_6
+
+champ d'application TestPrestationsPersonnelsD761_6PlafonnementNonQualifié:
+  # LEGIARTI000006739024 : date de début de la version, le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1985-12-21|
+  définition x.qualité égal à Agent
+  définition x.risque égal à Maladie
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.prestations_en_espèces_maladie_maternité_servies égal à Présent contenu 2 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.capital_décès_servi égal à Présent contenu 1 000 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.avantages_dus_par_les_ministères égal à Présent contenu 2 500 €
+  # CSS, article D761-6 : valeur d'essai synthétique, absente du texte.
+  définition x.disposition_expresse_contraire égal à faux
+  définition x.appréciation_plafonnement_de_la_déduction égal à Absent
+  # CSS, article D761-6 : cas d'essai synthétique ; la déduction dépasse les avantages sans qualification du plafonnement : résultat Absent.
+  assertion x.droit_aux_prestations_en_nature = Ouvert
+  assertion x.somme_des_prestations_déductibles = Présent contenu 3 000 €
+  assertion x.reste_dû_par_les_ministères = Absent
+```
