@@ -1,0 +1,117 @@
+#### Article L432-4|LEGIARTI000006743031
+
+La caisse primaire d'assurance maladie ne peut couvrir les frais d'hospitalisation, de traitement et, le cas échéant, de transport de la victime dans un établissement privé que si cet établissement a été autorisé dans les conditions prévues aux articles L. 162-21 et suivants. Les tarifs des honoraires et frais accessoires dus aux praticiens pour soins donnés dans les établissements mentionnés à l'alinéa précédent et les tarifs d'hospitalisation sont fixés dans les conditions prévues pour l'assurance maladie. Les victimes d'accidents du travail peuvent être soignées dans les établissements fondés par les caisses d'assurance maladie ou dans les établissements mutualistes conformément aux dispositions applicables en matière d'assurance maladie.
+
+Interface `CouvertureEtablissementL432_4@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, la nature de l'établissement et, pour un établissement privé, l'autorisation délivrée dans les conditions prévues aux articles L. 162-21 et suivants. La sortie indique si la couverture des frais d'hospitalisation, de traitement et de transport est exclue, non exclue, à vérifier ou soumise aux seules règles de l'assurance maladie.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération EtablissementL432_4Nature:
+  -- EtablissementPrivé
+  -- EtablissementFondéParUneCaisse
+  -- EtablissementMutualiste
+  -- AutreEtablissement
+déclaration énumération EtablissementL432_4Autorisation:
+  -- AutorisationAccordée
+  -- AutorisationRefuséeOuAbsente
+  -- AutorisationInconnue
+déclaration énumération EtablissementL432_4Couverture:
+  -- CouvertureNonExclue
+  -- CouvertureExclue
+  -- CouvertureÀVérifier
+  -- CouvertureSelonAssuranceMaladie
+
+déclaration champ d'application CouvertureEtablissementL432_4:
+  entrée date_d_application contenu date
+  entrée nature contenu EtablissementL432_4Nature
+  entrée autorisation_l162_21 contenu EtablissementL432_4Autorisation
+  résultat couverture_hospitalisation_traitement_transport contenu EtablissementL432_4Couverture
+  interne couverture_en_établissement_privé contenu EtablissementL432_4Couverture
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CouvertureEtablissementL432_4:
+  # LEGIARTI000006743031, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006743031, premier alinéa : en établissement privé, la couverture n'est possible que si l'établissement est autorisé selon les articles L. 162-21 et suivants.
+  définition couverture_en_établissement_privé égal à
+    selon autorisation_l162_21 sous forme
+    # LEGIARTI000006743031, premier alinéa : établissement autorisé ; l'autorisation est nécessaire mais non suffisante, la couverture n'est pas exclue.
+    -- AutorisationAccordée : CouvertureNonExclue
+    # LEGIARTI000006743031, premier alinéa : établissement non autorisé, la couverture est exclue.
+    -- AutorisationRefuséeOuAbsente : CouvertureExclue
+    # LEGIARTI000006743031, premier alinéa : autorisation inconnue, la couverture est à vérifier.
+    -- AutorisationInconnue : CouvertureÀVérifier
+
+  # LEGIARTI000006743031, alinéas 1 et 3 : la couverture dépend de la nature de l'établissement.
+  définition couverture_hospitalisation_traitement_transport égal à
+    selon nature sous forme
+    # LEGIARTI000006743031, premier alinéa : établissement privé, la couverture dépend de l'autorisation.
+    -- EtablissementPrivé : couverture_en_établissement_privé
+    # LEGIARTI000006743031, troisième alinéa : établissement fondé par une caisse, la couverture suit les dispositions applicables en matière d'assurance maladie.
+    -- EtablissementFondéParUneCaisse : CouvertureSelonAssuranceMaladie
+    # LEGIARTI000006743031, troisième alinéa : établissement mutualiste, la couverture suit les dispositions applicables en matière d'assurance maladie.
+    -- EtablissementMutualiste : CouvertureSelonAssuranceMaladie
+    # LEGIARTI000006743031, premier alinéa : autre établissement, la condition d'autorisation n'est pas posée ; la couverture suit l'assurance maladie.
+    -- AutreEtablissement : CouvertureSelonAssuranceMaladie
+
+#[test]
+déclaration champ d'application TestCouvertureEtablissementL432_4:
+  cas_prive_autorise champ d'application CouvertureEtablissementL432_4
+  cas_prive_non_autorise champ d'application CouvertureEtablissementL432_4
+  cas_prive_inconnu champ d'application CouvertureEtablissementL432_4
+  cas_caisse champ d'application CouvertureEtablissementL432_4
+  cas_mutualiste champ d'application CouvertureEtablissementL432_4
+  cas_autre champ d'application CouvertureEtablissementL432_4
+
+champ d'application TestCouvertureEtablissementL432_4:
+  # LEGIARTI000006743031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_prive_autorise.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement privé autorisé.
+  définition cas_prive_autorise.nature égal à EtablissementPrivé
+  définition cas_prive_autorise.autorisation_l162_21 égal à AutorisationAccordée
+  # LEGIARTI000006743031, premier alinéa : l'autorisation étant accordée, la couverture n'est pas exclue.
+  assertion cas_prive_autorise.couverture_hospitalisation_traitement_transport = CouvertureNonExclue
+
+  # LEGIARTI000006743031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_prive_non_autorise.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement privé sans autorisation.
+  définition cas_prive_non_autorise.nature égal à EtablissementPrivé
+  définition cas_prive_non_autorise.autorisation_l162_21 égal à AutorisationRefuséeOuAbsente
+  # LEGIARTI000006743031, premier alinéa : sans autorisation, la couverture est exclue.
+  assertion cas_prive_non_autorise.couverture_hospitalisation_traitement_transport = CouvertureExclue
+
+  # LEGIARTI000006743031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_prive_inconnu.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autorisation inconnue.
+  définition cas_prive_inconnu.nature égal à EtablissementPrivé
+  définition cas_prive_inconnu.autorisation_l162_21 égal à AutorisationInconnue
+  # LEGIARTI000006743031, premier alinéa : autorisation inconnue, la couverture est à vérifier.
+  assertion cas_prive_inconnu.couverture_hospitalisation_traitement_transport = CouvertureÀVérifier
+
+  # LEGIARTI000006743031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_caisse.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement fondé par une caisse, autorisation inconnue sans effet sur la couverture.
+  définition cas_caisse.nature égal à EtablissementFondéParUneCaisse
+  définition cas_caisse.autorisation_l162_21 égal à AutorisationInconnue
+  # LEGIARTI000006743031, troisième alinéa : la couverture suit les dispositions applicables en matière d'assurance maladie.
+  assertion cas_caisse.couverture_hospitalisation_traitement_transport = CouvertureSelonAssuranceMaladie
+
+  # LEGIARTI000006743031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_mutualiste.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement mutualiste, autorisation refusée sans effet sur la couverture.
+  définition cas_mutualiste.nature égal à EtablissementMutualiste
+  définition cas_mutualiste.autorisation_l162_21 égal à AutorisationRefuséeOuAbsente
+  # LEGIARTI000006743031, troisième alinéa : la couverture suit les dispositions applicables en matière d'assurance maladie.
+  assertion cas_mutualiste.couverture_hospitalisation_traitement_transport = CouvertureSelonAssuranceMaladie
+
+  # LEGIARTI000006743031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_autre.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre établissement.
+  définition cas_autre.nature égal à AutreEtablissement
+  définition cas_autre.autorisation_l162_21 égal à AutorisationAccordée
+  # LEGIARTI000006743031, premier alinéa : la condition d'autorisation n'est pas posée pour cet établissement.
+  assertion cas_autre.couverture_hospitalisation_traitement_transport = CouvertureSelonAssuranceMaladie
+```

@@ -1,0 +1,261 @@
+#### Article L434-14|LEGIARTI000006743070
+
+Le total des rentes allouées en application de l'article L. 434-13 ne peut dépasser une fraction du salaire annuel d'après lequel elles ont été établies. Si cette quotité est dépassée, la rente de chacun des ascendants sera réduite proportionnellement. Le total des rentes allouées en application du présent article à l'ensemble des ayants droit de la victime ne peut dépasser une fraction du salaire annuel d'après lequel elles ont été établies. Si leur total dépasse cette quotité, les rentes revenant à chaque catégorie d'ayants droit feront l'objet d'une réduction proportionnelle.
+
+Interface `CssL434_14@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit le salaire annuel de la victime, les fractions du salaire pour les ascendants et pour l’ensemble des ayants droit, les rentes initiales des ascendants et celles par catégorie, ainsi qu’une appréciation éventuelle de la lecture du plafond global. Les sorties donnent les deux plafonds, les rentes des ascendants après leur plafond et les rentes par catégorie après le plafond global selon la lecture retenue, ou `RentesÀQualifier` lorsque les deux lectures divergent sans appréciation. La sortie des ascendants s’arrête au plafond de l’article L. 434-13 : l’effet éventuel du second plafond sur ces rentes n’est pas calculé ici.
+
+```catala
+déclaration énumération CssL434_14LectureDuPlafondGlobal:
+  -- PlafondSurLEnsembleDesRentes
+  -- PlafondSurLesSeulesRentesDuPrésentArticle
+
+déclaration énumération CssL434_14RentesParCatégorieAprèsPlafond:
+  -- Rentes contenu liste de argent
+  -- RentesÀQualifier
+
+déclaration champ d'application CssL434_14:
+  entrée date_d_application contenu date
+  entrée salaire_annuel_de_la_victime contenu argent
+  entrée fraction_du_salaire_pour_les_ascendants contenu décimal
+  entrée fraction_du_salaire_pour_l_ensemble_des_ayants_droit contenu décimal
+  entrée rentes_initiales_des_ascendants contenu liste de argent
+  entrée rentes_initiales_par_catégorie contenu liste de argent
+  # « à l'ensemble des ayants droit » peut se lire comme toutes les rentes ou comme les seules rentes du présent article.
+  entrée appréciation_lecture_du_plafond_global contenu optionnel de CssL434_14LectureDuPlafondGlobal
+  résultat plafond_des_ascendants contenu argent
+  résultat rentes_des_ascendants_après_plafond contenu liste de argent
+  résultat plafond_global contenu argent
+  résultat rentes_par_catégorie_après_plafond contenu CssL434_14RentesParCatégorieAprèsPlafond
+  interne total_initial_ascendants contenu argent
+  interne total_initial_par_catégorie contenu argent
+  interne total_ascendants_après_plafond contenu argent
+  interne total_lecture_ensemble contenu argent
+  interne rentes_lecture_ensemble contenu liste de argent
+  interne rentes_lecture_seules_rentes contenu liste de argent
+  interne lectures_concordantes contenu booléen
+
+champ d'application CssL434_14:
+  # LEGIARTI000006743070, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # TODO juridique : le texte ne fixe pas d’arrondi au centime ; Catala arrondit le produit d’un argent par un décimal au centime.
+  # CSS, article L. 434-14, première phrase : le total des rentes allouées en application de l’article L. 434-13 ne peut dépasser une fraction du salaire annuel d’après lequel elles ont été établies.
+  définition plafond_des_ascendants égal à salaire_annuel_de_la_victime * fraction_du_salaire_pour_les_ascendants
+
+  # CSS, article L. 434-14, première phrase : total des rentes allouées en application de l’article L. 434-13.
+  définition total_initial_ascendants égal à Argent.somme de rentes_initiales_des_ascendants
+
+  # TODO juridique : arrondi au centime de Catala, non fixé par le texte.
+  # CSS, article L. 434-14, deuxième phrase : si cette quotité est dépassée, la rente de chacun des ascendants sera réduite proportionnellement.
+  définition rentes_des_ascendants_après_plafond égal à
+    transforme chaque rente parmi rentes_initiales_des_ascendants en si total_initial_ascendants > plafond_des_ascendants alors plafond_des_ascendants * (rente / total_initial_ascendants) sinon rente
+
+  # CSS, article L. 434-14, première phrase : total des rentes des ascendants après la réduction proportionnelle.
+  définition total_ascendants_après_plafond égal à Argent.somme de rentes_des_ascendants_après_plafond
+
+  # TODO juridique : arrondi au centime de Catala, non fixé par le texte.
+  # CSS, article L. 434-14, troisième phrase : le total des rentes allouées en application du présent article à l’ensemble des ayants droit de la victime ne peut dépasser une fraction du salaire annuel d’après lequel elles ont été établies.
+  définition plafond_global égal à salaire_annuel_de_la_victime * fraction_du_salaire_pour_l_ensemble_des_ayants_droit
+
+  # CSS, article L. 434-14, troisième phrase : total des rentes allouées en application du présent article.
+  définition total_initial_par_catégorie égal à Argent.somme de rentes_initiales_par_catégorie
+
+  # CSS, article L. 434-14, troisième phrase : assiette de la lecture où le plafond global s’applique au total de toutes les rentes, y compris celles des ascendants déjà réduites.
+  définition total_lecture_ensemble égal à total_ascendants_après_plafond + total_initial_par_catégorie
+
+  # TODO juridique : arrondi au centime de Catala, non fixé par le texte.
+  # CSS, article L. 434-14, quatrième phrase : si leur total dépasse cette quotité, les rentes revenant à chaque catégorie d’ayants droit feront l’objet d’une réduction proportionnelle, sur l’ensemble des rentes.
+  définition rentes_lecture_ensemble égal à
+    transforme chaque rente parmi rentes_initiales_par_catégorie en si total_lecture_ensemble > plafond_global alors plafond_global * (rente / total_lecture_ensemble) sinon rente
+
+  # TODO juridique : arrondi au centime de Catala, non fixé par le texte.
+  # CSS, article L. 434-14, quatrième phrase : si leur total dépasse cette quotité, les rentes revenant à chaque catégorie d’ayants droit feront l’objet d’une réduction proportionnelle, sur les seules rentes du présent article.
+  définition rentes_lecture_seules_rentes égal à
+    transforme chaque rente parmi rentes_initiales_par_catégorie en si total_initial_par_catégorie > plafond_global alors plafond_global * (rente / total_initial_par_catégorie) sinon rente
+
+  # Les deux lectures concordent lorsque les rentes des ascendants après plafond ou les rentes par catégorie sont nulles en total, lorsque le total de l’ensemble ne dépasse pas le plafond ou lorsque le plafond est nul.
+  # CSS, article L. 434-14, troisième phrase : le plafond global est comparé au total des rentes.
+  définition lectures_concordantes égal à
+    (total_initial_par_catégorie = 0 €) ou (total_ascendants_après_plafond = 0 €) ou (total_lecture_ensemble <= plafond_global) ou (plafond_global = 0 €)
+
+  # CSS, article L. 434-14, troisième phrase : le plafond global s’applique à l’ensemble des ayants droit ; l’appréciation reçue départage les deux lectures de l’assiette.
+  définition rentes_par_catégorie_après_plafond égal à
+    selon appréciation_lecture_du_plafond_global sous forme
+    -- Présent contenu lecture : (si lecture = PlafondSurLEnsembleDesRentes alors Rentes contenu rentes_lecture_ensemble sinon Rentes contenu rentes_lecture_seules_rentes)
+    -- Absent : (si lectures_concordantes alors Rentes contenu rentes_lecture_ensemble sinon RentesÀQualifier)
+
+#[test]
+déclaration champ d'application TestCssL434_14LectureSurLEnsemble:
+  cas champ d'application CssL434_14
+  interne somme_rentes_par_catégorie contenu argent
+  interne nombre_rentes_par_catégorie contenu entier
+  interne rentes_par_catégorie_à_qualifier contenu booléen
+
+champ d'application TestCssL434_14LectureSurLEnsemble:
+  # LEGIARTI000006743070, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : salaire 10 000 €, fractions 0,20 et 0,30 ; ascendants [2 000 €; 2 000 €] réduits à [1 000 €; 1 000 €], catégories [2 000 €; 1 000 €] réduites selon l’ensemble à [1 200 €; 600 €].
+  définition cas.salaire_annuel_de_la_victime égal à 10 000 €
+  définition cas.fraction_du_salaire_pour_les_ascendants égal à 0,20
+  définition cas.fraction_du_salaire_pour_l_ensemble_des_ayants_droit égal à 0,30
+  définition cas.rentes_initiales_des_ascendants égal à [2 000 €; 2 000 €]
+  définition cas.rentes_initiales_par_catégorie égal à [2 000 €; 1 000 €]
+  définition cas.appréciation_lecture_du_plafond_global égal à Présent contenu PlafondSurLEnsembleDesRentes
+  définition somme_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : Argent.somme de liste_de_rentes
+    -- RentesÀQualifier : 0 €
+  définition nombre_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : nombre de liste_de_rentes
+    -- RentesÀQualifier : 0
+  définition rentes_par_catégorie_à_qualifier égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : faux
+    -- RentesÀQualifier : vrai
+  # Cas d’essai synthétique : plafonds 2 000 € et 3 000 € ; sommes des ascendants et des catégories 2 000 € et 1 800 €.
+  assertion cas.plafond_des_ascendants = 2 000 €
+  assertion cas.plafond_global = 3 000 €
+  assertion (nombre de cas.rentes_des_ascendants_après_plafond) = 2
+  assertion (Argent.somme de cas.rentes_des_ascendants_après_plafond) = 2 000 €
+  assertion nombre_rentes_par_catégorie = 2
+  assertion somme_rentes_par_catégorie = 1 800 €
+  assertion rentes_par_catégorie_à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL434_14LectureSurLesSeulesRentes:
+  cas champ d'application CssL434_14
+  interne somme_rentes_par_catégorie contenu argent
+  interne nombre_rentes_par_catégorie contenu entier
+  interne rentes_par_catégorie_à_qualifier contenu booléen
+
+champ d'application TestCssL434_14LectureSurLesSeulesRentes:
+  # LEGIARTI000006743070, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : salaire 10 000 €, fractions 0,40 et 0,25 ; ascendants [1 000 €; 500 €] et catégories [800 €; 400 €] inchangées sur les seules rentes du présent article.
+  définition cas.salaire_annuel_de_la_victime égal à 10 000 €
+  définition cas.fraction_du_salaire_pour_les_ascendants égal à 0,40
+  définition cas.fraction_du_salaire_pour_l_ensemble_des_ayants_droit égal à 0,25
+  définition cas.rentes_initiales_des_ascendants égal à [1 000 €; 500 €]
+  définition cas.rentes_initiales_par_catégorie égal à [800 €; 400 €]
+  définition cas.appréciation_lecture_du_plafond_global égal à Présent contenu PlafondSurLesSeulesRentesDuPrésentArticle
+  définition somme_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : Argent.somme de liste_de_rentes
+    -- RentesÀQualifier : 0 €
+  définition nombre_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : nombre de liste_de_rentes
+    -- RentesÀQualifier : 0
+  définition rentes_par_catégorie_à_qualifier égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : faux
+    -- RentesÀQualifier : vrai
+  # Cas d’essai synthétique : plafonds 4 000 € et 2 500 € ; sommes des ascendants et des catégories 1 500 € et 1 200 €.
+  assertion cas.plafond_des_ascendants = 4 000 €
+  assertion cas.plafond_global = 2 500 €
+  assertion (nombre de cas.rentes_des_ascendants_après_plafond) = 2
+  assertion (Argent.somme de cas.rentes_des_ascendants_après_plafond) = 1 500 €
+  assertion nombre_rentes_par_catégorie = 2
+  assertion somme_rentes_par_catégorie = 1 200 €
+  assertion rentes_par_catégorie_à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL434_14AbsentConcordant:
+  cas champ d'application CssL434_14
+  interne somme_rentes_par_catégorie contenu argent
+  interne nombre_rentes_par_catégorie contenu entier
+  interne rentes_par_catégorie_à_qualifier contenu booléen
+
+champ d'application TestCssL434_14AbsentConcordant:
+  # LEGIARTI000006743070, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : salaire 10 000 €, fractions 0,30 et 0,50 ; ascendants [1 000 €; 1 000 €] et catégories [1 000 €; 500 €] inchangées, total de l’ensemble 3 500 € sous le plafond global.
+  définition cas.salaire_annuel_de_la_victime égal à 10 000 €
+  définition cas.fraction_du_salaire_pour_les_ascendants égal à 0,30
+  définition cas.fraction_du_salaire_pour_l_ensemble_des_ayants_droit égal à 0,50
+  définition cas.rentes_initiales_des_ascendants égal à [1 000 €; 1 000 €]
+  définition cas.rentes_initiales_par_catégorie égal à [1 000 €; 500 €]
+  définition cas.appréciation_lecture_du_plafond_global égal à Absent
+  définition somme_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : Argent.somme de liste_de_rentes
+    -- RentesÀQualifier : 0 €
+  définition nombre_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : nombre de liste_de_rentes
+    -- RentesÀQualifier : 0
+  définition rentes_par_catégorie_à_qualifier égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : faux
+    -- RentesÀQualifier : vrai
+  # Cas d’essai synthétique : plafonds 3 000 € et 5 000 € ; sommes des ascendants et des catégories 2 000 € et 1 500 €.
+  assertion cas.plafond_des_ascendants = 3 000 €
+  assertion cas.plafond_global = 5 000 €
+  assertion (nombre de cas.rentes_des_ascendants_après_plafond) = 2
+  assertion (Argent.somme de cas.rentes_des_ascendants_après_plafond) = 2 000 €
+  assertion nombre_rentes_par_catégorie = 2
+  assertion somme_rentes_par_catégorie = 1 500 €
+  assertion rentes_par_catégorie_à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL434_14AbsentDivergent:
+  cas champ d'application CssL434_14
+
+champ d'application TestCssL434_14AbsentDivergent:
+  # LEGIARTI000006743070, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : salaire 10 000 €, fractions 0,20 et 0,30 ; ascendants [1 500 €; 1 500 €] réduits à [1 000 €; 1 000 €], catégories [2 000 €; 2 000 €] réduites à 1 500 € sur les seules rentes et à 1 000 € sur l’ensemble, d’où la divergence.
+  définition cas.salaire_annuel_de_la_victime égal à 10 000 €
+  définition cas.fraction_du_salaire_pour_les_ascendants égal à 0,20
+  définition cas.fraction_du_salaire_pour_l_ensemble_des_ayants_droit égal à 0,30
+  définition cas.rentes_initiales_des_ascendants égal à [1 500 €; 1 500 €]
+  définition cas.rentes_initiales_par_catégorie égal à [2 000 €; 2 000 €]
+  définition cas.appréciation_lecture_du_plafond_global égal à Absent
+  # Cas d’essai synthétique : plafonds 2 000 € et 3 000 € ; somme des ascendants 2 000 € ; rentes par catégorie à qualifier.
+  assertion cas.plafond_des_ascendants = 2 000 €
+  assertion cas.plafond_global = 3 000 €
+  assertion (nombre de cas.rentes_des_ascendants_après_plafond) = 2
+  assertion (Argent.somme de cas.rentes_des_ascendants_après_plafond) = 2 000 €
+  assertion cas.rentes_par_catégorie_après_plafond = RentesÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL434_14ListesVides:
+  cas champ d'application CssL434_14
+  interne somme_rentes_par_catégorie contenu argent
+  interne nombre_rentes_par_catégorie contenu entier
+  interne rentes_par_catégorie_à_qualifier contenu booléen
+
+champ d'application TestCssL434_14ListesVides:
+  # LEGIARTI000006743070, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : salaire 10 000 €, fractions 0,20 et 0,30 ; listes initiales vides, plafonds toujours calculés.
+  définition cas.salaire_annuel_de_la_victime égal à 10 000 €
+  définition cas.fraction_du_salaire_pour_les_ascendants égal à 0,20
+  définition cas.fraction_du_salaire_pour_l_ensemble_des_ayants_droit égal à 0,30
+  définition cas.rentes_initiales_des_ascendants égal à []
+  définition cas.rentes_initiales_par_catégorie égal à []
+  définition cas.appréciation_lecture_du_plafond_global égal à Absent
+  définition somme_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : Argent.somme de liste_de_rentes
+    -- RentesÀQualifier : 0 €
+  définition nombre_rentes_par_catégorie égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : nombre de liste_de_rentes
+    -- RentesÀQualifier : 0
+  définition rentes_par_catégorie_à_qualifier égal à
+    selon cas.rentes_par_catégorie_après_plafond sous forme
+    -- Rentes contenu liste_de_rentes : faux
+    -- RentesÀQualifier : vrai
+  # Cas d’essai synthétique : plafonds 2 000 € et 3 000 € ; listes de sortie vides.
+  assertion cas.plafond_des_ascendants = 2 000 €
+  assertion cas.plafond_global = 3 000 €
+  assertion (nombre de cas.rentes_des_ascendants_après_plafond) = 0
+  assertion (Argent.somme de cas.rentes_des_ascendants_après_plafond) = 0 €
+  assertion nombre_rentes_par_catégorie = 0
+  assertion somme_rentes_par_catégorie = 0 €
+  assertion rentes_par_catégorie_à_qualifier = faux
+```
