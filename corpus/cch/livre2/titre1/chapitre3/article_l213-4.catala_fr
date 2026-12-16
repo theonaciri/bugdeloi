@@ -1,0 +1,183 @@
+#### Article L213-4|LEGIARTI000006824435
+
+Une société coopérative de construction ne peut entreprendre chaque tranche du programme prévu par les statuts que si le nombre des associés est au moins égal à 20% du nombre total de logements et de locaux à usage commercial ou professionnel à construire dans la tranche considérée, et si le financement de la construction des lots non souscrits compris dans l'ensemble du programme, ainsi que leur souscription, sont garantis. Les associés souscrivant plus de deux logements ou plus d'un local à usage commercial ou professionnel sont également tenus de fournir la garantie de financement prévue à l'alinéa précédent. La construction d'un appartement ou d'un pavillon témoin n'est pas considérée comme entraînant l'application des conditions fixées au premier alinéa du présent article.
+
+Interface `TrancheDeSociétéCoopérativeL213_4@v1`. Version applicable à compter du 1978-06-08, sans date de fin connue.
+
+L'appelant fournit une tranche du programme d'une société coopérative de construction, les nombres de logements et de locaux de la tranche, l'état des deux garanties et les souscriptions de l'associé examiné ; la sortie indique si la tranche peut être entreprise et si cet associé est tenu de fournir la garantie de financement.
+
+```catala
+déclaration énumération GarantieL213_4:
+  -- Garantie
+  -- NonGarantie
+  -- GarantieInconnue
+
+déclaration énumération EntrepriseDeLaTrancheL213_4:
+  -- TranchePouvantÊtreEntreprise
+  -- SeuilDesAssociésNonAtteint
+  -- GarantiesNonRéunies
+  -- ConditionsNonApplicablesAuTémoin
+  -- EntrepriseInconnue
+
+déclaration champ d'application TrancheDeSociétéCoopérativeL213_4:
+  entrée date_d_application contenu date
+  entrée travaux_limités_à_un_appartement_ou_pavillon_témoin contenu booléen
+  entrée nombre_d_associés contenu entier
+  entrée nombre_de_logements_de_la_tranche contenu entier
+  entrée nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche contenu entier
+  entrée financement_des_lots_non_souscrits_du_programme contenu GarantieL213_4
+  entrée souscription_des_lots_non_souscrits_du_programme contenu GarantieL213_4
+  entrée logements_souscrits_par_l_associé_examiné contenu entier
+  entrée locaux_souscrits_par_l_associé_examiné contenu entier
+  résultat entreprise_de_la_tranche contenu EntrepriseDeLaTrancheL213_4
+  résultat associé_tenu_de_fournir_la_garantie contenu booléen
+
+champ d'application TrancheDeSociétéCoopérativeL213_4:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1978-06-08|
+  # LEGIARTI000006824435, alinéa 3 : la construction d'un appartement ou d'un pavillon témoin n'est pas considérée comme entraînant l'application des conditions fixées au premier alinéa du présent article.
+  définition entreprise_de_la_tranche égal à
+    si travaux_limités_à_un_appartement_ou_pavillon_témoin alors ConditionsNonApplicablesAuTémoin
+    # LEGIARTI000006824435, alinéa 1 : le nombre des associés est au moins égal à 20 % du nombre total de logements et de locaux à usage commercial ou professionnel à construire dans la tranche considérée ; soit 5 × nombre_d_associés < nombre total si le seuil n'est pas atteint.
+    sinon si 5 * nombre_d_associés < nombre_de_logements_de_la_tranche + nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche alors SeuilDesAssociésNonAtteint
+    # LEGIARTI000006824435, alinéa 1 : le financement de la construction des lots non souscrits compris dans l'ensemble du programme, ainsi que leur souscription, sont garantis.
+    sinon si financement_des_lots_non_souscrits_du_programme = NonGarantie ou souscription_des_lots_non_souscrits_du_programme = NonGarantie alors GarantiesNonRéunies
+    # LEGIARTI000006824435, alinéa 1 : le financement de la construction des lots non souscrits compris dans l'ensemble du programme, ainsi que leur souscription, sont garantis ; une garantie inconnue ne permet pas de conclure que la tranche peut être entreprise.
+    sinon si financement_des_lots_non_souscrits_du_programme = GarantieInconnue ou souscription_des_lots_non_souscrits_du_programme = GarantieInconnue alors EntrepriseInconnue
+    sinon TranchePouvantÊtreEntreprise
+  # LEGIARTI000006824435, alinéa 2 : les associés souscrivant plus de 2 logements ou plus de 1 local à usage commercial ou professionnel sont également tenus de fournir la garantie de financement prévue à l'alinéa précédent.
+  définition associé_tenu_de_fournir_la_garantie égal à (logements_souscrits_par_l_associé_examiné > 2) ou (locaux_souscrits_par_l_associé_examiné > 1)
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_Nominal:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_Nominal:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 × 2 = 10 et 9 + 1 = 10, seuil atteint à égalité ; associé à 2 logements et 1 local, donc non tenu.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à faux
+  définition cas.nombre_d_associés égal à 2
+  définition cas.nombre_de_logements_de_la_tranche égal à 9
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 1
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 2
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 1
+  assertion cas.entreprise_de_la_tranche = TranchePouvantÊtreEntreprise
+  assertion cas.associé_tenu_de_fournir_la_garantie = faux
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_Temoin:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_Temoin:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; témoin prioritaire malgré le seuil et les garanties ; associé à 3 logements, donc tenu.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à vrai
+  définition cas.nombre_d_associés égal à 0
+  définition cas.nombre_de_logements_de_la_tranche égal à 10
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 5
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à NonGarantie
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à GarantieInconnue
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 3
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 0
+  assertion cas.entreprise_de_la_tranche = ConditionsNonApplicablesAuTémoin
+  assertion cas.associé_tenu_de_fournir_la_garantie = vrai
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_SeuilNonAtteint:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_SeuilNonAtteint:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 × 1 = 5 < 6 + 0, seuil non atteint ; associé à 2 locaux, donc tenu.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à faux
+  définition cas.nombre_d_associés égal à 1
+  définition cas.nombre_de_logements_de_la_tranche égal à 6
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 0
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 0
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 2
+  assertion cas.entreprise_de_la_tranche = SeuilDesAssociésNonAtteint
+  assertion cas.associé_tenu_de_fournir_la_garantie = vrai
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_GarantiesNonReuniesFinancement:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_GarantiesNonReuniesFinancement:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil atteint, financement non garanti prioritaire sur l'autre garantie inconnue.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à faux
+  définition cas.nombre_d_associés égal à 4
+  définition cas.nombre_de_logements_de_la_tranche égal à 10
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 2
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à NonGarantie
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à GarantieInconnue
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 1
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 0
+  assertion cas.entreprise_de_la_tranche = GarantiesNonRéunies
+  assertion cas.associé_tenu_de_fournir_la_garantie = faux
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_GarantiesNonReuniesSouscription:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_GarantiesNonReuniesSouscription:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil atteint, souscription non garantie.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à faux
+  définition cas.nombre_d_associés égal à 4
+  définition cas.nombre_de_logements_de_la_tranche égal à 10
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 0
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à NonGarantie
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 0
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 0
+  assertion cas.entreprise_de_la_tranche = GarantiesNonRéunies
+  assertion cas.associé_tenu_de_fournir_la_garantie = faux
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_EntrepriseInconnueFinancement:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_EntrepriseInconnueFinancement:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil atteint, financement inconnu ; associé aux bornes de 2 logements et 1 local, donc non tenu.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à faux
+  définition cas.nombre_d_associés égal à 3
+  définition cas.nombre_de_logements_de_la_tranche égal à 10
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 0
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à GarantieInconnue
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 2
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 1
+  assertion cas.entreprise_de_la_tranche = EntrepriseInconnue
+  assertion cas.associé_tenu_de_fournir_la_garantie = faux
+
+#[test]
+déclaration champ d'application TestTrancheDeSociétéCoopérativeL213_4_EntrepriseInconnueSouscription:
+  cas champ d'application TrancheDeSociétéCoopérativeL213_4
+
+champ d'application TestTrancheDeSociétéCoopérativeL213_4_EntrepriseInconnueSouscription:
+  # LEGIARTI000006824435, version applicable du 1978-06-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil atteint, souscription inconnue.
+  définition cas.travaux_limités_à_un_appartement_ou_pavillon_témoin égal à faux
+  définition cas.nombre_d_associés égal à 3
+  définition cas.nombre_de_logements_de_la_tranche égal à 5
+  définition cas.nombre_de_locaux_commerciaux_ou_professionnels_de_la_tranche égal à 5
+  définition cas.financement_des_lots_non_souscrits_du_programme égal à Garantie
+  définition cas.souscription_des_lots_non_souscrits_du_programme égal à GarantieInconnue
+  définition cas.logements_souscrits_par_l_associé_examiné égal à 0
+  définition cas.locaux_souscrits_par_l_associé_examiné égal à 1
+  assertion cas.entreprise_de_la_tranche = EntrepriseInconnue
+  assertion cas.associé_tenu_de_fournir_la_garantie = faux
+```
