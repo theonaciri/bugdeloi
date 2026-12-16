@@ -2307,6 +2307,7 @@ describe('tools/bdl.sh : préparer une machine', () => {
     )
     git('branch', '-M', 'main')
     git('push', '--quiet', 'origin', 'main')
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: le motif ${…} est passé tel quel au shell simulé.
     await mock('uname', '[[ $1 == -m ]] && printf "%s\\n" "${BDL_TEST_ARCH:-x86_64}" || printf "Linux\\n"\n')
     await mock('bun', 'exit 0\n')
     const engine = `name=\${0##*/}
