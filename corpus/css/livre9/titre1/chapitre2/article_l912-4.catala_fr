@@ -1,0 +1,170 @@
+#### Article L912-4|LEGIARTI000006745481
+
+Les conventions, accords ou décisions unilatérales mentionnés à l'article L. 911-1 qui concernent des pensions de retraite définissent obligatoirement les conditions d'attribution d'une pension de réversion au conjoint séparé de corps ou divorcé non remarié, quelle que soit la cause de la séparation de corps ou du divorce. En cas d'attribution d'une pension de réversion au conjoint survivant et au conjoint divorcé, les droits de chacun d'entre eux ne pourront être inférieurs à la part qui lui reviendrait si celle-ci était calculée en fonction de la durée respective de chaque mariage.
+
+Interface `PensionReversionConjointsDivorces@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L’appelant indique si une convention, un accord ou une décision unilatérale concerne des pensions de retraite, la qualité de conjoint séparé de corps ou divorcé non remarié, les droits à répartir et les durées de mariage ; il fournit, s’il est connu, le montant attribué. La sortie donne l’obligation de définir les conditions d’attribution, la part minimale de réversion et sa conformité.
+
+```catala
+déclaration champ d'application PensionReversionConjointsDivorces:
+  entrée date_d_application contenu date
+  entrée convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 contenu booléen
+  entrée objet_de_pension_de_retraite contenu booléen
+  entrée conjoint_séparé_de_corps_ou_divorcé_non_remarié contenu booléen
+  entrée droits_de_réversion_à_répartir contenu argent
+  entrée durée_du_mariage_avec_le_conjoint_concerné_en_mois contenu entier
+  entrée durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois contenu entier
+  entrée part_attribuée_au_conjoint_concerné contenu optionnel de argent
+  résultat obligation_de_définir_les_conditions_d_attribution contenu booléen
+  résultat part_minimale_de_réversion contenu optionnel de argent
+  résultat conformité_au_minimum contenu optionnel de booléen
+
+champ d'application PensionReversionConjointsDivorces:
+  # LEGIARTI000006745481, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # Concordance des entrées : la durée d’un mariage ne peut dépasser la durée totale des mariages ouvrant droit à réversion.
+  assertion durée_du_mariage_avec_le_conjoint_concerné_en_mois <= durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois
+
+  # CSS, article L912-4, première phrase : les trois conditions sont cumulatives.
+  définition obligation_de_définir_les_conditions_d_attribution égal à
+    convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 et
+    objet_de_pension_de_retraite et
+    conjoint_séparé_de_corps_ou_divorcé_non_remarié
+
+  # TODO juridique : le texte parle de la durée respective de chaque mariage sans unité ;
+  # les entrées étant exprimées en mois, ce choix d’implémentation est retenu.
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime.
+  # CSS, article L912-4, deuxième phrase : part calculée au prorata des durées de mariage ;
+  # une durée totale nulle ne permet aucune part.
+  définition part_minimale_de_réversion égal à
+    si durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois = 0 alors Absent
+    sinon Présent contenu (droits_de_réversion_à_répartir * ((décimal de (durée_du_mariage_avec_le_conjoint_concerné_en_mois)) / (décimal de (durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois))))
+
+  # CSS, article L912-4, deuxième phrase : comparaison de la part attribuée au minimum.
+  définition conformité_au_minimum égal à
+    selon part_attribuée_au_conjoint_concerné sous forme
+    -- Absent : Absent
+    -- Présent contenu part_attribuée :
+      (selon part_minimale_de_réversion sous forme
+      -- Absent : Absent
+      -- Présent contenu part_minimale : Présent contenu (part_attribuée >= part_minimale))
+
+#[test]
+déclaration champ d'application TestPensionReversionConjointsDivorces:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionConjointsDivorces:
+  # LEGIARTI000006745481, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € × 120 / 240 = 600 €.
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à vrai
+  définition cas.objet_de_pension_de_retraite égal à vrai
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à vrai
+  définition cas.droits_de_réversion_à_répartir égal à 1 200 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 120
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 240
+  définition cas.part_attribuée_au_conjoint_concerné égal à Présent contenu 600 €
+  assertion cas.obligation_de_définir_les_conditions_d_attribution = vrai
+  assertion cas.part_minimale_de_réversion = Présent contenu 600 €
+  assertion cas.conformité_au_minimum = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPensionReversionSansConvention:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionSansConvention:
+  # Cas d’essai synthétique : seule la condition de convention est écartée.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à faux
+  définition cas.objet_de_pension_de_retraite égal à vrai
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à vrai
+  définition cas.droits_de_réversion_à_répartir égal à 1 200 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 120
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 240
+  définition cas.part_attribuée_au_conjoint_concerné égal à Absent
+  assertion cas.obligation_de_définir_les_conditions_d_attribution = faux
+
+#[test]
+déclaration champ d'application TestPensionReversionSansObjetRetraite:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionSansObjetRetraite:
+  # Cas d’essai synthétique : seule la condition d’objet de pension de retraite est écartée.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à vrai
+  définition cas.objet_de_pension_de_retraite égal à faux
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à vrai
+  définition cas.droits_de_réversion_à_répartir égal à 1 200 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 120
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 240
+  définition cas.part_attribuée_au_conjoint_concerné égal à Absent
+  assertion cas.obligation_de_définir_les_conditions_d_attribution = faux
+
+#[test]
+déclaration champ d'application TestPensionReversionSansConjointDivorce:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionSansConjointDivorce:
+  # Cas d’essai synthétique : seule la condition de conjoint séparé ou divorcé non remarié est écartée.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à vrai
+  définition cas.objet_de_pension_de_retraite égal à vrai
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à faux
+  définition cas.droits_de_réversion_à_répartir égal à 1 200 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 120
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 240
+  définition cas.part_attribuée_au_conjoint_concerné égal à Absent
+  assertion cas.obligation_de_définir_les_conditions_d_attribution = faux
+
+#[test]
+déclaration champ d'application TestPensionReversionPartInferieure:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionPartInferieure:
+  # Cas d’essai synthétique : 500 € attribués pour un minimum de 600 €.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à vrai
+  définition cas.objet_de_pension_de_retraite égal à vrai
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à vrai
+  définition cas.droits_de_réversion_à_répartir égal à 1 200 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 120
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 240
+  définition cas.part_attribuée_au_conjoint_concerné égal à Présent contenu 500 €
+  assertion cas.conformité_au_minimum = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPensionReversionPartInconnue:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionPartInconnue:
+  # Cas d’essai synthétique : la part attribuée n’est pas connue, le minimum reste calculable.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à vrai
+  définition cas.objet_de_pension_de_retraite égal à vrai
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à vrai
+  définition cas.droits_de_réversion_à_répartir égal à 1 200 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 120
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 240
+  définition cas.part_attribuée_au_conjoint_concerné égal à Absent
+  assertion cas.part_minimale_de_réversion = Présent contenu 600 €
+  assertion cas.conformité_au_minimum = Absent
+
+#[test]
+déclaration champ d'application TestPensionReversionDureeTotaleNulle:
+  cas champ d'application PensionReversionConjointsDivorces
+
+champ d'application TestPensionReversionDureeTotaleNulle:
+  # Cas d’essai synthétique : durée totale nulle, aucune part minimale ne peut être calculée.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.convention_accord_ou_décision_unilatérale_mentionné_à_l_article_L_911_1 égal à vrai
+  définition cas.objet_de_pension_de_retraite égal à vrai
+  définition cas.conjoint_séparé_de_corps_ou_divorcé_non_remarié égal à vrai
+  définition cas.droits_de_réversion_à_répartir égal à 1 000 €
+  définition cas.durée_du_mariage_avec_le_conjoint_concerné_en_mois égal à 0
+  définition cas.durée_totale_des_mariages_ouvrant_droit_à_réversion_en_mois égal à 0
+  définition cas.part_attribuée_au_conjoint_concerné égal à Absent
+  assertion cas.part_minimale_de_réversion = Absent
+  assertion cas.conformité_au_minimum = Absent
+```

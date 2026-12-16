@@ -1,0 +1,299 @@
+#### Article L912-3|LEGIARTI000006745479
+
+Lorsque la convention, l'accord ou la décision unilatérale constatée par un écrit relevant de l'article L. 911-1 prévoient la couverture, sous forme de rentes, du décès, de l'incapacité de travail ou de l'invalidité, ils organisent également, en cas de changement d'organisme d'assurance ou d'institution mentionnée à l'article L. 370-1 du code des assurances, la poursuite de la revalorisation des rentes en cours de service. Lorsque le décès est couvert par ces mêmes conventions, accords ou décisions, ceux-ci organisent le maintien de cette garantie pour les bénéficiaires de rentes d'incapacité de travail et d'invalidité en cas de changement d'organisme d'assurance ou d'institution mentionnée à l'article L. 370-1 du code des assurances. Dans ce dernier cas, la revalorisation des bases de calcul des différentes prestations relatives à la couverture du risque décès est au moins égale à celle déterminée par le contrat de l'organisme assureur ou d'une institution mentionnée à l'article L. 370-1 du code des assurances qui a fait l'objet d'une résiliation.
+
+Interface `RevalorisationDesBasesDécès@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L'appelant fournit les bases de calcul avant et après changement, pour les prestations décès et pour le contrat résilié, ainsi que l'appréciation de la comparaison lorsqu'elle est tranchée. La sortie indique si la revalorisation des bases décès est au moins égale à celle du contrat résilié, en montant comme en taux, et la base retenue seulement lorsque le choix d'appréciation départage deux lectures divergentes.
+
+```catala
+déclaration énumération L912_3BaseDeComparaison:
+  -- TauxDeRevalorisation
+  -- MontantDeRevalorisation
+
+déclaration énumération L912_3Conformité:
+  -- HorsChamp
+  -- Conforme
+  -- NonConforme
+  -- ÀQualifier
+  -- Inconnue
+
+déclaration champ d'application RevalorisationDesBasesDécès:
+  entrée date_d_application contenu date
+  entrée décès_couvert_par_la_convention contenu booléen
+  entrée changement_d_organisme contenu booléen
+  entrée bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité contenu booléen
+  entrée base_décès_avant_changement contenu optionnel de argent
+  entrée base_décès_après_changement contenu optionnel de argent
+  entrée base_du_contrat_résilié_avant contenu optionnel de argent
+  entrée base_du_contrat_résilié_après contenu optionnel de argent
+  entrée appréciation_base_de_comparaison contenu optionnel de L912_3BaseDeComparaison
+  résultat conformité contenu L912_3Conformité
+  résultat base_de_comparaison_retenue contenu optionnel de L912_3BaseDeComparaison
+  interne dans_le_champ contenu booléen
+  interne montant_revalorisation_deces contenu optionnel de argent
+  interne montant_revalorisation_contrat_resilie contenu optionnel de argent
+  interne taux_revalorisation_deces contenu optionnel de décimal
+  interne taux_revalorisation_contrat_resilie contenu optionnel de décimal
+  interne conforme_en_montant contenu optionnel de booléen
+  interne conforme_en_taux contenu optionnel de booléen
+  interne choix_en_taux contenu booléen
+  interne choix_en_montant contenu booléen
+
+champ d'application RevalorisationDesBasesDécès:
+  # LEGIARTI000006745479, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # LEGIARTI000006745479, deuxième phrase : le décès est couvert, il existe des bénéficiaires de rentes d'incapacité de travail ou d'invalidité et l'organisme d'assurance ou l'institution mentionnée à l'article L. 370-1 du code des assurances change.
+  définition dans_le_champ égal à
+    décès_couvert_par_la_convention et changement_d_organisme et bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité
+
+  # LEGIARTI000006745479, troisième phrase : montant de revalorisation des bases de calcul des prestations relatives à la couverture du risque décès.
+  définition montant_revalorisation_deces égal à
+    selon base_décès_avant_changement sous forme
+    -- Présent contenu avant : (selon base_décès_après_changement sous forme
+      -- Présent contenu apres : Présent contenu (apres - avant)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006745479, troisième phrase : montant de revalorisation des bases de calcul déterminé par le contrat résilié.
+  définition montant_revalorisation_contrat_resilie égal à
+    selon base_du_contrat_résilié_avant sous forme
+    -- Présent contenu avant : (selon base_du_contrat_résilié_après sous forme
+      -- Présent contenu apres : Présent contenu (apres - avant)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006745479, troisième phrase : taux de revalorisation des bases de calcul des prestations relatives à la couverture du risque décès.
+  définition taux_revalorisation_deces égal à
+    selon base_décès_avant_changement sous forme
+    -- Présent contenu avant : (selon base_décès_après_changement sous forme
+      # LEGIARTI000006745479, troisième phrase : une base avant nulle ne définit pas de taux de revalorisation.
+      -- Présent contenu apres : (si avant = 0 € alors Absent sinon Présent contenu ((apres - avant) / avant))
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006745479, troisième phrase : taux de revalorisation des bases de calcul déterminé par le contrat résilié.
+  définition taux_revalorisation_contrat_resilie égal à
+    selon base_du_contrat_résilié_avant sous forme
+    -- Présent contenu avant : (selon base_du_contrat_résilié_après sous forme
+      # LEGIARTI000006745479, troisième phrase : une base avant nulle ne définit pas de taux de revalorisation.
+      -- Présent contenu apres : (si avant = 0 € alors Absent sinon Présent contenu ((apres - avant) / avant))
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006745479, troisième phrase : « au moins égale », lue en montant de revalorisation des bases de calcul.
+  définition conforme_en_montant égal à
+    selon montant_revalorisation_deces sous forme
+    -- Présent contenu montant_deces : (selon montant_revalorisation_contrat_resilie sous forme
+      -- Présent contenu montant_resilie : Présent contenu (montant_deces >= montant_resilie)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006745479, troisième phrase : « au moins égale », lue en taux de revalorisation des bases de calcul.
+  définition conforme_en_taux égal à
+    selon taux_revalorisation_deces sous forme
+    -- Présent contenu taux_deces : (selon taux_revalorisation_contrat_resilie sous forme
+      -- Présent contenu taux_resilie : Présent contenu (taux_deces >= taux_resilie)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  définition choix_en_taux égal à appréciation_base_de_comparaison = Présent contenu TauxDeRevalorisation
+
+  définition choix_en_montant égal à appréciation_base_de_comparaison = Présent contenu MontantDeRevalorisation
+
+  # LEGIARTI000006745479, deuxième et troisième phrases : dans le champ, la revalorisation décès est au moins égale à celle du contrat résilié ; hors du champ, HorsChamp ; sans donnée calculable, Inconnue ; lectures divergentes sans appréciation fournie, ÀQualifier.
+  définition conformité égal à
+    si non dans_le_champ alors HorsChamp
+    sinon si (choix_en_taux et (conforme_en_taux = Présent contenu vrai)) alors Conforme
+    sinon si (choix_en_taux et (conforme_en_taux = Présent contenu faux)) alors NonConforme
+    sinon si (choix_en_montant et (conforme_en_montant = Présent contenu vrai)) alors Conforme
+    sinon si (choix_en_montant et (conforme_en_montant = Présent contenu faux)) alors NonConforme
+    sinon si choix_en_taux ou choix_en_montant alors Inconnue
+    sinon si (conforme_en_taux = Absent) ou (conforme_en_montant = Absent) alors Inconnue
+    sinon si ((conforme_en_taux = Présent contenu vrai) et (conforme_en_montant = Présent contenu vrai)) alors Conforme
+    sinon si ((conforme_en_taux = Présent contenu faux) et (conforme_en_montant = Présent contenu faux)) alors NonConforme
+    sinon ÀQualifier
+
+  # LEGIARTI000006745479, troisième phrase : la base de comparaison n'est retenue que si l'appréciation fournie départage les lectures ; Absent si les lectures coïncident, divergent sans choix ou sont incalculables dans la lecture choisie.
+  définition base_de_comparaison_retenue égal à
+    si non dans_le_champ alors Absent
+    sinon si (choix_en_taux et (conforme_en_taux = Absent)) alors Absent
+    sinon si (choix_en_montant et (conforme_en_montant = Absent)) alors Absent
+    sinon si (choix_en_taux et (conforme_en_montant = conforme_en_taux)) alors Absent
+    sinon si (choix_en_montant et (conforme_en_taux = conforme_en_montant)) alors Absent
+    sinon si choix_en_taux alors Présent contenu TauxDeRevalorisation
+    sinon si choix_en_montant alors Présent contenu MontantDeRevalorisation
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsConforme:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsConforme:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès 1 000 € et 10 %, contrat résilié 500 € et 5 %, les deux lectures sont conformes.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 11 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 10 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 10 500 €
+  définition cas.appréciation_base_de_comparaison égal à Absent
+  assertion cas.conformité = Conforme
+  assertion cas.base_de_comparaison_retenue = Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsHorsChampDécès:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsHorsChampDécès:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès non couvert par la convention.
+  définition cas.décès_couvert_par_la_convention égal à faux
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 11 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 10 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 10 500 €
+  définition cas.appréciation_base_de_comparaison égal à Absent
+  assertion cas.conformité = HorsChamp
+  assertion cas.base_de_comparaison_retenue = Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsHorsChampChangement:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsHorsChampChangement:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de changement d'organisme.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à faux
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 11 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 10 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 10 500 €
+  définition cas.appréciation_base_de_comparaison égal à Absent
+  assertion cas.conformité = HorsChamp
+  assertion cas.base_de_comparaison_retenue = Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsHorsChampBénéficiaires:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsHorsChampBénéficiaires:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de bénéficiaire de rente d'incapacité ou d'invalidité.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à faux
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 11 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 10 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 10 500 €
+  définition cas.appréciation_base_de_comparaison égal à Absent
+  assertion cas.conformité = HorsChamp
+  assertion cas.base_de_comparaison_retenue = Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsNonConforme:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsNonConforme:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès 500 € et 5 %, contrat résilié 1 000 € et 10 %, les deux lectures sont non conformes.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 10 500 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 10 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 11 000 €
+  définition cas.appréciation_base_de_comparaison égal à Absent
+  assertion cas.conformité = NonConforme
+  assertion cas.base_de_comparaison_retenue = Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsDivergentSansChoix:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsDivergentSansChoix:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès 2 000 € et 20 %, contrat résilié 4 500 € et 9 %, le montant est non conforme et le taux conforme, sans appréciation fournie.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 12 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 50 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 54 500 €
+  définition cas.appréciation_base_de_comparaison égal à Absent
+  assertion cas.conformité = ÀQualifier
+  assertion cas.base_de_comparaison_retenue = Absent
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsDivergentChoixTaux:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsDivergentChoixTaux:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès 2 000 € et 20 %, contrat résilié 4 500 € et 9 %, appréciation en taux, conforme en taux.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 12 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 50 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 54 500 €
+  définition cas.appréciation_base_de_comparaison égal à Présent contenu TauxDeRevalorisation
+  assertion cas.conformité = Conforme
+  assertion cas.base_de_comparaison_retenue = Présent contenu TauxDeRevalorisation
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsDivergentChoixMontant:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsDivergentChoixMontant:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès 2 000 € et 20 %, contrat résilié 4 500 € et 9 %, appréciation en montant, non conforme en montant.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Présent contenu 12 000 €
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 50 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 54 500 €
+  définition cas.appréciation_base_de_comparaison égal à Présent contenu MontantDeRevalorisation
+  assertion cas.conformité = NonConforme
+  assertion cas.base_de_comparaison_retenue = Présent contenu MontantDeRevalorisation
+
+#[test]
+déclaration champ d'application TestRevalorisationDesBasesDécèsBasesInconnues:
+  cas champ d'application RevalorisationDesBasesDécès
+
+champ d'application TestRevalorisationDesBasesDécèsBasesInconnues:
+  # LEGIARTI000006745479, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; base décès après changement absente, appréciation en taux donc incalculable.
+  définition cas.décès_couvert_par_la_convention égal à vrai
+  définition cas.changement_d_organisme égal à vrai
+  définition cas.bénéficiaires_de_rentes_d_incapacité_ou_d_invalidité égal à vrai
+  définition cas.base_décès_avant_changement égal à Présent contenu 10 000 €
+  définition cas.base_décès_après_changement égal à Absent
+  définition cas.base_du_contrat_résilié_avant égal à Présent contenu 10 000 €
+  définition cas.base_du_contrat_résilié_après égal à Présent contenu 10 500 €
+  définition cas.appréciation_base_de_comparaison égal à Présent contenu TauxDeRevalorisation
+  assertion cas.conformité = Inconnue
+  assertion cas.base_de_comparaison_retenue = Absent
+```

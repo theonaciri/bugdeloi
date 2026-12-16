@@ -1,0 +1,162 @@
+#### Article L912-2|LEGIARTI000006745476
+
+Lorsque l'accord d'entreprise, l'accord ratifié ou la décision unilatérale de l'employeur désigne celui ou ceux des organismes mentionnés à l'article L. 912-1 qui garantissent la couverture des risques, il comporte une clause déterminant dans quelles conditions et selon quelle périodicité le choix de ces organismes ainsi que des intermédiaires peut être réexaminé. La périodicité du réexamen ne peut excéder cinq ans.
+
+Interface `PériodicitéDuRéexamenDesOrganismes@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'accord (ou la décision unilatérale) qui désigne ou non des organismes mentionnés à l'article L. 912-1, l'état de la clause de réexamen et, lorsqu'elle est connue, la périodicité du réexamen. La sortie `conformité` distingue le hors-champ, la clause absente, la périodicité inconnue, la conformité au plafond inclusif de cinq ans et le dépassement ; `périodicité_maximale_légale` vaut cinq ans. La périodicité est fournie en mois (cinq ans valent soixante mois) : le texte ne dit ni à partir de quand elle court, ni comment convertir en mois une périodicité exprimée en jours, qu'on ne peut comparer au plafond sans date de départ.
+
+```catala
+déclaration énumération L912_2ClauseDeRéexamen:
+  -- Absente
+  -- PrésentePériodicitéConnue
+  -- PrésentePériodicitéInconnue
+
+déclaration énumération L912_2Conformité:
+  -- HorsChamp
+  -- ClauseAbsente
+  -- PériodicitéInconnue
+  -- Conforme
+  -- NonConforme
+
+déclaration champ d'application PériodicitéDuRéexamenDesOrganismes:
+  entrée date_d_application contenu date
+  entrée accord_désigne_des_organismes contenu booléen
+  entrée clause_de_réexamen contenu L912_2ClauseDeRéexamen
+  entrée périodicité_du_réexamen contenu optionnel de durée
+  résultat conformité contenu L912_2Conformité
+  résultat périodicité_maximale_légale contenu durée
+  interne périodicité_sous_plafond contenu booléen
+  interne périodicité_dépasse_le_plafond contenu booléen
+
+champ d'application PériodicitéDuRéexamenDesOrganismes:
+  # LEGIARTI000006745476, version applicable du 2006-06-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # CSS, article L912-2, deuxième phrase : la périodicité du réexamen ne peut excéder cinq ans.
+  définition périodicité_maximale_légale égal à 5 an
+
+  # TODO juridique : le texte ne dit ni à partir de quand court la périodicité, ni comment convertir en mois une périodicité exprimée en jours ; « cinq ans » vaut soixante mois.
+  # CSS, article L912-2, deuxième phrase : cinq ans valent soixante mois ; la périodicité se fournit en mois.
+  définition périodicité_sous_plafond égal à
+    selon périodicité_du_réexamen sous forme
+    -- Présent contenu d : d <= 60 mois
+    -- Absent : faux
+
+  # CSS, article L912-2, deuxième phrase : au-delà de cinq ans, le plafond est dépassé.
+  définition périodicité_dépasse_le_plafond égal à
+    selon périodicité_du_réexamen sous forme
+    -- Présent contenu d : d > 60 mois
+    -- Absent : faux
+
+  # CSS, article L912-2, première phrase : sans organisme désigné, l'exigence de clause ne s'applique pas.
+  définition conformité sous condition non accord_désigne_des_organismes conséquence égal à HorsChamp
+
+  # CSS, article L912-2, première phrase : l'accord doit comporter une clause de réexamen.
+  définition conformité sous condition accord_désigne_des_organismes et (clause_de_réexamen = Absente) conséquence égal à ClauseAbsente
+
+  # CSS, article L912-2, première phrase : clause présente dont la périodicité est inconnue.
+  définition conformité sous condition accord_désigne_des_organismes et (clause_de_réexamen = PrésentePériodicitéInconnue) conséquence égal à PériodicitéInconnue
+
+  # CSS, article L912-2, première phrase : une périodicité absente n'est jamais lue comme une clause absente.
+  définition conformité sous condition accord_désigne_des_organismes et (clause_de_réexamen = PrésentePériodicitéConnue) et (périodicité_du_réexamen = Absent) conséquence égal à PériodicitéInconnue
+
+  # CSS, article L912-2, deuxième phrase : plafond inclusif, cinq ans exactement est conforme.
+  définition conformité sous condition accord_désigne_des_organismes et (clause_de_réexamen = PrésentePériodicitéConnue) et périodicité_sous_plafond conséquence égal à Conforme
+
+  # CSS, article L912-2, deuxième phrase : plus de cinq ans, non conforme.
+  définition conformité sous condition accord_désigne_des_organismes et (clause_de_réexamen = PrésentePériodicitéConnue) et périodicité_dépasse_le_plafond conséquence égal à NonConforme
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesHorsChamp:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesHorsChamp:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun organisme désigné écarte l'exigence de clause.
+  définition cas.accord_désigne_des_organismes égal à faux
+  définition cas.clause_de_réexamen égal à PrésentePériodicitéConnue
+  définition cas.périodicité_du_réexamen égal à Présent contenu 60 mois
+  assertion cas.conformité = HorsChamp
+  assertion cas.périodicité_maximale_légale = 5 an
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesClauseAbsente:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesClauseAbsente:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune clause de réexamen.
+  définition cas.accord_désigne_des_organismes égal à vrai
+  définition cas.clause_de_réexamen égal à Absente
+  définition cas.périodicité_du_réexamen égal à Absent
+  assertion cas.conformité = ClauseAbsente
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesPériodicitéInconnue:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesPériodicitéInconnue:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; clause présente sans périodicité connue.
+  définition cas.accord_désigne_des_organismes égal à vrai
+  définition cas.clause_de_réexamen égal à PrésentePériodicitéInconnue
+  définition cas.périodicité_du_réexamen égal à Absent
+  assertion cas.conformité = PériodicitéInconnue
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesPériodicitéConnueMaisAbsente:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesPériodicitéConnueMaisAbsente:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la périodicité manque, la clause existe.
+  définition cas.accord_désigne_des_organismes égal à vrai
+  définition cas.clause_de_réexamen égal à PrésentePériodicitéConnue
+  définition cas.périodicité_du_réexamen égal à Absent
+  assertion cas.conformité = PériodicitéInconnue
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesConformeSousLePlafond:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesConformeSousLePlafond:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux ans, nettement sous le plafond.
+  définition cas.accord_désigne_des_organismes égal à vrai
+  définition cas.clause_de_réexamen égal à PrésentePériodicitéConnue
+  définition cas.périodicité_du_réexamen égal à Présent contenu 24 mois
+  assertion cas.conformité = Conforme
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesConformeCinqAns:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesConformeCinqAns:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq ans exactement reste dans le plafond inclusif.
+  définition cas.accord_désigne_des_organismes égal à vrai
+  définition cas.clause_de_réexamen égal à PrésentePériodicitéConnue
+  définition cas.périodicité_du_réexamen égal à Présent contenu 60 mois
+  assertion cas.conformité = Conforme
+  assertion cas.périodicité_maximale_légale = 5 an
+
+#[test]
+déclaration champ d'application TestPériodicitéDuRéexamenDesOrganismesNonConformeAuDelà:
+  cas champ d'application PériodicitéDuRéexamenDesOrganismes
+
+champ d'application TestPériodicitéDuRéexamenDesOrganismesNonConformeAuDelà:
+  # LEGIARTI000006745476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois de plus que cinq ans dépasse le plafond.
+  définition cas.accord_désigne_des_organismes égal à vrai
+  définition cas.clause_de_réexamen égal à PrésentePériodicitéConnue
+  définition cas.périodicité_du_réexamen égal à Présent contenu 61 mois
+  assertion cas.conformité = NonConforme
+```
