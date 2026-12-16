@@ -1,0 +1,321 @@
+#### Article L761-7|LEGIARTI000006744219
+
+Sous réserve des dispositions des règlements européens et des conventions bilatérales concernant les travailleurs mentionnés à l'article 761-1, les soins dispensés à l'étranger aux bénéficiaires du présent chapitre ouvrent droit à des prestations servies sur la base des dépenses réellement exposées, dans la limite des prestations qui auraient été servies pour des soins analogues reçus en France. Des tarifs de responsabilité particuliers peuvent être fixés par arrêté ministériel. Ne sont pas applicables les dispositions des chapitres II à V du titre VI du livre Ier, les dispositions relatives aux transports sanitaires du livre III ainsi que celles figurant au chapitre II du titre III du livre IV. Les autorités consulaires françaises communiquent à la caisse compétente toutes informations nécessaires à l'exercice de son contrôle.
+
+Interface `PrestationsSoinsÀLÉtranger@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L’appelant fournit les montants et les conditions de champ de l’article ; un montant `Absent` n’est jamais traité comme nul. Quand un tarif particulier est présent, la lecture retenue en entrée distingue le tarif comme plafond supplémentaire, appliqué avec la référence, du tarif comme référence applicable, qui se substitue à cette référence.
+
+```catala
+déclaration énumération LectureDuTarifParticulier:
+  -- TarifParticulierCommePlafondSupplémentaire
+  -- TarifParticulierCommeRéférenceApplicable
+
+déclaration énumération PrestationsSoinsÀLÉtrangerStatut:
+  -- HorsChamp
+  -- DonnéeManquante
+  -- ÀQualifier
+  -- PrestationServie
+
+déclaration champ d'application PrestationsSoinsÀLÉtranger:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_du_chapitre contenu booléen
+  entrée réserve_conventionnelle_applicable contenu booléen
+  entrée dépenses_réellement_exposées contenu optionnel de argent
+  entrée montant_de_référence_pour_soins_analogues_en_france contenu optionnel de argent
+  entrée tarif_de_responsabilité_particulier contenu optionnel de argent
+  entrée appréciation_lecture_du_tarif_particulier contenu optionnel de LectureDuTarifParticulier
+  interne est_hors_champ contenu booléen
+  interne tarif_particulier_sans_lecture contenu booléen
+  interne plafond_supplementaire contenu optionnel de argent
+  interne plafond_applicable contenu optionnel de argent
+  interne depenses_absentes contenu booléen
+  interne plafond_absent contenu booléen
+  interne est_donnee_manquante contenu booléen
+  interne est_a_qualifier contenu booléen
+  interne est_prestation_servie contenu booléen
+  interne prestation_calculee contenu optionnel de argent
+  résultat statut contenu PrestationsSoinsÀLÉtrangerStatut
+  résultat prestation_servie contenu optionnel de argent
+
+champ d'application PrestationsSoinsÀLÉtranger:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2002-01-01|
+
+  # CSS, article L761-7, premier alinéa : sous réserve des règlements européens et des conventions bilatérales, pour les bénéficiaires du présent chapitre.
+  définition est_hors_champ égal à (non bénéficiaire_du_chapitre) ou réserve_conventionnelle_applicable
+
+  # CSS, article L761-7, deuxième alinéa : des tarifs de responsabilité particuliers peuvent être fixés par arrêté ministériel ; la lecture retenue est fournie en entrée.
+  définition tarif_particulier_sans_lecture égal à (non (tarif_de_responsabilité_particulier = Absent)) et (appréciation_lecture_du_tarif_particulier = Absent)
+
+  # CSS, article L761-7, premier alinéa : prestations dans la limite des prestations qui auraient été servies pour des soins analogues reçus en France.
+  # CSS, article L761-7, deuxième alinéa : tarifs de responsabilité particuliers fixés par arrêté ministériel, retenus comme plafond supplémentaire dans la lecture fournie en entrée.
+  définition plafond_supplementaire égal à
+    selon tarif_de_responsabilité_particulier sous forme
+    -- Absent : Absent
+    -- Présent contenu tarif_particulier_valeur : (selon montant_de_référence_pour_soins_analogues_en_france sous forme
+      -- Absent : Absent
+      -- Présent contenu montant_reference_valeur : Présent contenu (Argent.min de montant_reference_valeur, tarif_particulier_valeur))
+
+  # CSS, article L761-7, premier alinéa : prestations dans la limite des prestations qui auraient été servies pour des soins analogues reçus en France.
+  # CSS, article L761-7, deuxième alinéa : tarif de responsabilité particulier retenu comme référence applicable dans la lecture fournie en entrée.
+  définition plafond_applicable égal à
+    si (non (tarif_de_responsabilité_particulier = Absent)) et (appréciation_lecture_du_tarif_particulier = Présent contenu TarifParticulierCommeRéférenceApplicable) alors tarif_de_responsabilité_particulier
+    sinon si (non (tarif_de_responsabilité_particulier = Absent)) et (appréciation_lecture_du_tarif_particulier = Présent contenu TarifParticulierCommePlafondSupplémentaire) alors plafond_supplementaire
+    sinon montant_de_référence_pour_soins_analogues_en_france
+
+  # CSS, article L761-7, premier alinéa : prestations servies sur la base des dépenses réellement exposées, dans la limite des soins analogues reçus en France.
+  définition depenses_absentes égal à dépenses_réellement_exposées = Absent
+  définition plafond_absent égal à plafond_applicable = Absent
+
+  # CSS, article L761-7, premier alinéa : les dépenses réellement exposées et la limite des soins analogues en France sont nécessaires au calcul.
+  définition est_donnee_manquante égal à (non est_hors_champ) et (depenses_absentes ou (plafond_absent et (non tarif_particulier_sans_lecture)))
+
+  # CSS, article L761-7, deuxième alinéa : un tarif de responsabilité particulier peut être fixé, sans que la lecture retenue en entrée soit tranchée.
+  définition est_a_qualifier égal à (non est_hors_champ) et (non est_donnee_manquante) et tarif_particulier_sans_lecture
+
+  # CSS, article L761-7, premier alinéa : les soins ouvrent droit à des prestations servies sur la base des dépenses réellement exposées, dans la limite applicable.
+  définition est_prestation_servie égal à (non est_hors_champ) et (non est_donnee_manquante) et (non est_a_qualifier)
+
+  # CSS, article L761-7, premier alinéa : prestation servie sur la base des dépenses réellement exposées, dans la limite des prestations pour soins analogues en France.
+  définition prestation_calculee égal à
+    selon dépenses_réellement_exposées sous forme
+    -- Absent : Absent
+    -- Présent contenu montant_depenses : (selon plafond_applicable sous forme
+      -- Absent : Absent
+      -- Présent contenu montant_plafond : Présent contenu (Argent.min de montant_depenses, montant_plafond))
+
+  # CSS, article L761-7, premier alinéa : sous réserve des règlements européens et des conventions bilatérales, pour les bénéficiaires du présent chapitre.
+  définition statut sous condition est_hors_champ conséquence égal à HorsChamp
+
+  # CSS, article L761-7, premier alinéa : un montant nécessaire aux dépenses réellement exposées ou à la limite applicable est absent.
+  définition statut sous condition est_donnee_manquante conséquence égal à DonnéeManquante
+
+  # CSS, article L761-7, deuxième alinéa : un tarif de responsabilité particulier existe sans lecture retenue en entrée.
+  définition statut sous condition est_a_qualifier conséquence égal à ÀQualifier
+
+  # CSS, article L761-7, premier alinéa : les soins dispensés à l’étranger ouvrent droit à des prestations servies dans la limite applicable.
+  définition statut sous condition est_prestation_servie conséquence égal à PrestationServie
+
+  # CSS, article L761-7, premier alinéa : prestations servies sur la base des dépenses réellement exposées, dans la limite des soins analogues reçus en France.
+  définition prestation_servie sous condition est_prestation_servie conséquence égal à prestation_calculee
+
+  # CSS, article L761-7, premier alinéa : hors prestation servie, aucun montant de prestation n’est servi au titre de cet article.
+  définition prestation_servie sous condition non est_prestation_servie conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerNominal:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerNominal:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; min(800 €, 500 €) = 500 €.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Absent
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = PrestationServie
+  assertion cas.prestation_servie = Présent contenu 500 €
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerDepensesInferieures:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerDepensesInferieures:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; min(300 €, 500 €) = 300 €.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 300 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Absent
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = PrestationServie
+  assertion cas.prestation_servie = Présent contenu 300 €
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerHorsChampBeneficiaire:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerHorsChampBeneficiaire:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire du chapitre faux, statut attendu HorsChamp.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Absent
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à faux
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = HorsChamp
+  assertion cas.prestation_servie = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerHorsChampReserve:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerHorsChampReserve:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve conventionnelle vraie, statut attendu HorsChamp.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Absent
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à vrai
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = HorsChamp
+  assertion cas.prestation_servie = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerDepensesAbsentes:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerDepensesAbsentes:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dépenses absentes, statut attendu DonnéeManquante.
+  définition cas.dépenses_réellement_exposées égal à Absent
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Absent
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = DonnéeManquante
+  assertion cas.prestation_servie = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerReferenceAbsenteSansTarif:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerReferenceAbsenteSansTarif:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; référence absente sans tarif, statut attendu DonnéeManquante.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Absent
+  définition cas.tarif_de_responsabilité_particulier égal à Absent
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = DonnéeManquante
+  assertion cas.prestation_servie = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerTarifSansLecture:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerTarifSansLecture:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif présent sans lecture retenue, statut attendu ÀQualifier.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Présent contenu 350 €
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Absent
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = ÀQualifier
+  assertion cas.prestation_servie = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerTarifPlafondSupplementaire:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerTarifPlafondSupplementaire:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; min(800 €, min(500 €, 350 €)) = 350 €.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 500 €
+  définition cas.tarif_de_responsabilité_particulier égal à Présent contenu 350 €
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Présent contenu TarifParticulierCommePlafondSupplémentaire
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = PrestationServie
+  assertion cas.prestation_servie = Présent contenu 350 €
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerTarifPlafondSupplementaireReferenceInferieure:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerTarifPlafondSupplementaireReferenceInferieure:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; min(800 €, min(200 €, 350 €)) = 200 €.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 200 €
+  définition cas.tarif_de_responsabilité_particulier égal à Présent contenu 350 €
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Présent contenu TarifParticulierCommePlafondSupplémentaire
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = PrestationServie
+  assertion cas.prestation_servie = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerTarifReferenceApplicable:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerTarifReferenceApplicable:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; min(800 €, 350 €) = 350 €, la référence de 200 € n’est pas retenue.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Présent contenu 200 €
+  définition cas.tarif_de_responsabilité_particulier égal à Présent contenu 350 €
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Présent contenu TarifParticulierCommeRéférenceApplicable
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = PrestationServie
+  assertion cas.prestation_servie = Présent contenu 350 €
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerTarifReferenceApplicableReferenceAbsente:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerTarifReferenceApplicableReferenceAbsente:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; min(800 €, 350 €) = 350 €, la référence absente n’est pas nécessaire.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Absent
+  définition cas.tarif_de_responsabilité_particulier égal à Présent contenu 350 €
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Présent contenu TarifParticulierCommeRéférenceApplicable
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = PrestationServie
+  assertion cas.prestation_servie = Présent contenu 350 €
+
+#[test]
+déclaration champ d'application TestPrestationsSoinsEtrangerTarifPlafondSupplementaireReferenceAbsente:
+  cas champ d'application PrestationsSoinsÀLÉtranger
+
+champ d'application TestPrestationsSoinsEtrangerTarifPlafondSupplementaireReferenceAbsente:
+  # LEGIARTI000006744219, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond supplémentaire avec référence absente, statut attendu DonnéeManquante.
+  définition cas.dépenses_réellement_exposées égal à Présent contenu 800 €
+  définition cas.montant_de_référence_pour_soins_analogues_en_france égal à Absent
+  définition cas.tarif_de_responsabilité_particulier égal à Présent contenu 350 €
+  définition cas.appréciation_lecture_du_tarif_particulier égal à Présent contenu TarifParticulierCommePlafondSupplémentaire
+  définition cas.bénéficiaire_du_chapitre égal à vrai
+  définition cas.réserve_conventionnelle_applicable égal à faux
+  # Cas d’essai synthétique : résultat attendu ci-dessous.
+  assertion cas.statut = DonnéeManquante
+  assertion cas.prestation_servie = Absent
+```

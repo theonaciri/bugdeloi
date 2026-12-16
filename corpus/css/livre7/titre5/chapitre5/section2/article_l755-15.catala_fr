@@ -1,0 +1,261 @@
+#### Article L755-15|LEGIARTI000006744193
+
+Les dispositions du chapitre 4 du livre Ier du code du travail ancien sont applicables aux communes et aux établissements publics départementaux et communaux pour la totalité du personnel qu'ils emploient. Elles ne sont pas applicables aux départements, aux communes, aux établissements publics départementaux et communaux dans lesquels des régimes particuliers d'allocations familiales ont été institués.
+
+Interface `ApplicabilitéL755_15@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la catégorie de l’employeur, l’état du régime particulier d’allocations familiales et, pour un département, la lecture retenue de l’exclusion ou son absence ; la sortie dit si les dispositions visées sont applicables, non applicables ou hors champ, ou si l’application reste indéterminée ou à qualifier.
+
+```catala
+déclaration énumération CatégorieEmployeurL755_15:
+  -- Commune
+  -- ÉtablissementPublicDépartementalOuCommunal
+  -- Département
+  -- AutreEmployeur
+
+déclaration énumération ÉtatRégimeParticulierL755_15:
+  -- RégimeInstitué
+  -- RégimeNonInstitué
+  -- RégimeNonRenseigné
+
+déclaration énumération LectureExclusionDépartementsL755_15:
+  -- DépartementExcluSansCondition
+  -- DépartementExcluSeulementSiRégimeParticulier
+
+déclaration énumération RésultatApplicabilitéL755_15:
+  -- Applicable
+  -- NonApplicable
+  -- HorsChamp
+  -- ApplicabilitéÀQualifier
+  -- ApplicabilitéIndéterminée
+
+déclaration champ d'application ApplicabilitéL755_15:
+  entrée date_d_application contenu date
+  entrée catégorie_employeur contenu CatégorieEmployeurL755_15
+  entrée appréciation_régime_particulier_institué contenu ÉtatRégimeParticulierL755_15
+  entrée appréciation_lecture_exclusion_départements contenu optionnel de LectureExclusionDépartementsL755_15
+  résultat applicable_selon_L755_15 contenu RésultatApplicabilitéL755_15
+
+champ d'application ApplicabilitéL755_15:
+  # LEGIARTI000006744193, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L755-15, première phrase : les dispositions sont applicables aux communes et aux établissements publics départementaux et communaux pour la totalité du personnel qu’ils emploient.
+  # CSS, article L755-15, deuxième phrase : elles ne sont pas applicables aux départements, aux communes et aux établissements publics départementaux et communaux dans lesquels des régimes particuliers d’allocations familiales ont été institués.
+  définition applicable_selon_L755_15 égal à
+    selon catégorie_employeur sous forme
+    -- AutreEmployeur : HorsChamp
+    -- Commune : (
+      selon appréciation_régime_particulier_institué sous forme
+      -- RégimeInstitué : NonApplicable
+      -- RégimeNonInstitué : Applicable
+      -- RégimeNonRenseigné : ApplicabilitéIndéterminée
+      )
+    -- ÉtablissementPublicDépartementalOuCommunal : (
+      selon appréciation_régime_particulier_institué sous forme
+      -- RégimeInstitué : NonApplicable
+      -- RégimeNonInstitué : Applicable
+      -- RégimeNonRenseigné : ApplicabilitéIndéterminée
+      )
+    -- Département : (
+      selon appréciation_lecture_exclusion_départements sous forme
+      -- Absent : (
+        selon appréciation_régime_particulier_institué sous forme
+        -- RégimeInstitué : NonApplicable
+        -- RégimeNonInstitué : ApplicabilitéÀQualifier
+        -- RégimeNonRenseigné : ApplicabilitéÀQualifier
+        )
+      -- Présent contenu lecture : (
+        selon lecture sous forme
+        -- DépartementExcluSansCondition : NonApplicable
+        -- DépartementExcluSeulementSiRégimeParticulier : (
+          selon appréciation_régime_particulier_institué sous forme
+          -- RégimeInstitué : NonApplicable
+          -- RégimeNonInstitué : Applicable
+          -- RégimeNonRenseigné : ApplicabilitéIndéterminée
+          )
+        )
+      )
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas1:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas1:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; commune sans régime particulier institué et sans lecture choisie, donc applicable.
+  définition cas.catégorie_employeur égal à Commune
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = Applicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas2:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas2:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; commune avec un régime particulier institué, donc non applicable.
+  définition cas.catégorie_employeur égal à Commune
+  définition cas.appréciation_régime_particulier_institué égal à RégimeInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas3:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas3:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; commune dont le régime particulier n’est pas renseigné, donc applicabilité indéterminée, quelle que soit la lecture.
+  définition cas.catégorie_employeur égal à Commune
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonRenseigné
+  définition cas.appréciation_lecture_exclusion_départements égal à Présent contenu DépartementExcluSansCondition
+  assertion cas.applicable_selon_L755_15 = ApplicabilitéIndéterminée
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas4:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas4:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; établissement public sans régime particulier institué, donc applicable.
+  définition cas.catégorie_employeur égal à ÉtablissementPublicDépartementalOuCommunal
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = Applicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas5:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas5:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; établissement public avec un régime particulier institué, donc non applicable.
+  définition cas.catégorie_employeur égal à ÉtablissementPublicDépartementalOuCommunal
+  définition cas.appréciation_régime_particulier_institué égal à RégimeInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas6:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas6:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; autre employeur hors champ, même si le régime particulier n’est pas renseigné et qu’aucune lecture n’est choisie.
+  définition cas.catégorie_employeur égal à AutreEmployeur
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonRenseigné
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = HorsChamp
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas7:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas7:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département exclu sans condition et sans régime particulier institué, donc non applicable.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Présent contenu DépartementExcluSansCondition
+  assertion cas.applicable_selon_L755_15 = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas8:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas8:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département exclu sans condition alors que le régime particulier n’est pas renseigné, donc non applicable.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonRenseigné
+  définition cas.appréciation_lecture_exclusion_départements égal à Présent contenu DépartementExcluSansCondition
+  assertion cas.applicable_selon_L755_15 = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas9:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas9:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département exclu seulement si un régime particulier est institué et un tel régime est institué, donc non applicable.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Présent contenu DépartementExcluSeulementSiRégimeParticulier
+  assertion cas.applicable_selon_L755_15 = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas10:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas10:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département exclu seulement si un régime particulier est institué et aucun régime n’est institué, donc applicable.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Présent contenu DépartementExcluSeulementSiRégimeParticulier
+  assertion cas.applicable_selon_L755_15 = Applicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas11:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas11:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département exclu seulement si un régime particulier est institué mais que ce fait n’est pas renseigné, donc applicabilité indéterminée.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonRenseigné
+  définition cas.appréciation_lecture_exclusion_départements égal à Présent contenu DépartementExcluSeulementSiRégimeParticulier
+  assertion cas.applicable_selon_L755_15 = ApplicabilitéIndéterminée
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas12:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas12:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département sans lecture choisie mais avec un régime particulier institué, donc non applicable dans les deux lectures.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = NonApplicable
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas13:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas13:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département sans lecture choisie et sans régime particulier institué, donc applicabilité à qualifier.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonInstitué
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = ApplicabilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestApplicabilitéL755_15Cas14:
+  cas champ d'application ApplicabilitéL755_15
+
+champ d'application TestApplicabilitéL755_15Cas14:
+  # LEGIARTI000006744193, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; département sans lecture choisie et régime particulier non renseigné, donc applicabilité à qualifier.
+  définition cas.catégorie_employeur égal à Département
+  définition cas.appréciation_régime_particulier_institué égal à RégimeNonRenseigné
+  définition cas.appréciation_lecture_exclusion_départements égal à Absent
+  assertion cas.applicable_selon_L755_15 = ApplicabilitéÀQualifier
+```

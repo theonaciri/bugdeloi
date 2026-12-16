@@ -1,0 +1,246 @@
+#### Article L754-3|LEGIARTI000006744181
+
+En cas d'accident suivi de mort, survenu dans les limites de sa circonscription et dans les conditions prévues par l'article L. 435-2, la caisse générale de sécurité sociale supporte les frais de transport du corps de la victime au lieu de sépulture demandé par la famille et situé dans ladite circonscription. Pour l'application du présent article, les caisses générales de la Martinique et de la Guadeloupe sont considérées comme ayant une circonscription commune.
+
+Interface `CssL754_3@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit les faits de l'accident (décès, conditions de l'article L. 435-2, demande de la famille), les codes et ressorts de la caisse, de l'accident et du lieu de sépulture, ainsi que les frais de transport du corps s'ils sont connus. La sortie indique si la caisse générale de sécurité sociale prend en charge ces frais sur ce fondement et, le cas échéant, le montant supporté.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application CssL754_3:
+  entrée date_d_application contenu date
+  entrée accident_suivi_décès contenu booléen
+  entrée conditions_l435_2 contenu booléen
+  entrée demande_famille contenu booléen
+  entrée code_martinique contenu entier
+  entrée code_guadeloupe contenu entier
+  entrée ressort_caisse contenu entier
+  entrée ressort_accident contenu entier
+  entrée ressort_sépulture contenu entier
+  entrée frais_transport_corps contenu optionnel de argent
+  résultat prise_en_charge contenu booléen
+  résultat montant_supporté contenu optionnel de argent
+  interne accident_dans_circonscription contenu booléen
+  interne sépulture_dans_circonscription contenu booléen
+  interne éligible contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application CssL754_3:
+  # LEGIARTI000006744181, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006744181, alinéa 2 : les caisses générales de la Martinique et de la Guadeloupe sont considérées comme ayant une circonscription commune.
+  définition accident_dans_circonscription égal à
+    ressort_accident = ressort_caisse
+    ou (ressort_caisse = code_martinique et ressort_accident = code_guadeloupe)
+    ou (ressort_caisse = code_guadeloupe et ressort_accident = code_martinique)
+
+  # LEGIARTI000006744181, alinéa 2 : les caisses générales de la Martinique et de la Guadeloupe sont considérées comme ayant une circonscription commune.
+  définition sépulture_dans_circonscription égal à
+    ressort_sépulture = ressort_caisse
+    ou (ressort_caisse = code_martinique et ressort_sépulture = code_guadeloupe)
+    ou (ressort_caisse = code_guadeloupe et ressort_sépulture = code_martinique)
+
+  # LEGIARTI000006744181, alinéa 1 : accident suivi de mort, survenu dans les limites de la circonscription, dans les conditions prévues par l'article L. 435-2, et lieu de sépulture demandé par la famille situé dans ladite circonscription.
+  définition éligible égal à
+    accident_suivi_décès
+    et conditions_l435_2
+    et demande_famille
+    et accident_dans_circonscription
+    et sépulture_dans_circonscription
+
+  # LEGIARTI000006744181, alinéa 1 : la caisse générale de sécurité sociale supporte les frais de transport du corps de la victime lorsque les conditions sont réunies.
+  définition prise_en_charge sous condition éligible conséquence égal à vrai
+
+  # LEGIARTI000006744181, alinéa 1 : hors des conditions prévues, la prise en charge ne s'applique pas sur ce fondement.
+  définition prise_en_charge sous condition non éligible conséquence égal à faux
+
+  # LEGIARTI000006744181, alinéa 1 : la caisse supporte les frais de transport du corps en totalité ; si les frais sont inconnus, le montant supporté est absent (à qualifier).
+  définition montant_supporté sous condition prise_en_charge conséquence égal à
+    frais_transport_corps
+
+  # LEGIARTI000006744181, alinéa 1 : hors des conditions prévues, aucun montant n'est supporté sur ce fondement.
+  définition montant_supporté sous condition non prise_en_charge conséquence égal à
+    Absent
+
+#[test]
+déclaration champ d'application TestCssL754_3Applicable:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3Applicable:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont réunies dans la même circonscription.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 973
+  définition cas.ressort_sépulture égal à 973
+  définition cas.frais_transport_corps égal à Présent contenu 2 000 €
+  assertion cas.prise_en_charge = vrai
+  assertion cas.montant_supporté = Présent contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestCssL754_3NonDécès:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3NonDécès:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accident non suivi de décès, les autres conditions sont réunies.
+  définition cas.accident_suivi_décès égal à faux
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 973
+  définition cas.ressort_sépulture égal à 973
+  définition cas.frais_transport_corps égal à Présent contenu 2 000 €
+  assertion cas.prise_en_charge = faux
+  assertion cas.montant_supporté = Absent
+
+#[test]
+déclaration champ d'application TestCssL754_3SansConditionsL435_2:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3SansConditionsL435_2:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l'article L. 435-2 non réunies, les autres conditions sont réunies.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à faux
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 973
+  définition cas.ressort_sépulture égal à 973
+  définition cas.frais_transport_corps égal à Présent contenu 2 000 €
+  assertion cas.prise_en_charge = faux
+  assertion cas.montant_supporté = Absent
+
+#[test]
+déclaration champ d'application TestCssL754_3SansDemandeFamille:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3SansDemandeFamille:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence de demande de la famille, les autres conditions sont réunies.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à faux
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 973
+  définition cas.ressort_sépulture égal à 973
+  définition cas.frais_transport_corps égal à Présent contenu 2 000 €
+  assertion cas.prise_en_charge = faux
+  assertion cas.montant_supporté = Absent
+
+#[test]
+déclaration champ d'application TestCssL754_3AccidentHorsCirconscription:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3AccidentHorsCirconscription:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accident survenu hors de la circonscription de la caisse.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 974
+  définition cas.ressort_sépulture égal à 973
+  définition cas.frais_transport_corps égal à Présent contenu 2 000 €
+  assertion cas.prise_en_charge = faux
+  assertion cas.montant_supporté = Absent
+
+#[test]
+déclaration champ d'application TestCssL754_3SépultureHorsCirconscription:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3SépultureHorsCirconscription:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de sépulture hors de la circonscription de la caisse.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 973
+  définition cas.ressort_sépulture égal à 974
+  définition cas.frais_transport_corps égal à Présent contenu 2 000 €
+  assertion cas.prise_en_charge = faux
+  assertion cas.montant_supporté = Absent
+
+#[test]
+déclaration champ d'application TestCssL754_3CirconscriptionCommuneMG:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3CirconscriptionCommuneMG:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caisse de Martinique, accident et sépulture en Guadeloupe, circonscription commune.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 972
+  définition cas.ressort_accident égal à 971
+  définition cas.ressort_sépulture égal à 971
+  définition cas.frais_transport_corps égal à Présent contenu 1 500 €
+  assertion cas.prise_en_charge = vrai
+  assertion cas.montant_supporté = Présent contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestCssL754_3CirconscriptionCommuneGM:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3CirconscriptionCommuneGM:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caisse de Guadeloupe, accident et sépulture en Martinique, circonscription commune.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 971
+  définition cas.ressort_accident égal à 972
+  définition cas.ressort_sépulture égal à 972
+  définition cas.frais_transport_corps égal à Présent contenu 1 500 €
+  assertion cas.prise_en_charge = vrai
+  assertion cas.montant_supporté = Présent contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestCssL754_3FraisInconnus:
+  cas champ d'application CssL754_3
+
+champ d'application TestCssL754_3FraisInconnus:
+  # LEGIARTI000006744181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions réunies mais frais inconnus.
+  définition cas.accident_suivi_décès égal à vrai
+  définition cas.conditions_l435_2 égal à vrai
+  définition cas.demande_famille égal à vrai
+  définition cas.code_martinique égal à 972
+  définition cas.code_guadeloupe égal à 971
+  définition cas.ressort_caisse égal à 973
+  définition cas.ressort_accident égal à 973
+  définition cas.ressort_sépulture égal à 973
+  définition cas.frais_transport_corps égal à Absent
+  assertion cas.prise_en_charge = vrai
+  assertion cas.montant_supporté = Absent
+```

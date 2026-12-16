@@ -1,0 +1,251 @@
+#### Article L742-4|LEGIARTI000006744132
+
+Les personnes qui ont bénéficié de l'indemnité de soins aux tuberculeux prévue à l'article L. 41 du code des pensions militaires d'invalidité et des victimes de la guerre, ou leurs conjoints survivants, ont la faculté de racheter, au titre de l'assurance vieillesse volontaire du régime général de sécurité sociale, les cotisations pour la période correspondant au service de cette indemnité et qui n'est pas susceptible d'être validée gratuitement, à la condition que les titulaires de celle-ci n'aient acquis aucun droit à pension à raison d'une activité professionnelle durant cette période, et que ladite période ne soit pas susceptible d'être prise en considération pour l'ouverture et le calcul des droits à pension de vieillesse en application de l'article L. 161-21.
+
+Interface `RachatIndemnitéTuberculeuxL742_4@v1`. Version applicable à compter du 2000-01-01, sans date de fin connue.
+
+L’appelant fournit la qualité du demandeur et les quatre faits, connus ou inconnus, dont dépend la faculté de rachat ; la sortie en donne l’issue, sans fixer de montant de cotisation.
+
+```catala
+déclaration énumération QualitéDuDemandeur:
+  -- TitulaireDeLIndemnité
+  -- ConjointSurvivant
+  -- AutrePersonne
+
+déclaration énumération IssueRachat:
+  -- RachatPossible
+  -- RachatImpossible
+  -- RachatÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application RachatIndemnitéTuberculeuxL742_4:
+  entrée date_d_application contenu date
+  entrée qualité_du_demandeur contenu QualitéDuDemandeur
+  entrée période_correspond_au_service_de_l_indemnité contenu optionnel de booléen
+  entrée période_susceptible_de_validation_gratuite contenu optionnel de booléen
+  entrée droits_à_pension_acquis_par_activité_professionnelle_durant_la_période contenu optionnel de booléen
+  entrée période_prise_en_compte_pour_pension_au_titre_de_L161_21 contenu optionnel de booléen
+  résultat issue_rachat contenu IssueRachat
+  interne obstacle_période_hors_service contenu booléen
+  interne obstacle_validation_gratuite contenu booléen
+  interne obstacle_droits_acquis contenu booléen
+  interne obstacle_prise_en_compte_l161_21 contenu booléen
+  interne obstacle_établi contenu booléen
+  interne condition_inconnue contenu booléen
+  interne issue_selon_conditions contenu IssueRachat
+
+champ d'application RachatIndemnitéTuberculeuxL742_4:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2000-01-01|
+
+  # CSS, article L742-4, alinéa unique : la période de rachat est celle correspondant au service de l’indemnité.
+  définition obstacle_période_hors_service égal à période_correspond_au_service_de_l_indemnité = Présent contenu faux
+  # CSS, article L742-4, alinéa unique : la période ne doit pas être susceptible d’être validée gratuitement.
+  définition obstacle_validation_gratuite égal à période_susceptible_de_validation_gratuite = Présent contenu vrai
+  # CSS, article L742-4, alinéa unique : aucun droit à pension ne doit avoir été acquis à raison d’une activité professionnelle durant la période.
+  définition obstacle_droits_acquis égal à droits_à_pension_acquis_par_activité_professionnelle_durant_la_période = Présent contenu vrai
+  # CSS, article L742-4, alinéa unique : la période ne doit pas être susceptible d’être prise en compte au titre de l’article L. 161-21.
+  définition obstacle_prise_en_compte_l161_21 égal à période_prise_en_compte_pour_pension_au_titre_de_L161_21 = Présent contenu vrai
+
+  # CSS, article L742-4, alinéa unique : chacune de ces conditions fait obstacle à elle seule.
+  définition obstacle_établi égal à obstacle_période_hors_service ou obstacle_validation_gratuite ou obstacle_droits_acquis ou obstacle_prise_en_compte_l161_21
+
+  # CSS, article L742-4, alinéa unique : l’issue ne peut être qualifiée lorsque l’un des faits est inconnu.
+  définition condition_inconnue égal à (période_correspond_au_service_de_l_indemnité = Absent) ou (période_susceptible_de_validation_gratuite = Absent) ou (droits_à_pension_acquis_par_activité_professionnelle_durant_la_période = Absent) ou (période_prise_en_compte_pour_pension_au_titre_de_L161_21 = Absent)
+
+  # CSS, article L742-4, alinéa unique : un obstacle établi rend le rachat impossible.
+  définition issue_selon_conditions égal à
+    si obstacle_établi alors RachatImpossible
+    # CSS, article L742-4, alinéa unique : à défaut d’obstacle établi, un fait inconnu impose une qualification.
+    sinon si condition_inconnue alors RachatÀQualifier
+    # CSS, article L742-4, alinéa unique : lorsque les quatre faits sont connus sans obstacle, le rachat est possible.
+    sinon RachatPossible
+
+  # CSS, article L742-4, alinéa unique : la faculté appartient aux titulaires de l’indemnité et à leurs conjoints survivants.
+  définition issue_rachat égal à
+    selon qualité_du_demandeur sous forme
+    -- TitulaireDeLIndemnité : issue_selon_conditions
+    -- ConjointSurvivant : issue_selon_conditions
+    # CSS, article L742-4, alinéa unique : toute autre personne est hors du champ de la faculté.
+    -- AutrePersonne : HorsChamp
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4PossibleTitulaire:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4PossibleTitulaire:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatPossible
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4PossibleConjointSurvivant:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4PossibleConjointSurvivant:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à ConjointSurvivant
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatPossible
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4HorsChampAutrePersonne:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4HorsChampAutrePersonne:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à AutrePersonne
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = HorsChamp
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossiblePeriodeHorsService:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossiblePeriodeHorsService:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu faux
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatImpossible
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossibleValidationGratuite:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossibleValidationGratuite:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu vrai
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatImpossible
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossibleDroitsAcquis:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossibleDroitsAcquis:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu vrai
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatImpossible
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossiblePriseEnCompte:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossiblePriseEnCompte:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu vrai
+  assertion cas.issue_rachat = RachatImpossible
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierPeriodeInconnue:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierPeriodeInconnue:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Absent
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatÀQualifier
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierValidationInconnue:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierValidationInconnue:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Absent
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatÀQualifier
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierDroitsInconnus:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierDroitsInconnus:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Absent
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatÀQualifier
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierPriseEnCompteInconnue:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4AQualifierPriseEnCompteInconnue:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu faux
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Présent contenu faux
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Absent
+  assertion cas.issue_rachat = RachatÀQualifier
+
+#[test]
+déclaration champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossibleMalgreInconnue:
+  cas champ d'application RachatIndemnitéTuberculeuxL742_4
+
+champ d'application TestRachatIndemnitéTuberculeuxL742_4ImpossibleMalgreInconnue:
+  # LEGIARTI000006744132, version applicable du 2000-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.qualité_du_demandeur égal à TitulaireDeLIndemnité
+  définition cas.période_correspond_au_service_de_l_indemnité égal à Présent contenu vrai
+  définition cas.période_susceptible_de_validation_gratuite égal à Présent contenu vrai
+  définition cas.droits_à_pension_acquis_par_activité_professionnelle_durant_la_période égal à Absent
+  définition cas.période_prise_en_compte_pour_pension_au_titre_de_L161_21 égal à Présent contenu faux
+  assertion cas.issue_rachat = RachatImpossible
+```

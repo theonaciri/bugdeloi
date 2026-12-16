@@ -1,0 +1,375 @@
+#### Article L743-2|LEGIARTI000006744150
+
+La faculté de souscrire une assurance couvrant les risques d'accidents du travail et de maladies professionnelles de leurs bénévoles est accordée aux oeuvres et organismes d'intérêt général entrant dans le champ d'application de l'article 200 du code général des impôts. Les droits de l'assuré ne prennent effet qu'après acquittement des cotisations, qui sont à la charge des organismes mentionnés à l'alinéa précédent. Les dispositions du livre IV du présent code sont applicables à cette assurance sous réserve des prescriptions spéciales du décret en Conseil d'Etat fixant les modalités d'application du présent article.
+
+Interface `CssL743_2@v1`. Version applicable à compter du 2000-01-01, sans date de fin connue.
+
+L'appelant fournit les faits qualifiés relatifs à l'entité, à ses bénévoles, à la souscription, à l'acquittement et aux appréciations juridiques retenues. Les sorties distinguent la faculté de souscrire de l'assurance effectivement souscrite, puis indiquent la charge des cotisations, la satisfaction de la condition d'effet des droits, l'applicabilité du livre IV et l'ambiguïté matérielle d'un paiement le jour de la date examinée.
+
+```catala
+déclaration champ d'application CssL743_2:
+  entrée date_d_application contenu date
+  entrée œuvre contenu booléen
+  entrée organisme contenu booléen
+  entrée appréciation_intérêt_général contenu booléen
+  entrée champ_cgi_200 contenu booléen
+  entrée bénévole contenu booléen
+  entrée souscription contenu booléen
+  entrée date_acquittement contenu optionnel de date
+  entrée appréciation_paiement_jour_même_admis contenu booléen
+  entrée prescription_spéciale_décret contenu booléen
+  résultat souscription_possible contenu booléen
+  résultat cotisations_à_charge_organisme contenu booléen
+  résultat condition_paiement_satisfaite contenu booléen
+  résultat livre_iv_applicable contenu booléen
+  résultat à_qualifier contenu booléen
+  interne entité_éligible contenu booléen
+  interne assurance_souscrite contenu booléen
+  interne paiement_à_temps contenu booléen
+  interne paiement_le_jour_même contenu booléen
+  interne condition_paiement_recevable contenu booléen
+  interne ambiguite_materielle contenu booléen
+
+champ d'application CssL743_2:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2000-01-01|
+
+  # CSS, article L743-2, alinéa 1 : la faculté concerne les oeuvres et organismes d'intérêt général entrant dans le champ d'application de l'article 200 du CGI, pour leurs bénévoles.
+  définition entité_éligible égal à (œuvre ou organisme) et appréciation_intérêt_général et champ_cgi_200 et bénévole
+
+  # CSS, article L743-2, alinéas 1 et 2 : l'assurance visée aux alinéas suivants est celle souscrite par l'entité recevable.
+  définition assurance_souscrite égal à entité_éligible et souscription
+
+  # CSS, article L743-2, alinéa 2 : les droits ne prennent effet qu'après acquittement ; le paiement le jour même ne vaut que si cette lecture est admise, et l'absence de paiement ne satisfait pas la condition.
+  définition paiement_à_temps égal à
+    selon date_acquittement sous forme
+    -- Présent contenu jour_acquittement : (jour_acquittement < date_d_application) ou ((jour_acquittement = date_d_application) et appréciation_paiement_jour_même_admis)
+    -- Absent : faux
+
+  # CSS, article L743-2, alinéa 2 : le paiement daté du jour examiné est le cas où une lecture stricte et une lecture admettant le jour même divergent.
+  définition paiement_le_jour_même égal à
+    selon date_acquittement sous forme
+    -- Présent contenu jour_acquittement : jour_acquittement = date_d_application
+    -- Absent : faux
+
+  # CSS, article L743-2, alinéa 2 : la condition d'effet des droits concerne l'assurance souscrite et suppose un acquittement à temps.
+  définition condition_paiement_recevable égal à assurance_souscrite et paiement_à_temps
+
+  # CSS, article L743-2, alinéa 2 : l'ambiguïté n'est matérielle pour ce dossier que si le paiement a lieu le jour examiné alors que l'assurance est souscrite par une entité recevable.
+  définition ambiguite_materielle égal à assurance_souscrite et paiement_le_jour_même
+
+  # CSS, article L743-2, alinéa 1 : la faculté de souscrire l'assurance est accordée aux entités recevables.
+  étiquette souscription_possible_regle
+  définition souscription_possible sous condition entité_éligible conséquence égal à vrai
+
+  # CSS, article L743-2, alinéa 1 : hors des oeuvres et organismes recevables, cette faculté n'est pas accordée.
+  définition souscription_possible sous condition non entité_éligible conséquence égal à faux
+
+  # CSS, article L743-2, alinéa 2 : pour cette assurance souscrite, les cotisations sont à la charge des organismes mentionnés à l'alinéa précédent.
+  étiquette cotisations_a_charge_regle
+  définition cotisations_à_charge_organisme sous condition assurance_souscrite conséquence égal à vrai
+
+  # CSS, article L743-2, alinéa 2 : sans assurance souscrite par une entité recevable, ces cotisations ne sont pas mises à sa charge au titre de cet article.
+  définition cotisations_à_charge_organisme sous condition non assurance_souscrite conséquence égal à faux
+
+  # CSS, article L743-2, alinéa 2 : les droits de l'assuré ne prennent effet qu'après acquittement des cotisations.
+  étiquette condition_paiement_regle
+  définition condition_paiement_satisfaite sous condition condition_paiement_recevable conséquence égal à vrai
+
+  # CSS, article L743-2, alinéa 2 : sans paiement à temps pour l'assurance souscrite, la condition d'effet n'est pas satisfaite.
+  définition condition_paiement_satisfaite sous condition non condition_paiement_recevable conséquence égal à faux
+
+  # CSS, article L743-2, alinéa 3 : les dispositions du livre IV du présent code sont applicables à cette assurance.
+  étiquette livre_iv_regle
+  définition livre_iv_applicable sous condition assurance_souscrite conséquence égal à vrai
+
+  # CSS, article L743-2, alinéa 3 : cette applicabilité vaut sous réserve des prescriptions spéciales du décret en Conseil d'État.
+  exception livre_iv_regle
+  définition livre_iv_applicable sous condition assurance_souscrite et prescription_spéciale_décret conséquence égal à faux
+
+  # CSS, article L743-2, alinéa 3 : sans assurance souscrite par une entité recevable, le livre IV n'est pas rendu applicable par cet article.
+  définition livre_iv_applicable sous condition non assurance_souscrite conséquence égal à faux
+
+  # CSS, article L743-2, alinéa 2 : un paiement le jour de la date examinée appelle une qualification lorsque les deux lectures de l'acquittement donnent des résultats différents pour l'assurance souscrite.
+  étiquette ambiguite_materielle_regle
+  définition à_qualifier sous condition ambiguite_materielle conséquence égal à vrai
+
+  # CSS, article L743-2, alinéa 2 : hors paiement le jour examiné pour une assurance souscrite recevable, les deux lectures ne divergent pas sur ce dossier.
+  définition à_qualifier sous condition non ambiguite_materielle conséquence égal à faux
+
+#[test]
+déclaration champ d'application TestCssL743_2OeuvrePaiementAnterieur:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2OeuvrePaiementAnterieur:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; oeuvre seule recevable et paiement le 1999-12-31, avant la date examinée, donc toutes les sorties aval sont vraies sauf à_qualifier.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = vrai
+  assertion cas.livre_iv_applicable = vrai
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2OrganismePaiementAnterieur:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2OrganismePaiementAnterieur:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme seul recevable et paiement le 1999-12-31, avant la date examinée, donc toutes les sorties aval sont vraies sauf à_qualifier.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à faux
+  définition cas.organisme égal à vrai
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = vrai
+  assertion cas.livre_iv_applicable = vrai
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2NiOeuvreNiOrganisme:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2NiOeuvreNiOrganisme:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni oeuvre ni organisme, donc aucune faculté et toutes les sorties aval sont fausses.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à faux
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = faux
+  assertion cas.cotisations_à_charge_organisme = faux
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = faux
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2InteretGeneralNonReconnu:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2InteretGeneralNonReconnu:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intérêt général non reconnu, donc aucune faculté et toutes les sorties aval sont fausses.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à faux
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = faux
+  assertion cas.cotisations_à_charge_organisme = faux
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = faux
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2HorsChampCgi200:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2HorsChampCgi200:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors du champ de l'article 200 du CGI, donc aucune faculté et toutes les sorties aval sont fausses.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à faux
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = faux
+  assertion cas.cotisations_à_charge_organisme = faux
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = faux
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2AucunBenevole:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2AucunBenevole:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun bénévole concerné, donc aucune faculté pour cette assurance et toutes les sorties aval sont fausses.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à faux
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = faux
+  assertion cas.cotisations_à_charge_organisme = faux
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = faux
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2NonSouscrite:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2NonSouscrite:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entité recevable mais assurance non souscrite, donc faculté vraie et toutes les sorties aval fausses.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à faux
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = faux
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = faux
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2PaiementAbsent:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2PaiementAbsent:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun acquittement à la date examinée, donc condition fausse, cotisations et livre IV inchangés.
+  définition cas.date_acquittement égal à Absent
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = vrai
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2PaiementUlterieur:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2PaiementUlterieur:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement le 2000-01-02, après la date examinée, donc condition fausse sans ambiguïté.
+  définition cas.date_acquittement égal à Présent contenu |2000-01-02|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = vrai
+  assertion cas.à_qualifier = faux
+
+#[test]
+déclaration champ d'application TestCssL743_2JourMemeAdmis:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2JourMemeAdmis:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement le 2000-01-01 avec jour même admis, donc condition vraie mais à_qualifier vrai car la lecture stricte divergerait.
+  définition cas.date_acquittement égal à Présent contenu |2000-01-01|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à vrai
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = vrai
+  assertion cas.livre_iv_applicable = vrai
+  assertion cas.à_qualifier = vrai
+
+#[test]
+déclaration champ d'application TestCssL743_2JourMemeNonAdmis:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2JourMemeNonAdmis:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement le 2000-01-01 sans admission du jour même, donc condition fausse et à_qualifier vrai.
+  définition cas.date_acquittement égal à Présent contenu |2000-01-01|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à faux
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = faux
+  assertion cas.livre_iv_applicable = vrai
+  assertion cas.à_qualifier = vrai
+
+#[test]
+déclaration champ d'application TestCssL743_2PrescriptionSpeciale:
+  cas champ d'application CssL743_2
+
+champ d'application TestCssL743_2PrescriptionSpeciale:
+  # LEGIARTI000006744150, version applicable du 2000-01-01 : le cas commence au premier jour de la version.
+  définition cas.date_d_application égal à |2000-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prescription spéciale du décret retenue et paiement le 1999-12-31, donc livre IV faux et autres sorties inchangées.
+  définition cas.date_acquittement égal à Présent contenu |1999-12-31|
+  définition cas.œuvre égal à vrai
+  définition cas.organisme égal à faux
+  définition cas.appréciation_intérêt_général égal à vrai
+  définition cas.champ_cgi_200 égal à vrai
+  définition cas.bénévole égal à vrai
+  définition cas.souscription égal à vrai
+  définition cas.appréciation_paiement_jour_même_admis égal à faux
+  définition cas.prescription_spéciale_décret égal à vrai
+  assertion cas.souscription_possible = vrai
+  assertion cas.cotisations_à_charge_organisme = vrai
+  assertion cas.condition_paiement_satisfaite = vrai
+  assertion cas.livre_iv_applicable = faux
+  assertion cas.à_qualifier = faux
+```
