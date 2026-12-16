@@ -1,0 +1,149 @@
+#### Article L713-22|LEGIARTI000006744041
+
+Les fonctionnaires de la caisse nationale militaire de sécurité sociale en activité, soumis au statut général des fonctionnaires de l'Etat sont affiliés à ladite caisse pour le service des prestations en nature prévues par l'article L. 712-6. En contrepartie, les cotisations fixées par ces textes sont versées à la caisse nationale militaire de sécurité sociale. Les dispositions de l'alinéa précédent sont également applicables aux fonctionnaires stagiaires de la caisse nationale militaire de sécurité sociale.
+
+Interface `CssL713_22@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application et les caractéristiques de l'agent de la caisse ; les deux résultats indiquent, d'une part l'affiliation pour les prestations en nature de l'article L. 712-6, d'autre part le versement corrélatif des cotisations à la caisse.
+
+```catala
+déclaration champ d'application CssL713_22:
+  entrée date_d_application contenu date
+  entrée agent_caisse_militaire contenu booléen
+  entrée en_activité contenu booléen
+  entrée statut_général_état contenu booléen
+  entrée stagiaire contenu booléen
+  entrée exclusion_l713_7 contenu booléen
+  résultat affiliation_prestations_nature contenu booléen
+  résultat cotisations_vers_caisse_militaire contenu booléen
+  interne en_service contenu booléen
+  interne dans_le_champ contenu booléen
+
+champ d'application CssL713_22:
+  # LEGIARTI000006744041, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L713-22, alinéa 1 (« en activité ») et alinéa 2 (« fonctionnaires stagiaires ») : est visé l'agent de la caisse en activité ou stagiaire.
+  définition en_service égal à en_activité ou stagiaire
+
+  # Article L713-22, alinéa 1 : fonctionnaire de la caisse, en activité, soumis au statut général des fonctionnaires de l'État ; alinéa 2 : également applicable aux stagiaires.
+  définition dans_le_champ égal à agent_caisse_militaire et statut_général_état et en_service
+
+  # Article L713-22, alinéa 1 : affiliation à ladite caisse pour le service des prestations en nature prévues par l'article L. 712-6 ; alinéa 2 : idem pour les stagiaires.
+  étiquette règle_affiliation
+  définition affiliation_prestations_nature sous condition dans_le_champ conséquence égal à vrai
+
+  # Article L713-22, alinéa 1 : en contrepartie, les cotisations fixées par ces textes sont versées à la caisse nationale militaire de sécurité sociale ; alinéa 2 : idem pour les stagiaires.
+  étiquette règle_cotisations
+  définition cotisations_vers_caisse_militaire sous condition dans_le_champ conséquence égal à vrai
+
+  # LEGIARTI000006744041, note LEGI : non application de l'article L713-7 ; en priorité, pas d'affiliation lorsque l'exclusion est vraie.
+  exception règle_affiliation
+  définition affiliation_prestations_nature sous condition dans_le_champ et exclusion_l713_7 conséquence égal à faux
+
+  # LEGIARTI000006744041, note LEGI : non application de l'article L713-7 ; en priorité, pas de versement de cotisations lorsque l'exclusion est vraie.
+  exception règle_cotisations
+  définition cotisations_vers_caisse_militaire sous condition dans_le_champ et exclusion_l713_7 conséquence égal à faux
+
+  # Article L713-22, hors du champ : ni agent de la caisse, ni soumis au statut général de l'État, ni en activité ou stagiaire.
+  définition affiliation_prestations_nature sous condition non dans_le_champ conséquence égal à faux
+
+  # Article L713-22, hors du champ : mêmes conditions, aucun versement de cotisations à la caisse.
+  définition cotisations_vers_caisse_militaire sous condition non dans_le_champ conséquence égal à faux
+
+#[test]
+déclaration champ d'application TestCssL713_22ApplicationActive:
+  cas champ d'application CssL713_22
+
+champ d'application TestCssL713_22ApplicationActive:
+  # LEGIARTI000006744041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent de la caisse en activité, soumis au statut général, hors exclusion : affiliation et cotisations dues.
+  définition cas.agent_caisse_militaire égal à vrai
+  définition cas.en_activité égal à vrai
+  définition cas.statut_général_état égal à vrai
+  définition cas.stagiaire égal à faux
+  définition cas.exclusion_l713_7 égal à faux
+  assertion cas.affiliation_prestations_nature = vrai
+  assertion cas.cotisations_vers_caisse_militaire = vrai
+
+#[test]
+déclaration champ d'application TestCssL713_22Stagiaire:
+  cas champ d'application CssL713_22
+
+champ d'application TestCssL713_22Stagiaire:
+  # LEGIARTI000006744041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fonctionnaire stagiaire de la caisse, soumis au statut général, hors exclusion : les effets de l'alinéa 1 sont étendus.
+  définition cas.agent_caisse_militaire égal à vrai
+  définition cas.en_activité égal à faux
+  définition cas.statut_général_état égal à vrai
+  définition cas.stagiaire égal à vrai
+  définition cas.exclusion_l713_7 égal à faux
+  assertion cas.affiliation_prestations_nature = vrai
+  assertion cas.cotisations_vers_caisse_militaire = vrai
+
+#[test]
+déclaration champ d'application TestCssL713_22HorsCaisse:
+  cas champ d'application CssL713_22
+
+champ d'application TestCssL713_22HorsCaisse:
+  # LEGIARTI000006744041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'agent n'appartient pas à la caisse : ni affiliation ni cotisations.
+  définition cas.agent_caisse_militaire égal à faux
+  définition cas.en_activité égal à vrai
+  définition cas.statut_général_état égal à vrai
+  définition cas.stagiaire égal à faux
+  définition cas.exclusion_l713_7 égal à faux
+  assertion cas.affiliation_prestations_nature = faux
+  assertion cas.cotisations_vers_caisse_militaire = faux
+
+#[test]
+déclaration champ d'application TestCssL713_22SansStatutGeneral:
+  cas champ d'application CssL713_22
+
+champ d'application TestCssL713_22SansStatutGeneral:
+  # LEGIARTI000006744041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent de la caisse en activité mais non soumis au statut général : ni affiliation ni cotisations.
+  définition cas.agent_caisse_militaire égal à vrai
+  définition cas.en_activité égal à vrai
+  définition cas.statut_général_état égal à faux
+  définition cas.stagiaire égal à faux
+  définition cas.exclusion_l713_7 égal à faux
+  assertion cas.affiliation_prestations_nature = faux
+  assertion cas.cotisations_vers_caisse_militaire = faux
+
+#[test]
+déclaration champ d'application TestCssL713_22NiActiviteNiStagiaire:
+  cas champ d'application CssL713_22
+
+champ d'application TestCssL713_22NiActiviteNiStagiaire:
+  # LEGIARTI000006744041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent de la caisse soumis au statut général mais ni en activité ni stagiaire : ni affiliation ni cotisations.
+  définition cas.agent_caisse_militaire égal à vrai
+  définition cas.en_activité égal à faux
+  définition cas.statut_général_état égal à vrai
+  définition cas.stagiaire égal à faux
+  définition cas.exclusion_l713_7 égal à faux
+  assertion cas.affiliation_prestations_nature = faux
+  assertion cas.cotisations_vers_caisse_militaire = faux
+
+#[test]
+déclaration champ d'application TestCssL713_22ExclusionL713_7:
+  cas champ d'application CssL713_22
+
+champ d'application TestCssL713_22ExclusionL713_7:
+  # LEGIARTI000006744041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tous les faits de l'alinéa 1 sont réunis mais l'exclusion L713-7 s'applique : ni affiliation ni cotisations.
+  définition cas.agent_caisse_militaire égal à vrai
+  définition cas.en_activité égal à vrai
+  définition cas.statut_général_état égal à vrai
+  définition cas.stagiaire égal à faux
+  définition cas.exclusion_l713_7 égal à vrai
+  assertion cas.affiliation_prestations_nature = faux
+  assertion cas.cotisations_vers_caisse_militaire = faux
+```
