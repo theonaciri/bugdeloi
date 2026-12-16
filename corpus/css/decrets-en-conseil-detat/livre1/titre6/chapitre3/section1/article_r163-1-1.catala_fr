@@ -1,0 +1,136 @@
+#### Article R163-1-1|LEGIARTI000006747656
+
+Le coût des produits composés commercialisés auprès du public à des fins autres que thérapeutiques et qui entrent à titre d'excipient dans une préparation prescrite à des fins thérapeutiques n'est pas pris en charge par l'assurance maladie.
+
+Interface `CssR163_1_1@v1`. Version applicable à compter du 2006-12-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation et, pour le produit examiné, l'état de chacune des trois conditions de l'alinéa unique ; la sortie dit si le coût du produit n'est pas pris en charge (les trois conditions réunies), si l'article est hors champ (une condition non remplie) ou si la décision reste à qualifier (une condition inconnue, aucune non remplie).
+
+```catala
+déclaration énumération CssR163_1_1ÉtatCondition:
+  -- CssR163_1_1ConditionRemplie
+  -- CssR163_1_1ConditionNonRemplie
+  -- CssR163_1_1ConditionInconnue
+
+déclaration énumération CssR163_1_1Issue:
+  -- CssR163_1_1CoûtNonPrisEnCharge
+  -- CssR163_1_1HorsChamp
+  -- CssR163_1_1ÀQualifier
+
+déclaration champ d'application CssR163_1_1:
+  entrée date_d_application contenu date
+  entrée produit_composé contenu CssR163_1_1ÉtatCondition
+  entrée commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques contenu CssR163_1_1ÉtatCondition
+  entrée entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques contenu CssR163_1_1ÉtatCondition
+  résultat prise_en_charge_du_coût contenu CssR163_1_1Issue
+
+champ d'application CssR163_1_1:
+  # LEGIARTI000006747656, version applicable du 2006-12-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-12-01|
+  # LEGIARTI000006747656, alinéa unique : « Le coût des produits composés commercialisés auprès du public à des fins autres que thérapeutiques et qui entrent à titre d'excipient dans une préparation prescrite à des fins thérapeutiques n'est pas pris en charge par l'assurance maladie. »
+  # Une condition non remplie écarte définitivement l'exclusion cumulative, même si une autre est inconnue ; sinon une condition inconnue laisse la décision à qualifier.
+  définition prise_en_charge_du_coût égal à
+    si produit_composé = CssR163_1_1ConditionNonRemplie ou commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques = CssR163_1_1ConditionNonRemplie ou entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques = CssR163_1_1ConditionNonRemplie
+    alors CssR163_1_1HorsChamp
+    sinon si produit_composé = CssR163_1_1ConditionInconnue ou commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques = CssR163_1_1ConditionInconnue ou entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques = CssR163_1_1ConditionInconnue
+    alors CssR163_1_1ÀQualifier
+    # Les trois conditions sont alors remplies : l'exclusion s'applique.
+    sinon CssR163_1_1CoûtNonPrisEnCharge
+
+#[test]
+déclaration champ d'application TestToutesConditionsRemplies:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestToutesConditionsRemplies:
+  # LEGIARTI000006747656, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions de l'alinéa unique sont réunies, le coût n'est pas pris en charge.
+  définition cas.produit_composé égal à CssR163_1_1ConditionRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1CoûtNonPrisEnCharge
+
+#[test]
+déclaration champ d'application TestProduitNonComposé:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestProduitNonComposé:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : le produit n'est pas un produit composé ; l'exclusion ne s'applique pas et l'article est hors champ.
+  définition cas.produit_composé égal à CssR163_1_1ConditionNonRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1HorsChamp
+
+#[test]
+déclaration champ d'application TestNonCommercialiséAuPublic:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestNonCommercialiséAuPublic:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : le produit n'est pas commercialisé auprès du public à des fins autres que thérapeutiques ; l'exclusion ne s'applique pas et l'article est hors champ.
+  définition cas.produit_composé égal à CssR163_1_1ConditionRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionNonRemplie
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1HorsChamp
+
+#[test]
+déclaration champ d'application TestPasExcipientDePréparationPrescrite:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestPasExcipientDePréparationPrescrite:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : le produit n'entre pas à titre d'excipient dans une préparation prescrite à des fins thérapeutiques ; l'exclusion ne s'applique pas et l'article est hors champ.
+  définition cas.produit_composé égal à CssR163_1_1ConditionRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionNonRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1HorsChamp
+
+#[test]
+déclaration champ d'application TestProduitInconnu:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestProduitInconnu:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : la qualification de produit composé n'est pas reçue ; les deux autres conditions étant remplies, la décision reste à qualifier.
+  définition cas.produit_composé égal à CssR163_1_1ConditionInconnue
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestCommercialisationInconnue:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestCommercialisationInconnue:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : la condition de commercialisation est inconnue ; les deux autres étant remplies, la décision reste à qualifier.
+  définition cas.produit_composé égal à CssR163_1_1ConditionRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionInconnue
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestExcipientInconnu:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestExcipientInconnu:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : l'entrée à titre d'excipient est inconnue ; les deux autres conditions étant remplies, la décision reste à qualifier.
+  définition cas.produit_composé égal à CssR163_1_1ConditionRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionInconnue
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionNonRempliePrimeSurInconnue:
+  cas champ d'application CssR163_1_1
+
+champ d'application TestConditionNonRempliePrimeSurInconnue:
+  définition cas.date_d_application égal à |2006-12-01|
+  # Cas d'essai synthétique : une condition est non remplie et une autre inconnue ; la condition non remplie écarte définitivement l'exclusion, donc l'article est hors champ.
+  définition cas.produit_composé égal à CssR163_1_1ConditionNonRemplie
+  définition cas.commercialisé_auprès_du_public_à_des_fins_autres_que_thérapeutiques égal à CssR163_1_1ConditionInconnue
+  définition cas.entre_à_titre_d_excipient_dans_une_préparation_prescrite_à_des_fins_thérapeutiques égal à CssR163_1_1ConditionRemplie
+  assertion cas.prise_en_charge_du_coût = CssR163_1_1HorsChamp
+```
