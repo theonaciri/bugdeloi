@@ -1,0 +1,206 @@
+#### Article L2342-10|LEGIARTI000006902168
+
+Les membres du comité d'entreprise européen institué par accord ainsi que les experts qui les assistent sont tenus : 1° Au secret professionnel pour toutes les questions relatives aux procédés de fabrication ; 2° A une obligation de discrétion à l'égard des informations présentant un caractère confidentiel et données comme telles par l'employeur.
+
+Interface `ObligationsConfidentialiteComiteEuropeen@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la qualité de la personne, les caractères de l'information et l'appréciation de son caractère confidentiel ; la sortie indique laquelle des obligations des 1° et 2° s'applique, ou si l'issue reste à qualifier.
+
+```catala
+déclaration énumération QualiteAuComiteEuropeen:
+  -- MembreDuComite
+  -- ExpertAssistant
+  -- AutrePersonne
+
+déclaration énumération ObligationConfidentialite:
+  -- HorsChamp
+  -- SecretProfessionnel
+  -- ObligationDeDiscretion
+  -- SecretProfessionnelEtObligationDeDiscretion
+  -- ObligationAQualifier
+  -- AucuneObligationParticuliere
+
+déclaration champ d'application ObligationsConfidentialiteComiteEuropeen:
+  entrée date_d_application contenu date
+  entrée qualite_de_la_personne contenu QualiteAuComiteEuropeen
+  entrée information_relative_aux_procedes_de_fabrication contenu booléen
+  entrée information_donnee_comme_confidentielle_par_l_employeur contenu booléen
+  entrée appréciation_caractere_confidentiel contenu optionnel de booléen
+  résultat obligations_applicables contenu ObligationConfidentialite
+  interne personne_visee contenu booléen
+  interne secret_professionnel_applicable contenu booléen
+  interne caractere_confidentiel_effectif contenu booléen
+  interne caractere_confidentiel_non_qualifie contenu booléen
+  interne obligation_de_discretion_applicable contenu booléen
+  interne caractere_confidentiel_a_qualifier contenu booléen
+
+champ d'application ObligationsConfidentialiteComiteEuropeen:
+  # LEGIARTI000006902168, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2342-10 : « Les membres du comité d'entreprise européen institué par accord ainsi que les experts qui les assistent ».
+  définition personne_visee égal à
+    selon qualite_de_la_personne sous forme
+    -- MembreDuComite : vrai
+    -- ExpertAssistant : vrai
+    -- AutrePersonne : faux
+
+  # Article L2342-10, 1° : « Au secret professionnel pour toutes les questions relatives aux procédés de fabrication ».
+  définition secret_professionnel_applicable égal à
+    personne_visee et information_relative_aux_procedes_de_fabrication
+
+  # Article L2342-10, 2° : « informations présentant un caractère confidentiel ».
+  définition caractere_confidentiel_effectif égal à
+    selon appréciation_caractere_confidentiel sous forme
+    -- Présent contenu valeur : valeur
+    -- Absent : faux
+
+  # Article L2342-10, 2° : le caractère confidentiel n'est pas qualifié quand l'appréciation est Absent.
+  définition caractere_confidentiel_non_qualifie égal à
+    selon appréciation_caractere_confidentiel sous forme
+    -- Absent : vrai
+    -- Présent contenu valeur : faux
+
+  # Article L2342-10, 2° : « et données comme telles par l'employeur ».
+  définition obligation_de_discretion_applicable égal à
+    personne_visee et information_donnee_comme_confidentielle_par_l_employeur et caractere_confidentiel_effectif
+
+  # Article L2342-10, 2° : l'employeur a donné l'information comme confidentielle, mais son caractère confidentiel n'est pas qualifié.
+  définition caractere_confidentiel_a_qualifier égal à
+    personne_visee et information_donnee_comme_confidentielle_par_l_employeur et caractere_confidentiel_non_qualifie
+
+  # Article L2342-10, premier alinéa, 1° et 2° : les deux obligations sont distinctes ; l'ordre d'examen est celui de l'interface figée (hors champ, caractère à qualifier, puis les quatre combinaisons).
+  définition obligations_applicables égal à
+    si non personne_visee alors HorsChamp
+    sinon si caractere_confidentiel_a_qualifier alors ObligationAQualifier
+    sinon si secret_professionnel_applicable et obligation_de_discretion_applicable alors SecretProfessionnelEtObligationDeDiscretion
+    sinon si secret_professionnel_applicable alors SecretProfessionnel
+    sinon si obligation_de_discretion_applicable alors ObligationDeDiscretion
+    sinon AucuneObligationParticuliere
+
+#[test]
+déclaration champ d'application TestObligationsMembreLesDeuxObligations:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsMembreLesDeuxObligations:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre, information sur un procédé et tenue pour confidentielle, les deux obligations s'appliquent.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à vrai
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à vrai
+  définition cas.appréciation_caractere_confidentiel égal à Présent contenu vrai
+  assertion cas.obligations_applicables = SecretProfessionnelEtObligationDeDiscretion
+
+#[test]
+déclaration champ d'application TestObligationsExpertDiscretion:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsExpertDiscretion:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expert, information tenue pour confidentielle et sans rapport avec un procédé, seule la discrétion s'applique.
+  définition cas.qualite_de_la_personne égal à ExpertAssistant
+  définition cas.information_relative_aux_procedes_de_fabrication égal à faux
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à vrai
+  définition cas.appréciation_caractere_confidentiel égal à Présent contenu vrai
+  assertion cas.obligations_applicables = ObligationDeDiscretion
+
+#[test]
+déclaration champ d'application TestObligationsAutrePersonneHorsChamp:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsAutrePersonneHorsChamp:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une personne qui n'est ni membre ni expert du comité est hors champ.
+  définition cas.qualite_de_la_personne égal à AutrePersonne
+  définition cas.information_relative_aux_procedes_de_fabrication égal à vrai
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à vrai
+  définition cas.appréciation_caractere_confidentiel égal à Présent contenu vrai
+  assertion cas.obligations_applicables = HorsChamp
+
+#[test]
+déclaration champ d'application TestObligationsSecretProfessionnelSeul:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsSecretProfessionnelSeul:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information sur un procédé non donnée comme confidentielle, seul le secret professionnel s'applique.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à vrai
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à faux
+  définition cas.appréciation_caractere_confidentiel égal à Présent contenu vrai
+  assertion cas.obligations_applicables = SecretProfessionnel
+
+#[test]
+déclaration champ d'application TestObligationsAucuneObligation:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsAucuneObligation:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni procédé de fabrication ni information confidentielle, aucune obligation particulière.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à faux
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à faux
+  définition cas.appréciation_caractere_confidentiel égal à Présent contenu faux
+  assertion cas.obligations_applicables = AucuneObligationParticuliere
+
+#[test]
+déclaration champ d'application TestObligationsCaractereAQualifier:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsCaractereAQualifier:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information donnée comme confidentielle sans appréciation de son caractère, l'issue reste à qualifier.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à faux
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à vrai
+  définition cas.appréciation_caractere_confidentiel égal à Absent
+  assertion cas.obligations_applicables = ObligationAQualifier
+
+#[test]
+déclaration champ d'application TestObligationsAbsentSansInformationConfidentielle:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsAbsentSansInformationConfidentielle:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation absente mais information non donnée comme confidentielle, seul le secret professionnel s'applique.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à vrai
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à faux
+  définition cas.appréciation_caractere_confidentiel égal à Absent
+  assertion cas.obligations_applicables = SecretProfessionnel
+
+#[test]
+déclaration champ d'application TestObligationsPresentFauxAvecInformationConfidentielle:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsPresentFauxAvecInformationConfidentielle:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information donnée comme confidentielle mais jugée non confidentielle, aucune obligation particulière.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à faux
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à vrai
+  définition cas.appréciation_caractere_confidentiel égal à Présent contenu faux
+  assertion cas.obligations_applicables = AucuneObligationParticuliere
+
+#[test]
+déclaration champ d'application TestObligationsAQualifierPrimeSurSecretProfessionnel:
+  cas champ d'application ObligationsConfidentialiteComiteEuropeen
+
+champ d'application TestObligationsAQualifierPrimeSurSecretProfessionnel:
+  # LEGIARTI000006902168, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le secret professionnel s'applique déjà, mais le caractère confidentiel non qualifié décide de l'ajout du 2° : l'issue est à qualifier.
+  définition cas.qualite_de_la_personne égal à MembreDuComite
+  définition cas.information_relative_aux_procedes_de_fabrication égal à vrai
+  définition cas.information_donnee_comme_confidentielle_par_l_employeur égal à vrai
+  définition cas.appréciation_caractere_confidentiel égal à Absent
+  assertion cas.obligations_applicables = ObligationAQualifier
+```
