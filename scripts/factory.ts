@@ -50,26 +50,133 @@ export function classifyCatalaCheck(code: number | null, diagnostic: string): Ca
   return { kind: 'invalid', diagnostic: diagnostic || `Catala a quitté avec le code ${code}.` }
 }
 
-/** Seul un exit 0 du compilateur autorise le dépôt. */
+/** Volume qui garde la bibliothèque standard compilée par `clerk start` (image épinglée). */
+const STDLIB_VOLUME = process.env.BDL_CATALA_STDLIB_VOLUME ?? 'bugdeloi-catala-stdlib'
+let stdlibReady: Promise<boolean> | null = null
+
+/**
+ * Prépare le volume `_build/libcatala` une seule fois par image : sans lui, `catala typecheck`
+ * refuse les fichiers qui appellent la bibliothèque standard (`Date.ajout_arrondi_inférieur`…),
+ * c'est-à-dire la majorité des traductions acceptées du corpus.
+ */
+async function ensureCatalaStdlib(image: string): Promise<boolean> {
+  if (!CONTAINER_ENGINE) return false
+  const inspect = Bun.spawn([CONTAINER_ENGINE, 'volume', 'inspect', STDLIB_VOLUME], {
+    stdout: 'ignore',
+    stderr: 'ignore',
+    timeout: 20_000,
+    killSignal: 'SIGKILL',
+  })
+  const exists = (await inspect.exited) === 0
+  if (!exists) {
+    const create = Bun.spawn([CONTAINER_ENGINE, 'volume', 'create', STDLIB_VOLUME], {
+      stdout: 'ignore',
+      stderr: 'ignore',
+      timeout: 20_000,
+      killSignal: 'SIGKILL',
+    })
+    if ((await create.exited) !== 0) return false
+  }
+  const probe = Bun.spawn(
+    [
+      CONTAINER_ENGINE,
+      'run',
+      '--rm',
+      '--pull=never',
+      '--network=none',
+      '--cpus=1',
+      '--memory=1g',
+      '--tmpfs',
+      '/tmp:rw,exec,size=512m,mode=1777',
+      '-v',
+      `${STDLIB_VOLUME}:/w`,
+      '-w',
+      '/w',
+      image,
+      'sh',
+      '-c',
+      'test -d _build/libcatala',
+    ],
+    { stdout: 'ignore', stderr: 'ignore', timeout: 60_000, killSignal: 'SIGKILL' },
+  )
+  if ((await probe.exited) === 0) return true
+  // Un seul constructeur à la fois : le volume est partagé par tous les travailleurs.
+  const lock = join(tmpdir(), 'bdl-catala-stdlib.lock')
+  for (let i = 0; i < 120; i++) {
+    try {
+      mkdirSync(lock)
+      break
+    } catch {
+      await Bun.sleep(5_000)
+    }
+  }
+  try {
+    const build = Bun.spawn(
+      [
+        CONTAINER_ENGINE,
+        'run',
+        '--rm',
+        '--pull=never',
+        '--network=none',
+        '--cpus=2',
+        '--memory=2g',
+        '--tmpfs',
+        '/tmp:rw,exec,size=512m,mode=1777',
+        '-v',
+        `${STDLIB_VOLUME}:/w`,
+        '-w',
+        '/w',
+        image,
+        'sh',
+        '-c',
+        'test -d _build/libcatala || clerk start',
+      ],
+      { stdout: 'pipe', stderr: 'pipe', timeout: 900_000, killSignal: 'SIGKILL' },
+    )
+    const code = await build.exited
+    if (code !== 0) {
+      const diag = `${await new Response(build.stderr).text()}${await new Response(build.stdout).text()}`
+      console.error(`[factory] construction de la bibliothèque standard échouée :\n${diag.slice(0, 800)}`)
+    }
+    return code === 0
+  } finally {
+    rmSync(lock, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Compile un fichier avec la bibliothèque standard du corpus. Le fichier est copié dans le volume
+ * (nom unique pour que deux travailleurs ne se marchent pas dessus) puis supprimé.
+ * Seul un exit 0 du compilateur autorise le dépôt.
+ */
 export async function catalaTypecheckFile(content: string, name: string): Promise<CatalaCheckResult> {
   if (!CONTAINER_ENGINE) return { kind: 'unavailable', diagnostic: 'Podman ou Docker requis.' }
+  let image = process.env.BDL_CATALA_IMAGE
+  if (!image) {
+    const inspect = Bun.spawn([CONTAINER_ENGINE, 'image', 'inspect', LOCAL_CATALA_IMAGE], {
+      stdout: 'ignore',
+      stderr: 'ignore',
+      timeout: 10_000,
+      killSignal: 'SIGKILL',
+    })
+    image = (await inspect.exited) === 0 ? LOCAL_CATALA_IMAGE : REMOTE_CATALA_IMAGE
+  }
+  stdlibReady ??= ensureCatalaStdlib(image)
+  if (!(await stdlibReady)) {
+    stdlibReady = null
+    return {
+      kind: 'unavailable',
+      diagnostic: `bibliothèque standard Catala indisponible (volume ${STDLIB_VOLUME})`,
+    }
+  }
   const dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
-  const base = name.split('/').pop() || 'article.catala_fr'
-  const file = join(dir, base)
+  const base = (name.split('/').pop() || 'article.catala_fr').replace(/[^\w.-]/g, '_')
+  const inner = `essai_${Math.random().toString(36).slice(2, 10)}_${base}`
+  const file = join(dir, inner)
   try {
-    writeFileSync(file, content, 'utf8')
+    writeFileSync(file, `${content}\n`, 'utf8')
     chmodSync(dir, 0o755)
     chmodSync(file, 0o644)
-    let image = process.env.BDL_CATALA_IMAGE
-    if (!image) {
-      const inspect = Bun.spawn([CONTAINER_ENGINE, 'image', 'inspect', LOCAL_CATALA_IMAGE], {
-        stdout: 'ignore',
-        stderr: 'ignore',
-        timeout: 10_000,
-        killSignal: 'SIGKILL',
-      })
-      image = (await inspect.exited) === 0 ? LOCAL_CATALA_IMAGE : REMOTE_CATALA_IMAGE
-    }
     const res = Bun.spawn(
       [
         CONTAINER_ENGINE,
@@ -79,19 +186,19 @@ export async function catalaTypecheckFile(content: string, name: string): Promis
         '--network=none',
         '--read-only',
         '--cpus=1',
-        '--memory=512m',
+        '--memory=1g',
         '--tmpfs',
         '/tmp:rw,nodev,nosuid,size=64m,mode=1777',
         '-v',
-        `${dir}:/work:ro`,
+        `${STDLIB_VOLUME}:/work`,
+        '-v',
+        `${file}:/incoming.catala_fr:ro`,
         image,
-        'catala',
-        'typecheck',
-        '--no-stdlib',
-        '--color=never',
-        `/work/${base}`,
+        'sh',
+        '-c',
+        `cp /incoming.catala_fr /work/${inner} && cd /work && catala typecheck --color=never /work/${inner}; code=$?; rm -f /work/${inner}; exit $code`,
       ],
-      { stdout: 'pipe', stderr: 'pipe', timeout: 120_000, killSignal: 'SIGKILL' },
+      { stdout: 'pipe', stderr: 'pipe', timeout: 180_000, killSignal: 'SIGKILL' },
     )
     const [code, stderr, stdout] = await Promise.all([
       res.exited,
