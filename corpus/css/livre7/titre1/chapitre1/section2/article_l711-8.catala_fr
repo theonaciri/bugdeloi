@@ -1,0 +1,229 @@
+#### Article L711-8|LEGIARTI000006743990
+
+Les durées d'indemnisation fixées par les articles L. 331-3, L. 331-4, L. 331-5, L. 331-7 et L. 331-8 s'appliquent, sauf dispositions plus favorables, aux assurés qui relèvent de l'un des régimes spéciaux mentionnés à l'article L. 711-1.
+
+Interface `CssL711_8@v1`. Version applicable à compter du 2001-12-26, sans date de fin connue.
+
+L’appelant fournit le régime spécial, les données temporelles prévues par la note LEGI et les durées fixées par les articles L. 331-3, L. 331-4, L. 331-5, L. 331-7 et L. 331-8. La sortie indique si la durée commune s’applique par renvoi et, le cas échéant, reprend chaque durée dans le champ optionnel correspondant.
+
+```catala
+déclaration champ d'application CssL711_8:
+  entrée date_d_application contenu date
+  entrée régime_spécial_l711_1 contenu booléen
+  entrée adoption contenu booléen
+  entrée date_naissance_ou_adoption contenu date
+  entrée naissance_présumée contenu optionnel de date
+  entrée appréciation_disposition_plus_favorable contenu booléen
+  entrée durée_l331_3 contenu durée
+  entrée durée_l331_4 contenu durée
+  entrée durée_l331_5 contenu durée
+  entrée durée_l331_7 contenu durée
+  entrée durée_l331_8 contenu durée
+  résultat application_durée_commune contenu booléen
+  résultat durée_par_renvoi_l331_3 contenu optionnel de durée
+  résultat durée_par_renvoi_l331_4 contenu optionnel de durée
+  résultat durée_par_renvoi_l331_5 contenu optionnel de durée
+  résultat durée_par_renvoi_l331_7 contenu optionnel de durée
+  résultat durée_par_renvoi_l331_8 contenu optionnel de durée
+  interne naissance_présumée_renseignée contenu booléen
+  interne naissance_présumée_éligible contenu booléen
+  interne date_eligible contenu booléen
+
+champ d'application CssL711_8:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2001-12-26|
+
+  définition naissance_présumée_renseignée égal à
+    selon naissance_présumée sous forme
+    -- Présent contenu présumée : vrai
+    -- Absent : faux
+
+  définition naissance_présumée_éligible égal à
+    selon naissance_présumée sous forme
+    # LEGIARTI000006743990, note LEGI : naissance présumée postérieure au 31 décembre 2001.
+    -- Présent contenu présumée : présumée > |2001-12-31|
+    -- Absent : faux
+
+  définition date_eligible égal à
+    # LEGIARTI000006743990, note LEGI : enfants nés ou adoptés à partir du 1er janvier 2002, ou nés avant cette date avec une naissance présumée postérieure au 31 décembre 2001 ; le terme présumé ne sert pas en cas d’adoption.
+    date_naissance_ou_adoption >= |2002-01-01| ou (non adoption et naissance_présumée_éligible)
+
+  # Cohérence des entrées : hors adoption, la date de naissance présumée doit être renseignée ; en cas d’adoption, Absent signifie sans objet.
+  assertion adoption ou naissance_présumée_renseignée
+
+  # CSS, article L711-8, alinéa unique : les durées s’appliquent aux assurés relevant de l’un des régimes spéciaux mentionnés à l’article L711-1, lorsque la condition temporelle de la note LEGI est remplie.
+  étiquette règle_durée_commune
+  définition application_durée_commune sous condition régime_spécial_l711_1 et date_eligible conséquence égal à vrai
+
+  # CSS, article L711-8, alinéa unique : « sauf dispositions plus favorables ».
+  exception règle_durée_commune
+  définition application_durée_commune sous condition régime_spécial_l711_1 et date_eligible et appréciation_disposition_plus_favorable conséquence égal à faux
+
+  # CSS, article L711-8, alinéa unique : hors régime spécial L711-1 ou hors condition temporelle, aucune durée n’est reprise par renvoi.
+  définition application_durée_commune sous condition non régime_spécial_l711_1 ou non date_eligible conséquence égal à faux
+
+  # CSS, article L711-8, alinéa unique : reprise de la durée fixée par l’article L331-3 si la durée commune s’applique.
+  définition durée_par_renvoi_l331_3 égal à si application_durée_commune alors Présent contenu durée_l331_3 sinon Absent
+
+  # CSS, article L711-8, alinéa unique : reprise de la durée fixée par l’article L331-4 si la durée commune s’applique.
+  définition durée_par_renvoi_l331_4 égal à si application_durée_commune alors Présent contenu durée_l331_4 sinon Absent
+
+  # CSS, article L711-8, alinéa unique : reprise de la durée fixée par l’article L331-5 si la durée commune s’applique.
+  définition durée_par_renvoi_l331_5 égal à si application_durée_commune alors Présent contenu durée_l331_5 sinon Absent
+
+  # CSS, article L711-8, alinéa unique : reprise de la durée fixée par l’article L331-7 si la durée commune s’applique.
+  définition durée_par_renvoi_l331_7 égal à si application_durée_commune alors Présent contenu durée_l331_7 sinon Absent
+
+  # CSS, article L711-8, alinéa unique : reprise de la durée fixée par l’article L331-8 si la durée commune s’applique.
+  définition durée_par_renvoi_l331_8 égal à si application_durée_commune alors Présent contenu durée_l331_8 sinon Absent
+
+#[test]
+déclaration champ d'application TestCssL711_8ApplicableAdoption:
+  cas champ d'application CssL711_8
+
+champ d'application TestCssL711_8ApplicableAdoption:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption le 2002-01-01, régime L711-1 sans disposition plus favorable, donc chaque durée est reprise.
+  définition cas.régime_spécial_l711_1 égal à vrai
+  définition cas.adoption égal à vrai
+  définition cas.date_naissance_ou_adoption égal à |2002-01-01|
+  définition cas.naissance_présumée égal à Absent
+  définition cas.appréciation_disposition_plus_favorable égal à faux
+  définition cas.durée_l331_3 égal à 10 jour
+  définition cas.durée_l331_4 égal à 20 jour
+  définition cas.durée_l331_5 égal à 30 jour
+  définition cas.durée_l331_7 égal à 40 jour
+  définition cas.durée_l331_8 égal à 50 jour
+  assertion cas.application_durée_commune = vrai
+  assertion cas.durée_par_renvoi_l331_3 = Présent contenu 10 jour
+  assertion cas.durée_par_renvoi_l331_4 = Présent contenu 20 jour
+  assertion cas.durée_par_renvoi_l331_5 = Présent contenu 30 jour
+  assertion cas.durée_par_renvoi_l331_7 = Présent contenu 40 jour
+  assertion cas.durée_par_renvoi_l331_8 = Présent contenu 50 jour
+
+#[test]
+déclaration champ d'application TestCssL711_8ApplicableNaissancePresumee:
+  cas champ d'application CssL711_8
+
+champ d'application TestCssL711_8ApplicableNaissancePresumee:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance le 2001-12-31 et naissance présumée le 2002-01-01, régime L711-1 sans disposition plus favorable, donc chaque durée est reprise.
+  définition cas.régime_spécial_l711_1 égal à vrai
+  définition cas.adoption égal à faux
+  définition cas.date_naissance_ou_adoption égal à |2001-12-31|
+  définition cas.naissance_présumée égal à Présent contenu |2002-01-01|
+  définition cas.appréciation_disposition_plus_favorable égal à faux
+  définition cas.durée_l331_3 égal à 10 jour
+  définition cas.durée_l331_4 égal à 20 jour
+  définition cas.durée_l331_5 égal à 30 jour
+  définition cas.durée_l331_7 égal à 40 jour
+  définition cas.durée_l331_8 égal à 50 jour
+  assertion cas.application_durée_commune = vrai
+  assertion cas.durée_par_renvoi_l331_3 = Présent contenu 10 jour
+  assertion cas.durée_par_renvoi_l331_4 = Présent contenu 20 jour
+  assertion cas.durée_par_renvoi_l331_5 = Présent contenu 30 jour
+  assertion cas.durée_par_renvoi_l331_7 = Présent contenu 40 jour
+  assertion cas.durée_par_renvoi_l331_8 = Présent contenu 50 jour
+
+#[test]
+déclaration champ d'application TestCssL711_8RegimeNonSpecial:
+  cas champ d'application CssL711_8
+
+champ d'application TestCssL711_8RegimeNonSpecial:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; assuré hors régime L711-1, donc application fausse et chaque durée absente.
+  définition cas.régime_spécial_l711_1 égal à faux
+  définition cas.adoption égal à faux
+  définition cas.date_naissance_ou_adoption égal à |2002-01-01|
+  définition cas.naissance_présumée égal à Présent contenu |2002-01-01|
+  définition cas.appréciation_disposition_plus_favorable égal à faux
+  définition cas.durée_l331_3 égal à 10 jour
+  définition cas.durée_l331_4 égal à 20 jour
+  définition cas.durée_l331_5 égal à 30 jour
+  définition cas.durée_l331_7 égal à 40 jour
+  définition cas.durée_l331_8 égal à 50 jour
+  assertion cas.application_durée_commune = faux
+  assertion cas.durée_par_renvoi_l331_3 = Absent
+  assertion cas.durée_par_renvoi_l331_4 = Absent
+  assertion cas.durée_par_renvoi_l331_5 = Absent
+  assertion cas.durée_par_renvoi_l331_7 = Absent
+  assertion cas.durée_par_renvoi_l331_8 = Absent
+
+#[test]
+déclaration champ d'application TestCssL711_8DispositionPlusFavorable:
+  cas champ d'application CssL711_8
+
+champ d'application TestCssL711_8DispositionPlusFavorable:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; disposition plus favorable appréciée, donc application fausse et chaque durée absente.
+  définition cas.régime_spécial_l711_1 égal à vrai
+  définition cas.adoption égal à vrai
+  définition cas.date_naissance_ou_adoption égal à |2002-01-01|
+  définition cas.naissance_présumée égal à Absent
+  définition cas.appréciation_disposition_plus_favorable égal à vrai
+  définition cas.durée_l331_3 égal à 10 jour
+  définition cas.durée_l331_4 égal à 20 jour
+  définition cas.durée_l331_5 égal à 30 jour
+  définition cas.durée_l331_7 égal à 40 jour
+  définition cas.durée_l331_8 égal à 50 jour
+  assertion cas.application_durée_commune = faux
+  assertion cas.durée_par_renvoi_l331_3 = Absent
+  assertion cas.durée_par_renvoi_l331_4 = Absent
+  assertion cas.durée_par_renvoi_l331_5 = Absent
+  assertion cas.durée_par_renvoi_l331_7 = Absent
+  assertion cas.durée_par_renvoi_l331_8 = Absent
+
+#[test]
+déclaration champ d'application TestCssL711_8AdoptionAvant2002:
+  cas champ d'application CssL711_8
+
+champ d'application TestCssL711_8AdoptionAvant2002:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption le 2001-12-31, donc application fausse et chaque durée absente.
+  définition cas.régime_spécial_l711_1 égal à vrai
+  définition cas.adoption égal à vrai
+  définition cas.date_naissance_ou_adoption égal à |2001-12-31|
+  définition cas.naissance_présumée égal à Absent
+  définition cas.appréciation_disposition_plus_favorable égal à faux
+  définition cas.durée_l331_3 égal à 10 jour
+  définition cas.durée_l331_4 égal à 20 jour
+  définition cas.durée_l331_5 égal à 30 jour
+  définition cas.durée_l331_7 égal à 40 jour
+  définition cas.durée_l331_8 égal à 50 jour
+  assertion cas.application_durée_commune = faux
+  assertion cas.durée_par_renvoi_l331_3 = Absent
+  assertion cas.durée_par_renvoi_l331_4 = Absent
+  assertion cas.durée_par_renvoi_l331_5 = Absent
+  assertion cas.durée_par_renvoi_l331_7 = Absent
+  assertion cas.durée_par_renvoi_l331_8 = Absent
+
+#[test]
+déclaration champ d'application TestCssL711_8NaissancePresumeeNonEligible:
+  cas champ d'application CssL711_8
+
+champ d'application TestCssL711_8NaissancePresumeeNonEligible:
+  # LEGIARTI000006743990, version applicable du 2001-12-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance avant le 2002-01-01 et naissance présumée le 2001-12-31, donc application fausse et chaque durée absente.
+  définition cas.régime_spécial_l711_1 égal à vrai
+  définition cas.adoption égal à faux
+  définition cas.date_naissance_ou_adoption égal à |2001-06-01|
+  définition cas.naissance_présumée égal à Présent contenu |2001-12-31|
+  définition cas.appréciation_disposition_plus_favorable égal à faux
+  définition cas.durée_l331_3 égal à 10 jour
+  définition cas.durée_l331_4 égal à 20 jour
+  définition cas.durée_l331_5 égal à 30 jour
+  définition cas.durée_l331_7 égal à 40 jour
+  définition cas.durée_l331_8 égal à 50 jour
+  assertion cas.application_durée_commune = faux
+  assertion cas.durée_par_renvoi_l331_3 = Absent
+  assertion cas.durée_par_renvoi_l331_4 = Absent
+  assertion cas.durée_par_renvoi_l331_5 = Absent
+  assertion cas.durée_par_renvoi_l331_7 = Absent
+  assertion cas.durée_par_renvoi_l331_8 = Absent
+```

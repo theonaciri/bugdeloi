@@ -1,0 +1,208 @@
+#### Article L815-5|LEGIARTI000006744848
+
+La personne âgée et, le cas échéant, son conjoint ou concubin ou partenaire lié par un pacte civil de solidarité doivent faire valoir en priorité les droits en matière d'avantages de vieillesse auxquels ils peuvent prétendre au titre de dispositions législatives ou réglementaires françaises ou étrangères, des conventions internationales, ainsi que des régimes propres aux organisations internationales.
+
+Interface `PrioritéDesAvantagesDeVieillesseL815_5@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L'appelant fournit la composition du foyer ainsi que l'état des droits de vieillesse de la personne âgée et, le cas échéant, de son conjoint, concubin ou partenaire lié par un pacte civil de solidarité. Ces états sont reçus des régimes concernés et ne sont pas recalculés ; la sortie indique si l'obligation de faire valoir ces droits en priorité est respectée, non respectée ou à qualifier.
+
+```catala
+déclaration énumération CompositionFoyerL815_5:
+  -- FoyerL815_5PersonneSeule
+  -- FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  -- FoyerL815_5CompositionInconnue
+
+déclaration énumération ÉtatDroitsDeVieillesseL815_5:
+  -- DroitsL815_5Aucun
+  -- DroitsL815_5TousFaitsValoir
+  -- DroitsL815_5AuMoinsUnNonFaitValoir
+  -- DroitsL815_5Inconnu
+
+déclaration énumération IssueObligationL815_5:
+  -- ObligationL815_5Respectée
+  -- ObligationL815_5NonRespectée
+  -- ObligationL815_5ÀQualifier
+
+déclaration champ d'application PrioritéDesAvantagesDeVieillesseL815_5:
+  entrée date_d_application contenu date
+  entrée composition_du_foyer contenu CompositionFoyerL815_5
+  entrée état_des_droits_de_la_personne contenu ÉtatDroitsDeVieillesseL815_5
+  entrée état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs contenu ÉtatDroitsDeVieillesseL815_5
+  résultat obligation_de_faire_valoir_les_avantages_de_vieillesse contenu IssueObligationL815_5
+  interne conjoint_vise contenu booléen
+  interne manquement_personne contenu booléen
+  interne manquement_conjoint contenu booléen
+  interne manquement_etabli contenu booléen
+  interne composition_inconnue contenu booléen
+  interne personne_droits_inconnus contenu booléen
+  interne conjoint_droits_inconnus contenu booléen
+  interne information_inconnue_pertinente contenu booléen
+
+champ d'application PrioritéDesAvantagesDeVieillesseL815_5:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-01-01|
+
+  # CSS, article L815-5, alinéa unique : la personne âgée doit faire valoir en priorité les avantages de vieillesse auxquels elle peut prétendre.
+  définition conjoint_vise égal à composition_du_foyer = FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  définition manquement_personne égal à état_des_droits_de_la_personne = DroitsL815_5AuMoinsUnNonFaitValoir
+  définition manquement_conjoint égal à conjoint_vise et (état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs = DroitsL815_5AuMoinsUnNonFaitValoir)
+  définition manquement_etabli égal à manquement_personne ou manquement_conjoint
+
+  # CSS, article L815-5, alinéa unique : le conjoint ou concubin ou partenaire lié par un pacte civil de solidarité n’est visé que le cas échéant ; une composition ou un état inconnu d’un membre visé ne permet pas de conclure.
+  définition composition_inconnue égal à composition_du_foyer = FoyerL815_5CompositionInconnue
+  définition personne_droits_inconnus égal à état_des_droits_de_la_personne = DroitsL815_5Inconnu
+  définition conjoint_droits_inconnus égal à conjoint_vise et (état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs = DroitsL815_5Inconnu)
+  définition information_inconnue_pertinente égal à composition_inconnue ou personne_droits_inconnus ou conjoint_droits_inconnus
+
+  # CSS, article L815-5, alinéa unique : les membres visés doivent faire valoir en priorité les droits en matière d’avantages de vieillesse auxquels ils peuvent prétendre.
+  définition obligation_de_faire_valoir_les_avantages_de_vieillesse sous condition manquement_etabli conséquence égal à ObligationL815_5NonRespectée
+
+  # CSS, article L815-5, alinéa unique : quand chaque membre visé a fait valoir tous ses droits ou ne peut prétendre à aucun droit, l’obligation est respectée.
+  définition obligation_de_faire_valoir_les_avantages_de_vieillesse sous condition non manquement_etabli et non information_inconnue_pertinente conséquence égal à ObligationL815_5Respectée
+
+  # CSS, article L815-5, alinéa unique : un non-respect établi l’emporte sur une donnée inconnue d’un autre membre ; sans manquement établi, une composition ou un état inconnu d’un membre visé impose de qualifier.
+  définition obligation_de_faire_valoir_les_avantages_de_vieillesse sous condition non manquement_etabli et information_inconnue_pertinente conséquence égal à ObligationL815_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestL815_5PersonneSeuleAucun:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5PersonneSeuleAucun:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne seule sans aucun droit, état du conjoint sans effet.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneSeule
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5Aucun
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5AuMoinsUnNonFaitValoir
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5Respectée
+
+#[test]
+déclaration champ d'application TestL815_5PersonneSeuleTousFaitsValoir:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5PersonneSeuleTousFaitsValoir:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne seule ayant fait valoir tous ses droits, état du conjoint sans effet.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneSeule
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5TousFaitsValoir
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5Inconnu
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5Respectée
+
+#[test]
+déclaration champ d'application TestL815_5PersonneSeuleManquement:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5PersonneSeuleManquement:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne seule avec au moins un droit certain non fait valoir.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneSeule
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5AuMoinsUnNonFaitValoir
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5Aucun
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5NonRespectée
+
+#[test]
+déclaration champ d'application TestL815_5PersonneSeuleInconnu:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5PersonneSeuleInconnu:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne seule dont l’état des droits n’est pas établi.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneSeule
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5Inconnu
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5TousFaitsValoir
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestL815_5CouplePersonneAucunConjointTous:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CouplePersonneAucunConjointTous:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne sans aucun droit et conjoint ayant fait valoir tous ses droits.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5Aucun
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5TousFaitsValoir
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5Respectée
+
+#[test]
+déclaration champ d'application TestL815_5CouplePersonneTousConjointAucun:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CouplePersonneTousConjointAucun:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne ayant fait valoir tous ses droits et conjoint sans aucun droit.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5TousFaitsValoir
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5Aucun
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5Respectée
+
+#[test]
+déclaration champ d'application TestL815_5CoupleConjointManquement:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CoupleConjointManquement:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint visé avec au moins un droit certain non fait valoir.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5Aucun
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5AuMoinsUnNonFaitValoir
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5NonRespectée
+
+#[test]
+déclaration champ d'application TestL815_5CoupleManquementPrimeInconnu:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CoupleManquementPrimeInconnu:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; état de la personne inconnu mais manquement établi du conjoint visé.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5Inconnu
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5AuMoinsUnNonFaitValoir
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5NonRespectée
+
+#[test]
+déclaration champ d'application TestL815_5CoupleConjointInconnu:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CoupleConjointInconnu:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint visé dont l’état des droits n’est pas établi, sans manquement établi.
+  définition cas.composition_du_foyer égal à FoyerL815_5PersonneEtConjointOuConcubinOuPartenairePacs
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5TousFaitsValoir
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5Inconnu
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestL815_5CompositionInconnue:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CompositionInconnue:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; composition non reçue et personne sans aucun droit, sans manquement établi.
+  définition cas.composition_du_foyer égal à FoyerL815_5CompositionInconnue
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5Aucun
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5Aucun
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestL815_5CompositionInconnueManquementPersonne:
+  cas champ d'application PrioritéDesAvantagesDeVieillesseL815_5
+
+champ d'application TestL815_5CompositionInconnueManquementPersonne:
+  # LEGIARTI000006744848, version applicable du 2006-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; composition non reçue mais manquement établi de la personne, toujours visée.
+  définition cas.composition_du_foyer égal à FoyerL815_5CompositionInconnue
+  définition cas.état_des_droits_de_la_personne égal à DroitsL815_5AuMoinsUnNonFaitValoir
+  définition cas.état_des_droits_du_conjoint_ou_concubin_ou_partenaire_pacs égal à DroitsL815_5Inconnu
+  assertion cas.obligation_de_faire_valoir_les_avantages_de_vieillesse = ObligationL815_5NonRespectée
+```
