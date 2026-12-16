@@ -1249,13 +1249,32 @@ function parseArgs(argv: string[]) {
 /** Contributions acceptées depuis le lancement ; sert à espacer les cycles quand aucun rédacteur ne répond. */
 let acceptedCount = 0
 
+/**
+ * Durée pendant laquelle un rédacteur qui a renvoyé un plafond est écarté. Un quota hebdomadaire ne
+ * revient pas dans la minute ; réessayer à chaque article ne produirait que des 429 en série.
+ */
+export const WRITER_COOLDOWN_MS = 30 * 60 * 1000
+
+/**
+ * Premier rédacteur encore disponible. L'ancien index monotone écartait les modèles gratuits qui
+ * fonctionnaient dès qu'un modèle payant plafonné l'avait fait avancer d'un cran : tout le reste du
+ * cycle échouait alors en « tous les rédacteurs épuisés ».
+ */
+export function pickWriter(
+  writers: ModelSpec[],
+  limitedUntil: Map<string, number>,
+  now = Date.now(),
+): ModelSpec | null {
+  return writers.find((w) => (limitedUntil.get(w.raw) ?? 0) <= now) ?? null
+}
+
 async function runSingleBatch(
   runner: Runner,
   opts: ReturnType<typeof parseArgs>,
   ghBin: string | null,
-  writerIdxRef: { current: number },
+  limitedUntil: Map<string, number>,
 ): Promise<boolean> {
-  const primaryWriter = opts.writers[writerIdxRef.current]
+  const primaryWriter = pickWriter(opts.writers, limitedUntil)
   if (!primaryWriter) {
     console.error('[factory] Tous les rédacteurs ont atteint leur plafond.')
     return false
@@ -1350,8 +1369,8 @@ async function runSingleBatch(
       let done = false
       let missingDep = false
       let attempts = 0
-      while (attempts < 3 && writerIdxRef.current < opts.writers.length) {
-        const writer = opts.writers[writerIdxRef.current]
+      while (attempts < 3) {
+        const writer = pickWriter(opts.writers, limitedUntil)
         if (!writer) break
         attempts++
         console.log(`[EN COURS] ${relPath} (${writer.model})`)
@@ -1377,7 +1396,7 @@ async function runSingleBatch(
           console.error(
             `[factory] Plafond/indispo sur ${writer.raw} — ${String(res.out).slice(0, 160).replace(/\s+/g, ' ')} — bascule sur le rédacteur suivant.`,
           )
-          writerIdxRef.current++
+          limitedUntil.set(writer.raw, Date.now() + WRITER_COOLDOWN_MS)
           attempts--
           continue
         }
@@ -1566,7 +1585,7 @@ async function runSingleBatch(
       writeFileSync(item.path, item.content, 'utf8')
     }
   }
-  return writerIdxRef.current < opts.writers.length
+  return pickWriter(opts.writers, limitedUntil) !== null
 }
 
 async function main() {
@@ -1629,18 +1648,18 @@ async function main() {
     return
   }
 
-  const writerIdxRef = { current: 0 }
+  const limitedUntil = new Map<string, number>()
   for (let round = 1; round <= opts.loop; round++) {
-    // Tous les rédacteurs ont renvoyé un plafond : inutile de sortir, le prochain créneau peut rouvrir.
-    if (writerIdxRef.current >= opts.writers.length) {
-      console.log('[factory] Tous les rédacteurs ont atteint leur plafond ; nouvelle tentative dans 30 min.')
-      await Bun.sleep(30 * 60 * 1000)
-      writerIdxRef.current = 0
-    }
     console.log(`[factory] === Cycle ${round} ===`)
     const before = acceptedCount
-    const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef)
-    if (!keepGoing) break
+    const keepGoing = await runSingleBatch(runner, opts, ghBin, limitedUntil)
+    if (!keepGoing) {
+      if (pickWriter(opts.writers, limitedUntil) !== null) break
+      // Tous les rédacteurs renvoient un plafond : inutile de sortir, un créneau peut se rouvrir.
+      console.log('[factory] Tous les rédacteurs sont plafonnés ; nouvelle tentative dans 30 min.')
+      await Bun.sleep(30 * 60 * 1000)
+      continue
+    }
     if (acceptedCount === before) {
       console.log('[factory] Aucune contribution acceptée à ce cycle ; pause de 5 min avant le suivant.')
       await Bun.sleep(5 * 60 * 1000)

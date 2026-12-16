@@ -20,6 +20,7 @@ import {
   parseModelSpec,
   parseServerInfo,
   parseT3ThreadJson,
+  pickWriter,
   TRANSLATE_TEST_EXAMPLE,
   uncitedConstants,
   validateOracleYaml,
@@ -307,6 +308,21 @@ describe('scripts/factory.ts', () => {
       ),
     ).toHaveLength(1)
     expect(frozenInterfaceErrors(good.replace('`CasTest@v1`', 'CasTest@v1'), sheet)).toHaveLength(1)
+  })
+
+  test('un rédacteur plafonné ne prive pas les autres de tout le cycle', () => {
+    const writers = [
+      parseModelSpec('opencode-go/claude-haiku-5-5'),
+      parseModelSpec('opencode-go/subq-savant-1.4-free'),
+    ]
+    const limitedUntil = new Map<string, number>()
+    expect(pickWriter(writers, limitedUntil)?.model).toBe('claude-haiku-5-5')
+    limitedUntil.set('opencode-go/claude-haiku-5-5', Date.now() + 60_000)
+    expect(pickWriter(writers, limitedUntil)?.model).toBe('subq-savant-1.4-free')
+    limitedUntil.set('opencode-go/subq-savant-1.4-free', Date.now() + 60_000)
+    expect(pickWriter(writers, limitedUntil)).toBeNull()
+    // Le plafond expire : le rédacteur redevient disponible sans redémarrer la boucle.
+    expect(pickWriter(writers, limitedUntil, Date.now() + 120_000)?.model).toBe('claude-haiku-5-5')
   })
 
   test("l'exemple de test du prompt n'utilise que l'apostrophe droite acceptée par Catala", () => {
