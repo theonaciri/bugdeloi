@@ -1,0 +1,127 @@
+#### Article L5332-2|LEGIARTI000006903800
+
+Tout employeur qui fait insérer dans un journal, revue ou écrit périodique ou fait diffuser par tout autre moyen de communication accessible au public une offre anonyme d'emploi fait connaître son nom ou sa raison sociale et son adresse au directeur de la publication ou au responsable du moyen de communication. Lorsque l'insertion est demandée par une agence de publicité, un organisme de sélection ou tout autre intermédiaire, celui-ci fournit au directeur de la publication ou au responsable du moyen de communication les renseignements concernant l'employeur mentionnés au premier alinéa.
+
+Interface `OffreAnonymeL5332_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant indique si une offre d'emploi anonyme a été insérée ou diffusée, si l'insertion a été demandée par un intermédiaire, et si le nom ou la raison sociale et l'adresse de l'employeur ont été communiqués au directeur de la publication ou au responsable du moyen de communication. La sortie identifie la personne tenue de fournir ces renseignements et dit si les mentions exigées sont complètes.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération AuteurObligationL5332_2:
+  -- Aucun
+  -- Employeur
+  -- Intermédiaire
+
+déclaration énumération IssueMentionsL5332_2:
+  -- MentionsSansObjet
+  -- MentionsComplètes
+  -- MentionsIncomplètes
+
+déclaration champ d'application OffreAnonymeL5332_2:
+  entrée date_d_application contenu date
+  entrée offre_anonyme_insérée_ou_diffusée contenu booléen
+  entrée insertion_demandée_par_un_intermédiaire contenu booléen
+  entrée nom_ou_raison_sociale_communiqué contenu booléen
+  entrée adresse_communiquée contenu booléen
+  résultat auteur_de_l_obligation contenu AuteurObligationL5332_2
+  résultat issue_mentions contenu IssueMentionsL5332_2
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application OffreAnonymeL5332_2:
+  # LEGIARTI000006903800, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5332-2, premier alinéa : hors du cas d'une offre anonyme, aucune obligation de mentions ne pèse sur l'employeur.
+  définition auteur_de_l_obligation sous condition non offre_anonyme_insérée_ou_diffusée conséquence égal à Aucun
+
+  # Article L5332-2, deuxième alinéa : l'intermédiaire fournit les renseignements concernant l'employeur.
+  définition auteur_de_l_obligation sous condition offre_anonyme_insérée_ou_diffusée et insertion_demandée_par_un_intermédiaire conséquence égal à Intermédiaire
+
+  # Article L5332-2, premier alinéa : à défaut d'intermédiaire, c'est l'employeur qui fait connaître les renseignements.
+  définition auteur_de_l_obligation sous condition offre_anonyme_insérée_ou_diffusée et non insertion_demandée_par_un_intermédiaire conséquence égal à Employeur
+
+  # Article L5332-2, premier alinéa : aucune mention à contrôler si l'offre n'est pas anonyme.
+  définition issue_mentions sous condition non offre_anonyme_insérée_ou_diffusée conséquence égal à MentionsSansObjet
+
+  # Article L5332-2, premier alinéa : le nom ou la raison sociale et l'adresse sont tous deux communiqués.
+  définition issue_mentions sous condition offre_anonyme_insérée_ou_diffusée et nom_ou_raison_sociale_communiqué et adresse_communiquée conséquence égal à MentionsComplètes
+
+  # Article L5332-2, premier alinéa : une seule mention manquante suffit à rendre les mentions incomplètes.
+  définition issue_mentions sous condition offre_anonyme_insérée_ou_diffusée et (non nom_ou_raison_sociale_communiqué ou non adresse_communiquée) conséquence égal à MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestOffreAnonymeEmployeur:
+  cas champ d'application OffreAnonymeL5332_2
+
+champ d'application TestOffreAnonymeEmployeur:
+  # LEGIARTI000006903800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offre anonyme sans intermédiaire, nom et adresse communiqués.
+  définition cas.offre_anonyme_insérée_ou_diffusée égal à vrai
+  définition cas.insertion_demandée_par_un_intermédiaire égal à faux
+  définition cas.nom_ou_raison_sociale_communiqué égal à vrai
+  définition cas.adresse_communiquée égal à vrai
+  assertion cas.auteur_de_l_obligation = Employeur
+  assertion cas.issue_mentions = MentionsComplètes
+
+#[test]
+déclaration champ d'application TestOffreNonAnonyme:
+  cas champ d'application OffreAnonymeL5332_2
+
+champ d'application TestOffreNonAnonyme:
+  # LEGIARTI000006903800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'offre n'est pas anonyme, les autres entrées restent celles du cas de base.
+  définition cas.offre_anonyme_insérée_ou_diffusée égal à faux
+  définition cas.insertion_demandée_par_un_intermédiaire égal à faux
+  définition cas.nom_ou_raison_sociale_communiqué égal à vrai
+  définition cas.adresse_communiquée égal à vrai
+  assertion cas.auteur_de_l_obligation = Aucun
+  assertion cas.issue_mentions = MentionsSansObjet
+
+#[test]
+déclaration champ d'application TestOffreAnonymeIntermédiaire:
+  cas champ d'application OffreAnonymeL5332_2
+
+champ d'application TestOffreAnonymeIntermédiaire:
+  # LEGIARTI000006903800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion demandée par un intermédiaire, mentions complètes.
+  définition cas.offre_anonyme_insérée_ou_diffusée égal à vrai
+  définition cas.insertion_demandée_par_un_intermédiaire égal à vrai
+  définition cas.nom_ou_raison_sociale_communiqué égal à vrai
+  définition cas.adresse_communiquée égal à vrai
+  assertion cas.auteur_de_l_obligation = Intermédiaire
+  assertion cas.issue_mentions = MentionsComplètes
+
+#[test]
+déclaration champ d'application TestOffreAnonymeNomManquant:
+  cas champ d'application OffreAnonymeL5332_2
+
+champ d'application TestOffreAnonymeNomManquant:
+  # LEGIARTI000006903800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nom ou raison sociale non communiqué, adresse communiquée.
+  définition cas.offre_anonyme_insérée_ou_diffusée égal à vrai
+  définition cas.insertion_demandée_par_un_intermédiaire égal à faux
+  définition cas.nom_ou_raison_sociale_communiqué égal à faux
+  définition cas.adresse_communiquée égal à vrai
+  assertion cas.auteur_de_l_obligation = Employeur
+  assertion cas.issue_mentions = MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestOffreAnonymeAdresseManquante:
+  cas champ d'application OffreAnonymeL5332_2
+
+champ d'application TestOffreAnonymeAdresseManquante:
+  # LEGIARTI000006903800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adresse non communiquée, nom communiqué.
+  définition cas.offre_anonyme_insérée_ou_diffusée égal à vrai
+  définition cas.insertion_demandée_par_un_intermédiaire égal à faux
+  définition cas.nom_ou_raison_sociale_communiqué égal à vrai
+  définition cas.adresse_communiquée égal à faux
+  assertion cas.auteur_de_l_obligation = Employeur
+  assertion cas.issue_mentions = MentionsIncomplètes
+```
