@@ -1412,6 +1412,60 @@ export function pickWriter(
   return writers.find((w) => (limitedUntil.get(w.raw) ?? 0) <= now) ?? null
 }
 
+/** Journal local des tâches déjà échouées, pour ne pas les reprendre en boucle toutes les 10 min. */
+const FAILURE_LOG = join(import.meta.dir, '..', '.bdl', 'factory-failures.json')
+export const FAILURE_COOLDOWN_MS = 12 * 60 * 60 * 1000
+export const FAILURE_GIVE_UP = 2
+
+export type FailureLog = Record<string, { count: number; at: number }>
+
+export function readFailureLog(path = FAILURE_LOG): FailureLog {
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as FailureLog
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeFailureLog(log: FailureLog, path = FAILURE_LOG) {
+  try {
+    mkdirSync(join(path, '..'), { recursive: true })
+    writeFileSync(path, `${JSON.stringify(log)}\n`, 'utf8')
+  } catch (err) {
+    console.error(`[factory] journal des échecs non écrit : ${String(err)}`)
+  }
+}
+
+/**
+ * Une tâche déjà échouée `FAILURE_GIVE_UP` fois est laissée de côté `FAILURE_COOLDOWN_MS` : sans cela
+ * un article intraduisible est repris à chaque cycle et consomme le quota des modèles qui répondent.
+ */
+export function isCoolingDown(log: FailureLog, taskId: string, now = Date.now()): boolean {
+  const entry = log[taskId]
+  if (!entry || entry.count < FAILURE_GIVE_UP) return false
+  return now - entry.at < FAILURE_COOLDOWN_MS
+}
+
+function rememberFailure(taskIds: string[]) {
+  const log = readFailureLog()
+  const now = Date.now()
+  for (const id of taskIds) log[id] = { count: (log[id]?.count ?? 0) + 1, at: now }
+  writeFailureLog(log)
+}
+
+function forgetFailure(taskIds: string[]) {
+  const log = readFailureLog()
+  let touched = false
+  for (const id of taskIds) {
+    if (id in log) {
+      delete log[id]
+      touched = true
+    }
+  }
+  if (touched) writeFailureLog(log)
+}
+
 async function runSingleBatch(
   runner: Runner,
   opts: ReturnType<typeof parseArgs>,
@@ -1439,12 +1493,16 @@ async function runSingleBatch(
 
   const claims: Claim[] = []
   const skippedLeases: string[] = []
+  const coolingLeases: string[] = []
+  const failures = readFailureLog()
   for (const c of rawClaims) {
     const rawPath = c.task.allowed_paths[0] ?? `corpus/analyses/${c.task.legal_units[0]?.legiarti}.md`
     const relPath = rawPath.startsWith('corpus/') ? rawPath : `corpus/${rawPath}`
     const onMain = Bun.spawnSync(['git', 'cat-file', '-e', `origin/main:${relPath}`]).exitCode === 0
     if (onMain || openPrFiles.has(relPath)) {
       skippedLeases.push(c.lease)
+    } else if (isCoolingDown(failures, c.task.id)) {
+      coolingLeases.push(c.lease)
     } else {
       claims.push(c)
     }
@@ -1454,6 +1512,12 @@ async function runSingleBatch(
       `[factory] ${skippedLeases.length} doublon(s) déjà sur main ou en PR ouverte écarté(s) avant appel LLM.`,
     )
     void releaseLeases(opts.origin, skippedLeases, 'other')
+  }
+  if (coolingLeases.length > 0) {
+    console.log(
+      `[factory] ${coolingLeases.length} tâche(s) déjà échouée(s) ${FAILURE_GIVE_UP} fois, laissée(s) de côté 12 h.`,
+    )
+    void releaseLeases(opts.origin, coolingLeases, 'other')
   }
   if (claims.length === 0) {
     console.log('[factory] Lot entièrement déjà couvert, passage au lot suivant.')
@@ -1575,6 +1639,7 @@ async function runSingleBatch(
         }
         if (errs.length === 0) {
           okClaims.push({ claim, path: relPath, content: fullContent, writer, attempts })
+          forgetFailure([claim.task.id])
           console.log(`[OK] ${relPath} (${writer.model}, ${attempts} essai(s))`)
           acceptedCount++
           done = true
@@ -1611,6 +1676,7 @@ async function runSingleBatch(
     )
   }
   if (failedClaims.length > 0) {
+    rememberFailure(failedClaims.map((c) => c.task.id))
     await releaseLeases(
       opts.origin,
       failedClaims.map((c) => c.lease),

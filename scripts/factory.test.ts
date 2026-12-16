@@ -15,6 +15,7 @@ import {
   frozenInterfaceErrors,
   groupByFamilyModel,
   inferFamily,
+  isCoolingDown,
   isQuotaError,
   opencodeAuthHeaders,
   parseModelSpec,
@@ -323,6 +324,15 @@ describe('scripts/factory.ts', () => {
     expect(pickWriter(writers, limitedUntil)).toBeNull()
     // Le plafond expire : le rédacteur redevient disponible sans redémarrer la boucle.
     expect(pickWriter(writers, limitedUntil, Date.now() + 120_000)?.model).toBe('claude-haiku-5-5')
+  })
+
+  test('une tâche échouée deux fois est laissée de côté pendant 12 h', () => {
+    const now = 1_700_000_000_000
+    expect(isCoolingDown({}, 'translate-X-v1', now)).toBe(false)
+    expect(isCoolingDown({ 'translate-X-v1': { count: 1, at: now } }, 'translate-X-v1', now)).toBe(false)
+    const log = { 'translate-X-v1': { count: 2, at: now } }
+    expect(isCoolingDown(log, 'translate-X-v1', now + 60_000)).toBe(true)
+    expect(isCoolingDown(log, 'translate-X-v1', now + 13 * 60 * 60 * 1000)).toBe(false)
   })
 
   test("l'exemple de test du prompt n'utilise que l'apostrophe droite acceptée par Catala", () => {
