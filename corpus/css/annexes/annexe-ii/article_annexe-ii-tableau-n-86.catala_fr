@@ -1,0 +1,189 @@
+#### Article Annexe II : Tableau n° 86|LEGIARTI000006746410
+
+PASTEURELLOSES DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Manifestations cliniques aiguës de pasteurellose par inoculation (en dehors des cas considérés comme accidents du travail). 8 jours Travaux de soins, d'abattage, d'équarrissage ou de laboratoire exposant à l'inoculation de germes à partir d'animaux. Manifestations loco-régionales tardives. 6 mois Toutes ces manifestations doivent être confirmées par un examen de laboratoire spécifique ou une intradermoréaction.
+
+Interface `Tableau86Pasteurelloses@v1`. Version applicable à compter du 1988-05-07, sans date de fin connue.
+
+L’appelant fournit la date d’application, la maladie constatée, l’appréciation des travaux exercés, du diagnostic confirmé et de l’exclusion comme accident du travail ; la sortie donne le délai de prise en charge, le caractère limitatif de la liste et l’état des conditions du tableau. Le délai est fourni en jours ou en mois selon la manifestation, sans préjuger de la décision de prise en charge qui relève des articles R. 461-1 et suivants.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération Tableau86PasteurellosesMaladie:
+  -- ManifestationsAiguësParInoculation
+  -- ManifestationsLocoRégionalesTardives
+
+déclaration énumération Tableau86PasteurellosesDélaiDePriseEnCharge:
+  -- Fixé contenu durée
+  -- MaladieHorsTableau
+
+déclaration énumération Tableau86PasteurellosesAppréciationTravaux:
+  -- DansLaListe
+  -- HorsDeLaListe
+  -- ÀQualifier
+
+déclaration énumération Tableau86PasteurellosesConditionsDuTableau:
+  -- Réunies
+  -- MaladieHorsTableauTableau
+  -- TravauxHorsListe
+  -- TravauxÀQualifier
+  -- DiagnosticNonConfirmé
+  -- DiagnosticÀQualifier
+  -- ExcluCommeAccidentDuTravail
+  -- ExclusionÀQualifier
+
+déclaration champ d'application Tableau86Pasteurelloses:
+  entrée date_d_application contenu date
+  entrée maladie_constatée contenu Tableau86PasteurellosesMaladie
+  entrée appréciation_travaux_exercés contenu Tableau86PasteurellosesAppréciationTravaux
+  entrée appréciation_diagnostic_confirmé contenu optionnel de booléen
+  entrée appréciation_cas_considéré_comme_accident_du_travail contenu optionnel de booléen
+  résultat délai_de_prise_en_charge contenu Tableau86PasteurellosesDélaiDePriseEnCharge
+  résultat liste_des_travaux_limitative contenu booléen
+  résultat conditions_du_tableau contenu Tableau86PasteurellosesConditionsDuTableau
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application Tableau86Pasteurelloses:
+  # LEGIARTI000006746410, version applicable du 1988-05-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1988-05-07|
+
+  # CSS, annexe II, tableau n° 86 : le délai dépend de la manifestation constatée.
+  définition délai_de_prise_en_charge égal à
+    selon maladie_constatée sous forme
+    # CSS, annexe II, tableau n° 86, première ligne : 8 jours.
+    -- ManifestationsAiguësParInoculation : Fixé contenu 8 jour
+    # CSS, annexe II, tableau n° 86, deuxième ligne : 6 mois.
+    -- ManifestationsLocoRégionalesTardives : Fixé contenu 6 mois
+
+  # CSS, annexe II, tableau n° 86, en-tête : la liste des travaux est « LIMITATIVE ».
+  définition liste_des_travaux_limitative égal à vrai
+
+  # Priorité de lecture : travaux, puis diagnostic, puis exclusion propre à la première ligne ;
+  # l'interface ne rend qu'un motif.
+  # CSS, annexe II, tableau n° 86 : conditions cumulatives du tableau.
+  définition conditions_du_tableau égal à
+    si appréciation_travaux_exercés = HorsDeLaListe alors TravauxHorsListe
+    # CSS, annexe II, tableau n° 86, colonne des travaux : travaux à qualifier.
+    sinon si appréciation_travaux_exercés = ÀQualifier alors TravauxÀQualifier
+    # CSS, annexe II, tableau n° 86, dernier alinéa : confirmation biologique exigée.
+    sinon si appréciation_diagnostic_confirmé = Présent contenu faux alors DiagnosticNonConfirmé
+    sinon si appréciation_diagnostic_confirmé = Absent alors DiagnosticÀQualifier
+    # CSS, annexe II, tableau n° 86, première ligne : exclusion des accidents du travail.
+    sinon si (maladie_constatée = ManifestationsAiguësParInoculation) et (appréciation_cas_considéré_comme_accident_du_travail = Présent contenu vrai) alors ExcluCommeAccidentDuTravail
+    sinon si (maladie_constatée = ManifestationsAiguësParInoculation) et (appréciation_cas_considéré_comme_accident_du_travail = Absent) alors ExclusionÀQualifier
+    sinon Réunies
+
+#[test]
+déclaration champ d'application TestManifestationsAiguësRéunies:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestManifestationsAiguësRéunies:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manifestations aiguës, travaux dans la liste, diagnostic confirmé, pas d'accident du travail.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à DansLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu faux
+  assertion x.délai_de_prise_en_charge = Fixé contenu 8 jour
+  assertion x.liste_des_travaux_limitative = vrai
+  assertion x.conditions_du_tableau = Réunies
+
+#[test]
+déclaration champ d'application TestManifestationsLocoRégionalesTardivesRéunies:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestManifestationsLocoRégionalesTardivesRéunies:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deuxième ligne, l'exclusion ne vise que la première.
+  définition x.maladie_constatée égal à ManifestationsLocoRégionalesTardives
+  définition x.appréciation_travaux_exercés égal à DansLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu vrai
+  assertion x.délai_de_prise_en_charge = Fixé contenu 6 mois
+  assertion x.conditions_du_tableau = Réunies
+
+#[test]
+déclaration champ d'application TestTravauxHorsListe:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestTravauxHorsListe:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux hors de la liste limitative.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à HorsDeLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu faux
+  assertion x.conditions_du_tableau = TravauxHorsListe
+
+#[test]
+déclaration champ d'application TestTravauxÀQualifier:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestTravauxÀQualifier:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux restant à qualifier.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à ÀQualifier
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu faux
+  assertion x.conditions_du_tableau = TravauxÀQualifier
+
+#[test]
+déclaration champ d'application TestDiagnosticNonConfirmé:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestDiagnosticNonConfirmé:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; diagnostic non confirmé.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à DansLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu faux
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu faux
+  assertion x.conditions_du_tableau = DiagnosticNonConfirmé
+
+#[test]
+déclaration champ d'application TestDiagnosticÀQualifier:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestDiagnosticÀQualifier:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation biologique non reçue.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à DansLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Absent
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu faux
+  assertion x.conditions_du_tableau = DiagnosticÀQualifier
+
+#[test]
+déclaration champ d'application TestExcluCommeAccidentDuTravail:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestExcluCommeAccidentDuTravail:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première ligne, cas considéré comme accident du travail.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à DansLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Présent contenu vrai
+  assertion x.conditions_du_tableau = ExcluCommeAccidentDuTravail
+
+#[test]
+déclaration champ d'application TestExclusionÀQualifier:
+  x champ d'application Tableau86Pasteurelloses
+
+champ d'application TestExclusionÀQualifier:
+  # LEGIARTI000006746410, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |1988-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première ligne, exclusion non reçue.
+  définition x.maladie_constatée égal à ManifestationsAiguësParInoculation
+  définition x.appréciation_travaux_exercés égal à DansLaListe
+  définition x.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  définition x.appréciation_cas_considéré_comme_accident_du_travail égal à Absent
+  assertion x.conditions_du_tableau = ExclusionÀQualifier
+```
