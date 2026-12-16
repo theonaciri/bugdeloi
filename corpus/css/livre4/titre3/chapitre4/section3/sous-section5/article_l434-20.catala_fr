@@ -1,0 +1,266 @@
+#### Article L434-20|LEGIARTI000006743078
+
+Les travailleurs étrangers victimes d'accidents qui cessent de résider sur le territoire français reçoivent pour toute indemnité un capital égal à un multiple du montant annuel de leur rente. Il en est de même pour les ayants droit étrangers cessant de résider sur le territoire français, sans toutefois que le capital puisse alors dépasser la valeur de la rente d'après le tarif résultant du présent code. Les ayants droit étrangers d'un travailleur étranger ne reçoivent aucune indemnité si, au moment de l'accident, ils ne résident pas sur le territoire français. Les dispositions des trois alinéas précédents peuvent toutefois être modifiées par traités ou par conventions internationales, dans la limite des indemnités prévues au présent livre.
+
+Interface `IndemnitéTravailleursÉtrangersL434_20@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Quand un travailleur étranger blessé ou ses ayants droit étrangers cessent de résider en France, l'indemnité prend la forme d'un capital égal à un multiple de la rente annuelle, plafonné pour les ayants droit à la valeur de la rente selon le tarif du code. Les ayants droit étrangers non résidents en France au moment de l'accident ne reçoivent rien. Une convention internationale peut modifier ces dispositions.
+
+```catala
+déclaration énumération QualitéBénéficiaireL434_20:
+  -- TravailleurVictime
+  -- AyantDroit
+
+déclaration énumération SituationIndemnitéL434_20:
+  -- Capital
+  -- AucuneIndemnité
+  -- NonApplicable
+  -- ÀQualifier
+
+déclaration champ d'application IndemnitéTravailleursÉtrangersL434_20:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_de_nationalité_étrangère contenu booléen
+  entrée qualité_du_bénéficiaire contenu QualitéBénéficiaireL434_20
+  entrée cesse_de_résider_sur_le_territoire_français contenu booléen
+  entrée réside_sur_le_territoire_français_au_moment_de_l_accident contenu booléen
+  entrée montant_annuel_de_la_rente contenu argent
+  entrée multiple_appliqué_à_la_rente_annuelle contenu entier
+  entrée valeur_de_la_rente_selon_le_tarif_du_code contenu optionnel de argent
+  entrée appréciation_une_convention_internationale_modifie_les_dispositions contenu optionnel de booléen
+  résultat situation contenu SituationIndemnitéL434_20
+  résultat montant_du_capital contenu optionnel de argent
+  interne capital_de_base contenu argent
+
+champ d'application IndemnitéTravailleursÉtrangersL434_20:
+  # LEGIARTI000006743078, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006743078, premier alinéa : le capital est égal à un multiple du montant annuel de la rente.
+  définition capital_de_base égal à
+    montant_annuel_de_la_rente * multiple_appliqué_à_la_rente_annuelle
+
+  # LEGIARTI000006743078, premier et deuxième alinéas : le dispositif ne s'applique pas aux bénéficiaires de nationalité non étrangère.
+  définition situation sous condition
+    non bénéficiaire_de_nationalité_étrangère
+  conséquence égal à NonApplicable
+
+  # LEGIARTI000006743078, quatrième alinéa : une convention internationale peut modifier ces dispositions ; en l'absence de qualification, l'issue est à qualifier.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et (
+      selon appréciation_une_convention_internationale_modifie_les_dispositions sous forme
+      -- Présent contenu modifie : modifie
+      -- Absent : vrai
+    )
+  conséquence égal à ÀQualifier
+
+  # LEGIARTI000006743078, troisième alinéa : les ayants droit étrangers non résidents en France au moment de l'accident ne reçoivent aucune indemnité.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et appréciation_une_convention_internationale_modifie_les_dispositions = Présent contenu faux
+    et qualité_du_bénéficiaire = AyantDroit
+    et non réside_sur_le_territoire_français_au_moment_de_l_accident
+  conséquence égal à AucuneIndemnité
+
+  # LEGIARTI000006743078, premier alinéa : le travailleur étranger qui cesse de résider en France reçoit un capital égal à un multiple de la rente annuelle.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et appréciation_une_convention_internationale_modifie_les_dispositions = Présent contenu faux
+    et qualité_du_bénéficiaire = TravailleurVictime
+    et cesse_de_résider_sur_le_territoire_français
+  conséquence égal à Capital
+
+  # LEGIARTI000006743078, deuxième alinéa : l'ayant droit étranger qui cesse de résider en France reçoit un capital plafonné par la valeur de la rente selon le tarif du code.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et appréciation_une_convention_internationale_modifie_les_dispositions = Présent contenu faux
+    et qualité_du_bénéficiaire = AyantDroit
+    et réside_sur_le_territoire_français_au_moment_de_l_accident
+    et cesse_de_résider_sur_le_territoire_français
+    et (
+      selon valeur_de_la_rente_selon_le_tarif_du_code sous forme
+      -- Présent contenu valeur : vrai
+      -- Absent : faux
+    )
+  conséquence égal à Capital
+
+  # LEGIARTI000006743078, deuxième alinéa : si la valeur de la rente selon le tarif du code n'est pas connue, le plafond ne peut pas être appliqué.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et appréciation_une_convention_internationale_modifie_les_dispositions = Présent contenu faux
+    et qualité_du_bénéficiaire = AyantDroit
+    et réside_sur_le_territoire_français_au_moment_de_l_accident
+    et cesse_de_résider_sur_le_territoire_français
+    et (
+      selon valeur_de_la_rente_selon_le_tarif_du_code sous forme
+      -- Présent contenu valeur : faux
+      -- Absent : vrai
+    )
+  conséquence égal à ÀQualifier
+
+  # LEGIARTI000006743078, premier alinéa : le travailleur étranger qui ne cesse pas de résider en France n'est pas converti en capital par cet article.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et appréciation_une_convention_internationale_modifie_les_dispositions = Présent contenu faux
+    et qualité_du_bénéficiaire = TravailleurVictime
+    et non cesse_de_résider_sur_le_territoire_français
+  conséquence égal à NonApplicable
+
+  # LEGIARTI000006743078, deuxième alinéa : l'ayant droit étranger résident au moment de l'accident qui ne cesse pas de résider en France n'est pas converti en capital par cet article.
+  définition situation sous condition
+    bénéficiaire_de_nationalité_étrangère
+    et appréciation_une_convention_internationale_modifie_les_dispositions = Présent contenu faux
+    et qualité_du_bénéficiaire = AyantDroit
+    et réside_sur_le_territoire_français_au_moment_de_l_accident
+    et non cesse_de_résider_sur_le_territoire_français
+  conséquence égal à NonApplicable
+
+  # LEGIARTI000006743078, premier alinéa : pour le travailleur victime, le capital est égal au multiple de la rente annuelle.
+  définition montant_du_capital sous condition
+    situation = Capital
+    et qualité_du_bénéficiaire = TravailleurVictime
+  conséquence égal à Présent contenu capital_de_base
+
+  # LEGIARTI000006743078, deuxième alinéa : pour les ayants droit, le capital ne peut dépasser la valeur de la rente selon le tarif du code.
+  définition montant_du_capital sous condition
+    situation = Capital
+    et qualité_du_bénéficiaire = AyantDroit
+  conséquence égal à
+    selon valeur_de_la_rente_selon_le_tarif_du_code sous forme
+    -- Présent contenu plafond :
+      Présent contenu (si capital_de_base <= plafond alors capital_de_base sinon plafond)
+    -- Absent : Absent
+
+  # LEGIARTI000006743078, premier à quatrième alinéas : hors capital versé, aucun capital n'est dû par cet article.
+  définition montant_du_capital sous condition
+    situation != Capital
+  conséquence égal à Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailleurVictimeCapital:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestTravailleurVictimeCapital:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à vrai
+  définition cas.qualité_du_bénéficiaire égal à TravailleurVictime
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à vrai
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 3 = 30 000 €.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Absent
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Présent contenu faux
+  assertion cas.situation = Capital
+  assertion cas.montant_du_capital = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestAyantDroitCapitalPlafonne:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestAyantDroitCapitalPlafonne:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à vrai
+  définition cas.qualité_du_bénéficiaire égal à AyantDroit
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à vrai
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 3 = 30 000 € plafonné à 25 000 €.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Présent contenu 25 000 €
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Présent contenu faux
+  assertion cas.situation = Capital
+  assertion cas.montant_du_capital = Présent contenu 25 000 €
+
+#[test]
+déclaration champ d'application TestAyantDroitNonResidentAuMomentAccident:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestAyantDroitNonResidentAuMomentAccident:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à vrai
+  définition cas.qualité_du_bénéficiaire égal à AyantDroit
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à vrai
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Présent contenu 25 000 €
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Présent contenu faux
+  assertion cas.situation = AucuneIndemnité
+  assertion cas.montant_du_capital = Absent
+
+#[test]
+déclaration champ d'application TestConventionInternationaleInconnue:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestConventionInternationaleInconnue:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à vrai
+  définition cas.qualité_du_bénéficiaire égal à TravailleurVictime
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à vrai
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Absent
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Absent
+  assertion cas.situation = ÀQualifier
+  assertion cas.montant_du_capital = Absent
+
+#[test]
+déclaration champ d'application TestBeneficiaireNonEtranger:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestBeneficiaireNonEtranger:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à faux
+  définition cas.qualité_du_bénéficiaire égal à TravailleurVictime
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à vrai
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Absent
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Présent contenu faux
+  assertion cas.situation = NonApplicable
+  assertion cas.montant_du_capital = Absent
+
+#[test]
+déclaration champ d'application TestAyantDroitPlafondAbsent:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestAyantDroitPlafondAbsent:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à vrai
+  définition cas.qualité_du_bénéficiaire égal à AyantDroit
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à vrai
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Absent
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Présent contenu faux
+  assertion cas.situation = ÀQualifier
+  assertion cas.montant_du_capital = Absent
+
+#[test]
+déclaration champ d'application TestTravailleurVictimeNeCessePasDeResider:
+  cas champ d'application IndemnitéTravailleursÉtrangersL434_20
+
+champ d'application TestTravailleurVictimeNeCessePasDeResider:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.bénéficiaire_de_nationalité_étrangère égal à vrai
+  définition cas.qualité_du_bénéficiaire égal à TravailleurVictime
+  définition cas.cesse_de_résider_sur_le_territoire_français égal à faux
+  définition cas.réside_sur_le_territoire_français_au_moment_de_l_accident égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_annuel_de_la_rente égal à 10 000 €
+  définition cas.multiple_appliqué_à_la_rente_annuelle égal à 3
+  définition cas.valeur_de_la_rente_selon_le_tarif_du_code égal à Absent
+  définition cas.appréciation_une_convention_internationale_modifie_les_dispositions égal à Présent contenu faux
+  assertion cas.situation = NonApplicable
+  assertion cas.montant_du_capital = Absent
+```
