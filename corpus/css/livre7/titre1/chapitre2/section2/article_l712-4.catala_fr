@@ -1,0 +1,122 @@
+#### Article L712-4|LEGIARTI000006744005
+
+L'application des dispositions du présent chapitre ne peut, en aucun cas, avoir pour conséquence la suppression ou la réduction des avantages dont les fonctionnaires bénéficiaient avant l'entrée en application du régime de sécurité sociale les concernant.
+
+Interface `PréservationAvantagesFonctionnairesL712_4@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération PréservationAvantagesFonctionnairesL712_4Antérieurs:
+  -- MontantConnu contenu argent
+  -- AucunAvantage
+  -- Inconnus
+
+déclaration énumération PréservationAvantagesFonctionnairesL712_4Issue:
+  -- AucuneRéduction
+  -- RéductionInterdite
+  -- ÀQualifier
+
+déclaration champ d'application PréservationAvantagesFonctionnairesL712_4:
+  entrée date_d_application contenu date
+  entrée avantages_avant_le_régime contenu PréservationAvantagesFonctionnairesL712_4Antérieurs
+  entrée avantages_sous_le_régime contenu optionnel de argent
+  résultat issue contenu PréservationAvantagesFonctionnairesL712_4Issue
+
+champ d'application PréservationAvantagesFonctionnairesL712_4:
+  # LEGIARTI000006744005, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L712-4, alinéa unique : « L'application des dispositions du présent chapitre ne peut, en aucun cas, avoir pour conséquence la suppression ou la réduction des avantages dont les fonctionnaires bénéficiaient avant l'entrée en application du régime de sécurité sociale les concernant. » Rien n'est dû quand aucun avantage n'existait ; la comparaison n'est possible que si les deux montants sont connus.
+  définition issue égal à
+    selon avantages_avant_le_régime sous forme
+    -- AucunAvantage : AucuneRéduction
+    -- Inconnus : ÀQualifier
+    -- MontantConnu contenu avantage_antérieur :
+      (selon avantages_sous_le_régime sous forme
+      -- Absent : ÀQualifier
+      -- Présent contenu montant_du_régime :
+        (si montant_du_régime >= avantage_antérieur alors AucuneRéduction sinon RéductionInterdite))
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4AucunAvantage:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4AucunAvantage:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun avantage antérieur, donc aucune réduction possible.
+  définition cas.avantages_avant_le_régime égal à AucunAvantage
+  définition cas.avantages_sous_le_régime égal à Absent
+  assertion cas.issue = AucuneRéduction
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4InconnusPrésent:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4InconnusPrésent:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage antérieur non représentable, la comparaison reste à qualifier.
+  définition cas.avantages_avant_le_régime égal à Inconnus
+  définition cas.avantages_sous_le_régime égal à Présent contenu 900 €
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4InconnusAbsent:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4InconnusAbsent:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage antérieur et montant servi inconnus, la comparaison reste à qualifier.
+  définition cas.avantages_avant_le_régime égal à Inconnus
+  définition cas.avantages_sous_le_régime égal à Absent
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuSupérieur:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuSupérieur:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le régime sert 1 200 € contre 1 000 € avant, donc plus de réduction.
+  définition cas.avantages_avant_le_régime égal à MontantConnu contenu 1 000 €
+  définition cas.avantages_sous_le_régime égal à Présent contenu 1 200 €
+  assertion cas.issue = AucuneRéduction
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuÉgal:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuÉgal:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le régime sert exactement le même montant, donc pas de réduction.
+  définition cas.avantages_avant_le_régime égal à MontantConnu contenu 1 000 €
+  définition cas.avantages_sous_le_régime égal à Présent contenu 1 000 €
+  assertion cas.issue = AucuneRéduction
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuInférieur:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuInférieur:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le régime sert 800 € contre 1 000 € avant, la réduction est interdite.
+  définition cas.avantages_avant_le_régime égal à MontantConnu contenu 1 000 €
+  définition cas.avantages_sous_le_régime égal à Présent contenu 800 €
+  assertion cas.issue = RéductionInterdite
+
+#[test]
+déclaration champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuAbsent:
+  cas champ d'application PréservationAvantagesFonctionnairesL712_4
+
+champ d'application TestPréservationAvantagesFonctionnairesL712_4MontantConnuAbsent:
+  # LEGIARTI000006744005, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; montant servi sous le régime inconnu, la comparaison reste à qualifier.
+  définition cas.avantages_avant_le_régime égal à MontantConnu contenu 1 000 €
+  définition cas.avantages_sous_le_régime égal à Absent
+  assertion cas.issue = ÀQualifier
+```
