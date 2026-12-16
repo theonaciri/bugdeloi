@@ -138,7 +138,7 @@ const snapshotDate = (value: string) =>
     <a class="text-sm font-medium text-brand-strong underline" href={resolve('/experiences')}>← Expériences</a>
     <p class="mb-3 mt-7 text-xs font-semibold uppercase tracking-widest text-brand-strong">Dossier civique indépendant · Présidentielle 2027</p>
     <h1 class="max-w-4xl text-4xl tracking-tight text-ink sm:text-6xl">Les propositions de David Lisnard à l’épreuve des textes</h1>
-    <p class="mt-5 max-w-[65ch] text-lg leading-relaxed text-muted">Deux questions différentes : les règles se contredisent-elles vraiment ? Et que changerait une mesure, si elle était appliquée comme annoncé ? Voici les textes, les cas et les calculs que chacun peut reprendre.</p>
+    <p class="mt-5 max-w-[48ch] text-lg leading-relaxed text-muted">Deux questions différentes : les règles se contredisent-elles vraiment ? Et que changerait une mesure, si elle était appliquée comme annoncé ? Voici les textes, les cas et les calculs que chacun peut reprendre.</p>
     <p class="mt-4 text-sm text-muted">Sources arrêtées au {snapshotDate(data.programme.snapshot)} · Ni conseil juridique ni prévision de programme</p>
     <nav aria-label="Sommaire du dossier" class="mt-7 flex flex-wrap gap-3">
       <a class="btn btn-primary" href="#enquetes">Lire les enquêtes</a>
@@ -156,9 +156,8 @@ const snapshotDate = (value: string) =>
   </section>
 
   <section id="enquetes" class="scroll-mt-6 border-b border-line py-10 sm:py-14">
-    <p class="text-xs font-semibold uppercase tracking-widest text-brand-strong">01 · Comparer les règles</p>
     <h2 class="mt-2 text-3xl text-ink sm:text-4xl">Les contradictions alléguées</h2>
-    <p class="mt-3 max-w-[65ch] text-muted">Deux prescriptions ne se contredisent que si elles s’appliquent au même objet, au même endroit et à la même date, et qu’aucune solution ne respecte les deux. Un conflit local peut exister même si les textes nationaux sont compatibles.</p>
+    <p class="mt-3 max-w-[48ch] text-muted">Deux prescriptions ne se contredisent que si elles s’appliquent au même objet, au même endroit et à la même date, et qu’aucune solution ne respecte les deux. Un conflit local peut exister même si les textes nationaux sont compatibles.</p>
     <Rejeu />
     <label class="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm font-semibold text-ink">
       Filtrer par conclusion
@@ -216,9 +215,8 @@ const snapshotDate = (value: string) =>
   </section>
 
   <section id="simuler" class="scroll-mt-6 border-b border-line py-10 sm:py-14">
-    <p class="text-xs font-semibold uppercase tracking-widest text-brand-strong">02 · Faire tourner les règles</p>
     <h2 class="mt-2 text-3xl text-ink sm:text-4xl">Qu’est-ce qui changerait pour un ménage ?</h2>
-    <p class="mt-3 max-w-[66ch] text-muted">Les sources renseignent les règles, pas les ménages. Les profils ci-dessous sont fictifs. Les résultats, produits par Catala, isolent le prélèvement étudié : ce ne sont ni un gain de pouvoir d’achat global ni un chiffrage national.</p>
+    <p class="mt-3 max-w-[48ch] text-muted">Les sources renseignent les règles, pas les ménages. Les profils ci-dessous sont fictifs. Les résultats, produits par Catala, isolent le prélèvement étudié : ce ne sont ni un gain de pouvoir d’achat global ni un chiffrage national.</p>
     {#if selected}
       <label class="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm font-semibold text-ink">
         Mesure simulée
@@ -256,9 +254,8 @@ const snapshotDate = (value: string) =>
   </section>
 
   <section id="propositions" class="scroll-mt-6 border-b border-line py-10 sm:py-14">
-    <p class="text-xs font-semibold uppercase tracking-widest text-brand-strong">03 · Inventaire à la source</p>
     <h2 class="mt-2 text-3xl text-ink sm:text-4xl">Propositions et arguments</h2>
-    <p class="mt-3 max-w-[66ch] text-muted">{data.programme.perimeter.summary}</p>
+    <p class="mt-3 max-w-[48ch] text-muted">{data.programme.perimeter.summary}</p>
     <details class="mt-3 text-sm">
       <summary class="cursor-pointer font-semibold text-brand-strong">Périmètre et sources de l’inventaire</summary>
       <ul class="mt-2 list-disc space-y-1 pl-5 text-muted">{#each data.programme.perimeter.notes as note, i (i)}<li>{note}</li>{/each}</ul>
@@ -299,9 +296,8 @@ const snapshotDate = (value: string) =>
   </section>
 
   <section id="methode" class="py-10 sm:py-14">
-    <p class="text-xs font-semibold uppercase tracking-widest text-brand-strong">04 · Rejouer l’étude</p>
     <h2 class="mt-2 text-3xl text-ink sm:text-4xl">Ce que BugDeLoi rend vérifiable</h2>
-    <p class="mt-3 max-w-[68ch] text-muted">Le corpus garde les textes en vigueur et leurs versions. Le dossier garde à part les annonces, les observations et les hypothèses. Catala permet de rejouer un résultat sur les mêmes entrées ; il ne décide pas à lui seul quelle lecture du droit est correcte ni si un témoignage s’est produit.</p>
+    <p class="mt-3 max-w-[48ch] text-muted">Le corpus garde les textes en vigueur et leurs versions. Le dossier garde à part les annonces, les observations et les hypothèses. Catala permet de rejouer un résultat sur les mêmes entrées ; il ne décide pas à lui seul quelle lecture du droit est correcte ni si un témoignage s’est produit.</p>
     <ul class="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
       <li><a class="text-brand-strong underline" href={archive} rel="external">Données, cas et commandes sur GitHub</a></li>
       <li><a class="text-brand-strong underline" href={archive + '/droit-positif'} rel="external">Extraits ERP exécutables en Catala</a></li>

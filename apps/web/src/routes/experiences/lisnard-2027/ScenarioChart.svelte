@@ -84,7 +84,7 @@ let bound = $derived(
 </ul>
 
 {#if selected}
-  <div class="mt-4 rounded-lg border border-line bg-surface p-4" aria-live="polite">
+  <div class="mt-4 border-t border-line pt-4" aria-live="polite">
     <p class="font-semibold text-ink">{selected.label}</p>
     <p class="mt-1 text-sm text-muted">{selected.description}</p>
     <p class="mt-2 text-sm text-ink">Écart isolé : <strong>{selected.difference > 0 ? '+' : ''}{format.format(selected.difference)}</strong></p>
