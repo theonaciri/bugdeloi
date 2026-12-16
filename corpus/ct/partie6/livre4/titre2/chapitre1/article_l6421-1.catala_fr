@@ -1,0 +1,140 @@
+#### Article L6421-1|LEGIARTI000006904470
+
+La validation des acquis de l'expérience ne peut être réalisée qu'avec le consentement du travailleur.
+
+Interface `ValidationAcquisExpérience@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ValidationAcquisExpérienceConsentement:
+  -- ConsentementDonné
+  -- SansConsentement
+  -- ConsentementRetiré
+  -- ConsentementNonÉtabli
+
+déclaration énumération ValidationAcquisExpérienceLectureDuRetrait:
+  -- RetraitFaitObstacle
+  -- RetraitSansObstacle
+
+déclaration énumération ValidationAcquisExpérienceIssue:
+  -- RéalisationNonInterdite
+  -- RéalisationInterdite
+  -- EffetDuRetraitÀQualifier
+  -- ConsentementÀÉtablir
+
+déclaration champ d'application ValidationAcquisExpérience:
+  entrée date_d_application contenu date
+  entrée consentement_du_travailleur contenu ValidationAcquisExpérienceConsentement
+  # TODO juridique : le texte ne dit pas si un consentement retiré avant la réalisation fait encore obstacle.
+  entrée appréciation_lecture_du_retrait contenu optionnel de ValidationAcquisExpérienceLectureDuRetrait
+  résultat issue_de_la_réalisation contenu ValidationAcquisExpérienceIssue
+  interne issue_du_retrait contenu ValidationAcquisExpérienceIssue
+
+champ d'application ValidationAcquisExpérience:
+  # LEGIARTI000006904470, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6421-1 : le texte ne tranche pas l'effet d'un retrait ; la lecture reçue le précise.
+  définition issue_du_retrait égal à
+    si appréciation_lecture_du_retrait = Présent contenu RetraitFaitObstacle alors RéalisationInterdite
+    sinon si appréciation_lecture_du_retrait = Présent contenu RetraitSansObstacle alors RéalisationNonInterdite
+    # Absent : aucune lecture du retrait n'est choisie.
+    sinon EffetDuRetraitÀQualifier
+
+  # Article L6421-1 : le consentement du travailleur conditionne la réalisation ; il n'est jamais présumé.
+  définition issue_de_la_réalisation égal à
+    selon consentement_du_travailleur sous forme
+    -- ConsentementDonné : RéalisationNonInterdite
+    -- SansConsentement : RéalisationInterdite
+    -- ConsentementRetiré : issue_du_retrait
+    -- ConsentementNonÉtabli : ConsentementÀÉtablir
+
+#[test]
+déclaration champ d'application TestConsentementDonne:
+  cas champ d'application ValidationAcquisExpérience
+
+champ d'application TestConsentementDonne:
+  # LEGIARTI000006904470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Article L6421-1 : le consentement a été donné.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.consentement_du_travailleur égal à ConsentementDonné
+  # Article L6421-1 : l'appréciation du retrait est sans effet hors consentement retiré.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitFaitObstacle
+  assertion cas.issue_de_la_réalisation = RéalisationNonInterdite
+
+#[test]
+déclaration champ d'application TestSansConsentement:
+  cas champ d'application ValidationAcquisExpérience
+
+champ d'application TestSansConsentement:
+  # LEGIARTI000006904470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Article L6421-1 : aucun consentement n'existe.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.consentement_du_travailleur égal à SansConsentement
+  # Article L6421-1 : l'appréciation du retrait est sans effet hors consentement retiré.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitSansObstacle
+  assertion cas.issue_de_la_réalisation = RéalisationInterdite
+
+#[test]
+déclaration champ d'application TestRetraitFaitObstacle:
+  cas champ d'application ValidationAcquisExpérience
+
+champ d'application TestRetraitFaitObstacle:
+  # LEGIARTI000006904470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Article L6421-1 : le consentement a été retiré avant la réalisation.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.consentement_du_travailleur égal à ConsentementRetiré
+  # Article L6421-1 : la lecture retenue est que le retrait fait obstacle.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitFaitObstacle
+  assertion cas.issue_de_la_réalisation = RéalisationInterdite
+
+#[test]
+déclaration champ d'application TestRetraitSansObstacle:
+  cas champ d'application ValidationAcquisExpérience
+
+champ d'application TestRetraitSansObstacle:
+  # LEGIARTI000006904470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Article L6421-1 : le consentement a été retiré avant la réalisation.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.consentement_du_travailleur égal à ConsentementRetiré
+  # Article L6421-1 : la lecture retenue est que le retrait est sans obstacle.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitSansObstacle
+  assertion cas.issue_de_la_réalisation = RéalisationNonInterdite
+
+#[test]
+déclaration champ d'application TestRetraitNonQualifie:
+  cas champ d'application ValidationAcquisExpérience
+
+champ d'application TestRetraitNonQualifie:
+  # LEGIARTI000006904470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Article L6421-1 : le consentement a été retiré avant la réalisation.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.consentement_du_travailleur égal à ConsentementRetiré
+  # Article L6421-1 : aucune lecture du retrait n'est choisie.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.issue_de_la_réalisation = EffetDuRetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestConsentementNonEtabli:
+  cas champ d'application ValidationAcquisExpérience
+
+champ d'application TestConsentementNonEtabli:
+  # LEGIARTI000006904470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Article L6421-1 : l'état du consentement n'est pas établi.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.consentement_du_travailleur égal à ConsentementNonÉtabli
+  # Article L6421-1 : l'appréciation du retrait est sans effet hors consentement retiré.
+  # Cas d'essai synthétique : valeur choisie pour le test.
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitFaitObstacle
+  assertion cas.issue_de_la_réalisation = ConsentementÀÉtablir
+```
