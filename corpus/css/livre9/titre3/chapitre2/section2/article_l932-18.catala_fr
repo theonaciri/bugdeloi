@@ -1,0 +1,134 @@
+#### Article L932-18|LEGIARTI000006745741
+
+Les dispositions de l'article L. 932-6 s'appliquent aux opérations collectives à adhésion facultative sous réserve de la faculté pour le participant de dénoncer son affiliation à l'institution de prévoyance en cas de modification apportée à ses droits et obligations dans un délai d'un mois suivant la réception de la notice. Pour les opérations individuelles, l'institution de prévoyance est substituée à l'adhérent en ce qui concerne les obligations qui pèsent sur ce dernier.
+
+Interface `CssL932_18@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L’appelant fournit le type d’opération, l’existence d’une modification des droits ou obligations, la date de réception de la notice et la date de dénonciation de l’affiliation. Les résultats indiquent l’applicabilité des dispositions de l’article L. 932-6, la dénonciation dans le délai d’un mois et la substitution de l’institution à l’adhérent pour les opérations individuelles.
+
+```catala
+déclaration champ d'application CssL932_18:
+  entrée date_d_application contenu date
+  entrée opération_collective_à_adhésion_facultative contenu booléen
+  entrée modification_des_droits_ou_obligations contenu booléen
+  entrée date_de_réception_de_la_notice contenu date
+  entrée date_de_dénonciation_de_l_affiliation contenu date
+  entrée opération_individuelle contenu booléen
+  résultat dispositions_l932_6_applicables contenu booléen
+  résultat dénonciation_dans_le_délai contenu booléen
+  résultat institution_substituée_à_l_adhérent contenu booléen
+  interne date_limite_de_dénonciation contenu date
+
+champ d'application CssL932_18:
+  # LEGIARTI000006745741, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # CSS, article L932-18, alinéa 1, première phrase : dénonciation de l’affiliation « dans un délai d’un mois suivant la réception de la notice ».
+  définition date_limite_de_dénonciation égal à Date.ajout_arrondi_inférieur de date_de_réception_de_la_notice, 1 mois
+
+  # CSS, article L932-18, alinéa 1, première phrase : les dispositions de l’article L. 932-6 s’appliquent aux opérations collectives à adhésion facultative.
+  étiquette dispositions_applicables_regle
+  définition dispositions_l932_6_applicables sous condition opération_collective_à_adhésion_facultative conséquence égal à vrai
+
+  # CSS, article L932-18, alinéa 1, première phrase : hors des opérations collectives à adhésion facultative, ces dispositions ne s’appliquent pas.
+  définition dispositions_l932_6_applicables sous condition non opération_collective_à_adhésion_facultative conséquence égal à faux
+
+  # CSS, article L932-18, alinéa 1, première phrase : le participant peut dénoncer son affiliation en cas de modification apportée à ses droits et obligations dans un délai d’un mois suivant la réception de la notice.
+  étiquette denonciation_dans_le_delai_regle
+  définition dénonciation_dans_le_délai sous condition opération_collective_à_adhésion_facultative et modification_des_droits_ou_obligations et date_de_dénonciation_de_l_affiliation <= date_limite_de_dénonciation conséquence égal à vrai
+
+  # CSS, article L932-18, alinéa 1, première phrase : la dénonciation n’est pas dans le délai à défaut d’opération collective à adhésion facultative, de modification des droits ou obligations, ou si sa date dépasse la limite d’un mois suivant la réception de la notice.
+  définition dénonciation_dans_le_délai sous condition non (opération_collective_à_adhésion_facultative et modification_des_droits_ou_obligations et date_de_dénonciation_de_l_affiliation <= date_limite_de_dénonciation) conséquence égal à faux
+
+  # CSS, article L932-18, alinéa 1, deuxième phrase : pour les opérations individuelles, l’institution de prévoyance est substituée à l’adhérent en ce qui concerne les obligations qui pèsent sur lui.
+  étiquette institution_substituee_regle
+  définition institution_substituée_à_l_adhérent sous condition opération_individuelle conséquence égal à vrai
+
+  # CSS, article L932-18, alinéa 1, deuxième phrase : hors des opérations individuelles, l’institution de prévoyance n’est pas substituée à l’adhérent à ce titre.
+  définition institution_substituée_à_l_adhérent sous condition non opération_individuelle conséquence égal à faux
+
+#[test]
+déclaration champ d'application TestCssL932_18DenonciationDansDelai:
+  cas champ d'application CssL932_18
+
+champ d'application TestCssL932_18DenonciationDansDelai:
+  # LEGIARTI000006745741, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 2020-01-15, limite le 2020-02-15 incluse.
+  définition cas.date_de_réception_de_la_notice égal à |2020-01-15|
+  définition cas.date_de_dénonciation_de_l_affiliation égal à |2020-02-15|
+  définition cas.opération_collective_à_adhésion_facultative égal à vrai
+  définition cas.modification_des_droits_ou_obligations égal à vrai
+  définition cas.opération_individuelle égal à faux
+  assertion cas.dispositions_l932_6_applicables = vrai
+  assertion cas.dénonciation_dans_le_délai = vrai
+  assertion cas.institution_substituée_à_l_adhérent = faux
+
+#[test]
+déclaration champ d'application TestCssL932_18PasOperationCollective:
+  cas champ d'application CssL932_18
+
+champ d'application TestCssL932_18PasOperationCollective:
+  # LEGIARTI000006745741, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dénonciation le 2020-01-20, dans le mois suivant la réception, mais opération non collective.
+  définition cas.date_de_réception_de_la_notice égal à |2020-01-15|
+  définition cas.date_de_dénonciation_de_l_affiliation égal à |2020-01-20|
+  définition cas.opération_collective_à_adhésion_facultative égal à faux
+  définition cas.modification_des_droits_ou_obligations égal à vrai
+  définition cas.opération_individuelle égal à faux
+  assertion cas.dispositions_l932_6_applicables = faux
+  assertion cas.dénonciation_dans_le_délai = faux
+  assertion cas.institution_substituée_à_l_adhérent = faux
+
+#[test]
+déclaration champ d'application TestCssL932_18PasModification:
+  cas champ d'application CssL932_18
+
+champ d'application TestCssL932_18PasModification:
+  # LEGIARTI000006745741, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dénonciation à la limite du 2020-02-15, mais aucune modification des droits ou obligations.
+  définition cas.date_de_réception_de_la_notice égal à |2020-01-15|
+  définition cas.date_de_dénonciation_de_l_affiliation égal à |2020-02-15|
+  définition cas.opération_collective_à_adhésion_facultative égal à vrai
+  définition cas.modification_des_droits_ou_obligations égal à faux
+  définition cas.opération_individuelle égal à faux
+  assertion cas.dispositions_l932_6_applicables = vrai
+  assertion cas.dénonciation_dans_le_délai = faux
+  assertion cas.institution_substituée_à_l_adhérent = faux
+
+#[test]
+déclaration champ d'application TestCssL932_18DenonciationTardive:
+  cas champ d'application CssL932_18
+
+champ d'application TestCssL932_18DenonciationTardive:
+  # LEGIARTI000006745741, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 2020-01-15, limite le 2020-02-15, dénonciation le 2020-02-16.
+  définition cas.date_de_réception_de_la_notice égal à |2020-01-15|
+  définition cas.date_de_dénonciation_de_l_affiliation égal à |2020-02-16|
+  définition cas.opération_collective_à_adhésion_facultative égal à vrai
+  définition cas.modification_des_droits_ou_obligations égal à vrai
+  définition cas.opération_individuelle égal à faux
+  assertion cas.dispositions_l932_6_applicables = vrai
+  assertion cas.dénonciation_dans_le_délai = faux
+  assertion cas.institution_substituée_à_l_adhérent = faux
+
+#[test]
+déclaration champ d'application TestCssL932_18OperationIndividuelle:
+  cas champ d'application CssL932_18
+
+champ d'application TestCssL932_18OperationIndividuelle:
+  # LEGIARTI000006745741, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; opération individuelle sans opération collective à adhésion facultative.
+  définition cas.date_de_réception_de_la_notice égal à |2020-01-15|
+  définition cas.date_de_dénonciation_de_l_affiliation égal à |2020-01-20|
+  définition cas.opération_collective_à_adhésion_facultative égal à faux
+  définition cas.modification_des_droits_ou_obligations égal à faux
+  définition cas.opération_individuelle égal à vrai
+  assertion cas.dispositions_l932_6_applicables = faux
+  assertion cas.dénonciation_dans_le_délai = faux
+  assertion cas.institution_substituée_à_l_adhérent = vrai
+```

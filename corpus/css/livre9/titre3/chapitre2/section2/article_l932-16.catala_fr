@@ -1,0 +1,254 @@
+#### Article L932-16|LEGIARTI000006745737
+
+Indépendamment des causes ordinaires de nullité, la garantie accordée au participant par l'institution de prévoyance dans le cadre d'une opération collective à adhésion facultative ou le bulletin d'adhésion ou le contrat signé ou souscrit par un participant dans le cadre d'une opération individuelle sont nuls en cas de réticence ou de fausse déclaration intentionnelle de la part de celui-ci, quand cette réticence ou cette fausse déclaration change l'objet du risque ou en diminue l'opinion pour l'institution, alors même que le risque omis ou dénaturé par le participant a été sans influence sur la réalisation du risque. Les cotisations acquittées demeurent alors acquises à l'institution qui a droit au paiement de toutes les cotisations échues à titre de dommages et intérêts. Les dispositions de l'alinéa qui précèdent ne sont pas applicables aux opérations dépendant de la durée de la vie humaine qui comportent une valeur de rachat.
+
+Interface `NulliteReticenceL932_16@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L’appelant fournit la nature de l’opération, les deux appréciations prévues au premier alinéa, l’existence d’une valeur de rachat pour une opération dépendant de la durée de la vie humaine et les cotisations échues ; la sortie donne la nullité encourue, écartée ou indéterminée selon cet article, le régime des cotisations et, le cas échéant, le montant des cotisations échues dues à titre de dommages et intérêts.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération NulliteL932_16Operation:
+  -- CollectiveÀAdhésionFacultative
+  -- OpérationIndividuelle
+  -- AutreOpération
+déclaration énumération NulliteL932_16Constat:
+  -- FaitRetenu
+  -- FaitÉcarté
+  -- FaitNonApprécié
+déclaration énumération NulliteL932_16Issue:
+  -- NullitéEncourue
+  -- PasDeNullitéParCetArticle
+  -- NullitéÀDéterminer
+déclaration énumération NulliteL932_16Cotisations:
+  -- CotisationsAcquisesEtÉchuesDues
+  -- RègleDesCotisationsÉcartée
+  -- CotisationsSansObjet
+  -- CotisationsÀDéterminer
+
+déclaration champ d'application NulliteReticenceL932_16:
+  entrée date_d_application contenu date
+  entrée nature_opération contenu NulliteL932_16Operation
+  entrée appréciation_réticence_ou_fausse_déclaration_intentionnelle contenu NulliteL932_16Constat
+  entrée appréciation_change_objet_ou_opinion_du_risque contenu NulliteL932_16Constat
+  entrée dépend_de_la_vie_humaine_avec_valeur_de_rachat contenu booléen
+  entrée cotisations_échues contenu optionnel de argent
+  résultat nullité contenu NulliteL932_16Issue
+  résultat cotisations contenu NulliteL932_16Cotisations
+  résultat cotisations_échues_dues_à_titre_de_dommages contenu optionnel de argent
+  interne opération_dans_le_champ contenu booléen
+  interne un_fait_écarté contenu booléen
+  interne faits_retenus contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application NulliteReticenceL932_16:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+  # LEGIARTI000006745737, alinéa 1 : opération collective à adhésion facultative ou opération individuelle.
+  définition opération_dans_le_champ égal à (nature_opération = CollectiveÀAdhésionFacultative) ou (nature_opération = OpérationIndividuelle)
+  # LEGIARTI000006745737, alinéa 1 : réticence ou fausse déclaration intentionnelle, ou changement de l’objet du risque ou diminution de l’opinion pour l’institution.
+  définition un_fait_écarté égal à (appréciation_réticence_ou_fausse_déclaration_intentionnelle = FaitÉcarté) ou (appréciation_change_objet_ou_opinion_du_risque = FaitÉcarté)
+  # LEGIARTI000006745737, alinéa 1 : réticence ou fausse déclaration intentionnelle changeant l’objet du risque ou en diminuant l’opinion pour l’institution.
+  définition faits_retenus égal à (appréciation_réticence_ou_fausse_déclaration_intentionnelle = FaitRetenu) et (appréciation_change_objet_ou_opinion_du_risque = FaitRetenu)
+  # LEGIARTI000006745737, alinéa 1 : hors des opérations visées ou fait écarté, pas de nullité par cet article.
+  définition nullité égal à
+    si non opération_dans_le_champ alors PasDeNullitéParCetArticle
+    # LEGIARTI000006745737, alinéa 1 : un fait écarté écarte la nullité prévue par cet article.
+    sinon si un_fait_écarté alors PasDeNullitéParCetArticle
+    # LEGIARTI000006745737, alinéa 1 : garantie, bulletin d’adhésion ou contrat nuls en cas de réticence ou de fausse déclaration intentionnelle changeant l’objet du risque ou en diminuant l’opinion, même sans influence sur la réalisation du risque.
+    sinon si faits_retenus alors NullitéEncourue
+    # LEGIARTI000006745737, alinéa 1 : sans appréciation positive des deux faits requis, la nullité ne peut pas être déterminée au seul vu de ces entrées.
+    sinon NullitéÀDéterminer
+  # LEGIARTI000006745737, alinéa 2 : les cotisations acquittées demeurent acquises à l’institution en cas de nullité.
+  définition cotisations égal à
+    si nullité = PasDeNullitéParCetArticle alors CotisationsSansObjet
+    # LEGIARTI000006745737, alinéa 1 : sans appréciation positive des deux faits requis, les cotisations ne peuvent pas être déterminées au seul vu de ces entrées.
+    sinon si nullité = NullitéÀDéterminer alors CotisationsÀDéterminer
+    # LEGIARTI000006745737, alinéa 3 : les dispositions de l’alinéa précédent ne sont pas applicables aux opérations dépendant de la durée de la vie humaine qui comportent une valeur de rachat.
+    sinon si dépend_de_la_vie_humaine_avec_valeur_de_rachat alors RègleDesCotisationsÉcartée
+    # LEGIARTI000006745737, alinéa 2 : droit au paiement de toutes les cotisations échues à titre de dommages et intérêts.
+    sinon CotisationsAcquisesEtÉchuesDues
+  # LEGIARTI000006745737, alinéa 2 : toutes les cotisations échues sont dues à titre de dommages et intérêts.
+  définition cotisations_échues_dues_à_titre_de_dommages égal à
+    si cotisations = CotisationsAcquisesEtÉchuesDues alors cotisations_échues sinon Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16CollectiveRetenue:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16CollectiveRetenue:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nullité encourue et cotisations échues dues.
+  définition cas.nature_opération égal à CollectiveÀAdhésionFacultative
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 1 200 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon les alinéas 1 et 2.
+  assertion cas.nullité = NullitéEncourue
+  assertion cas.cotisations = CotisationsAcquisesEtÉchuesDues
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Présent contenu 1 200 €
+
+#[test]
+déclaration champ d'application TestNulliteL932_16IndividuelleRetenue:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16IndividuelleRetenue:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nullité encourue et cotisations échues dues.
+  définition cas.nature_opération égal à OpérationIndividuelle
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 850 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon les alinéas 1 et 2.
+  assertion cas.nullité = NullitéEncourue
+  assertion cas.cotisations = CotisationsAcquisesEtÉchuesDues
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Présent contenu 850 €
+
+#[test]
+déclaration champ d'application TestNulliteL932_16AutreOperation:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16AutreOperation:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de nullité par cet article.
+  définition cas.nature_opération égal à AutreOpération
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 900 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon l’alinéa 1.
+  assertion cas.nullité = PasDeNullitéParCetArticle
+  assertion cas.cotisations = CotisationsSansObjet
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16ReticenceEcartee:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16ReticenceEcartee:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de nullité par cet article.
+  définition cas.nature_opération égal à CollectiveÀAdhésionFacultative
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitÉcarté
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 700 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon l’alinéa 1.
+  assertion cas.nullité = PasDeNullitéParCetArticle
+  assertion cas.cotisations = CotisationsSansObjet
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16ChangementEcarte:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16ChangementEcarte:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de nullité par cet article.
+  définition cas.nature_opération égal à CollectiveÀAdhésionFacultative
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitÉcarté
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 700 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon l’alinéa 1.
+  assertion cas.nullité = PasDeNullitéParCetArticle
+  assertion cas.cotisations = CotisationsSansObjet
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16ReticenceNonAppreciee:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16ReticenceNonAppreciee:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nullité à déterminer.
+  définition cas.nature_opération égal à CollectiveÀAdhésionFacultative
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitNonApprécié
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 700 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon l’alinéa 1.
+  assertion cas.nullité = NullitéÀDéterminer
+  assertion cas.cotisations = CotisationsÀDéterminer
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16ChangementNonApprecie:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16ChangementNonApprecie:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nullité à déterminer.
+  définition cas.nature_opération égal à OpérationIndividuelle
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitNonApprécié
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 700 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon l’alinéa 1.
+  assertion cas.nullité = NullitéÀDéterminer
+  assertion cas.cotisations = CotisationsÀDéterminer
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16VieHumaineRachat:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16VieHumaineRachat:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nullité encourue mais règle des cotisations écartée.
+  définition cas.nature_opération égal à OpérationIndividuelle
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à vrai
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Présent contenu 1 500 €
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon les alinéas 1 et 3.
+  assertion cas.nullité = NullitéEncourue
+  assertion cas.cotisations = RègleDesCotisationsÉcartée
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+
+#[test]
+déclaration champ d'application TestNulliteL932_16CotisationsInconnues:
+  cas champ d'application NulliteReticenceL932_16
+
+champ d'application TestNulliteL932_16CotisationsInconnues:
+  # LEGIARTI000006745737, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nullité encourue mais montant des cotisations échues inconnu.
+  définition cas.nature_opération égal à CollectiveÀAdhésionFacultative
+  définition cas.appréciation_réticence_ou_fausse_déclaration_intentionnelle égal à FaitRetenu
+  définition cas.appréciation_change_objet_ou_opinion_du_risque égal à FaitRetenu
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.dépend_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  # Cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition cas.cotisations_échues égal à Absent
+  # Cas d’essai synthétique : résultat attendu calculé à la main selon les alinéas 1 et 2.
+  assertion cas.nullité = NullitéEncourue
+  assertion cas.cotisations = CotisationsAcquisesEtÉchuesDues
+  assertion cas.cotisations_échues_dues_à_titre_de_dommages = Absent
+```
