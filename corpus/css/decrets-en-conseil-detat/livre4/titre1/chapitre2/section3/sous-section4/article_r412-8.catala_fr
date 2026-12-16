@@ -1,0 +1,315 @@
+#### Article R412-8|LEGIARTI000006750513
+
+Pour les assurés sociaux bénéficiaires des dispositions de l'article L. 324-1 ou titulaires d'une pension d'invalidité et qui effectuent un stage de réadaptation fonctionnelle ou de rééducation professionnelle, les obligations de l'employeur incombent : 1°) au directeur de l'établissement si le stage est effectué dans un établissement public ; 2°) à la personne ou à l'organisme responsable de la gestion de l'établissement si le stage est effectué dans un établissement privé ; 3°) à l'employeur chez lequel ils ont été placés. Toutefois, dans les cas mentionnés aux 1° et 2° du premier alinéa du présent article, l'organisme de sécurité sociale qui a la charge respectivement des prestations prévues à l'article L. 324-1 ou de la pension d'invalidité supporte la charge des cotisations. Il en effectue le règlement dans les conditions fixées pour les frais de réadaptation ou de rééducation. La rémunération à prendre en considération pour le calcul, tant des cotisations que des indemnités, est soit celle qui a été perçue par l'assuré au cours de la dernière période de travail normal antérieure à l'affection indemnisée au titre des assurances sociales pour les bénéficiaires de l'article L. 324-1, soit celle qui a servi de base au calcul de la pension d'invalidité pour les titulaires d'une telle pension. Toutefois, dans le cas où la rémunération ainsi calculée est inférieure au salaire mentionné à l'article R. 412-11, c'est ce salaire qui est pris en considération.
+
+Interface `StageDesAssurésSociauxEtInvalidesR412_8@v1`. Version applicable à compter du 1986-03-14, sans date de fin connue.
+
+L’appelant fournit le statut de l’assuré, le lieu du stage, les rémunérations de référence, le salaire de l’article R. 412-11 et, pour le double statut, la lecture retenue ; les sorties donnent le titulaire des obligations, la charge des cotisations et la rémunération à retenir.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération StatutDeLAssuréR412_8:
+  -- BénéficiaireDeLArticleL324_1
+  -- TitulaireDUnePensionDInvalidité
+  -- LesDeuxStatuts
+
+déclaration énumération LectureDuDoubleStatutR412_8:
+  -- RémunérationDeLaDernièrePériodeDeTravail
+  -- RémunérationDeBaseDeLaPension
+
+déclaration énumération LieuDuStageR412_8:
+  -- StageEnÉtablissementPublic
+  -- StageEnÉtablissementPrivé
+  -- StageChezUnEmployeur
+
+déclaration énumération TitulaireDesObligationsR412_8:
+  -- DirecteurDeLÉtablissementPublic
+  -- ResponsableDeLÉtablissementPrivé
+  -- EmployeurDePlacement
+  -- TitulaireInconnuR412_8
+
+déclaration énumération ChargeDesCotisationsR412_8:
+  -- OrganismeChargéDesPrestationsDeLArticleL324_1
+  -- OrganismeChargéDeLaPensionDInvalidité
+  -- ChargeNonRégléeParCetArticleR412_8
+  -- ChargeInconnueR412_8
+  -- ChargeÀQualifierR412_8
+
+déclaration énumération RémunérationR412_8:
+  -- RémunérationRetenueR412_8 contenu argent
+  -- RémunérationInconnueR412_8
+  -- RémunérationÀQualifierR412_8
+
+déclaration champ d'application StageDesAssurésSociauxEtInvalidesR412_8:
+  entrée date_d_application contenu date
+  entrée statut_de_l_assuré contenu optionnel de StatutDeLAssuréR412_8
+  entrée lieu_du_stage contenu optionnel de LieuDuStageR412_8
+  entrée rémunération_de_la_dernière_période_de_travail_normal contenu optionnel de argent
+  entrée rémunération_de_base_de_la_pension_d_invalidité contenu optionnel de argent
+  entrée salaire_de_l_article_R412_11 contenu optionnel de argent
+  entrée appréciation_lecture_du_double_statut contenu optionnel de LectureDuDoubleStatutR412_8
+  interne charge_hors_employeur contenu ChargeDesCotisationsR412_8
+  interne rémunération_de_référence contenu RémunérationR412_8
+  résultat titulaire_des_obligations contenu TitulaireDesObligationsR412_8
+  résultat charge_des_cotisations contenu ChargeDesCotisationsR412_8
+  résultat rémunération_à_prendre_en_considération contenu RémunérationR412_8
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application StageDesAssurésSociauxEtInvalidesR412_8:
+  # LEGIARTI000006750513, version applicable du 1986-03-14 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1986-03-14|
+
+  # Article R412-8, premier alinéa, 1° à 3° : le lieu du stage désigne le titulaire des obligations de l'employeur.
+  définition titulaire_des_obligations égal à
+    selon lieu_du_stage sous forme
+    -- Présent contenu lieu :
+      (selon lieu sous forme
+      -- StageEnÉtablissementPublic : DirecteurDeLÉtablissementPublic
+      -- StageEnÉtablissementPrivé : ResponsableDeLÉtablissementPrivé
+      -- StageChezUnEmployeur : EmployeurDePlacement)
+    -- Absent : TitulaireInconnuR412_8
+
+  # Article R412-8, premier alinéa, seconde phrase : hors placement chez un employeur, l'organisme qui sert la prestation ou la pension supporte les cotisations.
+  définition charge_hors_employeur égal à
+    selon statut_de_l_assuré sous forme
+    -- Absent : ChargeInconnueR412_8
+    -- Présent contenu statut :
+      (selon statut sous forme
+      -- BénéficiaireDeLArticleL324_1 : OrganismeChargéDesPrestationsDeLArticleL324_1
+      -- TitulaireDUnePensionDInvalidité : OrganismeChargéDeLaPensionDInvalidité
+      -- LesDeuxStatuts :
+        (selon appréciation_lecture_du_double_statut sous forme
+        -- Absent : ChargeÀQualifierR412_8
+        -- Présent contenu lecture :
+          (selon lecture sous forme
+          -- RémunérationDeLaDernièrePériodeDeTravail : OrganismeChargéDesPrestationsDeLArticleL324_1
+          -- RémunérationDeBaseDeLaPension : OrganismeChargéDeLaPensionDInvalidité)))
+
+  # Article R412-8, premier alinéa, 3° : en cas de placement chez un employeur, cet article ne règle pas les cotisations.
+  définition charge_des_cotisations égal à
+    selon lieu_du_stage sous forme
+    -- Absent : ChargeInconnueR412_8
+    -- Présent contenu lieu :
+      (selon lieu sous forme
+      -- StageChezUnEmployeur : ChargeNonRégléeParCetArticleR412_8
+      -- StageEnÉtablissementPublic : charge_hors_employeur
+      -- StageEnÉtablissementPrivé : charge_hors_employeur)
+
+  # Article R412-8, deuxième alinéa : la rémunération de référence dépend du statut, ou de la lecture retenue pour le double statut.
+  définition rémunération_de_référence égal à
+    selon statut_de_l_assuré sous forme
+    -- Absent : RémunérationInconnueR412_8
+    -- Présent contenu statut :
+      (selon statut sous forme
+      -- BénéficiaireDeLArticleL324_1 :
+        (selon rémunération_de_la_dernière_période_de_travail_normal sous forme
+        -- Absent : RémunérationInconnueR412_8
+        -- Présent contenu r : RémunérationRetenueR412_8 contenu r)
+      -- TitulaireDUnePensionDInvalidité :
+        (selon rémunération_de_base_de_la_pension_d_invalidité sous forme
+        -- Absent : RémunérationInconnueR412_8
+        -- Présent contenu r : RémunérationRetenueR412_8 contenu r)
+      -- LesDeuxStatuts :
+        (selon appréciation_lecture_du_double_statut sous forme
+        -- Absent : RémunérationÀQualifierR412_8
+        -- Présent contenu lecture :
+          (selon lecture sous forme
+          -- RémunérationDeLaDernièrePériodeDeTravail :
+            (selon rémunération_de_la_dernière_période_de_travail_normal sous forme
+            -- Absent : RémunérationInconnueR412_8
+            -- Présent contenu r : RémunérationRetenueR412_8 contenu r)
+          -- RémunérationDeBaseDeLaPension :
+            (selon rémunération_de_base_de_la_pension_d_invalidité sous forme
+            -- Absent : RémunérationInconnueR412_8
+            -- Présent contenu r : RémunérationRetenueR412_8 contenu r))))
+
+  # Article R412-8, dernier alinéa : le salaire de l'article R. 412-11 est retenu s'il dépasse la rémunération de référence.
+  définition rémunération_à_prendre_en_considération égal à
+    selon rémunération_de_référence sous forme
+    -- RémunérationRetenueR412_8 contenu r :
+      (selon salaire_de_l_article_R412_11 sous forme
+      -- Absent : RémunérationInconnueR412_8
+      -- Présent contenu s : RémunérationRetenueR412_8 contenu (si r > s alors r sinon s))
+    -- RémunérationInconnueR412_8 : RémunérationInconnueR412_8
+    -- RémunérationÀQualifierR412_8 : RémunérationÀQualifierR412_8
+
+#[test]
+déclaration champ d'application TestStagePublicBeneficiaire:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestStagePublicBeneficiaire:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maximum de 2 000 € et 1 500 € = 2 000 €.
+  définition cas.statut_de_l_assuré égal à Présent contenu BénéficiaireDeLArticleL324_1
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPublic
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Absent
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 500 €
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = DirecteurDeLÉtablissementPublic
+  assertion cas.charge_des_cotisations = OrganismeChargéDesPrestationsDeLArticleL324_1
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationRetenueR412_8 contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestStagePrivePension:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestStagePrivePension:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maximum de 1 200 € et 1 800 € = 1 800 €.
+  définition cas.statut_de_l_assuré égal à Présent contenu TitulaireDUnePensionDInvalidité
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPrivé
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Absent
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Présent contenu 1 200 €
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 800 €
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = ResponsableDeLÉtablissementPrivé
+  assertion cas.charge_des_cotisations = OrganismeChargéDeLaPensionDInvalidité
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationRetenueR412_8 contenu 1 800 €
+
+#[test]
+déclaration champ d'application TestStageChezEmployeur:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestStageChezEmployeur:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maximum de 1 000 € et 900 € = 1 000 €.
+  définition cas.statut_de_l_assuré égal à Présent contenu BénéficiaireDeLArticleL324_1
+  définition cas.lieu_du_stage égal à Présent contenu StageChezUnEmployeur
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 1 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Absent
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 900 €
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = EmployeurDePlacement
+  assertion cas.charge_des_cotisations = ChargeNonRégléeParCetArticleR412_8
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationRetenueR412_8 contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestLieuAbsent:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestLieuAbsent:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le lieu inconnu n'efface pas la rémunération, maximum de 1 000 € et 1 200 € = 1 200 €.
+  définition cas.statut_de_l_assuré égal à Présent contenu BénéficiaireDeLArticleL324_1
+  définition cas.lieu_du_stage égal à Absent
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 1 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Absent
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 200 €
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = TitulaireInconnuR412_8
+  assertion cas.charge_des_cotisations = ChargeInconnueR412_8
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationRetenueR412_8 contenu 1 200 €
+
+#[test]
+déclaration champ d'application TestStatutAbsent:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestStatutAbsent:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le statut inconnu empêche de choisir la rémunération.
+  définition cas.statut_de_l_assuré égal à Absent
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPublic
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 1 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Présent contenu 1 100 €
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 900 €
+  définition cas.appréciation_lecture_du_double_statut égal à Présent contenu RémunérationDeLaDernièrePériodeDeTravail
+  assertion cas.titulaire_des_obligations = DirecteurDeLÉtablissementPublic
+  assertion cas.charge_des_cotisations = ChargeInconnueR412_8
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationInconnueR412_8
+
+#[test]
+déclaration champ d'application TestDoubleStatutDernierePeriode:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestDoubleStatutDernierePeriode:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maximum de 2 000 € et 1 500 € = 2 000 €.
+  définition cas.statut_de_l_assuré égal à Présent contenu LesDeuxStatuts
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPrivé
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Présent contenu 1 000 €
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 500 €
+  définition cas.appréciation_lecture_du_double_statut égal à Présent contenu RémunérationDeLaDernièrePériodeDeTravail
+  assertion cas.titulaire_des_obligations = ResponsableDeLÉtablissementPrivé
+  assertion cas.charge_des_cotisations = OrganismeChargéDesPrestationsDeLArticleL324_1
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationRetenueR412_8 contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestDoubleStatutPension:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestDoubleStatutPension:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maximum de 1 000 € et 1 500 € = 1 500 €.
+  définition cas.statut_de_l_assuré égal à Présent contenu LesDeuxStatuts
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPublic
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Présent contenu 1 000 €
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 500 €
+  définition cas.appréciation_lecture_du_double_statut égal à Présent contenu RémunérationDeBaseDeLaPension
+  assertion cas.titulaire_des_obligations = DirecteurDeLÉtablissementPublic
+  assertion cas.charge_des_cotisations = OrganismeChargéDeLaPensionDInvalidité
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationRetenueR412_8 contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestDoubleStatutLectureAbsente:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestDoubleStatutLectureAbsente:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans lecture du double statut, la charge et la rémunération restent à qualifier.
+  définition cas.statut_de_l_assuré égal à Présent contenu LesDeuxStatuts
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPublic
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Présent contenu 1 000 €
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 500 €
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = DirecteurDeLÉtablissementPublic
+  assertion cas.charge_des_cotisations = ChargeÀQualifierR412_8
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationÀQualifierR412_8
+
+#[test]
+déclaration champ d'application TestReferenceRemunerationAbsente:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestReferenceRemunerationAbsente:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la rémunération de référence manque, le salaire seul ne suffit pas.
+  définition cas.statut_de_l_assuré égal à Présent contenu BénéficiaireDeLArticleL324_1
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPublic
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Absent
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Absent
+  définition cas.salaire_de_l_article_R412_11 égal à Présent contenu 1 500 €
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = DirecteurDeLÉtablissementPublic
+  assertion cas.charge_des_cotisations = OrganismeChargéDesPrestationsDeLArticleL324_1
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationInconnueR412_8
+
+#[test]
+déclaration champ d'application TestSalaireR412_11Absent:
+  cas champ d'application StageDesAssurésSociauxEtInvalidesR412_8
+
+champ d'application TestSalaireR412_11Absent:
+  # LEGIARTI000006750513, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le salaire de l'article R. 412-11 manque.
+  définition cas.statut_de_l_assuré égal à Présent contenu BénéficiaireDeLArticleL324_1
+  définition cas.lieu_du_stage égal à Présent contenu StageEnÉtablissementPublic
+  définition cas.rémunération_de_la_dernière_période_de_travail_normal égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_base_de_la_pension_d_invalidité égal à Absent
+  définition cas.salaire_de_l_article_R412_11 égal à Absent
+  définition cas.appréciation_lecture_du_double_statut égal à Absent
+  assertion cas.titulaire_des_obligations = DirecteurDeLÉtablissementPublic
+  assertion cas.charge_des_cotisations = OrganismeChargéDesPrestationsDeLArticleL324_1
+  assertion cas.rémunération_à_prendre_en_considération = RémunérationInconnueR412_8
+```
