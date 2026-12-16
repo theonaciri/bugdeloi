@@ -1,0 +1,84 @@
+#### Article R161-41|LEGIARTI000006746764
+
+Les feuilles de soins comportent, d'une part, des rubriques de renseignements dont l'indication conditionne l'ouverture du droit à remboursement de l'assuré, d'autre part, des informations supplémentaires dont l'indication, sans conditionner l'ouverture du droit à remboursement, contribue à la maîtrise des dépenses de santé. Un arrêté conjoint du ministre chargé de la sécurité sociale, du ministre chargé du budget, du ministre chargé de l'agriculture et du ministre chargé de la santé, pris après avis de la Commission nationale de l'informatique et des libertés, détermine les modèles et les spécifications techniques des feuilles de soins.
+
+Interface `FeuilleDeSoinsR161_41@v1`. Version applicable à compter du 1998-04-15, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’état des rubriques conditionnant le remboursement et la présence d’informations supplémentaires. La sortie indique seulement si ces rubriques font obstacle à l’ouverture du droit : `RubriquesNeFontPasObstacle` ne signifie pas que le droit est ouvert, et l’arrêté prévu au second alinéa est hors périmètre.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération FeuilleR161_41Rubriques:
+  -- RubriquesConditionnantesRenseignées
+  -- RubriqueConditionnanteManquante
+  -- RubriquesNonContrôlées
+déclaration énumération FeuilleR161_41Droit:
+  -- RubriquesNeFontPasObstacle
+  -- RubriquesFontObstacle
+  -- ObstacleÀVérifier
+
+déclaration champ d'application FeuilleDeSoinsR161_41:
+  entrée date_d_application contenu date
+  entrée rubriques_conditionnant_le_remboursement contenu FeuilleR161_41Rubriques
+  entrée informations_supplémentaires_renseignées contenu booléen
+  résultat ouverture_du_droit_à_remboursement contenu FeuilleR161_41Droit
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application FeuilleDeSoinsR161_41:
+  # LEGIARTI000006746764, version applicable du 1998-04-15 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1998-04-15|
+  # LEGIARTI000006746764, première phrase : les rubriques dont l’indication conditionne l’ouverture du droit font obstacle lorsqu’elles manquent ; les informations supplémentaires ne conditionnent jamais ce droit.
+  définition ouverture_du_droit_à_remboursement égal à
+    selon rubriques_conditionnant_le_remboursement sous forme
+    -- RubriquesConditionnantesRenseignées : RubriquesNeFontPasObstacle
+    -- RubriqueConditionnanteManquante : RubriquesFontObstacle
+    -- RubriquesNonContrôlées : ObstacleÀVérifier
+
+#[test]
+déclaration champ d'application TestFeuilleDeSoinsR161_41RubriquesRenseignees:
+  cas champ d'application FeuilleDeSoinsR161_41
+
+champ d'application TestFeuilleDeSoinsR161_41RubriquesRenseignees:
+  # LEGIARTI000006746764, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : rubrique renseignée et informations supplémentaires présentes, valeurs absentes du texte ; aucun obstacle.
+  définition cas.rubriques_conditionnant_le_remboursement égal à RubriquesConditionnantesRenseignées
+  définition cas.informations_supplémentaires_renseignées égal à vrai
+  assertion cas.ouverture_du_droit_à_remboursement = RubriquesNeFontPasObstacle
+
+#[test]
+déclaration champ d'application TestFeuilleDeSoinsR161_41RubriqueManquante:
+  cas champ d'application FeuilleDeSoinsR161_41
+
+champ d'application TestFeuilleDeSoinsR161_41RubriqueManquante:
+  # LEGIARTI000006746764, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : rubrique conditionnante manquante, informations supplémentaires absentes ; obstacle attendu.
+  définition cas.rubriques_conditionnant_le_remboursement égal à RubriqueConditionnanteManquante
+  définition cas.informations_supplémentaires_renseignées égal à faux
+  assertion cas.ouverture_du_droit_à_remboursement = RubriquesFontObstacle
+
+#[test]
+déclaration champ d'application TestFeuilleDeSoinsR161_41RubriquesNonControlees:
+  cas champ d'application FeuilleDeSoinsR161_41
+
+champ d'application TestFeuilleDeSoinsR161_41RubriquesNonControlees:
+  # LEGIARTI000006746764, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : rubriques non contrôlées ; l’obstacle reste à vérifier.
+  définition cas.rubriques_conditionnant_le_remboursement égal à RubriquesNonContrôlées
+  définition cas.informations_supplémentaires_renseignées égal à vrai
+  assertion cas.ouverture_du_droit_à_remboursement = ObstacleÀVérifier
+
+#[test]
+déclaration champ d'application TestFeuilleDeSoinsR161_41InformationsSupplementairesSansEffet:
+  cas champ d'application FeuilleDeSoinsR161_41
+
+champ d'application TestFeuilleDeSoinsR161_41InformationsSupplementairesSansEffet:
+  # LEGIARTI000006746764, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : mêmes rubriques renseignées que le premier cas, informations supplémentaires absentes ; aucun obstacle, l’entrée supplémentaire est sans effet.
+  définition cas.rubriques_conditionnant_le_remboursement égal à RubriquesConditionnantesRenseignées
+  définition cas.informations_supplémentaires_renseignées égal à faux
+  assertion cas.ouverture_du_droit_à_remboursement = RubriquesNeFontPasObstacle
+```
