@@ -1,0 +1,126 @@
+#### Article L3164-6|LEGIARTI000006902800
+
+Les jeunes travailleurs ne peuvent travailler les jours de fête reconnus par la loi.
+
+Interface `JoursFeriesJeunesTravailleursL3164_6@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, le statut du travailleur et la nature du jour, ces deux faits étant reçus d’autres textes ; la sortie `travail_ce_jour` dit si cet article interdit le travail ce jour-là, ne l’interdit pas, ou ne s’applique pas, et vaut `RéponseIndéterminée` quand un fait reçu est inconnu.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération JoursFeriesJeunesTravailleursL3164_6StatutDuTravailleur:
+  -- JeuneTravailleur
+  -- PasJeuneTravailleur
+  -- StatutInconnu
+
+déclaration énumération JoursFeriesJeunesTravailleursL3164_6NatureDuJour:
+  -- JourDeFêteReconnuParLaLoi
+  -- JourOrdinaire
+  -- NatureDuJourInconnue
+
+déclaration énumération JoursFeriesJeunesTravailleursL3164_6Travail:
+  -- TravailInterdit
+  -- AucuneInterdictionSelonCetArticle
+  -- HorsChamp
+  -- RéponseIndéterminée
+
+déclaration champ d'application JoursFeriesJeunesTravailleursL3164_6:
+  entrée date_d_application contenu date
+  entrée statut_du_travailleur contenu JoursFeriesJeunesTravailleursL3164_6StatutDuTravailleur
+  entrée nature_du_jour contenu JoursFeriesJeunesTravailleursL3164_6NatureDuJour
+  résultat travail_ce_jour contenu JoursFeriesJeunesTravailleursL3164_6Travail
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application JoursFeriesJeunesTravailleursL3164_6:
+  # LEGIARTI000006902800, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3164-6, alinéa unique : « Les jeunes travailleurs ne peuvent travailler les jours de fête reconnus par la loi. »
+  # Le statut de jeune travailleur et la nature du jour sont des faits reçus ; un fait inconnu laisse la réponse indéterminée.
+  définition travail_ce_jour égal à
+    selon statut_du_travailleur sous forme
+    # Article L3164-6 : l’article ne vise que les jeunes travailleurs.
+    -- PasJeuneTravailleur : HorsChamp
+    # Article L3164-6 : jeune travailleur, la réponse dépend de la nature du jour.
+    -- JeuneTravailleur : (selon nature_du_jour sous forme
+      # Article L3164-6 : jour de fête reconnu par la loi, le travail est interdit.
+      -- JourDeFêteReconnuParLaLoi : TravailInterdit
+      # Article L3164-6 : jour ordinaire, l’article ne dit rien ; d’autres règles peuvent s’appliquer.
+      -- JourOrdinaire : AucuneInterdictionSelonCetArticle
+      # Article L3164-6 : nature du jour inconnue, la réponse pourrait changer.
+      -- NatureDuJourInconnue : RéponseIndéterminée)
+    # Article L3164-6 : statut inconnu, la réponse pourrait changer.
+    -- StatutInconnu : RéponseIndéterminée
+
+#[test]
+déclaration champ d'application TestJoursFeriesJeunesTravailleursL3164_6JeuneTravailleurJourDeFete:
+  cas champ d'application JoursFeriesJeunesTravailleursL3164_6
+
+champ d'application TestJoursFeriesJeunesTravailleursL3164_6JeuneTravailleurJourDeFete:
+  # LEGIARTI000006902800, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; jeune travailleur un jour de fête, le travail est interdit.
+  définition cas.statut_du_travailleur égal à JeuneTravailleur
+  définition cas.nature_du_jour égal à JourDeFêteReconnuParLaLoi
+  assertion cas.travail_ce_jour = TravailInterdit
+
+#[test]
+déclaration champ d'application TestJoursFeriesJeunesTravailleursL3164_6JeuneTravailleurJourOrdinaire:
+  cas champ d'application JoursFeriesJeunesTravailleursL3164_6
+
+champ d'application TestJoursFeriesJeunesTravailleursL3164_6JeuneTravailleurJourOrdinaire:
+  # LEGIARTI000006902800, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; jeune travailleur un jour ordinaire, l’article ne dit rien.
+  définition cas.statut_du_travailleur égal à JeuneTravailleur
+  définition cas.nature_du_jour égal à JourOrdinaire
+  assertion cas.travail_ce_jour = AucuneInterdictionSelonCetArticle
+
+#[test]
+déclaration champ d'application TestJoursFeriesJeunesTravailleursL3164_6JeuneTravailleurNatureInconnue:
+  cas champ d'application JoursFeriesJeunesTravailleursL3164_6
+
+champ d'application TestJoursFeriesJeunesTravailleursL3164_6JeuneTravailleurNatureInconnue:
+  # LEGIARTI000006902800, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la nature du jour inconnue laisse la réponse indéterminée.
+  définition cas.statut_du_travailleur égal à JeuneTravailleur
+  définition cas.nature_du_jour égal à NatureDuJourInconnue
+  assertion cas.travail_ce_jour = RéponseIndéterminée
+
+#[test]
+déclaration champ d'application TestJoursFeriesJeunesTravailleursL3164_6PasJeuneTravailleur:
+  cas champ d'application JoursFeriesJeunesTravailleursL3164_6
+
+champ d'application TestJoursFeriesJeunesTravailleursL3164_6PasJeuneTravailleur:
+  # LEGIARTI000006902800, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; même un jour de fête, un travailleur qui n’est pas jeune est hors champ.
+  définition cas.statut_du_travailleur égal à PasJeuneTravailleur
+  définition cas.nature_du_jour égal à JourDeFêteReconnuParLaLoi
+  assertion cas.travail_ce_jour = HorsChamp
+
+#[test]
+déclaration champ d'application TestJoursFeriesJeunesTravailleursL3164_6StatutInconnu:
+  cas champ d'application JoursFeriesJeunesTravailleursL3164_6
+
+champ d'application TestJoursFeriesJeunesTravailleursL3164_6StatutInconnu:
+  # LEGIARTI000006902800, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un statut inconnu laisse la réponse indéterminée même un jour ordinaire.
+  définition cas.statut_du_travailleur égal à StatutInconnu
+  définition cas.nature_du_jour égal à JourOrdinaire
+  assertion cas.travail_ce_jour = RéponseIndéterminée
+
+#[test]
+déclaration champ d'application TestJoursFeriesJeunesTravailleursL3164_6StatutEtNatureInconnus:
+  cas champ d'application JoursFeriesJeunesTravailleursL3164_6
+
+champ d'application TestJoursFeriesJeunesTravailleursL3164_6StatutEtNatureInconnus:
+  # LEGIARTI000006902800, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux faits inconnus laissent la réponse indéterminée.
+  définition cas.statut_du_travailleur égal à StatutInconnu
+  définition cas.nature_du_jour égal à NatureDuJourInconnue
+  assertion cas.travail_ce_jour = RéponseIndéterminée
+```
