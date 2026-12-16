@@ -167,12 +167,16 @@ const QUOTA_RE =
   /free usage limit reached|rate limit|usage limit|hit your weekly limit|quota exceeded|too many requests|model is unavailable|upstream request failed|http\s*429|status\s*429|insufficient balance|payment required/i
 
 export const DEFAULT_WRITERS = [
-  'opencode-go/muse-ember-1.1-free',
+  'opencode-go/claude-haiku-5-5',
+  'opencode-go/gpt-5.6-luna',
+  'opencode-go/gemini-4-argon',
   'opencode-go/subq-savant-1.4-free',
-  'opencode-go/iceman-contributor-free',
-  'opencode/muse-ember-1.1-free',
+  'opencode-go/muse-ember-1.1-free',
   'opencode/subq-savant-1.4-free',
-  'opencode/deepseek-v4.1-flash-free',
+  'opencode/muse-ember-1.1-free',
+  'opencode/hy4-flash-free',
+  'opencode/iceman-free',
+  'opencode/nemotron-3.5-lightning-free',
 ]
 
 export function inferFamily(model: string): string {
