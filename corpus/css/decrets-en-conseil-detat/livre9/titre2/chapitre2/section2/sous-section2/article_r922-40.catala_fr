@@ -1,0 +1,104 @@
+#### Article R922-40|LEGIARTI000006754758
+
+Le comité paritaire d'approbation des comptes d'une institution de retraite complémentaire est composé paritairement de représentants des membres adhérents et des membres participants désignés selon les modalités prévues par les statuts. Les fonctions de membre du comité paritaire d'approbation des comptes sont incompatibles avec le mandat d'administrateur de l'institution. La durée du mandat des membres des comités paritaires d'approbation des comptes des institutions de retraite complémentaire est fixée par les statuts, dans la limite de six années.
+
+Interface `ComitéParitaireDApprobationR922_40@v1`. Version applicable à compter du 2004-09-10, sans date de fin connue.
+
+L’appelant fournit la date d’application, la durée statutaire du mandat (exprimée en mois ou en années) et le fait que l’unité exerce ou non un mandat d’administrateur de l’institution. Les sorties disent si cette durée respecte le plafond de six années et si les fonctions sont compatibles avec ce mandat d’administrateur.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConformitéR922_40:
+  -- Conforme
+  -- NonConforme
+  -- DonnéeInconnueR922_40
+
+déclaration champ d'application ComitéParitaireDApprobationR922_40:
+  entrée date_d_application contenu date
+  entrée durée_statutaire_du_mandat contenu optionnel de durée
+  entrée administrateur_de_l_institution contenu optionnel de booléen
+  résultat durée_du_mandat contenu ConformitéR922_40
+  résultat compatibilité contenu ConformitéR922_40
+  interne plafond_du_mandat contenu durée
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ComitéParitaireDApprobationR922_40:
+  # LEGIARTI000006754758, version applicable du 2004-09-10 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-09-10|
+
+  # LEGIARTI000006754758, troisième phrase : « dans la limite de six années ».
+  définition plafond_du_mandat égal à 6 an
+
+  # LEGIARTI000006754758, troisième phrase : durée fixée par les statuts, dans la limite de six années.
+  définition durée_du_mandat égal à
+    selon durée_statutaire_du_mandat sous forme
+    -- Présent contenu duree : si duree <= plafond_du_mandat alors Conforme sinon NonConforme
+    -- Absent : DonnéeInconnueR922_40
+
+  # LEGIARTI000006754758, deuxième phrase : « Les fonctions de membre du comité paritaire d'approbation des comptes sont incompatibles avec le mandat d'administrateur de l'institution ».
+  définition compatibilité égal à
+    selon administrateur_de_l_institution sous forme
+    -- Présent contenu est_administrateur : si est_administrateur alors NonConforme sinon Conforme
+    -- Absent : DonnéeInconnueR922_40
+
+#[test]
+déclaration champ d'application TestMandatConforme:
+  membre champ d'application ComitéParitaireDApprobationR922_40
+
+champ d'application TestMandatConforme:
+  # LEGIARTI000006754758, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 ans ≤ 6 ans et pas d'administrateur.
+  définition membre.durée_statutaire_du_mandat égal à Présent contenu 4 an
+  définition membre.administrateur_de_l_institution égal à Présent contenu faux
+  assertion membre.durée_du_mandat = Conforme
+  assertion membre.compatibilité = Conforme
+
+#[test]
+déclaration champ d'application TestMandatALaBorne:
+  membre champ d'application ComitéParitaireDApprobationR922_40
+
+champ d'application TestMandatALaBorne:
+  définition membre.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exactement 6 ans, la borne est admise.
+  définition membre.durée_statutaire_du_mandat égal à Présent contenu 6 an
+  définition membre.administrateur_de_l_institution égal à Présent contenu faux
+  assertion membre.durée_du_mandat = Conforme
+  assertion membre.compatibilité = Conforme
+
+#[test]
+déclaration champ d'application TestMandatTropLong:
+  membre champ d'application ComitéParitaireDApprobationR922_40
+
+champ d'application TestMandatTropLong:
+  définition membre.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 ans et 1 mois dépasse le plafond.
+  définition membre.durée_statutaire_du_mandat égal à Présent contenu 73 mois
+  définition membre.administrateur_de_l_institution égal à Présent contenu faux
+  assertion membre.durée_du_mandat = NonConforme
+  assertion membre.compatibilité = Conforme
+
+#[test]
+déclaration champ d'application TestAdministrateurDeLInstitution:
+  membre champ d'application ComitéParitaireDApprobationR922_40
+
+champ d'application TestAdministrateurDeLInstitution:
+  définition membre.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat court mais administrateur de l'institution.
+  définition membre.durée_statutaire_du_mandat égal à Présent contenu 4 an
+  définition membre.administrateur_de_l_institution égal à Présent contenu vrai
+  assertion membre.durée_du_mandat = Conforme
+  assertion membre.compatibilité = NonConforme
+
+#[test]
+déclaration champ d'application TestDonneesAbsentes:
+  membre champ d'application ComitéParitaireDApprobationR922_40
+
+champ d'application TestDonneesAbsentes:
+  définition membre.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux données manquent.
+  définition membre.durée_statutaire_du_mandat égal à Absent
+  définition membre.administrateur_de_l_institution égal à Absent
+  assertion membre.durée_du_mandat = DonnéeInconnueR922_40
+  assertion membre.compatibilité = DonnéeInconnueR922_40
+```

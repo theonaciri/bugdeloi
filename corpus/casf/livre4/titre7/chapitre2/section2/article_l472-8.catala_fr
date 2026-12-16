@@ -1,0 +1,357 @@
+#### Article L472-8|LEGIARTI000006798095
+
+Le représentant de l'Etat dans le département peut, sur avis conforme du procureur de la République ou à la demande de celui-ci, faire opposition à la déclaration opérée en application du troisième alinéa de l'article L. 472-6 ou de l'article L. 472-7, dans un délai de deux mois à compter de sa réception, s'il apparaît que l'intéressé ne satisfait pas aux conditions prévues à l'article L. 471-4 ou au premier alinéa de l'article L. 472-6. Il en est de même si les conditions d'exercice du mandat ne permettent pas de garantir que le respect de la santé, de la sécurité et du bien-être physique et moral de la personne protégée sera assuré.
+
+Interface `OppositionÀLaDéclarationL472_8@v1`. Version applicable à compter du 2009-01-01, sans date de fin connue.
+
+L'appelant fournit la nature de la déclaration, la date de sa réception, la date de l'opposition et, lorsque le quantième de réception n'existe pas deux mois plus tard ou lorsque l'opposition tombe le jour de l'échéance, l'appréciation correspondante. La sortie indique si l'opposition est dans le délai de deux mois, hors délai, hors champ, inconnue ou à qualifier, sans recalculer l'avis du procureur ni le motif de l'opposition.
+
+```catala
+déclaration énumération JourDÉchéanceL472_8:
+  -- OppositionLeJourDÉchéanceDansLeDélai
+  -- OppositionLeJourDÉchéanceHorsDélai
+
+déclaration énumération FinDeMoisL472_8:
+  -- DernierJourDuMoisL472_8
+  -- PremierJourDuMoisSuivantL472_8
+
+déclaration énumération DélaiDOppositionL472_8:
+  -- OppositionDansLeDélai
+  -- OppositionHorsDélai
+  -- HorsChampL472_8
+  -- DélaiInconnuL472_8
+  -- DélaiÀQualifierL472_8
+
+déclaration champ d'application OppositionÀLaDéclarationL472_8:
+  entrée date_d_application contenu date
+  entrée déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 contenu booléen
+  entrée date_de_réception_de_la_déclaration contenu optionnel de date
+  entrée date_de_l_opposition contenu optionnel de date
+  entrée appréciation_jour_d_échéance contenu optionnel de JourDÉchéanceL472_8
+  entrée appréciation_règle_de_fin_de_mois contenu optionnel de FinDeMoisL472_8
+  résultat délai_d_opposition contenu DélaiDOppositionL472_8
+  interne dans_le_champ contenu booléen
+  interne reception_effective contenu date
+  interne opposition_effective contenu date
+  interne reception_est_absente contenu booléen
+  interne opposition_est_absente contenu booléen
+  interne dates_exploitables contenu booléen
+  interne opposition_exploitable contenu booléen
+  interne echeance_standard contenu date
+  interne echeance_premier_jour_du_mois_suivant contenu date
+  interne premier_jour_du_mois_de_la_reception contenu date
+  interne premier_jour_du_mois_de_l_echeance_standard contenu date
+  interne decalage_reception contenu entier
+  interne decalage_echeance_standard contenu entier
+  interne echeance_quantieme_absent contenu booléen
+  interne echeance_retenue contenu date
+  interne fin_de_mois_a_qualifier contenu booléen
+  interne jour_echeance_impose_dans_le_delai contenu booléen
+  interne jour_echeance_impose_hors_delai contenu booléen
+
+champ d'application OppositionÀLaDéclarationL472_8:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2009-01-01|
+
+  # LEGIARTI000006798095, alinéa unique : opposition à une déclaration visée, réception et opposition fournies par l'appelant.
+  définition dans_le_champ égal à déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7
+  définition reception_effective égal à
+    selon date_de_réception_de_la_déclaration sous forme
+    -- Présent contenu reception_donnee : reception_donnee
+    -- Absent : date_d_application
+  définition opposition_effective égal à
+    selon date_de_l_opposition sous forme
+    -- Présent contenu opposition_donnee : opposition_donnee
+    -- Absent : date_d_application
+  définition reception_est_absente égal à date_de_réception_de_la_déclaration = Absent
+  définition opposition_est_absente égal à date_de_l_opposition = Absent
+  définition dates_exploitables égal à (non reception_est_absente) et (non opposition_est_absente) et (non (opposition_effective < reception_effective))
+  définition opposition_exploitable égal à dans_le_champ et dates_exploitables
+
+  # LEGIARTI000006798095, alinéa unique : « dans un délai de deux mois à compter de sa réception ».
+  définition echeance_standard égal à Date.ajout_arrondi_inférieur de reception_effective, 2 mois
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois ; le premier jour du mois suivant sert, en fin de mois, à l'appréciation correspondante.
+  définition echeance_premier_jour_du_mois_suivant égal à Date.ajout_arrondi_inférieur de echeance_standard, 1 jour
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception, pour repérer le quantième de la réception.
+  définition premier_jour_du_mois_de_la_reception égal à Date.depuis_année_mois_jour de (Date.accès_année de reception_effective), (Date.accès_mois de reception_effective), 1
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception, pour repérer le quantième de l'échéance.
+  définition premier_jour_du_mois_de_l_echeance_standard égal à Date.depuis_année_mois_jour de (Date.accès_année de echeance_standard), (Date.accès_mois de echeance_standard), 1
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception, pour mesurer le quantième de la réception.
+  définition decalage_reception égal à entier de ((reception_effective - premier_jour_du_mois_de_la_reception) / 1 jour)
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception, pour mesurer le quantième de l'échéance.
+  définition decalage_echeance_standard égal à entier de ((echeance_standard - premier_jour_du_mois_de_l_echeance_standard) / 1 jour)
+  définition echeance_quantieme_absent égal à decalage_reception > decalage_echeance_standard
+  définition echeance_retenue égal à si echeance_quantieme_absent et (appréciation_règle_de_fin_de_mois = Présent contenu PremierJourDuMoisSuivantL472_8) alors echeance_premier_jour_du_mois_suivant sinon echeance_standard
+  définition fin_de_mois_a_qualifier égal à echeance_quantieme_absent et (appréciation_règle_de_fin_de_mois = Absent)
+  définition jour_echeance_impose_dans_le_delai égal à appréciation_jour_d_échéance = Présent contenu OppositionLeJourDÉchéanceDansLeDélai
+  définition jour_echeance_impose_hors_delai égal à appréciation_jour_d_échéance = Présent contenu OppositionLeJourDÉchéanceHorsDélai
+
+  # LEGIARTI000006798095, alinéa unique : déclaration hors du champ du troisième alinéa de l'article L. 472-6 et de l'article L. 472-7.
+  définition délai_d_opposition sous condition non dans_le_champ conséquence égal à HorsChampL472_8
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception ; réception ou opposition absente, ou opposition antérieure à la réception.
+  définition délai_d_opposition sous condition dans_le_champ et (non dates_exploitables) conséquence égal à DélaiInconnuL472_8
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois ; quantième absent et règle de fin de mois absente, opposition avant la première échéance possible.
+  définition délai_d_opposition sous condition opposition_exploitable et fin_de_mois_a_qualifier et (opposition_effective < echeance_standard) conséquence égal à OppositionDansLeDélai
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois ; quantième absent et règle de fin de mois absente, opposition après la seconde échéance possible.
+  définition délai_d_opposition sous condition opposition_exploitable et fin_de_mois_a_qualifier et (opposition_effective > echeance_premier_jour_du_mois_suivant) conséquence égal à OppositionHorsDélai
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois ; quantième absent et règle de fin de mois absente, comparaison entre les échéances possibles.
+  définition délai_d_opposition sous condition opposition_exploitable et fin_de_mois_a_qualifier et (non (opposition_effective < echeance_standard)) et (non (opposition_effective > echeance_premier_jour_du_mois_suivant)) conséquence égal à DélaiÀQualifierL472_8
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception ; échéance déterminée, opposition avant cette échéance.
+  définition délai_d_opposition sous condition opposition_exploitable et (non fin_de_mois_a_qualifier) et (opposition_effective < echeance_retenue) conséquence égal à OppositionDansLeDélai
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception ; échéance déterminée, opposition après cette échéance.
+  définition délai_d_opposition sous condition opposition_exploitable et (non fin_de_mois_a_qualifier) et (opposition_effective > echeance_retenue) conséquence égal à OppositionHorsDélai
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception ; opposition le jour de l'échéance, appréciée dans le délai.
+  définition délai_d_opposition sous condition opposition_exploitable et (non fin_de_mois_a_qualifier) et (opposition_effective = echeance_retenue) et jour_echeance_impose_dans_le_delai conséquence égal à OppositionDansLeDélai
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception ; opposition le jour de l'échéance, appréciée hors du délai.
+  définition délai_d_opposition sous condition opposition_exploitable et (non fin_de_mois_a_qualifier) et (opposition_effective = echeance_retenue) et jour_echeance_impose_hors_delai conséquence égal à OppositionHorsDélai
+
+  # LEGIARTI000006798095, alinéa unique : délai de deux mois à compter de la réception ; opposition le jour de l'échéance, sans appréciation du jour d'échéance.
+  définition délai_d_opposition sous condition opposition_exploitable et (non fin_de_mois_a_qualifier) et (opposition_effective = echeance_retenue) et (non jour_echeance_impose_dans_le_delai) et (non jour_echeance_impose_hors_delai) conséquence égal à DélaiÀQualifierL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_01:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_01:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; réception et opposition avant l'échéance de deux mois.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-07|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes, sans effet avant l'échéance.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition avant l'échéance, donc dans le délai.
+  assertion cas.délai_d_opposition = OppositionDansLeDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_02:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_02:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; réception et opposition après l'échéance de deux mois.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-11|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes, sans effet après l'échéance.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition après l'échéance, donc hors du délai.
+  assertion cas.délai_d_opposition = OppositionHorsDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_03:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_03:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration hors du champ visé.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à faux
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; réception et opposition fournies hors champ.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-07|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : déclaration hors du champ, donc hors champ au sens de la fiche.
+  assertion cas.délai_d_opposition = HorsChampL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_04:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_04:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; réception absente et opposition fournie.
+  définition cas.date_de_réception_de_la_déclaration égal à Absent
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-07|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : réception absente, donc délai inconnu.
+  assertion cas.délai_d_opposition = DélaiInconnuL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_05:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_05:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; réception fournie et opposition absente.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Absent
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition absente, donc délai inconnu.
+  assertion cas.délai_d_opposition = DélaiInconnuL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_06:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_06:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; opposition antérieure à la réception.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-03-09|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition antérieure à la réception, donc délai inconnu.
+  assertion cas.délai_d_opposition = DélaiInconnuL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_07:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_07:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; opposition le jour de l'échéance de deux mois.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-10|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; jour d'échéance apprécié dans le délai, règle de fin de mois absente.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu OppositionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition le jour de l'échéance et appréciée dans le délai.
+  assertion cas.délai_d_opposition = OppositionDansLeDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_08:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_08:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; opposition le jour de l'échéance de deux mois.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-10|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; jour d'échéance apprécié hors du délai, règle de fin de mois absente.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu OppositionLeJourDÉchéanceHorsDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition le jour de l'échéance et appréciée hors du délai.
+  assertion cas.délai_d_opposition = OppositionHorsDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_09:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_09:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; opposition le jour de l'échéance de deux mois.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-03-10|
+  définition cas.date_de_l_opposition égal à Présent contenu |2010-05-10|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition le jour de l'échéance sans appréciation, donc délai à qualifier.
+  assertion cas.délai_d_opposition = DélaiÀQualifierL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_10:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_10:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; quantième absent deux mois plus tard, opposition après le dernier jour du mois.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-12-31|
+  définition cas.date_de_l_opposition égal à Présent contenu |2011-03-01|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; dernier jour du mois retenu, jour d'échéance apprécié dans le délai.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu OppositionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu DernierJourDuMoisL472_8
+  # LEGIARTI000006798095, alinéa unique : opposition après l'échéance retenue au dernier jour du mois, donc hors du délai.
+  assertion cas.délai_d_opposition = OppositionHorsDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_11:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_11:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; quantième absent deux mois plus tard, opposition le premier jour du mois suivant.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-12-31|
+  définition cas.date_de_l_opposition égal à Présent contenu |2011-03-01|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; premier jour du mois suivant retenu, jour d'échéance apprécié dans le délai.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu OppositionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivantL472_8
+  # LEGIARTI000006798095, alinéa unique : opposition le jour de l'échéance retenue au premier jour du mois suivant, appréciée dans le délai.
+  assertion cas.délai_d_opposition = OppositionDansLeDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_12:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_12:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; quantième absent deux mois plus tard, opposition entre les échéances possibles.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-12-31|
+  définition cas.date_de_l_opposition égal à Présent contenu |2011-02-28|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; règle de fin de mois absente, jour d'échéance apprécié dans le délai.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu OppositionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : comparaison dépendant de la règle de fin de mois absente, donc délai à qualifier.
+  assertion cas.délai_d_opposition = DélaiÀQualifierL472_8
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_13:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_13:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; quantième absent deux mois plus tard, opposition avant les échéances possibles.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-12-31|
+  définition cas.date_de_l_opposition égal à Présent contenu |2011-02-27|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes, sans effet avant les échéances possibles.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition avant toutes les échéances possibles, donc dans le délai.
+  assertion cas.délai_d_opposition = OppositionDansLeDélai
+
+#[test]
+déclaration champ d'application TestOppositionÀLaDéclarationL472_8_14:
+  cas champ d'application OppositionÀLaDéclarationL472_8
+
+champ d'application TestOppositionÀLaDéclarationL472_8_14:
+  # LEGIARTI000006798095, version applicable du 2009-01-01 : le cas s'applique dès le premier jour ; déclaration dans le champ.
+  définition cas.date_d_application égal à |2009-01-01|
+  définition cas.déclaration_au_titre_de_l_article_L472_6_alinéa_3_ou_de_l_article_L472_7 égal à vrai
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; quantième absent deux mois plus tard, opposition après les échéances possibles.
+  définition cas.date_de_réception_de_la_déclaration égal à Présent contenu |2010-12-31|
+  définition cas.date_de_l_opposition égal à Présent contenu |2011-03-02|
+  # LEGIARTI000006798095, alinéa unique : cas d'essai synthétique ; appréciations absentes, sans effet après les échéances possibles.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  # LEGIARTI000006798095, alinéa unique : opposition après toutes les échéances possibles, donc hors du délai.
+  assertion cas.délai_d_opposition = OppositionHorsDélai
+```
