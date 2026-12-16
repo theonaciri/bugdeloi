@@ -1,0 +1,208 @@
+#### Article L2353-5|LEGIARTI000006902247
+
+Lorsque surviennent des circonstances exceptionnelles affectant considérablement les intérêts des salariés, notamment en cas de délocalisation, de fermeture d'entreprise ou d'établissement ou de licenciement collectif, le comité de la société européenne ou, s'il en décide ainsi, le bureau, est de plein droit réuni, s'il en fait la demande, par le dirigeant de la société européenne afin d'être informé et consulté sur les mesures affectant considérablement les intérêts des salariés.
+
+Interface `ComiteSocieteEuropeenneL2353_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit les faits de la demande (qui demande, qui a décidé quoi) et la qualification reçue des circonstances exceptionnelles ; la sortie dit quelle réunion est due de plein droit, celle du comité et celle du bureau étant calculées séparément, sans priorité inventée entre elles.
+
+```catala
+déclaration énumération L2353_5LectureDécisionBureau:
+  -- LeBureauDécide
+  -- LeComitéDécidePourLeBureau
+
+déclaration énumération L2353_5SortDuBureau:
+  -- RéunionDuBureauDue
+  -- RéunionDuBureauÀQualifier
+  -- AucuneRéunionDuBureauDue
+
+déclaration champ d'application ComiteSocieteEuropeenneL2353_5:
+  entrée date_d_application contenu date
+  entrée appréciation_circonstances_exceptionnelles contenu booléen
+  entrée demande_du_comité contenu booléen
+  entrée demande_du_bureau contenu booléen
+  entrée décision_du_bureau_de_demander contenu booléen
+  entrée décision_du_comité_que_le_bureau_demande contenu booléen
+  entrée appréciation_lecture_décision_bureau contenu optionnel de L2353_5LectureDécisionBureau
+  résultat réunion_du_comité_due contenu booléen
+  résultat réunion_du_bureau contenu L2353_5SortDuBureau
+
+champ d'application ComiteSocieteEuropeenneL2353_5:
+  # LEGIARTI000006902247, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2353-5 : le comité de la société européenne est de plein droit réuni, s'il en fait la demande, dès que les circonstances exceptionnelles sont établies.
+  définition réunion_du_comité_due égal à
+    appréciation_circonstances_exceptionnelles et demande_du_comité
+
+  # Article L2353-5 : sans circonstances exceptionnelles établies ou sans demande du bureau, aucune réunion du bureau n'est due.
+  # Article L2353-5 : « s'il en décide ainsi » tranche la réunion du bureau, indépendamment de celle du comité.
+  définition réunion_du_bureau égal à
+    si (non appréciation_circonstances_exceptionnelles) ou (non demande_du_bureau) alors
+      AucuneRéunionDuBureauDue
+    sinon si décision_du_bureau_de_demander = décision_du_comité_que_le_bureau_demande alors
+      (si décision_du_bureau_de_demander alors RéunionDuBureauDue sinon AucuneRéunionDuBureauDue)
+    sinon si appréciation_lecture_décision_bureau = Absent alors
+      RéunionDuBureauÀQualifier
+    sinon si appréciation_lecture_décision_bureau = Présent contenu LeBureauDécide alors
+      (si décision_du_bureau_de_demander alors RéunionDuBureauDue sinon AucuneRéunionDuBureauDue)
+    # Article L2353-5 : les décisions diffèrent et la lecture retenue est « le comité décide pour le bureau ».
+    sinon
+      (si décision_du_comité_que_le_bureau_demande alors RéunionDuBureauDue sinon AucuneRéunionDuBureauDue)
+
+#[test]
+déclaration champ d'application TestRéunionDue:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestRéunionDue:
+  # LEGIARTI000006902247, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation établie, demandes formées, décisions concordantes à vrai.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à vrai
+  définition cas.appréciation_lecture_décision_bureau égal à Absent
+  assertion cas.réunion_du_comité_due = vrai
+  assertion cas.réunion_du_bureau = RéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestCirconstancesNonÉtablies:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestCirconstancesNonÉtablies:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation reçue est fausse, tout le reste est vrai.
+  définition cas.appréciation_circonstances_exceptionnelles égal à faux
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à vrai
+  définition cas.appréciation_lecture_décision_bureau égal à Absent
+  assertion cas.réunion_du_comité_due = faux
+  assertion cas.réunion_du_bureau = AucuneRéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestSansDemandeDuComité:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestSansDemandeDuComité:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le comité n'a pas demandé, le bureau oui.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à faux
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à vrai
+  définition cas.appréciation_lecture_décision_bureau égal à Absent
+  assertion cas.réunion_du_comité_due = faux
+  assertion cas.réunion_du_bureau = RéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestSansDemandeDuBureau:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestSansDemandeDuBureau:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le bureau n'a pas demandé, le comité oui.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à faux
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à vrai
+  définition cas.appréciation_lecture_décision_bureau égal à Absent
+  assertion cas.réunion_du_comité_due = vrai
+  assertion cas.réunion_du_bureau = AucuneRéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestDécisionsConcordantesFausses:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestDécisionsConcordantesFausses:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux décisions concordent à faux, la lecture ne sert pas.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à faux
+  définition cas.décision_du_comité_que_le_bureau_demande égal à faux
+  définition cas.appréciation_lecture_décision_bureau égal à Absent
+  assertion cas.réunion_du_bureau = AucuneRéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestDécisionsDivergentesÀQualifier:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestDécisionsDivergentesÀQualifier:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les décisions diffèrent et aucune lecture n'est qualifiée.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à faux
+  définition cas.appréciation_lecture_décision_bureau égal à Absent
+  assertion cas.réunion_du_bureau = RéunionDuBureauÀQualifier
+
+#[test]
+déclaration champ d'application TestLectureBureauDue:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestLectureBureauDue:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décisions divergentes, lecture « le bureau décide », décision du bureau vraie.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à faux
+  définition cas.appréciation_lecture_décision_bureau égal à Présent contenu LeBureauDécide
+  assertion cas.réunion_du_bureau = RéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestLectureBureauAucune:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestLectureBureauAucune:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décisions divergentes, lecture « le bureau décide », décision du bureau fausse alors que le comité est pour.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à faux
+  définition cas.décision_du_comité_que_le_bureau_demande égal à vrai
+  définition cas.appréciation_lecture_décision_bureau égal à Présent contenu LeBureauDécide
+  assertion cas.réunion_du_comité_due = vrai
+  assertion cas.réunion_du_bureau = AucuneRéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestLectureComitéDue:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestLectureComitéDue:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décisions divergentes, lecture « le comité décide pour le bureau », décision du comité vraie.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à faux
+  définition cas.décision_du_comité_que_le_bureau_demande égal à vrai
+  définition cas.appréciation_lecture_décision_bureau égal à Présent contenu LeComitéDécidePourLeBureau
+  assertion cas.réunion_du_bureau = RéunionDuBureauDue
+
+#[test]
+déclaration champ d'application TestLectureComitéAucune:
+  cas champ d'application ComiteSocieteEuropeenneL2353_5
+
+champ d'application TestLectureComitéAucune:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décisions divergentes, lecture « le comité décide pour le bureau », décision du comité fausse alors que le bureau est pour.
+  définition cas.appréciation_circonstances_exceptionnelles égal à vrai
+  définition cas.demande_du_comité égal à vrai
+  définition cas.demande_du_bureau égal à vrai
+  définition cas.décision_du_bureau_de_demander égal à vrai
+  définition cas.décision_du_comité_que_le_bureau_demande égal à faux
+  définition cas.appréciation_lecture_décision_bureau égal à Présent contenu LeComitéDécidePourLeBureau
+  assertion cas.réunion_du_bureau = AucuneRéunionDuBureauDue
+```
