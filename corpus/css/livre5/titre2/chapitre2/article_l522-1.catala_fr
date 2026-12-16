@@ -1,0 +1,243 @@
+#### Article L522-1|LEGIARTI000006743213
+
+Le complément familial est attribué au ménage ou à la personne dont les ressources n'excèdent pas un plafond et qui assume la charge d'un nombre déterminé d'enfants ayant tous un âge supérieur à l'âge limite visé au premier alinéa de l'article L. 531-1.
+
+Interface `CssL522_1@v1`. Version applicable à compter du 2003-12-19, sans date de fin connue.
+
+L'appelant fournit les ressources, le plafond, le nombre d'enfants à charge et leurs âges, ainsi que le nombre d'enfants requis et l'âge limite visé au premier alinéa de L. 531-1 ; il peut en outre trancher la lecture du membre « ayant tous un âge supérieur ». Les sorties disent si chaque condition est remplie et si le complément familial est attribué, en qualifiant les cas où les deux lectures possibles divergent.
+
+```catala
+déclaration énumération CssL522_1LectureDuNombreDEnfants:
+  -- TousLesEnfantsÂgésAuDelàDeLaLimite
+  -- NombreRequisAtteintParmiLesEnfants
+
+déclaration énumération CssL522_1ConditionDEnfants:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionÀQualifier
+
+déclaration énumération CssL522_1AttributionDuComplément:
+  -- ComplémentAttribué
+  -- ComplémentNonAttribué
+  -- AttributionÀQualifier
+
+déclaration champ d'application CssL522_1:
+  entrée date_d_application contenu date
+  entrée ressources_du_ménage_ou_de_la_personne contenu argent
+  entrée plafond_de_ressources contenu argent
+  entrée nombre_d_enfants_à_charge contenu entier
+  entrée nombre_d_enfants_requis contenu entier
+  entrée âges_des_enfants_à_charge contenu liste de entier
+  entrée âge_limite_de_l_article_L_531_1 contenu entier
+  # Le texte ne dit pas si « ayant tous un âge supérieur » porte sur tous les enfants à charge ou sur les seuls enfants comptés pour le droit.
+  entrée appréciation_lecture_du_nombre_d_enfants contenu optionnel de CssL522_1LectureDuNombreDEnfants
+  résultat condition_de_ressources_remplie contenu booléen
+  résultat condition_d_enfants_remplie contenu CssL522_1ConditionDEnfants
+  résultat complément_familial_attribué contenu CssL522_1AttributionDuComplément
+  interne nombre_d_enfants_au_delà_de_la_limite contenu entier
+  interne condition_tous_les_enfants_au_delà contenu booléen
+  interne condition_nombre_requis_atteint contenu booléen
+  interne lecture_tous_choisie contenu booléen
+  interne lecture_requis_choisie contenu booléen
+
+champ d'application CssL522_1:
+  # LEGIARTI000006743213, version applicable du 2003-12-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2003-12-19|
+
+  # Cohérence des entrées : le nombre d'enfants à charge égale la longueur de la liste de leurs âges.
+  assertion nombre_d_enfants_à_charge = (nombre de âges_des_enfants_à_charge)
+
+  # LEGIARTI000006743213, article L522-1 : « dont les ressources n'excèdent pas un plafond » ; l'égalité au plafond est admise.
+  définition condition_de_ressources_remplie égal à ressources_du_ménage_ou_de_la_personne <= plafond_de_ressources
+
+  # LEGIARTI000006743213, article L522-1 : « ayant tous un âge supérieur à l'âge limite visé au premier alinéa de l'article L. 531-1 » ; comptage des enfants au-delà de la limite.
+  définition nombre_d_enfants_au_delà_de_la_limite égal à
+    nombre de (liste de âge_de_l_enfant parmi âges_des_enfants_à_charge tel que âge_de_l_enfant > âge_limite_de_l_article_L_531_1)
+
+  # LEGIARTI000006743213, article L522-1 : lecture « TousLesEnfantsÂgésAuDelàDeLaLimite » — la charge atteint le nombre requis et tous les enfants à charge sont au-delà de la limite.
+  définition condition_tous_les_enfants_au_delà égal à
+    nombre_d_enfants_à_charge >= nombre_d_enfants_requis
+    et nombre_d_enfants_au_delà_de_la_limite = nombre_d_enfants_à_charge
+
+  # LEGIARTI000006743213, article L522-1 : lecture « NombreRequisAtteintParmiLesEnfants » — charger plus d'enfants que le nombre requis ne retire pas le droit.
+  définition condition_nombre_requis_atteint égal à
+    nombre_d_enfants_à_charge >= nombre_d_enfants_requis
+    et nombre_d_enfants_au_delà_de_la_limite >= nombre_d_enfants_requis
+
+  # LEGIARTI000006743213, article L522-1 : choix de l'appelant en faveur de la lecture « tous les enfants au-delà de la limite ».
+  définition lecture_tous_choisie égal à
+    selon appréciation_lecture_du_nombre_d_enfants sous forme
+    -- Présent contenu lecture : lecture = TousLesEnfantsÂgésAuDelàDeLaLimite
+    -- Absent : faux
+
+  # LEGIARTI000006743213, article L522-1 : choix de l'appelant en faveur de la lecture fondée sur le nombre requis.
+  définition lecture_requis_choisie égal à
+    selon appréciation_lecture_du_nombre_d_enfants sous forme
+    -- Présent contenu lecture : lecture = NombreRequisAtteintParmiLesEnfants
+    -- Absent : faux
+
+  # LEGIARTI000006743213, article L522-1 : « ayant tous un âge supérieur », deux lectures ouvertes ; sans choix, qualifier seulement si elles divergent, et conclure par le bas si elles concordent.
+  définition condition_d_enfants_remplie égal à
+    si lecture_tous_choisie alors
+      (si condition_tous_les_enfants_au_delà alors ConditionRemplie sinon ConditionNonRemplie)
+    sinon si lecture_requis_choisie alors
+      (si condition_nombre_requis_atteint alors ConditionRemplie sinon ConditionNonRemplie)
+    sinon si condition_tous_les_enfants_au_delà alors ConditionRemplie
+    sinon si condition_nombre_requis_atteint alors ConditionÀQualifier
+    sinon ConditionNonRemplie
+
+  # LEGIARTI000006743213, article L522-1 : « Le complément familial est attribué au ménage ou à la personne dont les ressources n'excèdent pas un plafond et qui assume la charge d'un nombre déterminé d'enfants ayant tous un âge supérieur… ».
+  définition complément_familial_attribué égal à
+    si non condition_de_ressources_remplie alors ComplémentNonAttribué
+    sinon (selon condition_d_enfants_remplie sous forme
+      -- ConditionRemplie : ComplémentAttribué
+      -- ConditionNonRemplie : ComplémentNonAttribué
+      -- ConditionÀQualifier : AttributionÀQualifier)
+
+#[test]
+déclaration champ d'application TestCssL522_1AttributionPleine:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1AttributionPleine:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources égales au plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : deux enfants à charge et deux enfants requis, valeurs absentes du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 2
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âges 10 et 12, limite 5, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [10; 12]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Absent
+  assertion cas.condition_de_ressources_remplie = vrai
+  assertion cas.condition_d_enfants_remplie = ConditionRemplie
+  assertion cas.complément_familial_attribué = ComplémentAttribué
+
+#[test]
+déclaration champ d'application TestCssL522_1RessourcesSuperieuresAuPlafond:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1RessourcesSuperieuresAuPlafond:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources d'un centime au-dessus du plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000,01 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : deux enfants à charge et deux enfants requis, valeurs absentes du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 2
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âges 10 et 12, limite 5, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [10; 12]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Absent
+  assertion cas.condition_de_ressources_remplie = faux
+  assertion cas.condition_d_enfants_remplie = ConditionRemplie
+  assertion cas.complément_familial_attribué = ComplémentNonAttribué
+
+#[test]
+déclaration champ d'application TestCssL522_1EnfantsSousLaLimite:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1EnfantsSousLaLimite:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources égales au plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : deux enfants à charge et deux enfants requis, valeurs absentes du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 2
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âges 3 et 4, limite 5, aucun enfant au-delà, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [3; 4]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Absent
+  assertion cas.condition_de_ressources_remplie = vrai
+  assertion cas.condition_d_enfants_remplie = ConditionNonRemplie
+  assertion cas.complément_familial_attribué = ComplémentNonAttribué
+
+#[test]
+déclaration champ d'application TestCssL522_1LecturesDivergentes:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1LecturesDivergentes:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources égales au plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : trois enfants à charge, deux requis, valeurs absentes du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 3
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âges 10, 12 et 3, limite 5, deux enfants au-delà, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [10; 12; 3]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Absent
+  assertion cas.condition_de_ressources_remplie = vrai
+  assertion cas.condition_d_enfants_remplie = ConditionÀQualifier
+  assertion cas.complément_familial_attribué = AttributionÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL522_1ChoixTousLesEnfants:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1ChoixTousLesEnfants:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources égales au plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : trois enfants à charge, deux requis, valeurs absentes du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 3
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âges 10, 12 et 3, limite 5, deux enfants au-delà, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [10; 12; 3]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Présent contenu TousLesEnfantsÂgésAuDelàDeLaLimite
+  assertion cas.condition_de_ressources_remplie = vrai
+  assertion cas.condition_d_enfants_remplie = ConditionNonRemplie
+  assertion cas.complément_familial_attribué = ComplémentNonAttribué
+
+#[test]
+déclaration champ d'application TestCssL522_1ChoixNombreRequis:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1ChoixNombreRequis:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources égales au plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : trois enfants à charge, deux requis, valeurs absentes du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 3
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âges 10, 12 et 3, limite 5, deux enfants au-delà, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [10; 12; 3]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Présent contenu NombreRequisAtteintParmiLesEnfants
+  assertion cas.condition_de_ressources_remplie = vrai
+  assertion cas.condition_d_enfants_remplie = ConditionRemplie
+  assertion cas.complément_familial_attribué = ComplémentAttribué
+
+#[test]
+déclaration champ d'application TestCssL522_1ChargeInferieureAuRequis:
+  cas champ d'application CssL522_1
+
+champ d'application TestCssL522_1ChargeInferieureAuRequis:
+  # LEGIARTI000006743213, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-12-19|
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : ressources égales au plafond, valeurs absentes du texte.
+  définition cas.ressources_du_ménage_ou_de_la_personne égal à 1 000 €
+  définition cas.plafond_de_ressources égal à 1 000 €
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : un seul enfant à charge pour deux requis, valeur absente du texte.
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.nombre_d_enfants_requis égal à 2
+  # LEGIARTI000006743213, article L522-1 — Cas d'essai synthétique : âge 10, limite 5, enfant au-delà mais charge insuffisante, valeurs absentes du texte.
+  définition cas.âges_des_enfants_à_charge égal à [10]
+  définition cas.âge_limite_de_l_article_L_531_1 égal à 5
+  définition cas.appréciation_lecture_du_nombre_d_enfants égal à Absent
+  assertion cas.condition_de_ressources_remplie = vrai
+  assertion cas.condition_d_enfants_remplie = ConditionNonRemplie
+  assertion cas.complément_familial_attribué = ComplémentNonAttribué
+```
