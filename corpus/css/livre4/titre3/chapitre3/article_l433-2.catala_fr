@@ -1,0 +1,56 @@
+#### Article L433-2|LEGIARTI000006743045
+
+L'indemnité journalière est égale à une fraction du salaire journalier. Ce dernier n'entre en compte que dans la limite d'un pourcentage du maximum de rémunération annuelle retenu pour l'assiette des cotisations d'assurance vieillesse en vertu de l'article L. 241-3. Le délai à l'expiration duquel le taux de l'indemnité journalière est majoré ainsi que les modalités de détermination du salaire journalier de base sont fixés par décret en Conseil d'Etat. En cas d'augmentation générale des salaires postérieurement à l'accident et lorsque l'interruption de travail se prolonge au-delà d'une durée déterminée, le taux de l'indemnité journalière peut faire l'objet d'une révision.
+
+Interface `CssL433_2@v1`. Version applicable à compter du 1991-01-01, sans date de fin connue.
+
+L'appelant fournit le salaire journalier, la fraction applicable, le plafond journalier dérivé du pourcentage du maximum annuel et le taux de l'indemnité journalière. La sortie donne le salaire journalier retenu et l'indemnité journalière.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application CssL433_2:
+  entrée date_d_application contenu date
+  entrée salaire_journalier contenu argent
+  entrée fraction_du_salaire_applicable contenu décimal
+  entrée plafond_du_salaire_journalier contenu argent
+  résultat salaire_journalier_retenu contenu argent
+  résultat indemnité_journalière contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CssL433_2:
+  # LEGIARTI000006743045, version applicable du 1991-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1991-01-01|
+  # CSS, article L433-2, deuxième phrase : « Ce dernier n'entre en compte que dans la limite d'un pourcentage du maximum de rémunération annuelle retenu pour l'assiette des cotisations d'assurance vieillesse en vertu de l'article L. 241-3. » Le plafond journalier fourni par l'appelant est ce pourcentage converti en montant journalier.
+  définition salaire_journalier_retenu égal à Argent.min de salaire_journalier, plafond_du_salaire_journalier
+  # CSS, article L433-2, première phrase : « L'indemnité journalière est égale à une fraction du salaire journalier. »
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal.
+  définition indemnité_journalière égal à salaire_journalier_retenu * fraction_du_salaire_applicable
+
+#[test]
+déclaration champ d'application TestCssL433_2:
+  cas champ d'application CssL433_2
+
+champ d'application TestCssL433_2:
+  # LEGIARTI000006743045, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1991-01-01|
+  # CSS, article L433-2 : Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € sous le plafond de 120,00 €, donc retenu 100,00 € et indemnité 0,5 x 100,00 € = 50,00 €.
+  définition cas.salaire_journalier égal à 100,00 €
+  définition cas.fraction_du_salaire_applicable égal à 0,5
+  définition cas.plafond_du_salaire_journalier égal à 120,00 €
+  assertion cas.salaire_journalier_retenu = 100,00 €
+  assertion cas.indemnité_journalière = 50,00 €
+
+#[test]
+déclaration champ d'application TestCssL433_2Plafonne:
+  cas champ d'application CssL433_2
+
+champ d'application TestCssL433_2Plafonne:
+  # LEGIARTI000006743045, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1991-01-01|
+  # CSS, article L433-2 : Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 200,00 € plafonné à 120,00 €, donc retenu 120,00 € et indemnité 0,6 x 120,00 € = 72,00 €.
+  définition cas.salaire_journalier égal à 200,00 €
+  définition cas.fraction_du_salaire_applicable égal à 0,6
+  définition cas.plafond_du_salaire_journalier égal à 120,00 €
+  assertion cas.salaire_journalier_retenu = 120,00 €
+  assertion cas.indemnité_journalière = 72,00 €
+```
