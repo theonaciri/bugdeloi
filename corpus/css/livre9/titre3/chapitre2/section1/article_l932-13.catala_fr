@@ -1,0 +1,418 @@
+#### Article L932-13|LEGIARTI000006745723
+
+Toutes actions dérivant des opérations mentionnées à la présente section sont prescrites par deux ans à compter de l'événement qui y donne naissance. Toutefois, ce délai ne court : 1° En cas de réticence, omission, déclaration fausse ou inexacte sur le risque couru, que du jour où l'institution de prévoyance en a eu connaissance ; 2° En cas de réalisation du risque, que du jour où les intéressés en ont eu connaissance, s'ils prouvent qu'ils l'ont ignorée jusque-là. Quand l'action de l'adhérent, du participant, du bénéficiaire ou de l'ayant droit contre l'institution a pour cause le recours d'un tiers, le délai de prescription ne court que du jour où ce tiers a exercé une action en justice contre l'adhérent, le participant, le bénéficiaire ou l'ayant droit ou a été indemnisé par celui-ci. La prescription est portée à cinq ans en ce qui concerne l'incapacité de travail. La prescription est portée à dix ans lorsque, pour les opérations mentionnées au a de l'article L. 931-1, le bénéficiaire n'est pas le participant et, dans les opérations relatives à la couverture du risque accident, lorsque les bénéficiaires sont les ayants droit du participant décédé. Pour les contrats d'assurance sur la vie, nonobstant les dispositions du 2°, les actions du bénéficiaire sont prescrites au plus tard trente ans à compter du décès du membre participant.
+
+Interface `PrescriptionActionsOperationsPrevoyance@v1`. Version applicable à compter du 2006-12-22, sans date de fin connue.
+
+L'appelant indique si l'action dérive des opérations de la section, le motif qui déplace le point de départ du délai et la date correspondante, ainsi que les conditions qui allongent la durée. La sortie donne, lorsqu'elle est calculable, le point de départ, la durée en années et la date limite de la prescription.
+
+```catala
+déclaration énumération PrescriptionActionsOperationsPrevoyanceIssue:
+  -- HorsChamp
+  -- DélaiCalculé
+  -- ÀQualifier
+
+déclaration champ d'application PrescriptionActionsOperationsPrevoyance:
+  entrée date_d_application contenu date
+  entrée action_dérivant_des_opérations_de_la_section contenu booléen
+  entrée date_de_l_événement_à_l_origine_du_droit contenu date
+  entrée réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru contenu booléen
+  entrée date_de_connaissance_par_l_institution contenu optionnel de date
+  entrée réalisation_du_risque contenu booléen
+  entrée date_de_connaissance_par_les_intéressés contenu optionnel de date
+  entrée appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance contenu booléen
+  entrée recours_d_un_tiers contenu booléen
+  entrée date_de_l_action_du_tiers_ou_de_l_indemnisation contenu optionnel de date
+  entrée incapacité_de_travail contenu booléen
+  entrée bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 contenu booléen
+  entrée ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident contenu booléen
+  entrée contrat_d_assurance_sur_la_vie contenu booléen
+  entrée membre_participant_décédé contenu booléen
+  entrée date_du_décès_du_membre_participant contenu optionnel de date
+  interne assurance_vie_applicable contenu booléen
+  résultat issue contenu PrescriptionActionsOperationsPrevoyanceIssue
+  résultat point_de_départ_du_délai contenu optionnel de date
+  résultat durée_du_délai_en_années contenu optionnel de entier
+  résultat date_limite_de_prescription contenu optionnel de date
+
+champ d'application PrescriptionActionsOperationsPrevoyance:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-12-22|
+
+  # CSS, article L932-13, dernier alinéa : pour les contrats d'assurance sur la vie, nonobstant le deuxième alinéa, le décès du membre participant déplace le point de départ.
+  définition assurance_vie_applicable égal à contrat_d_assurance_sur_la_vie et membre_participant_décédé
+
+  # CSS, article L932-13, premier alinéa : le délai court à compter de l'événement à l'origine du droit, hors les déplacements prévus ensuite.
+  définition point_de_départ_du_délai égal à
+    si non action_dérivant_des_opérations_de_la_section alors Absent
+    sinon si assurance_vie_applicable alors date_du_décès_du_membre_participant
+    sinon si recours_d_un_tiers alors date_de_l_action_du_tiers_ou_de_l_indemnisation
+    sinon si réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru alors date_de_connaissance_par_l_institution
+    sinon si réalisation_du_risque et appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance alors date_de_connaissance_par_les_intéressés
+    sinon Présent contenu date_de_l_événement_à_l_origine_du_droit
+
+  définition durée_du_délai_en_années égal à
+    si non action_dérivant_des_opérations_de_la_section alors Absent
+    # CSS, article L932-13, dernier alinéa : trente ans à compter du décès du membre participant pour les contrats d'assurance sur la vie.
+    sinon si assurance_vie_applicable alors Présent contenu 30
+    # CSS, article L932-13, cinquième alinéa : dix ans lorsque le bénéficiaire n'est pas le participant pour les opérations du a de l'article L. 931-1 ou lorsque les bénéficiaires sont les ayants droit du participant décédé dans la couverture du risque accident.
+    sinon si bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 ou ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident alors Présent contenu 10
+    # CSS, article L932-13, quatrième alinéa : cinq ans en ce qui concerne l'incapacité de travail.
+    sinon si incapacité_de_travail alors Présent contenu 5
+    # CSS, article L932-13, premier alinéa : deux ans à compter de l'événement à l'origine du droit.
+    sinon Présent contenu 2
+
+  définition date_limite_de_prescription égal à
+    selon point_de_départ_du_délai sous forme
+    -- Présent contenu début_du_délai : Présent contenu (
+        # CSS, article L932-13, dernier alinéa : trente ans à compter du décès du membre participant.
+        si assurance_vie_applicable alors Date.ajout_arrondi_inférieur de début_du_délai, 30 an
+        # CSS, article L932-13, cinquième alinéa : dix ans dans les cas du bénéficiaire autre que le participant et des ayants droit du participant décédé dans la couverture du risque accident.
+        sinon si bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 ou ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident alors Date.ajout_arrondi_inférieur de début_du_délai, 10 an
+        # CSS, article L932-13, quatrième alinéa : cinq ans en ce qui concerne l'incapacité de travail.
+        sinon si incapacité_de_travail alors Date.ajout_arrondi_inférieur de début_du_délai, 5 an
+        # CSS, article L932-13, premier alinéa : deux ans à compter de l'événement à l'origine du droit.
+        sinon Date.ajout_arrondi_inférieur de début_du_délai, 2 an)
+    -- Absent : Absent
+
+  définition issue égal à
+    selon point_de_départ_du_délai sous forme
+    -- Présent contenu début_du_délai : DélaiCalculé
+    -- Absent : (si non action_dérivant_des_opérations_de_la_section alors HorsChamp sinon ÀQualifier)
+
+#[test]
+déclaration champ d'application TestPrescriptionBaseDeuxAns:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionBaseDeuxAns:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement du 2020-01-15 plus deux ans = 2022-01-15.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2020-01-15|
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Présent contenu |2022-01-15|
+
+#[test]
+déclaration champ d'application TestPrescriptionHorsChamp:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionHorsChamp:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action ne dérivant pas des opérations de la section, donc hors champ.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à faux
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = HorsChamp
+  assertion cas.point_de_départ_du_délai = Absent
+  assertion cas.durée_du_délai_en_années = Absent
+  assertion cas.date_limite_de_prescription = Absent
+
+#[test]
+déclaration champ d'application TestPrescriptionReticence:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionReticence:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; connaissance par l'institution le 2021-03-10 plus deux ans = 2023-03-10.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à vrai
+  définition cas.date_de_connaissance_par_l_institution égal à Présent contenu |2021-03-10|
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2021-03-10|
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Présent contenu |2023-03-10|
+
+#[test]
+déclaration champ d'application TestPrescriptionRealisationProuvee:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionRealisationProuvee:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; connaissance par les intéressés le 2022-06-20 plus deux ans = 2024-06-20.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à vrai
+  définition cas.date_de_connaissance_par_les_intéressés égal à Présent contenu |2022-06-20|
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à vrai
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2022-06-20|
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Présent contenu |2024-06-20|
+
+#[test]
+déclaration champ d'application TestPrescriptionRealisationSansPreuve:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionRealisationSansPreuve:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans preuve de l'ignorance, retour à l'événement du 2020-01-15 plus deux ans = 2022-01-15.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à vrai
+  définition cas.date_de_connaissance_par_les_intéressés égal à Présent contenu |2022-06-20|
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2020-01-15|
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Présent contenu |2022-01-15|
+
+#[test]
+déclaration champ d'application TestPrescriptionRecoursTiers:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionRecoursTiers:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action du tiers le 2023-04-05 plus deux ans = 2025-04-05.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à vrai
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Présent contenu |2023-04-05|
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2023-04-05|
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Présent contenu |2025-04-05|
+
+#[test]
+déclaration champ d'application TestPrescriptionIncapaciteCinqAns:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionIncapaciteCinqAns:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement du 2020-01-15 plus cinq ans = 2025-01-15.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à vrai
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2020-01-15|
+  assertion cas.durée_du_délai_en_années = Présent contenu 5
+  assertion cas.date_limite_de_prescription = Présent contenu |2025-01-15|
+
+#[test]
+déclaration champ d'application TestPrescriptionBeneficiaireAutreDixAns:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionBeneficiaireAutreDixAns:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement du 2020-01-15 plus dix ans = 2030-01-15.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à vrai
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2020-01-15|
+  assertion cas.durée_du_délai_en_années = Présent contenu 10
+  assertion cas.date_limite_de_prescription = Présent contenu |2030-01-15|
+
+#[test]
+déclaration champ d'application TestPrescriptionAyantsDroitDixAns:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionAyantsDroitDixAns:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement du 2020-01-15 plus dix ans = 2030-01-15.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à vrai
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2020-01-15|
+  assertion cas.durée_du_délai_en_années = Présent contenu 10
+  assertion cas.date_limite_de_prescription = Présent contenu |2030-01-15|
+
+#[test]
+déclaration champ d'application TestPrescriptionAssuranceVieTrenteAns:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionAssuranceVieTrenteAns:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès le 2019-09-01 plus trente ans = 2049-09-01, nonobstant la connaissance du risque le 2025-01-01.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2018-01-01|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à vrai
+  définition cas.date_de_connaissance_par_les_intéressés égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à vrai
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à vrai
+  définition cas.membre_participant_décédé égal à vrai
+  définition cas.date_du_décès_du_membre_participant égal à Présent contenu |2019-09-01|
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2019-09-01|
+  assertion cas.durée_du_délai_en_années = Présent contenu 30
+  assertion cas.date_limite_de_prescription = Présent contenu |2049-09-01|
+
+#[test]
+déclaration champ d'application TestPrescriptionAssuranceVieSansDeces:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionAssuranceVieSansDeces:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre participant non décédé, donc événement du 2020-01-15 plus deux ans = 2022-01-15.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à faux
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à vrai
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = DélaiCalculé
+  assertion cas.point_de_départ_du_délai = Présent contenu |2020-01-15|
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Présent contenu |2022-01-15|
+
+#[test]
+déclaration champ d'application TestPrescriptionDateConnaissanceManquante:
+  cas champ d'application PrescriptionActionsOperationsPrevoyance
+
+champ d'application TestPrescriptionDateConnaissanceManquante:
+  # LEGIARTI000006745723, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réticence alléguée sans date de connaissance, donc point de départ et date limite incalculables.
+  définition cas.action_dérivant_des_opérations_de_la_section égal à vrai
+  définition cas.date_de_l_événement_à_l_origine_du_droit égal à |2020-01-15|
+  définition cas.réticence_omission_ou_déclaration_fausse_ou_inexacte_sur_le_risque_couru égal à vrai
+  définition cas.date_de_connaissance_par_l_institution égal à Absent
+  définition cas.réalisation_du_risque égal à faux
+  définition cas.date_de_connaissance_par_les_intéressés égal à Absent
+  définition cas.appréciation_preuve_de_l_ignorance_des_intéressés_jusqu_à_la_connaissance égal à faux
+  définition cas.recours_d_un_tiers égal à faux
+  définition cas.date_de_l_action_du_tiers_ou_de_l_indemnisation égal à Absent
+  définition cas.incapacité_de_travail égal à faux
+  définition cas.bénéficiaire_autre_que_le_participant_pour_les_opérations_du_a_de_l_article_L_931_1 égal à faux
+  définition cas.ayants_droit_du_participant_décédé_pour_la_couverture_du_risque_accident égal à faux
+  définition cas.contrat_d_assurance_sur_la_vie égal à faux
+  définition cas.membre_participant_décédé égal à faux
+  définition cas.date_du_décès_du_membre_participant égal à Absent
+  assertion cas.issue = ÀQualifier
+  assertion cas.point_de_départ_du_délai = Absent
+  assertion cas.durée_du_délai_en_années = Présent contenu 2
+  assertion cas.date_limite_de_prescription = Absent
+```
