@@ -1,0 +1,107 @@
+#### Article L2345-1|LEGIARTI000006902202
+
+Lorsque, du fait d'une baisse des effectifs, l'entreprise ou le groupe d'entreprises de dimension communautaire ne remplit plus les conditions de seuils mentionnées à l'article L. 2341-1, le comité d'entreprise européen, qu'il ait été institué ou non par accord, peut être supprimé par accord. A défaut d'accord, l'autorité administrative peut autoriser la suppression du comité en cas de réduction importante et durable du personnel ramenant l'effectif au-dessous de ces seuils.
+
+Interface `SuppressionComitéEuropéen@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la condition de seuils de l'article L. 2341-1, l'existence d'un accord de suppression et, à défaut, son appréciation de la réduction importante et durable du personnel. L'origine du comité, institué par accord ou non, est indifférente et n'est pas une entrée. La sortie distingue le comité maintenu, la suppression par accord, la simple possibilité d'une autorisation administrative, l'absence de suppression autorisable et le cas restant à qualifier.
+
+```catala
+déclaration énumération SortDuComitéEuropéen:
+  -- ComitéMaintenu
+  -- SuppressionParAccord
+  -- AutorisationAdministrativePossible
+  -- SuppressionNonAutorisable
+  -- SortÀQualifier
+
+déclaration champ d'application SuppressionComitéEuropéen:
+  entrée date_d_application contenu date
+  entrée conditions_de_seuils_de_l_article_L2341_1_remplies contenu booléen
+  entrée accord_de_suppression_conclu contenu booléen
+  entrée appréciation_réduction_importante_et_durable contenu optionnel de booléen
+  résultat sort_du_comité contenu SortDuComitéEuropéen
+
+champ d'application SuppressionComitéEuropéen:
+  # LEGIARTI000006902202, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2345-1, première phrase : les conditions de seuils de l'article L. 2341-1 encore remplies maintiennent le comité.
+  définition sort_du_comité sous condition conditions_de_seuils_de_l_article_L2341_1_remplies conséquence égal à ComitéMaintenu
+
+  # Article L2345-1, première phrase : à défaut, le comité peut être supprimé par accord.
+  définition sort_du_comité sous condition (non conditions_de_seuils_de_l_article_L2341_1_remplies) et accord_de_suppression_conclu conséquence égal à SuppressionParAccord
+
+  # Article L2345-1, seconde phrase : à défaut d'accord, l'autorité administrative peut autoriser la suppression en cas de réduction importante et durable.
+  définition sort_du_comité sous condition (non conditions_de_seuils_de_l_article_L2341_1_remplies) et (non accord_de_suppression_conclu) et (appréciation_réduction_importante_et_durable = Présent contenu vrai) conséquence égal à AutorisationAdministrativePossible
+
+  # Article L2345-1, seconde phrase : sans réduction importante et durable, l'autorisation administrative ne peut être donnée.
+  définition sort_du_comité sous condition (non conditions_de_seuils_de_l_article_L2341_1_remplies) et (non accord_de_suppression_conclu) et (appréciation_réduction_importante_et_durable = Présent contenu faux) conséquence égal à SuppressionNonAutorisable
+
+  # Article L2345-1, seconde phrase : l'appréciation n'étant pas fournie, la sortie reste à qualifier.
+  définition sort_du_comité sous condition (non conditions_de_seuils_de_l_article_L2341_1_remplies) et (non accord_de_suppression_conclu) et (appréciation_réduction_importante_et_durable = Absent) conséquence égal à SortÀQualifier
+
+#[test]
+déclaration champ d'application TestSuppressionComitéEuropéenSeuilsRemplis:
+  cas champ d'application SuppressionComitéEuropéen
+
+champ d'application TestSuppressionComitéEuropéenSeuilsRemplis:
+  # LEGIARTI000006902202, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les seuils étant remplis, ni l'accord ni l'appréciation ne sont lus.
+  définition cas.conditions_de_seuils_de_l_article_L2341_1_remplies égal à vrai
+  définition cas.accord_de_suppression_conclu égal à faux
+  définition cas.appréciation_réduction_importante_et_durable égal à Absent
+  assertion cas.sort_du_comité = ComitéMaintenu
+
+#[test]
+déclaration champ d'application TestSuppressionComitéEuropéenParAccord:
+  cas champ d'application SuppressionComitéEuropéen
+
+champ d'application TestSuppressionComitéEuropéenParAccord:
+  # LEGIARTI000006902202, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accord suffit, l'appréciation n'est pas lue.
+  définition cas.conditions_de_seuils_de_l_article_L2341_1_remplies égal à faux
+  définition cas.accord_de_suppression_conclu égal à vrai
+  définition cas.appréciation_réduction_importante_et_durable égal à Absent
+  assertion cas.sort_du_comité = SuppressionParAccord
+
+#[test]
+déclaration champ d'application TestSuppressionComitéEuropéenAutorisationPossible:
+  cas champ d'application SuppressionComitéEuropéen
+
+champ d'application TestSuppressionComitéEuropéenAutorisationPossible:
+  # LEGIARTI000006902202, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la réduction est appréciée importante et durable.
+  définition cas.conditions_de_seuils_de_l_article_L2341_1_remplies égal à faux
+  définition cas.accord_de_suppression_conclu égal à faux
+  définition cas.appréciation_réduction_importante_et_durable égal à Présent contenu vrai
+  assertion cas.sort_du_comité = AutorisationAdministrativePossible
+
+#[test]
+déclaration champ d'application TestSuppressionComitéEuropéenNonAutorisable:
+  cas champ d'application SuppressionComitéEuropéen
+
+champ d'application TestSuppressionComitéEuropéenNonAutorisable:
+  # LEGIARTI000006902202, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la réduction n'est pas appréciée importante et durable.
+  définition cas.conditions_de_seuils_de_l_article_L2341_1_remplies égal à faux
+  définition cas.accord_de_suppression_conclu égal à faux
+  définition cas.appréciation_réduction_importante_et_durable égal à Présent contenu faux
+  assertion cas.sort_du_comité = SuppressionNonAutorisable
+
+#[test]
+déclaration champ d'application TestSuppressionComitéEuropéenÀQualifier:
+  cas champ d'application SuppressionComitéEuropéen
+
+champ d'application TestSuppressionComitéEuropéenÀQualifier:
+  # LEGIARTI000006902202, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation manque et la sortie reste indéterminée.
+  définition cas.conditions_de_seuils_de_l_article_L2341_1_remplies égal à faux
+  définition cas.accord_de_suppression_conclu égal à faux
+  définition cas.appréciation_réduction_importante_et_durable égal à Absent
+  assertion cas.sort_du_comité = SortÀQualifier
+```

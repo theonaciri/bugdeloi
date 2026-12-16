@@ -1,0 +1,131 @@
+#### Article L2411-21|LEGIARTI000006902315
+
+Le licenciement du conseiller du salarié chargé d'assister un salarié dans les conditions prévues à l'article L. 1232-4 ne peut intervenir qu'après autorisation de l'inspecteur du travail.
+
+Interface `ConseillerDuSalarieL2411_21@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant dit si la personne dont le licenciement est envisagé a la qualité de conseiller du salarié, si elle assiste un salarié dans les conditions prévues à l'article L. 1232-4, et où en est l'autorisation de l'inspecteur du travail ; la sortie dit si le licenciement peut intervenir au regard de cet article. Les conditions sont appréciées à `date_d_application`.
+
+```catala
+déclaration énumération L2411_21AutorisationInspecteur:
+  -- Accordée
+  -- Refusée
+  -- NonStatuée
+  -- Inconnue
+
+déclaration énumération L2411_21SortDuLicenciement:
+  -- HorsChamp
+  -- LicenciementPossible
+  -- LicenciementProhibé
+  -- LicenciementIndéterminé
+
+déclaration champ d'application ConseillerDuSalarieL2411_21:
+  entrée date_d_application contenu date
+  entrée conseiller_du_salarié contenu booléen
+  entrée assistance_selon_L_1232_4 contenu booléen
+  entrée autorisation_de_l_inspecteur_du_travail contenu L2411_21AutorisationInspecteur
+  interne dans_le_champ contenu booléen
+  résultat sort_du_licenciement contenu L2411_21SortDuLicenciement
+
+champ d'application ConseillerDuSalarieL2411_21:
+  # LEGIARTI000006902315, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # LEGIARTI000006902315, alinéa unique : l'article vise le conseiller du salarié chargé
+  # d'assister un salarié dans les conditions prévues à l'article L. 1232-4.
+  définition dans_le_champ égal à conseiller_du_salarié et assistance_selon_L_1232_4
+
+  # LEGIARTI000006902315, alinéa unique : hors de ce champ, l'article ne dit rien du licenciement.
+  définition sort_du_licenciement sous condition non dans_le_champ conséquence égal à HorsChamp
+
+  # LEGIARTI000006902315, alinéa unique : le licenciement ne peut intervenir qu'après
+  # autorisation de l'inspecteur du travail ; la sortie suit l'état de cette autorisation.
+  définition sort_du_licenciement sous condition dans_le_champ conséquence égal à
+    selon autorisation_de_l_inspecteur_du_travail sous forme
+    # LEGIARTI000006902315, alinéa unique : autorisation accordée, le licenciement peut intervenir.
+    -- Accordée : LicenciementPossible
+    # LEGIARTI000006902315, alinéa unique : autorisation refusée, le licenciement ne peut pas intervenir.
+    -- Refusée : LicenciementProhibé
+    # LEGIARTI000006902315, alinéa unique : aucune décision encore intervenue, le licenciement ne peut pas intervenir avant l'autorisation.
+    -- NonStatuée : LicenciementProhibé
+    # LEGIARTI000006902315, alinéa unique : l'état de l'autorisation n'est pas établi, la sortie reste indéterminée.
+    -- Inconnue : LicenciementIndéterminé
+
+#[test]
+déclaration champ d'application TestConseillerAccord:
+  cas champ d'application ConseillerDuSalarieL2411_21
+
+champ d'application TestConseillerAccord:
+  # LEGIARTI000006902315, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conseiller assistant un salarié, autorisation accordée : licenciement possible.
+  définition cas.conseiller_du_salarié égal à vrai
+  définition cas.assistance_selon_L_1232_4 égal à vrai
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  assertion cas.sort_du_licenciement = LicenciementPossible
+
+#[test]
+déclaration champ d'application TestSansQualiteDeConseiller:
+  cas champ d'application ConseillerDuSalarieL2411_21
+
+champ d'application TestSansQualiteDeConseiller:
+  # LEGIARTI000006902315, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne n'a pas la qualité de conseiller du salarié : l'article ne s'applique pas.
+  définition cas.conseiller_du_salarié égal à faux
+  définition cas.assistance_selon_L_1232_4 égal à vrai
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  assertion cas.sort_du_licenciement = HorsChamp
+
+#[test]
+déclaration champ d'application TestSansAssistanceL1232_4:
+  cas champ d'application ConseillerDuSalarieL2411_21
+
+champ d'application TestSansAssistanceL1232_4:
+  # LEGIARTI000006902315, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'assistance n'est pas dans les conditions de L. 1232-4 : l'article ne s'applique pas.
+  définition cas.conseiller_du_salarié égal à vrai
+  définition cas.assistance_selon_L_1232_4 égal à faux
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  assertion cas.sort_du_licenciement = HorsChamp
+
+#[test]
+déclaration champ d'application TestAutorisationRefusee:
+  cas champ d'application ConseillerDuSalarieL2411_21
+
+champ d'application TestAutorisationRefusee:
+  # LEGIARTI000006902315, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; protection applicable, autorisation refusée : licenciement prohibé.
+  définition cas.conseiller_du_salarié égal à vrai
+  définition cas.assistance_selon_L_1232_4 égal à vrai
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Refusée
+  assertion cas.sort_du_licenciement = LicenciementProhibé
+
+#[test]
+déclaration champ d'application TestAutorisationNonStatuee:
+  cas champ d'application ConseillerDuSalarieL2411_21
+
+champ d'application TestAutorisationNonStatuee:
+  # LEGIARTI000006902315, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; protection applicable, aucune décision encore intervenue : licenciement prohibé.
+  définition cas.conseiller_du_salarié égal à vrai
+  définition cas.assistance_selon_L_1232_4 égal à vrai
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à NonStatuée
+  assertion cas.sort_du_licenciement = LicenciementProhibé
+
+#[test]
+déclaration champ d'application TestAutorisationInconnue:
+  cas champ d'application ConseillerDuSalarieL2411_21
+
+champ d'application TestAutorisationInconnue:
+  # LEGIARTI000006902315, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; protection applicable, état de l'autorisation non établi : sortie indéterminée.
+  définition cas.conseiller_du_salarié égal à vrai
+  définition cas.assistance_selon_L_1232_4 égal à vrai
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Inconnue
+  assertion cas.sort_du_licenciement = LicenciementIndéterminé
+```

@@ -1,0 +1,99 @@
+#### Article L2353-21|LEGIARTI000006902266
+
+Les documents communiqués aux représentants des salariés comportent au moins une version en français.
+
+Interface `DocumentsCommuniquésAuxReprésentants@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération DocumentsCommuniquésAuxReprésentantsLangue:
+  -- Français
+  -- AutreLangue
+  -- LangueInconnue
+
+déclaration énumération DocumentsCommuniquésAuxReprésentantsConformité:
+  -- HorsChamp
+  -- Conforme
+  -- NonConforme
+  -- DonnéeManquante
+
+déclaration champ d'application DocumentsCommuniquésAuxReprésentants:
+  entrée date_d_application contenu date
+  entrée document_communiqué_aux_représentants_des_salariés contenu booléen
+  entrée langues_des_versions_du_document contenu liste de DocumentsCommuniquésAuxReprésentantsLangue
+  résultat conformité_du_document contenu DocumentsCommuniquésAuxReprésentantsConformité
+
+champ d'application DocumentsCommuniquésAuxReprésentants:
+  # LEGIARTI000006902266, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # LEGIARTI000006902266, alinéa 1 : « Les documents communiqués aux représentants des salariés comportent au moins une version en français. »
+  définition conformité_du_document égal à
+    # LEGIARTI000006902266, alinéa 1 : un document non communiqué aux représentants est hors champ.
+    si non document_communiqué_aux_représentants_des_salariés alors HorsChamp
+    # LEGIARTI000006902266, alinéa 1 : une version française connue suffit.
+    sinon si existe langue parmi langues_des_versions_du_document tel que langue = Français alors Conforme
+    # LEGIARTI000006902266, alinéa 1 : une version de langue inconnue pourrait être le français.
+    sinon si existe langue parmi langues_des_versions_du_document tel que langue = LangueInconnue alors DonnéeManquante
+    # LEGIARTI000006902266, alinéa 1 : aucune version française ni de langue inconnue.
+    sinon NonConforme
+
+#[test]
+déclaration champ d'application TestDocumentNonCommuniqué:
+  cas champ d'application DocumentsCommuniquésAuxReprésentants
+
+champ d'application TestDocumentNonCommuniqué:
+  # LEGIARTI000006902266, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : document non communiqué, avec pourtant une version française ; HorsChamp l'emporte.
+  définition cas.document_communiqué_aux_représentants_des_salariés égal à faux
+  définition cas.langues_des_versions_du_document égal à [Français]
+  assertion cas.conformité_du_document = HorsChamp
+
+#[test]
+déclaration champ d'application TestDocumentAvecVersionFrançaise:
+  cas champ d'application DocumentsCommuniquésAuxReprésentants
+
+champ d'application TestDocumentAvecVersionFrançaise:
+  # LEGIARTI000006902266, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : version française connue parmi d'autres versions ; Conforme l'emporte sur DonnéeManquante.
+  définition cas.document_communiqué_aux_représentants_des_salariés égal à vrai
+  définition cas.langues_des_versions_du_document égal à [LangueInconnue; Français; AutreLangue]
+  assertion cas.conformité_du_document = Conforme
+
+#[test]
+déclaration champ d'application TestDocumentSansFrançaisAvecLangueInconnue:
+  cas champ d'application DocumentsCommuniquésAuxReprésentants
+
+champ d'application TestDocumentSansFrançaisAvecLangueInconnue:
+  # LEGIARTI000006902266, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : aucune version française connue, mais une version de langue inconnue.
+  définition cas.document_communiqué_aux_représentants_des_salariés égal à vrai
+  définition cas.langues_des_versions_du_document égal à [AutreLangue; LangueInconnue]
+  assertion cas.conformité_du_document = DonnéeManquante
+
+#[test]
+déclaration champ d'application TestDocumentSansFrançaisNiLangueInconnue:
+  cas champ d'application DocumentsCommuniquésAuxReprésentants
+
+champ d'application TestDocumentSansFrançaisNiLangueInconnue:
+  # LEGIARTI000006902266, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : versions toutes connues comme non françaises.
+  définition cas.document_communiqué_aux_représentants_des_salariés égal à vrai
+  définition cas.langues_des_versions_du_document égal à [AutreLangue]
+  assertion cas.conformité_du_document = NonConforme
+
+#[test]
+déclaration champ d'application TestDocumentSansVersion:
+  cas champ d'application DocumentsCommuniquésAuxReprésentants
+
+champ d'application TestDocumentSansVersion:
+  # LEGIARTI000006902266, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : liste de versions vide ; aucune version en français.
+  définition cas.document_communiqué_aux_représentants_des_salariés égal à vrai
+  définition cas.langues_des_versions_du_document égal à []
+  assertion cas.conformité_du_document = NonConforme
+```
