@@ -58,7 +58,8 @@ type Scenario = {
 
 let { data }: PageProps = $props()
 let scenarios = $derived(data.results.scenarios as Scenario[])
-const archive = 'https://github.com/theonaciri/bugdeloi/tree/main/replications/lisnard-2027'
+// Snapshot des données et modèles audités pour cette édition du dossier.
+const archive = 'https://github.com/theonaciri/bugdeloi/tree/5b9f4cac13e81c4b9195d48739d9003f7ee489b9/replications/lisnard-2027'
 const labels: Record<string, string> = {
   refute: 'Réfuté dans les textes cités',
   partiel: 'Partiellement étayé',
