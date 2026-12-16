@@ -1,0 +1,164 @@
+#### Article L932-27|LEGIARTI000006745772
+
+Est regardé comme Etat de situation du risque : a) L'Etat où a été souscrit le bulletin d'adhésion au règlement ou le contrat s'il s'agit d'un bulletin d'adhésion ou d'un contrat d'une durée inférieure ou égale à quatre mois et relatif à des risques encourus au cours d'un déplacement, quelle que soit la branche dont relèvent ces risques ; b) Dans les autres cas, l'Etat où est situé l'établissement de l'adhérent auquel le bulletin d'adhésion ou le contrat se rapporte, s'il s'agit d'une opération collective à adhésion obligatoire ou à adhésion facultative, ou bien, s'il s'agit d'une opération individuelle, l'Etat dans lequel le participant a sa résidence principale.
+
+Interface `ÉtatDeSituationDuRisquePrevoyance@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L'appelant fournit la nature de l'opération, l'indicateur d'un bulletin d'adhésion ou d'un contrat d'une durée inférieure ou égale à quatre mois relatif à des risques encourus au cours d'un déplacement, et les trois États candidats sous forme de codes entiers optionnels. La sortie est l'État de situation du risque, `Absent` quand l'État lu par la règle applicable n'est pas connu, et la règle appliquée.
+
+```catala
+déclaration énumération ÉtatDeSituationDuRisquePrevoyanceNature:
+  -- OpérationCollectiveÀAdhésionObligatoire
+  -- OpérationCollectiveÀAdhésionFacultative
+  -- OpérationIndividuelle
+
+déclaration énumération ÉtatDeSituationDuRisquePrevoyanceRègle:
+  -- ÉtatDeSouscription
+  -- ÉtatDeLÉtablissementDeLAdhérent
+  -- ÉtatDeLaRésidencePrincipaleDuParticipant
+
+déclaration champ d'application ÉtatDeSituationDuRisquePrevoyance:
+  entrée date_d_application contenu date
+  entrée nature_de_l_opération contenu ÉtatDeSituationDuRisquePrevoyanceNature
+  entrée bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement contenu booléen
+  entrée état_où_le_bulletin_ou_le_contrat_a_été_souscrit contenu optionnel de entier
+  entrée état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte contenu optionnel de entier
+  entrée état_de_la_résidence_principale_du_participant contenu optionnel de entier
+  résultat état_de_situation_du_risque contenu optionnel de entier
+  résultat règle_appliquée contenu ÉtatDeSituationDuRisquePrevoyanceRègle
+
+champ d'application ÉtatDeSituationDuRisquePrevoyance:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # CSS, article L932-27, a) : l’État où le bulletin d’adhésion ou le contrat a été souscrit, s’il a une durée inférieure ou égale à quatre mois et est relatif à des risques encourus au cours d’un déplacement.
+  définition état_de_situation_du_risque sous condition bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement conséquence égal à état_où_le_bulletin_ou_le_contrat_a_été_souscrit
+  # CSS, article L932-27, a) : la règle appliquée est alors l’État de souscription, quelle que soit la nature de l’opération.
+  définition règle_appliquée sous condition bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement conséquence égal à ÉtatDeSouscription
+
+  # CSS, article L932-27, b) : dans les autres cas, l’État de l’établissement de l’adhérent pour une opération collective, ou l’État de la résidence principale du participant pour une opération individuelle.
+  définition état_de_situation_du_risque sous condition non bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement conséquence égal à
+    selon nature_de_l_opération sous forme
+    -- OpérationCollectiveÀAdhésionObligatoire : état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte
+    -- OpérationCollectiveÀAdhésionFacultative : état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte
+    -- OpérationIndividuelle : état_de_la_résidence_principale_du_participant
+
+  # CSS, article L932-27, b) : dans les autres cas, la règle appliquée suit la nature de l’opération.
+  définition règle_appliquée sous condition non bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement conséquence égal à
+    selon nature_de_l_opération sous forme
+    -- OpérationCollectiveÀAdhésionObligatoire : ÉtatDeLÉtablissementDeLAdhérent
+    -- OpérationCollectiveÀAdhésionFacultative : ÉtatDeLÉtablissementDeLAdhérent
+    -- OpérationIndividuelle : ÉtatDeLaRésidencePrincipaleDuParticipant
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceSouscriptionIndividuelle:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceSouscriptionIndividuelle:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; résultat attendu Présent contenu 11 et ÉtatDeSouscription, même pour une opération individuelle.
+  définition cas.nature_de_l_opération égal à OpérationIndividuelle
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à vrai
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Présent contenu 11
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Présent contenu 22
+  définition cas.état_de_la_résidence_principale_du_participant égal à Présent contenu 33
+  assertion cas.état_de_situation_du_risque = Présent contenu 11
+  assertion cas.règle_appliquée = ÉtatDeSouscription
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceEtablissementObligatoire:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceEtablissementObligatoire:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; résultat attendu Présent contenu 24 et ÉtatDeLÉtablissementDeLAdhérent.
+  définition cas.nature_de_l_opération égal à OpérationCollectiveÀAdhésionObligatoire
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à faux
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Présent contenu 12
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Présent contenu 24
+  définition cas.état_de_la_résidence_principale_du_participant égal à Présent contenu 34
+  assertion cas.état_de_situation_du_risque = Présent contenu 24
+  assertion cas.règle_appliquée = ÉtatDeLÉtablissementDeLAdhérent
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceEtablissementFacultative:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceEtablissementFacultative:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; résultat attendu Présent contenu 25 et ÉtatDeLÉtablissementDeLAdhérent.
+  définition cas.nature_de_l_opération égal à OpérationCollectiveÀAdhésionFacultative
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à faux
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Présent contenu 13
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Présent contenu 25
+  définition cas.état_de_la_résidence_principale_du_participant égal à Présent contenu 35
+  assertion cas.état_de_situation_du_risque = Présent contenu 25
+  assertion cas.règle_appliquée = ÉtatDeLÉtablissementDeLAdhérent
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceResidenceIndividuelle:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceResidenceIndividuelle:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; résultat attendu Présent contenu 36 et ÉtatDeLaRésidencePrincipaleDuParticipant.
+  définition cas.nature_de_l_opération égal à OpérationIndividuelle
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à faux
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Présent contenu 14
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Présent contenu 26
+  définition cas.état_de_la_résidence_principale_du_participant égal à Présent contenu 36
+  assertion cas.état_de_situation_du_risque = Présent contenu 36
+  assertion cas.règle_appliquée = ÉtatDeLaRésidencePrincipaleDuParticipant
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceSouscriptionAbsente:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceSouscriptionAbsente:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; État de souscription inconnu, résultat attendu Absent et ÉtatDeSouscription, sans repli sur les autres États.
+  définition cas.nature_de_l_opération égal à OpérationCollectiveÀAdhésionObligatoire
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à vrai
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Absent
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Présent contenu 27
+  définition cas.état_de_la_résidence_principale_du_participant égal à Présent contenu 37
+  assertion cas.état_de_situation_du_risque = Absent
+  assertion cas.règle_appliquée = ÉtatDeSouscription
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceEtablissementAbsent:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceEtablissementAbsent:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; État de l’établissement inconnu, résultat attendu Absent et ÉtatDeLÉtablissementDeLAdhérent, sans repli sur les autres États.
+  définition cas.nature_de_l_opération égal à OpérationCollectiveÀAdhésionFacultative
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à faux
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Présent contenu 18
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Absent
+  définition cas.état_de_la_résidence_principale_du_participant égal à Présent contenu 38
+  assertion cas.état_de_situation_du_risque = Absent
+  assertion cas.règle_appliquée = ÉtatDeLÉtablissementDeLAdhérent
+
+#[test]
+déclaration champ d'application TestEtatDeSituationDuRisquePrevoyanceResidenceAbsente:
+  cas champ d'application ÉtatDeSituationDuRisquePrevoyance
+
+champ d'application TestEtatDeSituationDuRisquePrevoyanceResidenceAbsente:
+  # LEGIARTI000006745772, version applicable du 2006-06-24 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; État de la résidence principale inconnu, résultat attendu Absent et ÉtatDeLaRésidencePrincipaleDuParticipant, sans repli sur les autres États.
+  définition cas.nature_de_l_opération égal à OpérationIndividuelle
+  définition cas.bulletin_ou_contrat_d_une_durée_inférieure_ou_égale_à_quatre_mois_et_relatif_à_des_risques_encourus_au_cours_d_un_déplacement égal à faux
+  définition cas.état_où_le_bulletin_ou_le_contrat_a_été_souscrit égal à Présent contenu 19
+  définition cas.état_de_l_établissement_de_l_adhérent_auquel_le_bulletin_ou_le_contrat_se_rapporte égal à Présent contenu 29
+  définition cas.état_de_la_résidence_principale_du_participant égal à Absent
+  assertion cas.état_de_situation_du_risque = Absent
+  assertion cas.règle_appliquée = ÉtatDeLaRésidencePrincipaleDuParticipant
+```
