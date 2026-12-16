@@ -1408,8 +1408,12 @@ export function pickWriter(
   writers: ModelSpec[],
   limitedUntil: Map<string, number>,
   now = Date.now(),
+  offset = 0,
 ): ModelSpec | null {
-  return writers.find((w) => (limitedUntil.get(w.raw) ?? 0) <= now) ?? null
+  if (writers.length === 0) return null
+  const start = ((offset % writers.length) + writers.length) % writers.length
+  const rotated = [...writers.slice(start), ...writers.slice(0, start)]
+  return rotated.find((w) => (limitedUntil.get(w.raw) ?? 0) <= now) ?? null
 }
 
 /** Journal local des tâches déjà échouées, pour ne pas les reprendre en boucle toutes les 10 min. */
@@ -1547,7 +1551,7 @@ async function runSingleBatch(
   // Un modèle gratuit rend souvent un 429 passager : deux essais espacés avant de le déclarer épuisé.
   const quotaHits = new Map<string, number>()
 
-  async function worker() {
+  async function worker(workerIndex: number) {
     while (queue.length > 0) {
       const claim = queue.shift()
       if (!claim) break
@@ -1578,7 +1582,9 @@ async function runSingleBatch(
       let missingDep = false
       let attempts = 0
       while (attempts < 3) {
-        const writer = pickWriter(opts.writers, limitedUntil)
+        // Chaque travailleur part d'un rédacteur différent : les modèles gratuits sont ainsi répartis
+        // au lieu d'être tous sollicités en même temps, ce qui déclenche leurs limites de débit.
+        const writer = pickWriter(opts.writers, limitedUntil, Date.now(), workerIndex + attempts)
         if (!writer) break
         attempts++
         console.log(`[EN COURS] ${relPath} (${writer.model})`)
@@ -1658,7 +1664,7 @@ async function runSingleBatch(
   }
 
   try {
-    await Promise.all(Array.from({ length: Math.min(effConc, claims.length) }, () => worker()))
+    await Promise.all(Array.from({ length: Math.min(effConc, claims.length) }, (_, i) => worker(i)))
   } finally {
     clearInterval(beatTimer)
   }

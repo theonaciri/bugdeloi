@@ -324,6 +324,9 @@ describe('scripts/factory.ts', () => {
     expect(pickWriter(writers, limitedUntil)).toBeNull()
     // Le plafond expire : le rédacteur redevient disponible sans redémarrer la boucle.
     expect(pickWriter(writers, limitedUntil, Date.now() + 120_000)?.model).toBe('claude-haiku-5-5')
+    // Deux travailleurs partent de rédacteurs différents pour ne pas saturer le même modèle gratuit.
+    expect(pickWriter(writers, new Map(), Date.now(), 1)?.model).toBe('subq-savant-1.4-free')
+    expect(pickWriter(writers, new Map(), Date.now(), 2)?.model).toBe('claude-haiku-5-5')
   })
 
   test('une tâche échouée deux fois est laissée de côté pendant 12 h', () => {
