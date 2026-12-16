@@ -1,0 +1,245 @@
+#### Article L541-2|LEGIARTI000006743353
+
+L'allocation et son complément éventuel sont attribués au vu de la décision de la commission mentionnée à l'article L. 146-9 du code de l'action sociale et des familles appréciant si l'état de l'enfant ou de l'adolescent justifie cette attribution. Lorsque la personne ayant la charge de l'enfant handicapé ne donne pas suite aux mesures préconisées par la commission, l'allocation peut être suspendue ou supprimée dans les mêmes conditions et après audition de cette personne sur sa demande.
+
+Interface `AttributionAeehL541_2@v1`. Version applicable à compter du 2005-02-12, sans date de fin connue.
+
+Cette interface décrit l'attribution de l'allocation d'éducation de l'enfant handicapé et de son complément au vu de la décision de la commission, puis la suspension ou suppression possible quand les mesures préconisées ne sont pas suivies. La sanction est une faculté : la sortie indique seulement si elle est prononçable.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération AttributionAeehL541_2DécisionCommission:
+  -- Favorable
+  -- Défavorable
+
+déclaration énumération AttributionAeehL541_2StatutSanction:
+  -- Prononçable
+  -- NonPrononçable
+  -- ÀQualifier
+
+déclaration champ d'application AttributionAeehL541_2:
+  entrée date_d_application contenu date
+  entrée décision_de_la_commission_l146_9_casf contenu AttributionAeehL541_2DécisionCommission
+  entrée des_mesures_ont_été_préconisées contenu booléen
+  entrée la_personne_ayant_charge_a_donné_suite_aux_mesures contenu booléen
+  entrée la_personne_a_demandé_une_audition contenu booléen
+  entrée l_audition_a_eu_lieu contenu booléen
+  entrée nouvelle_décision_de_la_commission_pour_sanction contenu booléen
+  entrée lecture_memes_conditions_exige_decision_commission contenu optionnel de booléen
+  entrée appréciation_opportunité_de_la_suspension_ou_suppression contenu booléen
+  résultat allocation_et_complément_attribués contenu booléen
+  résultat suspension_ou_suppression_prononçable contenu AttributionAeehL541_2StatutSanction
+  résultat audition_faite_quand_demandée contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application AttributionAeehL541_2:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-02-12|
+
+  # LEGIARTI000006743353, première phrase : l'allocation et son complément éventuel sont attribués au vu de la décision de la commission appréciant si l'état de l'enfant ou de l'adolescent justifie cette attribution.
+  définition allocation_et_complément_attribués égal à
+    selon décision_de_la_commission_l146_9_casf sous forme
+    -- Favorable : vrai
+    -- Défavorable : faux
+
+  # LEGIARTI000006743353, deuxième phrase : la suspension ou la suppression ne peut intervenir qu'après audition de la personne ayant la charge de l'enfant handicapé sur sa demande.
+  définition audition_faite_quand_demandée égal à
+    si non la_personne_a_demandé_une_audition alors vrai
+    sinon l_audition_a_eu_lieu
+
+  # LEGIARTI000006743353, deuxième phrase : lorsque la personne ayant la charge de l'enfant handicapé ne donne pas suite aux mesures préconisées, l'allocation peut être suspendue ou supprimée dans les mêmes conditions et après audition.
+  définition suspension_ou_suppression_prononçable égal à
+    si non allocation_et_complément_attribués
+      ou non des_mesures_ont_été_préconisées
+      ou la_personne_ayant_charge_a_donné_suite_aux_mesures
+      ou non audition_faite_quand_demandée
+      ou non appréciation_opportunité_de_la_suspension_ou_suppression
+    alors NonPrononçable
+    sinon si nouvelle_décision_de_la_commission_pour_sanction alors Prononçable
+    sinon (
+      selon lecture_memes_conditions_exige_decision_commission sous forme
+      -- Présent contenu lecture_exige_decision_commission :
+        (si lecture_exige_decision_commission alors NonPrononçable sinon Prononçable)
+      -- Absent : ÀQualifier
+    )
+
+#[test]
+déclaration champ d'application TestAttributionFavorableSansMesures:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestAttributionFavorableSansMesures:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision favorable et aucune mesure préconisée, donc pas de sanction.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à faux
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à faux
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à faux
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Absent
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à faux
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = NonPrononçable
+
+#[test]
+déclaration champ d'application TestAttributionDefavorable:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestAttributionDefavorable:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision défavorable, donc allocation non attribuée.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Défavorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à faux
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à vrai
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Présent contenu faux
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = faux
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = NonPrononçable
+
+#[test]
+déclaration champ d'application TestSanctionPrononcableNouvelleDecision:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionPrononcableNouvelleDecision:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesures non suivies, audition demandée et tenue, nouvelle décision de commission rendue.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à vrai
+  définition cas.l_audition_a_eu_lieu égal à vrai
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à vrai
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Absent
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = Prononçable
+
+#[test]
+déclaration champ d'application TestSanctionAQualifier:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionAQualifier:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; préalables réunis, pas de nouvelle décision, lecture des « mêmes conditions » non arrêtée.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à vrai
+  définition cas.l_audition_a_eu_lieu égal à vrai
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à faux
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Absent
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = ÀQualifier
+
+#[test]
+déclaration champ d'application TestSanctionLectureASansNouvelleDecision:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionLectureASansNouvelleDecision:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; préalables réunis, lecture A retenue (pas de nouvelle décision de commission exigée).
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à faux
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à faux
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Présent contenu faux
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = Prononçable
+
+#[test]
+déclaration champ d'application TestSanctionLectureBNouvelleDecisionExigee:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionLectureBNouvelleDecisionExigee:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; préalables réunis, lecture B retenue (nouvelle décision de commission exigée) mais absente.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à faux
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à faux
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Présent contenu vrai
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = NonPrononçable
+
+#[test]
+déclaration champ d'application TestSanctionAuditionDemandeeNonTenue:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionAuditionDemandeeNonTenue:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; audition demandée mais non tenue, sanction non prononçable.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à vrai
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à vrai
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Absent
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = faux
+  assertion cas.suspension_ou_suppression_prononçable = NonPrononçable
+
+#[test]
+déclaration champ d'application TestSanctionMesuresSuivies:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionMesuresSuivies:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesures préconisées suivies, sanction non prononçable.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à vrai
+  définition cas.la_personne_a_demandé_une_audition égal à faux
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à vrai
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Absent
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à vrai
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = NonPrononçable
+
+#[test]
+déclaration champ d'application TestSanctionSansOpportunite:
+  cas champ d'application AttributionAeehL541_2
+
+champ d'application TestSanctionSansOpportunite:
+  # LEGIARTI000006743353, version applicable du 2005-02-12 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; préalables réunis mais opportunité de suspension ou suppression non retenue.
+  définition cas.décision_de_la_commission_l146_9_casf égal à Favorable
+  définition cas.des_mesures_ont_été_préconisées égal à vrai
+  définition cas.la_personne_ayant_charge_a_donné_suite_aux_mesures égal à faux
+  définition cas.la_personne_a_demandé_une_audition égal à faux
+  définition cas.l_audition_a_eu_lieu égal à faux
+  définition cas.nouvelle_décision_de_la_commission_pour_sanction égal à vrai
+  définition cas.lecture_memes_conditions_exige_decision_commission égal à Absent
+  définition cas.appréciation_opportunité_de_la_suspension_ou_suppression égal à faux
+  assertion cas.allocation_et_complément_attribués = vrai
+  assertion cas.audition_faite_quand_demandée = vrai
+  assertion cas.suspension_ou_suppression_prononçable = NonPrononçable
+```

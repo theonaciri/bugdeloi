@@ -1,0 +1,103 @@
+#### Article L581-5|LEGIARTI000006743452
+
+Sauf dans le cas où il est fait application du premier alinéa de l'article 7 de la loi n° 75-618 du 11 juillet 1975 relative au recouvrement public des pensions alimentaires, les sommes à recouvrer par l'organisme débiteur sont majorées de frais de gestion et de recouvrement dont le montant est fixé par décret en Conseil d'Etat. Ces frais ne peuvent être mis à la charge du créancier d'aliments.
+
+Interface `FraisGestionRecouvrementCreancesAlimentairesL581_5@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit l'application éventuelle du premier alinéa de l'article 7 de la loi n° 75-618 du 11 juillet 1975, le montant à recouvrer et, en entrée optionnelle, les frais de gestion et de recouvrement fixés par décret. La fiche calcule si la majoration s'applique, le montant majoré, avec `ÀQualifier` lorsque les frais manquent alors que la majoration s'applique, et constate que les frais ne sont jamais à la charge du créancier d'aliments.
+
+```catala
+déclaration énumération FraisGestionRecouvrementCreancesAlimentairesL581_5Montant:
+  -- Établi contenu argent
+  -- ÀQualifier
+
+déclaration champ d'application FraisGestionRecouvrementCreancesAlimentairesL581_5:
+  entrée date_d_application contenu date
+  entrée application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 contenu booléen
+  entrée montant_à_recouvrer contenu argent
+  entrée frais_de_gestion_et_de_recouvrement contenu optionnel de argent
+  résultat majoration_appliquée contenu booléen
+  résultat montant_majoré contenu FraisGestionRecouvrementCreancesAlimentairesL581_5Montant
+  résultat frais_a_la_charge_du_creancier_d_aliments contenu booléen
+
+champ d'application FraisGestionRecouvrementCreancesAlimentairesL581_5:
+  # LEGIARTI000006743452, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L581-5, première phrase : sauf application du premier alinéa de l'article 7 de la loi n° 75-618 du 11 juillet 1975, les sommes à recouvrer par l'organisme débiteur sont majorées de frais de gestion et de recouvrement.
+  étiquette majoration_generale
+  définition majoration_appliquée sous condition non application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 conséquence égal à vrai
+
+  # CSS, article L581-5, première phrase : « Sauf dans le cas où il est fait application du premier alinéa de l'article 7 de la loi n° 75-618 du 11 juillet 1975 »
+  exception majoration_generale
+  définition majoration_appliquée sous condition application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 conséquence égal à faux
+
+  # CSS, article L581-5, première phrase : les sommes à recouvrer sont majorées des frais de gestion et de recouvrement, dont le montant est fixé par décret ; dans le cas d'exception, le montant à recouvrer est inchangé.
+  définition montant_majoré égal à
+    selon frais_de_gestion_et_de_recouvrement sous forme
+    -- Présent contenu frais : (si majoration_appliquée alors Établi contenu (montant_à_recouvrer + frais) sinon Établi contenu montant_à_recouvrer)
+    -- Absent : (si majoration_appliquée alors ÀQualifier sinon Établi contenu montant_à_recouvrer)
+
+  # CSS, article L581-5, deuxième phrase : « Ces frais ne peuvent être mis à la charge du créancier d'aliments. »
+  définition frais_a_la_charge_du_creancier_d_aliments égal à faux
+
+#[test]
+déclaration champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5MajorationAvecFrais:
+  cas champ d'application FraisGestionRecouvrementCreancesAlimentairesL581_5
+
+champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5MajorationAvecFrais:
+  # LEGIARTI000006743452, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 égal à faux
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; 1 000 € + 50 € = 1 050 €.
+  définition cas.montant_à_recouvrer égal à 1 000 €
+  définition cas.frais_de_gestion_et_de_recouvrement égal à Présent contenu 50 €
+  assertion cas.montant_majoré = Établi contenu 1 050 €
+  assertion cas.majoration_appliquée = vrai
+  assertion cas.frais_a_la_charge_du_creancier_d_aliments = faux
+
+#[test]
+déclaration champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5MajorationSansFrais:
+  cas champ d'application FraisGestionRecouvrementCreancesAlimentairesL581_5
+
+champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5MajorationSansFrais:
+  # LEGIARTI000006743452, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 égal à faux
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; frais absents alors que la majoration s'applique, donc ÀQualifier.
+  définition cas.montant_à_recouvrer égal à 1 000 €
+  définition cas.frais_de_gestion_et_de_recouvrement égal à Absent
+  assertion cas.montant_majoré = ÀQualifier
+  assertion cas.majoration_appliquée = vrai
+  assertion cas.frais_a_la_charge_du_creancier_d_aliments = faux
+
+#[test]
+déclaration champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5ExceptionAvecFrais:
+  cas champ d'application FraisGestionRecouvrementCreancesAlimentairesL581_5
+
+champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5ExceptionAvecFrais:
+  # LEGIARTI000006743452, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 égal à vrai
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; 1 000 € inchangé malgré 50 € de frais présents, car l'exception s'applique.
+  définition cas.montant_à_recouvrer égal à 1 000 €
+  définition cas.frais_de_gestion_et_de_recouvrement égal à Présent contenu 50 €
+  assertion cas.montant_majoré = Établi contenu 1 000 €
+  assertion cas.majoration_appliquée = faux
+  assertion cas.frais_a_la_charge_du_creancier_d_aliments = faux
+
+#[test]
+déclaration champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5ExceptionSansFrais:
+  cas champ d'application FraisGestionRecouvrementCreancesAlimentairesL581_5
+
+champ d'application TestFraisGestionRecouvrementCreancesAlimentairesL581_5ExceptionSansFrais:
+  # LEGIARTI000006743452, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.application_du_premier_aliena_de_l_article_7_de_la_loi_75_618 égal à vrai
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; 1 000 € inchangé, frais absents sans effet hors majoration.
+  définition cas.montant_à_recouvrer égal à 1 000 €
+  définition cas.frais_de_gestion_et_de_recouvrement égal à Absent
+  assertion cas.montant_majoré = Établi contenu 1 000 €
+  assertion cas.majoration_appliquée = faux
+  assertion cas.frais_a_la_charge_du_creancier_d_aliments = faux
+```

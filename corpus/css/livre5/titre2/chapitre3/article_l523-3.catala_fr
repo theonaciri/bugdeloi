@@ -1,0 +1,121 @@
+#### Article L523-3|LEGIARTI000006743297
+
+Le décret en Conseil d'Etat prévu à l'article L. 584-1 fixe les taux respectifs de l'allocation dans les deux cas suivants : 1°) l'enfant est orphelin de père et de mère ou se trouve dans une situation qui y est assimilée, au sens de l'article L. 523-1 ; 2°) l'enfant est orphelin de père ou de mère ou se trouve dans une situation qui y est assimilée, au sens de l'article L. 523-1.
+
+Interface `TauxAllocationSoutienFamilial@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’article ne fixe aucun taux : il désigne les deux cas de l’allocation de soutien familial et renvoie les taux au décret prévu à l’article L. 584-1 du code de la sécurité sociale. L’interface détermine le cas applicable à partir des qualifications reçues en entrée, notamment les situations assimilées au sens de l’article L. 523-1, et reçoit les taux fixés par le décret sans les déduire.
+
+```catala
+déclaration énumération TauxAllocationSoutienFamilialCas:
+  -- OrphelinDePèreEtDeMère
+  -- OrphelinDUnSeulParent
+  -- AucunDesDeuxCas
+
+déclaration champ d'application TauxAllocationSoutienFamilial:
+  entrée date_d_application contenu date
+  entrée enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 contenu booléen
+  entrée enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 contenu booléen
+  entrée taux_fixé_par_décret_pour_le_1 contenu argent
+  entrée taux_fixé_par_décret_pour_le_2 contenu argent
+  résultat cas_applicable contenu TauxAllocationSoutienFamilialCas
+  résultat taux_applicable contenu optionnel de argent
+
+champ d'application TauxAllocationSoutienFamilial:
+  # LEGIARTI000006743297, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L523-3, alinéa unique, 1° : l’enfant est orphelin de père et de mère ou se trouve dans une situation qui y est assimilée, au sens de l’article L. 523-1 ; ce cas, le plus précis, est retenu en premier.
+  définition cas_applicable sous condition enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 conséquence égal à OrphelinDePèreEtDeMère
+
+  # CSS, article L523-3, alinéa unique, 2° : l’enfant est orphelin de père ou de mère, c’est-à-dire d’un seul parent, ou se trouve dans une situation qui y est assimilée, au sens de l’article L. 523-1 ; ce cas ne s’applique que si le 1° ne s’applique pas.
+  définition cas_applicable sous condition enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 et non enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 conséquence égal à OrphelinDUnSeulParent
+
+  # CSS, article L523-3, alinéa unique : hors les deux cas du 1° et du 2°, aucun des deux cas ne s’applique.
+  définition cas_applicable sous condition non enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 et non enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 conséquence égal à AucunDesDeuxCas
+
+  définition taux_applicable égal à
+    selon cas_applicable sous forme
+    # CSS, article L523-3, alinéa unique, 1° : le décret en Conseil d’État prévu à l’article L. 584-1 fixe le taux de ce cas, reçu en entrée et non ingéré.
+    -- OrphelinDePèreEtDeMère : Présent contenu taux_fixé_par_décret_pour_le_1
+    # CSS, article L523-3, alinéa unique, 2° : le décret en Conseil d’État prévu à l’article L. 584-1 fixe le taux de ce cas, reçu en entrée et non ingéré.
+    -- OrphelinDUnSeulParent : Présent contenu taux_fixé_par_décret_pour_le_2
+    # CSS, article L523-3, alinéa unique : hors les deux cas, aucun taux fixé par le décret ne s’applique.
+    -- AucunDesDeuxCas : Absent
+
+#[test]
+déclaration champ d'application TestTauxAllocationSoutienFamilialCas1:
+  cas champ d'application TauxAllocationSoutienFamilial
+
+champ d'application TestTauxAllocationSoutienFamilialCas1:
+  # LEGIARTI000006743297, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # CSS, article L523-3, alinéa unique, 1° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 égal à vrai
+  # CSS, article L523-3, alinéa unique, 2° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 égal à faux
+  # CSS, article L523-3, alinéa unique : taux du 1° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 2°.
+  définition cas.taux_fixé_par_décret_pour_le_1 égal à 450 €
+  # CSS, article L523-3, alinéa unique : taux du 2° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 1°.
+  définition cas.taux_fixé_par_décret_pour_le_2 égal à 250 €
+  # CSS, article L523-3, alinéa unique : résultat attendu calculé à la main selon le cas retenu. Cas d’essai synthétique : montant attendu déduit des valeurs choisies ci-dessus, absent du texte.
+  assertion cas.cas_applicable = OrphelinDePèreEtDeMère
+  assertion cas.taux_applicable = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestTauxAllocationSoutienFamilialCas2:
+  cas champ d'application TauxAllocationSoutienFamilial
+
+champ d'application TestTauxAllocationSoutienFamilialCas2:
+  # LEGIARTI000006743297, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # CSS, article L523-3, alinéa unique, 1° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 égal à faux
+  # CSS, article L523-3, alinéa unique, 2° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 égal à vrai
+  # CSS, article L523-3, alinéa unique : taux du 1° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 2°.
+  définition cas.taux_fixé_par_décret_pour_le_1 égal à 450 €
+  # CSS, article L523-3, alinéa unique : taux du 2° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 1°.
+  définition cas.taux_fixé_par_décret_pour_le_2 égal à 250 €
+  # CSS, article L523-3, alinéa unique : résultat attendu calculé à la main selon le cas retenu. Cas d’essai synthétique : montant attendu déduit des valeurs choisies ci-dessus, absent du texte.
+  assertion cas.cas_applicable = OrphelinDUnSeulParent
+  assertion cas.taux_applicable = Présent contenu 250 €
+
+#[test]
+déclaration champ d'application TestTauxAllocationSoutienFamilialLesDeuxCas:
+  cas champ d'application TauxAllocationSoutienFamilial
+
+champ d'application TestTauxAllocationSoutienFamilialLesDeuxCas:
+  # LEGIARTI000006743297, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # CSS, article L523-3, alinéa unique, 1° : qualification reçue en entrée, retenue en premier. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 égal à vrai
+  # CSS, article L523-3, alinéa unique, 2° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 égal à vrai
+  # CSS, article L523-3, alinéa unique : taux du 1° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 2°.
+  définition cas.taux_fixé_par_décret_pour_le_1 égal à 450 €
+  # CSS, article L523-3, alinéa unique : taux du 2° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 1°.
+  définition cas.taux_fixé_par_décret_pour_le_2 égal à 250 €
+  # CSS, article L523-3, alinéa unique : résultat attendu calculé à la main selon le cas retenu en premier. Cas d’essai synthétique : montant attendu déduit des valeurs choisies ci-dessus, absent du texte.
+  assertion cas.cas_applicable = OrphelinDePèreEtDeMère
+  assertion cas.taux_applicable = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestTauxAllocationSoutienFamilialAucunCas:
+  cas champ d'application TauxAllocationSoutienFamilial
+
+champ d'application TestTauxAllocationSoutienFamilialAucunCas:
+  # LEGIARTI000006743297, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # CSS, article L523-3, alinéa unique, 1° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_de_père_et_de_mère_ou_situation_assimilée_au_sens_de_L523_1 égal à faux
+  # CSS, article L523-3, alinéa unique, 2° : qualification reçue en entrée. Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.enfant_orphelin_d_un_seul_parent_ou_situation_assimilée_au_sens_de_L523_1 égal à faux
+  # CSS, article L523-3, alinéa unique : taux du 1° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 2°.
+  définition cas.taux_fixé_par_décret_pour_le_1 égal à 450 €
+  # CSS, article L523-3, alinéa unique : taux du 2° fixé par le décret prévu à l’article L. 584-1, reçu en entrée et non ingéré. Cas d’essai synthétique : valeur choisie pour le test, absente du texte, distincte du taux du 1°.
+  définition cas.taux_fixé_par_décret_pour_le_2 égal à 250 €
+  # CSS, article L523-3, alinéa unique : résultat attendu calculé à la main selon le cas retenu. Cas d’essai synthétique : valeurs choisies ci-dessus, absentes du texte.
+  assertion cas.cas_applicable = AucunDesDeuxCas
+  assertion cas.taux_applicable = Absent
+```
