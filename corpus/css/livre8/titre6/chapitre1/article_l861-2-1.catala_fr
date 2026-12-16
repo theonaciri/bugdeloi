@@ -1,0 +1,262 @@
+#### Article L861-2-1|LEGIARTI000006745356
+
+Lorsqu'il est constaté par l'organisme local de sécurité sociale, à l'occasion de l'instruction d'une demande ou lors d'un contrôle, une disproportion marquée entre, d'une part, le train de vie du demandeur ou du bénéficiaire et, d'autre part, les ressources qu'il déclare, une évaluation forfaitaire des éléments de train de vie est effectuée. Cette évaluation forfaitaire est prise en compte pour la détermination du droit à la prestation. Les éléments de train de vie à prendre en compte, qui comprennent notamment le patrimoine mobilier ou immobilier, sont ceux dont la personne a disposé au cours de la période correspondant à la déclaration de ses ressources, en quelque lieu que ce soit, en France ou à l'étranger, et à quelque titre que ce soit. Un décret en Conseil d'Etat fixe les modalités d'application du présent article.
+
+Interface `ÉvaluationForfaitaireTrainDeVie@v1`. Version applicable à compter du 2006-12-22, sans date de fin connue.
+
+L'appelant fournit les qualifications de disproportion et de mode de prise en compte, les ressources déclarées, la période déclarée, les éléments datés et valorisés, ainsi que l'évaluation forfaitaire lorsqu'elle est établie. La sortie retient les éléments possédés pendant la période déclarée et, lorsque le mode est connu et l'évaluation reçue, la base et le montant retenus pour la détermination du droit ; sinon, la base signale l'état à qualifier ou l'évaluation non reçue.
+
+```catala
+déclaration structure ÉlémentDeTrainDeVie:
+  donnée date_de_possession contenu date
+  donnée valeur contenu argent
+
+déclaration énumération ÉvaluationForfaitaireTrainDeVieConstat:
+  -- DisproportionMarquée
+  -- DisproportionNonMarquée
+  -- DisproportionÀQualifier
+
+déclaration énumération ÉvaluationForfaitaireTrainDeVieModeDePriseEnCompte:
+  -- Substitution
+  -- Addition
+
+déclaration énumération ÉvaluationForfaitaireTrainDeVieBaseDuDroit:
+  -- RessourcesDéclaréesSeules
+  -- ForfaitSubstitué
+  -- ForfaitAjouté
+  -- ÉvaluationNonReçue
+  -- BaseÀQualifier
+
+déclaration champ d'application ÉvaluationForfaitaireTrainDeVie:
+  entrée date_d_application contenu date
+  entrée appréciation_disproportion_marquée contenu ÉvaluationForfaitaireTrainDeVieConstat
+  entrée appréciation_mode_de_prise_en_compte contenu optionnel de ÉvaluationForfaitaireTrainDeVieModeDePriseEnCompte
+  entrée ressources_déclarées contenu argent
+  entrée éléments_de_train_de_vie contenu liste de ÉlémentDeTrainDeVie
+  entrée début_de_la_période_déclarée contenu date
+  entrée fin_de_la_période_déclarée contenu date
+  entrée appréciation_fin_de_la_période_incluse contenu booléen
+  entrée évaluation_forfaitaire contenu optionnel de argent
+  résultat éléments_de_train_de_vie_retenus contenu liste de ÉlémentDeTrainDeVie
+  résultat base_du_droit contenu ÉvaluationForfaitaireTrainDeVieBaseDuDroit
+  résultat montant_de_la_base contenu optionnel de argent
+  interne base_si_disproportion_marquée contenu ÉvaluationForfaitaireTrainDeVieBaseDuDroit
+  interne montant_si_disproportion_marquée contenu optionnel de argent
+
+champ d'application ÉvaluationForfaitaireTrainDeVie:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-12-22|
+  # CSS, article L861-2-1, alinéa 3 : les éléments de train de vie à prendre en compte sont ceux dont la personne a disposé au cours de la période correspondant à la déclaration de ses ressources, en France ou à l'étranger, et à quelque titre que ce soit ; un élément daté du dernier jour n'est retenu que si appréciation_fin_de_la_période_incluse vaut vrai.
+  définition éléments_de_train_de_vie_retenus égal à liste de élément_retenu parmi éléments_de_train_de_vie tel que élément_retenu.date_de_possession >= début_de_la_période_déclarée et (élément_retenu.date_de_possession < fin_de_la_période_déclarée ou (élément_retenu.date_de_possession = fin_de_la_période_déclarée et appréciation_fin_de_la_période_incluse))
+  # CSS, article L861-2-1, alinéas 1 et 2 : sous disproportion marquée, l'évaluation forfaitaire reçue est prise en compte selon le mode reçu en entrée ; sans évaluation reçue, la base est ÉvaluationNonReçue, et sans mode connu, elle est BaseÀQualifier. Le mode reçu forme une énumération fermée : hors Absent et hors Substitution, seul Addition reste.
+  définition base_si_disproportion_marquée égal à si évaluation_forfaitaire = Absent alors ÉvaluationNonReçue sinon si appréciation_mode_de_prise_en_compte = Absent alors BaseÀQualifier sinon si appréciation_mode_de_prise_en_compte = Présent contenu Substitution alors ForfaitSubstitué sinon ForfaitAjouté
+  # CSS, article L861-2-1, alinéa 2 : sous disproportion marquée, le montant de la base est absent sans évaluation reçue ou sans mode connu ; il est le forfait en cas de substitution et les ressources déclarées augmentées du forfait en cas d'addition.
+  définition montant_si_disproportion_marquée égal à
+    selon évaluation_forfaitaire sous forme
+    -- Absent : Absent
+    -- Présent contenu forfait : si appréciation_mode_de_prise_en_compte = Absent alors Absent sinon si appréciation_mode_de_prise_en_compte = Présent contenu Substitution alors Présent contenu forfait sinon Présent contenu (ressources_déclarées + forfait)
+  # CSS, article L861-2-1, alinéa 1 : sans disproportion marquée, aucune évaluation forfaitaire n'est prise en compte ; une disproportion à qualifier ne tranche pas encore la base du droit.
+  définition base_du_droit égal à
+    selon appréciation_disproportion_marquée sous forme
+    -- DisproportionNonMarquée : RessourcesDéclaréesSeules
+    -- DisproportionÀQualifier : BaseÀQualifier
+    -- DisproportionMarquée : base_si_disproportion_marquée
+  # CSS, article L861-2-1, alinéa 2 : sans disproportion marquée, la base est constituée des seules ressources déclarées ; une disproportion à qualifier laisse le montant de la base absent.
+  définition montant_de_la_base égal à
+    selon appréciation_disproportion_marquée sous forme
+    -- DisproportionNonMarquée : Présent contenu ressources_déclarées
+    -- DisproportionÀQualifier : Absent
+    -- DisproportionMarquée : montant_si_disproportion_marquée
+
+#[test]
+déclaration champ d'application TestÉvaluationForfaitaireTrainDeVieSubstitution:
+  cas champ d'application ÉvaluationForfaitaireTrainDeVie
+
+champ d'application TestÉvaluationForfaitaireTrainDeVieSubstitution:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : disproportion marquée, valeur choisie pour le test et absente du texte.
+  définition cas.appréciation_disproportion_marquée égal à DisproportionMarquée
+  # Cas d'essai synthétique : mode de substitution choisi pour le test et absent du texte.
+  définition cas.appréciation_mode_de_prise_en_compte égal à Présent contenu Substitution
+  # Cas d'essai synthétique : ressources déclarées choisies pour le test, distinctes du forfait.
+  définition cas.ressources_déclarées égal à 5 000 €
+  # Cas d'essai synthétique : éléments datés et valorisés choisis pour le test, avant, au début, pendant, au dernier jour et après la période.
+  définition cas.éléments_de_train_de_vie égal à [ÉlémentDeTrainDeVie { -- date_de_possession: |2006-12-31| -- valeur: 1 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2007-01-01| -- valeur: 2 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2007-06-15| -- valeur: 3 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2007-12-31| -- valeur: 4 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2008-01-01| -- valeur: 5 000 € }]
+  # Cas d'essai synthétique : début de période choisi pour le test.
+  définition cas.début_de_la_période_déclarée égal à |2007-01-01|
+  # Cas d'essai synthétique : fin de période choisie pour le test.
+  définition cas.fin_de_la_période_déclarée égal à |2007-12-31|
+  # Cas d'essai synthétique : dernier jour inclus pour le test.
+  définition cas.appréciation_fin_de_la_période_incluse égal à vrai
+  # Cas d'essai synthétique : évaluation forfaitaire choisie pour le test.
+  définition cas.évaluation_forfaitaire égal à Présent contenu 8 000 €
+  # Cas d'essai synthétique : résultat attendu, base correspondant au forfait substitué.
+  assertion cas.base_du_droit = ForfaitSubstitué
+  # Cas d'essai synthétique : résultat attendu, montant de la base égal au forfait choisi pour le test.
+  assertion cas.montant_de_la_base = Présent contenu 8 000 €
+  # Cas d'essai synthétique : résultat attendu, trois éléments retenus lorsque le dernier jour est inclus.
+  assertion (nombre de cas.éléments_de_train_de_vie_retenus) = 3
+  # Cas d'essai synthétique : résultat attendu, somme des éléments retenus au début, pendant et au dernier jour.
+  assertion (Argent.somme de (transforme chaque retenu parmi cas.éléments_de_train_de_vie_retenus en retenu.valeur)) = 9 000 €
+
+#[test]
+déclaration champ d'application TestÉvaluationForfaitaireTrainDeVieAddition:
+  cas champ d'application ÉvaluationForfaitaireTrainDeVie
+
+champ d'application TestÉvaluationForfaitaireTrainDeVieAddition:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : disproportion marquée, valeur choisie pour le test et absente du texte.
+  définition cas.appréciation_disproportion_marquée égal à DisproportionMarquée
+  # Cas d'essai synthétique : mode d'addition choisi pour le test et absent du texte.
+  définition cas.appréciation_mode_de_prise_en_compte égal à Présent contenu Addition
+  # Cas d'essai synthétique : ressources déclarées choisies pour le test, distinctes du forfait.
+  définition cas.ressources_déclarées égal à 5 000 €
+  # Cas d'essai synthétique : éléments datés et valorisés choisis pour le test, avant, au début, pendant, au dernier jour et après la période.
+  définition cas.éléments_de_train_de_vie égal à [ÉlémentDeTrainDeVie { -- date_de_possession: |2006-12-31| -- valeur: 1 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2007-01-01| -- valeur: 2 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2007-06-15| -- valeur: 3 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2007-12-31| -- valeur: 4 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2008-01-01| -- valeur: 5 000 € }]
+  # Cas d'essai synthétique : début de période choisi pour le test.
+  définition cas.début_de_la_période_déclarée égal à |2007-01-01|
+  # Cas d'essai synthétique : fin de période choisie pour le test.
+  définition cas.fin_de_la_période_déclarée égal à |2007-12-31|
+  # Cas d'essai synthétique : dernier jour exclu pour le test.
+  définition cas.appréciation_fin_de_la_période_incluse égal à faux
+  # Cas d'essai synthétique : évaluation forfaitaire choisie pour le test.
+  définition cas.évaluation_forfaitaire égal à Présent contenu 8 000 €
+  # Cas d'essai synthétique : résultat attendu, base correspondant au forfait ajouté.
+  assertion cas.base_du_droit = ForfaitAjouté
+  # Cas d'essai synthétique : résultat attendu, montant égal aux ressources déclarées augmentées du forfait choisi pour le test.
+  assertion cas.montant_de_la_base = Présent contenu 13 000 €
+  # Cas d'essai synthétique : résultat attendu, deux éléments retenus lorsque le dernier jour est exclu.
+  assertion (nombre de cas.éléments_de_train_de_vie_retenus) = 2
+  # Cas d'essai synthétique : résultat attendu, somme des éléments retenus au début et pendant la période.
+  assertion (Argent.somme de (transforme chaque retenu parmi cas.éléments_de_train_de_vie_retenus en retenu.valeur)) = 5 000 €
+
+#[test]
+déclaration champ d'application TestÉvaluationForfaitaireTrainDeVieNonMarquée:
+  cas champ d'application ÉvaluationForfaitaireTrainDeVie
+
+champ d'application TestÉvaluationForfaitaireTrainDeVieNonMarquée:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : disproportion non marquée, valeur choisie pour le test et absente du texte.
+  définition cas.appréciation_disproportion_marquée égal à DisproportionNonMarquée
+  # Cas d'essai synthétique : mode d'addition choisi pour le test, sans effet sans disproportion marquée.
+  définition cas.appréciation_mode_de_prise_en_compte égal à Présent contenu Addition
+  # Cas d'essai synthétique : ressources déclarées choisies pour le test, distinctes du forfait.
+  définition cas.ressources_déclarées égal à 5 000 €
+  # Cas d'essai synthétique : éléments datés et valorisés choisis pour le test, l'un pendant et l'autre après la période.
+  définition cas.éléments_de_train_de_vie égal à [ÉlémentDeTrainDeVie { -- date_de_possession: |2007-06-15| -- valeur: 2 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2008-01-01| -- valeur: 1 000 € }]
+  # Cas d'essai synthétique : début de période choisi pour le test.
+  définition cas.début_de_la_période_déclarée égal à |2007-01-01|
+  # Cas d'essai synthétique : fin de période choisie pour le test.
+  définition cas.fin_de_la_période_déclarée égal à |2007-12-31|
+  # Cas d'essai synthétique : lecture du dernier jour choisie pour le test.
+  définition cas.appréciation_fin_de_la_période_incluse égal à vrai
+  # Cas d'essai synthétique : évaluation forfaitaire choisie pour le test, sans effet sans disproportion marquée.
+  définition cas.évaluation_forfaitaire égal à Présent contenu 8 000 €
+  # Cas d'essai synthétique : résultat attendu, base correspondant aux seules ressources déclarées.
+  assertion cas.base_du_droit = RessourcesDéclaréesSeules
+  # Cas d'essai synthétique : résultat attendu, montant égal aux ressources déclarées choisies pour le test.
+  assertion cas.montant_de_la_base = Présent contenu 5 000 €
+  # Cas d'essai synthétique : résultat attendu, un seul élément retenu sur la période.
+  assertion (nombre de cas.éléments_de_train_de_vie_retenus) = 1
+  # Cas d'essai synthétique : résultat attendu, somme de l'élément retenu pendant la période.
+  assertion (Argent.somme de (transforme chaque retenu parmi cas.éléments_de_train_de_vie_retenus en retenu.valeur)) = 2 000 €
+
+#[test]
+déclaration champ d'application TestÉvaluationForfaitaireTrainDeVieÀQualifier:
+  cas champ d'application ÉvaluationForfaitaireTrainDeVie
+
+champ d'application TestÉvaluationForfaitaireTrainDeVieÀQualifier:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : disproportion à qualifier, valeur choisie pour le test et absente du texte.
+  définition cas.appréciation_disproportion_marquée égal à DisproportionÀQualifier
+  # Cas d'essai synthétique : mode de substitution choisi pour le test, sans effet tant que la disproportion reste à qualifier.
+  définition cas.appréciation_mode_de_prise_en_compte égal à Présent contenu Substitution
+  # Cas d'essai synthétique : ressources déclarées choisies pour le test, distinctes du forfait.
+  définition cas.ressources_déclarées égal à 5 000 €
+  # Cas d'essai synthétique : éléments datés et valorisés choisis pour le test, l'un pendant et l'autre après la période.
+  définition cas.éléments_de_train_de_vie égal à [ÉlémentDeTrainDeVie { -- date_de_possession: |2007-06-15| -- valeur: 2 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2008-01-01| -- valeur: 1 000 € }]
+  # Cas d'essai synthétique : début de période choisi pour le test.
+  définition cas.début_de_la_période_déclarée égal à |2007-01-01|
+  # Cas d'essai synthétique : fin de période choisie pour le test.
+  définition cas.fin_de_la_période_déclarée égal à |2007-12-31|
+  # Cas d'essai synthétique : lecture du dernier jour choisie pour le test.
+  définition cas.appréciation_fin_de_la_période_incluse égal à faux
+  # Cas d'essai synthétique : évaluation forfaitaire choisie pour le test, sans effet tant que la disproportion reste à qualifier.
+  définition cas.évaluation_forfaitaire égal à Présent contenu 8 000 €
+  # Cas d'essai synthétique : résultat attendu, base restant à qualifier.
+  assertion cas.base_du_droit = BaseÀQualifier
+  # Cas d'essai synthétique : résultat attendu, montant de la base absent tant que la disproportion reste à qualifier.
+  assertion cas.montant_de_la_base = Absent
+  # Cas d'essai synthétique : résultat attendu, un seul élément retenu sur la période.
+  assertion (nombre de cas.éléments_de_train_de_vie_retenus) = 1
+  # Cas d'essai synthétique : résultat attendu, somme de l'élément retenu pendant la période.
+  assertion (Argent.somme de (transforme chaque retenu parmi cas.éléments_de_train_de_vie_retenus en retenu.valeur)) = 2 000 €
+
+#[test]
+déclaration champ d'application TestÉvaluationForfaitaireTrainDeVieÉvaluationAbsente:
+  cas champ d'application ÉvaluationForfaitaireTrainDeVie
+
+champ d'application TestÉvaluationForfaitaireTrainDeVieÉvaluationAbsente:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : disproportion marquée, valeur choisie pour le test et absente du texte.
+  définition cas.appréciation_disproportion_marquée égal à DisproportionMarquée
+  # Cas d'essai synthétique : mode de substitution choisi pour le test, sans évaluation reçue.
+  définition cas.appréciation_mode_de_prise_en_compte égal à Présent contenu Substitution
+  # Cas d'essai synthétique : ressources déclarées choisies pour le test.
+  définition cas.ressources_déclarées égal à 5 000 €
+  # Cas d'essai synthétique : éléments datés et valorisés choisis pour le test, l'un pendant et l'autre après la période.
+  définition cas.éléments_de_train_de_vie égal à [ÉlémentDeTrainDeVie { -- date_de_possession: |2007-06-15| -- valeur: 2 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2008-01-01| -- valeur: 1 000 € }]
+  # Cas d'essai synthétique : début de période choisi pour le test.
+  définition cas.début_de_la_période_déclarée égal à |2007-01-01|
+  # Cas d'essai synthétique : fin de période choisie pour le test.
+  définition cas.fin_de_la_période_déclarée égal à |2007-12-31|
+  # Cas d'essai synthétique : lecture du dernier jour choisie pour le test.
+  définition cas.appréciation_fin_de_la_période_incluse égal à vrai
+  # Cas d'essai synthétique : évaluation forfaitaire absente pour le test.
+  définition cas.évaluation_forfaitaire égal à Absent
+  # Cas d'essai synthétique : résultat attendu, évaluation marquée mais non reçue.
+  assertion cas.base_du_droit = ÉvaluationNonReçue
+  # Cas d'essai synthétique : résultat attendu, montant de la base absent sans évaluation reçue.
+  assertion cas.montant_de_la_base = Absent
+  # Cas d'essai synthétique : résultat attendu, un seul élément retenu sur la période.
+  assertion (nombre de cas.éléments_de_train_de_vie_retenus) = 1
+  # Cas d'essai synthétique : résultat attendu, somme de l'élément retenu pendant la période.
+  assertion (Argent.somme de (transforme chaque retenu parmi cas.éléments_de_train_de_vie_retenus en retenu.valeur)) = 2 000 €
+
+#[test]
+déclaration champ d'application TestÉvaluationForfaitaireTrainDeVieModeAbsent:
+  cas champ d'application ÉvaluationForfaitaireTrainDeVie
+
+champ d'application TestÉvaluationForfaitaireTrainDeVieModeAbsent:
+  # LEGIARTI000006745356, version applicable du 2006-12-22 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-12-22|
+  # Cas d'essai synthétique : disproportion marquée, valeur choisie pour le test et absente du texte.
+  définition cas.appréciation_disproportion_marquée égal à DisproportionMarquée
+  # Cas d'essai synthétique : mode de prise en compte absent pour le test.
+  définition cas.appréciation_mode_de_prise_en_compte égal à Absent
+  # Cas d'essai synthétique : ressources déclarées choisies pour le test, distinctes du forfait.
+  définition cas.ressources_déclarées égal à 5 000 €
+  # Cas d'essai synthétique : éléments datés et valorisés choisis pour le test, l'un pendant et l'autre après la période.
+  définition cas.éléments_de_train_de_vie égal à [ÉlémentDeTrainDeVie { -- date_de_possession: |2007-06-15| -- valeur: 2 000 € }; ÉlémentDeTrainDeVie { -- date_de_possession: |2008-01-01| -- valeur: 1 000 € }]
+  # Cas d'essai synthétique : début de période choisi pour le test.
+  définition cas.début_de_la_période_déclarée égal à |2007-01-01|
+  # Cas d'essai synthétique : fin de période choisie pour le test.
+  définition cas.fin_de_la_période_déclarée égal à |2007-12-31|
+  # Cas d'essai synthétique : lecture du dernier jour choisie pour le test.
+  définition cas.appréciation_fin_de_la_période_incluse égal à faux
+  # Cas d'essai synthétique : évaluation forfaitaire choisie pour le test, sans mode connu.
+  définition cas.évaluation_forfaitaire égal à Présent contenu 8 000 €
+  # Cas d'essai synthétique : résultat attendu, base restant à qualifier sans mode connu.
+  assertion cas.base_du_droit = BaseÀQualifier
+  # Cas d'essai synthétique : résultat attendu, montant de la base absent sans mode connu.
+  assertion cas.montant_de_la_base = Absent
+  # Cas d'essai synthétique : résultat attendu, un seul élément retenu sur la période.
+  assertion (nombre de cas.éléments_de_train_de_vie_retenus) = 1
+  # Cas d'essai synthétique : résultat attendu, somme de l'élément retenu pendant la période.
+  assertion (Argent.somme de (transforme chaque retenu parmi cas.éléments_de_train_de_vie_retenus en retenu.valeur)) = 2 000 €
+```

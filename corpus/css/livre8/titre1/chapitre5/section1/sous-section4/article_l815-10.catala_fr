@@ -1,0 +1,260 @@
+#### Article L815-10|LEGIARTI000006744888
+
+Les services ou organismes mentionnés à l'article L. 815-7 statuent sur le droit des bénéficiaires à l'allocation de solidarité aux personnes âgées instituée par le présent chapitre et en assurent le paiement. Cette allocation est cessible et saisissable dans les mêmes conditions et limites que le salaire. Toutefois, elle ne l'est que dans la limite de 90 % au profit des établissements hospitaliers et des caisses de sécurité sociale pour le paiement des frais d'hospitalisation. Par dérogation à l'alinéa précédent, lorsque l'allocation s'ajoute à un avantage de vieillesse soumis à des règles de cessibilité ou de saisissabilité particulières, ces règles sont applicables à l'allocation. Pour l'application de ces règles, les quotités saisissables sont déterminées séparément.
+
+Interface `SaisieAllocationSolidaritéL815_10@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L'appelant fournit l'échéance de l'allocation, les quotités reçues et les qualifications du créancier et de l'avantage de vieillesse ; la sortie donne le régime applicable, l'assiette de la saisie, la quotité applicable et le montant saisissable.
+
+```catala
+déclaration énumération RégimeSaisieL815_10:
+  -- RèglesDesSalairesL815_10
+  -- LimiteHospitalière90L815_10
+  -- RèglesParticulièresAvantageVieillesseL815_10
+
+déclaration champ d'application SaisieAllocationSolidaritéL815_10:
+  entrée date_d_application contenu date
+  entrée montant_de_l_allocation_par_échéance contenu argent
+  entrée quotité_saisissable_selon_les_règles_des_salaires contenu décimal
+  entrée créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale contenu booléen
+  entrée créance_pour_frais_d_hospitalisation contenu booléen
+  entrée allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières contenu booléen
+  entrée quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse contenu optionnel de décimal
+  résultat régime_applicable contenu RégimeSaisieL815_10
+  résultat assiette_de_la_saisie contenu argent
+  résultat quotité_applicable contenu optionnel de décimal
+  résultat montant_saisissable contenu optionnel de argent
+  interne dérogation_applicable contenu booléen
+  interne limite_hospitalière_applicable contenu booléen
+  interne quotité_particulière_dans_les_bornes contenu booléen
+
+champ d'application SaisieAllocationSolidaritéL815_10:
+  # LEGIARTI000006744888, version applicable du 2006-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-01-01|
+
+  # CSS, article L815-10 : cohérence des entrées.
+  assertion montant_de_l_allocation_par_échéance >= 0 €
+
+  # CSS, article L815-10 : cohérence des entrées ; la quotité saisissable selon les règles des salaires est comprise entre 0 et 1.
+  assertion quotité_saisissable_selon_les_règles_des_salaires >= 0,0 et quotité_saisissable_selon_les_règles_des_salaires <= 1,0
+
+  # CSS, article L815-10 : l'allocation s'ajoute à un avantage de vieillesse soumis à des règles particulières.
+  définition dérogation_applicable égal à allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières
+
+  # CSS, article L815-10 : au profit d'un établissement hospitalier ou d'une caisse de sécurité sociale pour le paiement de frais d'hospitalisation.
+  définition limite_hospitalière_applicable égal à créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale et créance_pour_frais_d_hospitalisation
+
+  # Cohérence de la quotité particulière reçue en entrée.
+  définition quotité_particulière_dans_les_bornes égal à
+    selon quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse sous forme
+    # CSS, article L815-10 : cohérence des entrées ; lorsque la quotité particulière est présente, elle est comprise entre 0 et 1.
+    -- Présent contenu quotité_particulière : quotité_particulière >= 0,0 et quotité_particulière <= 1,0
+    -- Absent : vrai
+  assertion quotité_particulière_dans_les_bornes
+
+  # CSS, article L815-10 : les quotités saisissables sont déterminées séparément.
+  définition assiette_de_la_saisie égal à montant_de_l_allocation_par_échéance
+
+  # CSS, article L815-10 : l'allocation est cessible et saisissable dans les mêmes conditions et limites que le salaire.
+  étiquette regles_salaires_l815_10
+  définition régime_applicable sous condition vrai conséquence égal à RèglesDesSalairesL815_10
+  définition quotité_applicable sous condition vrai conséquence égal à Présent contenu quotité_saisissable_selon_les_règles_des_salaires
+
+  # CSS, article L815-10 : elle ne l'est que dans la limite de 90 % au profit des établissements hospitaliers et des caisses de sécurité sociale pour le paiement des frais d'hospitalisation.
+  exception regles_salaires_l815_10
+  définition régime_applicable sous condition limite_hospitalière_applicable et non dérogation_applicable conséquence égal à LimiteHospitalière90L815_10
+  # CSS, article L815-10 : la limite est de 90 %.
+  définition quotité_applicable sous condition limite_hospitalière_applicable et non dérogation_applicable conséquence égal à Présent contenu 90 %
+
+  # CSS, article L815-10 : par dérogation à l'alinéa précédent, lorsque l'allocation s'ajoute à un avantage de vieillesse soumis à des règles de cessibilité ou de saisissabilité particulières, ces règles sont applicables à l'allocation.
+  exception regles_salaires_l815_10
+  définition régime_applicable sous condition dérogation_applicable conséquence égal à RèglesParticulièresAvantageVieillesseL815_10
+  définition quotité_applicable sous condition dérogation_applicable conséquence égal à quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse
+
+  # CSS, article L815-10 : le montant saisissable est la quotité applicable de l'assiette de la saisie.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de l'assiette par la quotité.
+  définition montant_saisissable égal à
+    selon quotité_applicable sous forme
+    -- Présent contenu quotité_retenue : Présent contenu (assiette_de_la_saisie * quotité_retenue)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas1:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas1:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 33 % de 1 000 € = 330 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à faux
+  définition cas.créance_pour_frais_d_hospitalisation égal à faux
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à faux
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Absent
+  assertion cas.régime_applicable = RèglesDesSalairesL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 33 %
+  assertion cas.montant_saisissable = Présent contenu 330 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas2:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas2:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 90 % de 1 000 € = 900 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à vrai
+  définition cas.créance_pour_frais_d_hospitalisation égal à vrai
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à faux
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Absent
+  assertion cas.régime_applicable = LimiteHospitalière90L815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 90 %
+  assertion cas.montant_saisissable = Présent contenu 900 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas3:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas3:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond de 90 % de 1 000 € = 900 € malgré 95 %.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 95 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à vrai
+  définition cas.créance_pour_frais_d_hospitalisation égal à vrai
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à faux
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Absent
+  assertion cas.régime_applicable = LimiteHospitalière90L815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 90 %
+  assertion cas.montant_saisissable = Présent contenu 900 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas4:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas4:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; créancier hospitalier seul, 33 % de 1 000 € = 330 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à vrai
+  définition cas.créance_pour_frais_d_hospitalisation égal à faux
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à faux
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Absent
+  assertion cas.régime_applicable = RèglesDesSalairesL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 33 %
+  assertion cas.montant_saisissable = Présent contenu 330 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas5:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas5:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; frais d’hospitalisation seul, 33 % de 1 000 € = 330 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à faux
+  définition cas.créance_pour_frais_d_hospitalisation égal à vrai
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à faux
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Absent
+  assertion cas.régime_applicable = RèglesDesSalairesL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 33 %
+  assertion cas.montant_saisissable = Présent contenu 330 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas6:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas6:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dérogation prioritaire, 50 % de 1 000 € = 500 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à vrai
+  définition cas.créance_pour_frais_d_hospitalisation égal à vrai
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à vrai
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Présent contenu 50 %
+  assertion cas.régime_applicable = RèglesParticulièresAvantageVieillesseL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 50 %
+  assertion cas.montant_saisissable = Présent contenu 500 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas7:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas7:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dérogation prioritaire, 100 % de 1 000 € = 1 000 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à vrai
+  définition cas.créance_pour_frais_d_hospitalisation égal à vrai
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à vrai
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Présent contenu 100 %
+  assertion cas.régime_applicable = RèglesParticulièresAvantageVieillesseL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 100 %
+  assertion cas.montant_saisissable = Présent contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas8:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas8:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 % de 1 000 € = 250 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à faux
+  définition cas.créance_pour_frais_d_hospitalisation égal à faux
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à vrai
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Présent contenu 25 %
+  assertion cas.régime_applicable = RèglesParticulièresAvantageVieillesseL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 25 %
+  assertion cas.montant_saisissable = Présent contenu 250 €
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas9:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas9:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; quotité particulière Absent, quotité et montant Absent.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à faux
+  définition cas.créance_pour_frais_d_hospitalisation égal à faux
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à vrai
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Absent
+  assertion cas.régime_applicable = RèglesParticulièresAvantageVieillesseL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Absent
+  assertion cas.montant_saisissable = Absent
+
+#[test]
+déclaration champ d'application TestSaisieAllocationSolidaritéL815_10Cas10:
+  cas champ d'application SaisieAllocationSolidaritéL815_10
+
+champ d'application TestSaisieAllocationSolidaritéL815_10Cas10:
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 0 % connu de 1 000 € = 0 €.
+  définition cas.montant_de_l_allocation_par_échéance égal à 1 000 €
+  définition cas.quotité_saisissable_selon_les_règles_des_salaires égal à 33 %
+  définition cas.créancier_est_établissement_hospitalier_ou_caisse_de_sécurité_sociale égal à faux
+  définition cas.créance_pour_frais_d_hospitalisation égal à faux
+  définition cas.allocation_s_ajoute_à_un_avantage_de_vieillesse_soumis_à_des_règles_particulières égal à vrai
+  définition cas.quotité_saisissable_selon_les_règles_particulières_de_l_avantage_de_vieillesse égal à Présent contenu 0 %
+  assertion cas.régime_applicable = RèglesParticulièresAvantageVieillesseL815_10
+  assertion cas.assiette_de_la_saisie = 1 000 €
+  assertion cas.quotité_applicable = Présent contenu 0 %
+  assertion cas.montant_saisissable = Présent contenu 0 €
+```
