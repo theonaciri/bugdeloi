@@ -1,0 +1,128 @@
+#### Article L2522-12|LEGIARTI000006902401
+
+A défaut de procédures particulières instituées conformément à l'article L. 2522-9, les différends collectifs de travail dans les entreprises publiques et les établissements publics industriels et commerciaux à statut peuvent être soumis à la procédure de conciliation de droit commun.
+
+Interface `ConciliationDroitCommunL2522_12@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant indique si l'employeur est une entreprise publique ou un établissement public industriel et commercial à statut, si le différend est collectif de travail, si des procédures particulières ont été instituées selon l'article L. 2522-9 et si les parties demandent la soumission du différend à la conciliation. La sortie donne la voie de conciliation ouverte et, hors du champ de l'article, ne statue pas sur la soumission (`Absent`).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L2522_12VoieDeConciliation:
+  -- ConciliationDeDroitCommun
+  -- ProcédureParticulière
+  -- HorsChamp
+
+déclaration champ d'application ConciliationDroitCommunL2522_12:
+  entrée date_d_application contenu date
+  entrée employeur_public_à_statut contenu booléen
+  entrée différend_collectif_de_travail contenu booléen
+  entrée procédures_particulières_instituées_selon_L_2522_9 contenu booléen
+  entrée soumission_demandée contenu booléen
+  résultat voie_de_conciliation contenu L2522_12VoieDeConciliation
+  résultat soumission_à_la_conciliation_admise contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConciliationDroitCommunL2522_12:
+  # LEGIARTI000006902401, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # LEGIARTI000006902401, alinéa unique : « les différends collectifs de travail dans les entreprises publiques et les établissements publics industriels et commerciaux à statut » ; hors de ce champ, l'article ne dit rien.
+  définition voie_de_conciliation sous condition non (employeur_public_à_statut et différend_collectif_de_travail)
+    conséquence égal à HorsChamp
+
+  # LEGIARTI000006902401, alinéa unique : « A défaut de procédures particulières instituées conformément à l'article L. 2522-9 » ; ces procédures écartent la conciliation de droit commun.
+  définition voie_de_conciliation sous condition employeur_public_à_statut et différend_collectif_de_travail et procédures_particulières_instituées_selon_L_2522_9
+    conséquence égal à ProcédureParticulière
+
+  # LEGIARTI000006902401, alinéa unique : à défaut de procédures particulières, la procédure de conciliation de droit commun est ouverte.
+  définition voie_de_conciliation sous condition employeur_public_à_statut et différend_collectif_de_travail et non procédures_particulières_instituées_selon_L_2522_9
+    conséquence égal à ConciliationDeDroitCommun
+
+  # LEGIARTI000006902401, alinéa unique : hors du champ, l'article ne statue pas sur la soumission.
+  définition soumission_à_la_conciliation_admise sous condition non (employeur_public_à_statut et différend_collectif_de_travail)
+    conséquence égal à Absent
+
+  # LEGIARTI000006902401, alinéa unique : dans le champ et à défaut de procédures particulières, le différend « peut être soumis » ; la soumission demandée est admise.
+  définition soumission_à_la_conciliation_admise sous condition employeur_public_à_statut et différend_collectif_de_travail et non procédures_particulières_instituées_selon_L_2522_9 et soumission_demandée
+    conséquence égal à Présent contenu vrai
+
+  # LEGIARTI000006902401, alinéa unique : procédures particulières instituées ou soumission non demandée : la soumission à la conciliation de droit commun n'est pas admise.
+  définition soumission_à_la_conciliation_admise sous condition employeur_public_à_statut et différend_collectif_de_travail et (procédures_particulières_instituées_selon_L_2522_9 ou non soumission_demandée)
+    conséquence égal à Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConciliationDroitCommunL2522_12CasDeBase:
+  cas champ d'application ConciliationDroitCommunL2522_12
+
+champ d'application TestConciliationDroitCommunL2522_12CasDeBase:
+  # LEGIARTI000006902401, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur visé, différend collectif, aucune procédure particulière, soumission demandée.
+  définition cas.employeur_public_à_statut égal à vrai
+  définition cas.différend_collectif_de_travail égal à vrai
+  définition cas.procédures_particulières_instituées_selon_L_2522_9 égal à faux
+  définition cas.soumission_demandée égal à vrai
+  assertion cas.voie_de_conciliation = ConciliationDeDroitCommun
+  assertion cas.soumission_à_la_conciliation_admise = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConciliationDroitCommunL2522_12EmployeurNonVisé:
+  cas champ d'application ConciliationDroitCommunL2522_12
+
+champ d'application TestConciliationDroitCommunL2522_12EmployeurNonVisé:
+  # LEGIARTI000006902401, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : seule la qualité de l'employeur change ; l'article ne vise pas cet employeur.
+  définition cas.employeur_public_à_statut égal à faux
+  définition cas.différend_collectif_de_travail égal à vrai
+  définition cas.procédures_particulières_instituées_selon_L_2522_9 égal à faux
+  définition cas.soumission_demandée égal à vrai
+  assertion cas.voie_de_conciliation = HorsChamp
+  assertion cas.soumission_à_la_conciliation_admise = Absent
+
+#[test]
+déclaration champ d'application TestConciliationDroitCommunL2522_12DifférendNonCollectif:
+  cas champ d'application ConciliationDroitCommunL2522_12
+
+champ d'application TestConciliationDroitCommunL2522_12DifférendNonCollectif:
+  # LEGIARTI000006902401, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : seul le caractère collectif du différend change ; l'article ne vise que les différends collectifs de travail.
+  définition cas.employeur_public_à_statut égal à vrai
+  définition cas.différend_collectif_de_travail égal à faux
+  définition cas.procédures_particulières_instituées_selon_L_2522_9 égal à faux
+  définition cas.soumission_demandée égal à vrai
+  assertion cas.voie_de_conciliation = HorsChamp
+  assertion cas.soumission_à_la_conciliation_admise = Absent
+
+#[test]
+déclaration champ d'application TestConciliationDroitCommunL2522_12ProcéduresParticulières:
+  cas champ d'application ConciliationDroitCommunL2522_12
+
+champ d'application TestConciliationDroitCommunL2522_12ProcéduresParticulières:
+  # LEGIARTI000006902401, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : des procédures particulières sont instituées ; « à défaut de » elles, la conciliation de droit commun n'est pas ouverte, même si la soumission est demandée.
+  définition cas.employeur_public_à_statut égal à vrai
+  définition cas.différend_collectif_de_travail égal à vrai
+  définition cas.procédures_particulières_instituées_selon_L_2522_9 égal à vrai
+  définition cas.soumission_demandée égal à vrai
+  assertion cas.voie_de_conciliation = ProcédureParticulière
+  assertion cas.soumission_à_la_conciliation_admise = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConciliationDroitCommunL2522_12SoumissionNonDemandée:
+  cas champ d'application ConciliationDroitCommunL2522_12
+
+champ d'application TestConciliationDroitCommunL2522_12SoumissionNonDemandée:
+  # LEGIARTI000006902401, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la voie de droit commun est ouverte mais les parties ne demandent pas la soumission.
+  définition cas.employeur_public_à_statut égal à vrai
+  définition cas.différend_collectif_de_travail égal à vrai
+  définition cas.procédures_particulières_instituées_selon_L_2522_9 égal à faux
+  définition cas.soumission_demandée égal à faux
+  assertion cas.voie_de_conciliation = ConciliationDeDroitCommun
+  assertion cas.soumission_à_la_conciliation_admise = Présent contenu faux
+```
