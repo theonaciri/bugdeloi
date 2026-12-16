@@ -1,0 +1,73 @@
+#### Article L713-2|LEGIARTI000006744023
+
+Les avantages acquis au 1er juin 1949 supérieurs à ceux accordés par la sécurité sociale ne peuvent, en aucun cas, être réduits ou supprimés.
+
+Interface `AvantagesAcquisL713_2@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la date d'application et les deux montants comparés : les avantages acquis au 1er juin 1949 et ceux accordés par la sécurité sociale. `avantages_acquis_superieurs` dit si les premiers dépassent strictement les seconds ; `avantages_servis` retient alors les avantages acquis, que l'article interdit de réduire ou de supprimer, et les avantages de la sécurité sociale dans le cas contraire, où le texte ne garantit rien.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application AvantagesAcquisL713_2:
+  entrée date_d_application contenu date
+  entrée avantages_acquis_au_1er_juin_1949 contenu argent
+  entrée avantages_accordes_par_la_securite_sociale contenu argent
+  résultat avantages_acquis_superieurs contenu booléen
+  résultat avantages_servis contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application AvantagesAcquisL713_2:
+  # LEGIARTI000006744023, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L713-2, alinéa unique : « supérieurs à ceux accordés par la sécurité sociale » ; seule la supériorité stricte est protégée.
+  définition avantages_acquis_superieurs égal à
+    avantages_acquis_au_1er_juin_1949 > avantages_accordes_par_la_securite_sociale
+
+  # CSS, article L713-2, alinéa unique : « ne peuvent, en aucun cas, être réduits ou supprimés » ; le montant servi reste celui acquis au 1er juin 1949.
+  définition avantages_servis sous condition avantages_acquis_superieurs conséquence égal à
+    avantages_acquis_au_1er_juin_1949
+
+  # CSS, article L713-2, alinéa unique : hors ce cas, l'article ne garantit rien ; la valeur retenue est celle de la sécurité sociale, sans être imposée par le texte.
+  définition avantages_servis sous condition non avantages_acquis_superieurs conséquence égal à
+    avantages_accordes_par_la_securite_sociale
+
+#[test]
+déclaration champ d'application TestAvantagesAcquisSuperieurs:
+  cas champ d'application AvantagesAcquisL713_2
+
+champ d'application TestAvantagesAcquisSuperieurs:
+  # LEGIARTI000006744023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € > 1 000 €.
+  définition cas.avantages_acquis_au_1er_juin_1949 égal à 1 200 €
+  définition cas.avantages_accordes_par_la_securite_sociale égal à 1 000 €
+  assertion cas.avantages_acquis_superieurs = vrai
+  assertion cas.avantages_servis = 1 200 €
+
+#[test]
+déclaration champ d'application TestAvantagesNonSuperieurs:
+  cas champ d'application AvantagesAcquisL713_2
+
+champ d'application TestAvantagesNonSuperieurs:
+  # LEGIARTI000006744023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € < 1 000 €.
+  définition cas.avantages_acquis_au_1er_juin_1949 égal à 800 €
+  définition cas.avantages_accordes_par_la_securite_sociale égal à 1 000 €
+  assertion cas.avantages_acquis_superieurs = faux
+  assertion cas.avantages_servis = 1 000 €
+
+#[test]
+déclaration champ d'application TestAvantagesEgaux:
+  cas champ d'application AvantagesAcquisL713_2
+
+champ d'application TestAvantagesEgaux:
+  # LEGIARTI000006744023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; à l'égalité, la supériorité stricte est fausse et les deux montants coïncident.
+  définition cas.avantages_acquis_au_1er_juin_1949 égal à 1 000 €
+  définition cas.avantages_accordes_par_la_securite_sociale égal à 1 000 €
+  assertion cas.avantages_acquis_superieurs = faux
+  assertion cas.avantages_servis = 1 000 €
+```
