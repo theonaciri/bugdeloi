@@ -1,0 +1,142 @@
+#### Article L2231-5|LEGIARTI000006901674
+
+La partie la plus diligente des organisations signataires d'une convention ou d'un accord en notifie le texte à l'ensemble des organisations représentatives à l'issue de la procédure de signature.
+
+Interface `NotificationL2231_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et les faits de la notification ; `statut_notification` vaut `SansObjet` tant qu'aucune convention ou accord n'est signé, `NotificationRégulière` si les quatre conditions de notification sont réunies, `NotificationIrrégulière` sinon.
+
+```catala
+# LEGIARTI000006901674 : les trois issues possibles de la notification.
+déclaration énumération StatutNotificationL2231_5:
+  -- NotificationRégulière
+  -- NotificationIrrégulière
+  -- SansObjet
+
+# LEGIARTI000006901674 : interface figée par la fiche d'analyse N1.
+déclaration champ d'application NotificationL2231_5:
+  entrée date_d_application contenu date
+  entrée convention_ou_accord_signé contenu booléen
+  entrée notifiant_est_organisation_signataire contenu booléen
+  entrée appréciation_notifiant_est_la_plus_diligente contenu booléen
+  entrée toutes_les_organisations_représentatives_notifiées contenu booléen
+  entrée notification_à_l_issue_de_la_procédure_de_signature contenu booléen
+  résultat statut_notification contenu StatutNotificationL2231_5
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application NotificationL2231_5:
+  # LEGIARTI000006901674, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # LEGIARTI000006901674 : « La partie la plus diligente des organisations signataires d'une convention ou d'un accord en notifie le texte à l'ensemble des organisations représentatives à l'issue de la procédure de signature. »
+  # Sans convention ou accord signé, il n'y a rien à notifier : l'absence de convention l'emporte sur les autres entrées.
+  définition statut_notification sous condition non convention_ou_accord_signé conséquence égal à SansObjet
+
+  # LEGIARTI000006901674 : la notification est régulière si le notifiant est signataire, est la partie la plus diligente, notifie toutes les organisations représentatives et le fait à l'issue de la procédure de signature.
+  définition statut_notification sous condition (
+    convention_ou_accord_signé
+    et notifiant_est_organisation_signataire
+    et appréciation_notifiant_est_la_plus_diligente
+    et toutes_les_organisations_représentatives_notifiées
+    et notification_à_l_issue_de_la_procédure_de_signature)
+    conséquence égal à NotificationRégulière
+
+  # LEGIARTI000006901674 : une convention ou un accord est signé mais au moins une des quatre conditions de notification manque.
+  définition statut_notification sous condition (
+    convention_ou_accord_signé
+    et (non notifiant_est_organisation_signataire
+      ou non appréciation_notifiant_est_la_plus_diligente
+      ou non toutes_les_organisations_représentatives_notifiées
+      ou non notification_à_l_issue_de_la_procédure_de_signature))
+    conséquence égal à NotificationIrrégulière
+
+#[test]
+déclaration champ d'application TestSansObjet:
+  notification champ d'application NotificationL2231_5
+
+champ d'application TestSansObjet:
+  # LEGIARTI000006901674, date de début de la version : le cas s'applique dès le premier jour.
+  définition notification.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : aucune convention signée, mais toutes les autres conditions réunies ; l'absence de convention l'emporte → SansObjet.
+  définition notification.convention_ou_accord_signé égal à faux
+  définition notification.notifiant_est_organisation_signataire égal à vrai
+  définition notification.appréciation_notifiant_est_la_plus_diligente égal à vrai
+  définition notification.toutes_les_organisations_représentatives_notifiées égal à vrai
+  définition notification.notification_à_l_issue_de_la_procédure_de_signature égal à vrai
+  assertion notification.statut_notification = SansObjet
+
+#[test]
+déclaration champ d'application TestNotificationRégulière:
+  notification champ d'application NotificationL2231_5
+
+champ d'application TestNotificationRégulière:
+  # LEGIARTI000006901674, date de début de la version : le cas s'applique dès le premier jour.
+  définition notification.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : convention signée et quatre conditions de notification réunies → NotificationRégulière.
+  définition notification.convention_ou_accord_signé égal à vrai
+  définition notification.notifiant_est_organisation_signataire égal à vrai
+  définition notification.appréciation_notifiant_est_la_plus_diligente égal à vrai
+  définition notification.toutes_les_organisations_représentatives_notifiées égal à vrai
+  définition notification.notification_à_l_issue_de_la_procédure_de_signature égal à vrai
+  assertion notification.statut_notification = NotificationRégulière
+
+#[test]
+déclaration champ d'application TestNotifiantNonSignataire:
+  notification champ d'application NotificationL2231_5
+
+champ d'application TestNotifiantNonSignataire:
+  # LEGIARTI000006901674, date de début de la version : le cas s'applique dès le premier jour.
+  définition notification.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : le notifiant n'est pas une organisation signataire, les autres conditions sont réunies → NotificationIrrégulière.
+  définition notification.convention_ou_accord_signé égal à vrai
+  définition notification.notifiant_est_organisation_signataire égal à faux
+  définition notification.appréciation_notifiant_est_la_plus_diligente égal à vrai
+  définition notification.toutes_les_organisations_représentatives_notifiées égal à vrai
+  définition notification.notification_à_l_issue_de_la_procédure_de_signature égal à vrai
+  assertion notification.statut_notification = NotificationIrrégulière
+
+#[test]
+déclaration champ d'application TestNotifiantPasLePlusDiligent:
+  notification champ d'application NotificationL2231_5
+
+champ d'application TestNotifiantPasLePlusDiligent:
+  # LEGIARTI000006901674, date de début de la version : le cas s'applique dès le premier jour.
+  définition notification.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : le notifiant n'est pas la partie la plus diligente, les autres conditions sont réunies → NotificationIrrégulière.
+  définition notification.convention_ou_accord_signé égal à vrai
+  définition notification.notifiant_est_organisation_signataire égal à vrai
+  définition notification.appréciation_notifiant_est_la_plus_diligente égal à faux
+  définition notification.toutes_les_organisations_représentatives_notifiées égal à vrai
+  définition notification.notification_à_l_issue_de_la_procédure_de_signature égal à vrai
+  assertion notification.statut_notification = NotificationIrrégulière
+
+#[test]
+déclaration champ d'application TestDestinatairesIncomplets:
+  notification champ d'application NotificationL2231_5
+
+champ d'application TestDestinatairesIncomplets:
+  # LEGIARTI000006901674, date de début de la version : le cas s'applique dès le premier jour.
+  définition notification.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : toutes les organisations représentatives n'ont pas été notifiées, les autres conditions sont réunies → NotificationIrrégulière.
+  définition notification.convention_ou_accord_signé égal à vrai
+  définition notification.notifiant_est_organisation_signataire égal à vrai
+  définition notification.appréciation_notifiant_est_la_plus_diligente égal à vrai
+  définition notification.toutes_les_organisations_représentatives_notifiées égal à faux
+  définition notification.notification_à_l_issue_de_la_procédure_de_signature égal à vrai
+  assertion notification.statut_notification = NotificationIrrégulière
+
+#[test]
+déclaration champ d'application TestNotificationHorsProcédure:
+  notification champ d'application NotificationL2231_5
+
+champ d'application TestNotificationHorsProcédure:
+  # LEGIARTI000006901674, date de début de la version : le cas s'applique dès le premier jour.
+  définition notification.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la notification n'a pas eu lieu à l'issue de la procédure de signature, les autres conditions sont réunies → NotificationIrrégulière.
+  définition notification.convention_ou_accord_signé égal à vrai
+  définition notification.notifiant_est_organisation_signataire égal à vrai
+  définition notification.appréciation_notifiant_est_la_plus_diligente égal à vrai
+  définition notification.toutes_les_organisations_représentatives_notifiées égal à vrai
+  définition notification.notification_à_l_issue_de_la_procédure_de_signature égal à faux
+  assertion notification.statut_notification = NotificationIrrégulière
+```
