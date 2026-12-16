@@ -1,0 +1,138 @@
+#### Article L932-8|LEGIARTI000006745710
+
+Sont nulles : 1° Toutes clauses générales frappant de déchéance le participant ou le bénéficiaire en cas de violation des lois ou des règlements, à moins que cette violation ne constitue un crime ou un délit intentionnel ; 2° Toutes clauses frappant de déchéance le participant ou le bénéficiaire à raison de simple retard apporté par lui sans intention frauduleuse à la déclaration relative à la réalisation du risque aux autorités ou à des productions de pièces, sans préjudice du droit pour l'institution de prévoyance de réclamer une indemnité proportionnée au dommage que ce retard lui a causé.
+
+Interface `NulliteDesClausesDeDecheance@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L’appelant fournit le jour d’appréciation, la nature de la clause de déchéance, sa portée générale ou non, et, selon la catégorie, l’intentionnalité de la violation ou l’absence d’intention frauduleuse dans le retard. La sortie indique si l’article frappe la clause de nullité et si l’institution conserve le droit de réclamer une indemnité proportionnée au dommage causé par le retard.
+
+```catala
+déclaration énumération ObjetDeLaClause:
+  -- DecheancePourViolationDesLoisOuReglements
+  -- DecheancePourSimpleRetard
+  -- AutreClause
+
+déclaration énumération EtatDeLaClause:
+  -- ClauseNulle
+  -- NonTrancheeParLArticle
+
+déclaration champ d'application NulliteDesClausesDeDecheance:
+  entrée date_d_application contenu date
+  entrée objet_de_la_clause contenu ObjetDeLaClause
+  entrée clause_est_generale contenu booléen
+  entrée violation_constitue_un_crime_ou_un_delit_intentionnel contenu booléen
+  entrée retard_sans_intention_frauduleuse contenu booléen
+  résultat etat_de_la_clause contenu EtatDeLaClause
+  résultat droit_a_une_indemnite_proportionnee contenu booléen
+
+champ d'application NulliteDesClausesDeDecheance:
+  # LEGIARTI000006745710, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # CSS, article L932-8, 1° : nullité des clauses générales de déchéance en cas de violation des lois ou règlements.
+  définition etat_de_la_clause égal à
+    selon objet_de_la_clause sous forme
+    -- DecheancePourViolationDesLoisOuReglements :
+      (si non clause_est_generale alors NonTrancheeParLArticle
+      sinon si violation_constitue_un_crime_ou_un_delit_intentionnel alors NonTrancheeParLArticle
+      sinon ClauseNulle)
+    # CSS, article L932-8, 2° : nullité des clauses de déchéance pour simple retard sans intention frauduleuse.
+    -- DecheancePourSimpleRetard :
+      (si retard_sans_intention_frauduleuse alors ClauseNulle sinon NonTrancheeParLArticle)
+    # CSS, article L932-8 : les autres clauses ne sont ni nulles ni réglées par cet article.
+    -- AutreClause : NonTrancheeParLArticle
+
+  # CSS, article L932-8, 2°, second membre : « sans préjudice du droit pour l'institution de prévoyance de réclamer une indemnité proportionnée au dommage que ce retard lui a causé ».
+  définition droit_a_une_indemnite_proportionnee égal à
+    (objet_de_la_clause = DecheancePourSimpleRetard) et retard_sans_intention_frauduleuse
+
+#[test]
+déclaration champ d'application TestClauseGeneraleViolationSansIntention:
+  cas champ d'application NulliteDesClausesDeDecheance
+
+champ d'application TestClauseGeneraleViolationSansIntention:
+  # LEGIARTI000006745710, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1° réuni sans crime ni délit intentionnel, donc nullité.
+  définition cas.objet_de_la_clause égal à DecheancePourViolationDesLoisOuReglements
+  définition cas.clause_est_generale égal à vrai
+  définition cas.violation_constitue_un_crime_ou_un_delit_intentionnel égal à faux
+  définition cas.retard_sans_intention_frauduleuse égal à faux
+  assertion cas.etat_de_la_clause = ClauseNulle
+  assertion cas.droit_a_une_indemnite_proportionnee = faux
+
+#[test]
+déclaration champ d'application TestClauseNonGenerale:
+  cas champ d'application NulliteDesClausesDeDecheance
+
+champ d'application TestClauseNonGenerale:
+  # LEGIARTI000006745710, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° ne vise que les clauses générales.
+  définition cas.objet_de_la_clause égal à DecheancePourViolationDesLoisOuReglements
+  définition cas.clause_est_generale égal à faux
+  définition cas.violation_constitue_un_crime_ou_un_delit_intentionnel égal à faux
+  définition cas.retard_sans_intention_frauduleuse égal à faux
+  assertion cas.etat_de_la_clause = NonTrancheeParLArticle
+  assertion cas.droit_a_une_indemnite_proportionnee = faux
+
+#[test]
+déclaration champ d'application TestViolationCrimeOuDelitIntentionnel:
+  cas champ d'application NulliteDesClausesDeDecheance
+
+champ d'application TestViolationCrimeOuDelitIntentionnel:
+  # LEGIARTI000006745710, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la réserve du 1° écarte la nullité.
+  définition cas.objet_de_la_clause égal à DecheancePourViolationDesLoisOuReglements
+  définition cas.clause_est_generale égal à vrai
+  définition cas.violation_constitue_un_crime_ou_un_delit_intentionnel égal à vrai
+  définition cas.retard_sans_intention_frauduleuse égal à faux
+  assertion cas.etat_de_la_clause = NonTrancheeParLArticle
+  assertion cas.droit_a_une_indemnite_proportionnee = faux
+
+#[test]
+déclaration champ d'application TestSimpleRetardSansIntentionFrauduleuse:
+  cas champ d'application NulliteDesClausesDeDecheance
+
+champ d'application TestSimpleRetardSansIntentionFrauduleuse:
+  # LEGIARTI000006745710, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° réuni, la clause est nulle mais l’indemnité reste due.
+  définition cas.objet_de_la_clause égal à DecheancePourSimpleRetard
+  définition cas.clause_est_generale égal à faux
+  définition cas.violation_constitue_un_crime_ou_un_delit_intentionnel égal à faux
+  définition cas.retard_sans_intention_frauduleuse égal à vrai
+  assertion cas.etat_de_la_clause = ClauseNulle
+  assertion cas.droit_a_une_indemnite_proportionnee = vrai
+
+#[test]
+déclaration champ d'application TestSimpleRetardAvecIntentionFrauduleuse:
+  cas champ d'application NulliteDesClausesDeDecheance
+
+champ d'application TestSimpleRetardAvecIntentionFrauduleuse:
+  # LEGIARTI000006745710, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’intention frauduleuse écarte le 2°.
+  définition cas.objet_de_la_clause égal à DecheancePourSimpleRetard
+  définition cas.clause_est_generale égal à vrai
+  définition cas.violation_constitue_un_crime_ou_un_delit_intentionnel égal à faux
+  définition cas.retard_sans_intention_frauduleuse égal à faux
+  assertion cas.etat_de_la_clause = NonTrancheeParLArticle
+  assertion cas.droit_a_une_indemnite_proportionnee = faux
+
+#[test]
+déclaration champ d'application TestAutreClause:
+  cas champ d'application NulliteDesClausesDeDecheance
+
+champ d'application TestAutreClause:
+  # LEGIARTI000006745710, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une autre clause n’est pas visée par l’article.
+  définition cas.objet_de_la_clause égal à AutreClause
+  définition cas.clause_est_generale égal à vrai
+  définition cas.violation_constitue_un_crime_ou_un_delit_intentionnel égal à vrai
+  définition cas.retard_sans_intention_frauduleuse égal à vrai
+  assertion cas.etat_de_la_clause = NonTrancheeParLArticle
+  assertion cas.droit_a_une_indemnite_proportionnee = faux
+```

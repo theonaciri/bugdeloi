@@ -1,0 +1,154 @@
+#### Article L932-5|LEGIARTI000006745702
+
+Lorsque, avant l'adhésion ou la souscription, l'institution de prévoyance a posé des questions par écrit au participant, notamment par un formulaire de déclaration du risque ou par tout autre moyen, elle ne peut se prévaloir du fait qu'une question exprimée en termes généraux n'a reçu qu'une réponse imprécise.
+
+Interface `ReponseImpreciseL932_5@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ReponseL932_5Constat:
+  -- ConstatOui
+  -- ConstatNon
+  -- ConstatInconnu
+
+déclaration énumération ReponseL932_5Issue:
+  -- InstitutionNePeutPasSEnPrévaloir
+  -- ArticleSansEffet
+  -- EffetÀDéterminer
+
+déclaration champ d'application ReponseImpreciseL932_5:
+  entrée date_d_application contenu date
+  entrée question_posée_par_écrit_avant_adhésion contenu ReponseL932_5Constat
+  entrée appréciation_question_en_termes_généraux contenu ReponseL932_5Constat
+  entrée appréciation_réponse_imprécise contenu ReponseL932_5Constat
+  résultat opposabilité contenu ReponseL932_5Issue
+  interne au_moins_un_constat_non contenu booléen
+  interne au_moins_un_constat_inconnu contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ReponseImpreciseL932_5:
+  # LEGIARTI000006745702, version applicable du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # LEGIARTI000006745702, alinéa unique : un constat négatif suffit à écarter l'article.
+  définition au_moins_un_constat_non égal à
+    (question_posée_par_écrit_avant_adhésion = ConstatNon) ou
+    (appréciation_question_en_termes_généraux = ConstatNon) ou
+    (appréciation_réponse_imprécise = ConstatNon)
+
+  # LEGIARTI000006745702, alinéa unique : à défaut de constat négatif, une appréciation inconnue laisse l'issue indéterminée.
+  définition au_moins_un_constat_inconnu égal à
+    (question_posée_par_écrit_avant_adhésion = ConstatInconnu) ou
+    (appréciation_question_en_termes_généraux = ConstatInconnu) ou
+    (appréciation_réponse_imprécise = ConstatInconnu)
+
+  # LEGIARTI000006745702, alinéa unique : lorsque les trois constats sont positifs, l'institution ne peut pas se prévaloir d'une réponse imprécise.
+  définition opposabilité égal à
+    si au_moins_un_constat_non alors ArticleSansEffet
+    sinon si au_moins_un_constat_inconnu alors EffetÀDéterminer
+    sinon InstitutionNePeutPasSEnPrévaloir
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5TroisOui:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5TroisOui:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois constats sont positifs, l'institution ne peut pas s'en prévaloir.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatOui
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatOui
+  définition cas.appréciation_réponse_imprécise égal à ConstatOui
+  assertion cas.opposabilité = InstitutionNePeutPasSEnPrévaloir
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5QuestionNon:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5QuestionNon:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la question n'a pas été posée par écrit, l'article est sans effet.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatNon
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatOui
+  définition cas.appréciation_réponse_imprécise égal à ConstatOui
+  assertion cas.opposabilité = ArticleSansEffet
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5QuestionInconnue:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5QuestionInconnue:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la question écrite est inconnue, l'effet reste à déterminer.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatInconnu
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatOui
+  définition cas.appréciation_réponse_imprécise égal à ConstatOui
+  assertion cas.opposabilité = EffetÀDéterminer
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5GeneraliteNon:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5GeneraliteNon:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la question n'est pas exprimée en termes généraux, l'article est sans effet.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatOui
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatNon
+  définition cas.appréciation_réponse_imprécise égal à ConstatOui
+  assertion cas.opposabilité = ArticleSansEffet
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5GeneraliteInconnue:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5GeneraliteInconnue:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la généralité de la question est inconnue, l'effet reste à déterminer.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatOui
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatInconnu
+  définition cas.appréciation_réponse_imprécise égal à ConstatOui
+  assertion cas.opposabilité = EffetÀDéterminer
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5ReponseNon:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5ReponseNon:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la réponse n'est pas imprécise, l'article est sans effet.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatOui
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatOui
+  définition cas.appréciation_réponse_imprécise égal à ConstatNon
+  assertion cas.opposabilité = ArticleSansEffet
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5ReponseInconnue:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5ReponseInconnue:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'imprécision de la réponse est inconnue, l'effet reste à déterminer.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatOui
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatOui
+  définition cas.appréciation_réponse_imprécise égal à ConstatInconnu
+  assertion cas.opposabilité = EffetÀDéterminer
+
+#[test]
+déclaration champ d'application TestReponseImpreciseL932_5PrioriteNon:
+  cas champ d'application ReponseImpreciseL932_5
+
+champ d'application TestReponseImpreciseL932_5PrioriteNon:
+  # LEGIARTI000006745702, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un constat négatif l'emporte sur un constat inconnu.
+  définition cas.question_posée_par_écrit_avant_adhésion égal à ConstatInconnu
+  définition cas.appréciation_question_en_termes_généraux égal à ConstatNon
+  définition cas.appréciation_réponse_imprécise égal à ConstatInconnu
+  assertion cas.opposabilité = ArticleSansEffet
+```
