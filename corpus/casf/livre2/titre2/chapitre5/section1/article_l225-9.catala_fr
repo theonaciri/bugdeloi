@@ -1,0 +1,250 @@
+#### Article L225-9|LEGIARTI000006796852
+
+Le département accorde une aide financière sous condition de ressources aux personnes adoptant un enfant dont le service de l'aide sociale à l'enfance leur avait confié la garde.
+
+Interface `AideÀLAdoptionL225_9@v1`. Version applicable à compter du 2000-12-23, sans date de fin connue.
+
+L'unité est une personne qui adopte un enfant. L'appelant fournit le stade de l'adoption, la garde confiée par le service de l'aide sociale à l'enfance et les appréciations de la condition de ressources et du stade de l'adoption ; la sortie indique si l'aide financière du département est due, non due, inconnue ou à qualifier. Aucun montant n'est fixé par l'article et aucun montant n'est calculé.
+
+```catala
+déclaration énumération AdoptionL225_9:
+  -- AdoptionPrononcée contenu date
+  -- AdoptionEnCours
+  -- AucuneAdoption
+
+déclaration énumération LectureAdoptionL225_9:
+  -- AdoptionPrononcéeRequise
+  -- AdoptionEnCoursSuffit
+
+déclaration énumération DroitÀLAideL225_9:
+  -- AideDue
+  -- AideNonDue
+  -- DonnéeInconnueL225_9
+  -- ÀQualifierL225_9
+
+déclaration champ d'application AideÀLAdoptionL225_9:
+  entrée date_d_application contenu date
+  entrée adoption contenu optionnel de AdoptionL225_9
+  entrée garde_confiée_par_l_ase contenu optionnel de booléen
+  entrée appréciation_condition_de_ressources_remplie contenu optionnel de booléen
+  entrée appréciation_stade_de_l_adoption contenu optionnel de LectureAdoptionL225_9
+  résultat droit_à_l_aide contenu DroitÀLAideL225_9
+  interne adoption_prononcée_avant_ou_à_la_date contenu booléen
+  interne adoption_en_cours_ou_prononcée_après_la_date contenu booléen
+
+champ d'application AideÀLAdoptionL225_9:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2000-12-23|
+
+  # Article L225-9, alinéa unique : adoption prononcée à la date d'application ou avant.
+  définition adoption_prononcée_avant_ou_à_la_date égal à
+    selon adoption sous forme
+    -- Présent contenu valeur_adoption : (selon valeur_adoption sous forme
+      -- AdoptionPrononcée contenu date_adoption : date_adoption <= date_d_application
+      -- AdoptionEnCours : faux
+      -- AucuneAdoption : faux)
+    -- Absent : faux
+
+  # Article L225-9, alinéa unique : adoption en cours ou prononcée après la date d'application.
+  définition adoption_en_cours_ou_prononcée_après_la_date égal à
+    selon adoption sous forme
+    -- Présent contenu valeur_adoption : (selon valeur_adoption sous forme
+      -- AdoptionPrononcée contenu date_adoption : date_adoption > date_d_application
+      -- AdoptionEnCours : vrai
+      -- AucuneAdoption : faux)
+    -- Absent : faux
+
+  # Article L225-9, alinéa unique : aide financière sous condition de ressources aux personnes adoptant un enfant dont le service de l'aide sociale à l'enfance leur avait confié la garde ; l'appréciation du stade n'intervient que pour une adoption en cours ou prononcée après la date d'application, faute de quoi elle est sans objet.
+  définition droit_à_l_aide égal à
+    si (adoption = Présent contenu AucuneAdoption) ou (garde_confiée_par_l_ase = Présent contenu faux) ou (appréciation_condition_de_ressources_remplie = Présent contenu faux) alors AideNonDue
+    sinon si (adoption = Absent) ou (garde_confiée_par_l_ase = Absent) alors DonnéeInconnueL225_9
+    sinon si appréciation_condition_de_ressources_remplie = Absent alors ÀQualifierL225_9
+    sinon si adoption_prononcée_avant_ou_à_la_date alors AideDue
+    sinon si adoption_en_cours_ou_prononcée_après_la_date et (appréciation_stade_de_l_adoption = Présent contenu AdoptionPrononcéeRequise) alors AideNonDue
+    sinon si adoption_en_cours_ou_prononcée_après_la_date et (appréciation_stade_de_l_adoption = Présent contenu AdoptionEnCoursSuffit) alors AideDue
+    sinon ÀQualifierL225_9
+
+#[test]
+déclaration champ d'application TestAdoptionPrononceeALaDateLimite:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionPrononceeALaDateLimite:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée à la date d'application, garde confiée, condition de ressources remplie, appréciation du stade sans objet.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-23|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Absent
+  assertion cas.droit_à_l_aide = AideDue
+
+#[test]
+déclaration champ d'application TestAdoptionPrononceeApresPrononceeRequise:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionPrononceeApresPrononceeRequise:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée après la date d'application, garde confiée, condition de ressources remplie, adoption prononcée requise.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-24|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionPrononcéeRequise
+  assertion cas.droit_à_l_aide = AideNonDue
+
+#[test]
+déclaration champ d'application TestAdoptionPrononceeApresEnCoursSuffit:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionPrononceeApresEnCoursSuffit:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée après la date d'application, garde confiée, condition de ressources remplie, adoption en cours suffisante.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-24|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionEnCoursSuffit
+  assertion cas.droit_à_l_aide = AideDue
+
+#[test]
+déclaration champ d'application TestAdoptionPrononceeApresSansAppreciation:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionPrononceeApresSansAppreciation:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée après la date d'application, garde confiée, condition de ressources remplie, appréciation du stade absente.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-24|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Absent
+  assertion cas.droit_à_l_aide = ÀQualifierL225_9
+
+#[test]
+déclaration champ d'application TestAdoptionEnCoursCasDatePrononceeRequise:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionEnCoursCasDatePrononceeRequise:
+  # LEGIARTI000006796852, version applicable du 2000-12-23.
+  # Cas daté de la fiche : garde confiée par le service de l'aide sociale à l'enfance le 2023-03-01, adoption en cours, condition de ressources remplie.
+  définition cas.date_d_application égal à |2024-01-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption en cours, adoption prononcée requise.
+  définition cas.adoption égal à Présent contenu AdoptionEnCours
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionPrononcéeRequise
+  assertion cas.droit_à_l_aide = AideNonDue
+
+#[test]
+déclaration champ d'application TestAdoptionEnCoursCasDateEnCoursSuffit:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionEnCoursCasDateEnCoursSuffit:
+  # LEGIARTI000006796852, version applicable du 2000-12-23.
+  # Cas daté de la fiche : garde confiée par le service de l'aide sociale à l'enfance le 2023-03-01, adoption en cours, condition de ressources remplie.
+  définition cas.date_d_application égal à |2024-01-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption en cours, adoption en cours suffisante.
+  définition cas.adoption égal à Présent contenu AdoptionEnCours
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionEnCoursSuffit
+  assertion cas.droit_à_l_aide = AideDue
+
+#[test]
+déclaration champ d'application TestAdoptionEnCoursSansAppreciation:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionEnCoursSansAppreciation:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption en cours, garde confiée, condition de ressources remplie, appréciation du stade absente.
+  définition cas.adoption égal à Présent contenu AdoptionEnCours
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Absent
+  assertion cas.droit_à_l_aide = ÀQualifierL225_9
+
+#[test]
+déclaration champ d'application TestAucuneAdoption:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAucuneAdoption:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune adoption, garde confiée, condition de ressources remplie.
+  définition cas.adoption égal à Présent contenu AucuneAdoption
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Absent
+  assertion cas.droit_à_l_aide = AideNonDue
+
+#[test]
+déclaration champ d'application TestGardeNonConfiee:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestGardeNonConfiee:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée à la date d'application, garde non confiée par le service de l'aide sociale à l'enfance, condition de ressources remplie.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-23|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu faux
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Absent
+  assertion cas.droit_à_l_aide = AideNonDue
+
+#[test]
+déclaration champ d'application TestConditionDeRessourcesNonRemplie:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestConditionDeRessourcesNonRemplie:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée à la date d'application, garde confiée, condition de ressources non remplie.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-23|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu faux
+  définition cas.appréciation_stade_de_l_adoption égal à Absent
+  assertion cas.droit_à_l_aide = AideNonDue
+
+#[test]
+déclaration champ d'application TestAdoptionAbsente:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestAdoptionAbsente:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption absente, garde confiée, condition de ressources remplie, adoption en cours suffisante.
+  définition cas.adoption égal à Absent
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionEnCoursSuffit
+  assertion cas.droit_à_l_aide = DonnéeInconnueL225_9
+
+#[test]
+déclaration champ d'application TestGardeAbsente:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestGardeAbsente:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée à la date d'application, garde absente, condition de ressources remplie, adoption en cours suffisante.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-23|
+  définition cas.garde_confiée_par_l_ase égal à Absent
+  définition cas.appréciation_condition_de_ressources_remplie égal à Présent contenu vrai
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionEnCoursSuffit
+  assertion cas.droit_à_l_aide = DonnéeInconnueL225_9
+
+#[test]
+déclaration champ d'application TestConditionDeRessourcesAbsente:
+  cas champ d'application AideÀLAdoptionL225_9
+
+champ d'application TestConditionDeRessourcesAbsente:
+  # LEGIARTI000006796852, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adoption prononcée à la date d'application, garde confiée, appréciation de la condition de ressources absente, adoption en cours suffisante.
+  définition cas.adoption égal à Présent contenu AdoptionPrononcée contenu |2000-12-23|
+  définition cas.garde_confiée_par_l_ase égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_ressources_remplie égal à Absent
+  définition cas.appréciation_stade_de_l_adoption égal à Présent contenu AdoptionEnCoursSuffit
+  assertion cas.droit_à_l_aide = ÀQualifierL225_9
+```
