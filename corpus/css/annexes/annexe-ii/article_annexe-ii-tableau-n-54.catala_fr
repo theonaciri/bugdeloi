@@ -1,0 +1,148 @@
+#### Article Annexe II : Tableau n° 54|LEGIARTI000006746365
+
+POLIOMYELITES Date de création : 9 novembre 1972. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Toutes manifestations de la poliomyélite antérieure aiguë. 30 jours Travaux exposant au contact de malades atteints de poliomyélite antérieure aiguë. Tous travaux tels que manutention, entretien, lavage, stérilisation, mettant le personnel en contact avec le matériel ou le linge utilisés dans les services où sont effectués les travaux ci-dessus.
+
+Interface `PriseEnChargeTableau54Poliomyélite@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit les deux appréciations du tableau ainsi que, lorsqu'elles sont connues, l'origine du délai qu'il retient et la date de première constatation médicale ; la sortie indique si les conditions du tableau sont réunies, sans statuer sur la reconnaissance elle-même.
+
+```catala
+déclaration énumération PriseEnChargeTableau54Statut:
+  -- MaladieNonDésignée
+  -- ExpositionNonÉtablie
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DateInconnue
+  -- ConditionsDuTableauRéunies
+
+déclaration champ d'application PriseEnChargeTableau54Poliomyélite:
+  entrée date_d_application contenu date
+  entrée appréciation_manifestations_de_poliomyélite_antérieure_aiguë contenu booléen
+  entrée appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés contenu booléen
+  entrée origine_du_délai contenu optionnel de date
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat délai_de_prise_en_charge contenu durée
+  résultat statut contenu PriseEnChargeTableau54Statut
+
+champ d'application PriseEnChargeTableau54Poliomyélite:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006746365 : « 30 jours » de délai de prise en charge.
+  définition délai_de_prise_en_charge égal à 30 jour
+
+  # LEGIARTI000006746365 : les conditions du tableau combinent la désignation, l'exposition et le délai de 30 jours.
+  définition statut égal à
+    si non appréciation_manifestations_de_poliomyélite_antérieure_aiguë alors MaladieNonDésignée
+    sinon si non appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés alors ExpositionNonÉtablie
+    sinon selon origine_du_délai sous forme
+    -- Présent contenu origine :
+      (selon date_de_première_constatation_médicale sous forme
+      -- Présent contenu constatation :
+        # LEGIARTI000006746365 : « 30 jours » compté à partir du lendemain du jour d'origine ; plus de 30 jours écoulés, le délai est expiré dans les deux décomptes.
+        si (constatation - origine) > 30 jour alors DélaiExpiré
+        # LEGIARTI000006746365 : « 30 jours » avec le jour d'origine compté comme premier jour ; 30 jours écoulés après l'origine, les deux décomptes divergent.
+        sinon si (constatation - origine) > 29 jour alors DélaiÀQualifier
+        sinon ConditionsDuTableauRéunies
+      -- Absent : DateInconnue)
+    -- Absent : DateInconnue
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteConditionsReunies:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteConditionsReunies:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; origine le 2020-01-01, première constatation le 2020-01-30, soit 29 jours écoulés, dans les deux décomptes.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à vrai
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-30|
+  assertion cas.statut = ConditionsDuTableauRéunies
+  assertion cas.délai_de_prise_en_charge = 30 jour
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteDelaiAQualifier:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteDelaiAQualifier:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; origine le 2020-01-01, première constatation le 2020-01-31, soit 30 jours écoulés, au terme du décompte à partir du lendemain et après le terme du décompte avec le jour d'origine compté.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à vrai
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-31|
+  assertion cas.statut = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteDelaiExpire:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteDelaiExpire:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; origine le 2020-01-01, première constatation le 2020-02-01, soit 31 jours écoulés, après les termes des deux décomptes.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à vrai
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-02-01|
+  assertion cas.statut = DélaiExpiré
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteDateInconnueOrigineAbsente:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteDateInconnueOrigineAbsente:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; origine non reçue, première constatation le 2020-01-30.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à vrai
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à vrai
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-30|
+  assertion cas.statut = DateInconnue
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteDateInconnueConstatationAbsente:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteDateInconnueConstatationAbsente:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; origine le 2020-01-01, date de première constatation non reçue.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à vrai
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion cas.statut = DateInconnue
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteMaladieNonDesignee:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteMaladieNonDesignee:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'appréciation de la maladie écarte le tableau, origine le 2020-01-01 et première constatation le 2020-01-30.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à faux
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-30|
+  assertion cas.statut = MaladieNonDésignée
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau54PoliomyeliteExpositionNonEtablie:
+  cas champ d'application PriseEnChargeTableau54Poliomyélite
+
+champ d'application TestPriseEnChargeTableau54PoliomyeliteExpositionNonEtablie:
+  # LEGIARTI000006746365, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'appréciation de l'exposition écarte le tableau, origine le 2020-01-01 et première constatation le 2020-01-30.
+  définition cas.appréciation_manifestations_de_poliomyélite_antérieure_aiguë égal à vrai
+  définition cas.appréciation_exposition_au_contact_de_malades_ou_de_matériel_et_linge_contaminés égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-30|
+  assertion cas.statut = ExpositionNonÉtablie
+```
