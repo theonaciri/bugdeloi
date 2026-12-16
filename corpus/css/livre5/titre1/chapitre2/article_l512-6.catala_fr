@@ -1,0 +1,137 @@
+#### Article L512-6|LEGIARTI000006743283
+
+Lorsqu'un des membres du couple réside dans un département ou un territoire d'outre-mer, le droit aux prestations familiales du régime métropolitain est ouvert du chef du conjoint ou concubin résidant en France métropolitaine avec les enfants. Toutefois, les prestations familiales du régime métropolitain ne peuvent se cumuler avec les prestations familiales versées en application d'un régime d'outre-mer. Seule une allocation différentielle est alors éventuellement versée.
+
+Interface `CssL512_6@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la répartition du couple entre métropole et outre-mer, la présence des enfants avec le conjoint métropolitain et les montants de chaque régime. Les sorties disent si le droit métropolitain est ouvert et quelle allocation différentielle est versée.
+
+- `droit_métropolitain_ouvert_du_chef_du_conjoint` : vrai si un membre du couple réside outre-mer et si le conjoint ou concubin réside en métropole avec les enfants.
+- `allocation_différentielle` : `AucunCumulÀArbitrer` quand aucun membre du couple ne réside outre-mer (le régime métropolitain s'applique seul) ; `DroitMétropolitainNonOuvert` quand un membre réside outre-mer mais que le conjoint ou concubin ne réside pas en métropole avec les enfants (aucune prestation métropolitaine n'est ouverte, donc aucune différentielle n'est versée : 0 €) ; sinon `Différentielle` du montant, jamais négatif, égal à la différence entre les prestations métropolitaines et celles du régime d'outre-mer, ou 0 € si cette différence est négative.
+
+```catala
+déclaration énumération CssL512_6AllocationDifférentielle:
+  -- Différentielle contenu argent
+  -- AucunCumulÀArbitrer
+  -- DroitMétropolitainNonOuvert
+
+déclaration champ d'application CssL512_6:
+  entrée date_d_application contenu date
+  entrée un_membre_du_couple_réside_outre_mer contenu booléen
+  entrée conjoint_ou_concubin_réside_en_métropole_avec_les_enfants contenu booléen
+  entrée prestations_du_régime_métropolitain contenu argent
+  entrée prestations_du_régime_d_outre_mer contenu argent
+  interne montant_différentiel contenu argent
+  résultat droit_métropolitain_ouvert_du_chef_du_conjoint contenu booléen
+  résultat allocation_différentielle contenu CssL512_6AllocationDifférentielle
+
+champ d'application CssL512_6:
+  # LEGIARTI000006743283, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006743283, première phrase : le droit métropolitain est ouvert du chef du conjoint ou concubin
+  # résidant en France métropolitaine avec les enfants lorsqu'un membre du couple réside outre-mer.
+  définition droit_métropolitain_ouvert_du_chef_du_conjoint égal à
+    un_membre_du_couple_réside_outre_mer
+    et conjoint_ou_concubin_réside_en_métropole_avec_les_enfants
+
+  # LEGIARTI000006743283, deuxième phrase : la différentielle est la différence entre les prestations
+  # métropolitaines et celles du régime d'outre-mer, jamais négative.
+  définition montant_différentiel égal à
+    si prestations_du_régime_métropolitain >= prestations_du_régime_d_outre_mer alors
+      prestations_du_régime_métropolitain - prestations_du_régime_d_outre_mer
+    # LEGIARTI000006743283, deuxième phrase : « éventuellement versée », donc nulle si la différence est négative.
+    sinon 0 €
+
+  # LEGIARTI000006743283, deuxième phrase : aucun cumul à arbitrer quand aucun membre du couple ne réside outre-mer.
+  définition allocation_différentielle sous condition
+    non un_membre_du_couple_réside_outre_mer
+  conséquence égal à AucunCumulÀArbitrer
+
+  # LEGIARTI000006743283, première et deuxième phrases : un membre réside outre-mer mais le conjoint ou concubin
+  # ne réside pas en métropole avec les enfants, aucune prestation métropolitaine n'est ouverte.
+  définition allocation_différentielle sous condition
+    un_membre_du_couple_réside_outre_mer
+    et non conjoint_ou_concubin_réside_en_métropole_avec_les_enfants
+  conséquence égal à DroitMétropolitainNonOuvert
+
+  # LEGIARTI000006743283, deuxième phrase : seule une allocation différentielle est éventuellement versée.
+  définition allocation_différentielle sous condition
+    un_membre_du_couple_réside_outre_mer
+    et conjoint_ou_concubin_réside_en_métropole_avec_les_enfants
+  conséquence égal à Différentielle contenu montant_différentiel
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssL512_6SansDroitMetropolitain:
+  cas champ d'application CssL512_6
+
+champ d'application TestCssL512_6SansDroitMetropolitain:
+  # LEGIARTI000006743283, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre en Guyane, conjoint en métropole sans les enfants.
+  définition cas.un_membre_du_couple_réside_outre_mer égal à vrai
+  définition cas.conjoint_ou_concubin_réside_en_métropole_avec_les_enfants égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montants distincts sans effet car le droit n'est pas ouvert.
+  définition cas.prestations_du_régime_métropolitain égal à 500,00 €
+  définition cas.prestations_du_régime_d_outre_mer égal à 200,00 €
+  assertion cas.droit_métropolitain_ouvert_du_chef_du_conjoint = faux
+  assertion cas.allocation_différentielle = DroitMétropolitainNonOuvert
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssL512_6DifferentiellePositive:
+  cas champ d'application CssL512_6
+
+champ d'application TestCssL512_6DifferentiellePositive:
+  # LEGIARTI000006743283, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre outre-mer, enfants en métropole avec le conjoint.
+  définition cas.un_membre_du_couple_réside_outre_mer égal à vrai
+  définition cas.conjoint_ou_concubin_réside_en_métropole_avec_les_enfants égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € − 200 € = 300 €.
+  définition cas.prestations_du_régime_métropolitain égal à 500,00 €
+  définition cas.prestations_du_régime_d_outre_mer égal à 200,00 €
+  assertion cas.droit_métropolitain_ouvert_du_chef_du_conjoint = vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surplus métropolitain versé.
+  assertion cas.allocation_différentielle = Différentielle contenu 300,00 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssL512_6DifferentielleNulle:
+  cas champ d'application CssL512_6
+
+champ d'application TestCssL512_6DifferentielleNulle:
+  # LEGIARTI000006743283, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre outre-mer, enfants en métropole avec le conjoint.
+  définition cas.un_membre_du_couple_réside_outre_mer égal à vrai
+  définition cas.conjoint_ou_concubin_réside_en_métropole_avec_les_enfants égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 200 € − 500 € serait négatif, donc 0 €.
+  définition cas.prestations_du_régime_métropolitain égal à 200,00 €
+  définition cas.prestations_du_régime_d_outre_mer égal à 500,00 €
+  assertion cas.droit_métropolitain_ouvert_du_chef_du_conjoint = vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune différentielle car le régime d'outre-mer est plus favorable.
+  assertion cas.allocation_différentielle = Différentielle contenu 0,00 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssL512_6AucunMembreOutreMer:
+  cas champ d'application CssL512_6
+
+champ d'application TestCssL512_6AucunMembreOutreMer:
+  # LEGIARTI000006743283, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun membre outre-mer, le conjoint réside en métropole avec les enfants.
+  définition cas.un_membre_du_couple_réside_outre_mer égal à faux
+  définition cas.conjoint_ou_concubin_réside_en_métropole_avec_les_enfants égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montants distincts sans effet car le régime métropolitain s'applique seul.
+  définition cas.prestations_du_régime_métropolitain égal à 500,00 €
+  définition cas.prestations_du_régime_d_outre_mer égal à 200,00 €
+  assertion cas.droit_métropolitain_ouvert_du_chef_du_conjoint = faux
+  assertion cas.allocation_différentielle = AucunCumulÀArbitrer
+```

@@ -1,0 +1,193 @@
+#### Article L583-2|LEGIARTI000006743460
+
+Toute prestation dont le bénéfice a été sollicité dans des conditions qui permettent d'évaluer sans ambiguïté les mérites de la demande peut faire l'objet d'une avance financée sur les fonds d'action sanitaire et sociale, remboursée par les fonds des prestations légales, dans la limite des droits établis.
+
+Interface `AvanceSurPrestationL583_2@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+La fiche décide si une avance financée sur les fonds d'action sanitaire et sociale et remboursée par les fonds des prestations légales est prononçable, et qualifie ses montants. Les montants demandés et établis sont déclarés optionnels : lorsque l'un manque, les sorties monétaires passent à `ÀQualifier`.
+
+```catala
+déclaration énumération AvanceSurPrestationL583_2Montant:
+  -- Établi contenu argent
+  -- ÀQualifier
+
+déclaration champ d'application AvanceSurPrestationL583_2:
+  entrée date_d_application contenu date
+  entrée appréciation_merites_de_la_demande_evaluables_sans_ambiguite contenu booléen
+  entrée montant_de_l_avance_demandee contenu optionnel de argent
+  entrée droits_etablis contenu optionnel de argent
+  entrée appréciation_opportunite_de_l_avance contenu booléen
+  entrée lecture_limite_sur_avance_ou_remboursement contenu optionnel de booléen
+  résultat avance_prononçable contenu booléen
+  résultat montant_maximum_de_l_avance contenu AvanceSurPrestationL583_2Montant
+  résultat montant_excedant_les_droits contenu AvanceSurPrestationL583_2Montant
+
+champ d'application AvanceSurPrestationL583_2:
+  # LEGIARTI000006743460, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006743460, alinéa unique : une avance peut être prononcée lorsque les mérites de la demande sont évaluables sans ambiguïté et que l’opportunité de l’avance est retenue.
+  définition avance_prononçable égal à
+    appréciation_merites_de_la_demande_evaluables_sans_ambiguite
+    et appréciation_opportunite_de_l_avance
+
+  # LEGIARTI000006743460, alinéa unique : « dans la limite des droits établis » ; le montant maximum dépend des montants connus et de la lecture retenue.
+  définition montant_maximum_de_l_avance égal à
+    selon montant_de_l_avance_demandee sous forme
+    -- Absent : ÀQualifier
+    -- Présent contenu demande :
+      selon droits_etablis sous forme
+      -- Absent : ÀQualifier
+      -- Présent contenu droits :
+        # LEGIARTI000006743460, alinéa unique : la demande n’excède pas les droits établis.
+        si demande <= droits alors Établi contenu droits
+        sinon
+          selon lecture_limite_sur_avance_ou_remboursement sous forme
+          -- Absent : ÀQualifier
+          -- Présent contenu limite_sur_avance :
+            # TODO juridique : la fiche distingue deux lectures du membre « dans la limite des droits établis » sans fixer le codage booléen ; vrai est lu comme plafonnement de l’avance (lecture A), faux comme plafonnement du seul remboursement (lecture B).
+            si limite_sur_avance alors
+              # LEGIARTI000006743460, alinéa unique : lecture A, l’avance est plafonnée aux droits établis.
+              Établi contenu droits
+            sinon
+              # LEGIARTI000006743460, alinéa unique : lecture B, seule la part remboursée par les prestations légales est plafonnée.
+              Établi contenu demande
+
+  # LEGIARTI000006743460, alinéa unique : « dans la limite des droits établis » ; excédent de la demande par rapport aux droits établis.
+  définition montant_excedant_les_droits égal à
+    selon montant_de_l_avance_demandee sous forme
+    -- Absent : ÀQualifier
+    -- Présent contenu demande :
+      selon droits_etablis sous forme
+      -- Absent : ÀQualifier
+      -- Présent contenu droits :
+        # LEGIARTI000006743460, alinéa unique : la demande n’excède pas les droits établis, l’excédent est nul.
+        si demande <= droits alors Établi contenu 0 €
+        sinon
+          selon lecture_limite_sur_avance_ou_remboursement sous forme
+          -- Absent : ÀQualifier
+          -- Présent contenu limite_sur_avance :
+            # TODO juridique : la fiche distingue deux lectures du membre « dans la limite des droits établis » sans fixer le codage booléen ; dans les deux lectures, l’excédent monétaire vaut la différence demande moins droits.
+            # LEGIARTI000006743460, alinéa unique : excédent de la demande sur les droits établis.
+            Établi contenu (demande - droits)
+
+#[test]
+déclaration champ d'application TestAvancePrononcableDemandeCouverte:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestAvancePrononcableDemandeCouverte:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; demande 1 000 € couverte par des droits de 1 200 €.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Présent contenu 1 200 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Absent
+  assertion cas.avance_prononçable = vrai
+  assertion cas.montant_maximum_de_l_avance = Établi contenu 1 200 €
+  assertion cas.montant_excedant_les_droits = Établi contenu 0 €
+
+#[test]
+déclaration champ d'application TestMeritesNonEvaluables:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestMeritesNonEvaluables:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à faux
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Présent contenu 1 200 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Absent
+  assertion cas.avance_prononçable = faux
+
+#[test]
+déclaration champ d'application TestOpportuniteRefusee:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestOpportuniteRefusee:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à faux
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Présent contenu 1 200 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Absent
+  assertion cas.avance_prononçable = faux
+
+#[test]
+déclaration champ d'application TestDemandeSuperieureLectureAbsente:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestDemandeSuperieureLectureAbsente:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; demande 1 000 €, droits 600 €, lecture non tranchée.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Présent contenu 600 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Absent
+  assertion cas.avance_prononçable = vrai
+  assertion cas.montant_maximum_de_l_avance = ÀQualifier
+  assertion cas.montant_excedant_les_droits = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDemandeSuperieureLecturePlafondAvance:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestDemandeSuperieureLecturePlafondAvance:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture A, avance plafonnée à 600 €, excédent 400 €.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Présent contenu 600 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Présent contenu vrai
+  assertion cas.montant_maximum_de_l_avance = Établi contenu 600 €
+  assertion cas.montant_excedant_les_droits = Établi contenu 400 €
+
+#[test]
+déclaration champ d'application TestDemandeSuperieureLecturePlafondRemboursement:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestDemandeSuperieureLecturePlafondRemboursement:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture B, avance 1 000 €, excédent 400 € restant sur les fonds d’action sanitaire et sociale.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Présent contenu 600 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Présent contenu faux
+  assertion cas.montant_maximum_de_l_avance = Établi contenu 1 000 €
+  assertion cas.montant_excedant_les_droits = Établi contenu 400 €
+
+#[test]
+déclaration champ d'application TestMontantDemandeAbsent:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestMontantDemandeAbsent:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; montant demandé inconnu.
+  définition cas.montant_de_l_avance_demandee égal à Absent
+  définition cas.droits_etablis égal à Présent contenu 600 €
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Absent
+  assertion cas.montant_maximum_de_l_avance = ÀQualifier
+  assertion cas.montant_excedant_les_droits = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDroitsEtablisAbsents:
+  cas champ d'application AvanceSurPrestationL583_2
+
+champ d'application TestDroitsEtablisAbsents:
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_merites_de_la_demande_evaluables_sans_ambiguite égal à vrai
+  définition cas.appréciation_opportunite_de_l_avance égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; droits établis inconnus.
+  définition cas.montant_de_l_avance_demandee égal à Présent contenu 1 000 €
+  définition cas.droits_etablis égal à Absent
+  définition cas.lecture_limite_sur_avance_ou_remboursement égal à Absent
+  assertion cas.montant_maximum_de_l_avance = ÀQualifier
+  assertion cas.montant_excedant_les_droits = ÀQualifier
+```
