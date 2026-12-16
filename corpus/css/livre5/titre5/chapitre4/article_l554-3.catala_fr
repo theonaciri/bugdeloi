@@ -1,0 +1,178 @@
+#### Article L554-3|LEGIARTI000006743432
+
+En cas de condamnation le tribunal pourra ordonner l'insertion du jugement dans un ou plusieurs journaux de la localité, le tout aux frais du condamné, sans que le coût de l'insertion puisse dépasser 150 euros.
+
+Interface `InsertionJugementL554_3@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant fournit si l'insertion est ordonnée, le nombre de journaux, le coût total de l'insertion et, le cas échéant, si le plafond de 150 euros s'apprécie globalement pour tous les journaux ; la sortie donne le statut du coût, le coût à la charge du condamné et si le plafond est appliqué. Si le plafond est apprécié par journal, le plafond total vaut 150 euros multiplié par le nombre de journaux ; tant que cette appréciation est absente pour plusieurs journaux, le coût n'est pas établi.
+
+```catala
+déclaration énumération InsertionJugementL554_3Statut:
+  -- Établi
+  -- ÀQualifier
+
+déclaration champ d'application InsertionJugementL554_3:
+  entrée date_d_application contenu date
+  entrée insertion_ordonnée_par_le_tribunal contenu booléen
+  entrée nombre_de_journaux contenu entier
+  entrée coût_de_l_insertion contenu argent
+  entrée appréciation_plafond_global_pour_tous_les_journaux contenu optionnel de booléen
+  résultat statut_coût contenu InsertionJugementL554_3Statut
+  résultat coût_à_la_charge_du_condamné contenu optionnel de argent
+  résultat plafond_de_150_euros_appliqué contenu booléen
+  interne appréciation_absente contenu booléen
+  interne appréciation_globale contenu booléen
+  interne plafond_total contenu argent
+
+champ d'application InsertionJugementL554_3:
+  # LEGIARTI000006743432, version applicable du 2002-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2002-01-01|
+
+  définition appréciation_absente égal à
+    selon appréciation_plafond_global_pour_tous_les_journaux sous forme
+    -- Présent contenu valeur_choisie : faux
+    -- Absent : vrai
+
+  définition appréciation_globale égal à
+    selon appréciation_plafond_global_pour_tous_les_journaux sous forme
+    -- Présent contenu valeur_choisie : valeur_choisie
+    -- Absent : faux
+
+  définition plafond_total égal à
+    # CSS, article L554-3 : « sans que le coût de l'insertion puisse dépasser 150 euros » ; plafond global pour tous les journaux.
+    si nombre_de_journaux > 1 et appréciation_globale alors 150 €
+    # CSS, article L554-3 : « dans un ou plusieurs journaux » ; lecture par journal : 150 euros par journal.
+    sinon si nombre_de_journaux > 1 et non appréciation_absente alors 150 € * nombre_de_journaux
+    # CSS, article L554-3 : « dans un ou plusieurs journaux ... sans que le coût de l'insertion puisse dépasser 150 euros ».
+    sinon 150 €
+
+  # CSS, article L554-3 : « dans un ou plusieurs journaux » ; l'ambiguïté ne vise que plusieurs journaux et une appréciation absente.
+  définition statut_coût égal à
+    si insertion_ordonnée_par_le_tribunal et nombre_de_journaux > 1 et appréciation_absente alors ÀQualifier
+    sinon Établi
+
+  # CSS, article L554-3 : « dans un ou plusieurs journaux » ; ambiguïté seulement si plusieurs journaux.
+  définition coût_à_la_charge_du_condamné égal à
+    si insertion_ordonnée_par_le_tribunal et nombre_de_journaux > 1 et appréciation_absente alors Absent
+    # CSS, article L554-3 : l'insertion n'est aux frais du condamné que si le tribunal l'a ordonnée ; sinon aucun coût ne lui est mis à charge.
+    sinon si non insertion_ordonnée_par_le_tribunal alors Présent contenu 0 €
+    sinon Présent contenu (Argent.min de coût_de_l_insertion, plafond_total)
+
+  # CSS, article L554-3 : « dans un ou plusieurs journaux » ; le plafond n'est pas établi dans le cas ambigu, et ne s'applique que si le coût ordonné dépasse le plafond calculé.
+  définition plafond_de_150_euros_appliqué égal à
+    si insertion_ordonnée_par_le_tribunal et nombre_de_journaux > 1 et appréciation_absente alors faux
+    sinon si non insertion_ordonnée_par_le_tribunal alors faux
+    sinon coût_de_l_insertion > plafond_total
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3NonOrdonnee:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3NonOrdonnee:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion non ordonnée, coût supporté 0 €.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à faux
+  définition cas.nombre_de_journaux égal à 1
+  définition cas.coût_de_l_insertion égal à 200 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Absent
+  assertion cas.statut_coût = Établi
+  assertion cas.coût_à_la_charge_du_condamné = Présent contenu 0 €
+  assertion cas.plafond_de_150_euros_appliqué = faux
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3UnJournalPlafonne:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3UnJournalPlafonne:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un journal, 200 € plafonné à 150 €.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition cas.nombre_de_journaux égal à 1
+  définition cas.coût_de_l_insertion égal à 200 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Absent
+  assertion cas.statut_coût = Établi
+  assertion cas.coût_à_la_charge_du_condamné = Présent contenu 150 €
+  assertion cas.plafond_de_150_euros_appliqué = vrai
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3UnJournalSousPlafond:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3UnJournalSousPlafond:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un journal, 100 € sous le plafond.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition cas.nombre_de_journaux égal à 1
+  définition cas.coût_de_l_insertion égal à 100 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Absent
+  assertion cas.statut_coût = Établi
+  assertion cas.coût_à_la_charge_du_condamné = Présent contenu 100 €
+  assertion cas.plafond_de_150_euros_appliqué = faux
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3PlusieursJournauxAmbigus:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3PlusieursJournauxAmbigus:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux journaux, appréciation du plafond absente, coût non établi.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition cas.nombre_de_journaux égal à 2
+  définition cas.coût_de_l_insertion égal à 200 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Absent
+  assertion cas.statut_coût = ÀQualifier
+  assertion cas.coût_à_la_charge_du_condamné = Absent
+  assertion cas.plafond_de_150_euros_appliqué = faux
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3PlusieursJournauxPlafondGlobal:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3PlusieursJournauxPlafondGlobal:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux journaux, plafond global, 200 € plafonné à 150 €.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition cas.nombre_de_journaux égal à 2
+  définition cas.coût_de_l_insertion égal à 200 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Présent contenu vrai
+  assertion cas.statut_coût = Établi
+  assertion cas.coût_à_la_charge_du_condamné = Présent contenu 150 €
+  assertion cas.plafond_de_150_euros_appliqué = vrai
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3PlusieursJournauxParJournal:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3PlusieursJournauxParJournal:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux journaux, plafond par journal, 200 € sous le plafond total de 300 €.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition cas.nombre_de_journaux égal à 2
+  définition cas.coût_de_l_insertion égal à 200 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Présent contenu faux
+  assertion cas.statut_coût = Établi
+  assertion cas.coût_à_la_charge_du_condamné = Présent contenu 200 €
+  assertion cas.plafond_de_150_euros_appliqué = faux
+
+#[test]
+déclaration champ d'application TestInsertionJugementL554_3PlusieursJournauxParJournalPlafonne:
+  cas champ d'application InsertionJugementL554_3
+
+champ d'application TestInsertionJugementL554_3PlusieursJournauxParJournalPlafonne:
+  # LEGIARTI000006743432, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux journaux, plafond par journal, 400 € plafonné à 300 €.
+  définition cas.insertion_ordonnée_par_le_tribunal égal à vrai
+  définition cas.nombre_de_journaux égal à 2
+  définition cas.coût_de_l_insertion égal à 400 €
+  définition cas.appréciation_plafond_global_pour_tous_les_journaux égal à Présent contenu faux
+  assertion cas.statut_coût = Établi
+  assertion cas.coût_à_la_charge_du_condamné = Présent contenu 300 €
+  assertion cas.plafond_de_150_euros_appliqué = vrai
+```

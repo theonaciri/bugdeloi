@@ -1,0 +1,233 @@
+#### Article L441-1|LEGIARTI000006743183
+
+La victime d'un accident du travail doit, dans un délai déterminé, sauf le cas de force majeure, d'impossibilité absolue ou de motifs légitimes, en informer ou en faire informer l'employeur ou l'un de ses préposés.
+
+Interface `CssL441_1@v1`. Version applicable à compter du 1986-07-17, sans date de fin connue.
+
+L'appelant fournit l'état de l'information de l'employeur, l'état de la date limite du délai d'information et les trois causes d'excuse. La sortie qualifie l'obligation d'information : respectée si l'information est faite dans le délai, excusée si une cause d'excuse est retenue alors que le respect du délai n'est pas établi, manquement ou cas à qualifier selon qu'un retard ou une absence est établi ou que l'une des dates est inconnue.
+
+```catala
+déclaration énumération CssL441_1InformationDeLEmployeur:
+  -- Faite contenu date
+  -- NonFaite
+  -- DateInconnue
+
+déclaration énumération CssL441_1DateLimiteDInformation:
+  -- DateLimiteConnue contenu date
+  -- DateLimiteInconnue
+
+déclaration énumération CssL441_1ObligationDInformation:
+  -- Respectée
+  -- Excusée
+  -- Manquement
+  -- ÀQualifier
+
+déclaration champ d'application CssL441_1:
+  entrée date_d_application contenu date
+  entrée information_de_l_employeur contenu CssL441_1InformationDeLEmployeur
+  entrée date_limite_d_information contenu CssL441_1DateLimiteDInformation
+  entrée force_majeure contenu booléen
+  entrée impossibilité_absolue contenu booléen
+  entrée motifs_légitimes contenu booléen
+  résultat obligation_d_information contenu CssL441_1ObligationDInformation
+  interne excuse_retenue contenu booléen
+  interne respect_du_délai_établi contenu booléen
+  interne information_ou_limite_inconnue contenu booléen
+
+champ d'application CssL441_1:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1986-07-17|
+
+  # LEGIARTI000006743183, alinéa unique : « sauf le cas de force majeure, d'impossibilité absolue ou de motifs légitimes ».
+  définition excuse_retenue égal à force_majeure ou impossibilité_absolue ou motifs_légitimes
+
+  # LEGIARTI000006743183, alinéa unique : la victime doit informer l'employeur « dans un délai déterminé » ; le terme de ce délai est fourni par l'appelant.
+  définition respect_du_délai_établi égal à
+    selon information_de_l_employeur sous forme
+    -- Faite contenu d : (selon date_limite_d_information sous forme
+      -- DateLimiteConnue contenu limite : d <= limite
+      -- DateLimiteInconnue : faux)
+    -- NonFaite : faux
+    -- DateInconnue : faux
+
+  # LEGIARTI000006743183, alinéa unique : l'information faite et la date limite connue sont deux états distincts de l'information non faite et de la date inconnue.
+  définition information_ou_limite_inconnue égal à
+    selon information_de_l_employeur sous forme
+    -- Faite contenu d : (selon date_limite_d_information sous forme
+      -- DateLimiteConnue contenu limite : faux
+      -- DateLimiteInconnue : vrai)
+    -- NonFaite : faux
+    -- DateInconnue : vrai
+
+  # LEGIARTI000006743183, alinéa unique : la victime doit informer l'employeur dans le délai déterminé, sauf force majeure, impossibilité absolue ou motifs légitimes.
+  définition obligation_d_information égal à
+    si respect_du_délai_établi alors Respectée
+    sinon si excuse_retenue alors Excusée
+    sinon si information_ou_limite_inconnue alors ÀQualifier
+    sinon Manquement
+
+#[test]
+déclaration champ d'application TestCssL441_1RespecteeAtemps:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1RespecteeAtemps:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information faite le jour de la limite connue, 2026-01-15 <= 2026-01-15.
+  définition cas.information_de_l_employeur égal à Faite contenu |2026-01-15|
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Respectée
+
+#[test]
+déclaration champ d'application TestCssL441_1RespecteeMalgreExcuse:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1RespecteeMalgreExcuse:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information faite avant la limite connue malgré une force majeure retenue, 2026-01-10 <= 2026-01-15.
+  définition cas.information_de_l_employeur égal à Faite contenu |2026-01-10|
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à vrai
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Respectée
+
+#[test]
+déclaration champ d'application TestCssL441_1ExcuseeNonFaite:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ExcuseeNonFaite:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information non faite, limite connue et force majeure seule retenue.
+  définition cas.information_de_l_employeur égal à NonFaite
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à vrai
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Excusée
+
+#[test]
+déclaration champ d'application TestCssL441_1ExcuseeTardive:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ExcuseeTardive:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information faite après la limite connue, 2026-01-16 > 2026-01-15, avec impossibilité absolue seule retenue.
+  définition cas.information_de_l_employeur égal à Faite contenu |2026-01-16|
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à vrai
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Excusée
+
+#[test]
+déclaration champ d'application TestCssL441_1ExcuseeDateInconnue:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ExcuseeDateInconnue:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : date de l'information inconnue, limite connue et motifs légitimes seuls retenus.
+  définition cas.information_de_l_employeur égal à DateInconnue
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à vrai
+  assertion cas.obligation_d_information = Excusée
+
+#[test]
+déclaration champ d'application TestCssL441_1ExcuseeLimiteInconnue:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ExcuseeLimiteInconnue:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information faite à une date connue, limite inconnue et force majeure seule retenue.
+  définition cas.information_de_l_employeur égal à Faite contenu |2026-01-10|
+  définition cas.date_limite_d_information égal à DateLimiteInconnue
+  définition cas.force_majeure égal à vrai
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Excusée
+
+#[test]
+déclaration champ d'application TestCssL441_1ManquementNonFaite:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ManquementNonFaite:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information non faite, limite connue et aucune excuse retenue.
+  définition cas.information_de_l_employeur égal à NonFaite
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Manquement
+
+#[test]
+déclaration champ d'application TestCssL441_1ManquementTardive:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ManquementTardive:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information faite après la limite connue, 2026-01-16 > 2026-01-15, et aucune excuse retenue.
+  définition cas.information_de_l_employeur égal à Faite contenu |2026-01-16|
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Manquement
+
+#[test]
+déclaration champ d'application TestCssL441_1ManquementNonFaiteLimiteInconnue:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1ManquementNonFaiteLimiteInconnue:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information non faite, limite inconnue et aucune excuse retenue.
+  définition cas.information_de_l_employeur égal à NonFaite
+  définition cas.date_limite_d_information égal à DateLimiteInconnue
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = Manquement
+
+#[test]
+déclaration champ d'application TestCssL441_1AQualifierDateInconnue:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1AQualifierDateInconnue:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : date de l'information inconnue, limite connue et aucune excuse retenue.
+  définition cas.information_de_l_employeur égal à DateInconnue
+  définition cas.date_limite_d_information égal à DateLimiteConnue contenu |2026-01-15|
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = ÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL441_1AQualifierLimiteInconnue:
+  cas champ d'application CssL441_1
+
+champ d'application TestCssL441_1AQualifierLimiteInconnue:
+  # LEGIARTI000006743183, version applicable du 1986-07-17 : la version ne vaut qu'à compter de cette date.
+  définition cas.date_d_application égal à |1986-07-17|
+  # Cas d'essai synthétique : information faite à une date connue, limite inconnue et aucune excuse retenue.
+  définition cas.information_de_l_employeur égal à Faite contenu |2026-01-10|
+  définition cas.date_limite_d_information égal à DateLimiteInconnue
+  définition cas.force_majeure égal à faux
+  définition cas.impossibilité_absolue égal à faux
+  définition cas.motifs_légitimes égal à faux
+  assertion cas.obligation_d_information = ÀQualifier
+```
