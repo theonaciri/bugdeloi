@@ -1,0 +1,160 @@
+#### Article L2251-1|LEGIARTI000006901772
+
+Une convention ou un accord peut comporter des stipulations plus favorables aux salariés que les dispositions légales en vigueur. Ils ne peuvent déroger aux dispositions qui revêtent un caractère d'ordre public.
+
+Interface `ConventionEtLoi@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et les qualifications du conflit entre une stipulation conventionnelle et la disposition légale ; la sortie indique si la stipulation déroge à une disposition d'ordre public et si elle est admise, refusée ou à qualifier.
+
+```catala
+déclaration énumération ConventionEtLoiLecture:
+  -- OrdrePublicPrévalent
+  -- FaveurPrévalente
+
+déclaration énumération ConventionEtLoiIssue:
+  -- Admise
+  -- Refusée
+  -- ÀQualifier
+
+déclaration champ d'application ConventionEtLoi:
+  entrée date_d_application contenu date
+  entrée appréciation_stipulation_plus_favorable contenu booléen
+  entrée appréciation_disposition_légale_d_ordre_public contenu booléen
+  entrée stipulation_déroge_à_la_disposition_légale contenu booléen
+  entrée appréciation_lecture_ordre_public_et_faveur contenu optionnel de ConventionEtLoiLecture
+  résultat dérogation_à_l_ordre_public contenu booléen
+  résultat issue_stipulation contenu ConventionEtLoiIssue
+
+champ d'application ConventionEtLoi:
+  # LEGIARTI000006901772, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2251-1, deuxième phrase : « Ils ne peuvent déroger aux dispositions qui revêtent un caractère d'ordre public. »
+  définition dérogation_à_l_ordre_public égal à stipulation_déroge_à_la_disposition_légale et appréciation_disposition_légale_d_ordre_public
+
+  # Article L2251-1, première phrase : sans dérogation, la stipulation est admise.
+  définition issue_stipulation sous condition non stipulation_déroge_à_la_disposition_légale conséquence égal à Admise
+
+  # Article L2251-1, première phrase : dérogation hors ordre public et stipulation plus favorable, la stipulation est admise.
+  définition issue_stipulation sous condition stipulation_déroge_à_la_disposition_légale et non appréciation_disposition_légale_d_ordre_public et appréciation_stipulation_plus_favorable conséquence égal à Admise
+
+  # Article L2251-1 : hors ordre public, le sort d'une stipulation moins favorable n'est pas réglé par le texte ; à qualifier.
+  définition issue_stipulation sous condition stipulation_déroge_à_la_disposition_légale et non appréciation_disposition_légale_d_ordre_public et non appréciation_stipulation_plus_favorable conséquence égal à ÀQualifier
+
+  # Article L2251-1, deuxième phrase : dérogation à une disposition d'ordre public sans faveur, refusée dans toutes les lectures.
+  définition issue_stipulation sous condition stipulation_déroge_à_la_disposition_légale et appréciation_disposition_légale_d_ordre_public et non appréciation_stipulation_plus_favorable conséquence égal à Refusée
+
+  # Article L2251-1, deuxième phrase : dérogation à une disposition d'ordre public, la lecture retenue fait prévaloir l'ordre public.
+  définition issue_stipulation sous condition stipulation_déroge_à_la_disposition_légale et appréciation_disposition_légale_d_ordre_public et appréciation_stipulation_plus_favorable et (appréciation_lecture_ordre_public_et_faveur = Présent contenu OrdrePublicPrévalent) conséquence égal à Refusée
+
+  # Article L2251-1, première phrase : dérogation à une disposition d'ordre public, la lecture retenue fait prévaloir la faveur.
+  définition issue_stipulation sous condition stipulation_déroge_à_la_disposition_légale et appréciation_disposition_légale_d_ordre_public et appréciation_stipulation_plus_favorable et (appréciation_lecture_ordre_public_et_faveur = Présent contenu FaveurPrévalente) conséquence égal à Admise
+
+  # Article L2251-1 : dérogation à une disposition d'ordre public, lecture non tranchée ; à qualifier.
+  définition issue_stipulation sous condition stipulation_déroge_à_la_disposition_légale et appréciation_disposition_légale_d_ordre_public et appréciation_stipulation_plus_favorable et (appréciation_lecture_ordre_public_et_faveur = Absent) conséquence égal à ÀQualifier
+
+#[test]
+déclaration champ d'application TestConventionEtLoiSansDerogation:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiSansDerogation:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans dérogation, la stipulation est admise.
+  définition cas.appréciation_stipulation_plus_favorable égal à faux
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à vrai
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à faux
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Absent
+  assertion cas.dérogation_à_l_ordre_public = faux
+  assertion cas.issue_stipulation = Admise
+
+#[test]
+déclaration champ d'application TestConventionEtLoiHorsOrdrePublicFavorable:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiHorsOrdrePublicFavorable:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dérogation hors ordre public avec faveur, admise.
+  définition cas.appréciation_stipulation_plus_favorable égal à vrai
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à faux
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à vrai
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Absent
+  assertion cas.dérogation_à_l_ordre_public = faux
+  assertion cas.issue_stipulation = Admise
+
+#[test]
+déclaration champ d'application TestConventionEtLoiHorsOrdrePublicDefavorable:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiHorsOrdrePublicDefavorable:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dérogation hors ordre public sans faveur, non réglée par le texte.
+  définition cas.appréciation_stipulation_plus_favorable égal à faux
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à faux
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à vrai
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Absent
+  assertion cas.dérogation_à_l_ordre_public = faux
+  assertion cas.issue_stipulation = ÀQualifier
+
+#[test]
+déclaration champ d'application TestConventionEtLoiOrdrePublicDefavorable:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiOrdrePublicDefavorable:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dérogation à l'ordre public sans faveur, refusée.
+  définition cas.appréciation_stipulation_plus_favorable égal à faux
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à vrai
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à vrai
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Absent
+  assertion cas.dérogation_à_l_ordre_public = vrai
+  assertion cas.issue_stipulation = Refusée
+
+#[test]
+déclaration champ d'application TestConventionEtLoiOrdrePublicFavorableOrdrePublic:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiOrdrePublicFavorableOrdrePublic:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faveur et ordre public, l'ordre public prévaut.
+  définition cas.appréciation_stipulation_plus_favorable égal à vrai
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à vrai
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à vrai
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Présent contenu OrdrePublicPrévalent
+  assertion cas.dérogation_à_l_ordre_public = vrai
+  assertion cas.issue_stipulation = Refusée
+
+#[test]
+déclaration champ d'application TestConventionEtLoiOrdrePublicFavorableFaveur:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiOrdrePublicFavorableFaveur:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faveur et ordre public, la faveur prévaut.
+  définition cas.appréciation_stipulation_plus_favorable égal à vrai
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à vrai
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à vrai
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Présent contenu FaveurPrévalente
+  assertion cas.dérogation_à_l_ordre_public = vrai
+  assertion cas.issue_stipulation = Admise
+
+#[test]
+déclaration champ d'application TestConventionEtLoiOrdrePublicFavorableSansLecture:
+  cas champ d'application ConventionEtLoi
+
+champ d'application TestConventionEtLoiOrdrePublicFavorableSansLecture:
+  # LEGIARTI000006901772, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faveur et ordre public sans lecture tranchée, à qualifier.
+  définition cas.appréciation_stipulation_plus_favorable égal à vrai
+  définition cas.appréciation_disposition_légale_d_ordre_public égal à vrai
+  définition cas.stipulation_déroge_à_la_disposition_légale égal à vrai
+  définition cas.appréciation_lecture_ordre_public_et_faveur égal à Absent
+  assertion cas.dérogation_à_l_ordre_public = vrai
+  assertion cas.issue_stipulation = ÀQualifier
+```
