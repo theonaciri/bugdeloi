@@ -854,6 +854,37 @@ export const TRANSLATE_TEST_EXAMPLE = [
   '```',
 ].join('\n')
 
+/**
+ * Squelette minimal d'un fichier accepté. Les modèles plaçaient l'assertion de date entre les
+ * déclarations, ce que `catala typecheck` refuse ; l'emplacement est donc montré, pas seulement décrit.
+ */
+export const TRANSLATE_SKELETON = [
+  '```catala',
+  '# Déclaration : seulement les types, aucune règle.',
+  "déclaration champ d'application ExempleArticle:",
+  '  entrée date_d_application contenu date',
+  '  entrée montant contenu argent',
+  '  résultat plafond contenu argent',
+  '',
+  "# Corps : l'assertion de date va ICI, en premier, puis les règles.",
+  "champ d'application ExempleArticle:",
+  '  # LEGIARTI…, version applicable du 2020-01-01 : la version ne vaut qu’à compter de cette date.',
+  '  assertion date_d_application >= |2020-01-01|',
+  '  # LEGIARTI…, alinéa 1 : citation de ce que la règle traduit.',
+  '  définition plafond égal à montant',
+  '',
+  '#[test]',
+  "déclaration champ d'application TestExempleArticle:",
+  "  cas champ d'application ExempleArticle",
+  '',
+  "champ d'application TestExempleArticle:",
+  '  définition cas.date_d_application égal à |2020-01-01|',
+  '  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.',
+  '  définition cas.montant égal à 100,00 €',
+  '  assertion cas.plafond = 100,00 €',
+  '```',
+].join('\n')
+
 function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, extraError?: string): string {
   const u = task.legal_units[0]
   const dateDebut = u?.date_debut ?? '2026-01-01'
@@ -866,11 +897,13 @@ function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, e
     'Règles strictes :',
     `- Commence par : Interface \`${frozenVersion}\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
     `- Recopie la déclaration d’interface de la fiche N1 à l’identique, noms et accents compris (sans suffixe \`@vN\` dans le code Catala) ; ajoute seulement tes variables \`interne\`.`,
-    `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application, précédée d'une citation LEGI.`,
+    `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` DANS le bloc \`champ d'application\`, jamais entre les déclarations (voir le squelette ci-dessous).`,
     '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`) dans les trois lignes au-dessus.',
     '- N’invente jamais de mot-clé : la correspondance de motif s’écrit `selon x sous forme` puis `-- Cas : valeur` ; `combine tout x parmi l dans s initialement … avec …`.',
     "- Format de test attendu (jamais d’entrée/résultat directement dans un #[test]) ; dans le code, « champ d'application » prend une apostrophe droite :",
     TRANSLATE_TEST_EXAMPLE,
+    '- Squelette complet d’un fichier accepté (adapte les noms, garde cet ordre) :',
+    TRANSLATE_SKELETON,
     task.context_pack?.objective ? `\nObjectif guichet : ${task.context_pack.objective}` : '',
     extraError ? `\nCORRECTION EXIGÉE (erreur au tour précédent) :\n${extraError}` : '',
     n1Sheet ? `\n--- FICHE D’ANALYSE N1 FIGÉE ---\n${n1Sheet.slice(0, 5000)}` : '',
