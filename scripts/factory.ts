@@ -87,6 +87,7 @@ export async function catalaTypecheckFile(content: string, name: string): Promis
         image,
         'catala',
         'typecheck',
+        '--no-stdlib',
         '--color=never',
         `/work/${base}`,
       ],
@@ -1316,6 +1317,8 @@ async function runSingleBatch(
   const failedClaims: Claim[] = []
   const missingDepClaims: Claim[] = []
   const queue = [...claims]
+  // Un modèle gratuit rend souvent un 429 passager : deux essais espacés avant de le déclarer épuisé.
+  const quotaHits = new Map<string, number>()
 
   async function worker() {
     while (queue.length > 0) {
@@ -1360,7 +1363,20 @@ async function runSingleBatch(
               : buildOraclePrompt(claim.task, bofipExcerpts, opts.handle, writer, lastErr)
         const res = await runModel(runner, writer, prompt)
         if (res.quota) {
-          console.error(`[factory] Plafond/indispo sur ${writer.raw} — bascule sur le rédacteur suivant.`)
+          const isFree = writer.model.endsWith('-free')
+          const hits = (quotaHits.get(writer.raw) ?? 0) + 1
+          quotaHits.set(writer.raw, hits)
+          if (isFree && hits < 3) {
+            console.error(
+              `[factory] Plafond/indispo sur ${writer.raw} (${hits}/2) — nouvelle tentative dans 20 s.`,
+            )
+            await Bun.sleep(20_000)
+            attempts--
+            continue
+          }
+          console.error(
+            `[factory] Plafond/indispo sur ${writer.raw} — ${String(res.out).slice(0, 160).replace(/\s+/g, ' ')} — bascule sur le rédacteur suivant.`,
+          )
           writerIdxRef.current++
           attempts--
           continue
