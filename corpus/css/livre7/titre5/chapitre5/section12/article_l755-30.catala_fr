@@ -1,0 +1,251 @@
+#### Article L755-30|LEGIARTI000006744198
+
+La cotisation due par les marins pêcheurs ou par les armateurs ou patrons est assise sur le salaire forfaitaire pris en compte pour le calcul de la contribution de la catégorie intéressée aux caisses de l'établissement national des invalides de la marine. Un arrêté interministériel fixe, en fonction du revenu professionnel défini à l'alinéa précédent, le montant des cotisations. La cotisation à la charge des marins pêcheurs non-salariés est exigible du fait que l'intéressé exerce son activité dans les conditions fixées à l'article L. 755-29, même s'il n'a pas la qualité d'allocataire. La cotisation pour les inscrits maritimes embarqués au cabotage ou à la navigation côtière est à la charge des armateurs ou patrons.
+
+Interface `CssL755_30@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit les qualifications des personnes concernées, les conditions d’exercice de l’activité et, lorsque la catégorie de l’intéressé auprès de l’établissement national des invalides de la marine a pu être appréciée, le salaire forfaitaire de cette catégorie. L’assiette reprend ce salaire lorsqu’il est présent, distingue l’absence de salaire de la catégorie non qualifiée et reste non applicable hors des marins pêcheurs, armateurs et patrons ; l’exigibilité due par le marin pêcheur non salarié et la charge incombant à l’armateur ou au patron sont calculées séparément, tandis que le montant de la cotisation fixé par arrêté interministériel en fonction du revenu professionnel est hors du périmètre de cette interface.
+
+```catala
+déclaration énumération Etat744198:
+  -- NonApplicable
+  -- ÀQualifier
+  -- SalaireInconnu
+  -- Base contenu argent
+
+déclaration champ d'application CssL755_30:
+  entrée date_d_application contenu date
+  entrée marin_pêcheur contenu booléen
+  entrée armateur contenu booléen
+  entrée patron contenu booléen
+  entrée non_salarié contenu booléen
+  entrée activité_l755_29 contenu booléen
+  entrée inscrit_maritime contenu booléen
+  entrée embarqué contenu booléen
+  entrée cabotage contenu booléen
+  entrée navigation_côtière contenu booléen
+  entrée salaire_forfaitaire_enim contenu optionnel de argent
+  entrée appréciation_catégorie_enim_qualifiée contenu booléen
+  résultat assiette contenu Etat744198
+  résultat exigibilité_non_salarié contenu booléen
+  résultat charge_armateur_ou_patron contenu booléen
+  interne salaire_forfaitaire_présent contenu booléen
+
+champ d'application CssL755_30:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006744198, premier alinéa : lecture intermédiaire de la présence du salaire forfaitaire pris en compte pour la catégorie intéressée.
+  définition salaire_forfaitaire_présent égal à non (salaire_forfaitaire_enim = Absent)
+
+  # LEGIARTI000006744198, premier alinéa : cotisation due par les marins pêcheurs ou par les armateurs ou patrons ; hors de ces qualités, assiette non applicable.
+  définition assiette sous condition non (marin_pêcheur ou armateur ou patron) conséquence égal à NonApplicable
+
+  # LEGIARTI000006744198, premier alinéa : cotisation due par les marins pêcheurs ou par les armateurs ou patrons, lorsque la catégorie intéressée auprès de l’établissement national des invalides de la marine n’a pas été qualifiée.
+  définition assiette sous condition (marin_pêcheur ou armateur ou patron) et non appréciation_catégorie_enim_qualifiée conséquence égal à ÀQualifier
+
+  # LEGIARTI000006744198, premier alinéa : cotisation due par les marins pêcheurs ou par les armateurs ou patrons, lorsque la catégorie intéressée est qualifiée mais que son salaire forfaitaire est absent.
+  définition assiette sous condition (marin_pêcheur ou armateur ou patron) et appréciation_catégorie_enim_qualifiée et non salaire_forfaitaire_présent conséquence égal à SalaireInconnu
+
+  # LEGIARTI000006744198, premier alinéa : cotisation due par les marins pêcheurs ou par les armateurs ou patrons, assise sur le salaire forfaitaire de la catégorie intéressée lorsqu’il est présent.
+  définition assiette sous condition (marin_pêcheur ou armateur ou patron) et appréciation_catégorie_enim_qualifiée et salaire_forfaitaire_présent conséquence égal à
+    selon salaire_forfaitaire_enim sous forme
+    -- Présent contenu montant_forfaitaire : Base contenu montant_forfaitaire
+    -- Absent : SalaireInconnu
+
+  # LEGIARTI000006744198, troisième alinéa : cotisation à la charge des marins pêcheurs non-salariés exigible du fait que l’intéressé exerce son activité dans les conditions fixées à l’article L. 755-29, même s’il n’a pas la qualité d’allocataire.
+  définition exigibilité_non_salarié sous condition marin_pêcheur et non_salarié et activité_l755_29 conséquence égal à vrai
+
+  # LEGIARTI000006744198, troisième alinéa : hors les conditions cumulatives du marin pêcheur non salarié exerçant son activité dans les conditions fixées à l’article L. 755-29, exigibilité non établie par cet alinéa.
+  définition exigibilité_non_salarié sous condition non (marin_pêcheur et non_salarié et activité_l755_29) conséquence égal à faux
+
+  # LEGIARTI000006744198, quatrième alinéa : cotisation pour les inscrits maritimes embarqués au cabotage ou à la navigation côtière à la charge des armateurs ou patrons.
+  définition charge_armateur_ou_patron sous condition inscrit_maritime et embarqué et (cabotage ou navigation_côtière) conséquence égal à vrai
+
+  # LEGIARTI000006744198, quatrième alinéa : hors le cas de l’inscrit maritime embarqué au cabotage ou à la navigation côtière, charge incombant à l’armateur ou au patron non établie par cet alinéa.
+  définition charge_armateur_ou_patron sous condition non (inscrit_maritime et embarqué et (cabotage ou navigation_côtière)) conséquence égal à faux
+
+#[test]
+déclaration champ d'application TestCssL755_30ApplicableCabotage:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30ApplicableCabotage:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à vrai
+  définition cas.armateur égal à vrai
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à vrai
+  définition cas.activité_l755_29 égal à vrai
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à vrai
+  définition cas.navigation_côtière égal à faux
+  définition cas.appréciation_catégorie_enim_qualifiée égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Présent contenu 1 200 €
+  assertion cas.assiette = Base contenu 1 200 €
+  assertion cas.exigibilité_non_salarié = vrai
+  assertion cas.charge_armateur_ou_patron = vrai
+
+#[test]
+déclaration champ d'application TestCssL755_30MarinSeulNavigation:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30MarinSeulNavigation:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à vrai
+  définition cas.armateur égal à faux
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à faux
+  définition cas.activité_l755_29 égal à vrai
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à faux
+  définition cas.navigation_côtière égal à vrai
+  définition cas.appréciation_catégorie_enim_qualifiée égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Présent contenu 800 €
+  assertion cas.assiette = Base contenu 800 €
+  assertion cas.exigibilité_non_salarié = faux
+  assertion cas.charge_armateur_ou_patron = vrai
+
+#[test]
+déclaration champ d'application TestCssL755_30NonApplicable:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30NonApplicable:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à faux
+  définition cas.armateur égal à faux
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à vrai
+  définition cas.activité_l755_29 égal à vrai
+  définition cas.inscrit_maritime égal à faux
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à vrai
+  définition cas.navigation_côtière égal à faux
+  définition cas.appréciation_catégorie_enim_qualifiée égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Présent contenu 2 000 €
+  assertion cas.assiette = NonApplicable
+  assertion cas.exigibilité_non_salarié = faux
+  assertion cas.charge_armateur_ou_patron = faux
+
+#[test]
+déclaration champ d'application TestCssL755_30AQualifierArmateurSeul:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30AQualifierArmateurSeul:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à faux
+  définition cas.armateur égal à vrai
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à faux
+  définition cas.activité_l755_29 égal à faux
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à faux
+  définition cas.cabotage égal à vrai
+  définition cas.navigation_côtière égal à faux
+  définition cas.appréciation_catégorie_enim_qualifiée égal à faux
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Présent contenu 1 500 €
+  assertion cas.assiette = ÀQualifier
+  assertion cas.exigibilité_non_salarié = faux
+  assertion cas.charge_armateur_ou_patron = faux
+
+#[test]
+déclaration champ d'application TestCssL755_30SalaireInconnuPatronSeul:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30SalaireInconnuPatronSeul:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à faux
+  définition cas.armateur égal à faux
+  définition cas.patron égal à vrai
+  définition cas.non_salarié égal à vrai
+  définition cas.activité_l755_29 égal à faux
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à faux
+  définition cas.navigation_côtière égal à faux
+  définition cas.appréciation_catégorie_enim_qualifiée égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Absent
+  assertion cas.assiette = SalaireInconnu
+  assertion cas.exigibilité_non_salarié = faux
+  assertion cas.charge_armateur_ou_patron = faux
+
+#[test]
+déclaration champ d'application TestCssL755_30NonApplicableChargeSeule:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30NonApplicableChargeSeule:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à faux
+  définition cas.armateur égal à faux
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à vrai
+  définition cas.activité_l755_29 égal à vrai
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à vrai
+  définition cas.navigation_côtière égal à faux
+  définition cas.appréciation_catégorie_enim_qualifiée égal à faux
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Absent
+  assertion cas.assiette = NonApplicable
+  assertion cas.exigibilité_non_salarié = faux
+  assertion cas.charge_armateur_ou_patron = vrai
+
+#[test]
+déclaration champ d'application TestCssL755_30AQualifierExigible:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30AQualifierExigible:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à vrai
+  définition cas.armateur égal à faux
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à vrai
+  définition cas.activité_l755_29 égal à vrai
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à faux
+  définition cas.navigation_côtière égal à vrai
+  définition cas.appréciation_catégorie_enim_qualifiée égal à faux
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Présent contenu 2 500 €
+  assertion cas.assiette = ÀQualifier
+  assertion cas.exigibilité_non_salarié = vrai
+  assertion cas.charge_armateur_ou_patron = vrai
+
+#[test]
+déclaration champ d'application TestCssL755_30SansActivite:
+  cas champ d'application CssL755_30
+
+champ d'application TestCssL755_30SansActivite:
+  # LEGIARTI000006744198, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.marin_pêcheur égal à vrai
+  définition cas.armateur égal à faux
+  définition cas.patron égal à faux
+  définition cas.non_salarié égal à vrai
+  définition cas.activité_l755_29 égal à faux
+  définition cas.inscrit_maritime égal à vrai
+  définition cas.embarqué égal à vrai
+  définition cas.cabotage égal à vrai
+  définition cas.navigation_côtière égal à faux
+  définition cas.appréciation_catégorie_enim_qualifiée égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.salaire_forfaitaire_enim égal à Présent contenu 600 €
+  assertion cas.assiette = Base contenu 600 €
+  assertion cas.exigibilité_non_salarié = faux
+  assertion cas.charge_armateur_ou_patron = vrai
+```
