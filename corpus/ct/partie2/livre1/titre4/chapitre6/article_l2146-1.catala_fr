@@ -1,0 +1,88 @@
+#### Article L2146-1|LEGIARTI000006901653
+
+Le fait d'apporter une entrave à l'exercice du droit syndical, défini par les articles L. 2141-4, L. 2141-9 et L. 2141-11 à L. 2143-22, est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros.
+
+Interface `TravailL2146_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravailL2146_1Entrave:
+  -- TravailL2146_1AucuneEntrave
+  -- TravailL2146_1EntraveCaractérisée
+  -- TravailL2146_1EntraveÀQualifier
+
+déclaration structure TravailL2146_1Peines:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération TravailL2146_1Peine:
+  -- TravailL2146_1AucunePeine
+  -- TravailL2146_1PeineEncourue contenu TravailL2146_1Peines
+  -- TravailL2146_1PeineÀQualifier
+
+déclaration champ d'application TravailL2146_1:
+  entrée date_d_application contenu date
+  entrée appréciation_entrave_au_droit_syndical contenu TravailL2146_1Entrave
+  résultat peine_encourue contenu TravailL2146_1Peine
+  interne emprisonnement_encouru contenu durée
+  interne amende_encourue contenu argent
+  interne peine_entrave_caracterisee contenu TravailL2146_1Peine
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravailL2146_1:
+  # LEGIARTI000006901653, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2146-1, alinéa unique : « un emprisonnement d'un an ».
+  définition emprisonnement_encouru égal à 1 an
+  # Article L2146-1, alinéa unique : « une amende de 3 750 euros ».
+  définition amende_encourue égal à 3 750 €
+
+  # Article L2146-1, alinéa unique : les deux peines sont cumulatives (« et »).
+  définition peine_entrave_caracterisee égal à
+    TravailL2146_1PeineEncourue contenu (TravailL2146_1Peines {
+      -- emprisonnement: emprisonnement_encouru
+      -- amende: amende_encourue
+    })
+
+  # Article L2146-1, alinéa unique : la peine attachée à l'infraction dépend de la qualification reçue.
+  définition peine_encourue égal à
+    selon appréciation_entrave_au_droit_syndical sous forme
+    -- TravailL2146_1AucuneEntrave : TravailL2146_1AucunePeine
+    -- TravailL2146_1EntraveCaractérisée : peine_entrave_caracterisee
+    -- TravailL2146_1EntraveÀQualifier : TravailL2146_1PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL2146_1AucuneEntrave:
+  cas champ d'application TravailL2146_1
+
+champ d'application TestTravailL2146_1AucuneEntrave:
+  # LEGIARTI000006901653, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : aucune entrave n'est établie ; l'article ne punit rien.
+  définition cas.appréciation_entrave_au_droit_syndical égal à TravailL2146_1AucuneEntrave
+  assertion cas.peine_encourue = TravailL2146_1AucunePeine
+
+#[test]
+déclaration champ d'application TestTravailL2146_1EntraveCaractérisée:
+  cas champ d'application TravailL2146_1
+
+champ d'application TestTravailL2146_1EntraveCaractérisée:
+  # LEGIARTI000006901653, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : entrave établie ; un an d'emprisonnement et 3 750 € d'amende.
+  définition cas.appréciation_entrave_au_droit_syndical égal à TravailL2146_1EntraveCaractérisée
+  # Article L2146-1, alinéa unique : un an d'emprisonnement et 3 750 € d'amende.
+  assertion cas.peine_encourue = TravailL2146_1PeineEncourue contenu (TravailL2146_1Peines { -- emprisonnement: 1 an -- amende: 3 750 € })
+
+#[test]
+déclaration champ d'application TestTravailL2146_1EntraveÀQualifier:
+  cas champ d'application TravailL2146_1
+
+champ d'application TestTravailL2146_1EntraveÀQualifier:
+  # LEGIARTI000006901653, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : la qualification n'est pas établie ; la peine n'est pas affirmée.
+  définition cas.appréciation_entrave_au_droit_syndical égal à TravailL2146_1EntraveÀQualifier
+  assertion cas.peine_encourue = TravailL2146_1PeineÀQualifier
+```
