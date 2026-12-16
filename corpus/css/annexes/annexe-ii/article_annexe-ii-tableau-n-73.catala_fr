@@ -1,0 +1,184 @@
+#### Article Annexe II : Tableau n° 73|LEGIARTI000006746391
+
+MALADIES PROFESSIONNELLES CAUSEES PAR L'ANTIMOINE ET SES DERIVES. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE INDICATIVE DES PRINCIPAUX TRAVAUX susceptibles de provoquer ces maladies Stibiose : pneumopathie caractérisée par des signes radiographiques spécifiques accompagnés ou non de troubles tels que toux, expectoration, dyspnée. 5 ans Travaux exposant à l'inhalation de poussières, fumées ou vapeurs d'antimoine, notamment : - travaux de forage, d'abattage, d'extraction de minerais renfermant de l'antimoine ; - concassage, broyage, tamisage manipulation de minerais renfermant de l'antimoine ; - travaux de purification, grillage, réduction thermique et oxydation de minerais ou de substances renfermant de l'antimoine ; - brassage et ensachage d'oxyde d'antimoine. Lésions eczématiformes récidivant en cas de nouvelle exposition. 15 jours
+
+Interface `MaladieProfessionnelleTableau73@v1`. Version applicable à compter du 2003-02-13, sans date de fin connue.
+L'appelant fournit l'affection constatée, la date de première constatation médicale, l'état de l'exposition et son appréciation ; la sortie donne le délai de prise en charge applicable et s'il est respecté.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau73Affection:
+  -- Stibiose
+  -- LésionsEczématiformesRécidivantes
+
+déclaration énumération MaladieProfessionnelleTableau73RésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau73:
+  entrée date_d_application contenu date
+  entrée affection_constatée contenu MaladieProfessionnelleTableau73Affection
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau73RésultatDuDélai
+  interne fin_recue contenu booléen
+  interne limite_de_prise_en_charge contenu optionnel de date
+  interne constatation_dans_le_delai contenu booléen
+
+champ d'application MaladieProfessionnelleTableau73:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2003-02-13|
+
+  # LEGIARTI000006746391 : fin d'exposition reçue ou non, distinguée de l'exposition encore en cours.
+  définition fin_recue égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu jour_de_fin : vrai
+    -- Absent : faux
+
+  # LEGIARTI000006746391 : limite obtenue en ajoutant au dernier contact avec l'agent le délai de prise en charge de l'affection.
+  définition limite_de_prise_en_charge égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu jour_de_fin : Présent contenu (Date.ajout_arrondi_inférieur de jour_de_fin, délai_de_prise_en_charge)
+    -- Absent : Absent
+
+  # LEGIARTI000006746391 : comparaison de la première constatation médicale à la limite ; faux si la limite est inconnue, sans conclure, les conditions ci-dessous exigeant fin_recue.
+  définition constatation_dans_le_delai égal à
+    selon limite_de_prise_en_charge sous forme
+    -- Présent contenu limite : date_de_première_constatation_médicale <= limite
+    -- Absent : faux
+
+  définition délai_de_prise_en_charge égal à
+    selon affection_constatée sous forme
+    # LEGIARTI000006746391 : « 5 ans » pour la stibiose.
+    -- Stibiose : 5 an
+    # LEGIARTI000006746391 : « 15 jours » pour les lésions eczématiformes récidivantes.
+    -- LésionsEczématiformesRécidivantes : 15 jour
+
+  # LEGIARTI000006746391 : sans exposition par les travaux visés, la présomption du tableau ne s'applique pas.
+  définition délai_respecté sous condition non appréciation_exposition_à_l_agent conséquence égal à SansObjet
+
+  # LEGIARTI000006746391 : exposition encore en cours, le tableau ne dit pas si le délai court.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et exposition_encore_en_cours conséquence égal à ÀQualifier
+
+  # LEGIARTI000006746391 : exposition cessée mais fin d'exposition non reçue.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et non fin_recue conséquence égal à Inconnu
+
+  # LEGIARTI000006746391 : première constatation médicale au plus tard à la limite, fin d'exposition plus le délai de prise en charge.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et fin_recue et constatation_dans_le_delai conséquence égal à Respecté
+
+  # LEGIARTI000006746391 : première constatation médicale après la limite, fin d'exposition plus le délai de prise en charge.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et fin_recue et non constatation_dans_le_delai conséquence égal à Expiré
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau73StibioseRespecte:
+  cas champ d'application MaladieProfessionnelleTableau73
+
+champ d'application TestMaladieProfessionnelleTableau73StibioseRespecte:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d'exposition le 2000-01-10, limite cinq ans plus tard le 2005-01-10, première constatation le 2004-01-10, donc dans le délai.
+  définition cas.date_de_première_constatation_médicale égal à |2004-01-10|
+  définition cas.fin_d_exposition égal à Présent contenu |2000-01-10|
+  définition cas.affection_constatée égal à Stibiose
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746391 : « 5 ans » pour la stibiose.
+  assertion cas.délai_de_prise_en_charge = 5 an
+  # Cas d'essai synthétique : première constatation avant la limite calculée ci-dessus.
+  assertion cas.délai_respecté = Respecté
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau73LesionsExpire:
+  cas champ d'application MaladieProfessionnelleTableau73
+
+champ d'application TestMaladieProfessionnelleTableau73LesionsExpire:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d'exposition le 2003-03-01, limite quinze jours plus tard le 2003-03-16, première constatation le 2003-03-20, donc après le délai.
+  définition cas.date_de_première_constatation_médicale égal à |2003-03-20|
+  définition cas.fin_d_exposition égal à Présent contenu |2003-03-01|
+  définition cas.affection_constatée égal à LésionsEczématiformesRécidivantes
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746391 : « 15 jours » pour les lésions eczématiformes récidivantes.
+  assertion cas.délai_de_prise_en_charge = 15 jour
+  # Cas d'essai synthétique : première constatation après la limite calculée ci-dessus.
+  assertion cas.délai_respecté = Expiré
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau73LesionsLimite:
+  cas champ d'application MaladieProfessionnelleTableau73
+
+champ d'application TestMaladieProfessionnelleTableau73LesionsLimite:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d'exposition le 2003-03-01, limite quinze jours plus tard le 2003-03-16, première constatation exactement à cette limite.
+  définition cas.date_de_première_constatation_médicale égal à |2003-03-16|
+  définition cas.fin_d_exposition égal à Présent contenu |2003-03-01|
+  définition cas.affection_constatée égal à LésionsEczématiformesRécidivantes
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746391 : « 15 jours » pour les lésions eczématiformes récidivantes.
+  assertion cas.délai_de_prise_en_charge = 15 jour
+  # Cas d'essai synthétique : première constatation exactement à la limite calculée ci-dessus.
+  assertion cas.délai_respecté = Respecté
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau73StibioseEnCours:
+  cas champ d'application MaladieProfessionnelleTableau73
+
+champ d'application TestMaladieProfessionnelleTableau73StibioseEnCours:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition encore en cours, donc délai à qualifier.
+  définition cas.date_de_première_constatation_médicale égal à |2003-02-13|
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.affection_constatée égal à Stibiose
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746391 : « 5 ans » pour la stibiose.
+  assertion cas.délai_de_prise_en_charge = 5 an
+  # Cas d'essai synthétique : exposition encore en cours dans ce cas.
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau73LesionsInconnu:
+  cas champ d'application MaladieProfessionnelleTableau73
+
+champ d'application TestMaladieProfessionnelleTableau73LesionsInconnu:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition cessée mais fin d'exposition non reçue, donc délai inconnu.
+  définition cas.date_de_première_constatation_médicale égal à |2003-02-13|
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.affection_constatée égal à LésionsEczématiformesRécidivantes
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746391 : « 15 jours » pour les lésions eczématiformes récidivantes.
+  assertion cas.délai_de_prise_en_charge = 15 jour
+  # Cas d'essai synthétique : fin d'exposition absente dans ce cas.
+  assertion cas.délai_respecté = Inconnu
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau73StibioseSansObjet:
+  cas champ d'application MaladieProfessionnelleTableau73
+
+champ d'application TestMaladieProfessionnelleTableau73StibioseSansObjet:
+  # LEGIARTI000006746391, version applicable du 2003-02-13 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune exposition par les travaux visés, donc sans objet.
+  définition cas.date_de_première_constatation_médicale égal à |2004-01-10|
+  définition cas.fin_d_exposition égal à Présent contenu |2000-01-10|
+  définition cas.affection_constatée égal à Stibiose
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  # LEGIARTI000006746391 : « 5 ans » pour la stibiose.
+  assertion cas.délai_de_prise_en_charge = 5 an
+  # Cas d'essai synthétique : appréciation d'exposition fausse dans ce cas.
+  assertion cas.délai_respecté = SansObjet
+```
