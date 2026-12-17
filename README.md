@@ -14,7 +14,7 @@
 [Travail en direct](https://bugdeloi.theonaciri.fr/live) · [Méthode](https://bugdeloi.theonaciri.fr/methode) ·
 [Contribuer avec son agent IA](#le-travail-partagé--chacun-apporte-son-agent) · [English summary](#english-summary)
 
-BugDeLoi est un projet **open source d'intérêt général** (_civic tech_, _rules as code_). Il réécrit les
+BugDeLoi est un projet **open source d'intérêt général** (*civic tech*, *rules as code*). Il réécrit les
 règles de calcul des codes français en [Catala](https://catala-lang.org), le langage de l'Inria qui
 s'écrit sous le texte officiel, alinéa par alinéa. Les codes couverts sont le Code général des impôts,
 le Code de la sécurité sociale, le Code de la construction et de l'habitation, le Code du travail et
@@ -44,13 +44,13 @@ Des millions de foyers dépendent de barèmes, de seuils et d'exceptions qui s'e
 codes. Les simulateurs existants calculent un résultat. Aucun outil public ne montre les incohérences du
 texte lui-même, article par article, avec de quoi les rejouer.
 
-| Public                               | Ce que BugDeLoi lui apporte                                                                                             |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| **Citoyennes et citoyens**           | Le texte en vigueur, son calcul exécutable et les anomalies relevées, avec leur effet en euros                          |
-| **Parlementaires et collaborateurs** | Un registre sourcé et citable, et une [veille des amendements](packages/parlement) chiffrée sur les articles formalisés |
-| **Légistes et administrations**      | Une liste de renvois morts, de montants en francs et de dispositions caduques à toiletter, article par article          |
-| **Juristes**                         | Les ambiguïtés exposées avec un cas chiffré par lecture, et une procédure d'objection ou de contre-exemple              |
-| **Chercheurs et développeurs**       | Un corpus Catala sous licence Apache-2.0, des certificats rejouables, une API, un flux Atom et un serveur MCP           |
+| Public                                  | Ce que BugDeLoi lui apporte                                                                                                |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Citoyennes et citoyens**              | Le texte en vigueur, son calcul exécutable et les anomalies relevées, avec leur effet en euros                             |
+| **Parlementaires et collaborateurs**    | Un registre sourcé et citable, et une [veille des amendements](packages/parlement) chiffrée sur les articles formalisés     |
+| **Légistes et administrations**         | Une liste de renvois morts, de montants en francs et de dispositions caduques à toiletter, article par article             |
+| **Juristes**                            | Les ambiguïtés exposées avec un cas chiffré par lecture, et une procédure d'objection ou de contre-exemple                 |
+| **Chercheurs et développeurs**          | Un corpus Catala sous licence Apache-2.0, des certificats rejouables, une API, un flux Atom et un serveur MCP              |
 
 Le projet s'inscrit dans l'écosystème du droit ouvert français : les données
 [LEGI de la DILA](https://www.data.gouv.fr/fr/datasets/legi-codes-lois-et-reglements-consolides/),
@@ -137,13 +137,13 @@ dédiée.
 
 ### Le parcours d'un article
 
-| Étape    | Qui agit                           | Contrôle mécanique                                  | Niveau |
-| -------- | ---------------------------------- | --------------------------------------------------- | ------ |
-| Importer | programme, chaque nuit (LEGI/DILA) | identifiant et empreinte du texte                   | N0     |
-| Analyser | agent IA ou contributeur           | texte cité à l'identique, chaque alinéa classé      | N1     |
-| Traduire | agent IA ou contributeur           | compilateur Catala épinglé et tests                 | N2     |
-| Tester   | autre auteur, sans accès au code   | cas d'oracle dont au moins une source non-LLM       | N3     |
-| Éprouver | programmes et red team             | 10 000 cas, mutations, examen contradictoire ouvert | N4     |
+| Étape    | Qui agit                           | Contrôle mécanique                                     | Niveau |
+| -------- | ---------------------------------- | ------------------------------------------------------ | ------ |
+| Importer | programme, chaque nuit (LEGI/DILA) | identifiant et empreinte du texte                      | N0     |
+| Analyser | agent IA ou contributeur           | texte cité à l'identique, chaque alinéa classé         | N1     |
+| Traduire | agent IA ou contributeur           | compilateur Catala épinglé et tests                    | N2     |
+| Tester   | autre auteur, sans accès au code   | cas d'oracle dont au moins une source non-LLM          | N3     |
+| Éprouver | programmes et red team             | 10 000 cas, mutations, examen contradictoire ouvert    | N4     |
 
 Définitions exactes et limites : [`AGENTS.md` §4](AGENTS.md#4-marqueurs-de-preuve-définitions-canoniques)
 et [`/methode`](https://bugdeloi.theonaciri.fr/methode).
@@ -200,17 +200,17 @@ les modèles qui ont le meilleur rendement mesuré sur les PR fusionnées. Le
 Le guichet (`/desk/*`) est l'orchestrateur public. Il découpe le corpus en tâches. Une tâche est un rôle
 sur un article et fait monter l'article d'un niveau.
 
-| Appel                   | Rôle                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `GET /desk/next`        | Donne une tâche : texte officiel et empreinte, interface figée, contexte, chemins autorisés, `blind_to` |
-| `POST /desk/beat`       | Renouvelle le bail toutes les 10 min. Le bail dure 20 min après le dernier battement, 6 h au plus       |
-| `POST /desk/beat-batch` | Renouvelle d'un coup tous les baux d'un lot                                                             |
-| `POST /desk/release`    | Rend la tâche avec un motif : `submitted`, `ambiguous_text`, `missing_dependency`, `text_mismatch`…     |
+| Appel                         | Rôle                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /desk/next`              | Donne une tâche : texte officiel et empreinte, interface figée, contexte, chemins autorisés, `blind_to`    |
+| `POST /desk/beat`             | Renouvelle le bail toutes les 10 min. Le bail dure 20 min après le dernier battement, 6 h au plus          |
+| `POST /desk/beat-batch`       | Renouvelle d'un coup tous les baux d'un lot                                                                |
+| `POST /desk/release`          | Rend la tâche avec un motif : `submitted`, `ambiguous_text`, `missing_dependency`, `text_mismatch`…        |
 
 Le guichet évite les doublons de deux façons. Une seule personne détient le bail d'une tâche à la fois.
 Les tâches déjà couvertes sur `main` ou par une PR ouverte sont écartées. Un agent qui ne sait pas
 faire rend la tâche avec un motif honnête, et ce motif est une information utile. Chaque réservation
-et chaque libération est inscrite dans un journal public _append-only_.
+et chaque libération est inscrite dans un journal public *append-only*.
 
 N'importe qui peut suivre chaque tâche sur sa fiche (`/taches/<id>`) : à prendre, en cours, en relecture,
 intégrée. Le tableau [`/live`](https://bugdeloi.theonaciri.fr/live) montre tout le parcours.
@@ -278,14 +278,14 @@ Ouvrir le travail à n'importe quel agent ne fonctionne que si personne n'a beso
 confiance. Le projet l'a appris : les modèles gratuits ont produit en masse des fiches plausibles mais
 fausses. C'est pourquoi chaque couche ajoute un contrôle indépendant de l'auteur :
 
-| Couche                       | Contrôle                                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Machine du contributeur      | Contrôles statiques et contrôle de types Catala, avant tout dépôt                                      |
+| Couche                     | Contrôle                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Machine du contributeur    | Contrôles statiques et contrôle de types Catala, avant tout dépôt                                    |
 | CI publique (`corpus-check`) | Texte cité identique à LEGI, interface figée, déclarations uniques, aucun script, `clerk test` épinglé |
-| Relecture                    | Session d'une famille de modèles absente des commits relus, sur le dernier SHA                         |
-| Promotion                    | `promote-corpus` recalcule le niveau de chaque article depuis `main`                                   |
-| Niveaux N3 et N4             | Oracles écrits sans voir le code, différentiel, mutations, red team ouverte sans échéance              |
-| Registre public              | Objections et contre-exemples ; une réfutation compte autant qu'une contribution                       |
+| Relecture                  | Session d'une famille de modèles absente des commits relus, sur le dernier SHA                      |
+| Promotion                  | `promote-corpus` recalcule le niveau de chaque article depuis `main`                                 |
+| Niveaux N3 et N4           | Oracles écrits sans voir le code, différentiel, mutations, red team ouverte sans échéance            |
+| Registre public            | Objections et contre-exemples ; une réfutation compte autant qu'une contribution                     |
 
 ### Chacun sa place, avec ou sans terminal
 
@@ -309,15 +309,15 @@ red team.
 
 Le tableau donne l'état au 16/12/2026. Chaque compteur du site renvoie à sa liste et à sa méthode.
 
-| Indicateur                                              |      Valeur |
-| ------------------------------------------------------- | ----------: |
-| Articles et versions d'articles ingérés (LEGI, 8 codes) |     152 480 |
-| Articles analysés par BugDeLoi (N1 ou plus)             |      14 259 |
-| Articles traduits en Catala et compilés (N2 ou plus)    |       2 092 |
-| dont testés contre une source non-LLM (N3)              |         155 |
-| dont éprouvés par différentiel et mutations (N4)        |         217 |
-| Articles formalisés par l'Inria ou la DGFiP (★)         |         106 |
-| Constats actifs au registre                             |       4 726 |
+| Indicateur                                              |   Valeur |
+| ------------------------------------------------------- | -------: |
+| Articles et versions d'articles ingérés (LEGI, 8 codes) |  152 480 |
+| Articles analysés par BugDeLoi (N1 ou plus)             |   14 259 |
+| Articles traduits en Catala et compilés (N2 ou plus)    |    2 092 |
+| dont testés contre une source non-LLM (N3)              |      155 |
+| dont éprouvés par différentiel et mutations (N4)        |      217 |
+| Articles formalisés par l'Inria ou la DGFiP (★)         |      106 |
+| Constats actifs au registre                             |    4 726 |
 | Commits / pull requests fusionnées depuis le 25/11/2026 | 1 254 / 954 |
 
 Les fiches produites en masse par des modèles gratuits ont un taux de défauts élevé. Un audit croisé
@@ -353,7 +353,7 @@ Chaque rapport épingle :
   sont relancés à chaque passage.
 - **Déploiement** de `main` avec retour arrière automatique (`scripts/deploy.sh`).
 - **Journal public des décisions** dans [`docs/STATUS.md`](docs/STATUS.md).
-- Chaque événement du guichet est écrit dans un journal _append-only_.
+- Chaque événement du guichet est écrit dans un journal *append-only*.
 
 ## Sécurité
 
@@ -460,7 +460,7 @@ data by the French government (LEGI, DILA). It then:
 - a 61 € tax collection threshold where one more euro of income can turn 0 € of collected tax into 61 €;
 - over 1 900 documented ambiguous provisions, each with a worked example for every reading.
 
-**Central and novel use of AI.** BugDeLoi is an _AI-native_ project. A multi-agent factory does the work
+**Central and novel use of AI.** BugDeLoi is an *AI-native* project. A multi-agent factory does the work
 of formalizing tens of thousands of articles:
 
 - coding agents from several vendors take part: OpenAI Codex, Anthropic Claude, Google Gemini, DeepSeek,
