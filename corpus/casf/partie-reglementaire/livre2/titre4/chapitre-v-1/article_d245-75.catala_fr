@@ -1,0 +1,203 @@
+#### Article D245-75|LEGIARTI000006905916
+
+Lorsque, au moment de sa demande de prestation de compensation, la personne handicapée est hospitalisée dans un établissement de santé ou hébergée dans un établissement social ou médico-social financé par l'assurance maladie ou par l'aide sociale, la commission des droits et de l'autonomie des personnes handicapées fixe le montant de l'élément de la prestation de compensation mentionné au 2° de l'article L. 245-3 à partir des besoins en aides techniques, telles que définies à l'article D. 245-10, que l'établissement ne couvre pas habituellement dans le cadre de ses missions.
+
+Interface `AidesTechniquesÉtablissementD245_75@v1`. Version applicable à compter du 2007-02-07, sans date de fin connue.
+
+L’unité est une demande de prestation de compensation. Le champ dépend du lieu et du financement de l’établissement ; l’assiette retient les coûts des besoins en aides techniques que l’établissement ne couvre pas habituellement.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération D245_75Lieu:
+  -- HospitaliséEnÉtablissementDeSanté
+  -- HébergéEnÉtablissementSocialOuMédicoSocial
+  -- Ailleurs
+  -- LieuInconnu
+
+déclaration énumération D245_75Financement:
+  -- FinancéParAssuranceMaladieOuAideSociale
+  -- NonFinancé
+  -- FinancementInconnu
+
+déclaration énumération D245_75PortéeDuFinancement:
+  -- FinancementRequisPourLesDeux
+  -- FinancementRequisSeulementPourLÉbergement
+  -- PortéeNonChoisie
+
+déclaration structure D245_75BesoinEnAideTechnique:
+  donnée coût contenu argent
+  donnée appréciation_couverture_habituelle_par_l_établissement contenu optionnel de booléen
+
+déclaration énumération D245_75Champ:
+  -- Applicable
+  -- NonApplicable
+  -- ChampÀQualifier
+  -- ChampIndéterminé
+
+déclaration énumération D245_75Assiette:
+  -- AssietteHorsChamp
+  -- AssietteCalculée contenu argent
+  -- AucunBesoinNonCouvert
+  -- AssietteÀQualifier
+  -- AssietteIndéterminée
+
+déclaration champ d'application AidesTechniquesÉtablissementD245_75:
+  entrée date_d_application contenu date
+  entrée lieu_au_moment_de_la_demande contenu D245_75Lieu
+  entrée financement_de_l_établissement contenu D245_75Financement
+  entrée appréciation_portée_du_financement contenu D245_75PortéeDuFinancement
+  entrée besoins_en_aides_techniques contenu liste de D245_75BesoinEnAideTechnique
+  résultat champ_d_application contenu D245_75Champ
+  résultat assiette_du_montant contenu D245_75Assiette
+  interne tous_les_besoins_qualifiés contenu booléen
+  interne au_moins_un_besoin_non_couvert contenu booléen
+  interne somme_besoins_non_couverts contenu argent
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application AidesTechniquesÉtablissementD245_75:
+  # LEGIARTI000006905916, version applicable du 2007-02-07 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2007-02-07|
+
+  # Article D245-75 du code de l'action sociale et des familles, alinéa unique :
+  # les besoins en aides techniques sont appréciés au regard de leur couverture habituelle par l'établissement.
+  définition tous_les_besoins_qualifiés égal à
+    pour tout besoin parmi besoins_en_aides_techniques on a
+      selon besoin.appréciation_couverture_habituelle_par_l_établissement sous forme
+      -- Présent contenu couverture : vrai
+      -- Absent : faux
+
+  # Article D245-75 du code de l'action sociale et des familles, alinéa unique :
+  # un besoin non couvert habituellement par l'établissement entre dans l'assiette.
+  définition au_moins_un_besoin_non_couvert égal à
+    existe besoin parmi besoins_en_aides_techniques tel que
+      besoin.appréciation_couverture_habituelle_par_l_établissement = Présent contenu faux
+
+  # Article D245-75 du code de l'action sociale et des familles, alinéa unique :
+  # l'assiette est constituée à partir des besoins que l'établissement ne couvre pas habituellement.
+  définition somme_besoins_non_couverts égal à
+    Argent.somme de
+      (transforme chaque besoin parmi besoins_en_aides_techniques
+        tel que besoin.appréciation_couverture_habituelle_par_l_établissement = Présent contenu faux
+        en besoin.coût)
+
+  # Article D245-75 du code de l'action sociale et des familles, alinéa unique :
+  # le champ est limité à l'hospitalisation en établissement de santé ou à l'hébergement
+  # en établissement social ou médico-social financé par l'assurance maladie ou l'aide sociale.
+  définition champ_d_application égal à
+    selon lieu_au_moment_de_la_demande sous forme
+    -- Ailleurs : D245_75Champ.NonApplicable
+    -- LieuInconnu : D245_75Champ.ChampIndéterminé
+    -- HébergéEnÉtablissementSocialOuMédicoSocial :
+      (selon financement_de_l_établissement sous forme
+      -- FinancéParAssuranceMaladieOuAideSociale : D245_75Champ.Applicable
+      -- NonFinancé : D245_75Champ.NonApplicable
+      -- FinancementInconnu : D245_75Champ.ChampIndéterminé)
+    -- HospitaliséEnÉtablissementDeSanté :
+      (selon financement_de_l_établissement sous forme
+      -- FinancéParAssuranceMaladieOuAideSociale : D245_75Champ.Applicable
+      -- NonFinancé :
+        (selon appréciation_portée_du_financement sous forme
+        -- FinancementRequisPourLesDeux : D245_75Champ.NonApplicable
+        -- FinancementRequisSeulementPourLÉbergement : D245_75Champ.Applicable
+        -- PortéeNonChoisie : D245_75Champ.ChampÀQualifier)
+      -- FinancementInconnu :
+        (selon appréciation_portée_du_financement sous forme
+        -- FinancementRequisPourLesDeux : D245_75Champ.ChampIndéterminé
+        -- FinancementRequisSeulementPourLÉbergement : D245_75Champ.Applicable
+        -- PortéeNonChoisie : D245_75Champ.ChampÀQualifier))
+
+  # Article D245-75 du code de l'action sociale et des familles, alinéa unique :
+  # la commission fixe le montant de l'élément 2° de l'article L. 245-3 à partir des besoins
+  # en aides techniques que l'établissement ne couvre pas habituellement.
+  définition assiette_du_montant égal à
+    selon champ_d_application sous forme
+    -- NonApplicable : D245_75Assiette.AssietteHorsChamp
+    -- ChampÀQualifier : D245_75Assiette.AssietteÀQualifier
+    -- ChampIndéterminé : D245_75Assiette.AssietteIndéterminée
+    -- Applicable :
+      (si non tous_les_besoins_qualifiés alors
+        D245_75Assiette.AssietteIndéterminée
+      sinon si non au_moins_un_besoin_non_couvert alors
+        D245_75Assiette.AucunBesoinNonCouvert
+      sinon
+        D245_75Assiette.AssietteCalculée contenu somme_besoins_non_couverts)
+
+#[test]
+déclaration champ d'application TestApplicableAvecBesoinNonCouvert:
+  cas champ d'application AidesTechniquesÉtablissementD245_75
+
+champ d'application TestApplicableAvecBesoinNonCouvert:
+  # LEGIARTI000006905916, date de début de la version.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.lieu_au_moment_de_la_demande égal à
+    D245_75Lieu.HospitaliséEnÉtablissementDeSanté
+  définition cas.financement_de_l_établissement égal à
+    D245_75Financement.FinancéParAssuranceMaladieOuAideSociale
+  définition cas.appréciation_portée_du_financement égal à
+    D245_75PortéeDuFinancement.PortéeNonChoisie
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.besoins_en_aides_techniques égal à
+    [
+      # Article D245-75 du code de l'action sociale et des familles.
+      D245_75BesoinEnAideTechnique {
+        -- coût: 300,00 €
+        -- appréciation_couverture_habituelle_par_l_établissement:
+          Présent contenu faux
+      }
+    ]
+  assertion cas.champ_d_application = D245_75Champ.Applicable
+  # Article D245-75 du code de l'action sociale et des familles.
+  # Cas d'essai synthétique : résultat attendu 300,00 €.
+  assertion cas.assiette_du_montant = D245_75Assiette.AssietteCalculée contenu 300,00 €
+
+#[test]
+déclaration champ d'application TestAilleurs:
+  cas champ d'application AidesTechniquesÉtablissementD245_75
+
+champ d'application TestAilleurs:
+  # LEGIARTI000006905916, date de début de la version.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.lieu_au_moment_de_la_demande égal à
+    D245_75Lieu.Ailleurs
+  définition cas.financement_de_l_établissement égal à
+    D245_75Financement.FinancementInconnu
+  définition cas.appréciation_portée_du_financement égal à
+    D245_75PortéeDuFinancement.PortéeNonChoisie
+  définition cas.besoins_en_aides_techniques égal à []
+  assertion cas.champ_d_application = D245_75Champ.NonApplicable
+  assertion cas.assiette_du_montant = D245_75Assiette.AssietteHorsChamp
+
+#[test]
+déclaration champ d'application TestHospitaliséPortéeHébergementSeulement:
+  cas champ d'application AidesTechniquesÉtablissementD245_75
+
+champ d'application TestHospitaliséPortéeHébergementSeulement:
+  # LEGIARTI000006905916, date de début de la version.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.lieu_au_moment_de_la_demande égal à
+    D245_75Lieu.HospitaliséEnÉtablissementDeSanté
+  définition cas.financement_de_l_établissement égal à
+    D245_75Financement.NonFinancé
+  définition cas.appréciation_portée_du_financement égal à
+    D245_75PortéeDuFinancement.FinancementRequisSeulementPourLÉbergement
+  définition cas.besoins_en_aides_techniques égal à []
+  assertion cas.champ_d_application = D245_75Champ.Applicable
+  assertion cas.assiette_du_montant = D245_75Assiette.AucunBesoinNonCouvert
+
+#[test]
+déclaration champ d'application TestHospitaliséPortéeNonChoisie:
+  cas champ d'application AidesTechniquesÉtablissementD245_75
+
+champ d'application TestHospitaliséPortéeNonChoisie:
+  # LEGIARTI000006905916, date de début de la version.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.lieu_au_moment_de_la_demande égal à
+    D245_75Lieu.HospitaliséEnÉtablissementDeSanté
+  définition cas.financement_de_l_établissement égal à
+    D245_75Financement.FinancementInconnu
+  définition cas.appréciation_portée_du_financement égal à
+    D245_75PortéeDuFinancement.PortéeNonChoisie
+  définition cas.besoins_en_aides_techniques égal à []
+  assertion cas.champ_d_application = D245_75Champ.ChampÀQualifier
+  assertion cas.assiette_du_montant = D245_75Assiette.AssietteÀQualifier
+```

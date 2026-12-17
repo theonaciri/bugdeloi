@@ -1,0 +1,172 @@
+#### Article D245-76|LEGIARTI000006905918
+
+Lorsque, au moment de sa demande de prestation de compensation, la personne handicapée est hospitalisée dans un établissement de santé, hébergée dans un établissement social ou médico-social, la commission des droits et de l'autonomie des personnes handicapées prend en compte les frais mentionnés à l'article D. 245-14 exposés par les bénéficiaires de l'allocation d'éducation de l'enfant handicapé et par les personnes qui séjournent au moins trente jours par an à leur domicile ou au domicile d'une personne visée à l'article D. 245-16.
+
+Interface `FraisEnÉtablissementD245_76@v1`. Version applicable à compter du 2007-02-07, sans date de fin connue.
+
+L'appelant fournit la situation d'hébergement au moment de la demande, le statut au regard de l'AEEH et, le cas échéant, le nombre de jours de séjour au domicile pendant l'année de référence ; la sortie indique si les frais visés à l'article D. 245-14 sont à prendre en compte. L'année de référence n'est pas définie par le texte : l'appelant fixe le décompte fourni.
+
+```catala
+déclaration énumération HébergementAuMomentDeLaDemandeD245_76:
+  -- HospitaliséEnÉtablissementDeSanté
+  -- HébergéEnÉtablissementSocialOuMédicoSocial
+  -- SansHébergementInstitutionnel
+
+déclaration énumération StatutAEEHD245_76:
+  -- BénéficiaireDeLAEEH
+  -- NonBénéficiaireDeLAEEH
+  -- StatutAEEHInconnu
+
+déclaration énumération ConditionDesTrenteJoursD245_76:
+  -- TrenteJoursSansObjet
+  -- TrenteJoursAtteints
+  -- TrenteJoursNonAtteints
+  -- TrenteJoursInconnus
+
+déclaration énumération IssueDeLaPriseEnCompteD245_76:
+  -- FraisÀPrendreEnCompte
+  -- FraisNonÀPrendreEnCompte
+  -- FraisÀQualifier
+  -- FraisHorsChamp
+
+déclaration champ d'application FraisEnÉtablissementD245_76:
+  entrée date_d_application contenu date
+  entrée hébergement_au_moment_de_la_demande contenu HébergementAuMomentDeLaDemandeD245_76
+  entrée statut_AEEH contenu StatutAEEHD245_76
+  entrée nombre_de_jours_de_séjour_au_domicile_dans_l_année contenu optionnel de entier
+  résultat condition_des_trente_jours contenu ConditionDesTrenteJoursD245_76
+  résultat frais_à_prendre_en_compte contenu IssueDeLaPriseEnCompteD245_76
+  interne séjour_atteint contenu booléen
+  interne séjour_non_atteint contenu booléen
+
+champ d'application FraisEnÉtablissementD245_76:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2007-02-07|
+
+  # TODO juridique : l'année de référence (année civile ou douze mois glissants) n'est pas définie par le texte ; l'appelant fixe le décompte fourni dans nombre_de_jours_de_séjour_au_domicile_dans_l_année.
+  # Article D245-76 : hébergement au moment de la demande et renvoi aux frais de l'article D. 245-14, sans chiffrage ici.
+  définition séjour_atteint égal à
+    selon nombre_de_jours_de_séjour_au_domicile_dans_l_année sous forme
+    # Article D245-76 : « au moins trente jours par an », seuil inclusif.
+    -- Présent contenu nb_jours : nb_jours >= 30
+    -- Absent : faux
+
+  définition séjour_non_atteint égal à
+    selon nombre_de_jours_de_séjour_au_domicile_dans_l_année sous forme
+    # Article D245-76 : moins de trente jours par an.
+    -- Présent contenu nb_jours : nb_jours < 30
+    -- Absent : faux
+
+  # Article D245-76 : bénéficiaires de l'allocation d'éducation de l'enfant handicapé d'une part, personnes séjournant au moins trente jours par an à leur domicile ou au domicile d'une personne visée à l'article D. 245-16 d'autre part.
+  définition condition_des_trente_jours égal à
+    si statut_AEEH = BénéficiaireDeLAEEH alors TrenteJoursSansObjet
+    sinon si séjour_atteint alors TrenteJoursAtteints
+    sinon si séjour_non_atteint alors TrenteJoursNonAtteints
+    sinon TrenteJoursInconnus
+
+  # Article D245-76 : « Lorsque, au moment de sa demande de prestation de compensation, la personne handicapée est hospitalisée dans un établissement de santé, hébergée dans un établissement social ou médico-social, la commission [...] prend en compte les frais mentionnés à l'article D. 245-14 ».
+  définition frais_à_prendre_en_compte égal à
+    si hébergement_au_moment_de_la_demande = SansHébergementInstitutionnel alors FraisHorsChamp
+    sinon si statut_AEEH = BénéficiaireDeLAEEH alors FraisÀPrendreEnCompte
+    sinon si séjour_atteint alors FraisÀPrendreEnCompte
+    sinon si séjour_non_atteint et (statut_AEEH = NonBénéficiaireDeLAEEH) alors FraisNonÀPrendreEnCompte
+    sinon FraisÀQualifier
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76SeuilAtteint:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76SeuilAtteint:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à HospitaliséEnÉtablissementDeSanté
+  définition cas.statut_AEEH égal à NonBénéficiaireDeLAEEH
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 jours, seuil inclusif atteint.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Présent contenu 30
+  assertion cas.condition_des_trente_jours = TrenteJoursAtteints
+  assertion cas.frais_à_prendre_en_compte = FraisÀPrendreEnCompte
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76SeuilNonAtteint:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76SeuilNonAtteint:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à HébergéEnÉtablissementSocialOuMédicoSocial
+  définition cas.statut_AEEH égal à NonBénéficiaireDeLAEEH
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 jours, seuil non atteint.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Présent contenu 29
+  assertion cas.condition_des_trente_jours = TrenteJoursNonAtteints
+  assertion cas.frais_à_prendre_en_compte = FraisNonÀPrendreEnCompte
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76AEEH:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76AEEH:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à HospitaliséEnÉtablissementDeSanté
+  définition cas.statut_AEEH égal à BénéficiaireDeLAEEH
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire de l'AEEH, nombre de jours inconnu, condition de jours sans objet.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Absent
+  assertion cas.condition_des_trente_jours = TrenteJoursSansObjet
+  assertion cas.frais_à_prendre_en_compte = FraisÀPrendreEnCompte
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76StatutInconnu29Jours:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76StatutInconnu29Jours:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à HospitaliséEnÉtablissementDeSanté
+  définition cas.statut_AEEH égal à StatutAEEHInconnu
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 jours et statut AEEH inconnu, frais à qualifier.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Présent contenu 29
+  assertion cas.condition_des_trente_jours = TrenteJoursNonAtteints
+  assertion cas.frais_à_prendre_en_compte = FraisÀQualifier
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76JoursInconnus:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76JoursInconnus:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à HospitaliséEnÉtablissementDeSanté
+  définition cas.statut_AEEH égal à NonBénéficiaireDeLAEEH
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de jours absent, donc inconnu et non zéro.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Absent
+  assertion cas.condition_des_trente_jours = TrenteJoursInconnus
+  assertion cas.frais_à_prendre_en_compte = FraisÀQualifier
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76HorsChamp:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76HorsChamp:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à SansHébergementInstitutionnel
+  définition cas.statut_AEEH égal à BénéficiaireDeLAEEH
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans hébergement institutionnel, l'article est hors champ malgré le statut AEEH.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Présent contenu 45
+  assertion cas.condition_des_trente_jours = TrenteJoursSansObjet
+  assertion cas.frais_à_prendre_en_compte = FraisHorsChamp
+
+#[test]
+déclaration champ d'application TestFraisEnÉtablissementD245_76ZeroJour:
+  cas champ d'application FraisEnÉtablissementD245_76
+
+champ d'application TestFraisEnÉtablissementD245_76ZeroJour:
+  # LEGIARTI000006905918, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  définition cas.hébergement_au_moment_de_la_demande égal à HébergéEnÉtablissementSocialOuMédicoSocial
+  définition cas.statut_AEEH égal à NonBénéficiaireDeLAEEH
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; zéro jour s'écrit 0 et se distingue de l'absence.
+  définition cas.nombre_de_jours_de_séjour_au_domicile_dans_l_année égal à Présent contenu 0
+  assertion cas.condition_des_trente_jours = TrenteJoursNonAtteints
+  assertion cas.frais_à_prendre_en_compte = FraisNonÀPrendreEnCompte
+```
