@@ -1,0 +1,195 @@
+#### Article R228-2|LEGIARTI000006905595
+
+Lorsque la part des allocations familiales dues à la famille pour l'enfant confié au service de l'aide sociale à l'enfance est versée à ce service, son montant est déduit de la contribution que le service peut demander à la famille.
+
+Interface `AideSocialeEnfanceR2282@v2`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L’appelant fournit la date d’application, le fait que l’enfant soit confié au service, le versement de la part des allocations familiales (et son montant), le montant de la part due s’il est connu et, pour un versement partiel, la lecture retenue ; la sortie donne le montant déduit de la contribution, ou signale hors champ, donnée manquante ou montant à qualifier. Les entrées incohérentes (part due inférieure au montant versé) sont hors des cas décrits par l’article.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération AideSocialeEnfanceR2282Versement:
+  -- PartVerséeEnEntierR2282 contenu argent
+  -- PartVerséePartiellementR2282 contenu argent
+  -- PartNonVerséeR2282
+  -- PartVersementInconnuR2282
+
+déclaration énumération AideSocialeEnfanceR2282Lecture:
+  -- LectureMontantEffectivementVerséR2282
+  -- LectureMontantPartDueR2282
+
+déclaration énumération AideSocialeEnfanceR2282Deduit:
+  -- MontantDéduitR2282 contenu argent
+  -- MontantÀQualifierR2282
+  -- HorsChampR2282
+  -- DonnéeManquanteR2282
+
+déclaration champ d'application AideSocialeEnfanceR2282:
+  entrée date_d_application contenu date
+  entrée enfant_confie_au_service contenu booléen
+  entrée versement_part_allocations_familiales contenu AideSocialeEnfanceR2282Versement
+  entrée montant_part_allocations_due contenu optionnel de argent
+  entrée appréciation_lecture_versement_partiel contenu optionnel de AideSocialeEnfanceR2282Lecture
+  résultat montant_deduit_de_la_contribution contenu AideSocialeEnfanceR2282Deduit
+
+# Corps : l'assertion de date va d'abord, puis les règles.
+champ d'application AideSocialeEnfanceR2282:
+  # LEGIARTI000006905595, version applicable du 2004-10-26 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R228-2 du Code de l'action sociale et des familles : hors du champ (enfant non confié au service),
+  # l'article ne règle rien ; le résultat est HorsChampR2282, et non une déduction nulle.
+  définition montant_deduit_de_la_contribution sous condition non enfant_confie_au_service conséquence égal à HorsChampR2282
+
+  # Article R228-2 : lorsque la part des allocations familiales dues à la famille pour l'enfant confié au
+  # service est versée à ce service, son montant est déduit de la contribution que le service peut demander.
+  définition montant_deduit_de_la_contribution sous condition enfant_confie_au_service conséquence égal à
+    selon versement_part_allocations_familiales sous forme
+    # Article R228-2 : le versement (ou son montant) n'est pas connu ; on ignore s'il y a un montant à déduire.
+    -- PartVersementInconnuR2282 : DonnéeManquanteR2282
+    # Article R228-2 : aucune part n'est versée au service ; la condition « est versée à ce service » n'est pas remplie.
+    -- PartNonVerséeR2282 : HorsChampR2282
+    # Article R228-2 : la part versée en entier au service est déduite pour son montant.
+    -- PartVerséeEnEntierR2282 contenu montant_versé : MontantDéduitR2282 contenu montant_versé
+    # Article R228-2 : versement partiel ; le texte ne tranche pas le montant à déduire (candidat AMBIGUITE).
+    -- PartVerséePartiellementR2282 contenu montant_versé :
+      (selon appréciation_lecture_versement_partiel sous forme
+      # Aucune lecture choisie : le montant à déduire reste à qualifier.
+      -- Absent : MontantÀQualifierR2282
+      -- Présent contenu lecture :
+        (selon lecture sous forme
+        # Lecture du montant effectivement versé au service.
+        -- LectureMontantEffectivementVerséR2282 : MontantDéduitR2282 contenu montant_versé
+        # Lecture du montant de la part due ; s'il est inconnu, la donnée manque.
+        -- LectureMontantPartDueR2282 :
+          (selon montant_part_allocations_due sous forme
+          -- Présent contenu montant_dû : MontantDéduitR2282 contenu montant_dû
+          -- Absent : DonnéeManquanteR2282)))
+
+  # Cohérence des entrées : dans les cas réels, si la part due est connue, elle égale le montant versé
+  # quand la part est versée en entier, et lui est supérieure quand elle n'est versée que partiellement.
+  assertion non enfant_confie_au_service ou
+    (selon versement_part_allocations_familiales sous forme
+    -- PartVerséeEnEntierR2282 contenu montant_versé :
+      (selon montant_part_allocations_due sous forme
+      -- Présent contenu montant_dû : montant_dû = montant_versé
+      -- Absent : vrai)
+    -- PartVerséePartiellementR2282 contenu montant_versé :
+      (selon montant_part_allocations_due sous forme
+      -- Présent contenu montant_dû : montant_dû > montant_versé
+      -- Absent : vrai)
+    -- PartNonVerséeR2282 : vrai
+    -- PartVersementInconnuR2282 : vrai)
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282CasGeneral:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282CasGeneral:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la part due est versée en entier, donc déduite en entier.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartVerséeEnEntierR2282 contenu 120,00 €
+  définition cas.montant_part_allocations_due égal à Présent contenu 120,00 €
+  définition cas.appréciation_lecture_versement_partiel égal à Absent
+  assertion cas.montant_deduit_de_la_contribution = (MontantDéduitR2282 contenu 120,00 €)
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282EnfantNonConfie:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282EnfantNonConfie:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la part est versée en entier, mais l'enfant n'est pas confié au service : hors champ.
+  définition cas.enfant_confie_au_service égal à faux
+  définition cas.versement_part_allocations_familiales égal à PartVerséeEnEntierR2282 contenu 120,00 €
+  définition cas.montant_part_allocations_due égal à Présent contenu 120,00 €
+  définition cas.appréciation_lecture_versement_partiel égal à Absent
+  assertion cas.montant_deduit_de_la_contribution = HorsChampR2282
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282VersementInconnu:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282VersementInconnu:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le versement est inconnu, on ne peut pas savoir s'il y a un montant à déduire.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartVersementInconnuR2282
+  définition cas.montant_part_allocations_due égal à Absent
+  définition cas.appréciation_lecture_versement_partiel égal à Absent
+  assertion cas.montant_deduit_de_la_contribution = DonnéeManquanteR2282
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282PartNonVersee:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282PartNonVersee:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la part n'est pas versée au service, l'article ne fixe aucune déduction.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartNonVerséeR2282
+  définition cas.montant_part_allocations_due égal à Présent contenu 120,00 €
+  définition cas.appréciation_lecture_versement_partiel égal à Absent
+  assertion cas.montant_deduit_de_la_contribution = HorsChampR2282
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282PartielSansLecture:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282PartielSansLecture:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement partiel et aucune lecture choisie : montant à qualifier.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartVerséePartiellementR2282 contenu 40,00 €
+  définition cas.montant_part_allocations_due égal à Absent
+  définition cas.appréciation_lecture_versement_partiel égal à Absent
+  assertion cas.montant_deduit_de_la_contribution = MontantÀQualifierR2282
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282PartielLectureEffectif:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282PartielLectureEffectif:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du montant effectivement versé : 40,00 € déduits, et non les 100,00 € de la part due.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartVerséePartiellementR2282 contenu 40,00 €
+  définition cas.montant_part_allocations_due égal à Présent contenu 100,00 €
+  définition cas.appréciation_lecture_versement_partiel égal à Présent contenu LectureMontantEffectivementVerséR2282
+  assertion cas.montant_deduit_de_la_contribution = (MontantDéduitR2282 contenu 40,00 €)
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282PartielLecturePartDue:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282PartielLecturePartDue:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du montant de la part due : 100,00 € déduits, et non les 40,00 € versés.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartVerséePartiellementR2282 contenu 40,00 €
+  définition cas.montant_part_allocations_due égal à Présent contenu 100,00 €
+  définition cas.appréciation_lecture_versement_partiel égal à Présent contenu LectureMontantPartDueR2282
+  assertion cas.montant_deduit_de_la_contribution = (MontantDéduitR2282 contenu 100,00 €)
+
+#[test]
+déclaration champ d'application TestAideSocialeEnfanceR2282PartielLecturePartDueSansMontant:
+  cas champ d'application AideSocialeEnfanceR2282
+
+champ d'application TestAideSocialeEnfanceR2282PartielLecturePartDueSansMontant:
+  # LEGIARTI000006905595, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du montant de la part due, mais ce montant est inconnu : donnée manquante.
+  définition cas.enfant_confie_au_service égal à vrai
+  définition cas.versement_part_allocations_familiales égal à PartVerséePartiellementR2282 contenu 40,00 €
+  définition cas.montant_part_allocations_due égal à Absent
+  définition cas.appréciation_lecture_versement_partiel égal à Présent contenu LectureMontantPartDueR2282
+  assertion cas.montant_deduit_de_la_contribution = DonnéeManquanteR2282
+```
