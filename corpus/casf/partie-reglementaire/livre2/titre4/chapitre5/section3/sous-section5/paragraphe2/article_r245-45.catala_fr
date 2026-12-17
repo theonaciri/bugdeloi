@@ -1,0 +1,85 @@
+#### Article R245-45|LEGIARTI000006905896
+
+Les ressources prises en compte pour la détermination du taux de prise en charge sont les ressources perçues au cours de l'année civile précédant celle de la demande. Lorsque la prestation de compensation est attribuée pour un enfant bénéficiaire de l'allocation d'éducation de l'enfant handicapé, les ressources prises en compte au titre de l'article L. 245-6 sont les ressources de la personne ou du ménage ayant l'enfant handicapé à charge.
+
+Interface `ActionSocialeR245_45@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'unité est une demande de prestation de compensation, son année et la situation d'enfant bénéficiaire de l'allocation d'éducation de l'enfant handicapé (AEEH). La sortie donne l'année civile de référence des ressources et la personne ou le ménage dont les ressources sont retenues au sens de l'article, sans calculer les montants ni le taux de prise en charge.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ActionSocialeR245_45EnfantAeeh:
+  -- EnfantBénéficiaireAeeh
+  -- PasDEnfantBénéficiaireAeeh
+  -- SituationNonQualifiée
+
+déclaration énumération ActionSocialeR245_45RessourcesRetenues:
+  -- RessourcesDeLaPersonneOuDuMénageAyantLEnfantÀCharge
+  -- RessourcesDuDemandeur
+  -- RessourcesÀQualifier
+
+déclaration champ d'application ActionSocialeR245_45:
+  entrée date_d_application contenu date
+  entrée année_de_la_demande contenu entier
+  entrée enfant_bénéficiaire_de_l_aeeh contenu ActionSocialeR245_45EnfantAeeh
+  résultat année_civile_de_référence_des_ressources contenu entier
+  résultat ressources_retenues contenu ActionSocialeR245_45RessourcesRetenues
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application ActionSocialeR245_45:
+  # LEGIARTI000006905896, version applicable du 2005-12-20 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+
+  # LEGIARTI000006905896, alinéa unique, première phrase : les ressources prises en compte sont celles perçues au cours de l'année civile précédant celle de la demande.
+  définition année_civile_de_référence_des_ressources égal à
+    année_de_la_demande - 1
+
+  # LEGIARTI000006905896, alinéa unique, seconde phrase : lorsque la prestation est attribuée pour un enfant bénéficiaire de l'AEEH, les ressources prises en compte au titre de l'article L. 245-6 sont celles de la personne ou du ménage ayant l'enfant handicapé à charge.
+  définition ressources_retenues égal à
+    selon enfant_bénéficiaire_de_l_aeeh sous forme
+    -- EnfantBénéficiaireAeeh :
+      RessourcesDeLaPersonneOuDuMénageAyantLEnfantÀCharge
+    # LEGIARTI000006905896, alinéa unique, première phrase : en dehors du cas d'un enfant bénéficiaire de l'AEEH, les ressources retenues sont celles du demandeur.
+    -- PasDEnfantBénéficiaireAeeh : RessourcesDuDemandeur
+    # LEGIARTI000006905896, alinéa unique : la situation n'est pas qualifiée par le texte pour le cas non couvert.
+    -- SituationNonQualifiée : RessourcesÀQualifier
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_45Aeeh:
+  cas champ d'application ActionSocialeR245_45
+
+champ d'application TestActionSocialeR245_45Aeeh:
+  # LEGIARTI000006905896, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2024 - 1 = 2023.
+  définition cas.année_de_la_demande égal à 2024
+  définition cas.enfant_bénéficiaire_de_l_aeeh égal à EnfantBénéficiaireAeeh
+  assertion cas.année_civile_de_référence_des_ressources = 2023
+  assertion cas.ressources_retenues = RessourcesDeLaPersonneOuDuMénageAyantLEnfantÀCharge
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_45PasAeeh:
+  cas champ d'application ActionSocialeR245_45
+
+champ d'application TestActionSocialeR245_45PasAeeh:
+  # LEGIARTI000006905896, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2020 - 1 = 2019.
+  définition cas.année_de_la_demande égal à 2020
+  définition cas.enfant_bénéficiaire_de_l_aeeh égal à PasDEnfantBénéficiaireAeeh
+  assertion cas.année_civile_de_référence_des_ressources = 2019
+  assertion cas.ressources_retenues = RessourcesDuDemandeur
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_45NonQualifiee:
+  cas champ d'application ActionSocialeR245_45
+
+champ d'application TestActionSocialeR245_45NonQualifiee:
+  # LEGIARTI000006905896, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2010 - 1 = 2009.
+  définition cas.année_de_la_demande égal à 2010
+  définition cas.enfant_bénéficiaire_de_l_aeeh égal à SituationNonQualifiée
+  assertion cas.année_civile_de_référence_des_ressources = 2009
+  assertion cas.ressources_retenues = RessourcesÀQualifier
+```

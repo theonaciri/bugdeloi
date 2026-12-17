@@ -1,0 +1,363 @@
+#### Article R241-5|LEGIARTI000006905693
+
+L'allocation différentielle est égale, initialement, à la différence d'une part entre le montant total des avantages, énumérés au 1° de l'article R. 241-4 auquel les intéressés avaient droit à la date mentionnée au 1° de l'article R. 241-4 et d'autre part celui de l'avantage ou du total des avantages actuels. L'allocation différentielle s'impute sur le montant des allocations énumérées au 1° de l'article R. 241-4 lorsque, par l'effet de dispositions transitoires, celles-ci sont servies après la date mentionnée au 1° de l'article R. 241-4. Par dérogation aux alinéas qui précèdent, la comparaison peut être faite à la date du premier paiement des allocations actuelles.
+
+Interface `AllocationDifférentielleR241_5@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L’appelant fournit les couples de montants comparés, le choix de la date de comparaison, les conditions de l’imputation et le montant des allocations servies. Le champ calcule l’allocation différentielle initiale et le montant imputé selon les branches prévues par l’interface.
+
+```catala
+déclaration structure AllocationDifférentielleR2415Montants:
+  donnée montant_total_avantages_r241_4 contenu argent
+  donnée montant_avantages_actuels contenu argent
+
+déclaration énumération AllocationDifférentielleR2415Comparaison:
+  -- ComparaisonDateDeRéférenceR2415
+  -- ComparaisonPremierPaiementR2415
+  -- ComparaisonNonChoisieR2415
+
+déclaration énumération AllocationDifférentielleR2415Montant:
+  -- AllocationInitialeCalculéeR2415 contenu argent
+  -- AllocationInitialeDonnéeManquanteR2415
+
+déclaration énumération AllocationDifférentielleR2415Imputation:
+  -- MontantImputéR2415 contenu argent
+  -- MontantNonImputéR2415
+  -- MontantImputationÀQualifierR2415
+  -- MontantImputationDonnéeManquanteR2415
+
+déclaration champ d'application AllocationDifférentielleR241_5:
+  entrée date_d_application contenu date
+  entrée montants_date_de_référence_r241_4 contenu optionnel de AllocationDifférentielleR2415Montants
+  entrée montants_premier_paiement_allocations_actuelles contenu optionnel de AllocationDifférentielleR2415Montants
+  entrée choix_comparaison_date contenu AllocationDifférentielleR2415Comparaison
+  entrée allocations_r241_4_servies_après_date_de_référence contenu optionnel de booléen
+  entrée allocations_r241_4_servies_par_dispositions_transitoires contenu optionnel de booléen
+  entrée montant_allocations_r241_4_servies contenu optionnel de argent
+  résultat allocation_différentielle_initiale contenu AllocationDifférentielleR2415Montant
+  résultat montant_imputé_sur_allocations_r241_4 contenu AllocationDifférentielleR2415Imputation
+  interne montants_choisis contenu optionnel de AllocationDifférentielleR2415Montants
+  interne valeur_allocation_initiale contenu optionnel de argent
+  interne au_moins_une_condition_fausse contenu booléen
+  interne au_moins_une_condition_inconnue contenu booléen
+  interne conditions_remplies contenu booléen
+  interne allocation_initiale_négative contenu booléen
+  interne montant_minimal_possible contenu optionnel de argent
+  interne imputation_si_conditions_remplies contenu AllocationDifférentielleR2415Imputation
+
+champ d'application AllocationDifférentielleR241_5:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  # LEGIARTI000006905693, alinéa 3 : par dérogation, la comparaison peut être faite à la date du premier paiement des allocations actuelles.
+  définition montants_choisis égal à
+    selon choix_comparaison_date sous forme
+    -- ComparaisonPremierPaiementR2415 : montants_premier_paiement_allocations_actuelles
+    -- ComparaisonDateDeRéférenceR2415 : montants_date_de_référence_r241_4
+    -- ComparaisonNonChoisieR2415 : montants_date_de_référence_r241_4
+
+  # LEGIARTI000006905693, alinéa 1 : l’allocation différentielle initiale est la différence entre le montant total des avantages anciens et celui des avantages actuels.
+  définition allocation_différentielle_initiale égal à
+    selon montants_choisis sous forme
+    -- Présent contenu montants : AllocationInitialeCalculéeR2415 contenu (montants.montant_total_avantages_r241_4 - montants.montant_avantages_actuels)
+    -- Absent : AllocationInitialeDonnéeManquanteR2415
+
+  # LEGIARTI000006905693, alinéa 1 : valeur calculée de l’allocation différentielle initiale.
+  définition valeur_allocation_initiale égal à
+    selon allocation_différentielle_initiale sous forme
+    -- AllocationInitialeCalculéeR2415 contenu montant_allocation : Présent contenu montant_allocation
+    -- AllocationInitialeDonnéeManquanteR2415 : Absent
+
+  # LEGIARTI000006905693, alinéa 2 : les allocations anciennes sont servies après la date de référence par l’effet de dispositions transitoires.
+  définition au_moins_une_condition_fausse égal à (allocations_r241_4_servies_après_date_de_référence = Présent contenu faux) ou (allocations_r241_4_servies_par_dispositions_transitoires = Présent contenu faux)
+
+  # LEGIARTI000006905693, alinéa 2 : les allocations anciennes sont servies après la date de référence par l’effet de dispositions transitoires.
+  définition au_moins_une_condition_inconnue égal à (allocations_r241_4_servies_après_date_de_référence = Absent) ou (allocations_r241_4_servies_par_dispositions_transitoires = Absent)
+
+  # LEGIARTI000006905693, alinéa 2 : les deux conditions de l’imputation sont réunies.
+  définition conditions_remplies égal à (allocations_r241_4_servies_après_date_de_référence = Présent contenu vrai) et (allocations_r241_4_servies_par_dispositions_transitoires = Présent contenu vrai)
+
+  # LEGIARTI000006905693, alinéa 2 : une allocation différentielle initiale négative est inférieure à zéro.
+  définition allocation_initiale_négative égal à
+    selon valeur_allocation_initiale sous forme
+    -- Présent contenu montant_allocation : montant_allocation < 0 €
+    -- Absent : faux
+
+  # LEGIARTI000006905693, alinéa 2 : l’imputation se fait sur le montant des allocations anciennes servies.
+  définition montant_minimal_possible égal à
+    selon valeur_allocation_initiale sous forme
+    -- Présent contenu montant_allocation : (selon montant_allocations_r241_4_servies sous forme
+      -- Présent contenu montant_servi : Présent contenu (si montant_allocation <= montant_servi alors montant_allocation sinon montant_servi)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006905693, alinéa 2 : montant imputé sur le montant des allocations anciennes servies.
+  définition imputation_si_conditions_remplies égal à
+    selon montant_minimal_possible sous forme
+    -- Présent contenu montant_minimal : MontantImputéR2415 contenu montant_minimal
+    -- Absent : MontantImputationDonnéeManquanteR2415
+
+  # LEGIARTI000006905693, alinéa 2 : l’allocation différentielle s’impute sur le montant des allocations anciennes lorsque les deux conditions sont réunies.
+  définition montant_imputé_sur_allocations_r241_4 égal à
+    si au_moins_une_condition_fausse alors MontantNonImputéR2415
+    sinon si valeur_allocation_initiale = Absent alors MontantImputationDonnéeManquanteR2415
+    sinon si au_moins_une_condition_inconnue alors MontantImputationÀQualifierR2415
+    sinon si conditions_remplies et (montant_allocations_r241_4_servies = Absent) alors MontantImputationDonnéeManquanteR2415
+    sinon si allocation_initiale_négative alors MontantImputationÀQualifierR2415
+    sinon imputation_si_conditions_remplies
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415DateDeRéférenceImputée:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415DateDeRéférenceImputée:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € − 500 € = 1 500 €, montant imputé 1 500 €.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 2 000 € -- montant_avantages_actuels: 500 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 2 000 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 1 500 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputéR2415 contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415PremierPaiementImputé:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415PremierPaiementImputé:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € − 700 € = 500 €, montant imputé 300 €.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 3 000 € -- montant_avantages_actuels: 100 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 200 € -- montant_avantages_actuels: 700 € }
+  définition cas.choix_comparaison_date égal à ComparaisonPremierPaiementR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 300 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 500 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputéR2415 contenu 300 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415NonChoisieDateDeRéférence:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415NonChoisieDateDeRéférence:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 250 € = 750 €, montant imputé 750 €.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 000 € -- montant_avantages_actuels: 250 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 9 000 € -- montant_avantages_actuels: 100 € }
+  définition cas.choix_comparaison_date égal à ComparaisonNonChoisieR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 1 000 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 750 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputéR2415 contenu 750 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415PremièreConditionFausse:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415PremièreConditionFausse:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 400 € = 600 €, aucun montant imputé.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 000 € -- montant_avantages_actuels: 400 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu faux
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 600 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 600 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantNonImputéR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415DeuxièmeConditionFausse:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415DeuxièmeConditionFausse:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 100 € − 500 € = 600 €, aucun montant imputé.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 100 € -- montant_avantages_actuels: 500 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu faux
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 600 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 600 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantNonImputéR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415PremièreConditionInconnue:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415PremièreConditionInconnue:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 400 € = 600 €, imputation à qualifier.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 000 € -- montant_avantages_actuels: 400 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Absent
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 600 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 600 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationÀQualifierR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415DeuxièmeConditionInconnue:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415DeuxièmeConditionInconnue:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 400 € = 600 €, imputation à qualifier.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 000 € -- montant_avantages_actuels: 400 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Absent
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 600 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 600 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationÀQualifierR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415CoupleDateDeRéférenceAbsent:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415CoupleDateDeRéférenceAbsent:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; couple de la date de référence absent.
+  définition cas.montants_date_de_référence_r241_4 égal à Absent
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 2 000 € -- montant_avantages_actuels: 500 € }
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 500 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeDonnéeManquanteR2415
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationDonnéeManquanteR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415CouplePremierPaiementAbsent:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415CouplePremierPaiementAbsent:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; couple du premier paiement absent.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 2 000 € -- montant_avantages_actuels: 500 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonPremierPaiementR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 500 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeDonnéeManquanteR2415
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationDonnéeManquanteR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415MontantServiAbsent:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415MontantServiAbsent:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 400 € = 600 €, montant servi absent.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 1 000 € -- montant_avantages_actuels: 400 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Absent
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 600 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationDonnéeManquanteR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415AllocationNégative:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415AllocationNégative:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 300 € − 500 € = −200 €, imputation à qualifier.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 300 € -- montant_avantages_actuels: 500 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 400 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu (0 € - 200 €)
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationÀQualifierR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415AllocationNulle:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415AllocationNulle:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 600 € − 600 € = 0 €, montant imputé 0 €.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 600 € -- montant_avantages_actuels: 600 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 300 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu 0 €
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputéR2415 contenu 0 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415ConditionFaussePrioritaire:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415ConditionFaussePrioritaire:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; condition fausse et couple absent, aucun montant imputé.
+  définition cas.montants_date_de_référence_r241_4 égal à Absent
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu faux
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 500 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeDonnéeManquanteR2415
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantNonImputéR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415DonnéeManquantePrioritaire:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415DonnéeManquantePrioritaire:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; couple absent et condition inconnue, donnée manquante prioritaire.
+  définition cas.montants_date_de_référence_r241_4 égal à Absent
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Absent
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Présent contenu 500 €
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeDonnéeManquanteR2415
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationDonnéeManquanteR2415
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleR2415MontantServiAbsentPrioritaire:
+  cas champ d'application AllocationDifférentielleR241_5
+
+champ d'application TestAllocationDifférentielleR2415MontantServiAbsentPrioritaire:
+  # LEGIARTI000006905693, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 300 € − 500 € = −200 € et montant servi absent, donnée manquante prioritaire.
+  définition cas.montants_date_de_référence_r241_4 égal à Présent contenu AllocationDifférentielleR2415Montants { -- montant_total_avantages_r241_4: 300 € -- montant_avantages_actuels: 500 € }
+  définition cas.montants_premier_paiement_allocations_actuelles égal à Absent
+  définition cas.choix_comparaison_date égal à ComparaisonDateDeRéférenceR2415
+  définition cas.allocations_r241_4_servies_après_date_de_référence égal à Présent contenu vrai
+  définition cas.allocations_r241_4_servies_par_dispositions_transitoires égal à Présent contenu vrai
+  définition cas.montant_allocations_r241_4_servies égal à Absent
+  assertion cas.allocation_différentielle_initiale = AllocationInitialeCalculéeR2415 contenu (0 € - 200 €)
+  assertion cas.montant_imputé_sur_allocations_r241_4 = MontantImputationDonnéeManquanteR2415
+```

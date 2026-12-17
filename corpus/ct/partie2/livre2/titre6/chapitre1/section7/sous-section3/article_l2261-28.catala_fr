@@ -1,0 +1,95 @@
+#### Article L2261-28|LEGIARTI000006901806
+
+L'arrêté d'extension d'une convention ou d'un accord devient caduc à compter du jour où la convention ou l'accord en cause cesse de produire effet.
+
+Interface `CaduciteArreteExtensionL2261_28@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CaduciteArreteExtensionL2261_28FinDEffet:
+  -- ProduitEncoreEffet
+  -- FinConnue contenu date
+  -- SortInconnu
+
+déclaration énumération CaduciteArreteExtensionL2261_28SituationDeLArrete:
+  -- NonCaduc
+  -- CaducDepuis contenu date
+  -- SituationInconnue
+
+déclaration champ d'application CaduciteArreteExtensionL2261_28:
+  entrée date_d_application contenu date
+  entrée date_d_evaluation contenu date
+  entrée appréciation_fin_d_effet_de_la_convention contenu CaduciteArreteExtensionL2261_28FinDEffet
+  résultat situation_de_l_arrete contenu CaduciteArreteExtensionL2261_28SituationDeLArrete
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CaduciteArreteExtensionL2261_28:
+  # LEGIARTI000006901806, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+  # Article L2261-28, alinéa unique : l'arrêté d'extension devient caduc à compter du jour où la convention ou l'accord en cause cesse de produire effet.
+  définition situation_de_l_arrete égal à
+    selon appréciation_fin_d_effet_de_la_convention sous forme
+    -- ProduitEncoreEffet : NonCaduc
+    -- FinConnue contenu date_de_fin : si date_d_evaluation >= date_de_fin alors CaducDepuis contenu date_de_fin sinon NonCaduc
+    -- SortInconnu : SituationInconnue
+
+#[test]
+déclaration champ d'application TestL2261_28ProduitEncoreEffet:
+  arrete champ d'application CaduciteArreteExtensionL2261_28
+
+champ d'application TestL2261_28ProduitEncoreEffet:
+  # LEGIARTI000006901806, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrete.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la convention produit encore effet, donc l'arrêté n'est pas caduc.
+  définition arrete.date_d_evaluation égal à |2025-01-01|
+  définition arrete.appréciation_fin_d_effet_de_la_convention égal à ProduitEncoreEffet
+  assertion arrete.situation_de_l_arrete = NonCaduc
+
+#[test]
+déclaration champ d'application TestL2261_28FinConnueJourDeFin:
+  arrete champ d'application CaduciteArreteExtensionL2261_28
+
+champ d'application TestL2261_28FinConnueJourDeFin:
+  # LEGIARTI000006901806, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrete.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le jour de fin est inclus, la caducité est acquise ce jour-là.
+  définition arrete.date_d_evaluation égal à |2020-01-01|
+  définition arrete.appréciation_fin_d_effet_de_la_convention égal à FinConnue contenu |2020-01-01|
+  assertion arrete.situation_de_l_arrete = CaducDepuis contenu |2020-01-01|
+
+#[test]
+déclaration champ d'application TestL2261_28FinConnueAvant:
+  arrete champ d'application CaduciteArreteExtensionL2261_28
+
+champ d'application TestL2261_28FinConnueAvant:
+  # LEGIARTI000006901806, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrete.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'évaluation précède le jour de fin, la caducité n'est pas encore acquise.
+  définition arrete.date_d_evaluation égal à |2019-12-31|
+  définition arrete.appréciation_fin_d_effet_de_la_convention égal à FinConnue contenu |2020-01-01|
+  assertion arrete.situation_de_l_arrete = NonCaduc
+
+#[test]
+déclaration champ d'application TestL2261_28FinConnueApres:
+  arrete champ d'application CaduciteArreteExtensionL2261_28
+
+champ d'application TestL2261_28FinConnueApres:
+  # LEGIARTI000006901806, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrete.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'évaluation suit le jour de fin, la caducité est acquise depuis ce jour.
+  définition arrete.date_d_evaluation égal à |2020-01-02|
+  définition arrete.appréciation_fin_d_effet_de_la_convention égal à FinConnue contenu |2020-01-01|
+  assertion arrete.situation_de_l_arrete = CaducDepuis contenu |2020-01-01|
+
+#[test]
+déclaration champ d'application TestL2261_28SortInconnu:
+  arrete champ d'application CaduciteArreteExtensionL2261_28
+
+champ d'application TestL2261_28SortInconnu:
+  # LEGIARTI000006901806, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrete.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le sort de la convention est inconnu, la situation de l'arrêté l'est aussi.
+  définition arrete.date_d_evaluation égal à |2025-01-01|
+  définition arrete.appréciation_fin_d_effet_de_la_convention égal à SortInconnu
+  assertion arrete.situation_de_l_arrete = SituationInconnue
+```

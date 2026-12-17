@@ -1,0 +1,127 @@
+#### Article L5221-2|LEGIARTI000006903732
+
+Pour entrer en France en vue d'y exercer une profession salariée, l'étranger présente : 1° Les documents et visas exigés par les conventions internationales et les règlements en vigueur ; 2° Un contrat de travail visé par l'autorité administrative ou une autorisation de travail.
+
+Interface `ConditionsEntréeTravailleurÉtranger@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la prémisse d'entrée en France en vue d'une profession salariée et l'état des pièces présentées. `justificatif_d_emploi_valide` dit si le contrat de travail visé ou l'autorisation de travail (ou les deux) est présent, et `présentation` vaut sans objet hors du champ, complète quand les documents et visas exigés sont présentés et que le justificatif est valide, incomplète sinon.
+
+```catala
+déclaration énumération ConditionsEntréeTravailleurÉtrangerStatut:
+  -- PrésentationSansObjet
+  -- PrésentationComplète
+  -- PrésentationIncomplète
+
+déclaration champ d'application ConditionsEntréeTravailleurÉtranger:
+  entrée date_d_application contenu date
+  entrée projet_d_exercer_une_profession_salariale contenu booléen
+  entrée documents_et_visas_exigés_présentés contenu booléen
+  entrée contrat_de_travail_visé contenu booléen
+  entrée autorisation_de_travail contenu booléen
+  résultat justificatif_d_emploi_valide contenu booléen
+  résultat présentation contenu ConditionsEntréeTravailleurÉtrangerStatut
+
+champ d'application ConditionsEntréeTravailleurÉtranger:
+  # LEGIARTI000006903732, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+  # Article L5221-2, 2° : « Un contrat de travail visé par l'autorité administrative ou une autorisation de travail. »
+  # Le « ou » est inclusif : une seule pièce suffit, les deux peuvent coexister.
+  définition justificatif_d_emploi_valide égal à contrat_de_travail_visé ou autorisation_de_travail
+  # Article L5221-2, chapeau : sans projet d'exercer une profession salariée, l'article ne s'applique pas.
+  définition présentation sous condition non projet_d_exercer_une_profession_salariale conséquence égal à PrésentationSansObjet
+  # Article L5221-2, chapeau, 1° et 2° : documents et visas exigés présentés et justificatif d'emploi valide.
+  définition présentation sous condition projet_d_exercer_une_profession_salariale et documents_et_visas_exigés_présentés et justificatif_d_emploi_valide conséquence égal à PrésentationComplète
+  # Article L5221-2, chapeau, 1° et 2° : dans le champ, si l'une des deux catégories de pièces manque.
+  définition présentation sous condition projet_d_exercer_une_profession_salariale et non (documents_et_visas_exigés_présentés et justificatif_d_emploi_valide) conséquence égal à PrésentationIncomplète
+
+#[test]
+déclaration champ d'application TestConditionsEntréeTravailleurÉtrangerComplet:
+  cas champ d'application ConditionsEntréeTravailleurÉtranger
+
+champ d'application TestConditionsEntréeTravailleurÉtrangerComplet:
+  # LEGIARTI000006903732, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les pièces sont présentes.
+  définition cas.projet_d_exercer_une_profession_salariale égal à vrai
+  définition cas.documents_et_visas_exigés_présentés égal à vrai
+  définition cas.contrat_de_travail_visé égal à vrai
+  définition cas.autorisation_de_travail égal à vrai
+  assertion cas.justificatif_d_emploi_valide = vrai
+  assertion cas.présentation = PrésentationComplète
+
+#[test]
+déclaration champ d'application TestConditionsEntréeTravailleurÉtrangerSansObjet:
+  cas champ d'application ConditionsEntréeTravailleurÉtranger
+
+champ d'application TestConditionsEntréeTravailleurÉtrangerSansObjet:
+  # LEGIARTI000006903732, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de projet salarié.
+  définition cas.projet_d_exercer_une_profession_salariale égal à faux
+  définition cas.documents_et_visas_exigés_présentés égal à vrai
+  définition cas.contrat_de_travail_visé égal à vrai
+  définition cas.autorisation_de_travail égal à vrai
+  # Le justificatif d'emploi reste calculé indépendamment du « sans objet ».
+  assertion cas.justificatif_d_emploi_valide = vrai
+  assertion cas.présentation = PrésentationSansObjet
+
+#[test]
+déclaration champ d'application TestConditionsEntréeTravailleurÉtrangerDocumentsManquants:
+  cas champ d'application ConditionsEntréeTravailleurÉtranger
+
+champ d'application TestConditionsEntréeTravailleurÉtrangerDocumentsManquants:
+  # LEGIARTI000006903732, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; documents et visas non présentés.
+  définition cas.projet_d_exercer_une_profession_salariale égal à vrai
+  définition cas.documents_et_visas_exigés_présentés égal à faux
+  définition cas.contrat_de_travail_visé égal à vrai
+  définition cas.autorisation_de_travail égal à vrai
+  assertion cas.justificatif_d_emploi_valide = vrai
+  assertion cas.présentation = PrésentationIncomplète
+
+#[test]
+déclaration champ d'application TestConditionsEntréeTravailleurÉtrangerContratSeul:
+  cas champ d'application ConditionsEntréeTravailleurÉtranger
+
+champ d'application TestConditionsEntréeTravailleurÉtrangerContratSeul:
+  # LEGIARTI000006903732, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le contrat visé est présent.
+  définition cas.projet_d_exercer_une_profession_salariale égal à vrai
+  définition cas.documents_et_visas_exigés_présentés égal à vrai
+  définition cas.contrat_de_travail_visé égal à vrai
+  définition cas.autorisation_de_travail égal à faux
+  assertion cas.justificatif_d_emploi_valide = vrai
+  assertion cas.présentation = PrésentationComplète
+
+#[test]
+déclaration champ d'application TestConditionsEntréeTravailleurÉtrangerAutorisationSeule:
+  cas champ d'application ConditionsEntréeTravailleurÉtranger
+
+champ d'application TestConditionsEntréeTravailleurÉtrangerAutorisationSeule:
+  # LEGIARTI000006903732, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'autorisation de travail est présente.
+  définition cas.projet_d_exercer_une_profession_salariale égal à vrai
+  définition cas.documents_et_visas_exigés_présentés égal à vrai
+  définition cas.contrat_de_travail_visé égal à faux
+  définition cas.autorisation_de_travail égal à vrai
+  assertion cas.justificatif_d_emploi_valide = vrai
+  assertion cas.présentation = PrésentationComplète
+
+#[test]
+déclaration champ d'application TestConditionsEntréeTravailleurÉtrangerAucunJustificatif:
+  cas champ d'application ConditionsEntréeTravailleurÉtranger
+
+champ d'application TestConditionsEntréeTravailleurÉtrangerAucunJustificatif:
+  # LEGIARTI000006903732, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ni contrat visé ni autorisation.
+  définition cas.projet_d_exercer_une_profession_salariale égal à vrai
+  définition cas.documents_et_visas_exigés_présentés égal à vrai
+  définition cas.contrat_de_travail_visé égal à faux
+  définition cas.autorisation_de_travail égal à faux
+  assertion cas.justificatif_d_emploi_valide = faux
+  assertion cas.présentation = PrésentationIncomplète
+```

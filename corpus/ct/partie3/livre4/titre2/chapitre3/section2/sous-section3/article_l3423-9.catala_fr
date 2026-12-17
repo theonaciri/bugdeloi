@@ -1,0 +1,108 @@
+#### Article L3423-9|LEGIARTI000006903137
+
+Lorsque, par suite d'une réduction de l'horaire de travail au-dessous de la durée contractuelle pour des causes autres que celles qui sont énumérées au 1° de l'article L. 3423-8, un salarié a perçu au cours d'un mois, à titre de salaire et d'allocations légales ou conventionnelles pour privation partielle d'emploi, une somme totale inférieure à la rémunération minimale, il lui est alloué une allocation complémentaire égale à la différence entre la rémunération minimale et la somme qu'il a effectivement perçue. Ces dispositions s'appliquent sans préjudice de celles prévues au deuxième alinéa de l'article L. 3232-5.
+
+Interface `AllocationComplementaireReductionHoraireOutreMer@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, les deux durées mensuelles (dans la même unité, l'article n'en fixant aucune), le salaire et les allocations perçus, la rémunération minimale mensuelle et l'appréciation de la cause de la réduction. `somme_totale_perçue` additionne les deux montants perçus, `éligible_allocation_complémentaire` dit si l'allocation est due, et `montant_allocation_complémentaire` en donne le montant (0 € si elle n'est pas due).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application AllocationComplementaireReductionHoraireOutreMer:
+  entrée date_d_application contenu date
+  entrée durée_contractuelle_mensuelle contenu durée
+  entrée durée_travail_mensuelle_après_réduction contenu durée
+  entrée salaire_mensuel_perçu contenu argent
+  entrée allocations_légales_ou_conventionnelles_privation_partielle_emploi contenu argent
+  entrée rémunération_minimale_mensuelle contenu argent
+  entrée appréciation_cause_réduction_hors_l3423_8_1 contenu booléen
+  résultat somme_totale_perçue contenu argent
+  résultat éligible_allocation_complémentaire contenu booléen
+  résultat montant_allocation_complémentaire contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application AllocationComplementaireReductionHoraireOutreMer:
+  # LEGIARTI000006903137, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3423-9, alinéa unique, première phrase : somme perçue au titre du salaire et des allocations légales ou conventionnelles pour privation partielle d'emploi.
+  définition somme_totale_perçue égal à salaire_mensuel_perçu + allocations_légales_ou_conventionnelles_privation_partielle_emploi
+
+  # Article L3423-9, alinéa unique, première phrase : l'allocation est due si l'horaire est réduit sous la durée contractuelle, pour une cause autre que celles du 1° de l'article L. 3423-8, et si la somme perçue est inférieure à la rémunération minimale.
+  définition éligible_allocation_complémentaire égal à
+    durée_travail_mensuelle_après_réduction < durée_contractuelle_mensuelle
+    et appréciation_cause_réduction_hors_l3423_8_1
+    et somme_totale_perçue < rémunération_minimale_mensuelle
+
+  # Article L3423-9, alinéa unique, première phrase : allocation complémentaire égale à la différence entre la rémunération minimale et la somme effectivement perçue.
+  définition montant_allocation_complémentaire sous condition éligible_allocation_complémentaire conséquence égal à rémunération_minimale_mensuelle - somme_totale_perçue
+
+  # Article L3423-9, alinéa unique, première phrase : aucune allocation n'est allouée hors de cette condition ; 0 € est la convention de sortie pour une allocation non due.
+  définition montant_allocation_complémentaire sous condition non éligible_allocation_complémentaire conséquence égal à 0,00 €
+
+#[test]
+déclaration champ d'application TestAllocationComplémentaireApplicable:
+  cas champ d'application AllocationComplementaireReductionHoraireOutreMer
+
+champ d'application TestAllocationComplémentaireApplicable:
+  # LEGIARTI000006903137, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € + 200 € = 1 200 €, puis 1 300 € − 1 200 € = 100 €.
+  définition cas.durée_contractuelle_mensuelle égal à 22 jour
+  définition cas.durée_travail_mensuelle_après_réduction égal à 18 jour
+  définition cas.salaire_mensuel_perçu égal à 1 000,00 €
+  définition cas.allocations_légales_ou_conventionnelles_privation_partielle_emploi égal à 200,00 €
+  définition cas.rémunération_minimale_mensuelle égal à 1 300,00 €
+  définition cas.appréciation_cause_réduction_hors_l3423_8_1 égal à vrai
+  assertion cas.somme_totale_perçue = 1 200,00 €
+  assertion cas.éligible_allocation_complémentaire = vrai
+  assertion cas.montant_allocation_complémentaire = 100,00 €
+
+#[test]
+déclaration champ d'application TestAllocationComplémentaireSansRéduction:
+  cas champ d'application AllocationComplementaireReductionHoraireOutreMer
+
+champ d'application TestAllocationComplémentaireSansRéduction:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la durée de travail égale la durée contractuelle, donc aucune réduction ; l'allocation n'est pas due.
+  définition cas.durée_contractuelle_mensuelle égal à 22 jour
+  définition cas.durée_travail_mensuelle_après_réduction égal à 22 jour
+  définition cas.salaire_mensuel_perçu égal à 1 000,00 €
+  définition cas.allocations_légales_ou_conventionnelles_privation_partielle_emploi égal à 200,00 €
+  définition cas.rémunération_minimale_mensuelle égal à 1 300,00 €
+  définition cas.appréciation_cause_réduction_hors_l3423_8_1 égal à vrai
+  assertion cas.éligible_allocation_complémentaire = faux
+  assertion cas.montant_allocation_complémentaire = 0,00 €
+
+#[test]
+déclaration champ d'application TestAllocationComplémentaireCauseExclue:
+  cas champ d'application AllocationComplementaireReductionHoraireOutreMer
+
+champ d'application TestAllocationComplémentaireCauseExclue:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la cause de la réduction relève du 1° de l'article L. 3423-8 ; l'allocation n'est pas due.
+  définition cas.durée_contractuelle_mensuelle égal à 22 jour
+  définition cas.durée_travail_mensuelle_après_réduction égal à 18 jour
+  définition cas.salaire_mensuel_perçu égal à 1 000,00 €
+  définition cas.allocations_légales_ou_conventionnelles_privation_partielle_emploi égal à 200,00 €
+  définition cas.rémunération_minimale_mensuelle égal à 1 300,00 €
+  définition cas.appréciation_cause_réduction_hors_l3423_8_1 égal à faux
+  assertion cas.éligible_allocation_complémentaire = faux
+  assertion cas.montant_allocation_complémentaire = 0,00 €
+
+#[test]
+déclaration champ d'application TestAllocationComplémentaireSommeNonInférieure:
+  cas champ d'application AllocationComplementaireReductionHoraireOutreMer
+
+champ d'application TestAllocationComplémentaireSommeNonInférieure:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la somme perçue égale la rémunération minimale (1 200 €) ; faute d'être strictement inférieure, l'allocation n'est pas due.
+  définition cas.durée_contractuelle_mensuelle égal à 22 jour
+  définition cas.durée_travail_mensuelle_après_réduction égal à 18 jour
+  définition cas.salaire_mensuel_perçu égal à 1 000,00 €
+  définition cas.allocations_légales_ou_conventionnelles_privation_partielle_emploi égal à 200,00 €
+  définition cas.rémunération_minimale_mensuelle égal à 1 200,00 €
+  définition cas.appréciation_cause_réduction_hors_l3423_8_1 égal à vrai
+  assertion cas.éligible_allocation_complémentaire = faux
+  assertion cas.montant_allocation_complémentaire = 0,00 €
+```

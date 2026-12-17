@@ -1,0 +1,186 @@
+#### Article L6312-2|LEGIARTI000006904129
+
+Les travailleurs indépendants, les membres des professions libérales et des professions non-salariées, y compris ceux n'employant aucun salarié, ainsi que leur conjoint collaborateur ou leur conjoint associé mentionné à l'article L. 121-4 du code de commerce, bénéficient personnellement du droit à la formation professionnelle continue. Le même droit est ouvert aux travailleurs privés d'emploi.
+
+Interface `TravailL6312_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et les statuts cumulés de la personne ; la sortie indique si l'article L. 6312-2 lui attribue personnellement le droit à la formation professionnelle continue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravailL6312_2Statut:
+  -- TravailleurIndépendant
+  -- ProfessionLibérale
+  -- ProfessionNonSalariée
+  -- ConjointCollaborateur
+  -- ConjointAssociéL121_4
+  -- TravailleurPrivéDEmploi
+  -- AutrePersonne
+  -- StatutNonQualifié
+
+déclaration énumération TravailL6312_2Issue:
+  -- BénéficieDuDroit
+  -- HorsChamp
+  -- IssueNonQualifiée
+
+déclaration champ d'application TravailL6312_2:
+  entrée date_d_application contenu date
+  entrée statuts contenu liste de TravailL6312_2Statut
+  résultat issue_au_regard_de_l_article contenu TravailL6312_2Issue
+  interne a_un_statut_beneficiaire contenu booléen
+  interne a_un_statut_non_qualifie contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravailL6312_2:
+  # LEGIARTI000006904129, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date ; la date de fin 2999-01-01 est la convention « sans date de fin connue ».
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6312-2, alinéa unique, première et deuxième phrases : les travailleurs indépendants, les membres des professions libérales et non-salariées, y compris sans salarié, leur conjoint collaborateur ou associé, ainsi que les travailleurs privés d'emploi bénéficient du droit à la formation professionnelle continue.
+  définition a_un_statut_beneficiaire égal à
+    existe statut parmi statuts tel que (
+      statut = TravailleurIndépendant ou
+      statut = ProfessionLibérale ou
+      statut = ProfessionNonSalariée ou
+      statut = ConjointCollaborateur ou
+      statut = ConjointAssociéL121_4 ou
+      statut = TravailleurPrivéDEmploi)
+
+  # Article L6312-2 : le texte ne définit aucun statut ; la fiche d'analyse convient qu'un statut non établi rend l'issue non qualifiée.
+  définition a_un_statut_non_qualifie égal à
+    existe statut parmi statuts tel que statut = StatutNonQualifié
+
+  # Article L6312-2, alinéa unique : au moins un statut de la liste de l'article ouvre personnellement le droit.
+  définition issue_au_regard_de_l_article sous condition a_un_statut_beneficiaire
+    conséquence égal à BénéficieDuDroit
+
+  # Article L6312-2 : aucun statut fourni, ou un statut non établi sans statut bénéficiaire, laisse l'issue indéterminée.
+  définition issue_au_regard_de_l_article sous condition
+    non a_un_statut_beneficiaire et (a_un_statut_non_qualifie ou (nombre de statuts) = 0)
+    conséquence égal à IssueNonQualifiée
+
+  # Article L6312-2 : seules des personnes d'une autre catégorie sont reçues, elles sont hors du champ de l'article.
+  définition issue_au_regard_de_l_article sous condition
+    non a_un_statut_beneficiaire et non a_un_statut_non_qualifie et (nombre de statuts) > 0
+    conséquence égal à HorsChamp
+
+#[test]
+déclaration champ d'application TestTravailleurIndependant:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestTravailleurIndependant:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [TravailleurIndépendant]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestProfessionLiberale:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestProfessionLiberale:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [ProfessionLibérale]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestProfessionNonSalariee:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestProfessionNonSalariee:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [ProfessionNonSalariée]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestConjointCollaborateur:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestConjointCollaborateur:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [ConjointCollaborateur]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestConjointAssocieL121_4:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestConjointAssocieL121_4:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [ConjointAssociéL121_4]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestTravailleurPriveDEmploi:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestTravailleurPriveDEmploi:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [TravailleurPrivéDEmploi]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestAutrePersonne:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestAutrePersonne:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [AutrePersonne]
+  assertion personne.issue_au_regard_de_l_article = HorsChamp
+
+#[test]
+déclaration champ d'application TestStatutNonQualifie:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestStatutNonQualifie:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : statut choisi pour le test, absent du texte.
+  définition personne.statuts égal à [StatutNonQualifié]
+  assertion personne.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestAucunStatut:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestAucunStatut:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : aucun statut fourni, situation absente du texte.
+  définition personne.statuts égal à []
+  assertion personne.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestCumulDeStatuts:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestCumulDeStatuts:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : cumul choisi pour le test, absent du texte.
+  définition personne.statuts égal à [TravailleurIndépendant; ConjointCollaborateur]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+
+#[test]
+déclaration champ d'application TestBeneficiaireEtNonQualifie:
+  personne champ d'application TravailL6312_2
+
+champ d'application TestBeneficiaireEtNonQualifie:
+  # LEGIARTI000006904129, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : un statut bénéficiaire l'emporte sur un statut non établi, conformément à la table des issues.
+  définition personne.statuts égal à [TravailleurPrivéDEmploi; StatutNonQualifié]
+  assertion personne.issue_au_regard_de_l_article = BénéficieDuDroit
+```

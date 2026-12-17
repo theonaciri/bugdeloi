@@ -1,0 +1,395 @@
+#### Article L932-17|LEGIARTI000006745739
+
+L'omission ou la déclaration inexacte de la part du participant dont la mauvaise foi n'est pas établie n'entraîne pas la nullité de la garantie ou du bulletin d'adhésion ou du contrat. Si elle est constatée avant toute réalisation du risque, l'institution de prévoyance a le droit de maintenir la garantie moyennant une augmentation de cotisation acceptée par le participant ; à défaut d'accord de celui-ci, l'affiliation, lorsqu'il s'agit d'une opération collective à adhésion facultative, ou le bulletin d'adhésion ou le contrat, lorsqu'il s'agit d'une opération individuelle, prend fin dix jours après notification adressée au participant par lettre recommandée ; l'institution restitue à celui-ci la portion de cotisation payée pour le temps où la garantie ne court plus. Dans le cas où la constatation n'a lieu qu'après la réalisation du risque, la prestation est réduite en proportion du taux des cotisations payées par le participant ou précomptées en son nom par l'adhérent par rapport au taux des cotisations qui auraient été dues si les risques avaient été complètement et exactement déclarés. Les dispositions du présent article ne sont pas applicables aux opérations dépendant de la durée de la vie humaine qui comportent une valeur de rachat.
+
+Interface `DeclarationInexacteSansMauvaiseFoiPrevoyance@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+L'appelant fournit les faits et les montants pertinents ; la sortie indique l'issue applicable et, selon le cas, la date de fin, la restitution ou la prestation réduite.
+
+```catala
+déclaration énumération DeclarationInexacteSansMauvaiseFoiPrevoyanceIssue:
+  -- ExceptionVieHumaine
+  -- MauvaiseFoiÉtablie
+  -- SansDéclarationInexacte
+  -- GarantieMaintenueAvecAugmentationDeCotisation
+  -- AffiliationOuContratRésilié
+  -- PrestationRéduite
+  -- ÀQualifier
+
+déclaration champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance:
+  entrée date_d_application contenu date
+  entrée omission_ou_déclaration_inexacte_du_participant contenu booléen
+  entrée mauvaise_foi_établie contenu booléen
+  entrée opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat contenu booléen
+  entrée date_de_constatation contenu date
+  entrée réalisation_du_risque_effectuée contenu booléen
+  entrée date_de_réalisation_du_risque contenu optionnel de date
+  entrée augmentation_de_cotisation_acceptée_par_le_participant contenu booléen
+  entrée notification_au_participant_envoyée contenu booléen
+  entrée date_de_notification_au_participant contenu optionnel de date
+  entrée cotisation_payée_au_titre_de_la_période_couverte contenu argent
+  entrée date_de_début_de_la_période_couverte contenu date
+  entrée date_de_fin_de_la_période_couverte contenu date
+  entrée taux_de_cotisation_payé contenu décimal
+  entrée taux_de_cotisation_dû_si_déclaration_complète_et_exacte contenu décimal
+  entrée prestation_avant_réduction contenu argent
+  entrée appréciation_décompte_des_jours contenu booléen
+  # TODO juridique : le texte ne dit pas si le jour de fin de la garantie est compté dans la période restituée ; le mode est reçu en entrée (appréciation_décompte_des_jours : vrai pour le jour de fin compté, faux pour non compté), voir le candidat AMBIGUITE.
+  # TODO juridique : si la fin de l'affiliation est postérieure à la fin de la période couverte, la formule de restitution devient négative ; la fiche retient une restitution nulle, ce que le texte ne tranche pas.
+  résultat issue contenu DeclarationInexacteSansMauvaiseFoiPrevoyanceIssue
+  résultat date_de_fin_de_l_affiliation contenu optionnel de date
+  résultat restitution_de_cotisation contenu optionnel de argent
+  résultat taux_de_réduction contenu optionnel de décimal
+  résultat prestation_après_réduction contenu optionnel de argent
+  interne constatation_avant_risque contenu booléen
+  interne constatation_apres_risque contenu booléen
+  interne notification_datee contenu booléen
+  interne date_de_fin_calculee contenu optionnel de date
+  interne jours_totaux_couverts contenu décimal
+  interne jours_non_couverts contenu décimal
+  interne restitution_calculee contenu argent
+  interne taux_applique contenu décimal
+
+champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+
+  # CSS, article L932-17, deuxième phrase : constatation avant toute réalisation du risque.
+  définition constatation_avant_risque égal à
+    selon date_de_réalisation_du_risque sous forme
+    -- Présent contenu jour_de_realisation : date_de_constatation < jour_de_realisation
+    -- Absent : non réalisation_du_risque_effectuée
+
+  # CSS, article L932-17, troisième phrase : constatation après la réalisation du risque.
+  # TODO juridique : le texte oppose l'avant et l'après ; une constatation le même jour que la réalisation ne relève donc d'aucune des deux branches et aboutit à ÀQualifier.
+  définition constatation_apres_risque égal à
+    selon date_de_réalisation_du_risque sous forme
+    -- Présent contenu jour_de_realisation : date_de_constatation > jour_de_realisation
+    -- Absent : faux
+
+  # CSS, article L932-17, deuxième phrase : notification adressée au participant par lettre recommandée.
+  définition notification_datee égal à
+    selon date_de_notification_au_participant sous forme
+    -- Présent contenu jour_de_notification : notification_au_participant_envoyée
+    -- Absent : faux
+
+  définition date_de_fin_calculee égal à
+    selon date_de_notification_au_participant sous forme
+    # CSS, article L932-17, deuxième phrase : prend fin dix jours après notification.
+    -- Présent contenu jour_de_notification : Présent contenu (Date.ajout_arrondi_inférieur de jour_de_notification, 10 jour)
+    -- Absent : Absent
+
+  # CSS, article L932-17, deuxième phrase : cotisation payée au titre de la période couverte ; jour de fin compté seulement si appréciation_décompte_des_jours.
+  définition jours_totaux_couverts égal à
+    si appréciation_décompte_des_jours alors ((date_de_fin_de_la_période_couverte - date_de_début_de_la_période_couverte) / 1 jour) + 1,0
+    sinon (date_de_fin_de_la_période_couverte - date_de_début_de_la_période_couverte) / 1 jour
+
+  # CSS, article L932-17, deuxième phrase : portion de cotisation payée pour le temps où la garantie ne court plus, nulle sans date de fin calculée.
+  définition jours_non_couverts égal à
+    selon date_de_fin_calculee sous forme
+    -- Absent : 0,0
+    # CSS, article L932-17, deuxième phrase : portion de cotisation payée pour le temps où la garantie ne court plus.
+    -- Présent contenu jour_de_fin :
+      si jour_de_fin > date_de_fin_de_la_période_couverte alors 0,0
+      sinon si appréciation_décompte_des_jours alors ((date_de_fin_de_la_période_couverte - jour_de_fin) / 1 jour) + 1,0
+      # CSS, article L932-17, deuxième phrase : portion de cotisation payée pour le temps où la garantie ne court plus.
+      sinon (date_de_fin_de_la_période_couverte - jour_de_fin) / 1 jour
+
+  # CSS, article L932-17, deuxième phrase : restitution de la portion de cotisation payée pour le temps où la garantie ne court plus.
+  définition restitution_calculee égal à cotisation_payée_au_titre_de_la_période_couverte * (jours_non_couverts / jours_totaux_couverts)
+
+  # CSS, article L932-17, troisième phrase : prestation réduite en proportion du taux des cotisations payées par rapport au taux des cotisations qui auraient été dues si les risques avaient été complètement et exactement déclarés.
+  définition taux_applique égal à taux_de_cotisation_payé / taux_de_cotisation_dû_si_déclaration_complète_et_exacte
+
+  # CSS, article L932-17 : donnée nécessaire à la qualification absente ouBase.
+  étiquette issue_a_qualifier
+  définition issue égal à ÀQualifier
+
+  # CSS, article L932-17, troisième phrase : constatation après la réalisation du risque, prestation réduite.
+  étiquette issue_prestation_reduite exception issue_a_qualifier
+  définition issue sous condition constatation_apres_risque conséquence égal à PrestationRéduite
+
+  # CSS, article L932-17, deuxième phrase : constatée avant toute réalisation du risque, à défaut d'accord sur l'augmentation, fin dix jours après notification.
+  étiquette issue_resiliee exception issue_prestation_reduite
+  définition issue sous condition constatation_avant_risque et notification_datee conséquence égal à AffiliationOuContratRésilié
+
+  # CSS, article L932-17, deuxième phrase : garantie maintenue moyennant une augmentation de cotisation acceptée par le participant.
+  étiquette issue_garantie_maintenue exception issue_resiliee
+  définition issue sous condition constatation_avant_risque et augmentation_de_cotisation_acceptée_par_le_participant conséquence égal à GarantieMaintenueAvecAugmentationDeCotisation
+
+  # CSS, article L932-17, première phrase : omission ou déclaration inexacte dont la mauvaise foi est établie.
+  étiquette issue_mauvaise_foi exception issue_garantie_maintenue
+  définition issue sous condition mauvaise_foi_établie conséquence égal à MauvaiseFoiÉtablie
+
+  # CSS, article L932-17, première phrase : pas d'omission ou de déclaration inexacte du participant.
+  étiquette issue_sans_declaration exception issue_mauvaise_foi
+  définition issue sous condition non omission_ou_déclaration_inexacte_du_participant conséquence égal à SansDéclarationInexacte
+
+  # CSS, article L932-17, quatrième phrase : dispositions non applicables aux opérations dépendant de la durée de la vie humaine qui comportent une valeur de rachat.
+  exception issue_sans_declaration
+  définition issue sous condition opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat conséquence égal à ExceptionVieHumaine
+
+  # CSS, article L932-17, deuxième phrase : affiliation ou contrat prend fin dix jours après notification adressée au participant.
+  définition date_de_fin_de_l_affiliation égal à
+    selon issue sous forme
+    -- AffiliationOuContratRésilié : date_de_fin_calculee
+    -- n'importe quel : Absent
+
+  # CSS, article L932-17, deuxième phrase : restitution de la portion de cotisation payée pour le temps où la garantie ne court plus.
+  définition restitution_de_cotisation égal à
+    selon issue sous forme
+    -- AffiliationOuContratRésilié : Présent contenu restitution_calculee
+    -- n'importe quel : Absent
+
+  # CSS, article L932-17, troisième phrase : prestation réduite en proportion du taux des cotisations payées par rapport au taux des cotisations qui auraient été dues.
+  définition taux_de_réduction égal à
+    selon issue sous forme
+    -- PrestationRéduite : Présent contenu taux_applique
+    -- n'importe quel : Absent
+
+  # CSS, article L932-17, troisième phrase : prestation réduite en proportion du taux des cotisations payées par rapport au taux des cotisations qui auraient été dues.
+  définition prestation_après_réduction égal à
+    selon issue sous forme
+    -- PrestationRéduite : Présent contenu (prestation_avant_réduction * taux_applique)
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceExceptionVieHumaine:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceExceptionVieHumaine:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; opération dépendant de la durée de la vie humaine avec valeur de rachat, donc issue d'exception et sorties optionnelles absentes.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à vrai
+  définition cas.date_de_constatation égal à |2026-01-05|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à faux
+  définition cas.date_de_notification_au_participant égal à Absent
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-12-31|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = ExceptionVieHumaine
+  assertion cas.date_de_fin_de_l_affiliation = Absent
+  assertion cas.restitution_de_cotisation = Absent
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceMauvaiseFoiEtablie:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceMauvaiseFoiEtablie:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mauvaise foi établie, donc issue de mauvaise foi établie et sorties optionnelles absentes.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à vrai
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-01-05|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à faux
+  définition cas.date_de_notification_au_participant égal à Absent
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-12-31|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = MauvaiseFoiÉtablie
+  assertion cas.date_de_fin_de_l_affiliation = Absent
+  assertion cas.restitution_de_cotisation = Absent
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceSansDeclarationInexacte:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceSansDeclarationInexacte:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune omission ni déclaration inexacte, donc issue sans déclaration inexacte et sorties optionnelles absentes.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à faux
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-01-05|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à faux
+  définition cas.date_de_notification_au_participant égal à Absent
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-12-31|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = SansDéclarationInexacte
+  assertion cas.date_de_fin_de_l_affiliation = Absent
+  assertion cas.restitution_de_cotisation = Absent
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceGarantieMaintenue:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceGarantieMaintenue:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation avant réalisation du risque et augmentation acceptée, donc garantie maintenue et sorties optionnelles absentes.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-01-05|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à vrai
+  définition cas.notification_au_participant_envoyée égal à faux
+  définition cas.date_de_notification_au_participant égal à Absent
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-12-31|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = GarantieMaintenueAvecAugmentationDeCotisation
+  assertion cas.date_de_fin_de_l_affiliation = Absent
+  assertion cas.restitution_de_cotisation = Absent
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceAffiliationResiliee:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceAffiliationResiliee:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le 2026-01-11, soit dix jours après le 2026-01-01 ; période de vingt jours au sens de l'écart entre ses dates, dont dix jours après la fin, donc restitution de 600 €.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-01-01|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à vrai
+  définition cas.date_de_notification_au_participant égal à Présent contenu |2026-01-01|
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-01-21|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = AffiliationOuContratRésilié
+  assertion cas.date_de_fin_de_l_affiliation = Présent contenu |2026-01-11|
+  assertion cas.restitution_de_cotisation = Présent contenu 600 €
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceAffiliationResilieeJourCompte:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceAffiliationResilieeJourCompte:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le 2026-01-11, soit dix jours après le 2026-01-01 ; période comptée jour de fin inclus, vingt jours du 2026-01-01 au 2026-01-20 inclus, dont dix jours non couverts du 2026-01-11 au 2026-01-20 inclus, donc restitution de 600 €.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-01-01|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à vrai
+  définition cas.date_de_notification_au_participant égal à Présent contenu |2026-01-01|
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-01-20|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à vrai
+  assertion cas.issue = AffiliationOuContratRésilié
+  assertion cas.date_de_fin_de_l_affiliation = Présent contenu |2026-01-11|
+  assertion cas.restitution_de_cotisation = Présent contenu 600 €
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyancePrestationReduite:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyancePrestationReduite:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le 2026-02-01 après réalisation le 2026-01-15 ; 0,02 / 0,04 = 0,5 et 10 000 € multipliés par 0,5 donnent 5 000 €.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-02-01|
+  définition cas.réalisation_du_risque_effectuée égal à vrai
+  définition cas.date_de_réalisation_du_risque égal à Présent contenu |2026-01-15|
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à faux
+  définition cas.date_de_notification_au_participant égal à Absent
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-12-31|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = PrestationRéduite
+  assertion cas.date_de_fin_de_l_affiliation = Absent
+  assertion cas.restitution_de_cotisation = Absent
+  assertion cas.taux_de_réduction = Présent contenu 0,5
+  assertion cas.prestation_après_réduction = Présent contenu 5 000 €
+
+#[test]
+déclaration champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceAQualifier:
+  cas champ d'application DeclarationInexacteSansMauvaiseFoiPrevoyance
+
+champ d'application TestDeclarationInexacteSansMauvaiseFoiPrevoyanceAQualifier:
+  # LEGIARTI000006745739, version applicable du 2006-06-24 : le cas s'applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation avant réalisation du risque, augmentation non acceptée et aucune notification datée, donc issue à qualifier et sorties optionnelles absentes.
+  définition cas.omission_ou_déclaration_inexacte_du_participant égal à vrai
+  définition cas.mauvaise_foi_établie égal à faux
+  définition cas.opération_dépendant_de_la_durée_de_la_vie_humaine_avec_valeur_de_rachat égal à faux
+  définition cas.date_de_constatation égal à |2026-01-05|
+  définition cas.réalisation_du_risque_effectuée égal à faux
+  définition cas.date_de_réalisation_du_risque égal à Absent
+  définition cas.augmentation_de_cotisation_acceptée_par_le_participant égal à faux
+  définition cas.notification_au_participant_envoyée égal à faux
+  définition cas.date_de_notification_au_participant égal à Absent
+  définition cas.cotisation_payée_au_titre_de_la_période_couverte égal à 1 200 €
+  définition cas.date_de_début_de_la_période_couverte égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_couverte égal à |2026-12-31|
+  définition cas.taux_de_cotisation_payé égal à 0,02
+  définition cas.taux_de_cotisation_dû_si_déclaration_complète_et_exacte égal à 0,04
+  définition cas.prestation_avant_réduction égal à 10 000 €
+  définition cas.appréciation_décompte_des_jours égal à faux
+  assertion cas.issue = ÀQualifier
+  assertion cas.date_de_fin_de_l_affiliation = Absent
+  assertion cas.restitution_de_cotisation = Absent
+  assertion cas.taux_de_réduction = Absent
+  assertion cas.prestation_après_réduction = Absent
+```

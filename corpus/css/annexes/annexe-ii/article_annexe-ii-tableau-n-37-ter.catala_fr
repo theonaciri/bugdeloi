@@ -1,0 +1,305 @@
+#### Article Annexe II : Tableau n° 37 TER|LEGIARTI000006746337
+
+CANCERS PROVOQUES PAR LES OPERATIONS DE GRILLAGE DES MATTES DE NICKEL DÉSIGNATION DE LA MALADIE DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Cancer primitif de l'ethmoïde et des sinus de la face. 40 ans Opérations de grillage de mattes de nickel. Cancer bronchique primitif.
+
+Interface `MaladiesProfessionnellesNickel37Ter@v1`. Version applicable à compter du 1987-07-28, sans date de fin connue.
+
+L’appelant fournit notamment si les opérations de grillage de mattes de nickel sont établies, la fin d’exposition et la première constatation médicale éventuelle ; le champ produit seulement l’issue de prise en charge au regard du tableau. Pour le cancer bronchique primitif, l’issue dépend de l’appréciation de lecture fournie, le texte aplati ne tranchant pas si le délai et les travaux lui sont communs.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération Tableau37TerMaladie:
+  -- CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  -- CancerBronchiquePrimitif
+
+déclaration énumération Tableau37TerLecture:
+  -- DélaiEtTravauxCommunsAuxDeuxCancers
+  -- DélaiEtTravauxPourLEthmoïdeSeulement
+  -- LectureNonQualifiée
+
+déclaration énumération Tableau37TerFinExposition:
+  -- TerminéeLe contenu date
+  -- EnCours
+  -- Inconnue
+
+déclaration énumération Tableau37TerIssue:
+  -- PriseEnCharge
+  -- HorsTableau
+  -- ÀQualifier
+
+déclaration champ d'application MaladiesProfessionnellesNickel37Ter:
+  entrée date_d_application contenu date
+  entrée maladie contenu Tableau37TerMaladie
+  entrée travaux_de_grillage_de_mattes_de_nickel contenu booléen
+  entrée appréciation_lecture_du_tableau_37_ter contenu Tableau37TerLecture
+  entrée fin_d_exposition contenu Tableau37TerFinExposition
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  interne constatation_connue contenu booléen
+  interne fin_d_exposition_inconnue contenu booléen
+  interne lecture_non_commune_aux_deux_cancers contenu booléen
+  interne délai_respecté_ou_exposition_en_cours contenu booléen
+  résultat issue contenu Tableau37TerIssue
+
+champ d'application MaladiesProfessionnellesNickel37Ter:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1987-07-28|
+
+  définition constatation_connue égal à
+    selon date_de_première_constatation_médicale sous forme
+    -- Présent contenu une_date_de_constatation : vrai
+    -- Absent : faux
+
+  définition fin_d_exposition_inconnue égal à fin_d_exposition = Inconnue
+
+  définition lecture_non_commune_aux_deux_cancers égal à
+    selon appréciation_lecture_du_tableau_37_ter sous forme
+    -- DélaiEtTravauxCommunsAuxDeuxCancers : faux
+    -- DélaiEtTravauxPourLEthmoïdeSeulement : vrai
+    -- LectureNonQualifiée : vrai
+
+  # LEGIARTI000006746337 : « DÉLAI de prise en charge » : 40 ans de la fin de l’exposition à la première constatation médicale.
+  définition délai_respecté_ou_exposition_en_cours égal à
+    selon fin_d_exposition sous forme
+    -- TerminéeLe contenu date_de_fin_d_exposition :
+      # LEGIARTI000006746337 : délai de 40 ans courant de la fin de l’exposition à la première constatation médicale.
+      (selon date_de_première_constatation_médicale sous forme
+      -- Présent contenu date_de_constatation : date_de_constatation <= Date.ajout_arrondi_inférieur de date_de_fin_d_exposition, 40 an
+      -- Absent : faux)
+    -- EnCours : vrai
+    -- Inconnue : faux
+
+  # LEGIARTI000006746337 : « Opérations de grillage de mattes de nickel » figurent dans la liste limitative des travaux susceptibles de provoquer ces maladies.
+  # LEGIARTI000006746337 : le tableau aplati présente le cancer primitif de l’ethmoïde et des sinus de la face puis le cancer bronchique primitif, sans dire si le délai et les travaux valent aussi pour ce second cancer.
+  définition issue égal à
+    si non travaux_de_grillage_de_mattes_de_nickel alors HorsTableau
+    sinon si maladie = CancerBronchiquePrimitif et lecture_non_commune_aux_deux_cancers alors ÀQualifier
+    sinon si non constatation_connue alors ÀQualifier
+    sinon si fin_d_exposition_inconnue alors ÀQualifier
+    sinon si délai_respecté_ou_exposition_en_cours alors PriseEnCharge
+    sinon HorsTableau
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoidePriseEnCharge:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoidePriseEnCharge:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le 2000-01-01 et constatation le 2020-01-01, soit 20 ans.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à LectureNonQualifiée
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideLimiteExacte:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideLimiteExacte:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le 2040-01-01, exactement 40 ans après le 2000-01-01.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxPourLEthmoïdeSeulement
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2040-01-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideDelaiDepasse:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideDelaiDepasse:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le 2040-01-02, un jour après l’échéance de 40 ans.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2040-01-02|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideExpositionEnCours:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideExpositionEnCours:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition en cours et constatation connue le 2020-01-01.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxPourLEthmoïdeSeulement
+  définition cas.fin_d_exposition égal à EnCours
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideFinInconnue:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideFinInconnue:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition inconnue et constatation connue le 2020-01-01.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à LectureNonQualifiée
+  définition cas.fin_d_exposition égal à Inconnue
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideConstatationAbsente:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideConstatationAbsente:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date de constatation absente.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideTravauxNonEtablis:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerEthmoideTravauxNonEtablis:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux de grillage non établis, autres valeurs dans le délai.
+  définition cas.maladie égal à CancerPrimitifDeLEthmoïdeEtDesSinusDeLaFace
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à faux
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxPourLEthmoïdeSeulement
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueLectureCommunePriseEnCharge:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueLectureCommunePriseEnCharge:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le 2000-01-01 et constatation le 2020-01-01, soit 20 ans, sous la lecture commune.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueLectureEthmoideSeulement:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueLectureEthmoideSeulement:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes dates que le cas de lecture commune, sous la lecture limitée à l’ethmoïde.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxPourLEthmoïdeSeulement
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueLectureNonQualifiee:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueLectureNonQualifiee:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes dates que le cas de lecture commune, sous une lecture non qualifiée.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à LectureNonQualifiée
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueExpositionEnCours:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueExpositionEnCours:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture commune, exposition en cours et constatation connue le 2020-01-01.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à EnCours
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueFinInconnue:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueFinInconnue:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture commune, fin d’exposition inconnue et constatation connue le 2020-01-01.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à Inconnue
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueConstatationAbsente:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueConstatationAbsente:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture commune et date de constatation absente.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueDelaiDepasse:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueDelaiDepasse:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture commune et constatation le 2040-01-02, un jour après l’échéance de 40 ans.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à vrai
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2040-01-02|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueTravauxNonEtablis:
+  cas champ d'application MaladiesProfessionnellesNickel37Ter
+
+champ d'application TestMaladiesProfessionnellesNickel37TerBronchiqueTravauxNonEtablis:
+  # LEGIARTI000006746337, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture commune, travaux de grillage non établis, autres valeurs dans le délai.
+  définition cas.maladie égal à CancerBronchiquePrimitif
+  définition cas.travaux_de_grillage_de_mattes_de_nickel égal à faux
+  définition cas.appréciation_lecture_du_tableau_37_ter égal à DélaiEtTravauxCommunsAuxDeuxCancers
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = HorsTableau
+```

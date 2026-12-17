@@ -1,0 +1,250 @@
+#### Article Annexe II : Tableau n° 10 ter|LEGIARTI000006746292
+
+AFFECTIONS CANCEREUSES CAUSEES PAR L'ACIDE CHROMIQUE ET LES CHROMATES ET BICHROMATES ALCALINS OU ALCALINOTERREUX AINSI QUE PAR LE CHROMATE DE ZINC. DÉSIGNATION DE LA MALADIE DÉLAI DE prise en charge LISTE LIMITATIVEDES TRAVAUXSUSCEPTIBLES d'engendrer cette maladie - A - - A - - A - Cancer broncho-pulmonaire primitif. 30 ans (sous réserve d'une durée d'exposition de 5 ans) Fabrication, manipulation et conditionnement de l'acide chromique, de chromates et bichromates alcalins ; fabrication du chromate de zinc ; travaux de mise au bain dans les unités de chromage électrolytique dur. - B - - B - - B - Cancer des cavités nasales. 30 ans (sous réserve d'une durée d'exposition de 10 ans) Fabrication, manipulation et conditionnement de l'acide chromique, des chromates et bichromates alcalins ; fabrication du chromate de zinc.
+
+Interface `MaladiesProfessionnellesChromiques10Ter@v1`. Version applicable à compter du 2003-02-13, sans date de fin connue.
+
+L’appelant fournit l’affection, les travaux, la fin de l’exposition et, lorsqu’elle est connue, la date de première constatation médicale ; la durée d’exposition est fournie en années. La sortie `issue` vaut `PriseEnCharge`, `HorsTableau` ou `ÀQualifier`.
+
+```catala
+déclaration énumération Tableau10TerAffection:
+  -- CancerBronchoPulmonairePrimitif
+  -- CancerDesCavitésNasales
+
+déclaration énumération Tableau10TerTravaux:
+  -- FabricationManipulationConditionnementChromiques
+  -- FabricationDuChromateDeZinc
+  -- MiseAuBainChromageÉlectrolytiqueDur
+  -- AutresTravaux
+
+déclaration énumération Tableau10TerFinExposition:
+  -- TerminéeLe contenu date
+  -- EnCours
+  -- Inconnue
+
+déclaration énumération Tableau10TerIssue:
+  -- PriseEnCharge
+  -- HorsTableau
+  -- ÀQualifier
+
+déclaration champ d'application MaladiesProfessionnellesChromiques10Ter:
+  entrée date_d_application contenu date
+  entrée affection contenu Tableau10TerAffection
+  entrée travaux contenu Tableau10TerTravaux
+  entrée durée_d_exposition contenu durée
+  entrée fin_d_exposition contenu Tableau10TerFinExposition
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat issue contenu Tableau10TerIssue
+  interne travaux_admis contenu booléen
+  interne durée_minimale_atteinte contenu booléen
+  interne constatation_connue contenu booléen
+  interne fin_inconnue contenu booléen
+  interne fin_en_cours contenu booléen
+  interne délai_de_30_ans_respecté contenu booléen
+
+champ d'application MaladiesProfessionnellesChromiques10Ter:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2003-02-13|
+
+  # LEGIARTI000006746292, rubrique A : fabrication, manipulation et conditionnement de l’acide chromique, des chromates et bichromates alcalins, fabrication du chromate de zinc et travaux de mise au bain dans les unités de chromage électrolytique dur.
+  # LEGIARTI000006746292, rubrique B : fabrication, manipulation et conditionnement de l’acide chromique, des chromates et bichromates alcalins et fabrication du chromate de zinc, sans les travaux de mise au bain.
+  définition travaux_admis égal à
+    selon affection sous forme
+    -- CancerBronchoPulmonairePrimitif : travaux = FabricationManipulationConditionnementChromiques ou travaux = FabricationDuChromateDeZinc ou travaux = MiseAuBainChromageÉlectrolytiqueDur
+    -- CancerDesCavitésNasales : travaux = FabricationManipulationConditionnementChromiques ou travaux = FabricationDuChromateDeZinc
+
+  définition durée_minimale_atteinte égal à
+    selon affection sous forme
+    # LEGIARTI000006746292, rubrique A : cancer broncho-pulmonaire primitif sous réserve d’une durée d’exposition de 5 ans.
+    -- CancerBronchoPulmonairePrimitif : durée_d_exposition >= 5 an
+    # LEGIARTI000006746292, rubrique B : cancer des cavités nasales sous réserve d’une durée d’exposition de 10 ans.
+    -- CancerDesCavitésNasales : durée_d_exposition >= 10 an
+
+  # LEGIARTI000006746292, rubriques A et B : délai couru jusqu’à la première constatation médicale.
+  définition constatation_connue égal à
+    selon date_de_première_constatation_médicale sous forme
+    -- Présent contenu constatation : vrai
+    -- Absent : faux
+
+  définition fin_inconnue égal à
+    selon fin_d_exposition sous forme
+    -- TerminéeLe contenu date_fin : faux
+    -- EnCours : faux
+    -- Inconnue : vrai
+
+  définition fin_en_cours égal à
+    selon fin_d_exposition sous forme
+    -- TerminéeLe contenu date_fin : faux
+    -- EnCours : vrai
+    -- Inconnue : faux
+
+  définition délai_de_30_ans_respecté égal à
+    selon fin_d_exposition sous forme
+    # LEGIARTI000006746292, rubriques A et B : délai de prise en charge de 30 ans entre la fin de l’exposition et la première constatation médicale.
+    -- TerminéeLe contenu date_fin : (selon date_de_première_constatation_médicale sous forme
+        -- Présent contenu constatation : constatation <= Date.ajout_arrondi_inférieur de date_fin, 30 an
+        -- Absent : faux)
+    -- EnCours : vrai
+    -- Inconnue : faux
+
+  # LEGIARTI000006746292, liste limitative des travaux : des travaux non admis pour l’affection donnent HorsTableau.
+  # LEGIARTI000006746292, rubriques A et B : une durée d’exposition insuffisante donne HorsTableau, même si une date manque.
+  définition issue égal à
+    si non travaux_admis alors HorsTableau
+    sinon si non durée_minimale_atteinte alors HorsTableau
+    sinon si non constatation_connue alors ÀQualifier
+    sinon si fin_inconnue alors ÀQualifier
+    sinon si fin_en_cours alors PriseEnCharge
+    sinon si délai_de_30_ans_respecté alors PriseEnCharge
+    sinon HorsTableau
+
+#[test]
+déclaration champ d'application TestBronchoPulmonairePriseEnCharge:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestBronchoPulmonairePriseEnCharge:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée minimale atteinte et constatation dans les 30 ans, donc PriseEnCharge.
+  définition cas.affection égal à CancerBronchoPulmonairePrimitif
+  définition cas.travaux égal à FabricationManipulationConditionnementChromiques
+  définition cas.durée_d_exposition égal à 5 an
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2000-01-15|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2015-06-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestBronchoPulmonaireMiseAuBainEnCours:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestBronchoPulmonaireMiseAuBainEnCours:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mise au bain admise pour le cancer broncho-pulmonaire et exposition en cours, donc PriseEnCharge.
+  définition cas.affection égal à CancerBronchoPulmonairePrimitif
+  définition cas.travaux égal à MiseAuBainChromageÉlectrolytiqueDur
+  définition cas.durée_d_exposition égal à 6 an
+  définition cas.fin_d_exposition égal à EnCours
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-10|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestCancerNasalesLimite30Ans:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestCancerNasalesLimite30Ans:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation exactement 30 ans après la fin, donc PriseEnCharge.
+  définition cas.affection égal à CancerDesCavitésNasales
+  définition cas.travaux égal à FabricationDuChromateDeZinc
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2005-03-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2035-03-01|
+  assertion cas.issue = PriseEnCharge
+
+#[test]
+déclaration champ d'application TestCancerNasalesApres30Ans:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestCancerNasalesApres30Ans:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation un jour après le délai de 30 ans, donc HorsTableau.
+  définition cas.affection égal à CancerDesCavitésNasales
+  définition cas.travaux égal à FabricationDuChromateDeZinc
+  définition cas.durée_d_exposition égal à 11 an
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2005-03-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2035-03-02|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestCancerNasalesMiseAuBainHorsTableau:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestCancerNasalesMiseAuBainHorsTableau:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la mise au bain n’est pas admise pour le cancer des cavités nasales, donc HorsTableau.
+  définition cas.affection égal à CancerDesCavitésNasales
+  définition cas.travaux égal à MiseAuBainChromageÉlectrolytiqueDur
+  définition cas.durée_d_exposition égal à 12 an
+  définition cas.fin_d_exposition égal à EnCours
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-05-01|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestAutresTravauxHorsTableau:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestAutresTravauxHorsTableau:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les autres travaux sont hors de la liste limitative, donc HorsTableau.
+  définition cas.affection égal à CancerBronchoPulmonairePrimitif
+  définition cas.travaux égal à AutresTravaux
+  définition cas.durée_d_exposition égal à 8 an
+  définition cas.fin_d_exposition égal à EnCours
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-05-01|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestBronchoPulmonaireDureeInsuffisante:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestBronchoPulmonaireDureeInsuffisante:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inférieure au minimum, donc HorsTableau même sans date de constatation.
+  définition cas.affection égal à CancerBronchoPulmonairePrimitif
+  définition cas.travaux égal à FabricationManipulationConditionnementChromiques
+  définition cas.durée_d_exposition égal à 4 an
+  définition cas.fin_d_exposition égal à Inconnue
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestCancerNasalesDureeInsuffisante:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestCancerNasalesDureeInsuffisante:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inférieure à 10 ans, donc HorsTableau.
+  définition cas.affection égal à CancerDesCavitésNasales
+  définition cas.travaux égal à FabricationManipulationConditionnementChromiques
+  définition cas.durée_d_exposition égal à 9 an
+  définition cas.fin_d_exposition égal à TerminéeLe contenu |2010-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2015-01-01|
+  assertion cas.issue = HorsTableau
+
+#[test]
+déclaration champ d'application TestBronchoPulmonaireDateAbsenteAQualifier:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestBronchoPulmonaireDateAbsenteAQualifier:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux et durée respectés mais date de constatation absente, donc ÀQualifier.
+  définition cas.affection égal à CancerBronchoPulmonairePrimitif
+  définition cas.travaux égal à FabricationDuChromateDeZinc
+  définition cas.durée_d_exposition égal à 6 an
+  définition cas.fin_d_exposition égal à EnCours
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion cas.issue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestCancerNasalesFinInconnueAQualifier:
+  cas champ d'application MaladiesProfessionnellesChromiques10Ter
+
+champ d'application TestCancerNasalesFinInconnueAQualifier:
+  # LEGIARTI000006746292, version applicable du 2003-02-13 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-02-13|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux et durée respectés mais fin d’exposition inconnue, donc ÀQualifier.
+  définition cas.affection égal à CancerDesCavitésNasales
+  définition cas.travaux égal à FabricationManipulationConditionnementChromiques
+  définition cas.durée_d_exposition égal à 11 an
+  définition cas.fin_d_exposition égal à Inconnue
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion cas.issue = ÀQualifier
+```

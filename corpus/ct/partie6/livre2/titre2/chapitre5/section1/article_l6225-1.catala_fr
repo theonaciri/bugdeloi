@@ -1,0 +1,182 @@
+#### Article L6225-1|LEGIARTI000006904053
+
+L'autorité administrative peut s'opposer à l'engagement d'apprentis par une entreprise lorsqu'il est établi par les autorités chargées du contrôle de l'exécution du contrat d'apprentissage que l'employeur méconnaît les obligations mises à sa charge, soit par le présent livre, soit par les autres dispositions du présent code applicables aux jeunes travailleurs ou aux apprentis, soit par le contrat d'apprentissage.
+
+Interface `TravailL6225_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, la qualification du constat des autorités de contrôle et l'état des obligations méconnues pour chacune des trois sources ; la sortie indique si les conditions du pouvoir d'opposition sont réunies, non réunies ou inconnues, sans décider de l'opposition elle-même. Le texte n'attache aucun délai au constat du manquement : la date du constat n'est pas une entrée.
+
+```catala
+déclaration énumération TravailL6225_1ConstatDuManquement:
+  -- ManquementÉtabli
+  -- ManquementNonÉtabli
+  -- ManquementInconnu
+
+déclaration énumération TravailL6225_1Fait:
+  -- Établi
+  -- NonÉtabli
+  -- Inconnu
+
+déclaration énumération TravailL6225_1ConditionsDuPouvoirD_Opposition:
+  -- ConditionsRéunies
+  -- ConditionsNonRéunies
+  -- ConditionsInconnues
+
+déclaration champ d'application TravailL6225_1:
+  entrée date_d_application contenu date
+  entrée appréciation_manquement_établi_par_autorités_de_contrôle contenu TravailL6225_1ConstatDuManquement
+  entrée appréciation_méconnaissance_obligation_livre_apprentissage contenu TravailL6225_1Fait
+  entrée appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis contenu TravailL6225_1Fait
+  entrée appréciation_méconnaissance_obligation_contrat_apprentissage contenu TravailL6225_1Fait
+  résultat conditions_du_pouvoir_d_opposition contenu TravailL6225_1ConditionsDuPouvoirD_Opposition
+  interne au_moins_une_obligation_établie contenu booléen
+  interne toutes_les_obligations_non_établies contenu booléen
+
+champ d'application TravailL6225_1:
+  # LEGIARTI000006904053, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6225-1 : « soit par le présent livre, soit par les autres dispositions du présent code
+  # applicables aux jeunes travailleurs ou aux apprentis, soit par le contrat d'apprentissage » ;
+  # les trois sources sont alternatives, une seule obligation méconnue suffit.
+  définition au_moins_une_obligation_établie égal à
+    (appréciation_méconnaissance_obligation_livre_apprentissage = Établi)
+    ou (appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis = Établi)
+    ou (appréciation_méconnaissance_obligation_contrat_apprentissage = Établi)
+
+  # Article L6225-1 : aucune des trois sources ne retient de méconnaissance établie.
+  définition toutes_les_obligations_non_établies égal à
+    (appréciation_méconnaissance_obligation_livre_apprentissage = NonÉtabli)
+    et (appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis = NonÉtabli)
+    et (appréciation_méconnaissance_obligation_contrat_apprentissage = NonÉtabli)
+
+  # Article L6225-1 : « peut s'opposer […] lorsqu'il est établi […] que l'employeur méconnaît les
+  # obligations mises à sa charge ». L'ordre reprend la priorité de la fiche d'analyse : une condition
+  # négative établie l'emporte, puis une donnée inconnue, et les conditions ne sont réunies que si le
+  # manquement est établi et qu'au moins une source l'est aussi.
+  définition conditions_du_pouvoir_d_opposition égal à
+    si appréciation_manquement_établi_par_autorités_de_contrôle = ManquementNonÉtabli alors ConditionsNonRéunies
+    sinon si toutes_les_obligations_non_établies alors ConditionsNonRéunies
+    sinon si (appréciation_manquement_établi_par_autorités_de_contrôle = ManquementÉtabli) et au_moins_une_obligation_établie alors ConditionsRéunies
+    sinon ConditionsInconnues
+
+#[test]
+déclaration champ d'application TestConditionsRéunies:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestConditionsRéunies:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manquement établi et
+  # une source établie : les conditions sont réunies.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementÉtabli
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à Établi
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsRéunies
+
+#[test]
+déclaration champ d'application TestConditionsRéuniesDeuxSources:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestConditionsRéuniesDeuxSources:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux sources établies
+  # et une inconnue : plusieurs sources ne changent pas la sortie, les conditions restent réunies.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementÉtabli
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à Établi
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à Établi
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à Inconnu
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsRéunies
+
+#[test]
+déclaration champ d'application TestManquementNonÉtabli:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestManquementNonÉtabli:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manquement non établi,
+  # malgré une source établie et une inconnue : les conditions ne sont pas réunies.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementNonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à Établi
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à Inconnu
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestAucuneSourceÉtablie:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestAucuneSourceÉtablie:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manquement établi mais
+  # aucune source établie : les conditions ne sont pas réunies.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementÉtabli
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestManquementInconnuAucuneSourceÉtablie:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestManquementInconnuAucuneSourceÉtablie:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat inconnu mais
+  # aucune source établie : l'absence de source établie l'emporte, les conditions ne sont pas réunies.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementInconnu
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestManquementInconnuAvecSourceÉtablie:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestManquementInconnuAvecSourceÉtablie:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat inconnu avec
+  # une source établie : la réponse reste inconnue.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementInconnu
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à Établi
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsInconnues
+
+#[test]
+déclaration champ d'application TestManquementÉtabliSansSourceÉtablie:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestManquementÉtabliSansSourceÉtablie:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manquement établi,
+  # aucune source établie et une source inconnue : la réponse est inconnue.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementÉtabli
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à Inconnu
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsInconnues
+
+#[test]
+déclaration champ d'application TestManquementInconnuSansSourceÉtablie:
+  cas champ d'application TravailL6225_1
+
+champ d'application TestManquementInconnuSansSourceÉtablie:
+  # LEGIARTI000006904053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat inconnu,
+  # aucune source établie et une source inconnue : la réponse est inconnue.
+  définition cas.appréciation_manquement_établi_par_autorités_de_contrôle égal à ManquementInconnu
+  définition cas.appréciation_méconnaissance_obligation_livre_apprentissage égal à Inconnu
+  définition cas.appréciation_méconnaissance_obligation_autre_disposition_code_jeunes_ou_apprentis égal à NonÉtabli
+  définition cas.appréciation_méconnaissance_obligation_contrat_apprentissage égal à NonÉtabli
+  assertion cas.conditions_du_pouvoir_d_opposition = ConditionsInconnues
+```

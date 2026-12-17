@@ -1,0 +1,127 @@
+#### Article L5134-108|LEGIARTI000006903654
+
+Les employeurs mentionnés à l'article L. 5134-101 bénéficient d'une aide financière de l'Etat. Cette aide n'est pas imposable pour les personnes non assujetties à l'impôt sur les sociétés. Cette aide ne peut être cumulée avec une autre aide de l'Etat à l'emploi.
+
+Interface `AideFinancièreAdulteRelais@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TraitementFiscalAide:
+  -- AideNonImposable
+  -- TraitementNonPrévuParLePrésentArticle
+  -- TraitementÀQualifier
+
+déclaration énumération IssueCumulAide:
+  -- CumulAutorisé
+  -- CumulInterdit
+  -- CumulÀQualifier
+
+déclaration champ d'application AideFinancièreAdulteRelais:
+  entrée date_d_application contenu date
+  entrée appréciation_employeur_mentionné_à_l_article_l_5134_101 contenu booléen
+  entrée assujetti_à_l_impôt_sur_les_sociétés contenu optionnel de booléen
+  entrée perçoit_une_autre_aide_de_l_état_à_l_emploi contenu optionnel de booléen
+  résultat droit_à_l_aide_du_présent_article contenu booléen
+  résultat traitement_fiscal_de_l_aide contenu TraitementFiscalAide
+  résultat issue_cumul contenu IssueCumulAide
+
+champ d'application AideFinancièreAdulteRelais:
+  # LEGIARTI000006903654, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-108, alinéa unique, première phrase : les employeurs mentionnés à l’article L. 5134-101 bénéficient de l’aide.
+  définition droit_à_l_aide_du_présent_article égal à appréciation_employeur_mentionné_à_l_article_l_5134_101
+
+  # Article L5134-108, alinéa unique, deuxième phrase : l’aide n’est pas imposable pour les personnes non assujetties à l’impôt sur les sociétés.
+  définition traitement_fiscal_de_l_aide sous condition assujetti_à_l_impôt_sur_les_sociétés = Présent contenu faux conséquence égal à AideNonImposable
+  # Article L5134-108, alinéa unique, deuxième phrase : l’article n’exonère que les personnes non assujetties et ne déclare pas l’aide imposable pour les autres.
+  définition traitement_fiscal_de_l_aide sous condition assujetti_à_l_impôt_sur_les_sociétés = Présent contenu vrai conséquence égal à TraitementNonPrévuParLePrésentArticle
+  # Article L5134-108, alinéa unique, deuxième phrase : la qualité fiscale n’est pas établie.
+  définition traitement_fiscal_de_l_aide sous condition assujetti_à_l_impôt_sur_les_sociétés = Absent conséquence égal à TraitementÀQualifier
+
+  # Article L5134-108, alinéa unique, troisième phrase : l’aide ne peut être cumulée avec une autre aide de l’État à l’emploi.
+  définition issue_cumul sous condition perçoit_une_autre_aide_de_l_état_à_l_emploi = Présent contenu faux conséquence égal à CumulAutorisé
+  # Article L5134-108, alinéa unique, troisième phrase : une autre aide de l’État à l’emploi est déjà perçue.
+  définition issue_cumul sous condition perçoit_une_autre_aide_de_l_état_à_l_emploi = Présent contenu vrai conséquence égal à CumulInterdit
+  # Article L5134-108, alinéa unique, troisième phrase : la perception d’une autre aide n’est pas établie.
+  définition issue_cumul sous condition perçoit_une_autre_aide_de_l_état_à_l_emploi = Absent conséquence égal à CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestAideFinancièreAdulteRelaisCasPrincipal:
+  situation champ d'application AideFinancièreAdulteRelais
+
+champ d'application TestAideFinancièreAdulteRelaisCasPrincipal:
+  # LEGIARTI000006903654, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur mentionné, non assujetti, sans autre aide.
+  définition situation.appréciation_employeur_mentionné_à_l_article_l_5134_101 égal à vrai
+  définition situation.assujetti_à_l_impôt_sur_les_sociétés égal à Présent contenu faux
+  définition situation.perçoit_une_autre_aide_de_l_état_à_l_emploi égal à Présent contenu faux
+  assertion situation.droit_à_l_aide_du_présent_article = vrai
+  assertion situation.traitement_fiscal_de_l_aide = AideNonImposable
+  assertion situation.issue_cumul = CumulAutorisé
+
+#[test]
+déclaration champ d'application TestAideFinancièreAdulteRelaisEmployeurNonMentionné:
+  situation champ d'application AideFinancièreAdulteRelais
+
+champ d'application TestAideFinancièreAdulteRelaisEmployeurNonMentionné:
+  # LEGIARTI000006903654, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'employeur n'est pas mentionné à L. 5134-101.
+  définition situation.appréciation_employeur_mentionné_à_l_article_l_5134_101 égal à faux
+  définition situation.assujetti_à_l_impôt_sur_les_sociétés égal à Présent contenu faux
+  définition situation.perçoit_une_autre_aide_de_l_état_à_l_emploi égal à Présent contenu faux
+  assertion situation.droit_à_l_aide_du_présent_article = faux
+
+#[test]
+déclaration champ d'application TestAideFinancièreAdulteRelaisAssujettiÀLImpôt:
+  situation champ d'application AideFinancièreAdulteRelais
+
+champ d'application TestAideFinancièreAdulteRelaisAssujettiÀLImpôt:
+  # LEGIARTI000006903654, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'employeur est assujetti à l'impôt sur les sociétés.
+  définition situation.appréciation_employeur_mentionné_à_l_article_l_5134_101 égal à vrai
+  définition situation.assujetti_à_l_impôt_sur_les_sociétés égal à Présent contenu vrai
+  définition situation.perçoit_une_autre_aide_de_l_état_à_l_emploi égal à Présent contenu faux
+  assertion situation.traitement_fiscal_de_l_aide = TraitementNonPrévuParLePrésentArticle
+
+#[test]
+déclaration champ d'application TestAideFinancièreAdulteRelaisQualitéFiscaleAbsente:
+  situation champ d'application AideFinancièreAdulteRelais
+
+champ d'application TestAideFinancièreAdulteRelaisQualitéFiscaleAbsente:
+  # LEGIARTI000006903654, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité fiscale de l'employeur n'est pas établie.
+  définition situation.appréciation_employeur_mentionné_à_l_article_l_5134_101 égal à vrai
+  définition situation.assujetti_à_l_impôt_sur_les_sociétés égal à Absent
+  définition situation.perçoit_une_autre_aide_de_l_état_à_l_emploi égal à Présent contenu faux
+  assertion situation.traitement_fiscal_de_l_aide = TraitementÀQualifier
+
+#[test]
+déclaration champ d'application TestAideFinancièreAdulteRelaisAutreAidePerçue:
+  situation champ d'application AideFinancièreAdulteRelais
+
+champ d'application TestAideFinancièreAdulteRelaisAutreAidePerçue:
+  # LEGIARTI000006903654, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une autre aide de l'État à l'emploi est perçue.
+  définition situation.appréciation_employeur_mentionné_à_l_article_l_5134_101 égal à vrai
+  définition situation.assujetti_à_l_impôt_sur_les_sociétés égal à Présent contenu faux
+  définition situation.perçoit_une_autre_aide_de_l_état_à_l_emploi égal à Présent contenu vrai
+  assertion situation.issue_cumul = CumulInterdit
+
+#[test]
+déclaration champ d'application TestAideFinancièreAdulteRelaisAutreAideInconnue:
+  situation champ d'application AideFinancièreAdulteRelais
+
+champ d'application TestAideFinancièreAdulteRelaisAutreAideInconnue:
+  # LEGIARTI000006903654, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la perception d'une autre aide n'est pas établie.
+  définition situation.appréciation_employeur_mentionné_à_l_article_l_5134_101 égal à vrai
+  définition situation.assujetti_à_l_impôt_sur_les_sociétés égal à Présent contenu faux
+  définition situation.perçoit_une_autre_aide_de_l_état_à_l_emploi égal à Absent
+  assertion situation.issue_cumul = CumulÀQualifier
+```
