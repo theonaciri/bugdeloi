@@ -1,0 +1,148 @@
+#### Article R161-20|LEGIARTI000006747407
+
+Lorsque le bénéfice de prestations d'invalidité, de vieillesse ou de veuvage est subordonné soit à une condition de ressources, soit à une condition de limitation ou d'interdiction de cumul avec d'autres prestations ou d'autres ressources, les prestations et les ressources d'origine étrangère ou versées par une organisation internationale sont prises en compte pour l'appréciation de ces conditions. Cette disposition s'applique à l'ensemble des régimes relevant du présent livre.
+
+Interface `RessourcesEtrangeresR161_20@v1`. Version applicable à compter du 2006-06-20, sans date de fin connue.
+
+L’appelant fournit la prestation, la condition et le régime applicables ainsi que les trois montants ; les sorties indiquent si les montants d’origine étrangère ou internationale sont pris en compte et, le cas échéant, le total à apprécier.
+
+```catala
+déclaration énumération RessourcesR161_20Condition:
+  -- ConditionDeRessources
+  -- ConditionDeCumul
+  -- SansConditionDeRessourcesNiDeCumul
+déclaration énumération RessourcesR161_20Prestation:
+  -- PrestationInvalidité
+  -- PrestationVieillesse
+  -- PrestationVeuvage
+  -- AutrePrestation
+
+déclaration champ d'application RessourcesEtrangeresR161_20:
+  entrée date_d_application contenu date
+  entrée prestation contenu RessourcesR161_20Prestation
+  entrée condition_applicable contenu RessourcesR161_20Condition
+  entrée régime_relevant_du_présent_livre contenu booléen
+  entrée montants_français contenu argent
+  entrée montants_étrangers contenu argent
+  entrée montants_d_organisation_internationale contenu argent
+  résultat montants_étrangers_pris_en_compte contenu booléen
+  résultat total_à_apprécier contenu optionnel de argent
+
+champ d'application RessourcesEtrangeresR161_20:
+  # LEGIARTI000006747407, version applicable du 2006-06-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-20|
+
+  # Article R161-20, première phrase : la prise en compte suppose une prestation d'invalidité, de vieillesse ou de veuvage, une condition de ressources ou de cumul, et un régime relevant du présent livre.
+  définition montants_étrangers_pris_en_compte égal à
+    régime_relevant_du_présent_livre
+    et (prestation = PrestationInvalidité ou prestation = PrestationVieillesse ou prestation = PrestationVeuvage)
+    et (condition_applicable = ConditionDeRessources ou condition_applicable = ConditionDeCumul)
+
+  # Article R161-20, première phrase : le total à apprécier additionne les prestations et ressources françaises, étrangères et internationales.
+  définition total_à_apprécier égal à
+    si montants_étrangers_pris_en_compte alors
+      Présent contenu (Argent.somme de [montants_français; montants_étrangers; montants_d_organisation_internationale])
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRessourcesEtrangeresR161_20Application:
+  cas champ d'application RessourcesEtrangeresR161_20
+
+champ d'application TestRessourcesEtrangeresR161_20Application:
+  # LEGIARTI000006747407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € + 200 € + 300 € = 600 €.
+  définition cas.prestation égal à PrestationInvalidité
+  définition cas.condition_applicable égal à ConditionDeRessources
+  définition cas.régime_relevant_du_présent_livre égal à vrai
+  définition cas.montants_français égal à 100 €
+  définition cas.montants_étrangers égal à 200 €
+  définition cas.montants_d_organisation_internationale égal à 300 €
+  assertion cas.montants_étrangers_pris_en_compte = vrai
+  assertion cas.total_à_apprécier = Présent contenu 600 €
+
+#[test]
+déclaration champ d'application TestRessourcesEtrangeresR161_20VieillesseCumul:
+  cas champ d'application RessourcesEtrangeresR161_20
+
+champ d'application TestRessourcesEtrangeresR161_20VieillesseCumul:
+  # LEGIARTI000006747407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 € + 20 € + 30 € = 60 €.
+  définition cas.prestation égal à PrestationVieillesse
+  définition cas.condition_applicable égal à ConditionDeCumul
+  définition cas.régime_relevant_du_présent_livre égal à vrai
+  définition cas.montants_français égal à 10 €
+  définition cas.montants_étrangers égal à 20 €
+  définition cas.montants_d_organisation_internationale égal à 30 €
+  assertion cas.montants_étrangers_pris_en_compte = vrai
+  assertion cas.total_à_apprécier = Présent contenu 60 €
+
+#[test]
+déclaration champ d'application TestRessourcesEtrangeresR161_20Veuvage:
+  cas champ d'application RessourcesEtrangeresR161_20
+
+champ d'application TestRessourcesEtrangeresR161_20Veuvage:
+  # LEGIARTI000006747407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 € + 2 € + 3 € = 6 €.
+  définition cas.prestation égal à PrestationVeuvage
+  définition cas.condition_applicable égal à ConditionDeRessources
+  définition cas.régime_relevant_du_présent_livre égal à vrai
+  définition cas.montants_français égal à 1 €
+  définition cas.montants_étrangers égal à 2 €
+  définition cas.montants_d_organisation_internationale égal à 3 €
+  assertion cas.montants_étrangers_pris_en_compte = vrai
+  assertion cas.total_à_apprécier = Présent contenu 6 €
+
+#[test]
+déclaration champ d'application TestRessourcesEtrangeresR161_20AutrePrestation:
+  cas champ d'application RessourcesEtrangeresR161_20
+
+champ d'application TestRessourcesEtrangeresR161_20AutrePrestation:
+  # LEGIARTI000006747407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-20|
+  # Cas d’essai synthétique : la prestation n'ouvre pas la prise en compte ; 100 € + 200 € + 300 € ne sont pas retenus.
+  définition cas.prestation égal à AutrePrestation
+  définition cas.condition_applicable égal à ConditionDeRessources
+  définition cas.régime_relevant_du_présent_livre égal à vrai
+  définition cas.montants_français égal à 100 €
+  définition cas.montants_étrangers égal à 200 €
+  définition cas.montants_d_organisation_internationale égal à 300 €
+  assertion cas.montants_étrangers_pris_en_compte = faux
+  assertion cas.total_à_apprécier = Absent
+
+#[test]
+déclaration champ d'application TestRessourcesEtrangeresR161_20SansCondition:
+  cas champ d'application RessourcesEtrangeresR161_20
+
+champ d'application TestRessourcesEtrangeresR161_20SansCondition:
+  # LEGIARTI000006747407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-20|
+  # Cas d’essai synthétique : aucune condition de ressources ni de cumul ; 100 € + 200 € + 300 € ne sont pas retenus.
+  définition cas.prestation égal à PrestationInvalidité
+  définition cas.condition_applicable égal à SansConditionDeRessourcesNiDeCumul
+  définition cas.régime_relevant_du_présent_livre égal à vrai
+  définition cas.montants_français égal à 100 €
+  définition cas.montants_étrangers égal à 200 €
+  définition cas.montants_d_organisation_internationale égal à 300 €
+  assertion cas.montants_étrangers_pris_en_compte = faux
+  assertion cas.total_à_apprécier = Absent
+
+#[test]
+déclaration champ d'application TestRessourcesEtrangeresR161_20RegimeNonRelevant:
+  cas champ d'application RessourcesEtrangeresR161_20
+
+champ d'application TestRessourcesEtrangeresR161_20RegimeNonRelevant:
+  # LEGIARTI000006747407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-20|
+  # Cas d’essai synthétique : le régime ne relève pas du présent livre ; 100 € + 200 € + 300 € ne sont pas retenus.
+  définition cas.prestation égal à PrestationInvalidité
+  définition cas.condition_applicable égal à ConditionDeRessources
+  définition cas.régime_relevant_du_présent_livre égal à faux
+  définition cas.montants_français égal à 100 €
+  définition cas.montants_étrangers égal à 200 €
+  définition cas.montants_d_organisation_internationale égal à 300 €
+  assertion cas.montants_étrangers_pris_en_compte = faux
+  assertion cas.total_à_apprécier = Absent
+```

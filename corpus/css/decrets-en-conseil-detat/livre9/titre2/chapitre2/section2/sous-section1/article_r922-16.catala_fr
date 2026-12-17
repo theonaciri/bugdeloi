@@ -1,0 +1,289 @@
+#### Article R922-16|LEGIARTI000006754732
+
+Un administrateur d'une institution de retraite complémentaire, d'un groupement dont l'institution est membre, d'une personne morale liée directement ou indirectement à l'institution par convention ou d'une fédération ne peut en être salarié durant son mandat ou le devenir qu'à l'issue d'une durée de trois ans à compter de la fin de son mandat. Un ancien salarié d'une institution de retraite complémentaire, d'un groupement dont l'institution est membre, d'une personne morale liée directement ou indirectement à l'institution par convention ou d'une fédération ne peut en être administrateur qu'à l'issue d'une durée de trois ans à compter de la rupture de son contrat de travail. Tout candidat au poste d'administrateur doit faire connaître au conseil d'administration les autres fonctions qu'il exerce à cette date. Toute désignation ou élection intervenue en violation des dispositions des deux alinéas précédents est nulle. Cette nullité n'entraîne pas celle des délibérations auxquelles a pris part l'administrateur irrégulièrement désigné ou élu.
+
+Interface `IncompatibilitésAdministrateurSalariéR922_16@v1`. Version applicable à compter du 2004-09-10, sans date de fin connue.
+
+L’unité est une personne, à `date_d_application`, au regard d’une institution de retraite complémentaire, d’un groupement dont elle est membre, d’une personne morale qui lui est liée par convention ou d’une fédération. Le résultat indique, dans chaque sens, si l’accès est possible, interdit, non visé, inconnu ou à qualifier au jour anniversaire.
+
+```catala
+déclaration énumération MandatR922_16:
+  -- JamaisAdministrateur
+  -- MandatEnCours
+  -- MandatTerminéLe contenu date
+
+déclaration énumération ContratR922_16:
+  -- JamaisSalarié
+  -- ContratEnCours
+  -- ContratRompuLe contenu date
+
+déclaration énumération ÉchéanceR922_16:
+  -- PossibleLeJourAnniversaire
+  -- PossibleLeLendemain
+
+déclaration énumération AccèsR922_16:
+  -- AccèsPossible
+  -- AccèsInterdit
+  -- NonViséR922_16
+  -- DonnéeInconnueR922_16
+  -- ÀQualifierR922_16
+
+déclaration champ d'application IncompatibilitésAdministrateurSalariéR922_16:
+  entrée date_d_application contenu date
+  entrée mandat_d_administrateur contenu optionnel de MandatR922_16
+  entrée contrat_de_travail contenu optionnel de ContratR922_16
+  entrée appréciation_jour_d_échéance contenu optionnel de ÉchéanceR922_16
+  résultat devenir_salarié contenu AccèsR922_16
+  résultat devenir_administrateur contenu AccèsR922_16
+  interne date_fin_de_mandat contenu optionnel de date
+  interne date_de_rupture_de_contrat contenu optionnel de date
+  interne échéance_fin_de_mandat contenu optionnel de date
+  interne échéance_de_rupture_de_contrat contenu optionnel de date
+  interne avant_échéance_fin_de_mandat contenu booléen
+  interne après_échéance_fin_de_mandat contenu booléen
+  interne avant_échéance_de_rupture_de_contrat contenu booléen
+  interne après_échéance_de_rupture_de_contrat contenu booléen
+  interne accès_le_jour_anniversaire contenu AccèsR922_16
+
+champ d'application IncompatibilitésAdministrateurSalariéR922_16:
+  # LEGIARTI000006754732, version applicable du 2004-09-10 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-09-10|
+
+  # CSS, article R922-16, premier alinéa : la fin du mandat est le point de départ du délai.
+  définition date_fin_de_mandat égal à
+    selon mandat_d_administrateur sous forme
+    -- Absent : Absent
+    -- Présent contenu m :
+      (selon m sous forme
+      -- JamaisAdministrateur : Absent
+      -- MandatEnCours : Absent
+      -- MandatTerminéLe contenu d : Présent contenu d)
+
+  # CSS, article R922-16, deuxième alinéa : la rupture du contrat de travail est le point de départ du délai.
+  définition date_de_rupture_de_contrat égal à
+    selon contrat_de_travail sous forme
+    -- Absent : Absent
+    -- Présent contenu c :
+      (selon c sous forme
+      -- JamaisSalarié : Absent
+      -- ContratEnCours : Absent
+      -- ContratRompuLe contenu d : Présent contenu d)
+
+  définition échéance_fin_de_mandat égal à
+    selon date_fin_de_mandat sous forme
+    -- Absent : Absent
+    # CSS, article R922-16, premier alinéa : « à l’issue d’une durée de trois ans à compter de la fin de son mandat ».
+    -- Présent contenu fin : Présent contenu (Date.ajout_arrondi_inférieur de fin, 3 an)
+
+  définition échéance_de_rupture_de_contrat égal à
+    selon date_de_rupture_de_contrat sous forme
+    -- Absent : Absent
+    # CSS, article R922-16, deuxième alinéa : « à l’issue d’une durée de trois ans à compter de la rupture de son contrat de travail ».
+    -- Présent contenu rupture : Présent contenu (Date.ajout_arrondi_inférieur de rupture, 3 an)
+
+  # CSS, article R922-16, premier alinéa : avant l’échéance issue de la fin du mandat, l’accès comme salarié est interdit ; après, il est possible.
+  définition avant_échéance_fin_de_mandat égal à
+    selon échéance_fin_de_mandat sous forme
+    -- Absent : faux
+    -- Présent contenu echeance_mandat : date_d_application < echeance_mandat
+
+  définition après_échéance_fin_de_mandat égal à
+    selon échéance_fin_de_mandat sous forme
+    -- Absent : faux
+    -- Présent contenu echeance_mandat : date_d_application > echeance_mandat
+
+  # CSS, article R922-16, deuxième alinéa : avant l’échéance issue de la rupture du contrat, l’accès comme administrateur est interdit ; après, il est possible.
+  définition avant_échéance_de_rupture_de_contrat égal à
+    selon échéance_de_rupture_de_contrat sous forme
+    -- Absent : faux
+    -- Présent contenu echeance_contrat : date_d_application < echeance_contrat
+
+  définition après_échéance_de_rupture_de_contrat égal à
+    selon échéance_de_rupture_de_contrat sous forme
+    -- Absent : faux
+    -- Présent contenu echeance_contrat : date_d_application > echeance_contrat
+
+  # CSS, article R922-16, alinéas 1 et 2 : le jour anniversaire est tranché par l’appréciation reçue.
+  définition accès_le_jour_anniversaire égal à
+    selon appréciation_jour_d_échéance sous forme
+    -- Absent : ÀQualifierR922_16
+    -- Présent contenu e :
+      (selon e sous forme
+      -- PossibleLeJourAnniversaire : AccèsPossible
+      -- PossibleLeLendemain : AccèsInterdit)
+
+  # CSS, article R922-16, premier alinéa : un administrateur ne peut pas être salarié durant son mandat ni le devenir avant l’issue des trois ans suivant la fin du mandat.
+  définition devenir_salarié égal à
+    si mandat_d_administrateur = Absent alors DonnéeInconnueR922_16
+    sinon si mandat_d_administrateur = Présent contenu JamaisAdministrateur alors NonViséR922_16
+    sinon si mandat_d_administrateur = Présent contenu MandatEnCours alors AccèsInterdit
+    sinon si avant_échéance_fin_de_mandat alors AccèsInterdit
+    sinon si après_échéance_fin_de_mandat alors AccèsPossible
+    sinon accès_le_jour_anniversaire
+
+  # CSS, article R922-16, deuxième alinéa : un ancien salarié ne peut pas être administrateur avant l’issue des trois ans suivant la rupture du contrat de travail.
+  définition devenir_administrateur égal à
+    si contrat_de_travail = Absent alors DonnéeInconnueR922_16
+    sinon si contrat_de_travail = Présent contenu JamaisSalarié alors NonViséR922_16
+    sinon si contrat_de_travail = Présent contenu ContratEnCours alors NonViséR922_16
+    sinon si avant_échéance_de_rupture_de_contrat alors AccèsInterdit
+    sinon si après_échéance_de_rupture_de_contrat alors AccèsPossible
+    sinon accès_le_jour_anniversaire
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16Jamais:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16Jamais:
+  # LEGIARTI000006754732, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; jamais administrateur ni salarié, donc non visé dans les deux sens.
+  définition cas.mandat_d_administrateur égal à Présent contenu JamaisAdministrateur
+  définition cas.contrat_de_travail égal à Présent contenu JamaisSalarié
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = NonViséR922_16
+  assertion cas.devenir_administrateur = NonViséR922_16
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16MandatEtContratEnCours:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16MandatEtContratEnCours:
+  définition cas.date_d_application égal à |2020-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat en cours, donc interdit comme salarié, et contrat en cours, donc non visé comme ancien salarié.
+  définition cas.mandat_d_administrateur égal à Présent contenu MandatEnCours
+  définition cas.contrat_de_travail égal à Présent contenu ContratEnCours
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = AccèsInterdit
+  assertion cas.devenir_administrateur = NonViséR922_16
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AvantEcheanceMandatApresEcheanceContrat:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AvantEcheanceMandatApresEcheanceContrat:
+  définition cas.date_d_application égal à |2023-06-29|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat terminé le 2020-06-30, échéance le 2023-06-30, donc avant comme salarié, et contrat rompu le 2019-01-15, échéance le 2022-01-15, donc après comme administrateur.
+  définition cas.mandat_d_administrateur égal à Présent contenu (MandatTerminéLe contenu |2020-06-30|)
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2019-01-15|)
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = AccèsInterdit
+  assertion cas.devenir_administrateur = AccèsPossible
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16ApresEcheanceMandatAvantEcheanceContrat:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16ApresEcheanceMandatAvantEcheanceContrat:
+  définition cas.date_d_application égal à |2023-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat terminé le 2020-06-30, échéance le 2023-06-30, donc après comme salarié, et contrat rompu le 2021-01-15, échéance le 2024-01-15, donc avant comme administrateur.
+  définition cas.mandat_d_administrateur égal à Présent contenu (MandatTerminéLe contenu |2020-06-30|)
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2021-01-15|)
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = AccèsPossible
+  assertion cas.devenir_administrateur = AccèsInterdit
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireMandatPossibleLeJour:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireMandatPossibleLeJour:
+  définition cas.date_d_application égal à |2023-06-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat terminé le 2020-06-30, échéance le 2023-06-30, application le jour anniversaire avec PossibleLeJourAnniversaire, donc accès possible comme salarié.
+  définition cas.mandat_d_administrateur égal à Présent contenu (MandatTerminéLe contenu |2020-06-30|)
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2022-01-10|)
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu PossibleLeJourAnniversaire
+  assertion cas.devenir_salarié = AccèsPossible
+  assertion cas.devenir_administrateur = AccèsInterdit
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireMandatPossibleLeLendemain:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireMandatPossibleLeLendemain:
+  définition cas.date_d_application égal à |2023-06-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat terminé le 2020-06-30, échéance le 2023-06-30, application le jour anniversaire avec PossibleLeLendemain, donc accès encore interdit comme salarié.
+  définition cas.mandat_d_administrateur égal à Présent contenu (MandatTerminéLe contenu |2020-06-30|)
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2019-09-01|)
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu PossibleLeLendemain
+  assertion cas.devenir_salarié = AccèsInterdit
+  assertion cas.devenir_administrateur = AccèsPossible
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireSansAppreciation:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireSansAppreciation:
+  définition cas.date_d_application égal à |2023-06-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat terminé et contrat rompu le 2020-06-30, échéances le 2023-06-30, application le jour anniversaire sans appréciation, donc à qualifier dans les deux sens.
+  définition cas.mandat_d_administrateur égal à Présent contenu (MandatTerminéLe contenu |2020-06-30|)
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2020-06-30|)
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = ÀQualifierR922_16
+  assertion cas.devenir_administrateur = ÀQualifierR922_16
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireContratPossibleLeJour:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireContratPossibleLeJour:
+  définition cas.date_d_application égal à |2023-06-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; jamais administrateur, donc non visé comme salarié, et contrat rompu le 2020-06-30, échéance le 2023-06-30, application le jour anniversaire avec PossibleLeJourAnniversaire, donc accès possible comme administrateur.
+  définition cas.mandat_d_administrateur égal à Présent contenu JamaisAdministrateur
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2020-06-30|)
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu PossibleLeJourAnniversaire
+  assertion cas.devenir_salarié = NonViséR922_16
+  assertion cas.devenir_administrateur = AccèsPossible
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireContratPossibleLeLendemain:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16AnniversaireContratPossibleLeLendemain:
+  définition cas.date_d_application égal à |2023-06-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat terminé le 2019-01-01, échéance le 2022-01-01, donc après comme salarié, et contrat rompu le 2020-06-30, échéance le 2023-06-30, application le jour anniversaire avec PossibleLeLendemain, donc accès encore interdit comme administrateur.
+  définition cas.mandat_d_administrateur égal à Présent contenu (MandatTerminéLe contenu |2019-01-01|)
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2020-06-30|)
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu PossibleLeLendemain
+  assertion cas.devenir_salarié = AccèsPossible
+  assertion cas.devenir_administrateur = AccèsInterdit
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16DonneesAbsentes:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16DonneesAbsentes:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat et contrat inconnus, donc donnée inconnue dans les deux sens.
+  définition cas.mandat_d_administrateur égal à Absent
+  définition cas.contrat_de_travail égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = DonnéeInconnueR922_16
+  assertion cas.devenir_administrateur = DonnéeInconnueR922_16
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16MandatAbsentContratCalcule:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16MandatAbsentContratCalcule:
+  définition cas.date_d_application égal à |2022-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mandat inconnu, donc donnée inconnue comme salarié, et contrat rompu le 2019-06-30, échéance le 2022-06-30, donc après comme administrateur.
+  définition cas.mandat_d_administrateur égal à Absent
+  définition cas.contrat_de_travail égal à Présent contenu (ContratRompuLe contenu |2019-06-30|)
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = DonnéeInconnueR922_16
+  assertion cas.devenir_administrateur = AccèsPossible
+
+#[test]
+déclaration champ d'application TestIncompatibilitésAdministrateurSalariéR922_16ContratAbsentMandatCalcule:
+  cas champ d'application IncompatibilitésAdministrateurSalariéR922_16
+
+champ d'application TestIncompatibilitésAdministrateurSalariéR922_16ContratAbsentMandatCalcule:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; jamais administrateur, donc non visé comme salarié, et contrat inconnu, donc donnée inconnue comme administrateur.
+  définition cas.mandat_d_administrateur égal à Présent contenu JamaisAdministrateur
+  définition cas.contrat_de_travail égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  assertion cas.devenir_salarié = NonViséR922_16
+  assertion cas.devenir_administrateur = DonnéeInconnueR922_16
+```
