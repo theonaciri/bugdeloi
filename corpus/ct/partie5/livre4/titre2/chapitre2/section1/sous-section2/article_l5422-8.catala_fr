@@ -1,0 +1,87 @@
+#### Article L5422-8|LEGIARTI000006903830
+
+Par dérogation aux dispositions des articles L. 5421-1 et L. 5421-3, le bénéfice de l'allocation d'assurance peut être maintenu, sur leur demande, aux travailleurs étrangers involontairement privés d'emploi qui quittent la France pour s'installer dans leur pays d'origine. Le versement du revenu de remplacement se fait alors en une fois, dans la limite maximum des droits constitués à la date du départ. Les mesures d'application du présent article sont prises par l'accord prévu à l'article L. 5422-20.
+
+Interface `MaintienAllocationRetourPaysOrigine@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la demande de maintien, le départ vers le pays d’origine et les droits constitués au départ ; la sortie constate si le maintien est demandé et si ses conditions sont réunies, en portant le plafond des droits.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueDuMaintien:
+  -- MaintienDemandéEtConditionsRéunies contenu argent
+  -- MaintienNonDemandé
+  -- MaintienConditionsNonRéunies
+
+déclaration champ d'application MaintienAllocationRetourPaysOrigine:
+  entrée date_d_application contenu date
+  entrée quitte_la_France_pour_s_installer_dans_son_pays_d_origine contenu booléen
+  entrée demande_de_maintien contenu booléen
+  entrée droits_constitués_à_la_date_du_départ contenu argent
+  résultat issue_du_maintien contenu IssueDuMaintien
+
+champ d'application MaintienAllocationRetourPaysOrigine:
+  # LEGIARTI000006903830, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+  # Article L5422-8 : les droits constitués à la date du départ sont positifs ou nuls.
+  assertion droits_constitués_à_la_date_du_départ >= 0 €
+  # Article L5422-8 : sans demande, le bénéfice de l'allocation n'est pas maintenu.
+  définition issue_du_maintien égal à
+    si demande_de_maintien = faux alors MaintienNonDemandé
+    # Article L5422-8 : la demande seule ne suffit pas ; il faut quitter la France pour s'installer dans son pays d'origine.
+    sinon si quitte_la_France_pour_s_installer_dans_son_pays_d_origine = faux alors MaintienConditionsNonRéunies
+    # Article L5422-8 : le versement se fait en une fois, dans la limite maximum des droits constitués au départ.
+    sinon MaintienDemandéEtConditionsRéunies contenu droits_constitués_à_la_date_du_départ
+
+#[test]
+déclaration champ d'application TestMaintienDemandeEtConditionsReunies:
+  cas champ d'application MaintienAllocationRetourPaysOrigine
+
+champ d'application TestMaintienDemandeEtConditionsReunies:
+  # LEGIARTI000006903830, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande et départ réunis, droits de 1 000 €.
+  définition cas.demande_de_maintien égal à vrai
+  définition cas.quitte_la_France_pour_s_installer_dans_son_pays_d_origine égal à vrai
+  définition cas.droits_constitués_à_la_date_du_départ égal à 1 000 €
+  assertion cas.issue_du_maintien = MaintienDemandéEtConditionsRéunies contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestMaintienNonDemande:
+  cas champ d'application MaintienAllocationRetourPaysOrigine
+
+champ d'application TestMaintienNonDemande:
+  # LEGIARTI000006903830, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la demande est mise à faux.
+  définition cas.demande_de_maintien égal à faux
+  définition cas.quitte_la_France_pour_s_installer_dans_son_pays_d_origine égal à vrai
+  définition cas.droits_constitués_à_la_date_du_départ égal à 1 000 €
+  assertion cas.issue_du_maintien = MaintienNonDemandé
+
+#[test]
+déclaration champ d'application TestMaintienConditionsNonReunies:
+  cas champ d'application MaintienAllocationRetourPaysOrigine
+
+champ d'application TestMaintienConditionsNonReunies:
+  # LEGIARTI000006903830, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la demande est faite mais le départ n'est pas constaté.
+  définition cas.demande_de_maintien égal à vrai
+  définition cas.quitte_la_France_pour_s_installer_dans_son_pays_d_origine égal à faux
+  définition cas.droits_constitués_à_la_date_du_départ égal à 1 000 €
+  assertion cas.issue_du_maintien = MaintienConditionsNonRéunies
+
+#[test]
+déclaration champ d'application TestDroitsNuls:
+  cas champ d'application MaintienAllocationRetourPaysOrigine
+
+champ d'application TestDroitsNuls:
+  # LEGIARTI000006903830, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des droits nuls restent un maintien demandé et conditionné, avec 0 €.
+  définition cas.demande_de_maintien égal à vrai
+  définition cas.quitte_la_France_pour_s_installer_dans_son_pays_d_origine égal à vrai
+  définition cas.droits_constitués_à_la_date_du_départ égal à 0 €
+  assertion cas.issue_du_maintien = MaintienDemandéEtConditionsRéunies contenu 0 €
+```

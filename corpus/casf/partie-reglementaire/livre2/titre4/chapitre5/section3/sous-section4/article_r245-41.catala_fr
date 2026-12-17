@@ -1,0 +1,54 @@
+#### Article R245-41|LEGIARTI000006905907
+
+Le temps d'aide humaine quotidien pris en compte pour le calcul du montant attribué au titre de l'élément de la prestation prévu au 1° de l'article L. 245-3 est déterminé au moyen du référentiel déterminé en application de l'article L. 245-3 du présent code. Le temps d'aide quotidien est multiplié par 365 de façon à obtenir le temps d'aide humaine annuel. Le montant mensuel attribué au titre de l'élément lié à un besoin d'aides humaines est égal au temps d'aide annuel multiplié par le tarif applicable et variable en fonction du statut de l'aidant et divisé par 12, dans la limite du montant mensuel maximum fixé à l'article R. 245-39.
+
+Interface `AideHumainePrestationCompensationR245_41@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L’appelant fournit le temps d’aide humaine quotidien déterminé au moyen du référentiel, le tarif applicable selon le statut de l’aidant et le montant mensuel maximum ; la sortie est le temps d’aide humaine annuel et le montant mensuel attribué.
+
+```catala
+déclaration champ d'application AideHumainePrestationCompensationR245_41:
+  entrée date_d_application contenu date
+  entrée temps_d_aide_humaine_quotidien contenu décimal
+  entrée tarif_applicable contenu argent
+  entrée montant_mensuel_maximum contenu argent
+  résultat temps_d_aide_humaine_annuel contenu décimal
+  résultat montant_mensuel_attribué contenu argent
+
+champ d'application AideHumainePrestationCompensationR245_41:
+  # LEGIARTI000006905907, version applicable du 2005-12-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+  # LEGIARTI000006905907, alinéa unique, deuxième phrase : le temps d’aide quotidien est multiplié par 365 de façon à obtenir le temps d’aide humaine annuel.
+  définition temps_d_aide_humaine_annuel égal à temps_d_aide_humaine_quotidien * 365,0
+  # LEGIARTI000006905907, alinéa unique, troisième phrase : le montant mensuel attribué est égal au temps d’aide annuel multiplié par le tarif applicable et divisé par 12, dans la limite du montant mensuel maximum fixé à l’article R. 245-39.
+  # TODO juridique : le texte ne fixe pas l’arrondi au centime du total mensuel ; Catala arrondit le produit d’un argent par un décimal au centime, un écart inférieur au centime reste possible sur la division par 12.
+  définition montant_mensuel_attribué égal à Argent.min de (tarif_applicable * temps_d_aide_humaine_annuel / 12,0), montant_mensuel_maximum
+
+#[test]
+déclaration champ d'application TestAideHumainePrestationCompensationR245_41:
+  cas champ d'application AideHumainePrestationCompensationR245_41
+
+champ d'application TestAideHumainePrestationCompensationR245_41:
+  # LEGIARTI000006905907, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,0 × 365,0 = 365,0 et 365,0 × 12,00 € / 12,0 = 365,00 €, inférieur au plafond de 1 000,00 €.
+  définition cas.temps_d_aide_humaine_quotidien égal à 1,0
+  définition cas.tarif_applicable égal à 12,00 €
+  définition cas.montant_mensuel_maximum égal à 1 000,00 €
+  assertion cas.temps_d_aide_humaine_annuel = 365,0
+  assertion cas.montant_mensuel_attribué = 365,00 €
+
+#[test]
+déclaration champ d'application TestAideHumainePrestationCompensationR245_41Plafond:
+  cas champ d'application AideHumainePrestationCompensationR245_41
+
+champ d'application TestAideHumainePrestationCompensationR245_41Plafond:
+  # LEGIARTI000006905907, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,0 × 365,0 = 365,0 et 365,0 × 24,00 € / 12,0 = 730,00 €, plafonné à 500,00 €.
+  définition cas.temps_d_aide_humaine_quotidien égal à 1,0
+  définition cas.tarif_applicable égal à 24,00 €
+  définition cas.montant_mensuel_maximum égal à 500,00 €
+  assertion cas.temps_d_aide_humaine_annuel = 365,0
+  assertion cas.montant_mensuel_attribué = 500,00 €
+```

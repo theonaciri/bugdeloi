@@ -1,0 +1,140 @@
+#### Article L7121-7|LEGIARTI000006904534
+
+Le contrat de travail peut être commun à plusieurs artistes lorsqu'il concerne des artistes se produisant dans un même numéro ou des musiciens appartenant au même orchestre. Dans ce cas, le contrat de travail désigne nominativement tous les artistes engagés et comporte le montant du salaire attribué à chacun d'eux. Il peut être revêtu de la signature d'un seul artiste, à condition que le signataire ait reçu mandat écrit de chacun des artistes figurant au contrat. L'artiste contractant dans ces conditions conserve la qualité de salarié.
+
+Interface `ContratCommunArtistes@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant décrit un contrat de travail commun à plusieurs artistes (même numéro ou même orchestre) et l'état de ses mentions obligatoires et de sa signature ; la sortie dit si ces mentions sont réunies, si la signature est valable et si la qualité de salarié est conservée, sans calculer les salaires ni l'identité des artistes.
+
+```catala
+déclaration énumération ÉtatDeMention:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération SignatureDuContrat:
+  -- SignatureParTousLesArtistes
+  -- SignatureParUnSeulArtisteAvecMandatÉcrit
+  -- SignatureParUnSeulArtisteSansMandatÉcrit
+  -- SignatureParUnSeulArtisteMandatInconnu
+
+déclaration énumération IssueDesMentions:
+  -- MentionsComplètes
+  -- MentionsIncomplètes
+  -- MentionsÀQualifier
+
+déclaration énumération IssueDeLaSignature:
+  -- SignatureValable
+  -- SignatureSansMandatÉcrit
+  -- SignatureÀQualifier
+
+déclaration champ d'application ContratCommunArtistes:
+  entrée date_d_application contenu date
+  entrée désignation_nominative_de_tous_les_artistes contenu ÉtatDeMention
+  entrée montant_du_salaire_de_chaque_artiste contenu ÉtatDeMention
+  entrée signature contenu SignatureDuContrat
+  résultat mentions_obligatoires contenu IssueDesMentions
+  résultat signature_valable contenu IssueDeLaSignature
+  résultat qualité_de_salarié_conservée contenu booléen
+
+champ d'application ContratCommunArtistes:
+  # LEGIARTI000006904534, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7121-7, alinéa unique, deuxième phrase : « le contrat de travail désigne nominativement tous les artistes engagés et comporte le montant du salaire attribué à chacun d'eux » ; une mention manquante l'emporte sur une mention inconnue.
+  définition mentions_obligatoires égal à
+    si (désignation_nominative_de_tous_les_artistes = MentionManquante) ou (montant_du_salaire_de_chaque_artiste = MentionManquante) alors MentionsIncomplètes
+    sinon si (désignation_nominative_de_tous_les_artistes = MentionInconnue) ou (montant_du_salaire_de_chaque_artiste = MentionInconnue) alors MentionsÀQualifier
+    sinon MentionsComplètes
+
+  # Article L7121-7, alinéa unique, troisième phrase : la signature d'un seul artiste est admise « à condition que le signataire ait reçu mandat écrit de chacun des artistes figurant au contrat ».
+  définition signature_valable égal à
+    selon signature sous forme
+    -- SignatureParTousLesArtistes : SignatureValable
+    -- SignatureParUnSeulArtisteAvecMandatÉcrit : SignatureValable
+    -- SignatureParUnSeulArtisteSansMandatÉcrit : SignatureSansMandatÉcrit
+    -- SignatureParUnSeulArtisteMandatInconnu : SignatureÀQualifier
+
+  # Article L7121-7, alinéa unique, quatrième phrase : « L'artiste contractant dans ces conditions conserve la qualité de salarié. »
+  définition qualité_de_salarié_conservée égal à vrai
+
+#[test]
+déclaration champ d'application TestMentionsCompletes:
+  cas champ d'application ContratCommunArtistes
+
+champ d'application TestMentionsCompletes:
+  # LEGIARTI000006904534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux mentions sont présentes.
+  définition cas.désignation_nominative_de_tous_les_artistes égal à MentionPrésente
+  définition cas.montant_du_salaire_de_chaque_artiste égal à MentionPrésente
+  définition cas.signature égal à SignatureParTousLesArtistes
+  assertion cas.mentions_obligatoires = MentionsComplètes
+  assertion cas.signature_valable = SignatureValable
+  assertion cas.qualité_de_salarié_conservée = vrai
+
+#[test]
+déclaration champ d'application TestMentionsIncompletes:
+  cas champ d'application ContratCommunArtistes
+
+champ d'application TestMentionsIncompletes:
+  # LEGIARTI000006904534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manquante l'emporte sur une mention inconnue.
+  définition cas.désignation_nominative_de_tous_les_artistes égal à MentionManquante
+  définition cas.montant_du_salaire_de_chaque_artiste égal à MentionInconnue
+  définition cas.signature égal à SignatureParTousLesArtistes
+  assertion cas.mentions_obligatoires = MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestMentionsAQualifier:
+  cas champ d'application ContratCommunArtistes
+
+champ d'application TestMentionsAQualifier:
+  # LEGIARTI000006904534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention ne manque, mais l'une est inconnue.
+  définition cas.désignation_nominative_de_tous_les_artistes égal à MentionInconnue
+  définition cas.montant_du_salaire_de_chaque_artiste égal à MentionPrésente
+  définition cas.signature égal à SignatureParTousLesArtistes
+  assertion cas.mentions_obligatoires = MentionsÀQualifier
+
+#[test]
+déclaration champ d'application TestSignatureUnSeulAvecMandat:
+  cas champ d'application ContratCommunArtistes
+
+champ d'application TestSignatureUnSeulAvecMandat:
+  # LEGIARTI000006904534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul artiste a signé avec mandat écrit.
+  définition cas.désignation_nominative_de_tous_les_artistes égal à MentionPrésente
+  définition cas.montant_du_salaire_de_chaque_artiste égal à MentionPrésente
+  définition cas.signature égal à SignatureParUnSeulArtisteAvecMandatÉcrit
+  assertion cas.signature_valable = SignatureValable
+
+#[test]
+déclaration champ d'application TestSignatureUnSeulSansMandat:
+  cas champ d'application ContratCommunArtistes
+
+champ d'application TestSignatureUnSeulSansMandat:
+  # LEGIARTI000006904534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul artiste a signé sans mandat écrit.
+  définition cas.désignation_nominative_de_tous_les_artistes égal à MentionPrésente
+  définition cas.montant_du_salaire_de_chaque_artiste égal à MentionPrésente
+  définition cas.signature égal à SignatureParUnSeulArtisteSansMandatÉcrit
+  assertion cas.signature_valable = SignatureSansMandatÉcrit
+
+#[test]
+déclaration champ d'application TestSignatureMandatInconnu:
+  cas champ d'application ContratCommunArtistes
+
+champ d'application TestSignatureMandatInconnu:
+  # LEGIARTI000006904534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul artiste a signé et l'existence du mandat écrit est inconnue.
+  définition cas.désignation_nominative_de_tous_les_artistes égal à MentionPrésente
+  définition cas.montant_du_salaire_de_chaque_artiste égal à MentionPrésente
+  définition cas.signature égal à SignatureParUnSeulArtisteMandatInconnu
+  assertion cas.signature_valable = SignatureÀQualifier
+```

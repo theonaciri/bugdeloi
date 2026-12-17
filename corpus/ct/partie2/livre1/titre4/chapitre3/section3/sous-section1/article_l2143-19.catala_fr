@@ -1,0 +1,154 @@
+#### Article L2143-19|LEGIARTI000006901643
+
+Dans les entreprises de travail temporaire, les heures de délégation utilisées entre deux missions, conformément à des dispositions conventionnelles, par un délégué syndical salarié temporaire pour l'exercice de son mandat sont considérées comme des heures de travail. Ces heures sont réputées être rattachées, pour ce qui concerne leur rémunération et les charges sociales y afférentes, au dernier contrat de travail avec l'entreprise de travail temporaire au titre de laquelle il avait été désigné comme délégué syndical.
+
+Interface `HeuresDélégationIntérimL2143_19@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération HeuresDélégationIntérimL2143_19Issue:
+  -- TempsDeTravailImputéAuDernierContrat
+  -- TempsDeTravailSansContratAntérieur
+  -- HeuresNonQualifiées
+
+déclaration champ d'application HeuresDélégationIntérimL2143_19:
+  entrée date_d_application contenu date
+  entrée nombre_d_heures_utilisées contenu durée
+  entrée heures_utilisées_entre_deux_missions contenu booléen
+  entrée accord_conventionnel_sur_ces_heures contenu booléen
+  entrée délégué_syndical_salarié_temporaire contenu booléen
+  entrée heures_utilisées_pour_l_exercice_du_mandat contenu booléen
+  entrée dernier_contrat_avec_l_entreprise_de_désignation_existe contenu booléen
+  résultat heures_comptées_comme_temps_de_travail contenu durée
+  résultat issue contenu HeuresDélégationIntérimL2143_19Issue
+  interne conditions_réunies contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application HeuresDélégationIntérimL2143_19:
+  # LEGIARTI000006901643, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2143-19, premier alinéa : les quatre conditions de la première phrase sont reçues comme des faits.
+  définition conditions_réunies égal à
+    heures_utilisées_entre_deux_missions
+    et accord_conventionnel_sur_ces_heures
+    et délégué_syndical_salarié_temporaire
+    et heures_utilisées_pour_l_exercice_du_mandat
+
+  # Article L2143-19, premier alinéa : ces heures sont considérées comme des heures de travail.
+  définition heures_comptées_comme_temps_de_travail sous condition conditions_réunies conséquence égal à nombre_d_heures_utilisées
+
+  # Article L2143-19, premier alinéa : faute d’une condition, aucune heure n’est assimilée à du travail.
+  définition heures_comptées_comme_temps_de_travail sous condition non conditions_réunies conséquence égal à 0 jour
+
+  # Article L2143-19, premier alinéa : si une condition manque, les heures ne sont pas qualifiées.
+  définition issue sous condition non conditions_réunies conséquence égal à HeuresNonQualifiées
+
+  # Article L2143-19, second alinéa : les heures sont rattachées au dernier contrat avec l’entreprise de désignation.
+  définition issue sous condition conditions_réunies et dernier_contrat_avec_l_entreprise_de_désignation_existe conséquence égal à TempsDeTravailImputéAuDernierContrat
+
+  # Article L2143-19, second alinéa : sans contrat antérieur, aucune imputation n’a de support.
+  définition issue sous condition conditions_réunies et non dernier_contrat_avec_l_entreprise_de_désignation_existe conséquence égal à TempsDeTravailSansContratAntérieur
+
+#[test]
+déclaration champ d'application TestHeuresDélégationIntérimL2143_19CasDeBase:
+  cas champ d'application HeuresDélégationIntérimL2143_19
+
+champ d'application TestHeuresDélégationIntérimL2143_19CasDeBase:
+  # LEGIARTI000006901643, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre conditions sont réunies et un contrat antérieur existe.
+  définition cas.nombre_d_heures_utilisées égal à 10 jour
+  définition cas.heures_utilisées_entre_deux_missions égal à vrai
+  définition cas.accord_conventionnel_sur_ces_heures égal à vrai
+  définition cas.délégué_syndical_salarié_temporaire égal à vrai
+  définition cas.heures_utilisées_pour_l_exercice_du_mandat égal à vrai
+  définition cas.dernier_contrat_avec_l_entreprise_de_désignation_existe égal à vrai
+  assertion cas.heures_comptées_comme_temps_de_travail = 10 jour
+  assertion cas.issue = TempsDeTravailImputéAuDernierContrat
+
+#[test]
+déclaration champ d'application TestHeuresDélégationIntérimL2143_19SansEntreDeuxMissions:
+  cas champ d'application HeuresDélégationIntérimL2143_19
+
+champ d'application TestHeuresDélégationIntérimL2143_19SansEntreDeuxMissions:
+  # LEGIARTI000006901643, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : seule la condition « entre deux missions » est écartée.
+  définition cas.nombre_d_heures_utilisées égal à 10 jour
+  définition cas.heures_utilisées_entre_deux_missions égal à faux
+  définition cas.accord_conventionnel_sur_ces_heures égal à vrai
+  définition cas.délégué_syndical_salarié_temporaire égal à vrai
+  définition cas.heures_utilisées_pour_l_exercice_du_mandat égal à vrai
+  définition cas.dernier_contrat_avec_l_entreprise_de_désignation_existe égal à vrai
+  assertion cas.heures_comptées_comme_temps_de_travail = 0 jour
+  assertion cas.issue = HeuresNonQualifiées
+
+#[test]
+déclaration champ d'application TestHeuresDélégationIntérimL2143_19SansAccordConventionnel:
+  cas champ d'application HeuresDélégationIntérimL2143_19
+
+champ d'application TestHeuresDélégationIntérimL2143_19SansAccordConventionnel:
+  # LEGIARTI000006901643, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : seule la condition « accord conventionnel » est écartée.
+  définition cas.nombre_d_heures_utilisées égal à 10 jour
+  définition cas.heures_utilisées_entre_deux_missions égal à vrai
+  définition cas.accord_conventionnel_sur_ces_heures égal à faux
+  définition cas.délégué_syndical_salarié_temporaire égal à vrai
+  définition cas.heures_utilisées_pour_l_exercice_du_mandat égal à vrai
+  définition cas.dernier_contrat_avec_l_entreprise_de_désignation_existe égal à vrai
+  assertion cas.heures_comptées_comme_temps_de_travail = 0 jour
+  assertion cas.issue = HeuresNonQualifiées
+
+#[test]
+déclaration champ d'application TestHeuresDélégationIntérimL2143_19SansDéléguéSyndical:
+  cas champ d'application HeuresDélégationIntérimL2143_19
+
+champ d'application TestHeuresDélégationIntérimL2143_19SansDéléguéSyndical:
+  # LEGIARTI000006901643, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : seule la condition « délégué syndical salarié temporaire » est écartée.
+  définition cas.nombre_d_heures_utilisées égal à 10 jour
+  définition cas.heures_utilisées_entre_deux_missions égal à vrai
+  définition cas.accord_conventionnel_sur_ces_heures égal à vrai
+  définition cas.délégué_syndical_salarié_temporaire égal à faux
+  définition cas.heures_utilisées_pour_l_exercice_du_mandat égal à vrai
+  définition cas.dernier_contrat_avec_l_entreprise_de_désignation_existe égal à vrai
+  assertion cas.heures_comptées_comme_temps_de_travail = 0 jour
+  assertion cas.issue = HeuresNonQualifiées
+
+#[test]
+déclaration champ d'application TestHeuresDélégationIntérimL2143_19SansExerciceDuMandat:
+  cas champ d'application HeuresDélégationIntérimL2143_19
+
+champ d'application TestHeuresDélégationIntérimL2143_19SansExerciceDuMandat:
+  # LEGIARTI000006901643, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : seule la condition « pour l'exercice du mandat » est écartée.
+  définition cas.nombre_d_heures_utilisées égal à 10 jour
+  définition cas.heures_utilisées_entre_deux_missions égal à vrai
+  définition cas.accord_conventionnel_sur_ces_heures égal à vrai
+  définition cas.délégué_syndical_salarié_temporaire égal à vrai
+  définition cas.heures_utilisées_pour_l_exercice_du_mandat égal à faux
+  définition cas.dernier_contrat_avec_l_entreprise_de_désignation_existe égal à vrai
+  assertion cas.heures_comptées_comme_temps_de_travail = 0 jour
+  assertion cas.issue = HeuresNonQualifiées
+
+#[test]
+déclaration champ d'application TestHeuresDélégationIntérimL2143_19SansContratAntérieur:
+  cas champ d'application HeuresDélégationIntérimL2143_19
+
+champ d'application TestHeuresDélégationIntérimL2143_19SansContratAntérieur:
+  # LEGIARTI000006901643, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : les quatre conditions sont réunies mais aucun contrat antérieur n'existe.
+  définition cas.nombre_d_heures_utilisées égal à 10 jour
+  définition cas.heures_utilisées_entre_deux_missions égal à vrai
+  définition cas.accord_conventionnel_sur_ces_heures égal à vrai
+  définition cas.délégué_syndical_salarié_temporaire égal à vrai
+  définition cas.heures_utilisées_pour_l_exercice_du_mandat égal à vrai
+  définition cas.dernier_contrat_avec_l_entreprise_de_désignation_existe égal à faux
+  assertion cas.heures_comptées_comme_temps_de_travail = 10 jour
+  assertion cas.issue = TempsDeTravailSansContratAntérieur
+```

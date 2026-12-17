@@ -1,0 +1,173 @@
+#### Article Annexe II : Tableau n° 23|LEGIARTI000006746309
+
+NYSTAGMUS PROFESSIONNEL Date de création : 18 juillet 1945. DÉSIGNATION DE LA MALADIE DÉLAI DE prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer cette maladie Nystagmus 1 an Travaux exécutés dans les mines.
+
+Interface `CssAnnexeIITableau23@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération EtatFinExpositionTab23:
+  -- ExpositionTab23EnCours
+  -- ExpositionTab23Cessée contenu date
+  -- DateFinExpositionTab23Inconnue
+
+déclaration énumération EtatConstatationMédicaleTab23:
+  -- ConstatationTab23Absente
+  -- ConstatationTab23Effectuée contenu date
+  -- DateConstatationTab23Inconnue
+
+déclaration énumération StatutPrésomptionTab23:
+  -- PrésomptionTab23Acquise
+  -- PrésomptionTab23Ecartée
+  -- PrésomptionTab23AQualifier
+
+déclaration champ d'application CssAnnexeIITableau23:
+  entrée date_d_application contenu date
+  entrée travaux_exécutés_dans_les_mines contenu booléen
+  entrée état_fin_exposition contenu EtatFinExpositionTab23
+  entrée état_constatation_médicale contenu EtatConstatationMédicaleTab23
+  résultat délai_prise_en_charge_ans contenu entier
+  résultat date_limite_prise_en_charge contenu optionnel de date
+  résultat présomption_maladie_professionnelle contenu StatutPrésomptionTab23
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CssAnnexeIITableau23:
+  # LEGIARTI000006746309, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II, Tableau n° 23 : le délai de prise en charge est d'un an.
+  définition délai_prise_en_charge_ans égal à 1
+
+  # Article Annexe II, Tableau n° 23 : la prise en charge expire un an après la fin de l'exposition.
+  définition date_limite_prise_en_charge égal à
+    selon état_fin_exposition sous forme
+    -- ExpositionTab23EnCours : Absent
+    -- DateFinExpositionTab23Inconnue : Absent
+    -- ExpositionTab23Cessée contenu date_fin :
+      # Article Annexe II, Tableau n° 23 : un an après la date de fin d'exposition.
+      Présent contenu (Date.ajout_arrondi_inférieur de date_fin, 1 an)
+
+  # Article Annexe II, Tableau n° 23 : présomption écartée hors des mines, sans constatation, ou après le délai.
+  définition présomption_maladie_professionnelle égal à
+    si non travaux_exécutés_dans_les_mines alors PrésomptionTab23Ecartée
+    sinon
+      (selon état_constatation_médicale sous forme
+        -- ConstatationTab23Absente : PrésomptionTab23Ecartée
+        -- DateConstatationTab23Inconnue : PrésomptionTab23AQualifier
+        -- ConstatationTab23Effectuée contenu date_constatation :
+          (selon état_fin_exposition sous forme
+            -- ExpositionTab23EnCours : PrésomptionTab23Acquise
+            -- DateFinExpositionTab23Inconnue : PrésomptionTab23AQualifier
+            -- ExpositionTab23Cessée contenu date_fin :
+              # Article Annexe II, Tableau n° 23 : un an après la fin de l'exposition.
+              si date_constatation > (Date.ajout_arrondi_inférieur de date_fin, 1 an) alors
+                PrésomptionTab23Ecartée
+              sinon
+                PrésomptionTab23Acquise))
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23CasDeBase:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23CasDeBase:
+  # LEGIARTI000006746309, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d'exposition le 1986-01-01, constatation le 1986-06-01, dans le délai d'un an.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à ExpositionTab23Cessée contenu |1986-01-01|
+  définition essai.état_constatation_médicale égal à ConstatationTab23Effectuée contenu |1986-06-01|
+  assertion essai.délai_prise_en_charge_ans = 1
+  assertion essai.date_limite_prise_en_charge = Présent contenu |1987-01-01|
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23Acquise
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23TravauxHorsMines:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23TravauxHorsMines:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : travaux hors mines ; la présomption est écartée malgré une constatation dans le délai.
+  définition essai.travaux_exécutés_dans_les_mines égal à faux
+  définition essai.état_fin_exposition égal à ExpositionTab23Cessée contenu |1986-01-01|
+  définition essai.état_constatation_médicale égal à ConstatationTab23Effectuée contenu |1986-06-01|
+  assertion essai.date_limite_prise_en_charge = Présent contenu |1987-01-01|
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23Ecartée
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23SansConstatation:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23SansConstatation:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucune constatation médicale ; la présomption est écartée.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à ExpositionTab23Cessée contenu |1986-01-01|
+  définition essai.état_constatation_médicale égal à ConstatationTab23Absente
+  assertion essai.date_limite_prise_en_charge = Présent contenu |1987-01-01|
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23Ecartée
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23ExpositionEnCours:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23ExpositionEnCours:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : exposition encore en cours ; la présomption est acquise et aucune date limite n'est connue.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à ExpositionTab23EnCours
+  définition essai.état_constatation_médicale égal à ConstatationTab23Effectuée contenu |1986-06-01|
+  assertion essai.date_limite_prise_en_charge = Absent
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23Acquise
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23FinExpositionInconnue:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23FinExpositionInconnue:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : date de fin d'exposition inconnue ; la présomption reste à qualifier.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à DateFinExpositionTab23Inconnue
+  définition essai.état_constatation_médicale égal à ConstatationTab23Effectuée contenu |1986-06-01|
+  assertion essai.date_limite_prise_en_charge = Absent
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23AQualifier
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23DateConstatationInconnue:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23DateConstatationInconnue:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : date de constatation inconnue ; la présomption reste à qualifier.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à ExpositionTab23Cessée contenu |1986-01-01|
+  définition essai.état_constatation_médicale égal à DateConstatationTab23Inconnue
+  assertion essai.date_limite_prise_en_charge = Présent contenu |1987-01-01|
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23AQualifier
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23LimiteIncluse:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23LimiteIncluse:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : constatation exactement un an après la fin d'exposition ; la borne est incluse.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à ExpositionTab23Cessée contenu |1986-01-01|
+  définition essai.état_constatation_médicale égal à ConstatationTab23Effectuée contenu |1987-01-01|
+  assertion essai.date_limite_prise_en_charge = Présent contenu |1987-01-01|
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23Acquise
+
+#[test]
+déclaration champ d'application TestCssAnnexeIITableau23LimiteDépassée:
+  essai champ d'application CssAnnexeIITableau23
+
+champ d'application TestCssAnnexeIITableau23LimiteDépassée:
+  définition essai.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : constatation un jour après la limite d'un an ; la présomption est écartée.
+  définition essai.travaux_exécutés_dans_les_mines égal à vrai
+  définition essai.état_fin_exposition égal à ExpositionTab23Cessée contenu |1986-01-01|
+  définition essai.état_constatation_médicale égal à ConstatationTab23Effectuée contenu |1987-01-02|
+  assertion essai.date_limite_prise_en_charge = Présent contenu |1987-01-01|
+  assertion essai.présomption_maladie_professionnelle = PrésomptionTab23Ecartée
+```

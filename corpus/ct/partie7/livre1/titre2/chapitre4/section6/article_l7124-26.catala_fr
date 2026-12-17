@@ -1,0 +1,126 @@
+#### Article L7124-26|LEGIARTI000006904663
+
+Est puni d'une amende de 3 750 euros le fait de remettre des fonds, directement ou indirectement, à un enfant mentionné à l'article L. 7124-12, ou à ses représentants légaux : 1° Soit sans avoir requis ou obtenu l'autorisation individuelle préalable à l'emploi d'un enfant dans les conditions prévues par l'article L. 7124-3 ; 2° Soit au-delà de la part fixée en application du premier alinéa de l'article L. 7124-9. La récidive est punie d'un emprisonnement de quatre mois et d'une amende de 7 500 euros.
+
+Interface `TravailL7124_26@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'appréciation de l'infraction et l'état de récidive, ces deux derniers étant des qualifications reçues ; le champ renvoie la peine encourue (amende simple, peine aggravée de récidive, ou peine à qualifier), sans calculer la peine effectivement prononcée.
+
+```catala
+déclaration énumération TravailL7124_26Infraction:
+  -- TravailL7124_26AucuneInfraction
+  -- TravailL7124_26InfractionCaractérisée
+  -- TravailL7124_26InfractionÀQualifier
+
+déclaration énumération TravailL7124_26Récidive:
+  -- TravailL7124_26HorsRécidive
+  -- TravailL7124_26EnRécidive
+  -- TravailL7124_26RécidiveÀQualifier
+
+déclaration structure TravailL7124_26PeineRécidive:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération TravailL7124_26Peine:
+  -- TravailL7124_26AucunePeine
+  -- TravailL7124_26AmendeSimple contenu argent
+  -- TravailL7124_26PeineDeRécidive contenu TravailL7124_26PeineRécidive
+  -- TravailL7124_26PeineÀQualifier
+
+déclaration champ d'application TravailL7124_26:
+  entrée date_d_application contenu date
+  entrée appréciation_infraction_L7124_26 contenu TravailL7124_26Infraction
+  entrée appréciation_récidive contenu TravailL7124_26Récidive
+  résultat peine_encourue contenu TravailL7124_26Peine
+
+champ d'application TravailL7124_26:
+  # LEGIARTI000006904663, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-26 : sans infraction établie, aucune peine n'est encourue, quel que soit l'état de récidive.
+  définition peine_encourue sous condition (appréciation_infraction_L7124_26 = TravailL7124_26AucuneInfraction) conséquence égal à TravailL7124_26AucunePeine
+
+  # Article L7124-26, premier alinéa : hors récidive, amende de 3 750 euros.
+  définition peine_encourue sous condition (appréciation_infraction_L7124_26 = TravailL7124_26InfractionCaractérisée) et (appréciation_récidive = TravailL7124_26HorsRécidive) conséquence égal à TravailL7124_26AmendeSimple contenu 3 750 €
+
+  # Article L7124-26, dernier alinéa : la récidive est punie de quatre mois d'emprisonnement et de 7 500 euros d'amende.
+  définition peine_encourue sous condition (appréciation_infraction_L7124_26 = TravailL7124_26InfractionCaractérisée) et (appréciation_récidive = TravailL7124_26EnRécidive) conséquence égal à TravailL7124_26PeineDeRécidive contenu (TravailL7124_26PeineRécidive { -- emprisonnement: 4 mois -- amende: 7 500 € })
+
+  # Article L7124-26, dernier alinéa : l'état de récidive n'étant pas qualifié, la peine aggravée reste à qualifier.
+  définition peine_encourue sous condition (appréciation_infraction_L7124_26 = TravailL7124_26InfractionCaractérisée) et (appréciation_récidive = TravailL7124_26RécidiveÀQualifier) conséquence égal à TravailL7124_26PeineÀQualifier
+
+  # Article L7124-26 : une infraction non qualifiée laisse toujours la peine à qualifier.
+  définition peine_encourue sous condition (appréciation_infraction_L7124_26 = TravailL7124_26InfractionÀQualifier) conséquence égal à TravailL7124_26PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL7124_26SansInfraction:
+  cas champ d'application TravailL7124_26
+
+champ d'application TestTravailL7124_26SansInfraction:
+  # LEGIARTI000006904663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans infraction, aucune peine même en récidive.
+  définition cas.appréciation_infraction_L7124_26 égal à TravailL7124_26AucuneInfraction
+  définition cas.appréciation_récidive égal à TravailL7124_26EnRécidive
+  assertion cas.peine_encourue = TravailL7124_26AucunePeine
+
+#[test]
+déclaration champ d'application TestTravailL7124_26SansInfractionRécidiveÀQualifier:
+  cas champ d'application TravailL7124_26
+
+champ d'application TestTravailL7124_26SansInfractionRécidiveÀQualifier:
+  # LEGIARTI000006904663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans infraction, aucune peine même si la récidive reste à qualifier.
+  définition cas.appréciation_infraction_L7124_26 égal à TravailL7124_26AucuneInfraction
+  définition cas.appréciation_récidive égal à TravailL7124_26RécidiveÀQualifier
+  assertion cas.peine_encourue = TravailL7124_26AucunePeine
+
+#[test]
+déclaration champ d'application TestTravailL7124_26AmendeSimple:
+  cas champ d'application TravailL7124_26
+
+champ d'application TestTravailL7124_26AmendeSimple:
+  # LEGIARTI000006904663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction caractérisée hors récidive, amende simple.
+  définition cas.appréciation_infraction_L7124_26 égal à TravailL7124_26InfractionCaractérisée
+  définition cas.appréciation_récidive égal à TravailL7124_26HorsRécidive
+  assertion cas.peine_encourue = TravailL7124_26AmendeSimple contenu 3 750 €
+
+#[test]
+déclaration champ d'application TestTravailL7124_26PeineDeRécidive:
+  cas champ d'application TravailL7124_26
+
+champ d'application TestTravailL7124_26PeineDeRécidive:
+  # LEGIARTI000006904663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en récidive, quatre mois d'emprisonnement et 7 500 € d'amende.
+  définition cas.appréciation_infraction_L7124_26 égal à TravailL7124_26InfractionCaractérisée
+  définition cas.appréciation_récidive égal à TravailL7124_26EnRécidive
+  assertion cas.peine_encourue = TravailL7124_26PeineDeRécidive contenu (TravailL7124_26PeineRécidive { -- emprisonnement: 4 mois -- amende: 7 500 € })
+
+#[test]
+déclaration champ d'application TestTravailL7124_26PeineÀQualifierRécidive:
+  cas champ d'application TravailL7124_26
+
+champ d'application TestTravailL7124_26PeineÀQualifierRécidive:
+  # LEGIARTI000006904663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction caractérisée mais récidive non qualifiée.
+  définition cas.appréciation_infraction_L7124_26 égal à TravailL7124_26InfractionCaractérisée
+  définition cas.appréciation_récidive égal à TravailL7124_26RécidiveÀQualifier
+  assertion cas.peine_encourue = TravailL7124_26PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL7124_26InfractionÀQualifier:
+  cas champ d'application TravailL7124_26
+
+champ d'application TestTravailL7124_26InfractionÀQualifier:
+  # LEGIARTI000006904663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un élément de l'infraction n'étant pas qualifié, la peine reste à qualifier.
+  définition cas.appréciation_infraction_L7124_26 égal à TravailL7124_26InfractionÀQualifier
+  définition cas.appréciation_récidive égal à TravailL7124_26EnRécidive
+  assertion cas.peine_encourue = TravailL7124_26PeineÀQualifier
+```

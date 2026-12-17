@@ -1,0 +1,435 @@
+#### Article L961-5|LEGIARTI000006745990
+
+Les organismes qui gèrent les opérations mentionnées à l'article L. 961-3 sont tenus d'adresser à leurs ressortissants qui cessent d'être affiliés avant d'avoir fait liquider leurs droits, au plus tard trois mois après la date d'effet de leur radiation, une note d'information sur leurs droits à retraite, mentionnant notamment les modalités et les conditions selon lesquelles ils pourront obtenir la liquidation de leurs droits.
+
+Interface `NoteInformationRetraiteL961_5@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+Les entrées décrivent la radiation, la liquidation éventuelle des droits, l’envoi ou non de la note et son inconnue éventuelle, la date d’évaluation et les deux lectures non tranchées par le texte. La sortie est calculée sous la lecture ramenée et sous la lecture avec report des jours en excédent dans le mois suivant, avec borne incluse ou exclue, puis `ÀQualifier` n’est retenu que si des lectures non qualifiées divergent ; `SansObjet` lorsque les droits ont été liquidés avant la radiation.
+
+```catala
+déclaration énumération NoteInformationRetraiteL961_5Envoi:
+  -- EnvoyéeLe contenu date
+  -- PasEnvoyée
+  -- Inconnue
+
+déclaration énumération NoteInformationRetraiteL961_5RègleFinDeMois:
+  -- RamenéAuDernierJourDuMois
+  -- ReportAuMoisSuivant
+  -- FinDeMoisNonQualifiée
+
+déclaration énumération NoteInformationRetraiteL961_5BorneDateLimite:
+  -- DateLimiteIncluse
+  -- DateLimiteExclue
+  -- BorneNonQualifiée
+
+déclaration énumération NoteInformationRetraiteL961_5État:
+  -- NoteEnvoyéeÀTemps
+  -- NoteEnvoyéeEnRetard
+  -- DélaiNonÉchu
+  -- NoteManquanteAprèsDélai
+  -- ÀQualifier
+  -- SansObjet
+
+déclaration champ d'application NoteInformationRetraiteL961_5:
+  entrée date_d_application contenu date
+  entrée date_d_effet_de_la_radiation contenu date
+  entrée droits_liquidés_avant_la_radiation contenu booléen
+  entrée envoi_de_la_note contenu NoteInformationRetraiteL961_5Envoi
+  entrée date_d_évaluation contenu date
+  entrée appréciation_règle_fin_de_mois contenu NoteInformationRetraiteL961_5RègleFinDeMois
+  entrée appréciation_borne_date_limite contenu NoteInformationRetraiteL961_5BorneDateLimite
+  résultat état_de_la_note contenu NoteInformationRetraiteL961_5État
+  interne premier_jour_du_mois_de_la_radiation contenu date
+  interne jour_de_la_radiation contenu entier
+  interne premier_jour_du_mois_cible contenu date
+  interne premier_jour_du_mois_suivant_la_cible contenu date
+  interne nombre_de_jours_dans_le_mois_cible contenu entier
+  interne date_limite_ramenée contenu date
+  interne date_limite_reportée contenu date
+  interne etat_ramenee_borne_incluse contenu NoteInformationRetraiteL961_5État
+  interne etat_ramenee_borne_exclue contenu NoteInformationRetraiteL961_5État
+  interne etat_reportee_borne_incluse contenu NoteInformationRetraiteL961_5État
+  interne etat_reportee_borne_exclue contenu NoteInformationRetraiteL961_5État
+  interne etat_selon_fin_de_mois_borne_incluse contenu NoteInformationRetraiteL961_5État
+  interne etat_selon_fin_de_mois_borne_exclue contenu NoteInformationRetraiteL961_5État
+  interne etat_apres_qualification_des_lectures contenu NoteInformationRetraiteL961_5État
+
+champ d'application NoteInformationRetraiteL961_5:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-24|
+  # LEGIARTI000006745990, alinéa unique : calcul intermédiaire du premier jour du mois de la radiation.
+  définition premier_jour_du_mois_de_la_radiation égal à Date.depuis_année_mois_jour de (Date.accès_année de date_d_effet_de_la_radiation), (Date.accès_mois de date_d_effet_de_la_radiation), 1
+  # LEGIARTI000006745990, alinéa unique : calcul intermédiaire du quantième de la radiation.
+  définition jour_de_la_radiation égal à (entier de ((date_d_effet_de_la_radiation - premier_jour_du_mois_de_la_radiation) / 1 jour)) + 1
+  # CSS, article L961-5, alinéa unique : « au plus tard trois mois après la date d’effet de leur radiation » ; calcul intermédiaire du premier jour du mois cible.
+  définition premier_jour_du_mois_cible égal à Date.ajout_arrondi_inférieur de premier_jour_du_mois_de_la_radiation, 3 mois
+  # LEGIARTI000006745990, alinéa unique : calcul intermédiaire du premier jour du mois suivant le mois cible.
+  définition premier_jour_du_mois_suivant_la_cible égal à Date.ajout_arrondi_inférieur de premier_jour_du_mois_cible, 1 mois
+  # LEGIARTI000006745990, alinéa unique : calcul intermédiaire du nombre de jours du mois cible.
+  définition nombre_de_jours_dans_le_mois_cible égal à entier de ((premier_jour_du_mois_suivant_la_cible - premier_jour_du_mois_cible) / 1 jour)
+  # CSS, article L961-5, alinéa unique : « au plus tard trois mois après la date d’effet de leur radiation » ; lecture RamenéAuDernierJourDuMois, le quantième sans équivalent étant ramené au dernier jour du mois cible.
+  définition date_limite_ramenée égal à Date.ajout_arrondi_inférieur de date_d_effet_de_la_radiation, 3 mois
+  # CSS, article L961-5, alinéa unique : « au plus tard trois mois après la date d’effet de leur radiation » ; lecture ReportAuMoisSuivant, les jours en excédent étant reportés dans le mois suivant, ou concordant avec la date ramenée si le quantième a un équivalent.
+  définition date_limite_reportée égal à
+    si jour_de_la_radiation <= nombre_de_jours_dans_le_mois_cible alors date_limite_ramenée
+    sinon Date.depuis_année_mois_jour de (Date.accès_année de premier_jour_du_mois_suivant_la_cible), (Date.accès_mois de premier_jour_du_mois_suivant_la_cible), (jour_de_la_radiation - nombre_de_jours_dans_le_mois_cible)
+  # CSS, article L961-5, alinéa unique : note due aux ressortissants qui cessent d’être affiliés avant liquidation ; sous les lectures de date limite ramenée et de borne incluse, le jour de la date limite est à temps.
+  définition etat_ramenee_borne_incluse égal à
+    selon envoi_de_la_note sous forme
+    -- EnvoyéeLe contenu date_d_envoi : si date_d_envoi <= date_limite_ramenée alors NoteEnvoyéeÀTemps sinon NoteEnvoyéeEnRetard
+    -- PasEnvoyée : si date_d_évaluation <= date_limite_ramenée alors DélaiNonÉchu sinon NoteManquanteAprèsDélai
+    -- Inconnue : si date_d_évaluation <= date_limite_ramenée alors DélaiNonÉchu sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : note due aux ressortissants qui cessent d’être affiliés avant liquidation ; sous les lectures de date limite ramenée et de borne exclue, le jour de la date limite est en retard.
+  définition etat_ramenee_borne_exclue égal à
+    selon envoi_de_la_note sous forme
+    -- EnvoyéeLe contenu date_d_envoi : si date_d_envoi < date_limite_ramenée alors NoteEnvoyéeÀTemps sinon NoteEnvoyéeEnRetard
+    -- PasEnvoyée : si date_d_évaluation < date_limite_ramenée alors DélaiNonÉchu sinon NoteManquanteAprèsDélai
+    -- Inconnue : si date_d_évaluation < date_limite_ramenée alors DélaiNonÉchu sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : note due aux ressortissants qui cessent d’être affiliés avant liquidation ; sous les lectures de date limite reportée et de borne incluse, le jour de la date limite est à temps.
+  définition etat_reportee_borne_incluse égal à
+    selon envoi_de_la_note sous forme
+    -- EnvoyéeLe contenu date_d_envoi : si date_d_envoi <= date_limite_reportée alors NoteEnvoyéeÀTemps sinon NoteEnvoyéeEnRetard
+    -- PasEnvoyée : si date_d_évaluation <= date_limite_reportée alors DélaiNonÉchu sinon NoteManquanteAprèsDélai
+    -- Inconnue : si date_d_évaluation <= date_limite_reportée alors DélaiNonÉchu sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : note due aux ressortissants qui cessent d’être affiliés avant liquidation ; sous les lectures de date limite reportée et de borne exclue, le jour de la date limite est en retard.
+  définition etat_reportee_borne_exclue égal à
+    selon envoi_de_la_note sous forme
+    -- EnvoyéeLe contenu date_d_envoi : si date_d_envoi < date_limite_reportée alors NoteEnvoyéeÀTemps sinon NoteEnvoyéeEnRetard
+    -- PasEnvoyée : si date_d_évaluation < date_limite_reportée alors DélaiNonÉchu sinon NoteManquanteAprèsDélai
+    -- Inconnue : si date_d_évaluation < date_limite_reportée alors DélaiNonÉchu sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : qualification de la règle de fin de mois ; si elle n’est pas qualifiée, l’état commun aux deux lectures est retenu, sinon ÀQualifier en cas de divergence.
+  définition etat_selon_fin_de_mois_borne_incluse égal à
+    selon appréciation_règle_fin_de_mois sous forme
+    -- RamenéAuDernierJourDuMois : etat_ramenee_borne_incluse
+    -- ReportAuMoisSuivant : etat_reportee_borne_incluse
+    -- FinDeMoisNonQualifiée : si etat_ramenee_borne_incluse = etat_reportee_borne_incluse alors etat_ramenee_borne_incluse sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : qualification de la règle de fin de mois ; si elle n’est pas qualifiée, l’état commun aux deux lectures est retenu, sinon ÀQualifier en cas de divergence.
+  définition etat_selon_fin_de_mois_borne_exclue égal à
+    selon appréciation_règle_fin_de_mois sous forme
+    -- RamenéAuDernierJourDuMois : etat_ramenee_borne_exclue
+    -- ReportAuMoisSuivant : etat_reportee_borne_exclue
+    -- FinDeMoisNonQualifiée : si etat_ramenee_borne_exclue = etat_reportee_borne_exclue alors etat_ramenee_borne_exclue sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : qualification de la borne « au plus tard » ; si elle n’est pas qualifiée, l’état commun aux deux lectures est retenu, sinon ÀQualifier en cas de divergence.
+  définition etat_apres_qualification_des_lectures égal à
+    selon appréciation_borne_date_limite sous forme
+    -- DateLimiteIncluse : etat_selon_fin_de_mois_borne_incluse
+    -- DateLimiteExclue : etat_selon_fin_de_mois_borne_exclue
+    -- BorneNonQualifiée : si etat_selon_fin_de_mois_borne_incluse = etat_selon_fin_de_mois_borne_exclue alors etat_selon_fin_de_mois_borne_incluse sinon ÀQualifier
+  # CSS, article L961-5, alinéa unique : l’obligation ne vise que ceux qui cessent d’être affiliés avant d’avoir fait liquider leurs droits.
+  définition état_de_la_note égal à si droits_liquidés_avant_la_radiation alors SansObjet sinon etat_apres_qualification_des_lectures
+
+#[test]
+déclaration champ d'application TestEnvoiAvantDateLimiteBorneIncluse:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestEnvoiAvantDateLimiteBorneIncluse:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-04-14|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-14|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = NoteEnvoyéeÀTemps
+
+#[test]
+déclaration champ d'application TestEnvoiJourDateLimiteBorneIncluse:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestEnvoiJourDateLimiteBorneIncluse:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-04-15|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = NoteEnvoyéeÀTemps
+
+#[test]
+déclaration champ d'application TestEnvoiJourDateLimiteBorneExclue:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestEnvoiJourDateLimiteBorneExclue:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-04-15|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteExclue
+  assertion cas.état_de_la_note = NoteEnvoyéeEnRetard
+
+#[test]
+déclaration champ d'application TestPasEnvoyeeDelaiNonEchuAvantDateLimite:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestPasEnvoyeeDelaiNonEchuAvantDateLimite:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à PasEnvoyée
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-14|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = DélaiNonÉchu
+
+#[test]
+déclaration champ d'application TestPasEnvoyeeDelaiNonEchuJourLimiteIncluse:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestPasEnvoyeeDelaiNonEchuJourLimiteIncluse:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à PasEnvoyée
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = DélaiNonÉchu
+
+#[test]
+déclaration champ d'application TestPasEnvoyeeManquanteJourLimiteExclue:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestPasEnvoyeeManquanteJourLimiteExclue:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à PasEnvoyée
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteExclue
+  assertion cas.état_de_la_note = NoteManquanteAprèsDélai
+
+#[test]
+déclaration champ d'application TestPasEnvoyeeManquanteApresDateLimite:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestPasEnvoyeeManquanteApresDateLimite:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à PasEnvoyée
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-16|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = NoteManquanteAprèsDélai
+
+#[test]
+déclaration champ d'application TestInconnueDelaiNonEchuAvantDateLimite:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestInconnueDelaiNonEchuAvantDateLimite:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à Inconnue
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-14|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = DélaiNonÉchu
+
+#[test]
+déclaration champ d'application TestInconnueDelaiNonEchuJourLimiteBorneIncluse:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestInconnueDelaiNonEchuJourLimiteBorneIncluse:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à Inconnue
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = DélaiNonÉchu
+
+#[test]
+déclaration champ d'application TestInconnueAQualifierJourLimiteBorneExclue:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestInconnueAQualifierJourLimiteBorneExclue:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à Inconnue
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteExclue
+  assertion cas.état_de_la_note = ÀQualifier
+
+#[test]
+déclaration champ d'application TestInconnueAQualifierApresDateLimite:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestInconnueAQualifierApresDateLimite:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  définition cas.envoi_de_la_note égal à Inconnue
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-16|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = ÀQualifier
+
+#[test]
+déclaration champ d'application TestSansObjetDroitsLiquidesAvantRadiation:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestSansObjetDroitsLiquidesAvantRadiation:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à vrai
+  définition cas.envoi_de_la_note égal à PasEnvoyée
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-16|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = SansObjet
+
+#[test]
+déclaration champ d'application TestFinDeMoisRameneeEnvoiEnRetard:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestFinDeMoisRameneeEnvoiEnRetard:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2025-11-30|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-03-01|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = NoteEnvoyéeEnRetard
+
+#[test]
+déclaration champ d'application TestFinDeMoisReporteeEnvoiATemps:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestFinDeMoisReporteeEnvoiATemps:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2025-11-30|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-03-01|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.appréciation_règle_fin_de_mois égal à ReportAuMoisSuivant
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = NoteEnvoyéeÀTemps
+
+#[test]
+déclaration champ d'application TestFinDeMoisNonQualifieeDivergence:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestFinDeMoisNonQualifieeDivergence:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2025-11-30|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-03-01|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.appréciation_règle_fin_de_mois égal à FinDeMoisNonQualifiée
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = ÀQualifier
+
+#[test]
+déclaration champ d'application TestFinDeMoisNonQualifieeConcordance:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestFinDeMoisNonQualifieeConcordance:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2025-11-30|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-03-03|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-03-03|
+  définition cas.appréciation_règle_fin_de_mois égal à FinDeMoisNonQualifiée
+  définition cas.appréciation_borne_date_limite égal à DateLimiteIncluse
+  assertion cas.état_de_la_note = NoteEnvoyéeEnRetard
+
+#[test]
+déclaration champ d'application TestBorneNonQualifieeDivergence:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestBorneNonQualifieeDivergence:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-04-15|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à BorneNonQualifiée
+  assertion cas.état_de_la_note = ÀQualifier
+
+#[test]
+déclaration champ d'application TestBorneNonQualifieeConcordance:
+  cas champ d'application NoteInformationRetraiteL961_5
+
+champ d'application TestBorneNonQualifieeConcordance:
+  # LEGIARTI000006745990, version applicable à compter du 2006-06-24.
+  définition cas.date_d_application égal à |2006-06-24|
+  # Cas d’essai synthétique : date de radiation choisie pour le test.
+  définition cas.date_d_effet_de_la_radiation égal à |2026-01-15|
+  définition cas.droits_liquidés_avant_la_radiation égal à faux
+  # Cas d’essai synthétique : date d’envoi choisie pour le test.
+  définition cas.envoi_de_la_note égal à EnvoyéeLe contenu |2026-04-14|
+  # Cas d’essai synthétique : date d’évaluation choisie pour le test.
+  définition cas.date_d_évaluation égal à |2026-04-14|
+  définition cas.appréciation_règle_fin_de_mois égal à RamenéAuDernierJourDuMois
+  définition cas.appréciation_borne_date_limite égal à BorneNonQualifiée
+  assertion cas.état_de_la_note = NoteEnvoyéeÀTemps
+```

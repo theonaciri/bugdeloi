@@ -1,0 +1,51 @@
+#### Article D245-24|LEGIARTI000006905856
+
+Ne peuvent être prises en compte au titre de cet élément de la prestation de compensation que les aides animalières qui concourent à maintenir ou à améliorer l'autonomie de la personne handicapée dans la vie quotidienne.
+
+Interface `AidesAnimalièresD245_24@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'interface filtre les aides animalières prises en compte selon la condition d'autonomie posée par l'article. Le coût est un fait reçu ; la condition est une appréciation.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application AidesAnimalièresD245_24:
+  entrée date_d_application contenu date
+  entrée coût_des_aides_animalières contenu argent
+  entrée appréciation_aides_concourent_à_l_autonomie_dans_la_vie_quotidienne contenu booléen
+  résultat montant_pris_en_compte contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application AidesAnimalièresD245_24:
+  # LEGIARTI000006905856, version applicable du 2005-12-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+  # LEGIARTI000006905856, alinéa unique : « Ne peuvent être prises en compte au titre de cet élément de la prestation de compensation que les aides animalières qui concourent à maintenir ou à améliorer l'autonomie de la personne handicapée dans la vie quotidienne. »
+  étiquette aides_concourant_prises_en_compte
+  définition montant_pris_en_compte sous condition appréciation_aides_concourent_à_l_autonomie_dans_la_vie_quotidienne conséquence égal à coût_des_aides_animalières
+
+  # LEGIARTI000006905856, alinéa unique : seules les aides animalières qui concourent à l'autonomie peuvent être prises en compte ; les autres ne sont pas prises en compte, soit 0 €.
+  définition montant_pris_en_compte sous condition non appréciation_aides_concourent_à_l_autonomie_dans_la_vie_quotidienne conséquence égal à 0 €
+
+#[test]
+déclaration champ d'application TestAidesAnimalièresD245_24:
+  cas champ d'application AidesAnimalièresD245_24
+
+champ d'application TestAidesAnimalièresD245_24:
+  # LEGIARTI000006905856, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aides concourant à l’autonomie, coût pris en compte en entier.
+  définition cas.coût_des_aides_animalières égal à 1 200 €
+  définition cas.appréciation_aides_concourent_à_l_autonomie_dans_la_vie_quotidienne égal à vrai
+  assertion cas.montant_pris_en_compte = 1 200 €
+
+#[test]
+déclaration champ d'application TestAidesAnimalièresD245_24NonPrisesEnCompte:
+  cas champ d'application AidesAnimalièresD245_24
+
+champ d'application TestAidesAnimalièresD245_24NonPrisesEnCompte:
+  # LEGIARTI000006905856, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aides ne concourant pas à l’autonomie, montant pris en compte nul malgré un coût identique au cas précédent.
+  définition cas.coût_des_aides_animalières égal à 1 200 €
+  définition cas.appréciation_aides_concourent_à_l_autonomie_dans_la_vie_quotidienne égal à faux
+  assertion cas.montant_pris_en_compte = 0 €
+```
