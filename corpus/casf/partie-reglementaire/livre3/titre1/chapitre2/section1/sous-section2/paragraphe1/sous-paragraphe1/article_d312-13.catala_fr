@@ -1,0 +1,186 @@
+#### Article D312-13|LEGIARTI000006906299
+
+Il est pratiqué au moins un examen complet de tous les enfants une fois en cours d'année, ainsi que des examens autant que de besoin en fonction de l'évolution de l'enfant. Aucun traitement n'est entrepris s'il n'a été prescrit par un des médecins attachés à l'établissement ou par un médecin appelé en consultation.
+
+Interface `SuiviMédicalÉtablissementD312_13@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+L'appelant fournit, pour chaque enfant accueilli, ses nombres d'examens complets et de suivi pratiqués ainsi que l'appréciation du nombre d'examens de suivi nécessaires, et l'état des deux prescriptions de traitement ; la sortie indique, dans le même ordre, si l'examen complet annuel et les examens de suivi sont remplis, et si la prescription du traitement est réunie. `Absent` vaut « valeur non reçue » et rend indéterminée la seule condition qui en dépend.
+
+```catala
+déclaration structure EnfantD312_13:
+  donnée identifiant contenu entier
+  donnée nombre_d_examens_complets_dans_l_année contenu optionnel de entier
+  donnée nombre_d_examens_de_suivi_pratiqués contenu optionnel de entier
+  donnée appréciation_nombre_d_examens_de_suivi_nécessaires contenu optionnel de entier
+
+déclaration énumération ConditionD312_13:
+  -- RemplieD312_13
+  -- NonRemplieD312_13
+  -- IndéterminéeD312_13
+
+déclaration structure SuiviMédicalParEnfantD312_13:
+  donnée identifiant contenu entier
+  donnée examen_complet_annuel contenu ConditionD312_13
+  donnée examens_de_suivi contenu ConditionD312_13
+
+déclaration champ d'application SuiviMédicalÉtablissementD312_13:
+  entrée date_d_application contenu date
+  entrée enfants contenu liste de EnfantD312_13
+  entrée traitement_prescrit_par_un_médecin_attaché contenu optionnel de booléen
+  entrée traitement_prescrit_par_un_médecin_en_consultation contenu optionnel de booléen
+  résultat suivi_médical_par_enfant contenu liste de SuiviMédicalParEnfantD312_13
+  résultat prescription_du_traitement_réunie contenu ConditionD312_13
+
+champ d'application SuiviMédicalÉtablissementD312_13:
+  # LEGIARTI000006906299, version applicable du 2005-01-08 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-01-08|
+
+  # LEGIARTI000006906299, alinéa unique, première phrase : « Il est pratiqué au moins un examen complet de tous les enfants une fois en cours d'année, ainsi que des examens autant que de besoin en fonction de l'évolution de l'enfant. »
+  définition suivi_médical_par_enfant égal à
+    transforme chaque enfant parmi enfants en
+      SuiviMédicalParEnfantD312_13 {
+        -- identifiant: enfant.identifiant
+        -- examen_complet_annuel: (
+          selon enfant.nombre_d_examens_complets_dans_l_année sous forme
+          # LEGIARTI000006906299, alinéa unique, première phrase : « au moins un examen complet de tous les enfants une fois en cours d'année »
+          -- Présent contenu nombre_d_examens_complets: (si nombre_d_examens_complets >= 1 alors RemplieD312_13 sinon NonRemplieD312_13)
+          -- Absent: IndéterminéeD312_13)
+        -- examens_de_suivi: (
+          selon enfant.nombre_d_examens_de_suivi_pratiqués sous forme
+          # LEGIARTI000006906299, alinéa unique, première phrase : « des examens autant que de besoin en fonction de l'évolution de l'enfant »
+          -- Présent contenu nombre_pratiqués: (
+            selon enfant.appréciation_nombre_d_examens_de_suivi_nécessaires sous forme
+            -- Présent contenu nombre_nécessaires: (si nombre_pratiqués >= nombre_nécessaires alors RemplieD312_13 sinon NonRemplieD312_13)
+            -- Absent: IndéterminéeD312_13)
+          -- Absent: IndéterminéeD312_13)
+      }
+
+  # LEGIARTI000006906299, alinéa unique, deuxième phrase : « Aucun traitement n'est entrepris s'il n'a été prescrit par un des médecins attachés à l'établissement ou par un médecin appelé en consultation. »
+  définition prescription_du_traitement_réunie égal à
+    selon traitement_prescrit_par_un_médecin_attaché sous forme
+    -- Présent contenu médecin_attaché: (
+      selon traitement_prescrit_par_un_médecin_en_consultation sous forme
+      -- Présent contenu médecin_en_consultation: (si médecin_attaché ou médecin_en_consultation alors RemplieD312_13 sinon NonRemplieD312_13)
+      -- Absent: (si médecin_attaché alors RemplieD312_13 sinon IndéterminéeD312_13))
+    -- Absent: (
+      selon traitement_prescrit_par_un_médecin_en_consultation sous forme
+      -- Présent contenu médecin_en_consultation: (si médecin_en_consultation alors RemplieD312_13 sinon IndéterminéeD312_13)
+      -- Absent: IndéterminéeD312_13)
+
+#[test]
+déclaration champ d'application TestSuiviMédicalD312_13Conforme:
+  cas champ d'application SuiviMédicalÉtablissementD312_13
+
+champ d'application TestSuiviMédicalD312_13Conforme:
+  # LEGIARTI000006906299, version applicable du 2005-01-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant 1 : 1 examen complet, 2 examens de suivi pratiqués pour 2 nécessaires ; enfant 2 : 3 examens complets, 5 examens de suivi pratiqués pour 3 nécessaires ; seul le médecin attaché a prescrit ; résultats RemplieD312_13 partout.
+  définition cas.enfants égal à [
+    EnfantD312_13 {
+      -- identifiant: 1
+      -- nombre_d_examens_complets_dans_l_année: Présent contenu 1
+      -- nombre_d_examens_de_suivi_pratiqués: Présent contenu 2
+      -- appréciation_nombre_d_examens_de_suivi_nécessaires: Présent contenu 2
+    };
+    EnfantD312_13 {
+      -- identifiant: 2
+      -- nombre_d_examens_complets_dans_l_année: Présent contenu 3
+      -- nombre_d_examens_de_suivi_pratiqués: Présent contenu 5
+      -- appréciation_nombre_d_examens_de_suivi_nécessaires: Présent contenu 3
+    }
+  ]
+  définition cas.traitement_prescrit_par_un_médecin_attaché égal à Présent contenu vrai
+  définition cas.traitement_prescrit_par_un_médecin_en_consultation égal à Présent contenu faux
+  assertion cas.suivi_médical_par_enfant = [
+    SuiviMédicalParEnfantD312_13 {
+      -- identifiant: 1
+      -- examen_complet_annuel: RemplieD312_13
+      -- examens_de_suivi: RemplieD312_13
+    };
+    SuiviMédicalParEnfantD312_13 {
+      -- identifiant: 2
+      -- examen_complet_annuel: RemplieD312_13
+      -- examens_de_suivi: RemplieD312_13
+    }
+  ]
+  assertion cas.prescription_du_traitement_réunie = RemplieD312_13
+
+#[test]
+déclaration champ d'application TestSuiviMédicalD312_13NonConforme:
+  cas champ d'application SuiviMédicalÉtablissementD312_13
+
+champ d'application TestSuiviMédicalD312_13NonConforme:
+  # LEGIARTI000006906299, version applicable du 2005-01-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 0 examen complet, 1 examen de suivi pratiqué pour 2 nécessaires, aucune des deux prescriptions établie ; résultats NonRemplieD312_13 partout.
+  définition cas.enfants égal à [
+    EnfantD312_13 {
+      -- identifiant: 10
+      -- nombre_d_examens_complets_dans_l_année: Présent contenu 0
+      -- nombre_d_examens_de_suivi_pratiqués: Présent contenu 1
+      -- appréciation_nombre_d_examens_de_suivi_nécessaires: Présent contenu 2
+    }
+  ]
+  définition cas.traitement_prescrit_par_un_médecin_attaché égal à Présent contenu faux
+  définition cas.traitement_prescrit_par_un_médecin_en_consultation égal à Présent contenu faux
+  assertion cas.suivi_médical_par_enfant = [
+    SuiviMédicalParEnfantD312_13 {
+      -- identifiant: 10
+      -- examen_complet_annuel: NonRemplieD312_13
+      -- examens_de_suivi: NonRemplieD312_13
+    }
+  ]
+  assertion cas.prescription_du_traitement_réunie = NonRemplieD312_13
+
+#[test]
+déclaration champ d'application TestSuiviMédicalD312_13Indéterminé:
+  cas champ d'application SuiviMédicalÉtablissementD312_13
+
+champ d'application TestSuiviMédicalD312_13Indéterminé:
+  # LEGIARTI000006906299, version applicable du 2005-01-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant 20 : nombre d’examens complets et nombre de suivi pratiqués absents, 1 nécessaire ; enfant 21 : 2 examens complets, 2 de suivi pratiqués, nombre nécessaire absent ; médecin attaché à faux, consultation absente ; examens complets de l’enfant 21 remplis malgré le suivi indéterminé, reste IndéterminéeD312_13.
+  définition cas.enfants égal à [
+    EnfantD312_13 {
+      -- identifiant: 20
+      -- nombre_d_examens_complets_dans_l_année: Absent
+      -- nombre_d_examens_de_suivi_pratiqués: Absent
+      -- appréciation_nombre_d_examens_de_suivi_nécessaires: Présent contenu 1
+    };
+    EnfantD312_13 {
+      -- identifiant: 21
+      -- nombre_d_examens_complets_dans_l_année: Présent contenu 2
+      -- nombre_d_examens_de_suivi_pratiqués: Présent contenu 2
+      -- appréciation_nombre_d_examens_de_suivi_nécessaires: Absent
+    }
+  ]
+  définition cas.traitement_prescrit_par_un_médecin_attaché égal à Présent contenu faux
+  définition cas.traitement_prescrit_par_un_médecin_en_consultation égal à Absent
+  assertion cas.suivi_médical_par_enfant = [
+    SuiviMédicalParEnfantD312_13 {
+      -- identifiant: 20
+      -- examen_complet_annuel: IndéterminéeD312_13
+      -- examens_de_suivi: IndéterminéeD312_13
+    };
+    SuiviMédicalParEnfantD312_13 {
+      -- identifiant: 21
+      -- examen_complet_annuel: RemplieD312_13
+      -- examens_de_suivi: IndéterminéeD312_13
+    }
+  ]
+  assertion cas.prescription_du_traitement_réunie = IndéterminéeD312_13
+
+#[test]
+déclaration champ d'application TestSuiviMédicalD312_13ListeVide:
+  cas champ d'application SuiviMédicalÉtablissementD312_13
+
+champ d'application TestSuiviMédicalD312_13ListeVide:
+  # LEGIARTI000006906299, version applicable du 2005-01-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun enfant accueilli, médecin attaché absent, médecin en consultation à vrai ; liste de résultats vide, prescription RemplieD312_13.
+  définition cas.enfants égal à []
+  définition cas.traitement_prescrit_par_un_médecin_attaché égal à Absent
+  définition cas.traitement_prescrit_par_un_médecin_en_consultation égal à Présent contenu vrai
+  assertion (nombre de cas.suivi_médical_par_enfant) = 0
+  assertion cas.prescription_du_traitement_réunie = RemplieD312_13
+```

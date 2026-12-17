@@ -1,0 +1,189 @@
+#### Article R931-3-17|LEGIARTI000006754831
+
+Nul ne peut exercer simultanément plus de trois mandats de président ou de vice-président du conseil d'administration d'une institution ou d'une union d'institutions de prévoyance. Sauf disposition contraire des statuts, nul ne peut exercer simultanément un mandat de président ou de vice-président d'une union d'institutions de prévoyance et d'une institution de prévoyance membre de ladite union. Les dispositions des deux derniers alinéas de l'article R. 931-3-8 sont applicables.
+
+Interface `CumulDePrésidencesR931_3_17@v1`. Version applicable à compter du 1999-08-06, sans date de fin connue.
+
+L’unité est une personne à `date_d_application` ; l’appelant fournit le nombre de mandats de président ou de vice-président exercés simultanément, l’existence d’un mandat simultané dans une union et dans une institution membre de cette union, et l’appréciation portée sur les statuts, et le résultat dit si ce cumul respecte les deux limites de l’article.
+
+```catala
+déclaration énumération CumulR931_3_17:
+  -- CumulAutorisé
+  -- PlusDeTroisMandats
+  -- CumulUnionEtInstitutionMembre
+  -- DonnéeInconnueR931_3_17
+
+déclaration champ d'application CumulDePrésidencesR931_3_17:
+  entrée date_d_application contenu date
+  entrée nombre_de_mandats_de_président_ou_vice_président contenu optionnel de entier
+  entrée mandat_dans_une_union_et_dans_une_institution_membre contenu optionnel de booléen
+  entrée appréciation_statuts_contraires contenu optionnel de booléen
+  résultat cumul contenu CumulR931_3_17
+  interne nombre_de_mandats_supérieur_à_trois contenu booléen
+  interne nombre_de_mandats_inférieur_ou_égal_à_trois contenu booléen
+  interne mandat_union_et_institution_membre_établi contenu booléen
+  interne mandat_union_et_institution_membre_inexistant contenu booléen
+  interne disposition_contraire_des_statuts_établie contenu booléen
+  interne disposition_contraire_des_statuts_inexistante contenu booléen
+  interne manque_de_donnée_nécessaire contenu booléen
+
+champ d'application CumulDePrésidencesR931_3_17:
+  # LEGIARTI000006754831, version applicable du 1999-08-06 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1999-08-06|
+
+  # CSS, article R931-3-17, alinéa 1 : « plus de trois mandats de président ou de vice-président »
+  définition nombre_de_mandats_supérieur_à_trois égal à
+    selon nombre_de_mandats_de_président_ou_vice_président sous forme
+    -- Présent contenu effectif : effectif > 3
+    -- Absent : faux
+
+  # CSS, article R931-3-17, alinéa 1 : « plus de trois mandats de président ou de vice-président »
+  définition nombre_de_mandats_inférieur_ou_égal_à_trois égal à
+    selon nombre_de_mandats_de_président_ou_vice_président sous forme
+    -- Présent contenu effectif : effectif <= 3
+    -- Absent : faux
+
+  # CSS, article R931-3-17, alinéa 2 : mandat simultané dans une union et dans une institution membre de ladite union
+  définition mandat_union_et_institution_membre_établi égal à
+    selon mandat_dans_une_union_et_dans_une_institution_membre sous forme
+    -- Présent contenu mandat : mandat
+    -- Absent : faux
+
+  # CSS, article R931-3-17, alinéa 2 : mandat simultané dans une union et dans une institution membre de ladite union
+  définition mandat_union_et_institution_membre_inexistant égal à
+    selon mandat_dans_une_union_et_dans_une_institution_membre sous forme
+    -- Présent contenu mandat : non mandat
+    -- Absent : faux
+
+  # CSS, article R931-3-17, alinéa 2 : « Sauf disposition contraire des statuts »
+  définition disposition_contraire_des_statuts_établie égal à
+    selon appréciation_statuts_contraires sous forme
+    -- Présent contenu disposition : disposition
+    -- Absent : faux
+
+  # CSS, article R931-3-17, alinéa 2 : « Sauf disposition contraire des statuts »
+  définition disposition_contraire_des_statuts_inexistante égal à
+    selon appréciation_statuts_contraires sous forme
+    -- Présent contenu disposition : non disposition
+    -- Absent : faux
+
+  # CSS, article R931-3-17, alinéas 1 et 2 : donnée nécessaire absente pour appliquer ces alinéas
+  définition manque_de_donnée_nécessaire égal à
+    (non nombre_de_mandats_supérieur_à_trois
+      et non nombre_de_mandats_inférieur_ou_égal_à_trois)
+    ou (nombre_de_mandats_inférieur_ou_égal_à_trois
+      et non mandat_union_et_institution_membre_établi
+      et non mandat_union_et_institution_membre_inexistant)
+    ou (nombre_de_mandats_inférieur_ou_égal_à_trois
+      et mandat_union_et_institution_membre_établi
+      et non disposition_contraire_des_statuts_établie
+      et non disposition_contraire_des_statuts_inexistante)
+
+  # CSS, article R931-3-17, alinéa 1 : « Nul ne peut exercer simultanément plus de trois mandats de président ou de vice-président du conseil d’administration d’une institution ou d’une union d’institutions de prévoyance. »
+  définition cumul sous condition nombre_de_mandats_supérieur_à_trois conséquence égal à PlusDeTroisMandats
+
+  # CSS, article R931-3-17, alinéa 2 : « Sauf disposition contraire des statuts, nul ne peut exercer simultanément un mandat de président ou de vice-président d’une union d’institutions de prévoyance et d’une institution de prévoyance membre de ladite union. »
+  définition cumul sous condition nombre_de_mandats_inférieur_ou_égal_à_trois et mandat_union_et_institution_membre_établi et disposition_contraire_des_statuts_inexistante conséquence égal à CumulUnionEtInstitutionMembre
+
+  # CSS, article R931-3-17, alinéas 1 et 2 : ni plus de trois mandats, ni cumul union et institution membre hors disposition contraire des statuts
+  définition cumul sous condition nombre_de_mandats_inférieur_ou_égal_à_trois et (mandat_union_et_institution_membre_inexistant ou (mandat_union_et_institution_membre_établi et disposition_contraire_des_statuts_établie)) conséquence égal à CumulAutorisé
+
+  # CSS, article R931-3-17, alinéas 1 et 2 : donnée nécessaire absente pour appliquer ces alinéas
+  définition cumul sous condition manque_de_donnée_nécessaire conséquence égal à DonnéeInconnueR931_3_17
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17PlusDeTroisMandats:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17PlusDeTroisMandats:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre mandats, donc plus de trois.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 4
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu faux
+  définition cas.appréciation_statuts_contraires égal à Présent contenu faux
+  assertion cas.cumul = PlusDeTroisMandats
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17PlusDeTroisMandatsPrioritaire:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17PlusDeTroisMandatsPrioritaire:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq mandats, donc plus de trois avant la règle du cumul union et institution membre.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 5
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu vrai
+  définition cas.appréciation_statuts_contraires égal à Présent contenu faux
+  assertion cas.cumul = PlusDeTroisMandats
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17CumulUnionEtInstitutionMembre:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17CumulUnionEtInstitutionMembre:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux mandats, cumul union et institution membre sans disposition contraire des statuts.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 2
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu vrai
+  définition cas.appréciation_statuts_contraires égal à Présent contenu faux
+  assertion cas.cumul = CumulUnionEtInstitutionMembre
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17CumulAutoriséSansCumul:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17CumulAutoriséSansCumul:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; trois mandats, donc pas plus de trois, et pas de cumul union et institution membre.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 3
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu faux
+  définition cas.appréciation_statuts_contraires égal à Absent
+  assertion cas.cumul = CumulAutorisé
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17CumulAutoriséDispositionContraire:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17CumulAutoriséDispositionContraire:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un mandat, cumul union et institution membre mais disposition contraire des statuts.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 1
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu vrai
+  définition cas.appréciation_statuts_contraires égal à Présent contenu vrai
+  assertion cas.cumul = CumulAutorisé
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17DonnéeInconnueNombreAbsent:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17DonnéeInconnueNombreAbsent:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de mandats absent.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Absent
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu faux
+  définition cas.appréciation_statuts_contraires égal à Présent contenu faux
+  assertion cas.cumul = DonnéeInconnueR931_3_17
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17DonnéeInconnueMandatAbsent:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17DonnéeInconnueMandatAbsent:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux mandats et mandat union et institution membre absent.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 2
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Absent
+  définition cas.appréciation_statuts_contraires égal à Présent contenu faux
+  assertion cas.cumul = DonnéeInconnueR931_3_17
+
+#[test]
+déclaration champ d'application TestCumulDePrésidencesR931_3_17DonnéeInconnueStatutsAbsents:
+  cas champ d'application CumulDePrésidencesR931_3_17
+
+champ d'application TestCumulDePrésidencesR931_3_17DonnéeInconnueStatutsAbsents:
+  définition cas.date_d_application égal à |1999-08-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux mandats, cumul union et institution membre établi et appréciation des statuts absente.
+  définition cas.nombre_de_mandats_de_président_ou_vice_président égal à Présent contenu 2
+  définition cas.mandat_dans_une_union_et_dans_une_institution_membre égal à Présent contenu vrai
+  définition cas.appréciation_statuts_contraires égal à Absent
+  assertion cas.cumul = DonnéeInconnueR931_3_17
+```

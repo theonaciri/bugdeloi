@@ -1,0 +1,88 @@
+#### Article R315-71|LEGIARTI000006897040
+
+Le taux d'intérêt alloué par la caisse des dépôts et consignations pour les sommes qui lui sont remises au titre de l'épargne-construction est celui versé aux déposants, augmenté de 0,50 p. 100, en vue de permettre aux caisses d'épargne et autres organismes agréés de faire face à leurs frais de gestion.
+
+Interface `TauxEpargneConstruction@v1`. Version applicable à compter du 1978-06-08, sans date de fin connue.
+
+```catala
+déclaration énumération ModeAugmentation:
+  -- PointsDePourcentage
+  -- Proportionnelle
+
+déclaration énumération TauxOuQualification:
+  -- TauxDéterminé contenu décimal
+  -- TauxInconnu
+  -- ÀQualifier
+
+déclaration champ d'application TauxEpargneConstruction:
+  entrée date_d_application contenu date
+  entrée taux_verse_aux_deposants contenu optionnel de décimal
+  entrée appréciation_mode_d_augmentation contenu optionnel de ModeAugmentation
+  résultat taux_interet_alloue contenu TauxOuQualification
+
+champ d'application TauxEpargneConstruction:
+  # LEGIARTI000006897040, version applicable du 1978-06-08 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1978-06-08|
+
+  # CCH, article R315-71, alinéa unique : le taux versé aux déposants est une donnée extérieure à l’article.
+  définition taux_interet_alloue égal à
+    selon taux_verse_aux_deposants sous forme
+    -- Absent : TauxInconnu
+    -- Présent contenu taux :
+      (selon appréciation_mode_d_augmentation sous forme
+       -- Absent : ÀQualifier
+       -- Présent contenu mode :
+         (selon mode sous forme
+          # CCH, article R315-71, alinéa unique : « augmenté de 0,50 p. 100 », lu en points de pourcentage.
+          -- PointsDePourcentage : TauxDéterminé contenu (taux + 0,50 %)
+          # CCH, article R315-71, alinéa unique : « augmenté de 0,50 p. 100 », lu proportionnellement (facteur 1,005).
+          -- Proportionnelle : TauxDéterminé contenu (taux * 1,005)))
+
+#[test]
+déclaration champ d'application TestTauxEpargneConstructionTauxAbsent:
+  cas champ d'application TauxEpargneConstruction
+
+champ d'application TestTauxEpargneConstructionTauxAbsent:
+  # LEGIARTI000006897040, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d’essai synthétique : taux versé absent, aucune lecture ne peut produire de taux.
+  définition cas.taux_verse_aux_deposants égal à Absent
+  définition cas.appréciation_mode_d_augmentation égal à Présent contenu PointsDePourcentage
+  assertion cas.taux_interet_alloue = TauxInconnu
+
+#[test]
+déclaration champ d'application TestTauxEpargneConstructionModeAbsent:
+  cas champ d'application TauxEpargneConstruction
+
+champ d'application TestTauxEpargneConstructionModeAbsent:
+  # LEGIARTI000006897040, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d’essai synthétique : 3,50 % versé, mais la lecture de l’augmentation n’est pas fournie.
+  définition cas.taux_verse_aux_deposants égal à Présent contenu 3,50 %
+  définition cas.appréciation_mode_d_augmentation égal à Absent
+  assertion cas.taux_interet_alloue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestTauxEpargneConstructionPoints:
+  cas champ d'application TauxEpargneConstruction
+
+champ d'application TestTauxEpargneConstructionPoints:
+  # LEGIARTI000006897040, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d’essai synthétique : 3,50 % + 0,50 point = 4,00 %.
+  définition cas.taux_verse_aux_deposants égal à Présent contenu 3,50 %
+  définition cas.appréciation_mode_d_augmentation égal à Présent contenu PointsDePourcentage
+  assertion cas.taux_interet_alloue = TauxDéterminé contenu 4,00 %
+
+#[test]
+déclaration champ d'application TestTauxEpargneConstructionProportionnel:
+  cas champ d'application TauxEpargneConstruction
+
+champ d'application TestTauxEpargneConstructionProportionnel:
+  # LEGIARTI000006897040, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  # Cas d’essai synthétique : 3,50 % × 1,005 = 3,5175 %.
+  définition cas.taux_verse_aux_deposants égal à Présent contenu 3,50 %
+  définition cas.appréciation_mode_d_augmentation égal à Présent contenu Proportionnelle
+  assertion cas.taux_interet_alloue = TauxDéterminé contenu 3,5175 %
+```

@@ -1,0 +1,367 @@
+#### Article R241-9|LEGIARTI000006905697
+
+L'examen de la situation de la personne handicapée au regard de la condition relative aux ressources est effectué au moins une fois par an. Si, à raison du montant des ressources, il y a lieu à réduction de l'allocation différentielle, cette réduction n'est appliquée que sur les mensualités à échoir. S'il y a lieu à suppression de l'allocation aucun reversement n'est demandé à l'allocataire.
+
+Interface `CasfR2419ExamenAnnuel@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L’appelant fournit le jour d’évaluation, le dernier examen effectué au regard des ressources, l’appréciation éventuelle de l’anniversaire d’un examen du 29 février et le résultat de ce dernier examen ; la sortie donne l’échéance du prochain examen, le respect de la fréquence annuelle à ce jour, l’application de la réduction aux mensualités à échoir et l’absence de reversement en cas de suppression, sans recalculer les ressources, les seuils ni les montants relevant d’autres dispositions.
+
+```catala
+déclaration énumération CasfR2419DernierExamen:
+  -- R2419ExamenLe contenu date
+  -- R2419AucunExamenAntérieur
+  -- R2419DernierExamenDateInconnue
+
+déclaration énumération CasfR2419LectureAnniversaire:
+  -- R2419AnniversaireÉcrêtéAu28Février
+  -- R2419AnniversaireReportéAu1erMars
+
+déclaration énumération CasfR2419RésultatExamen:
+  -- R2419AucuneRéductionNiSuppression
+  -- R2419RéductionDeLAllocation
+  -- R2419SuppressionDeLAllocation
+  -- R2419RésultatExamenInconnu
+
+déclaration énumération CasfR2419ÉchéanceExamen:
+  -- R2419ÉchéanceLe contenu date
+  -- R2419ÉchéanceÀQualifier
+  -- R2419AucunExamenAntérieurPourÉchéance
+  -- R2419ÉchéanceDateInconnue
+
+déclaration énumération CasfR2419FréquenceExamen:
+  -- R2419ExamenÀJour
+  -- R2419ExamenEnRetard
+  -- R2419FréquenceÀQualifier
+  -- R2419FréquenceInconnue
+
+déclaration énumération CasfR2419EffetRéduction:
+  -- R2419RéductionSurMensualitésÀÉchoir
+  -- R2419RéductionNonApplicable
+  -- R2419RéductionÀQualifier
+
+déclaration énumération CasfR2419Reversement:
+  -- R2419AucunReversementDemandé
+  -- R2419ReversementNonConcernéParArticle
+  -- R2419ReversementÀQualifier
+
+déclaration champ d'application CasfR2419ExamenAnnuel:
+  entrée date_d_application contenu date
+  entrée dernier_examen_des_ressources contenu CasfR2419DernierExamen
+  entrée appréciation_anniversaire_si_examen_un_29_février contenu optionnel de CasfR2419LectureAnniversaire
+  entrée résultat_du_dernier_examen contenu CasfR2419RésultatExamen
+  résultat échéance_du_prochain_examen contenu CasfR2419ÉchéanceExamen
+  résultat fréquence_annuelle_respectée contenu CasfR2419FréquenceExamen
+  résultat application_de_la_réduction contenu CasfR2419EffetRéduction
+  résultat reversement_en_cas_de_suppression contenu CasfR2419Reversement
+  interne date_du_dernier_examen_opt contenu optionnel de date
+  interne dernier_examen_est_un_29_février contenu booléen
+  interne anniversaire_écrêté_opt contenu optionnel de date
+  interne anniversaire_reporté_opt contenu optionnel de date
+  interne échéance_minimum_opt contenu optionnel de date
+  interne échéance_maximum_opt contenu optionnel de date
+  interne échéances_possibles_connues contenu booléen
+  interne date_avant_échéance_minimum contenu booléen
+  interne date_après_échéance_maximum contenu booléen
+
+champ d'application CasfR2419ExamenAnnuel:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  # LEGIARTI000006905697, cohérence des entrées : si aucun examen antérieur, le résultat du dernier examen est inconnu.
+  assertion si dernier_examen_des_ressources = R2419AucunExamenAntérieur alors résultat_du_dernier_examen = R2419RésultatExamenInconnu sinon vrai
+
+  définition date_du_dernier_examen_opt égal à
+    selon dernier_examen_des_ressources sous forme
+    -- R2419ExamenLe contenu jour_dernier_examen : Présent contenu jour_dernier_examen
+    -- R2419AucunExamenAntérieur : Absent
+    -- R2419DernierExamenDateInconnue : Absent
+
+  # LEGIARTI000006905697, alinéa 1 : examen au moins une fois par an ; un examen le 29 février relève du mois 2.
+  définition dernier_examen_est_un_29_février égal à
+    selon date_du_dernier_examen_opt sous forme
+    # LEGIARTI000006905697, alinéa 1 : le 29 février est 28 jours après le 1er février et 1 jour avant le 1er mars de la même année.
+    -- Présent contenu jour_dernier_examen : (entier de ((jour_dernier_examen - (Date.depuis_année_mois_jour de (Date.accès_année de jour_dernier_examen), 2, 1)) / 1 jour)) = 28 et (entier de (((Date.depuis_année_mois_jour de (Date.accès_année de jour_dernier_examen), 3, 1) - jour_dernier_examen) / 1 jour)) = 1
+    -- Absent : faux
+
+  # LEGIARTI000006905697, alinéa 1 : « au moins une fois par an », donc anniversaire à 1 an.
+  définition anniversaire_écrêté_opt égal à
+    selon date_du_dernier_examen_opt sous forme
+    # LEGIARTI000006905697, alinéa 1 : ajout de 1 an arrondi au dernier jour du mois, soit le 28 février après un 29 février.
+    -- Présent contenu jour_dernier_examen : Présent contenu (Date.ajout_arrondi_inférieur de jour_dernier_examen, 1 an)
+    -- Absent : Absent
+
+  # LEGIARTI000006905697, alinéa 1 : anniversaire à 1 an ; lecture reportée au 1er mars après un 29 février.
+  définition anniversaire_reporté_opt égal à
+    selon date_du_dernier_examen_opt sous forme
+    # LEGIARTI000006905697, alinéa 1 : 1 an arrondi au 28 février, plus 1 jour pour le 1er mars si le dernier examen est un 29 février.
+    -- Présent contenu jour_dernier_examen : si dernier_examen_est_un_29_février alors Présent contenu ((Date.ajout_arrondi_inférieur de jour_dernier_examen, 1 an) + 1 jour) sinon Présent contenu (Date.ajout_arrondi_inférieur de jour_dernier_examen, 1 an)
+    -- Absent : Absent
+
+  # LEGIARTI000006905697, alinéa 1 : l’examen est effectué au moins une fois par an, donc échéance un an après le dernier examen.
+  définition échéance_du_prochain_examen égal à
+    selon dernier_examen_des_ressources sous forme
+    -- R2419AucunExamenAntérieur : R2419AucunExamenAntérieurPourÉchéance
+    -- R2419DernierExamenDateInconnue : R2419ÉchéanceDateInconnue
+    # LEGIARTI000006905697, alinéa 1 : anniversaire à 1 an, sauf lecture d’un 29 février.
+    -- R2419ExamenLe contenu jour_dernier_examen :
+      si non dernier_examen_est_un_29_février alors R2419ÉchéanceLe contenu (Date.ajout_arrondi_inférieur de jour_dernier_examen, 1 an)
+      # LEGIARTI000006905697, alinéa 1 : lecture écrêtée au 28 février, anniversaire à 1 an.
+      sinon si (appréciation_anniversaire_si_examen_un_29_février = Présent contenu R2419AnniversaireÉcrêtéAu28Février) alors R2419ÉchéanceLe contenu (Date.ajout_arrondi_inférieur de jour_dernier_examen, 1 an)
+      # LEGIARTI000006905697, alinéa 1 : lecture reportée au 1er mars, 1 an arrondi au 28 février plus 1 jour.
+      sinon si (appréciation_anniversaire_si_examen_un_29_février = Présent contenu R2419AnniversaireReportéAu1erMars) alors R2419ÉchéanceLe contenu ((Date.ajout_arrondi_inférieur de jour_dernier_examen, 1 an) + 1 jour)
+      sinon R2419ÉchéanceÀQualifier
+
+  # LEGIARTI000006905697, alinéa 1 : borne basse des échéances possibles de l’examen annuel.
+  définition échéance_minimum_opt égal à
+    selon échéance_du_prochain_examen sous forme
+    -- R2419ÉchéanceLe contenu jour_échéance : Présent contenu jour_échéance
+    -- R2419ÉchéanceÀQualifier : anniversaire_écrêté_opt
+    -- R2419AucunExamenAntérieurPourÉchéance : Absent
+    -- R2419ÉchéanceDateInconnue : Absent
+
+  # LEGIARTI000006905697, alinéa 1 : borne haute des échéances possibles de l’examen annuel.
+  définition échéance_maximum_opt égal à
+    selon échéance_du_prochain_examen sous forme
+    -- R2419ÉchéanceLe contenu jour_échéance : Présent contenu jour_échéance
+    -- R2419ÉchéanceÀQualifier : anniversaire_reporté_opt
+    -- R2419AucunExamenAntérieurPourÉchéance : Absent
+    -- R2419ÉchéanceDateInconnue : Absent
+
+  # LEGIARTI000006905697, alinéa 1 : sans examen antérieur ou avec une date inconnue, aucun point de départ n’est calculable.
+  définition échéances_possibles_connues égal à
+    si échéance_du_prochain_examen = R2419AucunExamenAntérieurPourÉchéance alors faux
+    sinon si échéance_du_prochain_examen = R2419ÉchéanceDateInconnue alors faux
+    sinon vrai
+
+  définition date_avant_échéance_minimum égal à
+    selon échéance_minimum_opt sous forme
+    -- Présent contenu borne_minimum : date_d_application < borne_minimum
+    -- Absent : faux
+
+  définition date_après_échéance_maximum égal à
+    selon échéance_maximum_opt sous forme
+    -- Présent contenu borne_maximum : date_d_application > borne_maximum
+    -- Absent : faux
+
+  # LEGIARTI000006905697, alinéa 1 : examen au moins une fois par an, apprécié avant la borne basse, après la borne haute, ou entre les deux le jour de l’échéance.
+  définition fréquence_annuelle_respectée égal à
+    si non échéances_possibles_connues alors R2419FréquenceInconnue
+    sinon si date_avant_échéance_minimum alors R2419ExamenÀJour
+    sinon si date_après_échéance_maximum alors R2419ExamenEnRetard
+    sinon R2419FréquenceÀQualifier
+
+  # LEGIARTI000006905697, alinéa 2 : si réduction à raison des ressources, elle n’est appliquée que sur les mensualités à échoir.
+  définition application_de_la_réduction égal à
+    selon résultat_du_dernier_examen sous forme
+    # LEGIARTI000006905697, alinéa 2 : réduction uniquement sur les mensualités à échoir.
+    -- R2419RéductionDeLAllocation : R2419RéductionSurMensualitésÀÉchoir
+    # LEGIARTI000006905697, alinéas 2 et 3 : ni réduction ni suppression, ou suppression sans réduction à appliquer.
+    -- R2419AucuneRéductionNiSuppression : R2419RéductionNonApplicable
+    -- R2419SuppressionDeLAllocation : R2419RéductionNonApplicable
+    # LEGIARTI000006905697, alinéa 2 : résultat inconnu, effet de la réduction à qualifier.
+    -- R2419RésultatExamenInconnu : R2419RéductionÀQualifier
+
+  # LEGIARTI000006905697, alinéa 3 : s’il y a lieu à suppression, aucun reversement n’est demandé.
+  définition reversement_en_cas_de_suppression égal à
+    selon résultat_du_dernier_examen sous forme
+    # LEGIARTI000006905697, alinéa 3 : suppression, aucun reversement demandé.
+    -- R2419SuppressionDeLAllocation : R2419AucunReversementDemandé
+    # LEGIARTI000006905697, alinéa 3 : hors suppression, l’article ne statue pas sur un reversement.
+    -- R2419AucuneRéductionNiSuppression : R2419ReversementNonConcernéParArticle
+    -- R2419RéductionDeLAllocation : R2419ReversementNonConcernéParArticle
+    # LEGIARTI000006905697, alinéa 3 : résultat inconnu, reversement à qualifier.
+    -- R2419RésultatExamenInconnu : R2419ReversementÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel01:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel01:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : dernier examen le 2004-01-15, absent du texte ; échéance le 2005-01-15, avant laquelle l’examen est à jour.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2004-01-15|
+  # Cas d’essai synthétique : aucune appréciation d’anniversaire, absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Absent
+  # Cas d’essai synthétique : aucune réduction ni suppression, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419AucuneRéductionNiSuppression
+  # Cas d’essai synthétique : échéance attendue le 2005-01-15, examen à jour, réduction non applicable, reversement non concerné.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2005-01-15|
+  assertion cas.fréquence_annuelle_respectée = R2419ExamenÀJour
+  assertion cas.application_de_la_réduction = R2419RéductionNonApplicable
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementNonConcernéParArticle
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel02:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel02:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : dernier examen le 2003-01-15, absent du texte ; échéance le 2004-01-15, déjà dépassée.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2003-01-15|
+  # Cas d’essai synthétique : aucune appréciation d’anniversaire, absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Absent
+  # Cas d’essai synthétique : réduction de l’allocation, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419RéductionDeLAllocation
+  # Cas d’essai synthétique : échéance attendue le 2004-01-15, examen en retard, réduction sur mensualités à échoir.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2004-01-15|
+  assertion cas.fréquence_annuelle_respectée = R2419ExamenEnRetard
+  assertion cas.application_de_la_réduction = R2419RéductionSurMensualitésÀÉchoir
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementNonConcernéParArticle
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel03:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel03:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : dernier examen le 2003-10-26, absent du texte ; échéance le 2004-10-26, jour même de l’évaluation.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2003-10-26|
+  # Cas d’essai synthétique : aucune appréciation d’anniversaire, absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Absent
+  # Cas d’essai synthétique : suppression de l’allocation, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419SuppressionDeLAllocation
+  # Cas d’essai synthétique : échéance attendue le 2004-10-26, fréquence à qualifier le jour même, aucun reversement demandé.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2004-10-26|
+  assertion cas.fréquence_annuelle_respectée = R2419FréquenceÀQualifier
+  assertion cas.application_de_la_réduction = R2419RéductionNonApplicable
+  assertion cas.reversement_en_cas_de_suppression = R2419AucunReversementDemandé
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel04:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel04:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : aucun examen antérieur, valeur absente du texte.
+  définition cas.dernier_examen_des_ressources égal à R2419AucunExamenAntérieur
+  # Cas d’essai synthétique : aucune appréciation d’anniversaire, absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Absent
+  # Cas d’essai synthétique : résultat inconnu, cohérent avec l’absence d’examen antérieur.
+  définition cas.résultat_du_dernier_examen égal à R2419RésultatExamenInconnu
+  # Cas d’essai synthétique : aucun examen antérieur pour l’échéance, fréquence inconnue, réduction et reversement à qualifier.
+  assertion cas.échéance_du_prochain_examen = R2419AucunExamenAntérieurPourÉchéance
+  assertion cas.fréquence_annuelle_respectée = R2419FréquenceInconnue
+  assertion cas.application_de_la_réduction = R2419RéductionÀQualifier
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel05:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel05:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : date du dernier examen inconnue, valeur absente du texte.
+  définition cas.dernier_examen_des_ressources égal à R2419DernierExamenDateInconnue
+  # Cas d’essai synthétique : aucune appréciation d’anniversaire, absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Absent
+  # Cas d’essai synthétique : aucune réduction ni suppression, valeur connue malgré la date inconnue.
+  définition cas.résultat_du_dernier_examen égal à R2419AucuneRéductionNiSuppression
+  # Cas d’essai synthétique : échéance de date inconnue, fréquence inconnue, mais réduction et reversement tranchés par le résultat connu.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceDateInconnue
+  assertion cas.fréquence_annuelle_respectée = R2419FréquenceInconnue
+  assertion cas.application_de_la_réduction = R2419RéductionNonApplicable
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementNonConcernéParArticle
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel06:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel06:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : cette date est postérieure au début de version.
+  # Cas d’essai synthétique : évaluation le 2005-02-28, absente du texte ; borne basse des échéances possibles d’un examen du 2004-02-29.
+  définition cas.date_d_application égal à |2005-02-28|
+  # Cas d’essai synthétique : dernier examen le 2004-02-29, absent du texte ; échéances possibles les 2005-02-28 et 2005-03-01.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2004-02-29|
+  # Cas d’essai synthétique : aucune appréciation d’anniversaire, absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Absent
+  # Cas d’essai synthétique : aucune réduction ni suppression, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419AucuneRéductionNiSuppression
+  # Cas d’essai synthétique : échéance et fréquence à qualifier entre le 2005-02-28 et le 2005-03-01.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceÀQualifier
+  assertion cas.fréquence_annuelle_respectée = R2419FréquenceÀQualifier
+  assertion cas.application_de_la_réduction = R2419RéductionNonApplicable
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementNonConcernéParArticle
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel07:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel07:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : dernier examen le 2004-02-29, absent du texte ; anniversaire écrêté au 2005-02-28.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2004-02-29|
+  # Cas d’essai synthétique : anniversaire écrêté au 28 février, lecture absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Présent contenu R2419AnniversaireÉcrêtéAu28Février
+  # Cas d’essai synthétique : réduction de l’allocation, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419RéductionDeLAllocation
+  # Cas d’essai synthétique : échéance attendue le 2005-02-28, examen à jour, réduction sur mensualités à échoir.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2005-02-28|
+  assertion cas.fréquence_annuelle_respectée = R2419ExamenÀJour
+  assertion cas.application_de_la_réduction = R2419RéductionSurMensualitésÀÉchoir
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementNonConcernéParArticle
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel08:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel08:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : dernier examen le 2004-02-29, absent du texte ; anniversaire reporté au 2005-03-01.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2004-02-29|
+  # Cas d’essai synthétique : anniversaire reporté au 1er mars, lecture absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Présent contenu R2419AnniversaireReportéAu1erMars
+  # Cas d’essai synthétique : suppression de l’allocation, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419SuppressionDeLAllocation
+  # Cas d’essai synthétique : échéance attendue le 2005-03-01, examen à jour, aucun reversement demandé.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2005-03-01|
+  assertion cas.fréquence_annuelle_respectée = R2419ExamenÀJour
+  assertion cas.application_de_la_réduction = R2419RéductionNonApplicable
+  assertion cas.reversement_en_cas_de_suppression = R2419AucunReversementDemandé
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel09:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel09:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : cette date est postérieure au début de version.
+  # Cas d’essai synthétique : évaluation le 2005-02-28, absente du texte ; avant l’échéance reportée retenue au 2005-03-01.
+  définition cas.date_d_application égal à |2005-02-28|
+  # Cas d’essai synthétique : dernier examen le 2004-02-29, absent du texte ; échéance reportée au 2005-03-01.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2004-02-29|
+  # Cas d’essai synthétique : anniversaire reporté au 1er mars, lecture absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Présent contenu R2419AnniversaireReportéAu1erMars
+  # Cas d’essai synthétique : résultat inconnu, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419RésultatExamenInconnu
+  # Cas d’essai synthétique : échéance attendue le 2005-03-01 et examen à jour, réduction et reversement à qualifier.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2005-03-01|
+  assertion cas.fréquence_annuelle_respectée = R2419ExamenÀJour
+  assertion cas.application_de_la_réduction = R2419RéductionÀQualifier
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR2419ExamenAnnuel10:
+  cas champ d'application CasfR2419ExamenAnnuel
+
+champ d'application TestCasfR2419ExamenAnnuel10:
+  # LEGIARTI000006905697, version applicable du 2004-10-26 : cette date est postérieure au début de version.
+  # Cas d’essai synthétique : évaluation le 2005-03-01, absente du texte ; après l’échéance écrêtée retenue au 2005-02-28.
+  définition cas.date_d_application égal à |2005-03-01|
+  # Cas d’essai synthétique : dernier examen le 2004-02-29, absent du texte ; échéance écrêtée au 2005-02-28.
+  définition cas.dernier_examen_des_ressources égal à R2419ExamenLe contenu |2004-02-29|
+  # Cas d’essai synthétique : anniversaire écrêté au 28 février, lecture absente du texte.
+  définition cas.appréciation_anniversaire_si_examen_un_29_février égal à Présent contenu R2419AnniversaireÉcrêtéAu28Février
+  # Cas d’essai synthétique : aucune réduction ni suppression, valeur absente du texte.
+  définition cas.résultat_du_dernier_examen égal à R2419AucuneRéductionNiSuppression
+  # Cas d’essai synthétique : échéance attendue le 2005-02-28, examen en retard après l’échéance retenue.
+  assertion cas.échéance_du_prochain_examen = R2419ÉchéanceLe contenu |2005-02-28|
+  assertion cas.fréquence_annuelle_respectée = R2419ExamenEnRetard
+  assertion cas.application_de_la_réduction = R2419RéductionNonApplicable
+  assertion cas.reversement_en_cas_de_suppression = R2419ReversementNonConcernéParArticle
+```

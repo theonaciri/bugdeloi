@@ -1,0 +1,243 @@
+#### Article L511-2|LEGIARTI000006798114
+
+Toute personne dénuée de ressources et âgée de plus de seize ans doit recevoir de la commune dans laquelle elle se trouve un abri, l'entretien indispensable, les soins et prescriptions nécessaires en cas de maladie ainsi que des funérailles décentes. L'aide est accordée sans préjudice du droit de réclamer le remboursement des frais à la commune dans laquelle la personne dénuée de ressources a son domicile de secours communal.
+
+Interface `AideCommunalePersonneDénuéeDeRessourcesL511_2@v1`. Version applicable à compter du 2002-01-18, sans date de fin connue.
+
+L'appelant fournit la date d'application, la date de naissance éventuelle, l'appréciation du dénuement de ressources et, pour le jour du seizième anniversaire, l'appréciation de la lecture de « plus de seize ans ». La sortie dit si l'aide énumérée par l'article est due par la commune de présence, non due par cet article, inconnue faute de date de naissance, ou à qualifier.
+
+```catala
+déclaration énumération LecturePlusDeSeizeAnsL511_2:
+  -- SeizièmeAnniversaireExclu
+  -- SeizièmeAnniversaireInclus
+
+déclaration énumération DroitÀLAideCommunaleL511_2:
+  -- AideDueParLaCommuneDePrésence
+  -- AideNonDueParCetArticle
+  -- ConditionInconnueL511_2
+  -- LectureÀQualifierL511_2
+
+déclaration champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2:
+  entrée date_d_application contenu date
+  entrée date_de_naissance contenu optionnel de date
+  entrée appréciation_dénuée_de_ressources contenu optionnel de booléen
+  entrée appréciation_lecture_de_plus_de_seize_ans contenu optionnel de LecturePlusDeSeizeAnsL511_2
+  résultat droit_à_l_aide contenu DroitÀLAideCommunaleL511_2
+  interne denuement_faux contenu booléen
+  interne denuement_vrai contenu booléen
+  interne denuement_absent contenu booléen
+  interne naissance_absente contenu booléen
+  interne candidat_seizieme_anniversaire contenu optionnel de date
+  interne mois_de_naissance contenu optionnel de entier
+  interne jour_de_naissance contenu optionnel de entier
+  interne mois_du_candidat contenu optionnel de entier
+  interne jour_du_candidat contenu optionnel de entier
+  interne anniversaire_inexistant contenu booléen
+  interne avant_seizieme_anniversaire contenu booléen
+  interne jour_du_seizieme_anniversaire contenu booléen
+  interne apres_seizieme_anniversaire contenu booléen
+  interne lecture_absente contenu booléen
+  interne lecture_exclut_seizieme_anniversaire contenu booléen
+  interne lecture_inclut_seizieme_anniversaire contenu booléen
+
+champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2002-01-18|
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : « âgée de plus de seize ans » ; le seizième anniversaire s’obtient seize ans après la naissance.
+  définition candidat_seizieme_anniversaire égal à
+    selon date_de_naissance sous forme
+    -- Présent contenu naissance : Présent contenu (Date.ajout_arrondi_inférieur de naissance, 16 an)
+    -- Absent : Absent
+
+  définition mois_de_naissance égal à
+    selon date_de_naissance sous forme
+    -- Présent contenu naissance : Présent contenu (Date.accès_mois de naissance)
+    -- Absent : Absent
+
+  définition jour_de_naissance égal à
+    selon date_de_naissance sous forme
+    -- Présent contenu naissance : Présent contenu (Date.accès_jour de naissance)
+    -- Absent : Absent
+
+  définition mois_du_candidat égal à
+    selon candidat_seizieme_anniversaire sous forme
+    -- Présent contenu anniversaire_candidat : Présent contenu (Date.accès_mois de anniversaire_candidat)
+    -- Absent : Absent
+
+  définition jour_du_candidat égal à
+    selon candidat_seizieme_anniversaire sous forme
+    -- Présent contenu anniversaire_candidat : Présent contenu (Date.accès_jour de anniversaire_candidat)
+    -- Absent : Absent
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : un candidat ramené par arrondi inférieur au vingt-huit février alors que la naissance est un vingt-neuf février signale un seizième anniversaire inexistant, dans une année non bissextile.
+  définition anniversaire_inexistant égal à
+    non (mois_du_candidat = mois_de_naissance et jour_du_candidat = jour_de_naissance)
+
+  définition denuement_faux égal à appréciation_dénuée_de_ressources = Présent contenu faux
+  définition denuement_vrai égal à appréciation_dénuée_de_ressources = Présent contenu vrai
+  définition denuement_absent égal à appréciation_dénuée_de_ressources = Absent
+  définition naissance_absente égal à date_de_naissance = Absent
+
+  définition avant_seizieme_anniversaire égal à
+    selon candidat_seizieme_anniversaire sous forme
+    -- Présent contenu anniversaire : date_d_application < anniversaire
+    -- Absent : faux
+
+  définition jour_du_seizieme_anniversaire égal à
+    selon candidat_seizieme_anniversaire sous forme
+    -- Présent contenu anniversaire : date_d_application = anniversaire
+    -- Absent : faux
+
+  définition apres_seizieme_anniversaire égal à
+    selon candidat_seizieme_anniversaire sous forme
+    -- Présent contenu anniversaire : date_d_application > anniversaire
+    -- Absent : faux
+
+  définition lecture_absente égal à appréciation_lecture_de_plus_de_seize_ans = Absent
+  définition lecture_exclut_seizieme_anniversaire égal à
+    appréciation_lecture_de_plus_de_seize_ans = Présent contenu SeizièmeAnniversaireExclu
+  définition lecture_inclut_seizieme_anniversaire égal à
+    appréciation_lecture_de_plus_de_seize_ans = Présent contenu SeizièmeAnniversaireInclus
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : l’aide ne vise que la personne « dénuée de ressources ».
+  définition droit_à_l_aide sous condition denuement_faux conséquence égal à AideNonDueParCetArticle
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : l’âge se calcule à partir de la naissance ; sans date de naissance, la condition d’âge est inconnue.
+  définition droit_à_l_aide sous condition non denuement_faux et naissance_absente conséquence égal à ConditionInconnueL511_2
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : si le seizième anniversaire n’existe pas, la condition d’âge est à qualifier.
+  définition droit_à_l_aide sous condition non denuement_faux et non naissance_absente et anniversaire_inexistant conséquence égal à LectureÀQualifierL511_2
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : avant le seizième anniversaire, la personne n’a pas plus de seize ans.
+  définition droit_à_l_aide sous condition non denuement_faux et non naissance_absente et non anniversaire_inexistant et avant_seizieme_anniversaire conséquence égal à AideNonDueParCetArticle
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : le jour du seizième anniversaire, sans appréciation de la lecture de « plus de seize ans », la lecture est à qualifier.
+  définition droit_à_l_aide sous condition non denuement_faux et non naissance_absente et non anniversaire_inexistant et non avant_seizieme_anniversaire et jour_du_seizieme_anniversaire et lecture_absente conséquence égal à LectureÀQualifierL511_2
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : le jour du seizième anniversaire, dans la lecture qui exclut ce jour, la personne n’a pas plus de seize ans.
+  définition droit_à_l_aide sous condition non denuement_faux et non naissance_absente et non anniversaire_inexistant et non avant_seizieme_anniversaire et jour_du_seizieme_anniversaire et lecture_exclut_seizieme_anniversaire et non lecture_absente conséquence égal à AideNonDueParCetArticle
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : lorsque l’âge est atteint et que le dénuement de ressources n’est pas apprécié, la lecture est à qualifier.
+  définition droit_à_l_aide sous condition non denuement_faux et non naissance_absente et non anniversaire_inexistant et non avant_seizieme_anniversaire et non (jour_du_seizieme_anniversaire et lecture_absente) et non (jour_du_seizieme_anniversaire et lecture_exclut_seizieme_anniversaire) et denuement_absent et (apres_seizieme_anniversaire ou (jour_du_seizieme_anniversaire et lecture_inclut_seizieme_anniversaire)) conséquence égal à LectureÀQualifierL511_2
+
+  # LEGIARTI000006798114, alinéa unique, première phrase : la personne dénuée de ressources et âgée de plus de seize ans doit recevoir l’aide de la commune dans laquelle elle se trouve.
+  définition droit_à_l_aide sous condition non denuement_faux et non naissance_absente et non anniversaire_inexistant et non avant_seizieme_anniversaire et non (jour_du_seizieme_anniversaire et lecture_absente) et non (jour_du_seizieme_anniversaire et lecture_exclut_seizieme_anniversaire) et non denuement_absent et denuement_vrai et (apres_seizieme_anniversaire ou (jour_du_seizieme_anniversaire et lecture_inclut_seizieme_anniversaire)) conséquence égal à AideDueParLaCommuneDePrésence
+
+#[test]
+déclaration champ d'application TestAideDueApresSeiziemeAnniversaire:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestAideDueApresSeiziemeAnniversaire:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seizième anniversaire le 2002-01-17, la veille de la date d’application.
+  définition personne.date_de_naissance égal à Présent contenu |1986-01-17|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = AideDueParLaCommuneDePrésence
+
+#[test]
+déclaration champ d'application TestAideDueJourSeiziemeAnniversaireInclus:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestAideDueJourSeiziemeAnniversaireInclus:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seizième anniversaire le jour même de la date d’application, lecture incluse.
+  définition personne.date_de_naissance égal à Présent contenu |1986-01-18|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Présent contenu SeizièmeAnniversaireInclus
+  assertion personne.droit_à_l_aide = AideDueParLaCommuneDePrésence
+
+#[test]
+déclaration champ d'application TestAideNonDueJourSeiziemeAnniversaireExclu:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestAideNonDueJourSeiziemeAnniversaireExclu:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seizième anniversaire le jour même de la date d’application, lecture exclue.
+  définition personne.date_de_naissance égal à Présent contenu |1986-01-18|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Présent contenu SeizièmeAnniversaireExclu
+  assertion personne.droit_à_l_aide = AideNonDueParCetArticle
+
+#[test]
+déclaration champ d'application TestLectureJourSeiziemeAnniversaireSansAppreciation:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestLectureJourSeiziemeAnniversaireSansAppreciation:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seizième anniversaire le jour même de la date d’application, sans appréciation de la lecture.
+  définition personne.date_de_naissance égal à Présent contenu |1986-01-18|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = LectureÀQualifierL511_2
+
+#[test]
+déclaration champ d'application TestAideNonDueAvantSeiziemeAnniversaire:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestAideNonDueAvantSeiziemeAnniversaire:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seizième anniversaire le 2002-01-19, le lendemain de la date d’application.
+  définition personne.date_de_naissance égal à Présent contenu |1986-01-19|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = AideNonDueParCetArticle
+
+#[test]
+déclaration champ d'application TestAideNonDuePersonneNonDenueeDeRessources:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestAideNonDuePersonneNonDenueeDeRessources:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne adulte appréciée non dénuée de ressources.
+  définition personne.date_de_naissance égal à Présent contenu |1980-01-01|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu faux
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = AideNonDueParCetArticle
+
+#[test]
+déclaration champ d'application TestConditionInconnueNaissanceAbsente:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestConditionInconnueNaissanceAbsente:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date de naissance absente, dénuement apprécié vrai.
+  définition personne.date_de_naissance égal à Absent
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = ConditionInconnueL511_2
+
+#[test]
+déclaration champ d'application TestLectureDenuementAbsentApresSeiziemeAnniversaire:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestLectureDenuementAbsentApresSeiziemeAnniversaire:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2002-01-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne adulte sans appréciation du dénuement de ressources.
+  définition personne.date_de_naissance égal à Présent contenu |1980-01-01|
+  définition personne.appréciation_dénuée_de_ressources égal à Absent
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = LectureÀQualifierL511_2
+
+#[test]
+déclaration champ d'application TestLectureSeiziemeAnniversaireInexistant:
+  personne champ d'application AideCommunalePersonneDénuéeDeRessourcesL511_2
+
+champ d'application TestLectureSeiziemeAnniversaireInexistant:
+  # LEGIARTI000006798114, version applicable du 2002-01-18 : la version ne vaut qu’à compter de cette date.
+  définition personne.date_d_application égal à |2100-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance un 29 février, année du seizième anniversaire non bissextile, date d’application postérieure au 28 février candidat.
+  définition personne.date_de_naissance égal à Présent contenu |2084-02-29|
+  définition personne.appréciation_dénuée_de_ressources égal à Présent contenu vrai
+  définition personne.appréciation_lecture_de_plus_de_seize_ans égal à Absent
+  assertion personne.droit_à_l_aide = LectureÀQualifierL511_2
+```

@@ -1,0 +1,205 @@
+#### Article L241-2|LEGIARTI000006797040
+
+Les personnes qui étaient bénéficiaires de l'allocation mensuelle aux infirmes, aveugles et grands infirmes, de l'allocation supplémentaire ou de la majoration spéciale pour aide constante d'une tierce personne, de l'allocation spéciale aux parents de mineurs grands infirmes ou de l'allocation de compensation aux grands infirmes travailleurs, ne peuvent voir réduit, du fait de l'application du présent titre, le montant total des avantages qu'elles percevaient au titre desdites allocations. Une allocation différentielle leur est, en tant que de besoin, versée au titre de l'aide sociale. Cette allocation est périodiquement réévaluée dans des conditions fixées par voie réglementaire.
+
+Interface `AllocationDifférentielle@v1`. Version applicable à compter du 2000-12-23, sans date de fin connue.
+
+L'appelant fournit le territoire, les anciennes allocations perçues, les deux montants perçus possibles, le montant total dû au titre du présent titre et, le cas échéant, l'appréciation de la lecture retenue ; la sortie indique le montant différentiel ou l'état qui s'y oppose. La réévaluation périodique fixée par voie réglementaire n'est pas calculée.
+
+```catala
+déclaration énumération AllocationAncienne:
+  -- AllocationMensuelleInfirmesAveuglesGrandsInfirmes
+  -- AllocationSupplémentaire
+  -- MajorationSpécialeAideConstanteTiercePersonne
+  -- AllocationSpécialeParentsMineursGrandsInfirmes
+  -- AllocationCompensationGrandsInfirmesTravailleurs
+
+déclaration énumération Territoire:
+  -- SaintPierreEtMiquelon
+  -- Autre
+
+déclaration énumération LectureDuMontantPerçuL241_2:
+  -- MontantÀLaVeilleDuTitre
+  -- MontantActualiséÀLaDateDuCalcul
+
+déclaration énumération ÉtatDeLAllocationDifférentielleL241_2:
+  -- Montant contenu argent
+  -- NonApplicable
+  -- DonnéeInconnue
+  -- LectureÀQualifier
+
+déclaration champ d'application AllocationDifférentielle:
+  entrée date_d_application contenu date
+  entrée territoire contenu Territoire
+  entrée allocations_percues contenu liste de AllocationAncienne
+  entrée montant_perçu_à_la_veille_du_titre contenu optionnel de argent
+  entrée montant_perçu_actualisé_à_la_date_du_calcul contenu optionnel de argent
+  entrée montant_total_avantages_dus_au_titre contenu optionnel de argent
+  entrée appréciation_lecture_du_montant_perçu contenu optionnel de LectureDuMontantPerçuL241_2
+  résultat allocation_différentielle contenu ÉtatDeLAllocationDifférentielleL241_2
+  interne hors_champ contenu booléen
+  interne lecture_à_qualifier contenu booléen
+  interne montant_perçu_retenu contenu optionnel de argent
+
+champ d'application AllocationDifférentielle:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2000-12-23|
+  # LEGIARTI000006797040, alinéa 1 : les personnes bénéficiaires d’une des allocations énumérées ; note LEGI (L531-1, hors empreinte) : article non applicable à Saint-Pierre-et-Miquelon.
+  définition hors_champ égal à
+    si territoire = SaintPierreEtMiquelon alors vrai
+    # LEGIARTI000006797040, alinéa 1 : aucune allocation énumérée perçue laisse la personne hors du champ.
+    sinon si (nombre de allocations_percues) = 0 alors vrai
+    sinon faux
+  # LEGIARTI000006797040, alinéa 1 : « le montant total des avantages qu’elles percevaient » ne tranche pas entre les deux montants reçus en entrée.
+  définition lecture_à_qualifier égal à
+    si appréciation_lecture_du_montant_perçu = Absent et
+      non (montant_perçu_à_la_veille_du_titre = Absent) et
+      non (montant_perçu_actualisé_à_la_date_du_calcul = Absent) et
+      non (montant_perçu_à_la_veille_du_titre = montant_perçu_actualisé_à_la_date_du_calcul) alors vrai
+    sinon faux
+  # LEGIARTI000006797040, alinéa 1 : le montant perçu retenu est celui de la lecture reçue, ou le montant commun aux deux lectures quand elles concordent.
+  définition montant_perçu_retenu égal à
+    si appréciation_lecture_du_montant_perçu = Présent contenu MontantÀLaVeilleDuTitre alors montant_perçu_à_la_veille_du_titre
+    sinon si appréciation_lecture_du_montant_perçu = Présent contenu MontantActualiséÀLaDateDuCalcul alors montant_perçu_actualisé_à_la_date_du_calcul
+    sinon si montant_perçu_à_la_veille_du_titre = montant_perçu_actualisé_à_la_date_du_calcul alors montant_perçu_à_la_veille_du_titre
+    sinon Absent
+  # LEGIARTI000006797040, alinéas 1 et 2 : l’écart positif entre le montant perçu et le montant dû est versé en tant que de besoin.
+  définition allocation_différentielle égal à
+    si hors_champ alors NonApplicable
+    sinon si lecture_à_qualifier alors LectureÀQualifier
+    sinon selon montant_perçu_retenu sous forme
+      -- Absent : DonnéeInconnue
+      -- Présent contenu montant_perçu :
+        selon montant_total_avantages_dus_au_titre sous forme
+        -- Absent : DonnéeInconnue
+        # LEGIARTI000006797040, alinéa 2 : « en tant que de besoin » ; sans écart positif, l’allocation différentielle vaut 0 €.
+        -- Présent contenu montant_dû : Montant contenu (si montant_perçu > montant_dû alors montant_perçu - montant_dû sinon 0 €)
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleMontantVeille:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleMontantVeille:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à [AllocationMensuelleInfirmesAveuglesGrandsInfirmes]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture à la veille retenue, 1 200 € − 800 € = 400 €.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 200 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 1 300 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Présent contenu MontantÀLaVeilleDuTitre
+  assertion cas.allocation_différentielle = Montant contenu 400 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleMontantActualiséZéro:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleMontantActualiséZéro:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à [AllocationSupplémentaire]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture actualisée retenue, 900 € − 1 100 € sans écart positif, soit 0 €.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 900 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 1 100 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Présent contenu MontantActualiséÀLaDateDuCalcul
+  assertion cas.allocation_différentielle = Montant contenu 0 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleMontantsÉgaux:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleMontantsÉgaux:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à [MajorationSpécialeAideConstanteTiercePersonne]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; montants perçus égaux sans appréciation, 1 000 € − 700 € = 300 €.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 1 000 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 700 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Absent
+  assertion cas.allocation_différentielle = Montant contenu 300 €
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleTerritoireExclu:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleTerritoireExclu:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à SaintPierreEtMiquelon
+  définition cas.allocations_percues égal à [AllocationSpécialeParentsMineursGrandsInfirmes]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; territoire exclu, donc non applicable.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 1 000 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Absent
+  assertion cas.allocation_différentielle = NonApplicable
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleAucuneAllocation:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleAucuneAllocation:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à []
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune allocation énumérée, donc non applicable.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 1 000 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Absent
+  assertion cas.allocation_différentielle = NonApplicable
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleDûAbsent:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleDûAbsent:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à [AllocationCompensationGrandsInfirmesTravailleurs]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; montant dû absent, donc donnée inconnue.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 1 000 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Absent
+  définition cas.appréciation_lecture_du_montant_perçu égal à Absent
+  assertion cas.allocation_différentielle = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestAllocationDifférentiellePerçuRetenuAbsent:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentiellePerçuRetenuAbsent:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à [AllocationMensuelleInfirmesAveuglesGrandsInfirmes]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture actualisée retenue mais montant actualisé absent, donc donnée inconnue.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Absent
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Présent contenu MontantActualiséÀLaDateDuCalcul
+  assertion cas.allocation_différentielle = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestAllocationDifférentielleLectureÀQualifier:
+  cas champ d'application AllocationDifférentielle
+
+champ d'application TestAllocationDifférentielleLectureÀQualifier:
+  # LEGIARTI000006797040, version applicable du 2000-12-23 : premier jour de la version.
+  définition cas.date_d_application égal à |2000-12-23|
+  définition cas.territoire égal à Autre
+  définition cas.allocations_percues égal à [AllocationSupplémentaire]
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; montants perçus différents sans appréciation reçue, donc lecture à qualifier.
+  définition cas.montant_perçu_à_la_veille_du_titre égal à Présent contenu 1 000 €
+  définition cas.montant_perçu_actualisé_à_la_date_du_calcul égal à Présent contenu 1 200 €
+  définition cas.montant_total_avantages_dus_au_titre égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_montant_perçu égal à Absent
+  assertion cas.allocation_différentielle = LectureÀQualifier
+```

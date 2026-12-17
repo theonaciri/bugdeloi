@@ -1,0 +1,131 @@
+#### Article L2261-8|LEGIARTI000006901786
+
+L'avenant portant révision de tout ou partie d'une convention ou d'un accord se substitue de plein droit aux stipulations de la convention ou de l'accord qu'il modifie. Il est opposable, dans des conditions de dépôt prévues à l'article L. 2231-6, à l'ensemble des employeurs et des salariés liés par la convention ou l'accord.
+
+Interface `RevisionConventionCollectiveL2261_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la constatation que l'avenant modifie la stipulation, le lien de la personne à la convention ou à l'accord et l'état du dépôt ; la sortie donne le texte applicable à la stipulation et l'opposabilité à la personne.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération RevisionConventionCollectiveL2261_8Dépôt:
+  -- DépôtConforme
+  -- DépôtAbsent
+  -- DépôtNonConforme
+  -- DépôtInconnu
+
+déclaration énumération RevisionConventionCollectiveL2261_8Stipulation:
+  -- Avenant
+  -- ConventionOuAccordInitial
+
+déclaration énumération RevisionConventionCollectiveL2261_8Opposabilité:
+  -- OpposableÀLaPersonneLiée
+  -- InopposableÀLaPersonneLiée
+  -- OpposabilitéÀQualifier
+  -- HorsChampPersonneNonLiée
+
+déclaration champ d'application RevisionConventionCollectiveL2261_8:
+  entrée date_d_application contenu date
+  entrée stipulation_concernee_modifiée_par_l_avenant contenu booléen
+  entrée appréciation_personne_liée_par_la_convention_ou_l_accord contenu booléen
+  entrée dépôt contenu RevisionConventionCollectiveL2261_8Dépôt
+  résultat texte_applicable_à_la_stipulation contenu RevisionConventionCollectiveL2261_8Stipulation
+  résultat opposabilité_à_la_personne contenu RevisionConventionCollectiveL2261_8Opposabilité
+  interne opposabilité_si_liée contenu RevisionConventionCollectiveL2261_8Opposabilité
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application RevisionConventionCollectiveL2261_8:
+  # LEGIARTI000006901786, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2261-8, première phrase : l’avenant se substitue de plein droit aux stipulations qu’il modifie.
+  définition texte_applicable_à_la_stipulation égal à
+    si stipulation_concernee_modifiée_par_l_avenant alors Avenant sinon ConventionOuAccordInitial
+
+  # Article L2261-8, seconde phrase, et article L. 2231-6 : le dépôt conditionne l’opposabilité aux personnes liées.
+  définition opposabilité_si_liée égal à
+    selon dépôt sous forme
+    -- DépôtConforme : OpposableÀLaPersonneLiée
+    -- DépôtAbsent : InopposableÀLaPersonneLiée
+    -- DépôtNonConforme : InopposableÀLaPersonneLiée
+    -- DépôtInconnu : OpposabilitéÀQualifier
+
+  # Article L2261-8, seconde phrase : l’opposabilité ne vise que les employeurs et salariés liés par la convention ou l’accord.
+  définition opposabilité_à_la_personne égal à
+    si appréciation_personne_liée_par_la_convention_ou_l_accord alors opposabilité_si_liée sinon HorsChampPersonneNonLiée
+
+#[test]
+déclaration champ d'application TestRevisionConventionCollectiveL2261_8AvenantOpposable:
+  cas champ d'application RevisionConventionCollectiveL2261_8
+
+champ d'application TestRevisionConventionCollectiveL2261_8AvenantOpposable:
+  # LEGIARTI000006901786, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’avenant modifie la stipulation et le dépôt est conforme.
+  définition cas.stipulation_concernee_modifiée_par_l_avenant égal à vrai
+  définition cas.appréciation_personne_liée_par_la_convention_ou_l_accord égal à vrai
+  définition cas.dépôt égal à DépôtConforme
+  assertion cas.texte_applicable_à_la_stipulation = Avenant
+  assertion cas.opposabilité_à_la_personne = OpposableÀLaPersonneLiée
+
+#[test]
+déclaration champ d'application TestRevisionConventionCollectiveL2261_8StipulationNonModifiée:
+  cas champ d'application RevisionConventionCollectiveL2261_8
+
+champ d'application TestRevisionConventionCollectiveL2261_8StipulationNonModifiée:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : l’avenant ne modifie pas la stipulation, le texte initial reste applicable.
+  définition cas.stipulation_concernee_modifiée_par_l_avenant égal à faux
+  définition cas.appréciation_personne_liée_par_la_convention_ou_l_accord égal à vrai
+  définition cas.dépôt égal à DépôtConforme
+  assertion cas.texte_applicable_à_la_stipulation = ConventionOuAccordInitial
+  assertion cas.opposabilité_à_la_personne = OpposableÀLaPersonneLiée
+
+#[test]
+déclaration champ d'application TestRevisionConventionCollectiveL2261_8PersonneNonLiée:
+  cas champ d'application RevisionConventionCollectiveL2261_8
+
+champ d'application TestRevisionConventionCollectiveL2261_8PersonneNonLiée:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : la personne n’est pas liée par la convention ou l’accord, l’article ne la règle pas.
+  définition cas.stipulation_concernee_modifiée_par_l_avenant égal à vrai
+  définition cas.appréciation_personne_liée_par_la_convention_ou_l_accord égal à faux
+  définition cas.dépôt égal à DépôtConforme
+  assertion cas.opposabilité_à_la_personne = HorsChampPersonneNonLiée
+
+#[test]
+déclaration champ d'application TestRevisionConventionCollectiveL2261_8DépôtAbsent:
+  cas champ d'application RevisionConventionCollectiveL2261_8
+
+champ d'application TestRevisionConventionCollectiveL2261_8DépôtAbsent:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : personne liée, aucun dépôt.
+  définition cas.stipulation_concernee_modifiée_par_l_avenant égal à vrai
+  définition cas.appréciation_personne_liée_par_la_convention_ou_l_accord égal à vrai
+  définition cas.dépôt égal à DépôtAbsent
+  assertion cas.opposabilité_à_la_personne = InopposableÀLaPersonneLiée
+
+#[test]
+déclaration champ d'application TestRevisionConventionCollectiveL2261_8DépôtNonConforme:
+  cas champ d'application RevisionConventionCollectiveL2261_8
+
+champ d'application TestRevisionConventionCollectiveL2261_8DépôtNonConforme:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : personne liée, dépôt non conforme à l’article L. 2231-6.
+  définition cas.stipulation_concernee_modifiée_par_l_avenant égal à vrai
+  définition cas.appréciation_personne_liée_par_la_convention_ou_l_accord égal à vrai
+  définition cas.dépôt égal à DépôtNonConforme
+  assertion cas.opposabilité_à_la_personne = InopposableÀLaPersonneLiée
+
+#[test]
+déclaration champ d'application TestRevisionConventionCollectiveL2261_8DépôtInconnu:
+  cas champ d'application RevisionConventionCollectiveL2261_8
+
+champ d'application TestRevisionConventionCollectiveL2261_8DépôtInconnu:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : personne liée, état du dépôt non établi : l’opposabilité reste à qualifier.
+  définition cas.stipulation_concernee_modifiée_par_l_avenant égal à vrai
+  définition cas.appréciation_personne_liée_par_la_convention_ou_l_accord égal à vrai
+  définition cas.dépôt égal à DépôtInconnu
+  assertion cas.opposabilité_à_la_personne = OpposabilitéÀQualifier
+```

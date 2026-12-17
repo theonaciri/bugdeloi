@@ -1,0 +1,170 @@
+#### Article R245-42|LEGIARTI000006905908
+
+Les montants attribués au titre des divers éléments de la prestation de compensation sont déterminés dans la limite des frais supportés par la personne handicapée. Ils sont établis à partir de tarifs fixés par arrêtés du ministre chargé des personnes handicapées. Pour l'élément mentionné au 5° de l'article L. 245-3, l'arrêté du ministre fixe un montant et, en cas de versement mensuel, un tarif forfaitaires.
+
+Interface `MontantÉlémentPrestationCompensationR245_42@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'appelant fournit, pour un élément de la prestation de compensation examiné à une date donnée, le tarif arrêté, les frais supportés et, pour l'élément du 5° de l'article L. 245-3, le mode de versement et le tarif forfaitaire mensuel. La sortie donne le tarif applicable retenu et le montant attribué, plafonné par les frais supportés.
+
+```catala
+déclaration champ d'application MontantÉlémentPrestationCompensationR245_42:
+  entrée date_d_application contenu date
+  entrée élément_5_de_L_245_3 contenu booléen
+  entrée tarif contenu optionnel de argent
+  entrée frais_supportés contenu optionnel de argent
+  entrée versement_mensuel contenu booléen
+  entrée tarif_forfaitaire_mensuel contenu optionnel de argent
+  résultat tarif_applicable contenu optionnel de argent
+  résultat montant_attribué contenu optionnel de argent
+
+champ d'application MontantÉlémentPrestationCompensationR245_42:
+  # LEGIARTI000006905908, version applicable du 2005-12-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+
+  # LEGIARTI000006905908, alinéa unique, troisième phrase : pour l'élément mentionné au 5° de l'article L. 245-3, en cas de versement mensuel, le tarif applicable est le tarif forfaitaire mensuel fixé par l'arrêté.
+  définition tarif_applicable sous condition
+    élément_5_de_L_245_3 et versement_mensuel
+  conséquence égal à tarif_forfaitaire_mensuel
+
+  # LEGIARTI000006905908, alinéa unique, deuxième phrase : les montants sont établis à partir des tarifs fixés par arrêtés du ministre chargé des personnes handicapées (tarif de l'élément dans les autres cas).
+  définition tarif_applicable sous condition
+    non (élément_5_de_L_245_3 et versement_mensuel)
+  conséquence égal à tarif
+
+  # LEGIARTI000006905908, alinéa unique, première phrase : les montants attribués sont déterminés dans la limite des frais supportés par la personne handicapée (minimum du tarif applicable et des frais, quand les deux sont connus).
+  définition montant_attribué égal à
+    selon tarif_applicable sous forme
+    -- Présent contenu t :
+      (selon frais_supportés sous forme
+      -- Présent contenu f : Présent contenu (Argent.min de t, f)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestNon5NonMensuel:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application TestNon5NonMensuel:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif applicable = tarif 100,00 €, montant = min(100,00 €, 90,00 €) = 90,00 €.
+  définition calcul.élément_5_de_L_245_3 égal à faux
+  définition calcul.tarif égal à Présent contenu 100,00 €
+  définition calcul.frais_supportés égal à Présent contenu 90,00 €
+  définition calcul.versement_mensuel égal à faux
+  définition calcul.tarif_forfaitaire_mensuel égal à Présent contenu 80,00 €
+  assertion calcul.tarif_applicable = Présent contenu 100,00 €
+  assertion calcul.montant_attribué = Présent contenu 90,00 €
+
+#[test]
+déclaration champ d'application Test5NonMensuel:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application Test5NonMensuel:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; élément du 5° sans versement mensuel, tarif applicable = tarif 100,00 €, montant = 90,00 €.
+  définition calcul.élément_5_de_L_245_3 égal à vrai
+  définition calcul.tarif égal à Présent contenu 100,00 €
+  définition calcul.frais_supportés égal à Présent contenu 90,00 €
+  définition calcul.versement_mensuel égal à faux
+  définition calcul.tarif_forfaitaire_mensuel égal à Présent contenu 80,00 €
+  assertion calcul.tarif_applicable = Présent contenu 100,00 €
+  assertion calcul.montant_attribué = Présent contenu 90,00 €
+
+#[test]
+déclaration champ d'application Test5Mensuel:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application Test5Mensuel:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; élément du 5° avec versement mensuel, tarif applicable = forfait mensuel 80,00 €, montant = min(80,00 €, 90,00 €) = 80,00 €.
+  définition calcul.élément_5_de_L_245_3 égal à vrai
+  définition calcul.tarif égal à Présent contenu 100,00 €
+  définition calcul.frais_supportés égal à Présent contenu 90,00 €
+  définition calcul.versement_mensuel égal à vrai
+  définition calcul.tarif_forfaitaire_mensuel égal à Présent contenu 80,00 €
+  assertion calcul.tarif_applicable = Présent contenu 80,00 €
+  assertion calcul.montant_attribué = Présent contenu 80,00 €
+
+#[test]
+déclaration champ d'application TestNon5Mensuel:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application TestNon5Mensuel:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; élément hors 5° avec versement mensuel, le forfait mensuel du 5° ne s'applique pas, montant = 90,00 €.
+  définition calcul.élément_5_de_L_245_3 égal à faux
+  définition calcul.tarif égal à Présent contenu 100,00 €
+  définition calcul.frais_supportés égal à Présent contenu 90,00 €
+  définition calcul.versement_mensuel égal à vrai
+  définition calcul.tarif_forfaitaire_mensuel égal à Présent contenu 80,00 €
+  assertion calcul.tarif_applicable = Présent contenu 100,00 €
+  assertion calcul.montant_attribué = Présent contenu 90,00 €
+
+#[test]
+déclaration champ d'application TestTarifAbsent:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application TestTarifAbsent:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif absent, montant attribué absent.
+  définition calcul.élément_5_de_L_245_3 égal à faux
+  définition calcul.tarif égal à Absent
+  définition calcul.frais_supportés égal à Présent contenu 90,00 €
+  définition calcul.versement_mensuel égal à faux
+  définition calcul.tarif_forfaitaire_mensuel égal à Absent
+  assertion calcul.tarif_applicable = Absent
+  assertion calcul.montant_attribué = Absent
+
+#[test]
+déclaration champ d'application TestFraisAbsents:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application TestFraisAbsents:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais absents, montant attribué absent.
+  définition calcul.élément_5_de_L_245_3 égal à faux
+  définition calcul.tarif égal à Présent contenu 100,00 €
+  définition calcul.frais_supportés égal à Absent
+  définition calcul.versement_mensuel égal à faux
+  définition calcul.tarif_forfaitaire_mensuel égal à Absent
+  assertion calcul.tarif_applicable = Présent contenu 100,00 €
+  assertion calcul.montant_attribué = Absent
+
+#[test]
+déclaration champ d'application TestTarifNul:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application TestTarifNul:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif nul, montant attribué = min(0,00 €, 200,00 €) = 0,00 €.
+  définition calcul.élément_5_de_L_245_3 égal à faux
+  définition calcul.tarif égal à Présent contenu 0,00 €
+  définition calcul.frais_supportés égal à Présent contenu 200,00 €
+  définition calcul.versement_mensuel égal à faux
+  définition calcul.tarif_forfaitaire_mensuel égal à Absent
+  assertion calcul.tarif_applicable = Présent contenu 0,00 €
+  assertion calcul.montant_attribué = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application Test5MensuelForfaitAbsent:
+  calcul champ d'application MontantÉlémentPrestationCompensationR245_42
+
+champ d'application Test5MensuelForfaitAbsent:
+  # LEGIARTI000006905908, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; élément du 5° mensuel mais forfait mensuel absent, montant attribué absent.
+  définition calcul.élément_5_de_L_245_3 égal à vrai
+  définition calcul.tarif égal à Présent contenu 100,00 €
+  définition calcul.frais_supportés égal à Présent contenu 90,00 €
+  définition calcul.versement_mensuel égal à vrai
+  définition calcul.tarif_forfaitaire_mensuel égal à Absent
+  assertion calcul.tarif_applicable = Absent
+  assertion calcul.montant_attribué = Absent
+```
