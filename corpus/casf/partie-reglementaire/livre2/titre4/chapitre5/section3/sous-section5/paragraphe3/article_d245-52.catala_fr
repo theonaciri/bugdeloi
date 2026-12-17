@@ -1,0 +1,144 @@
+#### Article D245-52|LEGIARTI000006905877
+
+Le bénéficiaire de la prestation de compensation conserve pendant deux ans les justificatifs des dépenses auxquelles la prestation de compensation est affectée.
+
+Interface `ConservationJustificatifsD245_52@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'appelant fournit la date de la dépense justifiée lorsqu'elle est établie et la lecture retenue pour un quantième absent deux années calendaires plus tard. La sortie donne l'échéance de conservation, jour limite compris, ou l'indique à qualifier lorsque le point de départ ou cette lecture manque.
+
+```catala
+déclaration énumération LectureAjoutDeuxAns:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération DateLimiteConservation:
+  -- DateLimiteConnue contenu date
+  -- DateLimiteÀQualifier
+
+déclaration champ d'application ConservationJustificatifsD245_52:
+  entrée date_d_application contenu date
+  entrée date_de_la_dépense contenu optionnel de date
+  entrée appréciation_lecture_de_l_ajout_de_deux_ans contenu LectureAjoutDeuxAns
+  résultat date_limite_de_conservation contenu DateLimiteConservation
+  interne date_de_dépense_retenue contenu date
+  interne année_de_dépense contenu entier
+  interne mois_de_dépense contenu entier
+  interne année_cible contenu entier
+  interne premier_jour_mois_dépense contenu date
+  interne premier_jour_mois_cible contenu date
+  interne quantième_dépense contenu entier
+  interne date_cible_arrondie_deux_ans contenu date
+  interne quantième_cible_arrondie contenu entier
+  interne quantième_existe_après_deux_ans contenu booléen
+  interne premier_jour_mois_suivant_cible contenu date
+  interne date_limite_si_quantième_absent contenu DateLimiteConservation
+
+champ d'application ConservationJustificatifsD245_52:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+  # LEGIARTI000006905877, alinéa unique : la dépense justifiée est le point de départ des deux ans.
+  définition date_de_dépense_retenue égal à
+    selon date_de_la_dépense sous forme
+    -- Présent contenu jour_de_dépense : jour_de_dépense
+    -- Absent : date_d_application
+  définition année_de_dépense égal à Date.accès_année de date_de_dépense_retenue
+  définition mois_de_dépense égal à Date.accès_mois de date_de_dépense_retenue
+  # LEGIARTI000006905877, alinéa unique : « pendant deux ans » vaut deux années calendaires ajoutées à l'année de la dépense.
+  définition année_cible égal à année_de_dépense + 2
+  # LEGIARTI000006905877, alinéa unique : premier jour du mois de la dépense, repère de son quantième.
+  définition premier_jour_mois_dépense égal à Date.depuis_année_mois_jour de année_de_dépense, mois_de_dépense, 1
+  # LEGIARTI000006905877, alinéa unique : premier jour du mois cible, deux années calendaires plus tard.
+  définition premier_jour_mois_cible égal à Date.depuis_année_mois_jour de année_cible, mois_de_dépense, 1
+  # LEGIARTI000006905877, alinéa unique : quantième de la dépense justifiée, point de départ des deux ans.
+  définition quantième_dépense égal à (entier de ((date_de_dépense_retenue - premier_jour_mois_dépense) / 1 jour)) + 1
+  # LEGIARTI000006905877, alinéa unique : « pendant deux ans » ; si le quantième n'existe pas dans le mois cible, l'arrondi inférieur donne le dernier jour de ce mois.
+  définition date_cible_arrondie_deux_ans égal à Date.ajout_arrondi_inférieur de date_de_dépense_retenue, 2 an
+  # LEGIARTI000006905877, alinéa unique : quantième atteint deux années calendaires plus tard, comparé au quantième de la dépense.
+  définition quantième_cible_arrondie égal à (entier de ((date_cible_arrondie_deux_ans - premier_jour_mois_cible) / 1 jour)) + 1
+  définition quantième_existe_après_deux_ans égal à quantième_cible_arrondie = quantième_dépense
+  # LEGIARTI000006905877, alinéa unique : premier jour du mois suivant le mois cible, lorsque le quantième de la dépense n'existe pas deux ans plus tard.
+  définition premier_jour_mois_suivant_cible égal à Date.ajout_arrondi_inférieur de premier_jour_mois_cible, 1 mois
+  définition date_limite_si_quantième_absent égal à
+    selon appréciation_lecture_de_l_ajout_de_deux_ans sous forme
+    -- DernierJourDuMoisCible : DateLimiteConnue contenu date_cible_arrondie_deux_ans
+    -- PremierJourDuMoisSuivant : DateLimiteConnue contenu premier_jour_mois_suivant_cible
+    -- LectureNonChoisie : DateLimiteÀQualifier
+  # LEGIARTI000006905877, alinéa unique : sans date de dépense établie, les deux ans n'ont pas de point de départ.
+  définition date_limite_de_conservation égal à
+    selon date_de_la_dépense sous forme
+    -- Présent contenu jour_de_dépense : si quantième_existe_après_deux_ans alors DateLimiteConnue contenu date_cible_arrondie_deux_ans sinon date_limite_si_quantième_absent
+    -- Absent : DateLimiteÀQualifier
+
+#[test]
+déclaration champ d'application TestConservationJustificatifsD245_52Nominal:
+  cas champ d'application ConservationJustificatifsD245_52
+
+champ d'application TestConservationJustificatifsD245_52Nominal:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 janvier 2024 plus deux années calendaires donne le 15 janvier 2026.
+  définition cas.date_de_la_dépense égal à Présent contenu |2024-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_deux_ans égal à DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = DateLimiteConnue contenu |2026-01-15|
+
+#[test]
+déclaration champ d'application TestConservationJustificatifsD245_52QuantiemePresentNonChoisie:
+  cas champ d'application ConservationJustificatifsD245_52
+
+champ d'application TestConservationJustificatifsD245_52QuantiemePresentNonChoisie:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le quantième existe deux ans plus tard, donc le 31 mars 2023 donne le 31 mars 2025 même sans lecture choisie.
+  définition cas.date_de_la_dépense égal à Présent contenu |2023-03-31|
+  définition cas.appréciation_lecture_de_l_ajout_de_deux_ans égal à LectureNonChoisie
+  assertion cas.date_limite_de_conservation = DateLimiteConnue contenu |2025-03-31|
+
+#[test]
+déclaration champ d'application TestConservationJustificatifsD245_52Absent:
+  cas champ d'application ConservationJustificatifsD245_52
+
+champ d'application TestConservationJustificatifsD245_52Absent:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; sans date de dépense établie, l'échéance est à qualifier.
+  définition cas.date_de_la_dépense égal à Absent
+  définition cas.appréciation_lecture_de_l_ajout_de_deux_ans égal à DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = DateLimiteÀQualifier
+
+#[test]
+déclaration champ d'application TestConservationJustificatifsD245_52Fev29Dernier:
+  cas champ d'application ConservationJustificatifsD245_52
+
+champ d'application TestConservationJustificatifsD245_52Fev29Dernier:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 29 février 2024 n'a pas de quantième en février 2026, dont le dernier jour est le 28 février 2026.
+  définition cas.date_de_la_dépense égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_lecture_de_l_ajout_de_deux_ans égal à DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = DateLimiteConnue contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestConservationJustificatifsD245_52Fev29Premier:
+  cas champ d'application ConservationJustificatifsD245_52
+
+champ d'application TestConservationJustificatifsD245_52Fev29Premier:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 29 février 2024 n'a pas de quantième en février 2026, suivi du 1er mars 2026.
+  définition cas.date_de_la_dépense égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_lecture_de_l_ajout_de_deux_ans égal à PremierJourDuMoisSuivant
+  assertion cas.date_limite_de_conservation = DateLimiteConnue contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestConservationJustificatifsD245_52Fev29NonChoisie:
+  cas champ d'application ConservationJustificatifsD245_52
+
+champ d'application TestConservationJustificatifsD245_52Fev29NonChoisie:
+  # LEGIARTI000006905877, version applicable du 2005-12-20 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 29 février 2024 n'a pas de quantième en février 2026 et, sans lecture choisie, l'échéance est à qualifier.
+  définition cas.date_de_la_dépense égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_lecture_de_l_ajout_de_deux_ans égal à LectureNonChoisie
+  assertion cas.date_limite_de_conservation = DateLimiteÀQualifier
+```
