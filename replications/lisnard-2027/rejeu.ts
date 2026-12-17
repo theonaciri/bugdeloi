@@ -89,3 +89,34 @@ export const commandes = [
     input: { erpNeuf: true, commandeManuelle: true, usagePublic: true, hautCm: 130 },
   },
 ] as const
+
+type ProcedureParallele = 'non renseignée' | 'en cours' | 'achevée'
+
+// Cas synthétiques du nouveau régime : location ordinaire, bénéficiaire d’une aide,
+// défaut constaté par le bailleur le 10/01/2027, pas de signalement avant 2027.
+// Le solde est la dette du locataire pour cette dépense, sans sommes conservées par la caisse.
+const dateTroisMois = '2027-04-10'
+
+export function rejouerImpayes2027(
+  faits: { date: string; soldeCentimes: number; organismeInforme: boolean },
+  procedure: ProcedureParallele,
+) {
+  const parMontant = faits.soldeCentimes > 45_000
+  const parDuree = faits.soldeCentimes > 0 && faits.date >= dateTroisMois
+  return {
+    impaye: parMontant || parDuree,
+    parMontant,
+    parDuree,
+    saisine: faits.organismeInforme && faits.soldeCentimes > 0,
+    renvoiLitteral: 'non qualifiable par ce renvoi',
+    maintienR843_8:
+      procedure === 'en cours' ? 'applicable' : procedure === 'achevée' ? 'sans objet' : 'indéterminé',
+  }
+}
+
+export const impayes2027 = [
+  { id: '450', label: '450,00 € encore dus au 10/02', date: '2027-02-10', soldeCentimes: 45_000 },
+  { id: '450-01', label: '450,01 € encore dus au 10/02', date: '2027-02-10', soldeCentimes: 45_001 },
+  { id: '451', label: '451,00 € encore dus au 10/02', date: '2027-02-10', soldeCentimes: 45_100 },
+  { id: '100', label: '100,00 € encore dus au 11/04', date: '2027-04-11', soldeCentimes: 10_000 },
+] as const

@@ -35,3 +35,10 @@ Les niveaux historiques ci-dessous décrivent le corpus consulté, pas une valid
 
 - CGI art. [964](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036384999) (seuil strict supérieur à 1,3 M€) et [977](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036385041) (barème sur valeur nette taxable et décote de 1,3 à moins de 1,4 M€) : aucune fiche correspondante sur la base locale vérifiée. Ne pas présenter le calcul du barème brut comme un simulateur complet ; les règles d'assiette et d'abattement ne sont pas simulées si la valeur nette est donnée.
 - CSS L136-8 est déjà traduit dans `corpus/css/livre1/titre3/chapitre6/section5/article_l136-8.catala_fr` sur la base locale. Comparer son LEGIARTI et son millésime avant réutilisation, notamment selon catégories de revenu.
+
+## Articles intégrés depuis ce relevé
+
+Le 17 décembre 2026, [#980 (planchers)](https://github.com/theonaciri/bugdeloi/pull/980),
+[#981 (deux fiches IFI)](https://github.com/theonaciri/bugdeloi/pull/981) et
+[#982 (deux fiches SRU)](https://github.com/theonaciri/bugdeloi/pull/982) ont été fusionnées.
+Cela ne change pas les niveaux relevés pour le snapshot de l’enquête et n’atteste pas d’un déploiement.
