@@ -1,0 +1,94 @@
+#### Article D312-26|LEGIARTI000006906327
+
+Chacun des membres des équipes médicale, pédagogique et éducative possède les diplômes d'Etat ou les équivalences reconnues nécessaires à l'exercice de ses compétences.
+
+Interface `QualificationÉquipesD312_26@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+L'appelant fournit la date d'application et un titre par membre des équipes médicale, pédagogique et éducative ; la sortie qualifie l'ensemble : toutes les qualifications remplies, un membre sans titre, ou une qualification indéterminée.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TitreDuMembreD312_26:
+  -- TitreRequisD312_26
+  -- TitreManquantD312_26
+  -- TitreInconnuD312_26
+
+déclaration énumération QualificationDesÉquipesD312_26:
+  -- ToutesLesQualificationsRempliesD312_26
+  -- UnMembreSansTitreD312_26
+  -- QualificationIndéterminéeD312_26
+
+déclaration champ d'application QualificationÉquipesD312_26:
+  entrée date_d_application contenu date
+  entrée titres_des_membres contenu liste de TitreDuMembreD312_26
+  résultat qualification_des_équipes contenu QualificationDesÉquipesD312_26
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application QualificationÉquipesD312_26:
+  # LEGIARTI000006906327, version applicable du 2005-01-08 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-26 : « Chacun des membres des équipes médicale, pédagogique et éducative possède les diplômes d'Etat ou les équivalences reconnues nécessaires à l'exercice de ses compétences. »
+  # « Chacun » est universel : un seul membre sans titre suffit à faire échouer la condition.
+  définition qualification_des_équipes égal à
+    si existe titre parmi titres_des_membres tel que titre = TitreManquantD312_26 alors UnMembreSansTitreD312_26
+    # Article D312-26 : la vérification n'est pas établie pour un membre, la qualification de l'ensemble reste indéterminée.
+    sinon si existe titre parmi titres_des_membres tel que titre = TitreInconnuD312_26 alors QualificationIndéterminéeD312_26
+    # Article D312-26 : « chacun des membres » n'échoue sur aucun membre ; une liste vide donne aussi ce cas.
+    sinon ToutesLesQualificationsRempliesD312_26
+
+#[test]
+déclaration champ d'application TestTousLesTitresD312_26:
+  cas champ d'application QualificationÉquipesD312_26
+
+champ d'application TestTousLesTitresD312_26:
+  # LEGIARTI000006906327, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois membres requis → toutes les qualifications remplies.
+  définition cas.titres_des_membres égal à [TitreRequisD312_26; TitreRequisD312_26; TitreRequisD312_26]
+  assertion cas.qualification_des_équipes = ToutesLesQualificationsRempliesD312_26
+
+#[test]
+déclaration champ d'application TestUnMembreSansTitreD312_26:
+  cas champ d'application QualificationÉquipesD312_26
+
+champ d'application TestUnMembreSansTitreD312_26:
+  # LEGIARTI000006906327, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un membre sans titre → UnMembreSansTitre.
+  définition cas.titres_des_membres égal à [TitreRequisD312_26; TitreManquantD312_26]
+  assertion cas.qualification_des_équipes = UnMembreSansTitreD312_26
+
+#[test]
+déclaration champ d'application TestTitreInconnuD312_26:
+  cas champ d'application QualificationÉquipesD312_26
+
+champ d'application TestTitreInconnuD312_26:
+  # LEGIARTI000006906327, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun membre sans titre, un titre inconnu → QualificationIndéterminée.
+  définition cas.titres_des_membres égal à [TitreRequisD312_26; TitreInconnuD312_26]
+  assertion cas.qualification_des_équipes = QualificationIndéterminéeD312_26
+
+#[test]
+déclaration champ d'application TestSansTitrePrioritaireD312_26:
+  cas champ d'application QualificationÉquipesD312_26
+
+champ d'application TestSansTitrePrioritaireD312_26:
+  # LEGIARTI000006906327, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : un titre inconnu et un titre manquant ; le manquant l'emporte sur l'indéterminé.
+  définition cas.titres_des_membres égal à [TitreInconnuD312_26; TitreManquantD312_26]
+  assertion cas.qualification_des_équipes = UnMembreSansTitreD312_26
+
+#[test]
+déclaration champ d'application TestAucunMembreD312_26:
+  cas champ d'application QualificationÉquipesD312_26
+
+champ d'application TestAucunMembreD312_26:
+  # LEGIARTI000006906327, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : effectif vide ; « chacun des membres » n'échoue sur aucun membre → toutes les qualifications remplies.
+  définition cas.titres_des_membres égal à []
+  assertion cas.qualification_des_équipes = ToutesLesQualificationsRempliesD312_26
+```
