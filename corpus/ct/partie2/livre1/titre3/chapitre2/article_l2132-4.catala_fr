@@ -1,0 +1,149 @@
+#### Article L2132-4|LEGIARTI000006901592
+
+Les meubles et immeubles nécessaires aux syndicats professionnels pour leurs réunions, bibliothèques et formations sont insaisissables.
+
+Interface `InsaisissabilitéBiensSyndicatL2132_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Une invocation décrit un bien unique, les usages qu'en fait un syndicat professionnel et la qualification de nécessité retenue pour lui ; elle répond à une seule question : ce bien est-il insaisissable au titre de cet article ? `insaisissable` n'est vrai que si le bénéficiaire est un syndicat professionnel, si le bien est reconnu nécessaire et s'il sert au moins un des usages visés ; `régime_du_bien` en donne le statut.
+
+```catala
+# Déclaration : seulement les types et l'interface figée, plus la variable interne.
+déclaration énumération InsaisissabilitéBiensSyndicatL2132_4Affectation:
+  -- Réunions
+  -- Bibliothèques
+  -- Formations
+  -- AutreAffectation
+
+déclaration énumération InsaisissabilitéBiensSyndicatL2132_4Bénéficiaire:
+  -- SyndicatProfessionnel
+  -- AutrePersonne
+
+déclaration énumération InsaisissabilitéBiensSyndicatL2132_4Régime:
+  -- Insaisissable
+  -- SansDispositionDansCetArticle
+
+déclaration champ d'application InsaisissabilitéBiensSyndicatL2132_4:
+  entrée date_d_application contenu date
+  entrée bénéficiaire contenu InsaisissabilitéBiensSyndicatL2132_4Bénéficiaire
+  entrée affectations_du_bien contenu liste de InsaisissabilitéBiensSyndicatL2132_4Affectation
+  entrée appréciation_nécessaire contenu booléen
+  interne affectation_visee_du_bien contenu booléen
+  résultat insaisissable contenu booléen
+  résultat régime_du_bien contenu InsaisissabilitéBiensSyndicatL2132_4Régime
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application InsaisissabilitéBiensSyndicatL2132_4:
+  # LEGIARTI000006901592, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2132-4, alinéa unique : le bien sert au moins un des usages visés, « réunions, bibliothèques et formations ».
+  définition affectation_visee_du_bien égal à
+    existe affectation parmi affectations_du_bien tel que
+      (affectation = Réunions ou affectation = Bibliothèques ou affectation = Formations)
+
+  # Article L2132-4, alinéa unique : « Les meubles et immeubles nécessaires aux syndicats professionnels [...] sont insaisissables. »
+  définition insaisissable égal à
+    bénéficiaire = SyndicatProfessionnel et appréciation_nécessaire et affectation_visee_du_bien
+
+  # Article L2132-4, alinéa unique : insaisissabilité acquise ; à défaut, cet article ne rattache aucune disposition au bien.
+  définition régime_du_bien égal à
+    si insaisissable alors Insaisissable sinon SansDispositionDansCetArticle
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4Applicable:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4Applicable:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.bénéficiaire égal à SyndicatProfessionnel
+  définition cas.affectations_du_bien égal à [Réunions]
+  définition cas.appréciation_nécessaire égal à vrai
+  assertion cas.insaisissable = vrai
+  assertion cas.régime_du_bien = Insaisissable
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4AutreBeneficiaire:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4AutreBeneficiaire:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : un bénéficiaire autre qu'un syndicat professionnel écarte l'article.
+  définition cas.bénéficiaire égal à AutrePersonne
+  définition cas.affectations_du_bien égal à [Réunions]
+  définition cas.appréciation_nécessaire égal à vrai
+  assertion cas.insaisissable = faux
+  assertion cas.régime_du_bien = SansDispositionDansCetArticle
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4NonNecessaire:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4NonNecessaire:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : le bien n'est pas reconnu nécessaire, la condition « nécessaires » n'est pas remplie.
+  définition cas.bénéficiaire égal à SyndicatProfessionnel
+  définition cas.affectations_du_bien égal à [Réunions]
+  définition cas.appréciation_nécessaire égal à faux
+  assertion cas.insaisissable = faux
+  assertion cas.régime_du_bien = SansDispositionDansCetArticle
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4AucuneAffectation:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4AucuneAffectation:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : une liste vide ne relève d'aucune affectation visée.
+  définition cas.bénéficiaire égal à SyndicatProfessionnel
+  définition cas.affectations_du_bien égal à []
+  définition cas.appréciation_nécessaire égal à vrai
+  assertion cas.insaisissable = faux
+  assertion cas.régime_du_bien = SansDispositionDansCetArticle
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4AutreAffectationSeule:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4AutreAffectationSeule:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : un usage hors des trois visés ne suffit pas.
+  définition cas.bénéficiaire égal à SyndicatProfessionnel
+  définition cas.affectations_du_bien égal à [AutreAffectation]
+  définition cas.appréciation_nécessaire égal à vrai
+  assertion cas.insaisissable = faux
+  assertion cas.régime_du_bien = SansDispositionDansCetArticle
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4AutreEtVisee:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4AutreEtVisee:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : AutreAffectation accompagnée d'une affectation visée ne change pas le résultat.
+  définition cas.bénéficiaire égal à SyndicatProfessionnel
+  définition cas.affectations_du_bien égal à [AutreAffectation; Bibliothèques]
+  définition cas.appréciation_nécessaire égal à vrai
+  assertion cas.insaisissable = vrai
+  assertion cas.régime_du_bien = Insaisissable
+
+#[test]
+déclaration champ d'application TestInsaisissabiliteL2132_4Formations:
+  cas champ d'application InsaisissabilitéBiensSyndicatL2132_4
+
+champ d'application TestInsaisissabiliteL2132_4Formations:
+  # LEGIARTI000006901592, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : l'usage « formations » suffit à lui seul.
+  définition cas.bénéficiaire égal à SyndicatProfessionnel
+  définition cas.affectations_du_bien égal à [Formations]
+  définition cas.appréciation_nécessaire égal à vrai
+  assertion cas.insaisissable = vrai
+  assertion cas.régime_du_bien = Insaisissable
+```

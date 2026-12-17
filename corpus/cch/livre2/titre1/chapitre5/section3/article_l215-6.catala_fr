@@ -1,0 +1,140 @@
+#### Article L215-6|LEGIARTI000006824468
+
+Les statuts de l'Union d'économie sociale pour l'accession à la propriété sont approuvés par décret en Conseil d'Etat. L'Union d'économie sociale pour l'accession à la propriété ne peut détenir, directement ou indirectement, aucune part sociale dans une société anonyme coopérative d'intérêt collectif pour l'accession à la propriété ou dans une société détenue majoritairement ou de façon conjointe par des sociétés anonymes coopératives d'intérêt collectif pour l'accession à la propriété. L'Union est administrée par un conseil d'administration comprenant quinze membres au plus dont douze au moins désignés par les sociétés anonymes coopératives d'intérêt collectif pour l'accession à la propriété et un membre désigné par l'Union des fédérations d'organismes d'habitations à loyer modéré si celle-ci en fait la demande.
+
+Interface `ConseilDAdministrationUESAPL215_6@v1`. Version applicable à compter du 2006-08-26, sans date de fin connue.
+
+L'appelant fournit la date d'application, les trois nombres de membres du conseil et la demande éventuelle de l'Union des fédérations d'organismes d'habitations à loyer modéré ; la sortie qualifie la composition du conseil d'administration.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération DemandeDeLUnionDesFédérationsL215_6:
+  -- DemandeFaite
+  -- AucuneDemande
+  -- DemandeInconnue
+
+déclaration énumération CompositionL215_6:
+  -- CompositionConforme
+  -- TropDeMembres
+  -- TropPeuDeMembresDésignésParLesSociétés
+  -- MembreDeLUnionDesFédérationsManquant
+  -- CompositionInconnue
+
+déclaration champ d'application ConseilDAdministrationUESAPL215_6:
+  entrée date_d_application contenu date
+  entrée nombre_total_de_membres contenu entier
+  entrée nombre_de_membres_désignés_par_les_sociétés contenu entier
+  entrée nombre_de_membres_désignés_par_l_union_des_fédérations contenu entier
+  entrée demande_de_l_union_des_fédérations contenu DemandeDeLUnionDesFédérationsL215_6
+  résultat composition contenu CompositionL215_6
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConseilDAdministrationUESAPL215_6:
+  # LEGIARTI000006824468, version applicable du 2006-08-26 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-08-26|
+
+  # LEGIARTI000006824468, alinéa unique, troisième phrase : l'ordre de décision de l'interface s'applique, le premier cas vrai l'emporte.
+  définition composition égal à
+    # LEGIARTI000006824468, alinéa unique, troisième phrase : « quinze membres au plus » (borne inclusive).
+    si nombre_total_de_membres > 15 alors TropDeMembres
+    # LEGIARTI000006824468, alinéa unique, troisième phrase : « douze au moins désignés par les sociétés anonymes coopératives d'intérêt collectif » (borne inclusive).
+    sinon si nombre_de_membres_désignés_par_les_sociétés < 12 alors TropPeuDeMembresDésignésParLesSociétés
+    # LEGIARTI000006824468, alinéa unique, troisième phrase : « un membre désigné par l'Union des fédérations […] si celle-ci en fait la demande » ; aucun membre désigné vaut zéro.
+    sinon si (demande_de_l_union_des_fédérations = DemandeFaite) et (nombre_de_membres_désignés_par_l_union_des_fédérations = 0) alors MembreDeLUnionDesFédérationsManquant
+    # LEGIARTI000006824468, alinéa unique, troisième phrase : demande inconnue et aucun membre désigné, la composition ne peut être établie.
+    sinon si (demande_de_l_union_des_fédérations = DemandeInconnue) et (nombre_de_membres_désignés_par_l_union_des_fédérations = 0) alors CompositionInconnue
+    # LEGIARTI000006824468, alinéa unique, troisième phrase : aucun des seuils n'est franchi, la composition est conforme.
+    sinon CompositionConforme
+
+#[test]
+déclaration champ d'application TestL215_6Conforme:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6Conforme:
+  # LEGIARTI000006824468, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; quinze membres et douze désignés sont les bornes inclusives, la demande faite est honorée.
+  définition cas.nombre_total_de_membres égal à 15
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 12
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 1
+  définition cas.demande_de_l_union_des_fédérations égal à DemandeFaite
+  assertion cas.composition = CompositionConforme
+
+#[test]
+déclaration champ d'application TestL215_6TropDeMembres:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6TropDeMembres:
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : seize membres dépasse « quinze au plus » ; onze désignés et une demande inconnue sans membre sont aussi défavorables, mais le premier cas l'emporte.
+  définition cas.nombre_total_de_membres égal à 16
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 11
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 0
+  définition cas.demande_de_l_union_des_fédérations égal à DemandeInconnue
+  assertion cas.composition = TropDeMembres
+
+#[test]
+déclaration champ d'application TestL215_6TropPeuDeMembres:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6TropPeuDeMembres:
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : quinze membres au plus est respecté, mais onze désignés est sous « douze au moins » ; la demande faite sans membre serait aussi un manquement, le deuxième cas l'emporte.
+  définition cas.nombre_total_de_membres égal à 15
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 11
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 0
+  définition cas.demande_de_l_union_des_fédérations égal à DemandeFaite
+  assertion cas.composition = TropPeuDeMembresDésignésParLesSociétés
+
+#[test]
+déclaration champ d'application TestL215_6MembreManquant:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6MembreManquant:
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : seuils respectés mais demande faite et aucun membre de l'Union des fédérations désigné.
+  définition cas.nombre_total_de_membres égal à 15
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 12
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 0
+  définition cas.demande_de_l_union_des_fédérations égal à DemandeFaite
+  assertion cas.composition = MembreDeLUnionDesFédérationsManquant
+
+#[test]
+déclaration champ d'application TestL215_6CompositionInconnue:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6CompositionInconnue:
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : seuils respectés, demande inconnue et aucun membre de l'Union des fédérations désigné.
+  définition cas.nombre_total_de_membres égal à 15
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 12
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 0
+  définition cas.demande_de_l_union_des_fédérations égal à DemandeInconnue
+  assertion cas.composition = CompositionInconnue
+
+#[test]
+déclaration champ d'application TestL215_6AucuneDemande:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6AucuneDemande:
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : aucune demande de l'Union des fédérations, donc aucun membre n'est dû et la composition reste conforme.
+  définition cas.nombre_total_de_membres égal à 15
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 12
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 0
+  définition cas.demande_de_l_union_des_fédérations égal à AucuneDemande
+  assertion cas.composition = CompositionConforme
+
+#[test]
+déclaration champ d'application TestL215_6DemandeInconnueAvecMembre:
+  cas champ d'application ConseilDAdministrationUESAPL215_6
+
+champ d'application TestL215_6DemandeInconnueAvecMembre:
+  définition cas.date_d_application égal à |2006-08-26|
+  # Cas d’essai synthétique : demande inconnue mais un membre de l'Union des fédérations est désigné, la composition est donc conforme.
+  définition cas.nombre_total_de_membres égal à 15
+  définition cas.nombre_de_membres_désignés_par_les_sociétés égal à 12
+  définition cas.nombre_de_membres_désignés_par_l_union_des_fédérations égal à 1
+  définition cas.demande_de_l_union_des_fédérations égal à DemandeInconnue
+  assertion cas.composition = CompositionConforme
+```

@@ -1,0 +1,352 @@
+#### Article L241-1|LEGIARTI000006797039
+
+Toute personne handicapée dont l'incapacité permanente est au moins égale au pourcentage fixé par le décret prévu au premier alinéa de l'article L. 821-1 du code de la sécurité sociale ou qui est, compte tenu de son handicap, dans l'impossibilité de se procurer un emploi, peut bénéficier des prestations prévues au chapitre Ier du titre III du présent livre, à l'exception de l'allocation simple à domicile. Il n'est pas tenu compte, le cas échéant, dans les ressources du postulant, et dès lors que l'objet de la demande est en rapport direct avec le handicap, des arrérages des rentes viagères constituées en faveur de la personne handicapée et mentionnées à l'article 199 septies du code général des impôts.
+
+Interface `BénéficiairesHandicapésL241_1@v1`. Version applicable à compter du 2000-12-23, sans date de fin connue.
+
+L’unité est une personne handicapée qui demande une prestation du chapitre Ier du titre III du livre II. L’appelant fournit la prestation demandée, le taux d’incapacité, le seuil fixé par décret, les appréciations requises, les ressources du postulant et les arrérages ; la sortie indique l’éligibilité et les ressources prises en compte. L’ambiguïté sur la portée de l’exclusion des arrérages pour l’allocation simple à domicile est reçue par `appréciation_portée_de_l_exclusion`.
+
+```catala
+déclaration énumération PrestationL241_1:
+  -- AllocationSimpleÀDomicile
+  -- AutrePrestationDuChapitreIer
+
+déclaration énumération LectureArréragesL241_1:
+  -- ExclusionPourLesSeulesPrestationsOuvertes
+  -- ExclusionPourToutePrestationDemandée
+
+déclaration énumération ÉligibilitéL241_1:
+  -- PeutBénéficier
+  -- NePeutPasBénéficier
+  -- DonnéeInconnueL241_1
+
+déclaration champ d'application BénéficiairesHandicapésL241_1:
+  entrée date_d_application contenu date
+  entrée prestation_demandée contenu optionnel de PrestationL241_1
+  entrée taux_d_incapacité_permanente contenu optionnel de décimal
+  entrée seuil_fixé_par_le_décret_de_l_article_L821_1 contenu optionnel de décimal
+  entrée appréciation_impossibilité_de_se_procurer_un_emploi contenu optionnel de booléen
+  entrée ressources_du_postulant contenu optionnel de argent
+  entrée arrérages_des_rentes_viagères_199_septies contenu optionnel de argent
+  entrée appréciation_rapport_direct_avec_le_handicap contenu optionnel de booléen
+  entrée appréciation_portée_de_l_exclusion contenu optionnel de LectureArréragesL241_1
+  résultat éligibilité contenu ÉligibilitéL241_1
+  résultat ressources_prises_en_compte contenu optionnel de argent
+  interne allocation_simple_demandée contenu booléen
+  interne autre_prestation_demandée contenu booléen
+  interne impossibilité_établie contenu booléen
+  interne impossibilité_écartée contenu booléen
+  interne taux_au_moins_égal_au_seuil contenu booléen
+  interne taux_inférieur_au_seuil contenu booléen
+  interne rapport_direct_établi contenu booléen
+  interne rapport_direct_écarté contenu booléen
+  interne lecture_toute_prestation_demandée contenu booléen
+  interne lecture_seules_prestations_ouvertes contenu booléen
+  interne retrait_des_arrérages_applicable contenu booléen
+  interne aucun_retrait_des_arrérages contenu booléen
+
+champ d'application BénéficiairesHandicapésL241_1:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2000-12-23|
+
+  # LEGIARTI000006797039, alinéa unique : l’allocation simple à domicile est exceptée des prestations ouvertes.
+  définition allocation_simple_demandée égal à (prestation_demandée = Présent contenu AllocationSimpleÀDomicile)
+  définition autre_prestation_demandée égal à (prestation_demandée = Présent contenu AutrePrestationDuChapitreIer)
+  # LEGIARTI000006797039, alinéa unique : impossibilité de se procurer un emploi, appréciation reçue.
+  définition impossibilité_établie égal à (appréciation_impossibilité_de_se_procurer_un_emploi = Présent contenu vrai)
+  définition impossibilité_écartée égal à (appréciation_impossibilité_de_se_procurer_un_emploi = Présent contenu faux)
+  # LEGIARTI000006797039, alinéa unique : l’objet de la demande en rapport direct avec le handicap, appréciation reçue.
+  définition rapport_direct_établi égal à (appréciation_rapport_direct_avec_le_handicap = Présent contenu vrai)
+  définition rapport_direct_écarté égal à (appréciation_rapport_direct_avec_le_handicap = Présent contenu faux)
+  # LEGIARTI000006797039, alinéa unique : portée de l’exclusion des arrérages, appréciation reçue.
+  définition lecture_toute_prestation_demandée égal à (appréciation_portée_de_l_exclusion = Présent contenu ExclusionPourToutePrestationDemandée)
+  définition lecture_seules_prestations_ouvertes égal à (appréciation_portée_de_l_exclusion = Présent contenu ExclusionPourLesSeulesPrestationsOuvertes)
+
+  # LEGIARTI000006797039, alinéa unique : incapacité permanente « au moins égale au pourcentage fixé par le décret ».
+  définition taux_au_moins_égal_au_seuil égal à
+    selon taux_d_incapacité_permanente sous forme
+    -- Présent contenu taux_valeur:
+      (selon seuil_fixé_par_le_décret_de_l_article_L821_1 sous forme
+      -- Présent contenu seuil_valeur: taux_valeur >= seuil_valeur
+      -- Absent: faux)
+    -- Absent: faux
+
+  # LEGIARTI000006797039, alinéa unique : incapacité permanente inférieure au pourcentage fixé par le décret.
+  définition taux_inférieur_au_seuil égal à
+    selon taux_d_incapacité_permanente sous forme
+    -- Présent contenu taux_valeur:
+      (selon seuil_fixé_par_le_décret_de_l_article_L821_1 sous forme
+      -- Présent contenu seuil_valeur: taux_valeur < seuil_valeur
+      -- Absent: faux)
+    -- Absent: faux
+
+  # LEGIARTI000006797039, alinéa unique : « peut bénéficier », à l’exception de l’allocation simple à domicile.
+  définition éligibilité égal à
+    si allocation_simple_demandée alors NePeutPasBénéficier
+    sinon si autre_prestation_demandée et (impossibilité_établie ou taux_au_moins_égal_au_seuil) alors PeutBénéficier
+    sinon si autre_prestation_demandée et taux_inférieur_au_seuil et impossibilité_écartée alors NePeutPasBénéficier
+    sinon DonnéeInconnueL241_1
+
+  # LEGIARTI000006797039, alinéa unique : il n’est pas tenu compte des arrérages dès lors que l’objet de la demande est en rapport direct avec le handicap.
+  définition retrait_des_arrérages_applicable égal à rapport_direct_établi et (autre_prestation_demandée ou lecture_toute_prestation_demandée)
+  définition aucun_retrait_des_arrérages égal à rapport_direct_écarté ou (allocation_simple_demandée et lecture_seules_prestations_ouvertes)
+
+  # LEGIARTI000006797039, alinéa unique : « Il n'est pas tenu compte, le cas échéant, dans les ressources du postulant [...] des arrérages ».
+  définition ressources_prises_en_compte égal à
+    selon ressources_du_postulant sous forme
+    -- Présent contenu ressources_valeur:
+      (si aucun_retrait_des_arrérages alors Présent contenu ressources_valeur
+      sinon si retrait_des_arrérages_applicable alors
+        (selon arrérages_des_rentes_viagères_199_septies sous forme
+        -- Présent contenu arrérages_valeur: Présent contenu (ressources_valeur - arrérages_valeur)
+        -- Absent: Absent)
+      sinon Absent)
+    -- Absent: Absent
+
+#[test]
+déclaration champ d'application TestL2411AllocationSimpleSeules:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411AllocationSimpleSeules:
+  # LEGIARTI000006797039, version applicable du 2000-12-23, cas daté au 2024-01-01 dans la fiche d’analyse.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas de la fiche d’analyse : allocation simple à domicile, 10 000 € et 2 000 € d’arrérages, rapport direct retenu ; lecture pour les seules prestations ouvertes, donc 10 000 €.
+  définition cas.prestation_demandée égal à Présent contenu AllocationSimpleÀDomicile
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu vrai
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Présent contenu ExclusionPourLesSeulesPrestationsOuvertes
+  assertion cas.éligibilité = NePeutPasBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestL2411AllocationSimpleToute:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411AllocationSimpleToute:
+  # LEGIARTI000006797039, version applicable du 2000-12-23, cas daté au 2024-01-01 dans la fiche d’analyse.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas de la fiche d’analyse : allocation simple à domicile, 10 000 € et 2 000 € d’arrérages, rapport direct retenu ; lecture pour toute prestation demandée, donc 10 000 € − 2 000 € = 8 000 €.
+  définition cas.prestation_demandée égal à Présent contenu AllocationSimpleÀDomicile
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu vrai
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Présent contenu ExclusionPourToutePrestationDemandée
+  assertion cas.éligibilité = NePeutPasBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 8 000 €
+
+#[test]
+déclaration champ d'application TestL2411AllocationSimpleAppreciationAbsente:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411AllocationSimpleAppreciationAbsente:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : allocation simple à domicile avec rapport direct mais appréciation de la portée absente ; ressources prises en compte absentes.
+  définition cas.prestation_demandée égal à Présent contenu AllocationSimpleÀDomicile
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu vrai
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = NePeutPasBénéficier
+  assertion cas.ressources_prises_en_compte = Absent
+
+#[test]
+déclaration champ d'application TestL2411TauxEgalSeuil:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411TauxEgalSeuil:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : taux égal au seuil, impossibilité écartée, rapport direct retenu ; 10 000 € − 2 000 € = 8 000 €.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 50,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu faux
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = PeutBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 8 000 €
+
+#[test]
+déclaration champ d'application TestL2411ImpossibiliteVraie:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411ImpossibiliteVraie:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : taux inférieur au seuil mais impossibilité retenue, rapport direct écarté ; 10 000 € sans retrait.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 10,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu vrai
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu faux
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = PeutBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestL2411TauxInferieurImpossibiliteFausse:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411TauxInferieurImpossibiliteFausse:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : taux inférieur au seuil et impossibilité écartée, rapport direct retenu ; 10 000 € − 2 000 € = 8 000 €.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 10,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu faux
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = NePeutPasBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 8 000 €
+
+#[test]
+déclaration champ d'application TestL2411DonneeInconnueImpossibiliteAbsente:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411DonneeInconnueImpossibiliteAbsente:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : taux inférieur au seuil et appréciation d’impossibilité absente, rapport direct retenu ; éligibilité inconnue, 10 000 € − 2 000 € = 8 000 €.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 10,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Absent
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = DonnéeInconnueL241_1
+  assertion cas.ressources_prises_en_compte = Présent contenu 8 000 €
+
+#[test]
+déclaration champ d'application TestL2411PrestationAbsente:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411PrestationAbsente:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : prestation demandée absente, rapport direct écarté ; éligibilité inconnue, 10 000 € sans retrait.
+  définition cas.prestation_demandée égal à Absent
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu vrai
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu faux
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = DonnéeInconnueL241_1
+  assertion cas.ressources_prises_en_compte = Présent contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestL2411RapportAbsent:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411RapportAbsent:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : autre prestation éligible par le taux, appréciation du rapport direct absente ; ressources prises en compte absentes.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu faux
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Absent
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = PeutBénéficier
+  assertion cas.ressources_prises_en_compte = Absent
+
+#[test]
+déclaration champ d'application TestL2411ArrieragesAbsents:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411ArrieragesAbsents:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : autre prestation éligible par le taux, rapport direct retenu mais arrérages requis absents ; ressources prises en compte absentes.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu faux
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Absent
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = PeutBénéficier
+  assertion cas.ressources_prises_en_compte = Absent
+
+#[test]
+déclaration champ d'application TestL2411SansArrierages:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411SansArrierages:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : autre prestation éligible par le taux, rapport direct retenu et arrérages de 0 € ; 10 000 € − 0 € = 10 000 €.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu faux
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 0 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = PeutBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestL2411RessourcesAbsentes:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411RessourcesAbsentes:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : autre prestation éligible par le taux mais ressources du postulant absentes ; ressources prises en compte absentes.
+  définition cas.prestation_demandée égal à Présent contenu AutrePrestationDuChapitreIer
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu faux
+  définition cas.ressources_du_postulant égal à Absent
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Présent contenu faux
+  définition cas.appréciation_portée_de_l_exclusion égal à Absent
+  assertion cas.éligibilité = PeutBénéficier
+  assertion cas.ressources_prises_en_compte = Absent
+
+#[test]
+déclaration champ d'application TestL2411AllocationSeulesSansRapport:
+  cas champ d'application BénéficiairesHandicapésL241_1
+
+champ d'application TestL2411AllocationSeulesSansRapport:
+  # LEGIARTI000006797039, version applicable du 2000-12-23 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : allocation simple à domicile, lecture pour les seules prestations ouvertes et appréciation du rapport direct absente, donc non requise ; 10 000 € sans retrait.
+  définition cas.prestation_demandée égal à Présent contenu AllocationSimpleÀDomicile
+  définition cas.taux_d_incapacité_permanente égal à Présent contenu 80,0
+  définition cas.seuil_fixé_par_le_décret_de_l_article_L821_1 égal à Présent contenu 50,0
+  définition cas.appréciation_impossibilité_de_se_procurer_un_emploi égal à Présent contenu vrai
+  définition cas.ressources_du_postulant égal à Présent contenu 10 000 €
+  définition cas.arrérages_des_rentes_viagères_199_septies égal à Présent contenu 2 000 €
+  définition cas.appréciation_rapport_direct_avec_le_handicap égal à Absent
+  définition cas.appréciation_portée_de_l_exclusion égal à Présent contenu ExclusionPourLesSeulesPrestationsOuvertes
+  assertion cas.éligibilité = NePeutPasBénéficier
+  assertion cas.ressources_prises_en_compte = Présent contenu 10 000 €
+```

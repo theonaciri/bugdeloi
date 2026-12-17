@@ -1,0 +1,142 @@
+#### Article L2261-5|LEGIARTI000006901783
+
+Si l'adhésion a pour objet de rendre la convention de branche ou l'accord professionnel ou interprofessionnel applicable dans un secteur territorial ou professionnel non compris dans son champ d'application, elle doit prendre la forme d'un accord collectif entre les parties intéressées conformément aux dispositions de l'article L. 2231-1 et les parties signataires de cette convention ou de cet accord. Le champ d'application en est modifié en conséquence.
+
+Interface `AdhésionExtensionChampL2261_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'objet de l'adhésion (vise-t-elle un secteur non compris dans le champ ?) et les quatre éléments de la forme exigée ; la sortie dit si l'adhésion est régulière et si le champ d'application en est modifié.
+
+```catala
+déclaration énumération AdhésionExtensionChampL2261_5Issue:
+  -- AdhésionExtraLégale
+  -- AdhésionIrrégulière
+  -- SansObjet
+
+déclaration énumération AdhésionExtensionChampL2261_5ChampDApplication:
+  -- Modifié
+  -- Inchangé
+
+déclaration champ d'application AdhésionExtensionChampL2261_5:
+  entrée date_d_application contenu date
+  entrée adhésion_vise_un_secteur_non_compris_dans_le_champ contenu booléen
+  entrée formée_par_accord_collectif contenu booléen
+  entrée conditions_L2231_1_remplies contenu booléen
+  entrée accord_entre_les_parties_intéressées contenu booléen
+  entrée parties_signataires_de_la_convention_parties_à_l_adhésion contenu booléen
+  interne les_conditions_de_forme_sont_remplies contenu booléen
+  résultat issue contenu AdhésionExtensionChampL2261_5Issue
+  résultat champ_d_application contenu AdhésionExtensionChampL2261_5ChampDApplication
+
+champ d'application AdhésionExtensionChampL2261_5:
+  # LEGIARTI000006901783, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2261-5, première phrase : la forme exigée réunit l’accord collectif, les conditions de l’article L. 2231-1, l’accord entre les parties intéressées et les parties signataires de la convention ou de l’accord.
+  définition les_conditions_de_forme_sont_remplies égal à formée_par_accord_collectif et conditions_L2231_1_remplies et accord_entre_les_parties_intéressées et parties_signataires_de_la_convention_parties_à_l_adhésion
+
+  # Article L2261-5, première phrase : hors l’extension à un secteur non compris, l’article n’impose aucune forme spéciale à l’adhésion.
+  définition issue sous condition non adhésion_vise_un_secteur_non_compris_dans_le_champ conséquence égal à SansObjet
+
+  # Article L2261-5, première phrase : dans un secteur non compris, les quatre conditions de forme étant réunies, l’adhésion est régulière.
+  définition issue sous condition adhésion_vise_un_secteur_non_compris_dans_le_champ et les_conditions_de_forme_sont_remplies conséquence égal à AdhésionExtraLégale
+
+  # Article L2261-5, première phrase : dans un secteur non compris, si une condition de forme manque, l’adhésion est irrégulière.
+  définition issue sous condition adhésion_vise_un_secteur_non_compris_dans_le_champ et non les_conditions_de_forme_sont_remplies conséquence égal à AdhésionIrrégulière
+
+  # Article L2261-5, seconde phrase : le champ d’application est modifié en conséquence de l’adhésion régulière.
+  définition champ_d_application sous condition issue = AdhésionExtraLégale conséquence égal à Modifié
+
+  # Article L2261-5, seconde phrase : à défaut d’adhésion régulière, le champ d’application n’est pas modifié.
+  définition champ_d_application sous condition non (issue = AdhésionExtraLégale) conséquence égal à Inchangé
+
+#[test]
+déclaration champ d'application TestL2261_5AdhésionRégulière:
+  cas champ d'application AdhésionExtensionChampL2261_5
+
+champ d'application TestL2261_5AdhésionRégulière:
+  # LEGIARTI000006901783, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; secteur non compris visé et quatre conditions de forme réunies, donc adhésion régulière et champ modifié.
+  définition cas.adhésion_vise_un_secteur_non_compris_dans_le_champ égal à vrai
+  définition cas.formée_par_accord_collectif égal à vrai
+  définition cas.conditions_L2231_1_remplies égal à vrai
+  définition cas.accord_entre_les_parties_intéressées égal à vrai
+  définition cas.parties_signataires_de_la_convention_parties_à_l_adhésion égal à vrai
+  assertion cas.issue = AdhésionExtraLégale
+  assertion cas.champ_d_application = Modifié
+
+#[test]
+déclaration champ d'application TestL2261_5SansObjet:
+  cas champ d'application AdhésionExtensionChampL2261_5
+
+champ d'application TestL2261_5SansObjet:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’adhésion ne vise pas de secteur non compris, l’article ne lui impose aucune forme spéciale et le champ reste inchangé.
+  définition cas.adhésion_vise_un_secteur_non_compris_dans_le_champ égal à faux
+  définition cas.formée_par_accord_collectif égal à vrai
+  définition cas.conditions_L2231_1_remplies égal à vrai
+  définition cas.accord_entre_les_parties_intéressées égal à vrai
+  définition cas.parties_signataires_de_la_convention_parties_à_l_adhésion égal à vrai
+  assertion cas.issue = SansObjet
+  assertion cas.champ_d_application = Inchangé
+
+#[test]
+déclaration champ d'application TestL2261_5PasAccordCollectif:
+  cas champ d'application AdhésionExtensionChampL2261_5
+
+champ d'application TestL2261_5PasAccordCollectif:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la forme d’accord collectif manque, l’adhésion est irrégulière.
+  définition cas.adhésion_vise_un_secteur_non_compris_dans_le_champ égal à vrai
+  définition cas.formée_par_accord_collectif égal à faux
+  définition cas.conditions_L2231_1_remplies égal à vrai
+  définition cas.accord_entre_les_parties_intéressées égal à vrai
+  définition cas.parties_signataires_de_la_convention_parties_à_l_adhésion égal à vrai
+  assertion cas.issue = AdhésionIrrégulière
+  assertion cas.champ_d_application = Inchangé
+
+#[test]
+déclaration champ d'application TestL2261_5ConditionsL2231_1NonRemplies:
+  cas champ d'application AdhésionExtensionChampL2261_5
+
+champ d'application TestL2261_5ConditionsL2231_1NonRemplies:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seules les conditions de l’article L. 2231-1 manquent, l’adhésion est irrégulière.
+  définition cas.adhésion_vise_un_secteur_non_compris_dans_le_champ égal à vrai
+  définition cas.formée_par_accord_collectif égal à vrai
+  définition cas.conditions_L2231_1_remplies égal à faux
+  définition cas.accord_entre_les_parties_intéressées égal à vrai
+  définition cas.parties_signataires_de_la_convention_parties_à_l_adhésion égal à vrai
+  assertion cas.issue = AdhésionIrrégulière
+  assertion cas.champ_d_application = Inchangé
+
+#[test]
+déclaration champ d'application TestL2261_5PasAccordEntrePartiesIntéressées:
+  cas champ d'application AdhésionExtensionChampL2261_5
+
+champ d'application TestL2261_5PasAccordEntrePartiesIntéressées:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seul l’accord entre les parties intéressées manque, l’adhésion est irrégulière.
+  définition cas.adhésion_vise_un_secteur_non_compris_dans_le_champ égal à vrai
+  définition cas.formée_par_accord_collectif égal à vrai
+  définition cas.conditions_L2231_1_remplies égal à vrai
+  définition cas.accord_entre_les_parties_intéressées égal à faux
+  définition cas.parties_signataires_de_la_convention_parties_à_l_adhésion égal à vrai
+  assertion cas.issue = AdhésionIrrégulière
+  assertion cas.champ_d_application = Inchangé
+
+#[test]
+déclaration champ d'application TestL2261_5PartiesSignatairesAbsentes:
+  cas champ d'application AdhésionExtensionChampL2261_5
+
+champ d'application TestL2261_5PartiesSignatairesAbsentes:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la participation des parties signataires manque, l’adhésion est irrégulière.
+  définition cas.adhésion_vise_un_secteur_non_compris_dans_le_champ égal à vrai
+  définition cas.formée_par_accord_collectif égal à vrai
+  définition cas.conditions_L2231_1_remplies égal à vrai
+  définition cas.accord_entre_les_parties_intéressées égal à vrai
+  définition cas.parties_signataires_de_la_convention_parties_à_l_adhésion égal à faux
+  assertion cas.issue = AdhésionIrrégulière
+  assertion cas.champ_d_application = Inchangé
+```

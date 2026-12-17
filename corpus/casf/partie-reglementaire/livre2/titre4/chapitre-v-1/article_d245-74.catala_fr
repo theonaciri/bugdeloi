@@ -1,0 +1,476 @@
+#### Article D245-74|LEGIARTI000006905915
+
+En cas d'hospitalisation dans un établissement de santé ou d'hébergement dans un établissement social ou médico-social, donnant lieu à une prise en charge par l'assurance maladie ou par l'aide sociale, intervenant en cours de droit à la prestation de compensation, le versement de l'élément de la prestation de compensation mentionné au 1° de l'article L. 245-3 est réduit à hauteur de 10 % du montant antérieurement versé dans les limites d'un montant minimum et d'un montant maximum fixés par arrêté du ministre chargé des personnes handicapées. Cette réduction intervient au-delà de quarante-cinq jours consécutifs de séjour ou de soixante jours lorsque la personne handicapée est dans l'obligation de licencier de ce fait son ou ses aides à domicile. Ce délai n'est pas interrompu en cas de sortie ne mettant pas un terme à la prise en charge. Le versement intégral est rétabli pendant les périodes d'interruption de l'hospitalisation ou de l'hébergement. Lorsque la personne handicapée est hospitalisée dans un établissement de santé ou hébergée dans un établissement social ou médico-social au moment de la demande de prestation de compensation, la commission des droits et de l'autonomie des personnes handicapées décide de l'attribution de l'élément de la prestation de compensation mentionné au 1° de l'article L. 245-3 pour les périodes d'interruption de l'hospitalisation ou de l'hébergement et fixe le montant journalier correspondant. Le montant journalier réduit servi pendant les périodes d'hospitalisation ou d'hébergement est fixé à 10 % de ce montant dans les limites d'un montant journalier minimum et d'un montant journalier maximum fixés par arrêté du ministre chargé des personnes handicapées.
+
+Interface `PCHEnÉtablissementD245_74@v1`. Version applicable à compter du 2007-02-07, sans date de fin connue.
+
+L'appelant fournit la situation du jour, les conditions de droit et de prise en charge, le nombre de jours écoulés, le licenciement éventuel et les montants et bornes reçus ; les résultats donnent le seuil appliqué, l'état et le montant de la réduction, ainsi que l'état et le montant journalier servi.
+
+```catala
+déclaration structure BornesD245_74:
+  donnée montant_minimum contenu argent
+  donnée montant_maximum contenu argent
+
+déclaration énumération SituationD245_74:
+  -- SituationD245_74Séjour
+  -- SituationD245_74Interruption
+  -- SituationD245_74AucunSéjour
+
+déclaration énumération RéductionD245_74:
+  -- RéductionD245_74Appliquée
+  -- RéductionD245_74Différée
+  -- RéductionD245_74Suspendue
+  -- RéductionD245_74HorsChamp
+  -- RéductionD245_74ÀQualifier
+
+déclaration énumération MontantJournalierD245_74:
+  -- MontantJournalierD245_74Réduit
+  -- MontantJournalierD245_74Intégral
+  -- MontantJournalierD245_74ÀQualifier
+  -- MontantJournalierD245_74SansObjet
+
+déclaration champ d'application PCHEnÉtablissementD245_74:
+  entrée date_d_application contenu date
+  entrée situation_du_jour contenu SituationD245_74
+  entrée prise_en_charge_par_assurance_maladie_ou_aide_sociale contenu optionnel de booléen
+  entrée en_cours_de_droit_à_la_prestation_de_compensation contenu optionnel de booléen
+  entrée nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour contenu optionnel de entier
+  entrée licenciement_des_aides_à_domicile_de_ce_fait contenu booléen
+  entrée montant_antérieurement_versé contenu optionnel de argent
+  entrée bornes_du_montant_réduit contenu optionnel de BornesD245_74
+  entrée demande_formée_pendant_l_hospitalisation_ou_l_hébergement contenu optionnel de booléen
+  entrée montant_journalier_fixé_par_la_cdaph contenu optionnel de argent
+  entrée bornes_du_montant_journalier_réduit contenu optionnel de BornesD245_74
+  résultat seuil_de_jours_appliqué contenu entier
+  résultat état_de_la_réduction contenu RéductionD245_74
+  résultat montant_versé contenu optionnel de argent
+  résultat état_du_montant_journalier contenu MontantJournalierD245_74
+  résultat montant_journalier_servi contenu optionnel de argent
+
+champ d'application PCHEnÉtablissementD245_74:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2007-02-07|
+
+  définition seuil_de_jours_appliqué égal à
+    # LEGIARTI000006905915, deuxième phrase : soixante jours lorsque la personne handicapée est dans l'obligation de licencier de ce fait son ou ses aides à domicile.
+    si licenciement_des_aides_à_domicile_de_ce_fait alors 60
+    # LEGIARTI000006905915, deuxième phrase : la réduction intervient au-delà de quarante-cinq jours consécutifs de séjour.
+    sinon 45
+
+  # LEGIARTI000006905915, première à quatrième phrases : conditions et délais de la réduction du versement.
+  définition état_de_la_réduction égal à
+    si situation_du_jour = SituationD245_74AucunSéjour alors RéductionD245_74HorsChamp
+    sinon si en_cours_de_droit_à_la_prestation_de_compensation = Présent contenu faux alors RéductionD245_74HorsChamp
+    sinon si en_cours_de_droit_à_la_prestation_de_compensation = Absent alors RéductionD245_74ÀQualifier
+    sinon si prise_en_charge_par_assurance_maladie_ou_aide_sociale = Présent contenu faux alors RéductionD245_74HorsChamp
+    sinon si prise_en_charge_par_assurance_maladie_ou_aide_sociale = Absent alors RéductionD245_74ÀQualifier
+    sinon si situation_du_jour = SituationD245_74Interruption alors RéductionD245_74Suspendue
+    sinon si nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour = Absent alors RéductionD245_74ÀQualifier
+    sinon (selon nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour sous forme
+      -- Présent contenu n : si n > seuil_de_jours_appliqué alors RéductionD245_74Appliquée sinon RéductionD245_74Différée
+      -- Absent : RéductionD245_74ÀQualifier)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit par le taux.
+  définition montant_versé égal à
+    selon état_de_la_réduction sous forme
+    -- RéductionD245_74Appliquée : (selon montant_antérieurement_versé sous forme
+      # LEGIARTI000006905915, première phrase : le versement est réduit à hauteur de 10 % du montant antérieurement versé dans les limites d'un montant minimum et d'un montant maximum fixés par arrêté.
+      -- Présent contenu m : (selon bornes_du_montant_réduit sous forme
+        -- Présent contenu b : Présent contenu (Argent.max de b.montant_minimum, (Argent.min de (m * 10%), b.montant_maximum))
+        -- Absent : Absent)
+      -- Absent : Absent)
+    -- RéductionD245_74Différée : (selon montant_antérieurement_versé sous forme
+      -- Présent contenu m : Présent contenu m
+      -- Absent : Absent)
+    -- RéductionD245_74Suspendue : (selon montant_antérieurement_versé sous forme
+      -- Présent contenu m : Présent contenu m
+      -- Absent : Absent)
+    -- RéductionD245_74HorsChamp : Absent
+    -- RéductionD245_74ÀQualifier : Absent
+
+  # LEGIARTI000006905915, cinquième et sixième phrases : attribution et montant journalier pendant l'hospitalisation ou l'hébergement et ses interruptions.
+  définition état_du_montant_journalier égal à
+    si situation_du_jour = SituationD245_74AucunSéjour alors MontantJournalierD245_74SansObjet
+    sinon si demande_formée_pendant_l_hospitalisation_ou_l_hébergement = Présent contenu faux alors MontantJournalierD245_74SansObjet
+    sinon si demande_formée_pendant_l_hospitalisation_ou_l_hébergement = Absent alors MontantJournalierD245_74ÀQualifier
+    sinon si montant_journalier_fixé_par_la_cdaph = Absent alors MontantJournalierD245_74ÀQualifier
+    sinon si situation_du_jour = SituationD245_74Séjour et bornes_du_montant_journalier_réduit = Absent alors MontantJournalierD245_74ÀQualifier
+    sinon si situation_du_jour = SituationD245_74Séjour alors MontantJournalierD245_74Réduit
+    sinon MontantJournalierD245_74Intégral
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit par le taux.
+  définition montant_journalier_servi égal à
+    selon état_du_montant_journalier sous forme
+    -- MontantJournalierD245_74Réduit : (selon montant_journalier_fixé_par_la_cdaph sous forme
+      # LEGIARTI000006905915, sixième phrase : le montant journalier réduit servi pendant les périodes d'hospitalisation ou d'hébergement est fixé à 10 % de ce montant dans les limites d'un montant journalier minimum et d'un montant journalier maximum fixés par arrêté.
+      -- Présent contenu x : (selon bornes_du_montant_journalier_réduit sous forme
+        -- Présent contenu b : Présent contenu (Argent.max de b.montant_minimum, (Argent.min de (x * 10%), b.montant_maximum))
+        -- Absent : Absent)
+      -- Absent : Absent)
+    -- MontantJournalierD245_74Intégral : (selon montant_journalier_fixé_par_la_cdaph sous forme
+      # LEGIARTI000006905915, cinquième phrase : la commission fixe le montant journalier correspondant pour les périodes d'interruption de l'hospitalisation ou de l'hébergement.
+      -- Présent contenu x : Présent contenu x
+      -- Absent : Absent)
+    -- MontantJournalierD245_74ÀQualifier : Absent
+    -- MontantJournalierD245_74SansObjet : Absent
+
+#[test]
+déclaration champ d'application TestD24574SejourAppliquee46Jours:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourAppliquee46Jours:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 46 > 45, 10 % de 1 000 € = 100 €, 10 % de 200 € = 20 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Appliquée
+  assertion cas.montant_versé = Présent contenu 100 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourDifferee45Jours:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourDifferee45Jours:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 45 n'est pas > 45, versement intégral de 1 000 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 45
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Différée
+  assertion cas.montant_versé = Présent contenu 1 000 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourDifferee60JoursLicenciement:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourDifferee60JoursLicenciement:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avec licenciement, 60 n'est pas > 60, versement intégral de 1 000 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 60
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à vrai
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 60
+  assertion cas.état_de_la_réduction = RéductionD245_74Différée
+  assertion cas.montant_versé = Présent contenu 1 000 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourAppliquee61JoursLicenciement:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourAppliquee61JoursLicenciement:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 61 > 60, max(50 €, min(10 €, 200 €)) = 50 €, max(5 €, min(100 €, 50 €)) = 50 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 61
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à vrai
+  définition cas.montant_antérieurement_versé égal à Présent contenu 100 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 60
+  assertion cas.état_de_la_réduction = RéductionD245_74Appliquée
+  assertion cas.montant_versé = Présent contenu 50 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 50 €
+
+#[test]
+déclaration champ d'application TestD24574InterruptionSuspendueMontantIntegral:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574InterruptionSuspendueMontantIntegral:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interruption, versement intégral de 1 000 € et montant journalier intégral de 200 €.
+  définition cas.situation_du_jour égal à SituationD245_74Interruption
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Absent
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Suspendue
+  assertion cas.montant_versé = Présent contenu 1 000 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Intégral
+  assertion cas.montant_journalier_servi = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestD24574AucunSejourHorsChamp:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574AucunSejourHorsChamp:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun séjour, hors champ et sans objet.
+  définition cas.situation_du_jour égal à SituationD245_74AucunSéjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Absent
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Absent
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Absent
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Absent
+  définition cas.bornes_du_montant_réduit égal à Absent
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Absent
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Absent
+  définition cas.bornes_du_montant_journalier_réduit égal à Absent
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74HorsChamp
+  assertion cas.montant_versé = Absent
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74SansObjet
+  assertion cas.montant_journalier_servi = Absent
+
+#[test]
+déclaration champ d'application TestD24574SejourDroitFauxHorsChamp:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourDroitFauxHorsChamp:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit en cours faux, réduction hors champ, montant journalier réduit de 20 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu faux
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74HorsChamp
+  assertion cas.montant_versé = Absent
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourDroitAbsentAQualifier:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourDroitAbsentAQualifier:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit en cours non établi, réduction à qualifier, montant journalier réduit de 20 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Absent
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74ÀQualifier
+  assertion cas.montant_versé = Absent
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourPriseEnChargeFausseHorsChamp:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourPriseEnChargeFausseHorsChamp:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prise en charge fausse, réduction hors champ, montant journalier réduit de 20 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu faux
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74HorsChamp
+  assertion cas.montant_versé = Absent
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourPriseEnChargeAbsenteAQualifier:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourPriseEnChargeAbsenteAQualifier:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prise en charge non établie, réduction à qualifier, montant journalier réduit de 20 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Absent
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74ÀQualifier
+  assertion cas.montant_versé = Absent
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourNombreDeJoursAbsentAQualifier:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourNombreDeJoursAbsentAQualifier:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de jours non reçu, réduction à qualifier, montant journalier réduit de 20 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Absent
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74ÀQualifier
+  assertion cas.montant_versé = Absent
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74Réduit
+  assertion cas.montant_journalier_servi = Présent contenu 20 €
+
+#[test]
+déclaration champ d'application TestD24574SejourDemandeFausseSansObjet:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourDemandeFausseSansObjet:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande formée pendant le séjour fausse, montant journalier sans objet, réduction appliquée de 100 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu faux
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Appliquée
+  assertion cas.montant_versé = Présent contenu 100 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74SansObjet
+  assertion cas.montant_journalier_servi = Absent
+
+#[test]
+déclaration champ d'application TestD24574SejourDemandeAbsenteAQualifier:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourDemandeAbsenteAQualifier:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande formée pendant le séjour non établie, montant journalier à qualifier, réduction appliquée de 100 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Absent
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Appliquée
+  assertion cas.montant_versé = Présent contenu 100 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74ÀQualifier
+  assertion cas.montant_journalier_servi = Absent
+
+#[test]
+déclaration champ d'application TestD24574SejourMontantCdaphAbsentAQualifier:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourMontantCdaphAbsentAQualifier:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant journalier de la CDAPH absent, montant journalier à qualifier, réduction appliquée de 100 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Absent
+  définition cas.bornes_du_montant_journalier_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 5 € -- montant_maximum: 50 € }
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Appliquée
+  assertion cas.montant_versé = Présent contenu 100 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74ÀQualifier
+  assertion cas.montant_journalier_servi = Absent
+
+#[test]
+déclaration champ d'application TestD24574SejourBornesJournalieresAbsentesAQualifier:
+  cas champ d'application PCHEnÉtablissementD245_74
+
+champ d'application TestD24574SejourBornesJournalieresAbsentesAQualifier:
+  # LEGIARTI000006905915, version applicable du 2007-02-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-02-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bornes journalières absentes pendant un séjour, montant journalier à qualifier, réduction appliquée de 100 €.
+  définition cas.situation_du_jour égal à SituationD245_74Séjour
+  définition cas.prise_en_charge_par_assurance_maladie_ou_aide_sociale égal à Présent contenu vrai
+  définition cas.en_cours_de_droit_à_la_prestation_de_compensation égal à Présent contenu vrai
+  définition cas.nombre_de_jours_écoulés_depuis_le_début_de_l_épisode_de_séjour égal à Présent contenu 46
+  définition cas.licenciement_des_aides_à_domicile_de_ce_fait égal à faux
+  définition cas.montant_antérieurement_versé égal à Présent contenu 1 000 €
+  définition cas.bornes_du_montant_réduit égal à Présent contenu BornesD245_74 { -- montant_minimum: 50 € -- montant_maximum: 200 € }
+  définition cas.demande_formée_pendant_l_hospitalisation_ou_l_hébergement égal à Présent contenu vrai
+  définition cas.montant_journalier_fixé_par_la_cdaph égal à Présent contenu 200 €
+  définition cas.bornes_du_montant_journalier_réduit égal à Absent
+  assertion cas.seuil_de_jours_appliqué = 45
+  assertion cas.état_de_la_réduction = RéductionD245_74Appliquée
+  assertion cas.montant_versé = Présent contenu 100 €
+  assertion cas.état_du_montant_journalier = MontantJournalierD245_74ÀQualifier
+  assertion cas.montant_journalier_servi = Absent
+```

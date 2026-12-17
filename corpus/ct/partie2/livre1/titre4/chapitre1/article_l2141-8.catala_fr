@@ -1,0 +1,90 @@
+#### Article L2141-8|LEGIARTI000006901609
+
+Les dispositions des articles L. 2141-5 à L. 2141-7 sont d'ordre public. Toute mesure prise par l'employeur contrairement à ces dispositions est considérée comme abusive et donne lieu à dommages et intérêts.
+
+Interface `OrdrePublicDroitSyndical@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’auteur de la mesure et, le cas échéant, la qualification de sa contrariété aux dispositions des articles L. 2141-5 à L. 2141-7 ; la sortie en déduit la suite de la mesure.
+
+```catala
+déclaration énumération OrdrePublicDroitSyndicalSuite:
+  -- HorsChamp
+  -- MesureConforme
+  -- MesureAbusiveAvecDommages
+  -- ContrariétéÀQualifier
+
+déclaration champ d'application OrdrePublicDroitSyndical:
+  entrée date_d_application contenu date
+  entrée est_employeur contenu booléen
+  entrée appréciation_mesure_contraire_aux_dispositions contenu optionnel de booléen
+  résultat suite_mesure contenu OrdrePublicDroitSyndicalSuite
+
+champ d'application OrdrePublicDroitSyndical:
+  # LEGIARTI000006901609, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2141-8, première phrase : l’ordre public et le renvoi aux articles L. 2141-5 à L. 2141-7 sont hors périmètre.
+  # Article L2141-8, deuxième phrase : une mesure qui n’est pas prise par l’employeur est hors champ.
+  définition suite_mesure sous condition non est_employeur conséquence égal à HorsChamp
+
+  # Article L2141-8, deuxième phrase : tant que la contrariété n’est pas qualifiée, la suite reste à qualifier.
+  définition suite_mesure sous condition est_employeur et (appréciation_mesure_contraire_aux_dispositions = Absent) conséquence égal à ContrariétéÀQualifier
+
+  # Article L2141-8, deuxième phrase : la contrariété est écartée, la mesure est conforme.
+  définition suite_mesure sous condition est_employeur et (appréciation_mesure_contraire_aux_dispositions = Présent contenu faux) conséquence égal à MesureConforme
+
+  # Article L2141-8, deuxième phrase : la contrariété est établie, la mesure est abusive et ouvre droit à dommages et intérêts.
+  définition suite_mesure sous condition est_employeur et (appréciation_mesure_contraire_aux_dispositions = Présent contenu vrai) conséquence égal à MesureAbusiveAvecDommages
+
+#[test]
+déclaration champ d'application TestOrdrePublicDroitSyndicalHorsChamp:
+  cas champ d'application OrdrePublicDroitSyndical
+
+champ d'application TestOrdrePublicDroitSyndicalHorsChamp:
+  # LEGIARTI000006901609, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mesure non prise par l’employeur, donc hors champ.
+  définition cas.est_employeur égal à faux
+  définition cas.appréciation_mesure_contraire_aux_dispositions égal à Absent
+  # Article L2141-8, deuxième phrase : la mesure n’est pas prise par l’employeur.
+  assertion cas.suite_mesure = HorsChamp
+
+#[test]
+déclaration champ d'application TestOrdrePublicDroitSyndicalQualificationAbsente:
+  cas champ d'application OrdrePublicDroitSyndical
+
+champ d'application TestOrdrePublicDroitSyndicalQualificationAbsente:
+  # LEGIARTI000006901609, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la contrariété n’est pas qualifiée.
+  définition cas.est_employeur égal à vrai
+  définition cas.appréciation_mesure_contraire_aux_dispositions égal à Absent
+  # Article L2141-8, deuxième phrase : la qualification appartient aux articles renvoyés ou à l’autorité compétente.
+  assertion cas.suite_mesure = ContrariétéÀQualifier
+
+#[test]
+déclaration champ d'application TestOrdrePublicDroitSyndicalConforme:
+  cas champ d'application OrdrePublicDroitSyndical
+
+champ d'application TestOrdrePublicDroitSyndicalConforme:
+  # LEGIARTI000006901609, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la contrariété est écartée.
+  définition cas.est_employeur égal à vrai
+  définition cas.appréciation_mesure_contraire_aux_dispositions égal à Présent contenu faux
+  # Article L2141-8, deuxième phrase : la mesure n’est pas contraire aux dispositions.
+  assertion cas.suite_mesure = MesureConforme
+
+#[test]
+déclaration champ d'application TestOrdrePublicDroitSyndicalAbusive:
+  cas champ d'application OrdrePublicDroitSyndical
+
+champ d'application TestOrdrePublicDroitSyndicalAbusive:
+  # LEGIARTI000006901609, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la contrariété est établie.
+  définition cas.est_employeur égal à vrai
+  définition cas.appréciation_mesure_contraire_aux_dispositions égal à Présent contenu vrai
+  # Article L2141-8, deuxième phrase : la mesure est abusive et ouvre droit à dommages et intérêts.
+  assertion cas.suite_mesure = MesureAbusiveAvecDommages
+```

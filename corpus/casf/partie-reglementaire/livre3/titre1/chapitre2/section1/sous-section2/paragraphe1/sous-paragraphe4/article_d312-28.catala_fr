@@ -1,0 +1,257 @@
+#### Article D312-28|LEGIARTI000006906331
+
+Dans les établissements mixtes, les enfants de chaque sexe ont des chambres différentes à partir de l'âge de six ans. Les enfants peuvent être logés en chambres collectives ou particulières. La surface des chambres individuelles est d'au moins neuf mètres carrés. Les chambres collectives comprennent au maximum quatre lits et une surface d'au moins cinq mètres carrés par lit. La disposition des chambres préserve une intimité suffisante pour les enfants ou adolescents. A cet effet, ils disposent des aménagements usuels existant dans un environnement familial, notamment d'une armoire, d'un placard et d'une armoire de toilette.
+
+Interface `ConditionsDesChambresD312_28@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération TypeDeChambreD312_28:
+  -- ChambreIndividuelle
+  -- ChambreCollective
+
+déclaration énumération OccupantsDeLaChambreD312_28:
+  -- OccupantsDuMêmeSexe
+  -- OccupantsDesDeuxSexes
+
+déclaration énumération IssueDeLaSurfaceD312_28:
+  -- SurfaceMinimaleAtteinte
+  -- SurfaceMinimaleNonAtteinte
+  -- SurfaceÀQualifier
+
+déclaration énumération IssueDeLaCapacitéD312_28:
+  -- CapacitéMaximaleRespectée
+  -- CapacitéMaximaleDépassée
+  -- CapacitéÀQualifier
+  -- CapacitéSansObjet
+
+déclaration énumération IssueDeLaSéparationDesSexesD312_28:
+  -- SéparationDesSexesRespectée
+  -- SéparationDesSexesNonRespectée
+  -- SéparationDesSexesÀQualifier
+  -- SéparationDesSexesSansObjet
+
+déclaration énumération IssueDeLIntimitéD312_28:
+  -- IntimitéSuffisante
+  -- IntimitéInsuffisante
+  -- IntimitéÀQualifier
+
+déclaration énumération IssueDesAménagementsD312_28:
+  -- AménagementsUsuelsPrésents
+  -- AménagementsUsuelsManquants
+  -- AménagementsUsuelsÀQualifier
+
+déclaration champ d'application ConditionsDesChambresD312_28:
+  entrée date_d_application contenu date
+  entrée type_de_chambre contenu TypeDeChambreD312_28
+  entrée surface_de_la_chambre contenu optionnel de décimal
+  entrée nombre_de_lits contenu optionnel de entier
+  entrée occupants_de_la_chambre contenu OccupantsDeLaChambreD312_28
+  entrée âge_du_plus_âgé_des_occupants contenu optionnel de entier
+  entrée établissement_mixte contenu booléen
+  entrée appréciation_intimité_suffisante contenu optionnel de booléen
+  entrée appréciation_aménagements_familiaux_usuels contenu optionnel de booléen
+  résultat surface_minimale_respectée contenu IssueDeLaSurfaceD312_28
+  résultat capacité_maximale_respectée contenu IssueDeLaCapacitéD312_28
+  résultat séparation_des_sexes_respectée contenu IssueDeLaSéparationDesSexesD312_28
+  résultat intimité_suffisante contenu IssueDeLIntimitéD312_28
+  résultat aménagements_usuels_présents contenu IssueDesAménagementsD312_28
+
+champ d'application ConditionsDesChambresD312_28:
+  # LEGIARTI000006906331, version applicable du 2005-01-08 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-01-08|
+
+  # CSS, article D312-28 : les enfants peuvent être logés en chambres collectives ou particulières.
+  définition surface_minimale_respectée égal à
+    selon surface_de_la_chambre sous forme
+    -- Absent : SurfaceÀQualifier
+    -- Présent contenu surface : (
+      selon type_de_chambre sous forme
+      -- ChambreIndividuelle :
+        # CSS, article D312-28 : la surface des chambres individuelles est d'au moins neuf mètres carrés.
+        si surface >= 9,0 alors SurfaceMinimaleAtteinte sinon SurfaceMinimaleNonAtteinte
+      -- ChambreCollective : (
+        selon nombre_de_lits sous forme
+        -- Absent : SurfaceÀQualifier
+        -- Présent contenu lits :
+          # CSS, article D312-28 : une surface d'au moins cinq mètres carrés par lit.
+          si surface >= (5,0 * (décimal de lits)) alors SurfaceMinimaleAtteinte sinon SurfaceMinimaleNonAtteinte
+      )
+    )
+
+  # CSS, article D312-28 : les chambres collectives comprennent au maximum quatre lits.
+  définition capacité_maximale_respectée égal à
+    selon type_de_chambre sous forme
+    -- ChambreIndividuelle : CapacitéSansObjet
+    -- ChambreCollective : (
+      selon nombre_de_lits sous forme
+      -- Absent : CapacitéÀQualifier
+      -- Présent contenu lits :
+        # CSS, article D312-28 : au maximum quatre lits.
+        si lits <= 4 alors CapacitéMaximaleRespectée sinon CapacitéMaximaleDépassée
+    )
+
+  # CSS, article D312-28 : dans les établissements mixtes, les enfants de chaque sexe ont des chambres différentes à partir de six ans.
+  définition séparation_des_sexes_respectée égal à
+    si non établissement_mixte alors SéparationDesSexesSansObjet
+    sinon (
+      selon occupants_de_la_chambre sous forme
+      -- OccupantsDuMêmeSexe : SéparationDesSexesRespectée
+      -- OccupantsDesDeuxSexes : (
+        selon âge_du_plus_âgé_des_occupants sous forme
+        -- Absent : SéparationDesSexesÀQualifier
+        -- Présent contenu âge :
+          # CSS, article D312-28 : à partir de l'âge de six ans.
+          si âge >= 6 alors SéparationDesSexesNonRespectée sinon SéparationDesSexesRespectée
+      )
+    )
+
+  # CSS, article D312-28 : la disposition des chambres préserve une intimité suffisante.
+  définition intimité_suffisante égal à
+    selon appréciation_intimité_suffisante sous forme
+    -- Absent : IntimitéÀQualifier
+    -- Présent contenu appréciation :
+      si appréciation alors IntimitéSuffisante sinon IntimitéInsuffisante
+
+  # CSS, article D312-28 : les enfants disposent des aménagements usuels existant dans un environnement familial.
+  définition aménagements_usuels_présents égal à
+    selon appréciation_aménagements_familiaux_usuels sous forme
+    -- Absent : AménagementsUsuelsÀQualifier
+    -- Présent contenu appréciation :
+      si appréciation alors AménagementsUsuelsPrésents sinon AménagementsUsuelsManquants
+
+#[test]
+déclaration champ d'application TestChambreIndividuelleD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestChambreIndividuelleD312_28:
+  # LEGIARTI000006906331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : chambre individuelle de 9 m², un lit, occupants du même sexe.
+  définition cas.type_de_chambre égal à ChambreIndividuelle
+  définition cas.surface_de_la_chambre égal à Présent contenu 9,0
+  définition cas.nombre_de_lits égal à Présent contenu 1
+  définition cas.occupants_de_la_chambre égal à OccupantsDuMêmeSexe
+  définition cas.âge_du_plus_âgé_des_occupants égal à Présent contenu 6
+  définition cas.établissement_mixte égal à vrai
+  définition cas.appréciation_intimité_suffisante égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Présent contenu vrai
+  assertion cas.surface_minimale_respectée = SurfaceMinimaleAtteinte
+  assertion cas.capacité_maximale_respectée = CapacitéSansObjet
+  assertion cas.séparation_des_sexes_respectée = SéparationDesSexesRespectée
+  assertion cas.intimité_suffisante = IntimitéSuffisante
+  assertion cas.aménagements_usuels_présents = AménagementsUsuelsPrésents
+
+#[test]
+déclaration champ d'application TestChambreCollectiveD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestChambreCollectiveD312_28:
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : chambre collective de 4 lits et 20 m², deux sexes, plus âgé 6 ans.
+  définition cas.type_de_chambre égal à ChambreCollective
+  définition cas.surface_de_la_chambre égal à Présent contenu 20,0
+  définition cas.nombre_de_lits égal à Présent contenu 4
+  définition cas.occupants_de_la_chambre égal à OccupantsDesDeuxSexes
+  définition cas.âge_du_plus_âgé_des_occupants égal à Présent contenu 6
+  définition cas.établissement_mixte égal à vrai
+  définition cas.appréciation_intimité_suffisante égal à Présent contenu faux
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Présent contenu faux
+  assertion cas.surface_minimale_respectée = SurfaceMinimaleAtteinte
+  assertion cas.capacité_maximale_respectée = CapacitéMaximaleRespectée
+  assertion cas.séparation_des_sexes_respectée = SéparationDesSexesNonRespectée
+  assertion cas.intimité_suffisante = IntimitéInsuffisante
+  assertion cas.aménagements_usuels_présents = AménagementsUsuelsManquants
+
+#[test]
+déclaration champ d'application TestDonneesManquantesD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestDonneesManquantesD312_28:
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : les données qui décident des sorties sont inconnues.
+  définition cas.type_de_chambre égal à ChambreCollective
+  définition cas.surface_de_la_chambre égal à Présent contenu 10,0
+  définition cas.nombre_de_lits égal à Absent
+  définition cas.occupants_de_la_chambre égal à OccupantsDesDeuxSexes
+  définition cas.âge_du_plus_âgé_des_occupants égal à Absent
+  définition cas.établissement_mixte égal à vrai
+  définition cas.appréciation_intimité_suffisante égal à Absent
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Absent
+  assertion cas.surface_minimale_respectée = SurfaceÀQualifier
+  assertion cas.capacité_maximale_respectée = CapacitéÀQualifier
+  assertion cas.séparation_des_sexes_respectée = SéparationDesSexesÀQualifier
+  assertion cas.intimité_suffisante = IntimitéÀQualifier
+  assertion cas.aménagements_usuels_présents = AménagementsUsuelsÀQualifier
+
+#[test]
+déclaration champ d'application TestBornesBassesD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestBornesBassesD312_28:
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : 5 lits, 24,99 m² (moins de 5 × 5 m²), plus âgé 5 ans.
+  définition cas.type_de_chambre égal à ChambreCollective
+  définition cas.surface_de_la_chambre égal à Présent contenu 24,99
+  définition cas.nombre_de_lits égal à Présent contenu 5
+  définition cas.occupants_de_la_chambre égal à OccupantsDesDeuxSexes
+  définition cas.âge_du_plus_âgé_des_occupants égal à Présent contenu 5
+  définition cas.établissement_mixte égal à vrai
+  définition cas.appréciation_intimité_suffisante égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Présent contenu vrai
+  assertion cas.surface_minimale_respectée = SurfaceMinimaleNonAtteinte
+  assertion cas.capacité_maximale_respectée = CapacitéMaximaleDépassée
+  assertion cas.séparation_des_sexes_respectée = SéparationDesSexesRespectée
+
+#[test]
+déclaration champ d'application TestEtablissementNonMixteD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestEtablissementNonMixteD312_28:
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : établissement non mixte ; la séparation des sexes est sans objet.
+  définition cas.type_de_chambre égal à ChambreCollective
+  définition cas.surface_de_la_chambre égal à Présent contenu 10,0
+  définition cas.nombre_de_lits égal à Présent contenu 2
+  définition cas.occupants_de_la_chambre égal à OccupantsDesDeuxSexes
+  définition cas.âge_du_plus_âgé_des_occupants égal à Présent contenu 6
+  définition cas.établissement_mixte égal à faux
+  définition cas.appréciation_intimité_suffisante égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Présent contenu vrai
+  assertion cas.surface_minimale_respectée = SurfaceMinimaleAtteinte
+  assertion cas.capacité_maximale_respectée = CapacitéMaximaleRespectée
+  assertion cas.séparation_des_sexes_respectée = SéparationDesSexesSansObjet
+
+#[test]
+déclaration champ d'application TestSurfaceIndividuelleInsuffisanteD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestSurfaceIndividuelleInsuffisanteD312_28:
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : chambre individuelle de 8,99 m², juste sous neuf mètres carrés.
+  définition cas.type_de_chambre égal à ChambreIndividuelle
+  définition cas.surface_de_la_chambre égal à Présent contenu 8,99
+  définition cas.nombre_de_lits égal à Présent contenu 1
+  définition cas.occupants_de_la_chambre égal à OccupantsDuMêmeSexe
+  définition cas.âge_du_plus_âgé_des_occupants égal à Présent contenu 6
+  définition cas.établissement_mixte égal à vrai
+  définition cas.appréciation_intimité_suffisante égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Présent contenu vrai
+  assertion cas.surface_minimale_respectée = SurfaceMinimaleNonAtteinte
+
+#[test]
+déclaration champ d'application TestSurfaceInconnueD312_28:
+  cas champ d'application ConditionsDesChambresD312_28
+
+champ d'application TestSurfaceInconnueD312_28:
+  définition cas.date_d_application égal à |2005-01-08|
+  # Cas d'essai synthétique : la surface de la chambre est inconnue.
+  définition cas.type_de_chambre égal à ChambreIndividuelle
+  définition cas.surface_de_la_chambre égal à Absent
+  définition cas.nombre_de_lits égal à Présent contenu 1
+  définition cas.occupants_de_la_chambre égal à OccupantsDuMêmeSexe
+  définition cas.âge_du_plus_âgé_des_occupants égal à Présent contenu 6
+  définition cas.établissement_mixte égal à vrai
+  définition cas.appréciation_intimité_suffisante égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_familiaux_usuels égal à Présent contenu vrai
+  assertion cas.surface_minimale_respectée = SurfaceÀQualifier
+```

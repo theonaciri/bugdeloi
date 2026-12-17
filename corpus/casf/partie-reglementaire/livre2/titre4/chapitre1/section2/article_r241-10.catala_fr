@@ -1,0 +1,135 @@
+#### Article R241-10|LEGIARTI000006905698
+
+Lorsque les conditions autres que les conditions de ressources qui étaient exigées pour l'attribution de l'une des allocations mentionnées au 1° de l'article R. 241-4 cessent d'être remplies, le montant de l'allocation différentielle est réduit en proportion de la part représentée par l'allocation en cause dans le montant de l'allocation différentielle. Lorsque les sujétions que l'intéressé impose à son entourage sont réduites ou disparaissent, la réduction de l'allocation différentielle est opérée dans les conditions prévues au premier alinéa.
+
+Interface `AllocationDifférentielleR241_10@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant fournit le montant de l'allocation différentielle avant réduction, la part à retirer représentée par l'allocation en cause (ou par la réduction des sujétions) et l'état des deux déclencheurs ; la sortie donne le montant après réduction, ou `DonnéeManquante` lorsqu'une donnée nécessaire manque.
+
+```catala
+déclaration énumération AllocationDifférentielleR241_10MontantAprèsRéduction:
+  -- MontantCalculé contenu argent
+  -- DonnéeManquante
+
+déclaration champ d'application AllocationDifférentielleR241_10:
+  entrée date_d_application contenu date
+  entrée montant_allocation_differentielle_avant_reduction contenu optionnel de argent
+  entrée montant_part_a_retirer_de_l_allocation_differentielle contenu optionnel de argent
+  entrée conditions_autres_que_ressources_cessent_pour_allocation_en_cause contenu optionnel de booléen
+  entrée appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues contenu optionnel de booléen
+  interne déclencheur_établi contenu booléen
+  interne déclencheurs_tous_écartés contenu booléen
+  résultat montant_allocation_differentielle_apres_reduction contenu AllocationDifférentielleR241_10MontantAprèsRéduction
+
+champ d'application AllocationDifférentielleR241_10:
+  # LEGIARTI000006905698, version applicable du 2004-10-26 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R241-10, premier alinéa : les conditions autres que celles de ressources cessent d'être remplies.
+  # Article R241-10, second alinéa : les sujétions imposées à l'entourage sont réduites ou disparaissent.
+  définition déclencheur_établi égal à
+    (conditions_autres_que_ressources_cessent_pour_allocation_en_cause = Présent contenu vrai) ou
+    (appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues = Présent contenu vrai)
+
+  # Article R241-10, premier alinéa : aucune des deux circonstances de réduction n'est établie, les deux sont écartées.
+  définition déclencheurs_tous_écartés égal à
+    (conditions_autres_que_ressources_cessent_pour_allocation_en_cause = Présent contenu faux) et
+    (appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues = Présent contenu faux)
+
+  # Article R241-10, premier alinéa : la réduction est la part de l'allocation en cause dans l'allocation différentielle ;
+  # Article R241-10, second alinéa : pour les sujétions, la part correspond à leur réduction.
+  définition montant_allocation_differentielle_apres_reduction égal à
+    (selon montant_allocation_differentielle_avant_reduction sous forme
+    -- Présent contenu montant_avant :
+      (si déclencheur_établi alors
+        (selon montant_part_a_retirer_de_l_allocation_differentielle sous forme
+        -- Présent contenu montant_part : MontantCalculé contenu (montant_avant - montant_part)
+        -- Absent : DonnéeManquante)
+      sinon si déclencheurs_tous_écartés alors MontantCalculé contenu montant_avant
+      sinon DonnéeManquante)
+    -- Absent : DonnéeManquante)
+
+#[test]
+déclaration champ d'application TestConditionsAutresQueRessourcesCessent:
+  cas champ d'application AllocationDifférentielleR241_10
+
+champ d'application TestConditionsAutresQueRessourcesCessent:
+  # LEGIARTI000006905698, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500,00 € − 125,00 € = 375,00 €.
+  définition cas.montant_allocation_differentielle_avant_reduction égal à Présent contenu 500,00 €
+  définition cas.montant_part_a_retirer_de_l_allocation_differentielle égal à Présent contenu 125,00 €
+  définition cas.conditions_autres_que_ressources_cessent_pour_allocation_en_cause égal à Présent contenu vrai
+  définition cas.appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues égal à Présent contenu faux
+  assertion cas.montant_allocation_differentielle_apres_reduction = MontantCalculé contenu 375,00 €
+
+#[test]
+déclaration champ d'application TestSujétionsRéduitesOuDisparues:
+  cas champ d'application AllocationDifférentielleR241_10
+
+champ d'application TestSujétionsRéduitesOuDisparues:
+  # LEGIARTI000006905698, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 480,00 € − 80,00 € = 400,00 €.
+  définition cas.montant_allocation_differentielle_avant_reduction égal à Présent contenu 480,00 €
+  définition cas.montant_part_a_retirer_de_l_allocation_differentielle égal à Présent contenu 80,00 €
+  définition cas.conditions_autres_que_ressources_cessent_pour_allocation_en_cause égal à Présent contenu faux
+  définition cas.appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues égal à Présent contenu vrai
+  assertion cas.montant_allocation_differentielle_apres_reduction = MontantCalculé contenu 400,00 €
+
+#[test]
+déclaration champ d'application TestAucunDéclencheur:
+  cas champ d'application AllocationDifférentielleR241_10
+
+champ d'application TestAucunDéclencheur:
+  # LEGIARTI000006905698, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux déclencheurs faux laissent le montant inchangé, la part absente est sans effet.
+  définition cas.montant_allocation_differentielle_avant_reduction égal à Présent contenu 500,00 €
+  définition cas.montant_part_a_retirer_de_l_allocation_differentielle égal à Absent
+  définition cas.conditions_autres_que_ressources_cessent_pour_allocation_en_cause égal à Présent contenu faux
+  définition cas.appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues égal à Présent contenu faux
+  assertion cas.montant_allocation_differentielle_apres_reduction = MontantCalculé contenu 500,00 €
+
+#[test]
+déclaration champ d'application TestDéclencheurIndéterminé:
+  cas champ d'application AllocationDifférentielleR241_10
+
+champ d'application TestDéclencheurIndéterminé:
+  # LEGIARTI000006905698, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un déclencheur absent et aucun vrai donnent DonnéeManquante.
+  définition cas.montant_allocation_differentielle_avant_reduction égal à Présent contenu 500,00 €
+  définition cas.montant_part_a_retirer_de_l_allocation_differentielle égal à Présent contenu 125,00 €
+  définition cas.conditions_autres_que_ressources_cessent_pour_allocation_en_cause égal à Présent contenu faux
+  définition cas.appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues égal à Absent
+  assertion cas.montant_allocation_differentielle_apres_reduction = DonnéeManquante
+
+#[test]
+déclaration champ d'application TestPartÀRetirerAbsente:
+  cas champ d'application AllocationDifférentielleR241_10
+
+champ d'application TestPartÀRetirerAbsente:
+  # LEGIARTI000006905698, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un déclencheur vrai sans part à retirer donne DonnéeManquante.
+  définition cas.montant_allocation_differentielle_avant_reduction égal à Présent contenu 500,00 €
+  définition cas.montant_part_a_retirer_de_l_allocation_differentielle égal à Absent
+  définition cas.conditions_autres_que_ressources_cessent_pour_allocation_en_cause égal à Présent contenu vrai
+  définition cas.appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues égal à Présent contenu faux
+  assertion cas.montant_allocation_differentielle_apres_reduction = DonnéeManquante
+
+#[test]
+déclaration champ d'application TestMontantAvantRéductionAbsent:
+  cas champ d'application AllocationDifférentielleR241_10
+
+champ d'application TestMontantAvantRéductionAbsent:
+  # LEGIARTI000006905698, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans montant avant réduction, aucune réduction ne se calcule.
+  définition cas.montant_allocation_differentielle_avant_reduction égal à Absent
+  définition cas.montant_part_a_retirer_de_l_allocation_differentielle égal à Présent contenu 125,00 €
+  définition cas.conditions_autres_que_ressources_cessent_pour_allocation_en_cause égal à Présent contenu vrai
+  définition cas.appréciation_sujétions_imposées_à_l_entourage_réduites_ou_disparues égal à Présent contenu faux
+  assertion cas.montant_allocation_differentielle_apres_reduction = DonnéeManquante
+```

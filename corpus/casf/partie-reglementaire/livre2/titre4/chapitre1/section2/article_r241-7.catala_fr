@@ -1,0 +1,212 @@
+#### Article R241-7|LEGIARTI000006905695
+
+L'allocation différentielle est réévaluée dans la même proportion et aux mêmes dates que l'allocation aux adultes handicapés mentionnée à l'article L. 244-1.
+
+Interface `CasfR2417RéévaluationAllocationDifférentielle@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L’appelant fournit la date d’application, le montant différentiel d’avant réévaluation, les montants avant et après réévaluation de l’allocation aux adultes handicapés et la nature de cette réévaluation ; la sortie donne la date reprise, l’état de la réévaluation différentielle et son montant réévalué.
+
+```catala
+déclaration énumération CasfR2417RéévaluationAAH:
+  -- R2417AAHRéévaluéeLe contenu date
+  -- R2417AAHAucuneRéévaluation
+  -- R2417AAHRéévaluationDateInconnue
+
+déclaration énumération CasfR2417ÉtatRéévaluation:
+  -- R2417AllocationRéévaluée
+  -- R2417AllocationNonRéévaluée
+  -- R2417RéévaluationÀQualifier
+  -- R2417RéévaluationDonnéeInconnue
+
+déclaration champ d'application CasfR2417RéévaluationAllocationDifférentielle:
+  entrée date_d_application contenu date
+  entrée montant_allocation_différentielle_avant_réévaluation contenu optionnel de argent
+  entrée montant_aah_avant_réévaluation contenu optionnel de argent
+  entrée montant_aah_après_réévaluation contenu optionnel de argent
+  entrée réévaluation_aah contenu CasfR2417RéévaluationAAH
+  résultat date_de_réévaluation_allocation_différentielle contenu CasfR2417RéévaluationAAH
+  résultat état_de_la_réévaluation contenu CasfR2417ÉtatRéévaluation
+  résultat montant_allocation_différentielle_réévaluée contenu optionnel de argent
+  interne tous_les_montants_présents contenu booléen
+  interne base_aah_avant_présente_et_nulle contenu booléen
+  interne montant_réévalué_proportionnel contenu optionnel de argent
+
+champ d'application CasfR2417RéévaluationAllocationDifférentielle:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  # LEGIARTI000006905695, alinéa unique : la proportion suppose les trois montants.
+  définition tous_les_montants_présents égal à
+    non (montant_allocation_différentielle_avant_réévaluation = Absent)
+    et non (montant_aah_avant_réévaluation = Absent)
+    et non (montant_aah_après_réévaluation = Absent)
+
+  définition base_aah_avant_présente_et_nulle égal à
+    selon montant_aah_avant_réévaluation sous forme
+    # LEGIARTI000006905695, alinéa unique : la proportion est indéterminée sur une base nulle.
+    -- Présent contenu montant_base : montant_base = 0 €
+    -- Absent : faux
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime le produit d’un argent par un décimal (écart inférieur à 1 €, aucun candidat ARRONDI ouvert).
+  # LEGIARTI000006905695, alinéa unique : « réévaluée dans la même proportion » que l’allocation aux adultes handicapés.
+  définition montant_réévalué_proportionnel égal à
+    selon montant_allocation_différentielle_avant_réévaluation sous forme
+    -- Présent contenu montant_diff_avant : (selon montant_aah_avant_réévaluation sous forme
+      -- Présent contenu montant_aah_avant : (selon montant_aah_après_réévaluation sous forme
+        -- Présent contenu montant_aah_après :
+          # LEGIARTI000006905695, alinéa unique : proportion indéterminée si le montant avant de l’allocation aux adultes handicapés est nul.
+          si montant_aah_avant = 0 € alors Absent
+          sinon Présent contenu (montant_diff_avant * (montant_aah_après / montant_aah_avant))
+        -- Absent : Absent
+      )
+      -- Absent : Absent
+    )
+    -- Absent : Absent
+
+  # LEGIARTI000006905695, alinéa unique : « aux mêmes dates » que l’allocation aux adultes handicapés.
+  définition date_de_réévaluation_allocation_différentielle égal à réévaluation_aah
+
+  # LEGIARTI000006905695, alinéa unique : « réévaluée dans la même proportion et aux mêmes dates » que l’allocation aux adultes handicapés.
+  définition état_de_la_réévaluation égal à
+    selon réévaluation_aah sous forme
+    -- R2417AAHRéévaluéeLe contenu date_réévaluation_aah : (si non tous_les_montants_présents alors R2417RéévaluationDonnéeInconnue
+      sinon si base_aah_avant_présente_et_nulle alors R2417RéévaluationÀQualifier
+      sinon R2417AllocationRéévaluée)
+    -- R2417AAHAucuneRéévaluation : R2417AllocationNonRéévaluée
+    -- R2417AAHRéévaluationDateInconnue : R2417RéévaluationDonnéeInconnue
+
+  # LEGIARTI000006905695, alinéa unique : « réévaluée dans la même proportion » que l’allocation aux adultes handicapés ; sans réévaluation, le montant d’avant est inchangé.
+  définition montant_allocation_différentielle_réévaluée égal à
+    selon réévaluation_aah sous forme
+    -- R2417AAHRéévaluéeLe contenu date_réévaluation_aah : montant_réévalué_proportionnel
+    -- R2417AAHAucuneRéévaluation : montant_allocation_différentielle_avant_réévaluation
+    -- R2417AAHRéévaluationDateInconnue : montant_réévalué_proportionnel
+
+#[test]
+déclaration champ d'application TestCasfR2417AucuneRéévaluationPrésent:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417AucuneRéévaluationPrésent:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune réévaluation, montant inchangé.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 1 000 €
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHAucuneRéévaluation
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHAucuneRéévaluation
+  assertion cas.état_de_la_réévaluation = R2417AllocationNonRéévaluée
+  assertion cas.montant_allocation_différentielle_réévaluée = Présent contenu 900 €
+
+#[test]
+déclaration champ d'application TestCasfR2417AucuneRéévaluationAbsent:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417AucuneRéévaluationAbsent:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune réévaluation et montant d’avant absent.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Absent
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 1 000 €
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHAucuneRéévaluation
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHAucuneRéévaluation
+  assertion cas.état_de_la_réévaluation = R2417AllocationNonRéévaluée
+  assertion cas.montant_allocation_différentielle_réévaluée = Absent
+
+#[test]
+déclaration champ d'application TestCasfR2417RéévaluéeProportion:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417RéévaluéeProportion:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 900 € × (1 100 € / 1 000 €) = 990 €.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 1 000 €
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHRéévaluéeLe contenu |2020-05-01|
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHRéévaluéeLe contenu |2020-05-01|
+  assertion cas.état_de_la_réévaluation = R2417AllocationRéévaluée
+  assertion cas.montant_allocation_différentielle_réévaluée = Présent contenu 990 €
+
+#[test]
+déclaration champ d'application TestCasfR2417RéévaluéeMontantAbsent:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417RéévaluéeMontantAbsent:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; montant après absent, donnée inconnue.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 1 000 €
+  définition cas.montant_aah_après_réévaluation égal à Absent
+  définition cas.réévaluation_aah égal à R2417AAHRéévaluéeLe contenu |2020-05-01|
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHRéévaluéeLe contenu |2020-05-01|
+  assertion cas.état_de_la_réévaluation = R2417RéévaluationDonnéeInconnue
+  assertion cas.montant_allocation_différentielle_réévaluée = Absent
+
+#[test]
+déclaration champ d'application TestCasfR2417RéévaluéeBaseNulle:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417RéévaluéeBaseNulle:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; base avant nulle, proportion à qualifier.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 0 €
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHRéévaluéeLe contenu |2020-05-01|
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHRéévaluéeLe contenu |2020-05-01|
+  assertion cas.état_de_la_réévaluation = R2417RéévaluationÀQualifier
+  assertion cas.montant_allocation_différentielle_réévaluée = Absent
+
+#[test]
+déclaration champ d'application TestCasfR2417DateInconnueProportion:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417DateInconnueProportion:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue mais 900 € × (1 100 € / 1 000 €) = 990 €.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 1 000 €
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHRéévaluationDateInconnue
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHRéévaluationDateInconnue
+  assertion cas.état_de_la_réévaluation = R2417RéévaluationDonnéeInconnue
+  assertion cas.montant_allocation_différentielle_réévaluée = Présent contenu 990 €
+
+#[test]
+déclaration champ d'application TestCasfR2417DateInconnueMontantAbsent:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417DateInconnueMontantAbsent:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue et montant avant absent.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Absent
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHRéévaluationDateInconnue
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHRéévaluationDateInconnue
+  assertion cas.état_de_la_réévaluation = R2417RéévaluationDonnéeInconnue
+  assertion cas.montant_allocation_différentielle_réévaluée = Absent
+
+#[test]
+déclaration champ d'application TestCasfR2417DateInconnueBaseNulle:
+  cas champ d'application CasfR2417RéévaluationAllocationDifférentielle
+
+champ d'application TestCasfR2417DateInconnueBaseNulle:
+  # LEGIARTI000006905695, version applicable du 2004-10-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue et base avant nulle.
+  définition cas.montant_allocation_différentielle_avant_réévaluation égal à Présent contenu 900 €
+  définition cas.montant_aah_avant_réévaluation égal à Présent contenu 0 €
+  définition cas.montant_aah_après_réévaluation égal à Présent contenu 1 100 €
+  définition cas.réévaluation_aah égal à R2417AAHRéévaluationDateInconnue
+  assertion cas.date_de_réévaluation_allocation_différentielle = R2417AAHRéévaluationDateInconnue
+  assertion cas.état_de_la_réévaluation = R2417RéévaluationDonnéeInconnue
+  assertion cas.montant_allocation_différentielle_réévaluée = Absent
+```

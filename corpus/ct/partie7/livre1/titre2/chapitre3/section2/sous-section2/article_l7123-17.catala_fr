@@ -1,0 +1,173 @@
+#### Article L7123-17|LEGIARTI000006904615
+
+Lorsqu'une agence de mannequins met un mannequin à la disposition d'un utilisateur, un contrat de mise à disposition est conclu par écrit entre l'utilisateur et l'agence. Ce contrat précise les caractéristiques de la prestation demandée au mannequin. Un exemplaire du contrat est délivré par l'agence au mannequin avant toute acceptation de sa part de la mission qui lui est proposée.
+
+Interface `ContratMiseÀDispositionMannequinL7123_17@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la mise à disposition (optionnelle) et les trois mentions exigées du contrat, chacune optionnelle. La sortie dit si le contrat est régulier : hors champ si la mise à disposition est établie comme fausse, donnée manquante si une information nécessaire manque, irrégulier si une mention est fausse, régulier si les trois mentions sont vraies.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération MannequinL7123_17Régularité:
+  -- MannequinL7123_17Régulier
+  -- MannequinL7123_17Irrégulier
+  -- MannequinL7123_17RégularitéHorsChamp
+  -- MannequinL7123_17RégularitéDonnéeManquante
+
+déclaration champ d'application ContratMiseÀDispositionMannequinL7123_17:
+  entrée date_d_application contenu date
+  entrée mise_à_disposition_d_un_mannequin_par_l_agence contenu optionnel de booléen
+  entrée contrat_écrit_conclu_entre_l_utilisateur_et_l_agence contenu optionnel de booléen
+  entrée contrat_précise_les_caractéristiques_de_la_prestation contenu optionnel de booléen
+  entrée exemplaire_délivré_au_mannequin_avant_l_acceptation contenu optionnel de booléen
+  résultat contrat_de_mise_à_disposition_régulier contenu MannequinL7123_17Régularité
+  interne une_mention_est_fausse contenu booléen
+  interne une_mention_est_absente contenu booléen
+  interne issue_des_mentions contenu MannequinL7123_17Régularité
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ContratMiseÀDispositionMannequinL7123_17:
+  # LEGIARTI000006904615, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # LEGIARTI000006904615, alinéas 1 à 3 : les trois exigences sont cumulatives, une mention fausse suffit à rendre le contrat irrégulier.
+  définition une_mention_est_fausse égal à
+    (contrat_écrit_conclu_entre_l_utilisateur_et_l_agence = Présent contenu faux) ou
+    (contrat_précise_les_caractéristiques_de_la_prestation = Présent contenu faux) ou
+    (exemplaire_délivré_au_mannequin_avant_l_acceptation = Présent contenu faux)
+
+  # LEGIARTI000006904615, alinéas 1 à 3 : une mention non renseignée empêche de conclure à la régularité.
+  définition une_mention_est_absente égal à
+    (contrat_écrit_conclu_entre_l_utilisateur_et_l_agence = Absent) ou
+    (contrat_précise_les_caractéristiques_de_la_prestation = Absent) ou
+    (exemplaire_délivré_au_mannequin_avant_l_acceptation = Absent)
+
+  # LEGIARTI000006904615, alinéas 1 à 3 : sans mention fausse ni mention absente, les trois mentions sont vraies.
+  définition issue_des_mentions égal à
+    si une_mention_est_fausse alors MannequinL7123_17Irrégulier
+    sinon si une_mention_est_absente alors MannequinL7123_17RégularitéDonnéeManquante
+    sinon MannequinL7123_17Régulier
+
+  # LEGIARTI000006904615, alinéa 1 : l'article ne règle que le cas de la mise à disposition d'un mannequin par une agence.
+  définition contrat_de_mise_à_disposition_régulier égal à
+    selon mise_à_disposition_d_un_mannequin_par_l_agence sous forme
+    -- Absent : MannequinL7123_17RégularitéDonnéeManquante
+    -- Présent contenu drapeau : (si drapeau alors issue_des_mentions sinon MannequinL7123_17RégularitéHorsChamp)
+
+#[test]
+déclaration champ d'application TestRégulier:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestRégulier:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17Régulier
+
+#[test]
+déclaration champ d'application TestIrrégulierContratÉcritFaux:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestIrrégulierContratÉcritFaux:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu faux
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17Irrégulier
+
+#[test]
+déclaration champ d'application TestIrrégulierCaractéristiquesFausses:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestIrrégulierCaractéristiquesFausses:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu faux
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17Irrégulier
+
+#[test]
+déclaration champ d'application TestIrrégulierExemplaireFaux:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestIrrégulierExemplaireFaux:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu faux
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17Irrégulier
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestHorsChamp:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu faux
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17RégularitéHorsChamp
+
+#[test]
+déclaration champ d'application TestDonnéeManquanteMiseAbsente:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestDonnéeManquanteMiseAbsente:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Absent
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17RégularitéDonnéeManquante
+
+#[test]
+déclaration champ d'application TestDonnéeManquanteContratÉcritAbsent:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestDonnéeManquanteContratÉcritAbsent:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Absent
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17RégularitéDonnéeManquante
+
+#[test]
+déclaration champ d'application TestDonnéeManquanteCaractéristiquesAbsentes:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestDonnéeManquanteCaractéristiquesAbsentes:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Absent
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Présent contenu vrai
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17RégularitéDonnéeManquante
+
+#[test]
+déclaration champ d'application TestDonnéeManquanteExemplaireAbsent:
+  cas champ d'application ContratMiseÀDispositionMannequinL7123_17
+
+champ d'application TestDonnéeManquanteExemplaireAbsent:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.mise_à_disposition_d_un_mannequin_par_l_agence égal à Présent contenu vrai
+  définition cas.contrat_écrit_conclu_entre_l_utilisateur_et_l_agence égal à Présent contenu vrai
+  définition cas.contrat_précise_les_caractéristiques_de_la_prestation égal à Présent contenu vrai
+  définition cas.exemplaire_délivré_au_mannequin_avant_l_acceptation égal à Absent
+  assertion cas.contrat_de_mise_à_disposition_régulier = MannequinL7123_17RégularitéDonnéeManquante
+```

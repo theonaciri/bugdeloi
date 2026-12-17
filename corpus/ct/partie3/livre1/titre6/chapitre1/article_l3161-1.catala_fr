@@ -1,0 +1,154 @@
+#### Article L3161-1|LEGIARTI000006902785
+
+Pour l'application des dispositions du présent titre, sont considérés comme des jeunes travailleurs : 1° Les salariés âgés de moins de dix-huit ans ; 2° Les stagiaires âgés de moins de dix-huit ans qui accomplissent des stages d'initiation ou d'application en milieu professionnel dans le cadre d'un enseignement alterné ou du déroulement de leur scolarité.
+
+Interface `JeunesTravailleursL3161_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L’appelant fournit l’âge révolu, le statut et, pour un stagiaire, les trois caractéristiques du stage ; la sortie indique si la personne est un jeune travailleur et à quel titre.
+
+```catala
+déclaration énumération JeunesTravailleursL3161_1Statut:
+  -- Salarié
+  -- Stagiaire
+  -- Autre
+
+déclaration énumération JeunesTravailleursL3161_1Qualité:
+  -- JeuneTravailleurSalarié
+  -- JeuneTravailleurStagiaire
+  -- NonJeuneTravailleur
+
+déclaration champ d'application JeunesTravailleursL3161_1:
+  entrée date_d_application contenu date
+  entrée âge_révolu contenu entier
+  entrée statut contenu JeunesTravailleursL3161_1Statut
+  entrée stage_d_initiation_ou_d_application contenu booléen
+  entrée stage_en_milieu_professionnel contenu booléen
+  entrée stage_cadre_enseignement_alterné_ou_scolarité contenu booléen
+  résultat qualité contenu JeunesTravailleursL3161_1Qualité
+
+champ d'application JeunesTravailleursL3161_1:
+  # LEGIARTI000006902785, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3161-1, 1° : salarié âgé de moins de dix-huit ans.
+  définition qualité sous condition âge_révolu < 18 et statut = Salarié conséquence égal à JeuneTravailleurSalarié
+
+  # Article L3161-1, 2° : stagiaire âgé de moins de dix-huit ans accomplissant un stage d’initiation ou d’application en milieu professionnel dans le cadre d’un enseignement alterné ou de sa scolarité.
+  définition qualité sous condition âge_révolu < 18 et statut = Stagiaire et stage_d_initiation_ou_d_application et stage_en_milieu_professionnel et stage_cadre_enseignement_alterné_ou_scolarité conséquence égal à JeuneTravailleurStagiaire
+
+  # Article L3161-1, 1° et 2° : hors des cas ci-dessus, la personne n’est pas un jeune travailleur au sens de l’article.
+  définition qualité sous condition âge_révolu >= 18 ou statut = Autre ou (statut = Stagiaire et (non stage_d_initiation_ou_d_application ou non stage_en_milieu_professionnel ou non stage_cadre_enseignement_alterné_ou_scolarité)) conséquence égal à NonJeuneTravailleur
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1SalarieMineur:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1SalarieMineur:
+  # LEGIARTI000006902785, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 17 ans révolus et salarié ; le 1° s’applique.
+  définition cas.âge_révolu égal à 17
+  définition cas.statut égal à Salarié
+  définition cas.stage_d_initiation_ou_d_application égal à faux
+  définition cas.stage_en_milieu_professionnel égal à faux
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à faux
+  assertion cas.qualité = JeuneTravailleurSalarié
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1SalarieDixHuitAns:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1SalarieDixHuitAns:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 18 ans révolus et salarié ; « moins de dix-huit ans » n’est plus rempli.
+  définition cas.âge_révolu égal à 18
+  définition cas.statut égal à Salarié
+  définition cas.stage_d_initiation_ou_d_application égal à faux
+  définition cas.stage_en_milieu_professionnel égal à faux
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à faux
+  assertion cas.qualité = NonJeuneTravailleur
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1StagiaireComplet:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1StagiaireComplet:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 17 ans révolus, stagiaire et les trois conditions de stage remplies ; le 2° s’applique.
+  définition cas.âge_révolu égal à 17
+  définition cas.statut égal à Stagiaire
+  définition cas.stage_d_initiation_ou_d_application égal à vrai
+  définition cas.stage_en_milieu_professionnel égal à vrai
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à vrai
+  assertion cas.qualité = JeuneTravailleurStagiaire
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1StagiaireInitiationFausse:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1StagiaireInitiationFausse:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 17 ans révolus, stagiaire, mais stage d’initiation ou d’application non rempli.
+  définition cas.âge_révolu égal à 17
+  définition cas.statut égal à Stagiaire
+  définition cas.stage_d_initiation_ou_d_application égal à faux
+  définition cas.stage_en_milieu_professionnel égal à vrai
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à vrai
+  assertion cas.qualité = NonJeuneTravailleur
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1StagiaireMilieuFaux:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1StagiaireMilieuFaux:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 17 ans révolus, stagiaire, mais stage non accompli en milieu professionnel.
+  définition cas.âge_révolu égal à 17
+  définition cas.statut égal à Stagiaire
+  définition cas.stage_d_initiation_ou_d_application égal à vrai
+  définition cas.stage_en_milieu_professionnel égal à faux
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à vrai
+  assertion cas.qualité = NonJeuneTravailleur
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1StagiaireCadreFaux:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1StagiaireCadreFaux:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 17 ans révolus, stagiaire, mais stage hors enseignement alterné et hors scolarité.
+  définition cas.âge_révolu égal à 17
+  définition cas.statut égal à Stagiaire
+  définition cas.stage_d_initiation_ou_d_application égal à vrai
+  définition cas.stage_en_milieu_professionnel égal à vrai
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à faux
+  assertion cas.qualité = NonJeuneTravailleur
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1StagiaireDixHuitAns:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1StagiaireDixHuitAns:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 18 ans révolus, stagiaire avec les trois conditions remplies ; la limite d’âge écarte le 2°.
+  définition cas.âge_révolu égal à 18
+  définition cas.statut égal à Stagiaire
+  définition cas.stage_d_initiation_ou_d_application égal à vrai
+  définition cas.stage_en_milieu_professionnel égal à vrai
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à vrai
+  assertion cas.qualité = NonJeuneTravailleur
+
+#[test]
+déclaration champ d'application TestJeunesTravailleursL3161_1AutreMineur:
+  cas champ d'application JeunesTravailleursL3161_1
+
+champ d'application TestJeunesTravailleursL3161_1AutreMineur:
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : 17 ans révolus, statut autre que salarié ou stagiaire.
+  définition cas.âge_révolu égal à 17
+  définition cas.statut égal à Autre
+  définition cas.stage_d_initiation_ou_d_application égal à faux
+  définition cas.stage_en_milieu_professionnel égal à faux
+  définition cas.stage_cadre_enseignement_alterné_ou_scolarité égal à faux
+  assertion cas.qualité = NonJeuneTravailleur
+```
