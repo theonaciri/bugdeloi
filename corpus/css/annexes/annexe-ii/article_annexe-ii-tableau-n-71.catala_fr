@@ -1,0 +1,195 @@
+#### Article Annexe II : Tableau n° 71|LEGIARTI000006746387
+
+AFFECTIONS OCULAIRES DUES AU RAYONNEMENT THERMIQUE. Date de création : 17 septembre 1982. DÉSIGNATION DE LA MALADIE DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer cette maladie Cataracte. 15 ans Travaux exposant habituellement au rayonnement thermique de verre ou de métal portés à incandescence.
+
+Interface `MaladieProfessionnelleTableau71@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit le diagnostic, la date de première constatation médicale, l’état de l’exposition et les appréciations de conformité ; la sortie donne le délai de prise en charge du tableau et son respect. `SansObjet` couvre la maladie hors désignation comme l’exposition hors liste limitative. Si l’exposition est encore en cours, le résultat est `ÀQualifier` ; si elle a cessé sans que sa fin soit reçue, il est `Inconnu`. Si elle a cessé avec une date reçue, les deux décomptes candidats de la fiche (par anniversaire et en jours, 15 × 365 jours) sont comparés à la date de première constatation, borne incluse : concordants, ils donnent `Respecté` ou `Expiré` ; discordants, `ÀQualifier`.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau71RésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau71:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_conforme_à_la_désignation contenu booléen
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau71RésultatDuDélai
+  interne tableau_applicable contenu booléen
+  interne fin_d_exposition_reçue contenu booléen
+  interne date_limite_calendaire contenu optionnel de date
+  interne date_limite_en_jours contenu optionnel de date
+  interne respecté_calendaire contenu optionnel de booléen
+  interne respecté_en_jours contenu optionnel de booléen
+
+champ d'application MaladieProfessionnelleTableau71:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006746387 : cataracte de la désignation et travaux exposant habituellement au rayonnement thermique de verre ou de métal portés à incandescence.
+  définition tableau_applicable égal à appréciation_maladie_conforme_à_la_désignation et appréciation_exposition_à_l_agent
+
+  définition fin_d_exposition_reçue égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu jour_de_fin : vrai
+    -- Absent : faux
+
+  définition date_limite_calendaire égal à
+    selon fin_d_exposition sous forme
+    # LEGIARTI000006746387, délai de prise en charge « 15 ans » : décompte par anniversaire retenu comme candidat dans la fiche.
+    -- Présent contenu jour_de_fin : Présent contenu (Date.ajout_arrondi_inférieur de jour_de_fin, 15 an)
+    -- Absent : Absent
+
+  définition date_limite_en_jours égal à
+    selon fin_d_exposition sous forme
+    # LEGIARTI000006746387, délai de prise en charge « 15 ans » : autre décompte candidat de la fiche, 15 × 365 = 5475 jours.
+    -- Présent contenu jour_de_fin : Présent contenu (Date.ajout_arrondi_inférieur de jour_de_fin, 5475 jour)
+    -- Absent : Absent
+
+  définition respecté_calendaire égal à
+    selon date_limite_calendaire sous forme
+    -- Présent contenu limite : Présent contenu (date_de_première_constatation_médicale <= limite)
+    -- Absent : Absent
+
+  définition respecté_en_jours égal à
+    selon date_limite_en_jours sous forme
+    -- Présent contenu limite : Présent contenu (date_de_première_constatation_médicale <= limite)
+    -- Absent : Absent
+
+  # LEGIARTI000006746387 : « Délai de prise en charge : 15 ans ».
+  définition délai_de_prise_en_charge égal à 15 an
+
+  # LEGIARTI000006746387 : hors maladie de la désignation ou hors liste limitative, le délai est sans objet.
+  définition délai_respecté sous condition non tableau_applicable conséquence égal à SansObjet
+
+  # LEGIARTI000006746387 : pendant une exposition encore en cours, le texte ne dit pas si le délai court.
+  définition délai_respecté sous condition tableau_applicable et exposition_encore_en_cours conséquence égal à ÀQualifier
+
+  # Fin d’exposition non reçue alors que l’exposition a cessé : délai inconnu (interface).
+  définition délai_respecté sous condition tableau_applicable et (non exposition_encore_en_cours) et (non fin_d_exposition_reçue) conséquence égal à Inconnu
+
+  # Les deux décomptes candidats concordent : respecté aux deux bornes, ou expiré aux deux.
+  définition délai_respecté sous condition tableau_applicable et (non exposition_encore_en_cours) et fin_d_exposition_reçue et (respecté_calendaire = Présent contenu vrai) et (respecté_en_jours = Présent contenu vrai) conséquence égal à Respecté
+
+  définition délai_respecté sous condition tableau_applicable et (non exposition_encore_en_cours) et fin_d_exposition_reçue et (respecté_calendaire = Présent contenu faux) et (respecté_en_jours = Présent contenu faux) conséquence égal à Expiré
+
+  # Les deux décomptes candidats discordent : résultat à qualifier (fiche, candidat AMBIGUITE).
+  définition délai_respecté sous condition tableau_applicable et (non exposition_encore_en_cours) et fin_d_exposition_reçue et (respecté_calendaire = Présent contenu vrai) et (respecté_en_jours = Présent contenu faux) conséquence égal à ÀQualifier
+
+  définition délai_respecté sous condition tableau_applicable et (non exposition_encore_en_cours) et fin_d_exposition_reçue et (respecté_calendaire = Présent contenu faux) et (respecté_en_jours = Présent contenu vrai) conséquence égal à ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71Respecté:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71Respecté:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le 2010-06-01, avant les deux limites calculées depuis la fin le 2010-01-01, donc Respecté aux deux décomptes.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2010-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746387 : « 15 ans ».
+  assertion cas.délai_de_prise_en_charge = 15 an
+  assertion cas.délai_respecté = Respecté
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71Expiré:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71Expiré:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le 2035-03-02, après la limite par anniversaire du 2035-03-01 et après la limite en jours depuis la fin le 2020-03-01, donc Expiré aux deux décomptes.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2035-03-02|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Expiré
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71ExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71ExpositionEnCours:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition encore en cours et fin Absent, le texte ne disant pas si le délai court pendant l’exposition, donc ÀQualifier.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2010-06-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71DécomptesDiscordants:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71DécomptesDiscordants:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le 2035-02-27, avant la limite par anniversaire du 2035-03-01 mais après la limite de 5475 jours depuis la fin le 2020-03-01, donc décomptes discordants et ÀQualifier.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2035-02-27|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71Inconnu:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71Inconnu:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition cessée mais fin Absent, donc Inconnu.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2010-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Inconnu
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71SansObjetMaladie:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71SansObjetMaladie:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; maladie hors désignation alors que les dates seraient dans le délai aux deux décomptes, donc SansObjet.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2010-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = SansObjet
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71SansObjetExposition:
+  cas champ d'application MaladieProfessionnelleTableau71
+
+champ d'application TestMaladieProfessionnelleTableau71SansObjetExposition:
+  # LEGIARTI000006746387, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition hors liste limitative alors que les dates seraient dans le délai aux deux décomptes, donc SansObjet.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2010-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion cas.délai_respecté = SansObjet
+```
