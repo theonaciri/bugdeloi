@@ -1,0 +1,166 @@
+#### Article R232-59|LEGIARTI000006905685
+
+L'allocation différentielle fait l'objet chaque année d'une évaluation avec effet au 1er janvier pour tenir compte de l'évolution du montant de l'allocation personnalisée d'autonomie perçue par son bénéficiaire. La réduction ou la suppression de l'allocation différentielle qui résulte de ce calcul ne donne pas lieu à reversement par l'allocataire.
+
+Interface `EvaluationAllocationDifferR232_59@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'année d'effet de l'évaluation annuelle et les montants de l'allocation différentielle avant et après évaluation ; la traduction rend la date d'effet au 1er janvier, la réduction ou suppression établie et la conséquence sur le reversement.
+
+```catala
+déclaration énumération ReductionSuppressionR232_59:
+  -- ReductionEtablieR232_59
+  -- SuppressionEtablieR232_59
+  -- PasDeReductionEtablieR232_59
+  -- ReductionDonneeInconnueR232_59
+
+déclaration énumération ReversementAllocationR232_59:
+  -- AucunReversementDuR232_59
+  -- ReversementHorsChampR232_59
+  -- ReversementDonneeInconnueR232_59
+
+déclaration champ d'application EvaluationAllocationDifferR232_59:
+  entrée date_d_application contenu date
+  entrée annee_d_effet_de_l_evaluation_annuelle contenu entier
+  entrée montant_allocation_differentiel_avant_evaluation contenu optionnel de argent
+  entrée montant_allocation_differentiel_apres_evaluation contenu optionnel de argent
+  interne montant_avant_retenu contenu argent
+  interne montant_apres_retenu contenu argent
+  interne montant_nul contenu argent
+  résultat date_effet_de_l_evaluation_annuelle contenu date
+  résultat reduction_ou_suppression_apres_evaluation contenu ReductionSuppressionR232_59
+  résultat reversement_par_l_allocataire contenu ReversementAllocationR232_59
+
+champ d'application EvaluationAllocationDifferR232_59:
+  # LEGIARTI000006905685, version applicable du 2004-10-26 (sans date de fin connue) : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R232-59, premier alinéa : « avec effet au 1er janvier » de l'année d'effet reçue.
+  définition date_effet_de_l_evaluation_annuelle égal à
+    Date.depuis_année_mois_jour de annee_d_effet_de_l_evaluation_annuelle, 1, 1
+
+  # Article R232-59, premier alinéa : une suppression laisse un montant nul.
+  définition montant_nul égal à 0 €
+
+  # Article R232-59, premier alinéa : montant en vigueur avant l'évaluation ; Absent = montant non reçu.
+  définition montant_avant_retenu égal à
+    selon montant_allocation_differentiel_avant_evaluation sous forme
+    -- Présent contenu montant_avant : montant_avant
+    # Valeur de remplacement : le cas Absent est traité avant toute comparaison.
+    -- Absent : montant_nul
+
+  # Article R232-59, premier alinéa : montant résultant de l'évaluation annuelle ; Absent = montant non reçu.
+  définition montant_apres_retenu égal à
+    selon montant_allocation_differentiel_apres_evaluation sous forme
+    -- Présent contenu montant_apres : montant_apres
+    # Valeur de remplacement : le cas Absent est traité avant toute comparaison.
+    -- Absent : montant_nul
+
+  # Article R232-59, premier et deuxième alinéas : comparaison des montants ; quand l'un manque, le résultat est inconnu.
+  définition reduction_ou_suppression_apres_evaluation égal à
+    si montant_allocation_differentiel_avant_evaluation = Absent ou montant_allocation_differentiel_apres_evaluation = Absent alors
+      ReductionDonneeInconnueR232_59
+    # Article R232-59, premier alinéa : montant après nul et strictement inférieur au montant avant = suppression.
+    sinon si montant_apres_retenu = montant_nul et montant_apres_retenu < montant_avant_retenu alors
+      SuppressionEtablieR232_59
+    # Article R232-59, premier alinéa : montant après strictement inférieur et non nul = réduction.
+    sinon si montant_apres_retenu < montant_avant_retenu alors
+      ReductionEtablieR232_59
+    sinon
+      PasDeReductionEtablieR232_59
+
+  # Article R232-59, deuxième alinéa : la réduction ou la suppression ne donne pas lieu à reversement.
+  définition reversement_par_l_allocataire égal à
+    selon reduction_ou_suppression_apres_evaluation sous forme
+    -- ReductionEtablieR232_59 : AucunReversementDuR232_59
+    -- SuppressionEtablieR232_59 : AucunReversementDuR232_59
+    -- PasDeReductionEtablieR232_59 : ReversementHorsChampR232_59
+    -- ReductionDonneeInconnueR232_59 : ReversementDonneeInconnueR232_59
+
+#[test]
+déclaration champ d'application TestEvaluationAllocationDifferR232_59_Reduction:
+  cas champ d'application EvaluationAllocationDifferR232_59
+
+champ d'application TestEvaluationAllocationDifferR232_59_Reduction:
+  # LEGIARTI000006905685, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € avant, 300 € après, d'où une réduction non nulle.
+  définition cas.annee_d_effet_de_l_evaluation_annuelle égal à 2025
+  définition cas.montant_allocation_differentiel_avant_evaluation égal à Présent contenu 500 €
+  définition cas.montant_allocation_differentiel_apres_evaluation égal à Présent contenu 300 €
+  assertion cas.date_effet_de_l_evaluation_annuelle = |2025-01-01|
+  assertion cas.reduction_ou_suppression_apres_evaluation = ReductionEtablieR232_59
+  assertion cas.reversement_par_l_allocataire = AucunReversementDuR232_59
+
+#[test]
+déclaration champ d'application TestEvaluationAllocationDifferR232_59_Suppression:
+  cas champ d'application EvaluationAllocationDifferR232_59
+
+champ d'application TestEvaluationAllocationDifferR232_59_Suppression:
+  # LEGIARTI000006905685, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € avant, 0 € après, d'où une suppression.
+  définition cas.annee_d_effet_de_l_evaluation_annuelle égal à 2030
+  définition cas.montant_allocation_differentiel_avant_evaluation égal à Présent contenu 500 €
+  définition cas.montant_allocation_differentiel_apres_evaluation égal à Présent contenu 0 €
+  assertion cas.date_effet_de_l_evaluation_annuelle = |2030-01-01|
+  assertion cas.reduction_ou_suppression_apres_evaluation = SuppressionEtablieR232_59
+  assertion cas.reversement_par_l_allocataire = AucunReversementDuR232_59
+
+#[test]
+déclaration champ d'application TestEvaluationAllocationDifferR232_59_PasDeReduction:
+  cas champ d'application EvaluationAllocationDifferR232_59
+
+champ d'application TestEvaluationAllocationDifferR232_59_PasDeReduction:
+  # LEGIARTI000006905685, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € avant, 600 € après, aucune réduction.
+  définition cas.annee_d_effet_de_l_evaluation_annuelle égal à 2024
+  définition cas.montant_allocation_differentiel_avant_evaluation égal à Présent contenu 500 €
+  définition cas.montant_allocation_differentiel_apres_evaluation égal à Présent contenu 600 €
+  assertion cas.date_effet_de_l_evaluation_annuelle = |2024-01-01|
+  assertion cas.reduction_ou_suppression_apres_evaluation = PasDeReductionEtablieR232_59
+  assertion cas.reversement_par_l_allocataire = ReversementHorsChampR232_59
+
+#[test]
+déclaration champ d'application TestEvaluationAllocationDifferR232_59_MontantsEgaux:
+  cas champ d'application EvaluationAllocationDifferR232_59
+
+champ d'application TestEvaluationAllocationDifferR232_59_MontantsEgaux:
+  # LEGIARTI000006905685, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montants égaux, aucune réduction établie.
+  définition cas.annee_d_effet_de_l_evaluation_annuelle égal à 2025
+  définition cas.montant_allocation_differentiel_avant_evaluation égal à Présent contenu 500 €
+  définition cas.montant_allocation_differentiel_apres_evaluation égal à Présent contenu 500 €
+  assertion cas.reduction_ou_suppression_apres_evaluation = PasDeReductionEtablieR232_59
+  assertion cas.reversement_par_l_allocataire = ReversementHorsChampR232_59
+
+#[test]
+déclaration champ d'application TestEvaluationAllocationDifferR232_59_MontantAvantAbsent:
+  cas champ d'application EvaluationAllocationDifferR232_59
+
+champ d'application TestEvaluationAllocationDifferR232_59_MontantAvantAbsent:
+  # LEGIARTI000006905685, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant avant non reçu, résultat inconnu.
+  définition cas.annee_d_effet_de_l_evaluation_annuelle égal à 2031
+  définition cas.montant_allocation_differentiel_avant_evaluation égal à Absent
+  définition cas.montant_allocation_differentiel_apres_evaluation égal à Présent contenu 300 €
+  assertion cas.date_effet_de_l_evaluation_annuelle = |2031-01-01|
+  assertion cas.reduction_ou_suppression_apres_evaluation = ReductionDonneeInconnueR232_59
+  assertion cas.reversement_par_l_allocataire = ReversementDonneeInconnueR232_59
+
+#[test]
+déclaration champ d'application TestEvaluationAllocationDifferR232_59_MontantApresAbsent:
+  cas champ d'application EvaluationAllocationDifferR232_59
+
+champ d'application TestEvaluationAllocationDifferR232_59_MontantApresAbsent:
+  # LEGIARTI000006905685, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant après non reçu, résultat inconnu.
+  définition cas.annee_d_effet_de_l_evaluation_annuelle égal à 2025
+  définition cas.montant_allocation_differentiel_avant_evaluation égal à Présent contenu 500 €
+  définition cas.montant_allocation_differentiel_apres_evaluation égal à Absent
+  assertion cas.reduction_ou_suppression_apres_evaluation = ReductionDonneeInconnueR232_59
+  assertion cas.reversement_par_l_allocataire = ReversementDonneeInconnueR232_59
+```

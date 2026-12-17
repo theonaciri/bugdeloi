@@ -1,0 +1,184 @@
+#### Article L271-2|LEGIARTI000006797358
+
+Le contrat prévoit des actions en faveur de l'insertion sociale et tendant à rétablir les conditions d'une gestion autonome des prestations sociales. Les services sociaux qui sont chargés de ces actions s'assurent de leur coordination avec les mesures d'action sociale qui pourraient être déjà mises en œuvre. Le bénéficiaire du contrat peut autoriser le département à percevoir et à gérer pour son compte tout ou partie des prestations sociales qu'il perçoit, en les affectant en priorité au paiement du loyer et des charges locatives en cours. Le contrat est conclu pour une durée de six mois à deux ans et peut être modifié par avenant. Il peut être renouvelé, après avoir fait l'objet d'une évaluation préalable, sans que la durée totale de la mesure d'accompagnement social personnalisé puisse excéder quatre ans.
+
+Interface `DuréeDuContratDAccompagnementSocialL271_2@v1`. Version applicable à compter du 2009-01-01, sans date de fin connue.
+
+L'appelant fournit les durées en mois entiers, l'existence d'un renouvellement et l'appréciation de l'évaluation préalable au renouvellement, chacun sous forme optionnelle lorsque la valeur est inconnue. La sortie qualifie la durée du contrat ainsi que le renouvellement de la mesure, sans qualifier les autres dispositions du contrat.
+
+```catala
+déclaration énumération ConformitéDeLaDuréeL271_2:
+  -- DuréeConforme
+  -- DuréeNonConforme
+  -- DuréeInconnueL271_2
+
+déclaration énumération ConformitéDuRenouvellementL271_2:
+  -- RenouvellementConforme
+  -- RenouvellementNonConforme
+  -- PasDeRenouvellement
+  -- RenouvellementInconnu
+  -- RenouvellementÀQualifier
+
+déclaration champ d'application DuréeDuContratDAccompagnementSocialL271_2:
+  entrée date_d_application contenu date
+  entrée durée_du_contrat_en_mois contenu optionnel de entier
+  entrée renouvellement contenu optionnel de booléen
+  entrée durée_totale_de_la_mesure_en_mois contenu optionnel de entier
+  entrée appréciation_évaluation_préalable_au_renouvellement contenu optionnel de booléen
+  résultat durée_du_contrat contenu ConformitéDeLaDuréeL271_2
+  résultat renouvellement_du_contrat contenu ConformitéDuRenouvellementL271_2
+
+champ d'application DuréeDuContratDAccompagnementSocialL271_2:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2009-01-01|
+
+  # LEGIARTI000006797358, alinéa unique, quatrième phrase : « Le contrat est conclu pour une durée de six mois à deux ans et peut être modifié par avenant. »
+  définition durée_du_contrat égal à
+    selon durée_du_contrat_en_mois sous forme
+    -- Absent : DuréeInconnueL271_2
+    # LEGIARTI000006797358, alinéa unique, quatrième phrase : « de six mois à deux ans ».
+    -- Présent contenu mois_du_contrat : si mois_du_contrat >= 6 et mois_du_contrat <= 24 alors DuréeConforme sinon DuréeNonConforme
+
+  # LEGIARTI000006797358, alinéa unique, cinquième phrase : « Il peut être renouvelé, après avoir fait l'objet d'une évaluation préalable, sans que la durée totale de la mesure d'accompagnement social personnalisé puisse excéder quatre ans. »
+  définition renouvellement_du_contrat égal à
+    selon renouvellement sous forme
+    -- Absent : RenouvellementInconnu
+    -- Présent contenu renouvelé : (
+      si non renouvelé alors PasDeRenouvellement
+      sinon (
+        selon durée_totale_de_la_mesure_en_mois sous forme
+        -- Absent : RenouvellementInconnu
+        -- Présent contenu durée_totale_en_mois : (
+          # LEGIARTI000006797358, alinéa unique, cinquième phrase : quatre ans, soit quarante-huit mois.
+          si durée_totale_en_mois > 48 alors RenouvellementNonConforme
+          sinon (
+            selon appréciation_évaluation_préalable_au_renouvellement sous forme
+            -- Absent : RenouvellementÀQualifier
+            -- Présent contenu évaluation_préalable :
+              si évaluation_préalable alors RenouvellementConforme
+              sinon RenouvellementNonConforme
+          )
+        )
+      )
+    )
+
+#[test]
+déclaration champ d'application TestDureeEtRenouvellementConformes:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeEtRenouvellementConformes:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 12
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 36
+  définition cas.renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Présent contenu vrai
+  assertion cas.durée_du_contrat = DuréeConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementConforme
+
+#[test]
+déclaration champ d'application TestDureeInconnuePasDeRenouvellement:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeInconnuePasDeRenouvellement:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Absent
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 12
+  définition cas.renouvellement égal à Présent contenu faux
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Absent
+  assertion cas.durée_du_contrat = DuréeInconnueL271_2
+  assertion cas.renouvellement_du_contrat = PasDeRenouvellement
+
+#[test]
+déclaration champ d'application TestDureeTropCourteRenouvellementInconnuAbsent:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeTropCourteRenouvellementInconnuAbsent:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 5
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 36
+  définition cas.renouvellement égal à Absent
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Présent contenu vrai
+  assertion cas.durée_du_contrat = DuréeNonConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementInconnu
+
+#[test]
+déclaration champ d'application TestDureeTropLongueRenouvellementInconnuDureeAbsente:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeTropLongueRenouvellementInconnuDureeAbsente:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 25
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Absent
+  définition cas.renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Présent contenu vrai
+  assertion cas.durée_du_contrat = DuréeNonConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementInconnu
+
+#[test]
+déclaration champ d'application TestDureeMinimaleRenouvellementTropLong:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeMinimaleRenouvellementTropLong:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 6
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 49
+  définition cas.renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Présent contenu vrai
+  assertion cas.durée_du_contrat = DuréeConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementNonConforme
+
+#[test]
+déclaration champ d'application TestDureeMaximaleEvaluationAbsenteAuRenouvellement:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeMaximaleEvaluationAbsenteAuRenouvellement:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 24
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 36
+  définition cas.renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Présent contenu faux
+  assertion cas.durée_du_contrat = DuréeConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementNonConforme
+
+#[test]
+déclaration champ d'application TestDureeConformeRenouvellementAQualifier:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeConformeRenouvellementAQualifier:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 18
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 48
+  définition cas.renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Absent
+  assertion cas.durée_du_contrat = DuréeConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementÀQualifier
+
+#[test]
+déclaration champ d'application TestDureeConformeRenouvellementConformeBorne48:
+  cas champ d'application DuréeDuContratDAccompagnementSocialL271_2
+
+champ d'application TestDureeConformeRenouvellementConformeBorne48:
+  # LEGIARTI000006797358, version applicable du 2009-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.durée_du_contrat_en_mois égal à Présent contenu 20
+  définition cas.durée_totale_de_la_mesure_en_mois égal à Présent contenu 48
+  définition cas.renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_évaluation_préalable_au_renouvellement égal à Présent contenu vrai
+  assertion cas.durée_du_contrat = DuréeConforme
+  assertion cas.renouvellement_du_contrat = RenouvellementConforme
+```

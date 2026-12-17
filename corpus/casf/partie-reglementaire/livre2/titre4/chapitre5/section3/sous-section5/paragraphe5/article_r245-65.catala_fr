@@ -1,0 +1,107 @@
+#### Article R245-65|LEGIARTI000006905893
+
+Lorsqu'en application de l'article L. 245-13, la prestation fait l'objet d'un ou plusieurs versements ponctuels, le nombre de ces versements est limité à trois.
+
+Interface `ActionSocialeR245_65@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+Le champ d'application reçoit la date d'application, le mode de versement et, le cas échéant, le nombre de versements ponctuels. La sortie indique si ce nombre respecte la limite de trois versements prévue par l'article.
+
+```catala
+déclaration énumération ActionSocialeR245_65ModeDeVersement:
+  -- VersementsPonctuels
+  -- VersementMensuel
+  -- ModeNonQualifié
+
+déclaration énumération ActionSocialeR245_65Issue:
+  -- NombreDansLaLimite
+  -- NombreDépassé
+  -- SansObjet
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeR245_65:
+  entrée date_d_application contenu date
+  entrée mode_de_versement contenu ActionSocialeR245_65ModeDeVersement
+  entrée nombre_de_versements_ponctuels contenu optionnel de entier
+  résultat issue_au_regard_de_l_article contenu ActionSocialeR245_65Issue
+
+champ d'application ActionSocialeR245_65:
+  # LEGIARTI000006905893, version applicable du 2005-12-20 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+  définition issue_au_regard_de_l_article égal à
+    selon mode_de_versement sous forme
+    -- VersementMensuel : SansObjet
+    -- ModeNonQualifié : IssueNonQualifiée
+    -- VersementsPonctuels :
+      (selon nombre_de_versements_ponctuels sous forme
+      -- Absent : IssueNonQualifiée
+      -- Présent contenu nombre_de_versements :
+        # LEGIARTI000006905893, alinéa unique : le nombre de ces versements est limité à trois.
+        si nombre_de_versements <= 3 alors NombreDansLaLimite
+        sinon NombreDépassé)
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_65DansLaLimite:
+  cas champ d'application ActionSocialeR245_65
+
+champ d'application TestActionSocialeR245_65DansLaLimite:
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mode_de_versement égal à VersementsPonctuels
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 versements ponctuels, nombre inférieur à 3.
+  définition cas.nombre_de_versements_ponctuels égal à Présent contenu 2
+  assertion cas.issue_au_regard_de_l_article = NombreDansLaLimite
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_65BorneTrois:
+  cas champ d'application ActionSocialeR245_65
+
+champ d'application TestActionSocialeR245_65BorneTrois:
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mode_de_versement égal à VersementsPonctuels
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 versements ponctuels, nombre égal à la limite.
+  définition cas.nombre_de_versements_ponctuels égal à Présent contenu 3
+  assertion cas.issue_au_regard_de_l_article = NombreDansLaLimite
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_65NombreDepasse:
+  cas champ d'application ActionSocialeR245_65
+
+champ d'application TestActionSocialeR245_65NombreDepasse:
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mode_de_versement égal à VersementsPonctuels
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 versements ponctuels, nombre supérieur à 3.
+  définition cas.nombre_de_versements_ponctuels égal à Présent contenu 4
+  assertion cas.issue_au_regard_de_l_article = NombreDépassé
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_65NombreAbsent:
+  cas champ d'application ActionSocialeR245_65
+
+champ d'application TestActionSocialeR245_65NombreAbsent:
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mode_de_versement égal à VersementsPonctuels
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de versements ponctuels inconnu.
+  définition cas.nombre_de_versements_ponctuels égal à Absent
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_65VersementMensuel:
+  cas champ d'application ActionSocialeR245_65
+
+champ d'application TestActionSocialeR245_65VersementMensuel:
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mode_de_versement égal à VersementMensuel
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement mensuel, la limite ne s'applique pas.
+  définition cas.nombre_de_versements_ponctuels égal à Absent
+  assertion cas.issue_au_regard_de_l_article = SansObjet
+
+#[test]
+déclaration champ d'application TestActionSocialeR245_65ModeNonQualifie:
+  cas champ d'application ActionSocialeR245_65
+
+champ d'application TestActionSocialeR245_65ModeNonQualifie:
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mode_de_versement égal à ModeNonQualifié
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mode de versement non qualifié.
+  définition cas.nombre_de_versements_ponctuels égal à Absent
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+```

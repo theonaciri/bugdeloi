@@ -1,0 +1,385 @@
+#### Article R922-42|LEGIARTI000006754761
+
+Le comité paritaire d'approbation des comptes est convoqué par le président du conseil d'administration ou, en cas d'empêchement, par le vice-président. En cas de carence, il peut également être convoqué par le ou les commissaires aux comptes. Il peut aussi être convoqué par le conseil d'administration de la fédération dont l'institution relève. Il est réuni au moins une fois par an, et obligatoirement dans les six mois suivant la clôture de l'exercice, au siège social ou en tout autre lieu du même département ou de la même région. Les formes et les délais de convocation du comité paritaire d'approbation des comptes sont fixés par les statuts. Ses membres doivent disposer de tout document utile à la préparation du comité. La liste de ces documents ainsi que leurs modalités d'envoi et de mise à disposition sont fixées par les statuts de l'institution. L'ordre du jour du comité paritaire d'approbation des comptes est arrêté conjointement par ses président et vice-président. L'inscription à l'ordre du jour du comité paritaire d'approbation des comptes de toute question relevant de sa compétence est de droit quand elle est demandée par une fraction de ses membres fixée par les statuts. Le comité paritaire d'approbation des comptes ne peut délibérer sur une question qui n'est pas à l'ordre du jour. L'ordre du jour du comité ne peut être modifié sur deuxième convocation que dans le respect des formes et délais prévus par les statuts. Le comité paritaire d'approbation des comptes d'une institution de retraite complémentaire ne délibère valablement que si, lors de la première convocation et pour chaque collège, la moitié au moins de ses membres en exercice est présente ou représentée. A défaut de ce quorum, un second comité est convoqué, qui délibère quel que soit le quorum. Les délibérations du comité paritaire d'approbation des comptes sont acquises à la majorité des voix dans chaque collège. Toutefois, lorsqu'il se prononce sur la fusion de l'institution avec une autre institution, ses délibérations sont acquises à la majorité qualifiée des suffrages exprimés dans chaque collège qui a été fixée par les statuts. Tout membre du comité paritaire d'approbation des comptes d'une institution de retraite complémentaire peut, en cas d'empêchement, donner procuration à un membre du même collège dans des conditions précisées par les statuts. Une feuille de présence est tenue à chaque réunion.
+
+Interface `ComiteParitaireApprobationDesComptes@v1`. Version applicable à compter du 2004-09-10, sans date de fin connue.
+
+L’appelant décrit chaque collège, la convocation, le sujet, l’appréciation de validité des procurations et, hors fusion, l’appréciation du dénominateur de la majorité ordinaire ; la sortie donne l’atteinte factuelle du quorum par collège, la décision par collège et la décision globale. À la première convocation, un collège sans la moitié au moins de ses membres en exercice présents ou représentés, ou une question hors ordre du jour, donne `NonApplicable`. En seconde convocation, l’absence factuelle de quorum n’empêche pas la délibération. Hors fusion, si les lectures « suffrages exprimés » (votes pour et contre) et « présents ou représentés » divergent, l’appréciation absente du dénominateur donne `ÀQualifier` ; en cas de fusion, le seuil fixé par les statuts est comparé aux suffrages exprimés et doit être atteint. Une appréciation des procurations absente ou fausse donne `ÀQualifier`, faute de nombre de procurations à retrancher dans l’interface.
+
+```catala
+déclaration énumération RangConvocationR922_42:
+  -- PremièreConvocation
+  -- SecondeConvocation
+
+déclaration énumération DénominateurR922_42:
+  -- SuffragesExprimés
+  -- PrésentsOuReprésentés
+
+déclaration énumération DecisionCollege:
+  -- ÀQualifier
+  -- Adoptee
+  -- Rejetee
+  -- NonApplicable
+
+déclaration structure College:
+  donnée abstentions contenu entier
+  donnée membres_en_exercice contenu entier
+  donnée presents_ou_representes contenu entier
+  donnée votes_contre contenu entier
+  donnée votes_pour contenu entier
+
+déclaration champ d'application ComiteParitaireApprobationDesComptes:
+  entrée appréciation_denominateur_majorite_ordinaire contenu optionnel de DénominateurR922_42
+  entrée appréciation_validite_procurations contenu optionnel de booléen
+  entrée colleges contenu liste de College
+  entrée convocation contenu RangConvocationR922_42
+  entrée date_d_application contenu date
+  entrée question_a_l_ordre_du_jour contenu booléen
+  entrée seuil_majorite_qualifiee contenu optionnel de décimal
+  entrée sujet_fusion contenu booléen
+  résultat decision_globale contenu DecisionCollege
+  résultat decision_par_college contenu liste de DecisionCollege
+  résultat quorum_atteint_par_college contenu liste de booléen
+  interne a_un_college_a_qualifier contenu booléen
+  interne a_un_college_non_applicable contenu booléen
+  interne a_un_college_rejete contenu booléen
+  interne procurations_acceptees contenu booléen
+  interne seuil_majorite_qualifiee_ou_zero contenu décimal
+  interne seuil_majorite_qualifiee_present contenu booléen
+
+champ d'application ComiteParitaireApprobationDesComptes:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-09-10|
+
+  # CSS, article R922-42 : tout membre peut, en cas d’empêchement, donner procuration à un membre du même collège dans des conditions précisées par les statuts ; sans appréciation « Présent contenu vrai », le nombre à retrancher des présents ou représentés n’est pas connu.
+  définition procurations_acceptees égal à appréciation_validite_procurations = Présent contenu vrai
+
+  # CSS, article R922-42 : en cas de fusion, la majorité qualifiée des suffrages exprimés est fixée par les statuts.
+  définition seuil_majorite_qualifiee_ou_zero égal à
+    selon seuil_majorite_qualifiee sous forme
+    -- Présent contenu seuil : seuil
+    # CSS, article R922-42 : seuil absent alors que le sujet est une fusion, la sortie est ÀQualifier ; le zéro ne sert que de valeur interne sans effet.
+    -- Absent : 0,0
+
+  # CSS, article R922-42 : en cas de fusion, la majorité qualifiée des suffrages exprimés est fixée par les statuts.
+  définition seuil_majorite_qualifiee_present égal à
+    selon seuil_majorite_qualifiee sous forme
+    -- Présent contenu seuil : vrai
+    -- Absent : faux
+
+  # CSS, article R922-42 : la moitié au moins des membres en exercice doit être présente ou représentée lors de la première convocation.
+  définition quorum_atteint_par_college égal à
+    transforme chaque c parmi colleges en (c.presents_ou_representes * 2 >= c.membres_en_exercice)
+
+  # CSS, article R922-42 : le comité ne peut délibérer sur une question qui n’est pas à l’ordre du jour.
+  définition a_un_college_non_applicable égal à
+    existe d parmi decision_par_college tel que d = NonApplicable
+
+  # CSS, article R922-42 : une appréciation requise et absente laisse la décision du collège à qualifier.
+  définition a_un_college_a_qualifier égal à
+    existe d parmi decision_par_college tel que d = ÀQualifier
+
+  # CSS, article R922-42 : les délibérations sont acquises à la majorité des voix dans chaque collège.
+  définition a_un_college_rejete égal à
+    existe d parmi decision_par_college tel que d = Rejetee
+
+  # CSS, article R922-42 : la décision globale est adoptée seulement si chaque collège est adopté ; à défaut, elle reprend le rejet, l’absence d’application ou la qualification requise.
+  définition decision_globale égal à
+    si (nombre de colleges) = 0 alors ÀQualifier
+    sinon si a_un_college_non_applicable alors NonApplicable
+    sinon si a_un_college_a_qualifier alors ÀQualifier
+    sinon si a_un_college_rejete alors Rejetee
+    sinon Adoptee
+
+  # CSS, article R922-42 : le comité ne peut délibérer sur une question qui n’est pas à l’ordre du jour.
+  définition decision_par_college égal à
+    transforme chaque c parmi colleges en
+      si non question_a_l_ordre_du_jour alors NonApplicable
+      # CSS, article R922-42 : lors de la première convocation, la moitié au moins des membres en exercice de chaque collège doit être présente ou représentée.
+      sinon si convocation = PremièreConvocation et non (c.presents_ou_representes * 2 >= c.membres_en_exercice) alors NonApplicable
+      # CSS, article R922-42 : les procurations sont données en cas d’empêchement, dans des conditions précisées par les statuts.
+      sinon si non procurations_acceptees alors ÀQualifier
+      sinon si sujet_fusion alors
+        si non seuil_majorite_qualifiee_present alors ÀQualifier
+        # CSS, article R922-42 : la délibération sur la fusion est acquise à la majorité qualifiée des suffrages exprimés du collège, fixée par les statuts.
+        sinon si (c.votes_pour + c.votes_contre) = 0 alors Rejetee
+        # CSS, article R922-42 : la majorité qualifiée des suffrages exprimés du collège est fixée par les statuts, avec un seuil décimal entre 0 et 1.
+        sinon si (décimal de c.votes_pour) >= (seuil_majorite_qualifiee_ou_zero * (décimal de (c.votes_pour + c.votes_contre))) alors Adoptee
+        sinon Rejetee
+      # CSS, article R922-42 : les délibérations sont acquises à la majorité des voix dans chaque collège ; quand les lectures « suffrages exprimés » et « présents ou représentés » concordent, l’appréciation du dénominateur n’est pas requise.
+      sinon si (c.votes_pour * 2 > (c.votes_pour + c.votes_contre)) = (c.votes_pour * 2 > c.presents_ou_representes) alors
+        si (c.votes_pour * 2 > (c.votes_pour + c.votes_contre)) alors Adoptee sinon Rejetee
+      # CSS, article R922-42 : les délibérations sont acquises à la majorité des voix dans chaque collège, en retenant les suffrages exprimés comme dénominateur.
+      sinon si appréciation_denominateur_majorite_ordinaire = Présent contenu SuffragesExprimés alors
+        si (c.votes_pour * 2 > (c.votes_pour + c.votes_contre)) alors Adoptee sinon Rejetee
+      # CSS, article R922-42 : les délibérations sont acquises à la majorité des voix dans chaque collège, en retenant les présents ou représentés comme dénominateur.
+      sinon si appréciation_denominateur_majorite_ordinaire = Présent contenu PrésentsOuReprésentés alors
+        si (c.votes_pour * 2 > c.presents_ou_representes) alors Adoptee sinon Rejetee
+      sinon ÀQualifier
+
+#[test]
+déclaration champ d'application TestCpacConcordant:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacConcordant:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : collège de 10 membres, 6 présents ou représentés, 4 voix pour, 1 contre et 1 abstention ; les deux lectures de la majorité ordinaire donnent Adoptee.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = Adoptee
+  assertion cas.decision_par_college = [Adoptee]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacSuffrages:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacSuffrages:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : 10 membres, 6 présents ou représentés, 3 voix pour, 2 contre et 1 abstention ; sur 5 suffrages exprimés, 3 voix pour donnent Adoptee.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 2 -- votes_pour: 3 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Présent contenu SuffragesExprimés
+  assertion cas.decision_globale = Adoptee
+  assertion cas.decision_par_college = [Adoptee]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacPresents:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacPresents:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : 10 membres, 6 présents ou représentés, 3 voix pour, 2 contre et 1 abstention ; sur 6 présents ou représentés, 3 voix pour ne donnent pas la majorité, donc Rejetee.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 2 -- votes_pour: 3 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Présent contenu PrésentsOuReprésentés
+  assertion cas.decision_globale = Rejetee
+  assertion cas.decision_par_college = [Rejetee]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacDenominateurAbsent:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacDenominateurAbsent:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : 10 membres, 6 présents ou représentés, 3 voix pour, 2 contre et 1 abstention ; les deux lectures divergent et le dénominateur est absent, donc ÀQualifier.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 2 -- votes_pour: 3 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = ÀQualifier
+  assertion cas.decision_par_college = [ÀQualifier]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacSecondeConvocation:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacSecondeConvocation:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : 10 membres, 4 présents ou représentés, 3 voix pour, 1 contre et 1 abstention ; en seconde convocation, le quorum factuel n’est pas atteint mais la délibération est Adoptee.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 4 -- votes_contre: 1 -- votes_pour: 3 }]
+  définition cas.convocation égal à SecondeConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = Adoptee
+  assertion cas.decision_par_college = [Adoptee]
+  assertion cas.quorum_atteint_par_college = [faux]
+
+#[test]
+déclaration champ d'application TestCpacQuorumPremiere:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacQuorumPremiere:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : 10 membres, 4 présents ou représentés, 3 voix pour, 1 contre et 1 abstention ; en première convocation, le quorum n’est pas atteint, donc NonApplicable.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 4 -- votes_contre: 1 -- votes_pour: 3 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = NonApplicable
+  assertion cas.decision_par_college = [NonApplicable]
+  assertion cas.quorum_atteint_par_college = [faux]
+
+#[test]
+déclaration champ d'application TestCpacHorsOrdreDuJour:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacHorsOrdreDuJour:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : collège par ailleurs adoptable, mais question à l’ordre du jour absente, donc NonApplicable.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à faux
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = NonApplicable
+  assertion cas.decision_par_college = [NonApplicable]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacProcurationsInconnues:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacProcurationsInconnues:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : collège par ailleurs adoptable, mais validité des procurations absente, donc ÀQualifier.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Absent
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = ÀQualifier
+  assertion cas.decision_par_college = [ÀQualifier]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacProcurationsInvalides:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacProcurationsInvalides:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : collège par ailleurs adoptable, mais procurations tenues pour ne pas satisfaire les conditions, donc ÀQualifier faute du nombre à retrancher.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu faux
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = ÀQualifier
+  assertion cas.decision_par_college = [ÀQualifier]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacFusionAdoptee:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacFusionAdoptee:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : fusion, 4 voix pour et 1 contre sur 5 suffrages exprimés, seuil de 0,6 atteint, donc Adoptee sans appréciation du dénominateur ordinaire.
+  définition cas.colleges égal à [College { -- abstentions: 0 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à vrai
+  définition cas.seuil_majorite_qualifiee égal à Présent contenu 0,6
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = Adoptee
+  assertion cas.decision_par_college = [Adoptee]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacFusionRejetee:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacFusionRejetee:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : fusion, 3 voix pour et 2 contre sur 5 suffrages exprimés, seuil de 0,75 non atteint, donc Rejetee.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 2 -- votes_pour: 3 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à vrai
+  définition cas.seuil_majorite_qualifiee égal à Présent contenu 0,75
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = Rejetee
+  assertion cas.decision_par_college = [Rejetee]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacFusionSeuilAbsent:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacFusionSeuilAbsent:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : fusion avec seuil qualifié absent, donc ÀQualifier.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à vrai
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = ÀQualifier
+  assertion cas.decision_par_college = [ÀQualifier]
+  assertion cas.quorum_atteint_par_college = [vrai]
+
+#[test]
+déclaration champ d'application TestCpacMultiCollege:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacMultiCollege:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : un collège adopte avec 4 voix pour et 1 contre, l’autre rejette avec 1 voix pour et 4 contre, donc décision globale Rejetee.
+  définition cas.colleges égal à [College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 1 -- votes_pour: 4 }; College { -- abstentions: 1 -- membres_en_exercice: 10 -- presents_ou_representes: 6 -- votes_contre: 4 -- votes_pour: 1 }]
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = Rejetee
+  assertion cas.decision_par_college = [Adoptee; Rejetee]
+  assertion cas.quorum_atteint_par_college = [vrai; vrai]
+
+#[test]
+déclaration champ d'application TestCpacAucunCollege:
+  cas champ d'application ComiteParitaireApprobationDesComptes
+
+champ d'application TestCpacAucunCollege:
+  # LEGIARTI000006754761, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : aucun collège fourni, donc décision globale ÀQualifier et listes vides.
+  définition cas.colleges égal à []
+  définition cas.convocation égal à PremièreConvocation
+  définition cas.question_a_l_ordre_du_jour égal à vrai
+  définition cas.sujet_fusion égal à faux
+  définition cas.seuil_majorite_qualifiee égal à Absent
+  définition cas.appréciation_validite_procurations égal à Présent contenu vrai
+  définition cas.appréciation_denominateur_majorite_ordinaire égal à Absent
+  assertion cas.decision_globale = ÀQualifier
+  assertion (nombre de cas.decision_par_college) = 0
+  assertion (nombre de cas.quorum_atteint_par_college) = 0
+```
