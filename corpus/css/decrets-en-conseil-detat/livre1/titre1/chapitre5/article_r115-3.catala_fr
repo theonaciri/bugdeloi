@@ -1,0 +1,207 @@
+#### Article R115-3|LEGIARTI000006746454
+
+I. - Les informations recueillies dans le cadre des services prévus au I de l'article L. 133-5 sont collectées par l'organisme mentionné au dernier membre de phrase du premier alinéa du I de cet article, directement auprès des déclarants ou de leurs mandataires ou, le cas échéant, recueillies auprès des organismes mentionnés au 6° de l'article R. 115-2. II. - La transmission électronique de ces informations fait l'objet d'un chiffrement. III. - L'organisme mentionné au dernier membre de phrase du premier alinéa du I de l'article L. 133-5 collecte et conserve les données qu'il recueille, dans le cadre de ces services, dans des conditions qui permettent d'en assurer la sécurité. Il rend compte chaque année des conditions dans lesquelles la sécurité de la collecte et la conservation des données sont assurées, au moyen d'un rapport d'évaluation remis au ministre chargé de la sécurité des systèmes d'information et à la Commission nationale de l'informatique et des libertés. IV. - Les données recueillies sont conservées, pour la déclaration mentionnée à l'article R. 243-14 pendant un délai de trois mois, et, pour les autres déclarations, jusqu'à expiration des délais de recours contentieux. Au-delà des délais mentionnés à l'alinéa précédent, ces données seront détruites, sans préjudice de la loi du 3 janvier 1979 sur les archives.
+
+Interface `ConservationDonnéesR115_3@v1`. Version applicable à compter du 2003-04-03, sans date de fin connue.
+
+L’appelant fournit le point de départ de la conservation, que l’article ne fixe pas, la nature de la déclaration, la date d’expiration des délais de recours requise seulement pour une autre déclaration, la convention d’ajout de trois mois en fin de mois et la date de référence. La sortie donne le terme calculé, `RecoursNonQualifié` pour une autre déclaration sans cette date, ou `TermeÀQualifier` quand les deux lectures de fin de mois divergent ; les données sont encore conservées jusqu’au terme inclus, la réponse étant absente lorsque le terme est inconnu ou lorsque les lectures divergent à la date de référence.
+
+```catala
+déclaration énumération ConservationDonnéesR115_3Déclaration:
+  -- DéclarationR243_14
+  -- AutreDéclaration
+
+déclaration énumération ConservationDonnéesR115_3FinDeMois:
+  -- DernierJourDuMois
+  -- DébordementSurLeMoisSuivant
+
+déclaration énumération ConservationDonnéesR115_3Terme:
+  -- TermeCalcule contenu date
+  -- RecoursNonQualifié
+  -- TermeÀQualifier
+
+déclaration champ d'application ConservationDonnéesR115_3:
+  entrée date_d_application contenu date
+  entrée date_de_début_de_conservation contenu date
+  entrée nature_de_la_déclaration contenu ConservationDonnéesR115_3Déclaration
+  entrée date_expiration_des_délais_de_recours contenu optionnel de date
+  entrée appréciation_ajout_de_mois_en_fin_de_mois contenu optionnel de ConservationDonnéesR115_3FinDeMois
+  entrée date_de_référence contenu date
+  résultat terme_de_conservation contenu ConservationDonnéesR115_3Terme
+  résultat données_encore_conservées contenu optionnel de booléen
+  interne terme_tronqué contenu date
+  interne terme_débordant contenu date
+  interne premier_jour_du_mois_de_début contenu date
+  interne premier_jour_du_mois_du_terme contenu date
+  interne terme_r243 contenu ConservationDonnéesR115_3Terme
+  interne terme_autre contenu ConservationDonnéesR115_3Terme
+
+champ d'application ConservationDonnéesR115_3:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2003-04-03|
+
+  # CSS, article R115-3, IV : délai de trois mois pour la déclaration mentionnée à l’article R. 243-14, lecture tronquée au dernier jour du mois cible.
+  définition terme_tronqué égal à Date.ajout_arrondi_inférieur de date_de_début_de_conservation, 3 mois
+
+  # CSS, article R115-3, IV : premier jour du mois du point de départ, pour reporter le quantième dans le mois cible.
+  définition premier_jour_du_mois_de_début égal à Date.depuis_année_mois_jour de (Date.accès_année de date_de_début_de_conservation), (Date.accès_mois de date_de_début_de_conservation), 1
+
+  # CSS, article R115-3, IV : premier jour du mois cible du terme tronqué, pour la lecture avec débordement.
+  définition premier_jour_du_mois_du_terme égal à Date.depuis_année_mois_jour de (Date.accès_année de terme_tronqué), (Date.accès_mois de terme_tronqué), 1
+
+  # CSS, article R115-3, IV : lecture avec débordement sur le mois suivant, par report du quantième depuis le premier jour du mois cible.
+  définition terme_débordant égal à premier_jour_du_mois_du_terme + (date_de_début_de_conservation - premier_jour_du_mois_de_début)
+
+  # CSS, article R115-3, IV : terme de trois mois pour la déclaration mentionnée à l’article R. 243-14, selon la convention de fin de mois qualifiée.
+  définition terme_r243 égal à
+    selon appréciation_ajout_de_mois_en_fin_de_mois sous forme
+    -- Présent contenu convention : (selon convention sous forme
+      -- DernierJourDuMois : TermeCalcule contenu terme_tronqué
+      -- DébordementSurLeMoisSuivant : TermeCalcule contenu terme_débordant)
+    -- Absent : (si terme_tronqué = terme_débordant alors TermeCalcule contenu terme_tronqué sinon TermeÀQualifier)
+
+  # CSS, article R115-3, IV : pour les autres déclarations, conservation jusqu’à expiration des délais de recours contentieux.
+  définition terme_autre égal à
+    selon date_expiration_des_délais_de_recours sous forme
+    -- Présent contenu date_de_recours : TermeCalcule contenu date_de_recours
+    -- Absent : RecoursNonQualifié
+
+  # CSS, article R115-3, IV : sélection du terme selon la nature de la déclaration.
+  définition terme_de_conservation égal à
+    selon nature_de_la_déclaration sous forme
+    -- DéclarationR243_14 : terme_r243
+    -- AutreDéclaration : terme_autre
+
+  # CSS, article R115-3, IV : au-delà des délais, les données sont détruites ; réponse indéterminée si le terme est inconnu ou si les lectures divergent à la date de référence.
+  définition données_encore_conservées égal à
+    selon terme_de_conservation sous forme
+    -- TermeCalcule contenu fin_de_conservation : Présent contenu (date_de_référence <= fin_de_conservation)
+    -- RecoursNonQualifié : Absent
+    -- TermeÀQualifier : (si date_de_référence <= terme_tronqué alors Présent contenu vrai sinon si date_de_référence > terme_débordant alors Présent contenu faux sinon Absent)
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas1:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas1:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-31|
+  définition cas.nature_de_la_déclaration égal à DéclarationR243_14
+  définition cas.date_expiration_des_délais_de_recours égal à Absent
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Présent contenu DernierJourDuMois
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-04-15|
+  # CSS, article R115-3, IV : trois mois après le 31 janvier, au dernier jour du mois cible.
+  assertion cas.terme_de_conservation = TermeCalcule contenu |2020-04-30|
+  assertion cas.données_encore_conservées = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas2:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas2:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-31|
+  définition cas.nature_de_la_déclaration égal à DéclarationR243_14
+  définition cas.date_expiration_des_délais_de_recours égal à Absent
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Présent contenu DébordementSurLeMoisSuivant
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-05-02|
+  # CSS, article R115-3, IV : trois mois après le 31 janvier, avec débordement sur le mois suivant.
+  assertion cas.terme_de_conservation = TermeCalcule contenu |2020-05-01|
+  assertion cas.données_encore_conservées = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas3:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas3:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-15|
+  définition cas.nature_de_la_déclaration égal à DéclarationR243_14
+  définition cas.date_expiration_des_délais_de_recours égal à Absent
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-04-15|
+  # CSS, article R115-3, IV : trois mois après le 15 janvier, même terme dans les deux lectures.
+  assertion cas.terme_de_conservation = TermeCalcule contenu |2020-04-15|
+  assertion cas.données_encore_conservées = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas4:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas4:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-31|
+  définition cas.nature_de_la_déclaration égal à DéclarationR243_14
+  définition cas.date_expiration_des_délais_de_recours égal à Absent
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-05-01|
+  # CSS, article R115-3, IV : les lectures aux 30 avril et 1er mai divergent à la date de référence.
+  assertion cas.terme_de_conservation = TermeÀQualifier
+  assertion cas.données_encore_conservées = Absent
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas5:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas5:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-31|
+  définition cas.nature_de_la_déclaration égal à DéclarationR243_14
+  définition cas.date_expiration_des_délais_de_recours égal à Absent
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-04-30|
+  # CSS, article R115-3, IV : à la date du terme tronqué, les deux lectures donnent encore des données conservées.
+  assertion cas.terme_de_conservation = TermeÀQualifier
+  assertion cas.données_encore_conservées = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas6:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas6:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-31|
+  définition cas.nature_de_la_déclaration égal à AutreDéclaration
+  définition cas.date_expiration_des_délais_de_recours égal à Présent contenu |2020-09-15|
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-09-14|
+  # CSS, article R115-3, IV : pour les autres déclarations, conservation jusqu’à l’expiration des délais de recours.
+  assertion cas.terme_de_conservation = TermeCalcule contenu |2020-09-15|
+  assertion cas.données_encore_conservées = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConservationDonnéesR115_3Cas7:
+  cas champ d'application ConservationDonnéesR115_3
+
+champ d'application TestConservationDonnéesR115_3Cas7:
+  # LEGIARTI000006746454, version applicable du 2003-04-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2003-04-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_début_de_conservation égal à |2020-01-15|
+  définition cas.nature_de_la_déclaration égal à AutreDéclaration
+  définition cas.date_expiration_des_délais_de_recours égal à Absent
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.date_de_référence égal à |2020-04-15|
+  # CSS, article R115-3, IV : sans date d’expiration des délais de recours qualifiée, le terme est inconnu.
+  assertion cas.terme_de_conservation = RecoursNonQualifié
+  assertion cas.données_encore_conservées = Absent
+```

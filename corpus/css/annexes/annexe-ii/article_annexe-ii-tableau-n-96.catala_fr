@@ -1,0 +1,125 @@
+#### Article Annexe II : Tableau n° 96|LEGIARTI000006746421
+
+Fièvres hémorragiques avec syndrome rénal dues aux agents infectieux du groupe hantavirus DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Infections aiguës par hantavirus, se traduisant par une insuffisance rénale aiguë ou un syndrome algique pseudo-grippal ou des manifestations hémorragiques, dont l'étiologie aura été confirmée soit par la mise en évidence du virus, soit par la présence d'anticorps spécifiques à un taux considéré comme significatif dans le sérum prélevé au cours de la maladie. 60 jours Tous travaux effectués par le personnel de soins et assimilé, et le personnel de laboratoire, susceptibles de mettre en contact avec le virus. Tous travaux exposant au contact de rongeurs susceptibles de porter ces germes, ou au contact de leurs déjections, ou effectués dans des locaux susceptibles d'être souillés par les déjections de ces animaux.
+
+Interface `Tableau96Hantavirus@v1`. Version applicable à compter du 1999-02-16, sans date de fin connue.
+
+L’appelant fournit la date d’application, la maladie constatée, l’appréciation des travaux exercés et, lorsqu’elle est établie, la confirmation étiologique. La sortie donne le délai de prise en charge, le caractère limitatif de la liste des travaux et l’état des conditions du tableau ; l’interface v1 ne définissant qu’une maladie, les issues `MaladieHorsTableau` et `MaladieHorsTableauTableau` ne sont pas atteignables.
+
+```catala
+déclaration énumération Tableau96HantavirusMaladie:
+  -- InfectionsAiguësParHantavirus
+
+déclaration énumération Tableau96HantavirusDélaiDePriseEnCharge:
+  -- Fixé contenu durée
+  -- MaladieHorsTableau
+
+déclaration énumération Tableau96HantavirusAppréciationTravaux:
+  -- DansLaListe
+  -- HorsDeLaListe
+  -- ÀQualifier
+
+déclaration énumération Tableau96HantavirusConditionsDuTableau:
+  -- Réunies
+  -- MaladieHorsTableauTableau
+  -- TravauxHorsListe
+  -- TravauxÀQualifier
+  -- DiagnosticNonConfirmé
+  -- DiagnosticÀQualifier
+
+déclaration champ d'application Tableau96Hantavirus:
+  entrée date_d_application contenu date
+  entrée maladie_constatée contenu Tableau96HantavirusMaladie
+  entrée appréciation_travaux_exercés contenu Tableau96HantavirusAppréciationTravaux
+  entrée appréciation_diagnostic_confirmé contenu optionnel de booléen
+  résultat délai_de_prise_en_charge contenu Tableau96HantavirusDélaiDePriseEnCharge
+  résultat liste_des_travaux_limitative contenu booléen
+  résultat conditions_du_tableau contenu Tableau96HantavirusConditionsDuTableau
+
+champ d'application Tableau96Hantavirus:
+  # LEGIARTI000006746421, version applicable du 1999-02-16 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1999-02-16|
+
+  # Article, en-tête, colonne « DÉLAI de prise en charge » : 60 jours.
+  définition délai_de_prise_en_charge égal à
+    selon maladie_constatée sous forme
+    -- InfectionsAiguësParHantavirus : Fixé contenu 60 jour
+
+  # Article, en-tête, colonne « LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies » : la liste est limitative.
+  définition liste_des_travaux_limitative égal à vrai
+
+  # Article, colonne « LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies » :
+  # seuls les travaux de soins, de laboratoire ou au contact des rongeurs et de leurs déjections entrent dans la liste.
+  # Article, colonne « DÉSIGNATION DES MALADIES » : l'étiologie doit être confirmée par le virus ou des anticorps significatifs.
+  # Les conditions sont cumulatives ; une appréciation inconnue est signalée avant un échec connu, car elle peut changer l'issue.
+  définition conditions_du_tableau égal à
+    si non (maladie_constatée = InfectionsAiguësParHantavirus) alors MaladieHorsTableauTableau
+    sinon si appréciation_travaux_exercés = ÀQualifier alors TravauxÀQualifier
+    sinon si appréciation_diagnostic_confirmé = Absent alors DiagnosticÀQualifier
+    sinon si appréciation_travaux_exercés = HorsDeLaListe alors TravauxHorsListe
+    sinon si appréciation_diagnostic_confirmé = Présent contenu faux alors DiagnosticNonConfirmé
+    sinon Réunies
+
+#[test]
+déclaration champ d'application TestTableau96HantavirusApplicable:
+  cas champ d'application Tableau96Hantavirus
+
+champ d'application TestTableau96HantavirusApplicable:
+  # LEGIARTI000006746421, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1999-02-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.maladie_constatée égal à InfectionsAiguësParHantavirus
+  définition cas.appréciation_travaux_exercés égal à DansLaListe
+  définition cas.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  assertion cas.délai_de_prise_en_charge = Fixé contenu 60 jour
+  assertion cas.liste_des_travaux_limitative = vrai
+  assertion cas.conditions_du_tableau = Réunies
+
+#[test]
+déclaration champ d'application TestTableau96HantavirusTravauxHorsListe:
+  cas champ d'application Tableau96Hantavirus
+
+champ d'application TestTableau96HantavirusTravauxHorsListe:
+  définition cas.date_d_application égal à |1999-02-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.maladie_constatée égal à InfectionsAiguësParHantavirus
+  définition cas.appréciation_travaux_exercés égal à HorsDeLaListe
+  définition cas.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  assertion cas.conditions_du_tableau = TravauxHorsListe
+
+#[test]
+déclaration champ d'application TestTableau96HantavirusTravauxIncertains:
+  cas champ d'application Tableau96Hantavirus
+
+champ d'application TestTableau96HantavirusTravauxIncertains:
+  définition cas.date_d_application égal à |1999-02-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.maladie_constatée égal à InfectionsAiguësParHantavirus
+  définition cas.appréciation_travaux_exercés égal à ÀQualifier
+  définition cas.appréciation_diagnostic_confirmé égal à Présent contenu vrai
+  assertion cas.conditions_du_tableau = TravauxÀQualifier
+
+#[test]
+déclaration champ d'application TestTableau96HantavirusDiagnosticNonConfirme:
+  cas champ d'application Tableau96Hantavirus
+
+champ d'application TestTableau96HantavirusDiagnosticNonConfirme:
+  définition cas.date_d_application égal à |1999-02-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.maladie_constatée égal à InfectionsAiguësParHantavirus
+  définition cas.appréciation_travaux_exercés égal à DansLaListe
+  définition cas.appréciation_diagnostic_confirmé égal à Présent contenu faux
+  assertion cas.conditions_du_tableau = DiagnosticNonConfirmé
+
+#[test]
+déclaration champ d'application TestTableau96HantavirusDiagnosticAQualifier:
+  cas champ d'application Tableau96Hantavirus
+
+champ d'application TestTableau96HantavirusDiagnosticAQualifier:
+  définition cas.date_d_application égal à |1999-02-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.maladie_constatée égal à InfectionsAiguësParHantavirus
+  définition cas.appréciation_travaux_exercés égal à DansLaListe
+  définition cas.appréciation_diagnostic_confirmé égal à Absent
+  assertion cas.conditions_du_tableau = DiagnosticÀQualifier
+```

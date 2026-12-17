@@ -1,0 +1,106 @@
+#### Article R161-49|LEGIARTI000006746788
+
+Les feuilles de soins, qu'elles soient électroniques ou sur support papier, tiennent lieu de facturation. Elles sont conservées par l'organisme d'assurance maladie durant le délai mentionné à l'article 26 du décret n° 86-1309 du 29 décembre 1986 fixant les conditions d'application de l'ordonnance du 1er décembre 1986. Toutefois, en cas de paiement direct en espèces par l'assuré au professionnel ayant effectué des actes ou servi des prestations, ce dernier lui remet une quittance, dont le contenu est fixé par arrêté conjoint des ministres chargés de la sécurité sociale, de l'agriculture, de l'économie et des finances et de la santé.
+
+Interface `FacturationFeuillesDeSoinsR161_49@v1`. Version applicable à compter du 1998-04-15, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’existence d’un paiement direct en espèces de l’assuré au professionnel et l’état de remise de la quittance ; la durée de conservation renvoyée au décret n° 86-1309 et le contenu de la quittance fixé par arrêté ne sont pas modélisés. Les sorties indiquent si la feuille de soins tient lieu de facturation, si une quittance est due et si l’obligation de remise est respectée, non respectée, à vérifier ou sans objet.
+
+```catala
+déclaration énumération FacturationR161_49Quittance:
+  -- QuittanceRemise
+  -- QuittanceNonRemise
+  -- RemiseInconnue
+déclaration énumération FacturationR161_49Issue:
+  -- QuittanceSansObjet
+  -- ObligationRespectée
+  -- ObligationNonRespectée
+  -- ObligationÀVérifier
+
+déclaration champ d'application FacturationFeuillesDeSoinsR161_49:
+  entrée date_d_application contenu date
+  entrée paiement_direct_en_espèces_par_l_assuré contenu booléen
+  entrée quittance contenu FacturationR161_49Quittance
+  résultat feuille_de_soins_tient_lieu_de_facturation contenu booléen
+  résultat quittance_due contenu booléen
+  résultat remise_de_quittance contenu FacturationR161_49Issue
+
+champ d'application FacturationFeuillesDeSoinsR161_49:
+  # LEGIARTI000006746788, version applicable du 1998-04-15 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1998-04-15|
+
+  # Article R161-49, première phrase : les feuilles de soins, électroniques ou sur support papier, tiennent lieu de facturation.
+  définition feuille_de_soins_tient_lieu_de_facturation égal à vrai
+
+  # Article R161-49, troisième phrase : en cas de paiement direct en espèces, le professionnel remet une quittance ; hors de ce cas, elle est sans objet.
+  définition quittance_due égal à paiement_direct_en_espèces_par_l_assuré
+
+  # Article R161-49, troisième phrase : hors paiement direct en espèces, aucune quittance n’est due, elle est sans objet.
+  définition remise_de_quittance sous condition non quittance_due conséquence égal à QuittanceSansObjet
+
+  # Article R161-49, troisième phrase : en cas de paiement direct en espèces, le professionnel remet une quittance.
+  définition remise_de_quittance sous condition quittance_due conséquence égal à
+    selon quittance sous forme
+    # Article R161-49, troisième phrase : la quittance a été remise, l’obligation est respectée.
+    -- QuittanceRemise : ObligationRespectée
+    # Article R161-49, troisième phrase : la quittance n’a pas été remise, l’obligation n’est pas respectée.
+    -- QuittanceNonRemise : ObligationNonRespectée
+    # Article R161-49, troisième phrase : la remise est inconnue, l’obligation reste à vérifier.
+    -- RemiseInconnue : ObligationÀVérifier
+
+#[test]
+déclaration champ d'application TestR161_49PaiementDirectQuittanceRemise:
+  cas champ d'application FacturationFeuillesDeSoinsR161_49
+
+champ d'application TestR161_49PaiementDirectQuittanceRemise:
+  # LEGIARTI000006746788, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement direct en espèces et quittance remise.
+  définition cas.paiement_direct_en_espèces_par_l_assuré égal à vrai
+  définition cas.quittance égal à QuittanceRemise
+  assertion cas.feuille_de_soins_tient_lieu_de_facturation = vrai
+  assertion cas.quittance_due = vrai
+  assertion cas.remise_de_quittance = ObligationRespectée
+
+#[test]
+déclaration champ d'application TestR161_49PaiementDirectQuittanceNonRemise:
+  cas champ d'application FacturationFeuillesDeSoinsR161_49
+
+champ d'application TestR161_49PaiementDirectQuittanceNonRemise:
+  # LEGIARTI000006746788, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement direct en espèces sans quittance remise.
+  définition cas.paiement_direct_en_espèces_par_l_assuré égal à vrai
+  définition cas.quittance égal à QuittanceNonRemise
+  assertion cas.feuille_de_soins_tient_lieu_de_facturation = vrai
+  assertion cas.quittance_due = vrai
+  assertion cas.remise_de_quittance = ObligationNonRespectée
+
+#[test]
+déclaration champ d'application TestR161_49PaiementDirectRemiseInconnue:
+  cas champ d'application FacturationFeuillesDeSoinsR161_49
+
+champ d'application TestR161_49PaiementDirectRemiseInconnue:
+  # LEGIARTI000006746788, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement direct en espèces et remise inconnue.
+  définition cas.paiement_direct_en_espèces_par_l_assuré égal à vrai
+  définition cas.quittance égal à RemiseInconnue
+  assertion cas.feuille_de_soins_tient_lieu_de_facturation = vrai
+  assertion cas.quittance_due = vrai
+  assertion cas.remise_de_quittance = ObligationÀVérifier
+
+#[test]
+déclaration champ d'application TestR161_49SansPaiementDirect:
+  cas champ d'application FacturationFeuillesDeSoinsR161_49
+
+champ d'application TestR161_49SansPaiementDirect:
+  # LEGIARTI000006746788, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1998-04-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans paiement direct, la quittance est sans objet même si elle n’a pas été remise.
+  définition cas.paiement_direct_en_espèces_par_l_assuré égal à faux
+  définition cas.quittance égal à QuittanceNonRemise
+  assertion cas.feuille_de_soins_tient_lieu_de_facturation = vrai
+  assertion cas.quittance_due = faux
+  assertion cas.remise_de_quittance = QuittanceSansObjet
+```
