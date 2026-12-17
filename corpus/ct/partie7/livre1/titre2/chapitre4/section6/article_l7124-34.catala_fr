@@ -1,0 +1,92 @@
+#### Article L7124-34|LEGIARTI000006904672
+
+En cas d'infraction aux dispositions concernant le travail des enfants, prévues par le présent chapitre, l'affichage du jugement peut, suivant les circonstances et en cas de récidive seulement, être ordonné par la juridiction. La juridiction peut également ordonner, dans le même cas, l'insertion du jugement, aux frais du contrevenant, dans un ou plusieurs journaux du département.
+
+Interface `PeinesAffichageTravailEnfants@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application PeinesAffichageTravailEnfants:
+  entrée date_d_application contenu date
+  entrée infraction_travail_des_enfants_établie contenu booléen
+  entrée récidive contenu booléen
+  entrée appréciation_circonstances_justifient_la_peine contenu booléen
+  résultat affichage_du_jugement_encouru contenu optionnel de booléen
+  résultat insertion_du_jugement_encourue contenu optionnel de booléen
+  interne conditions_de_la_peine_réunies contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application PeinesAffichageTravailEnfants:
+  # LEGIARTI000006904672, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-34, première phrase : « suivant les circonstances et en cas de récidive seulement ».
+  définition conditions_de_la_peine_réunies égal à
+    récidive et appréciation_circonstances_justifient_la_peine
+
+  # Article L7124-34, première phrase : sans infraction établie, aucune peine d'affichage n'est encourue.
+  définition affichage_du_jugement_encouru sous condition non infraction_travail_des_enfants_établie conséquence égal à Absent
+  # Article L7124-34, première phrase : l'affichage peut être ordonné par la juridiction ; on calcule seulement s'il est encouru.
+  définition affichage_du_jugement_encouru sous condition infraction_travail_des_enfants_établie conséquence égal à Présent contenu conditions_de_la_peine_réunies
+
+  # Article L7124-34, deuxième phrase : « dans le même cas », donc sans infraction établie, aucune insertion n'est encourue.
+  définition insertion_du_jugement_encourue sous condition non infraction_travail_des_enfants_établie conséquence égal à Absent
+  # Article L7124-34, deuxième phrase : l'insertion peut être ordonnée « dans le même cas » que l'affichage, récidive comprise.
+  définition insertion_du_jugement_encourue sous condition infraction_travail_des_enfants_établie conséquence égal à Présent contenu conditions_de_la_peine_réunies
+
+#[test]
+déclaration champ d'application TestPeinesAffichageCasRetenu:
+  cas champ d'application PeinesAffichageTravailEnfants
+
+champ d'application TestPeinesAffichageCasRetenu:
+  # LEGIARTI000006904672, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction établie, récidive et circonstances réunies : affichage et insertion encourus.
+  définition cas.infraction_travail_des_enfants_établie égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.appréciation_circonstances_justifient_la_peine égal à vrai
+  assertion cas.affichage_du_jugement_encouru = Présent contenu vrai
+  assertion cas.insertion_du_jugement_encourue = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPeinesAffichageSansInfraction:
+  cas champ d'application PeinesAffichageTravailEnfants
+
+champ d'application TestPeinesAffichageSansInfraction:
+  # LEGIARTI000006904672, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans infraction établie, les deux sorties valent Absent malgré la récidive et les circonstances.
+  définition cas.infraction_travail_des_enfants_établie égal à faux
+  définition cas.récidive égal à vrai
+  définition cas.appréciation_circonstances_justifient_la_peine égal à vrai
+  assertion cas.affichage_du_jugement_encouru = Absent
+  assertion cas.insertion_du_jugement_encourue = Absent
+
+#[test]
+déclaration champ d'application TestPeinesAffichageSansRécidive:
+  cas champ d'application PeinesAffichageTravailEnfants
+
+champ d'application TestPeinesAffichageSansRécidive:
+  # LEGIARTI000006904672, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction établie et circonstances réunies, mais sans récidive : les peines ne sont pas encourues.
+  définition cas.infraction_travail_des_enfants_établie égal à vrai
+  définition cas.récidive égal à faux
+  définition cas.appréciation_circonstances_justifient_la_peine égal à vrai
+  assertion cas.affichage_du_jugement_encouru = Présent contenu faux
+  assertion cas.insertion_du_jugement_encourue = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPeinesAffichageCirconstancesNonRetenues:
+  cas champ d'application PeinesAffichageTravailEnfants
+
+champ d'application TestPeinesAffichageCirconstancesNonRetenues:
+  # LEGIARTI000006904672, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction établie et récidive, mais les circonstances ne justifient pas la peine : les peines ne sont pas encourues.
+  définition cas.infraction_travail_des_enfants_établie égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.appréciation_circonstances_justifient_la_peine égal à faux
+  assertion cas.affichage_du_jugement_encouru = Présent contenu faux
+  assertion cas.insertion_du_jugement_encourue = Présent contenu faux
+```

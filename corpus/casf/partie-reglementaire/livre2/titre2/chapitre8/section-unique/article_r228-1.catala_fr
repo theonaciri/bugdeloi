@@ -1,0 +1,247 @@
+#### Article R228-1|LEGIARTI000006905594
+
+La contribution prévue à l'article L. 228-2 ne peut être supérieure mensuellement, pour chaque personne prise en charge par le service de l'aide sociale à l'enfance, à 50 % de la base mensuelle de calcul des prestations familiales mentionnée à l'article L. 551-1 du code de la sécurité sociale. Lorsque la contribution est calculée par jour de prise en charge, son montant par jour ne peut être supérieur au trentième du plafond prévu au premier alinéa.
+
+Interface `PlafondR2281Contribution@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+Une invocation décrit une personne prise en charge et la contribution afférente à cette personne : les deux sorties sont des plafonds par personne, jamais totalisés entre personnes. Le premier alinéa borne le plafond mensuel à 50 % de la base mensuelle de l'article L. 551-1 du CSS ; le deuxième alinéa ne borne le plafond journalier que si la contribution est calculée par jour de prise en charge, au trentième du plafond mensuel. Quand l'un des faits est établi contraire (ou, pour le plafond journalier, quand le mode n'est pas le calcul par jour), la sortie vaut `HorsChamp`, jamais zéro ; quand un fait ou la base manque, elle vaut `DonneeInconnue`. Le texte ne fixe pas d'arrondi : Catala arrondit au centime le produit et la division d'un `argent`, ce qu'un `# TODO juridique` signale dans le code.
+
+```catala
+déclaration énumération ModeCalculContributionR2281:
+  -- ModeCalculContributionR2281ParMois
+  -- ModeCalculContributionR2281ParJourDePriseEnCharge
+  -- ModeCalculContributionR2281AutreMode
+  -- ModeCalculContributionR2281Inconnu
+
+déclaration énumération PlafondMensuelR2281:
+  -- PlafondMensuelR2281Valeur contenu argent
+  -- PlafondMensuelR2281HorsChamp
+  -- PlafondMensuelR2281DonneeInconnue
+
+déclaration énumération PlafondJournalierR2281:
+  -- PlafondJournalierR2281Valeur contenu argent
+  -- PlafondJournalierR2281HorsChamp
+  -- PlafondJournalierR2281DonneeInconnue
+
+déclaration champ d'application PlafondR2281Contribution:
+  entrée date_d_application contenu date
+  entrée contribution_prevue_l228_2 contenu optionnel de booléen
+  entrée personne_prise_en_charge_aide_sociale_enfance contenu optionnel de booléen
+  entrée base_mensuelle_l551_1_css contenu optionnel de argent
+  entrée mode_de_calcul_contribution contenu ModeCalculContributionR2281
+  résultat plafond_mensuel_par_personne contenu PlafondMensuelR2281
+  résultat plafond_journalier_par_personne contenu PlafondJournalierR2281
+  interne hors_champ contenu booléen
+  interne qualification_ou_base_inconnue contenu booléen
+
+champ d'application PlafondR2281Contribution:
+  # LEGIARTI000006905594, version applicable du 2004-10-26 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R228-1, premier alinéa : la contribution ne peut dépasser, mensuellement et par personne
+  # prise en charge, 50 % de la base mensuelle L. 551-1 du CSS ; si l'un de ces faits est établi
+  # contraire, l'article ne fixe aucun plafond.
+  définition hors_champ égal à
+    (contribution_prevue_l228_2 = Présent contenu faux) ou
+    (personne_prise_en_charge_aide_sociale_enfance = Présent contenu faux)
+
+  # Article R228-1, premier et deuxième alinéas : un fait non reçu, ou la base non reçue, laisse le plafond indéterminé.
+  définition qualification_ou_base_inconnue égal à
+    (contribution_prevue_l228_2 = Absent) ou
+    (personne_prise_en_charge_aide_sociale_enfance = Absent) ou
+    (base_mensuelle_l551_1_css = Absent)
+
+  # Article R228-1, premier alinéa : plafond mensuel par personne, jamais totalisé entre personnes.
+  définition plafond_mensuel_par_personne égal à
+    si hors_champ alors PlafondMensuelR2281HorsChamp
+    sinon si qualification_ou_base_inconnue alors PlafondMensuelR2281DonneeInconnue
+    sinon
+      # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal.
+      selon base_mensuelle_l551_1_css sous forme
+      # Article R228-1, premier alinéa : 50 % de la base mensuelle mentionnée à l'article L. 551-1 du CSS.
+      -- Présent contenu base : PlafondMensuelR2281Valeur contenu (base * 0,50)
+      -- Absent : PlafondMensuelR2281DonneeInconnue
+
+  # Article R228-1, deuxième alinéa : le montant par jour ne peut être supérieur au trentième du
+  # plafond prévu au premier alinéa, lorsque la contribution est calculée par jour de prise en charge.
+  définition plafond_journalier_par_personne égal à
+    si hors_champ alors PlafondJournalierR2281HorsChamp
+    sinon si (mode_de_calcul_contribution = ModeCalculContributionR2281ParMois) ou
+            (mode_de_calcul_contribution = ModeCalculContributionR2281AutreMode) alors
+      # Article R228-1, deuxième alinéa : la contribution n'est pas calculée par jour de prise en charge.
+      PlafondJournalierR2281HorsChamp
+    sinon si qualification_ou_base_inconnue ou
+            (mode_de_calcul_contribution = ModeCalculContributionR2281Inconnu) alors
+      PlafondJournalierR2281DonneeInconnue
+    sinon
+      # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit et la division d'un argent.
+      selon base_mensuelle_l551_1_css sous forme
+      # Article R228-1, deuxième alinéa : trentième du plafond mensuel, soit 50 % de la base divisé par 30.
+      -- Présent contenu base : PlafondJournalierR2281Valeur contenu ((base * 0,50) / 30,0)
+      -- Absent : PlafondJournalierR2281DonneeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionCasGeneral:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionCasGeneral:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 600,00 € × 50 % = 300,00 € et 300,00 € ÷ 30 = 10,00 €.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParJourDePriseEnCharge
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281Valeur contenu 300,00 €
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281Valeur contenu 10,00 €
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionNonPrevue:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionNonPrevue:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contribution non prévue ⇒ aucun plafond.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu faux
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParJourDePriseEnCharge
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281HorsChamp
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281HorsChamp
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionPersonneNonPriseEnCharge:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionPersonneNonPriseEnCharge:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non prise en charge ⇒ aucun plafond.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu faux
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParJourDePriseEnCharge
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281HorsChamp
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281HorsChamp
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionModeParMois:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionModeParMois:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contribution mensuelle ⇒ pas de plafond journalier, le plafond mensuel reste 300,00 €.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParMois
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281Valeur contenu 300,00 €
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281HorsChamp
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionModeAutre:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionModeAutre:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre mode ⇒ pas de plafond journalier, le plafond mensuel reste 300,00 €.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281AutreMode
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281Valeur contenu 300,00 €
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281HorsChamp
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionModeInconnu:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionModeInconnu:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mode inconnu ⇒ plafond journalier indéterminé, le plafond mensuel reste 300,00 €.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281Inconnu
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281Valeur contenu 300,00 €
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281DonneeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionContributionAbsente:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionContributionAbsente:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fait non reçu ⇒ plafonds indéterminés.
+  définition cas.contribution_prevue_l228_2 égal à Absent
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParJourDePriseEnCharge
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281DonneeInconnue
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281DonneeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionPersonneAbsente:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionPersonneAbsente:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fait non reçu ⇒ plafonds indéterminés.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Absent
+  définition cas.base_mensuelle_l551_1_css égal à Présent contenu 600,00 €
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParJourDePriseEnCharge
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281DonneeInconnue
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281DonneeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionBaseAbsente:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionBaseAbsente:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; base non reçue ⇒ plafonds indéterminés.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Absent
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParJourDePriseEnCharge
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281DonneeInconnue
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281DonneeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionPrioriteHorsChamp:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionPrioriteHorsChamp:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait établi contraire prime sur les données manquantes.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu faux
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Absent
+  définition cas.base_mensuelle_l551_1_css égal à Absent
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281Inconnu
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281HorsChamp
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281HorsChamp
+
+#[test]
+déclaration champ d'application TestPlafondR2281ContributionModeParMoisSansBase:
+  cas champ d'application PlafondR2281Contribution
+
+champ d'application TestPlafondR2281ContributionModeParMoisSansBase:
+  # LEGIARTI000006905594, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mode mensuel ⇒ pas de plafond journalier même si la base manque ; le plafond mensuel est indéterminé.
+  définition cas.contribution_prevue_l228_2 égal à Présent contenu vrai
+  définition cas.personne_prise_en_charge_aide_sociale_enfance égal à Présent contenu vrai
+  définition cas.base_mensuelle_l551_1_css égal à Absent
+  définition cas.mode_de_calcul_contribution égal à ModeCalculContributionR2281ParMois
+  assertion cas.plafond_mensuel_par_personne = PlafondMensuelR2281DonneeInconnue
+  assertion cas.plafond_journalier_par_personne = PlafondJournalierR2281HorsChamp
+```

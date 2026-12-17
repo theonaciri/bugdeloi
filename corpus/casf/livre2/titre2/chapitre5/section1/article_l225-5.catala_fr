@@ -1,0 +1,465 @@
+#### Article L225-5|LEGIARTI000006796848
+
+Après un refus ou un retrait d'agrément, le délai à partir duquel une nouvelle demande peut être déposée est de trente mois.
+
+Interface `DélaiDeNouvelleDemandeL225_5@v1`. Version applicable à compter du 2000-12-23, sans date de fin connue.
+
+L’appelant fournit l’événement, les dates de décision et de notification, les trois appréciations reçues et la date à laquelle évaluer le délai. La sortie donne l’état du délai et, lorsqu’il est déterminé, le premier jour de dépôt possible d’une nouvelle demande.
+
+```catala
+déclaration énumération ÉvénementL225_5:
+  -- RefusDAgrément
+  -- RetraitDAgrément
+  -- AucunRefusNiRetrait
+
+déclaration énumération PointDeDépartL225_5:
+  -- DateDeLaDécision
+  -- DateDeLaNotification
+
+déclaration énumération JourDÉchéanceL225_5:
+  -- DépôtPossibleLeJourAnniversaire
+  -- DépôtPossibleLeLendemain
+
+déclaration énumération FinDeMoisL225_5:
+  -- DernierJourDuMoisDÉchéance
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération ÉtatDuDélaiL225_5:
+  -- DélaiEnCours
+  -- NouvelleDemandePossible
+  -- NonApplicableL225_5
+  -- DonnéeInconnueL225_5
+  -- ÀQualifierL225_5
+
+déclaration structure RéponseL225_5:
+  donnée état_du_délai contenu ÉtatDuDélaiL225_5
+  donnée premier_jour_de_dépôt_possible contenu optionnel de date
+
+déclaration champ d'application DélaiDeNouvelleDemandeL225_5:
+  entrée date_d_application contenu date
+  entrée événement contenu optionnel de ÉvénementL225_5
+  entrée date_de_la_décision contenu optionnel de date
+  entrée date_de_la_notification contenu optionnel de date
+  entrée appréciation_point_de_départ contenu optionnel de PointDeDépartL225_5
+  entrée appréciation_jour_d_échéance contenu optionnel de JourDÉchéanceL225_5
+  entrée appréciation_fin_de_mois contenu optionnel de FinDeMoisL225_5
+  résultat réponse contenu RéponseL225_5
+  interne échéance_arrondie_décision contenu date
+  interne début_du_mois_décision contenu date
+  interne début_du_mois_cible_décision contenu date
+  interne candidat_échéance_décision contenu date
+  interne débordement_décision contenu booléen
+  interne échéance_min_décision contenu date
+  interne échéance_max_décision contenu date
+  interne premier_jour_min_décision contenu date
+  interne premier_jour_max_décision contenu date
+  interne état_selon_décision contenu ÉtatDuDélaiL225_5
+  interne échéance_arrondie_notification contenu date
+  interne début_du_mois_notification contenu date
+  interne début_du_mois_cible_notification contenu date
+  interne candidat_échéance_notification contenu date
+  interne débordement_notification contenu booléen
+  interne échéance_min_notification contenu date
+  interne échéance_max_notification contenu date
+  interne premier_jour_min_notification contenu date
+  interne premier_jour_max_notification contenu date
+  interne état_selon_notification contenu ÉtatDuDélaiL225_5
+  interne dates_de_départ_égales contenu booléen
+  interne date_de_départ_effective contenu optionnel de date
+  interne point_de_départ_requis contenu booléen
+  interne débordement_effectif contenu booléen
+  interne échéance_arrondie_effective contenu date
+  interne échéance_effective contenu date
+  interne premier_jour_effectif contenu date
+  interne fin_de_mois_requise contenu booléen
+  interne jour_d_échéance_requis contenu booléen
+  interne premier_jour_connu contenu booléen
+  interne état_selon_point_de_départ contenu ÉtatDuDélaiL225_5
+
+champ d'application DélaiDeNouvelleDemandeL225_5:
+  # LEGIARTI000006796848, version applicable du 2000-12-23 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2000-12-23|
+
+  # LEGIARTI000006796848, alinéa unique : le délai est de trente mois à partir du refus ou du retrait.
+  définition échéance_arrondie_décision égal à
+    selon date_de_la_décision sous forme
+    -- Présent contenu départ : Date.ajout_arrondi_inférieur de départ, 30 mois
+    -- Absent : date_d_application
+
+  # LEGIARTI000006796848, alinéa unique : l’échéance se calcule à partir de la date de départ retenue.
+  définition début_du_mois_décision égal à
+    selon date_de_la_décision sous forme
+    -- Présent contenu départ : Date.depuis_année_mois_jour de (Date.accès_année de départ), (Date.accès_mois de départ), 1
+    # LEGIARTI000006796848, alinéa unique : l’échéance se calcule à partir de la date de départ retenue.
+    -- Absent : Date.depuis_année_mois_jour de (Date.accès_année de date_d_application), (Date.accès_mois de date_d_application), 1
+
+  # LEGIARTI000006796848, alinéa unique : l’échéance se calcule à partir de la date de départ retenue.
+  définition début_du_mois_cible_décision égal à Date.depuis_année_mois_jour de (Date.accès_année de échéance_arrondie_décision), (Date.accès_mois de échéance_arrondie_décision), 1
+
+  définition candidat_échéance_décision égal à
+    selon date_de_la_décision sous forme
+    -- Présent contenu départ : début_du_mois_cible_décision + (départ - début_du_mois_décision)
+    -- Absent : date_d_application
+
+  définition débordement_décision égal à non ((Date.accès_mois de candidat_échéance_décision) = (Date.accès_mois de échéance_arrondie_décision))
+
+  # LEGIARTI000006796848, alinéa unique : lecture du premier jour du mois suivant lorsque le mois d’arrivée est plus court.
+  définition échéance_min_décision égal à si débordement_décision et appréciation_fin_de_mois = Présent contenu PremierJourDuMoisSuivant alors échéance_arrondie_décision + 1 jour sinon échéance_arrondie_décision
+
+  # LEGIARTI000006796848, alinéa unique : lecture du premier jour du mois suivant lorsque le mois d’arrivée est plus court.
+  définition échéance_max_décision égal à si débordement_décision et (appréciation_fin_de_mois = Absent ou appréciation_fin_de_mois = Présent contenu PremierJourDuMoisSuivant) alors échéance_arrondie_décision + 1 jour sinon échéance_arrondie_décision
+
+  # LEGIARTI000006796848, alinéa unique : lecture du dépôt possible seulement le lendemain du jour anniversaire.
+  définition premier_jour_min_décision égal à échéance_min_décision + (si appréciation_jour_d_échéance = Présent contenu DépôtPossibleLeLendemain alors 1 jour sinon 0 jour)
+
+  # LEGIARTI000006796848, alinéa unique : lecture du dépôt possible seulement le lendemain du jour anniversaire.
+  définition premier_jour_max_décision égal à si appréciation_jour_d_échéance = Absent ou appréciation_jour_d_échéance = Présent contenu DépôtPossibleLeLendemain alors échéance_max_décision + 1 jour sinon échéance_max_décision
+
+  définition état_selon_décision égal à
+    si date_de_la_décision = Absent alors DonnéeInconnueL225_5
+    sinon si date_d_application < premier_jour_min_décision alors DélaiEnCours
+    sinon si date_d_application >= premier_jour_max_décision alors NouvelleDemandePossible
+    sinon ÀQualifierL225_5
+
+  # LEGIARTI000006796848, alinéa unique : le délai est de trente mois à partir du refus ou du retrait.
+  définition échéance_arrondie_notification égal à
+    selon date_de_la_notification sous forme
+    -- Présent contenu départ : Date.ajout_arrondi_inférieur de départ, 30 mois
+    -- Absent : date_d_application
+
+  # LEGIARTI000006796848, alinéa unique : l’échéance se calcule à partir de la date de départ retenue.
+  définition début_du_mois_notification égal à
+    selon date_de_la_notification sous forme
+    -- Présent contenu départ : Date.depuis_année_mois_jour de (Date.accès_année de départ), (Date.accès_mois de départ), 1
+    # LEGIARTI000006796848, alinéa unique : l’échéance se calcule à partir de la date de départ retenue.
+    -- Absent : Date.depuis_année_mois_jour de (Date.accès_année de date_d_application), (Date.accès_mois de date_d_application), 1
+
+  # LEGIARTI000006796848, alinéa unique : l’échéance se calcule à partir de la date de départ retenue.
+  définition début_du_mois_cible_notification égal à Date.depuis_année_mois_jour de (Date.accès_année de échéance_arrondie_notification), (Date.accès_mois de échéance_arrondie_notification), 1
+
+  définition candidat_échéance_notification égal à
+    selon date_de_la_notification sous forme
+    -- Présent contenu départ : début_du_mois_cible_notification + (départ - début_du_mois_notification)
+    -- Absent : date_d_application
+
+  définition débordement_notification égal à non ((Date.accès_mois de candidat_échéance_notification) = (Date.accès_mois de échéance_arrondie_notification))
+
+  # LEGIARTI000006796848, alinéa unique : lecture du premier jour du mois suivant lorsque le mois d’arrivée est plus court.
+  définition échéance_min_notification égal à si débordement_notification et appréciation_fin_de_mois = Présent contenu PremierJourDuMoisSuivant alors échéance_arrondie_notification + 1 jour sinon échéance_arrondie_notification
+
+  # LEGIARTI000006796848, alinéa unique : lecture du premier jour du mois suivant lorsque le mois d’arrivée est plus court.
+  définition échéance_max_notification égal à si débordement_notification et (appréciation_fin_de_mois = Absent ou appréciation_fin_de_mois = Présent contenu PremierJourDuMoisSuivant) alors échéance_arrondie_notification + 1 jour sinon échéance_arrondie_notification
+
+  # LEGIARTI000006796848, alinéa unique : lecture du dépôt possible seulement le lendemain du jour anniversaire.
+  définition premier_jour_min_notification égal à échéance_min_notification + (si appréciation_jour_d_échéance = Présent contenu DépôtPossibleLeLendemain alors 1 jour sinon 0 jour)
+
+  # LEGIARTI000006796848, alinéa unique : lecture du dépôt possible seulement le lendemain du jour anniversaire.
+  définition premier_jour_max_notification égal à si appréciation_jour_d_échéance = Absent ou appréciation_jour_d_échéance = Présent contenu DépôtPossibleLeLendemain alors échéance_max_notification + 1 jour sinon échéance_max_notification
+
+  définition état_selon_notification égal à
+    si date_de_la_notification = Absent alors DonnéeInconnueL225_5
+    sinon si date_d_application < premier_jour_min_notification alors DélaiEnCours
+    sinon si date_d_application >= premier_jour_max_notification alors NouvelleDemandePossible
+    sinon ÀQualifierL225_5
+
+  définition dates_de_départ_égales égal à si date_de_la_décision = Absent alors faux sinon date_de_la_décision = date_de_la_notification
+
+  définition date_de_départ_effective égal à
+    si appréciation_point_de_départ = Présent contenu DateDeLaDécision alors date_de_la_décision
+    sinon si appréciation_point_de_départ = Présent contenu DateDeLaNotification alors date_de_la_notification
+    sinon si dates_de_départ_égales alors date_de_la_décision
+    sinon Absent
+
+  définition point_de_départ_requis égal à (événement = Présent contenu RefusDAgrément ou événement = Présent contenu RetraitDAgrément) et appréciation_point_de_départ = Absent et dates_de_départ_égales = faux
+
+  définition débordement_effectif égal à
+    si appréciation_point_de_départ = Présent contenu DateDeLaDécision alors débordement_décision
+    sinon si appréciation_point_de_départ = Présent contenu DateDeLaNotification alors débordement_notification
+    sinon si dates_de_départ_égales alors débordement_décision
+    sinon faux
+
+  définition échéance_arrondie_effective égal à
+    si appréciation_point_de_départ = Présent contenu DateDeLaDécision alors échéance_arrondie_décision
+    sinon si appréciation_point_de_départ = Présent contenu DateDeLaNotification alors échéance_arrondie_notification
+    sinon si dates_de_départ_égales alors échéance_arrondie_décision
+    sinon date_d_application
+
+  # LEGIARTI000006796848, alinéa unique : lecture du premier jour du mois suivant lorsque le mois d’arrivée est plus court.
+  définition échéance_effective égal à si débordement_effectif et appréciation_fin_de_mois = Présent contenu PremierJourDuMoisSuivant alors échéance_arrondie_effective + 1 jour sinon échéance_arrondie_effective
+
+  # LEGIARTI000006796848, alinéa unique : lecture du dépôt possible seulement le lendemain du jour anniversaire.
+  définition premier_jour_effectif égal à échéance_effective + (si appréciation_jour_d_échéance = Présent contenu DépôtPossibleLeLendemain alors 1 jour sinon 0 jour)
+
+  définition fin_de_mois_requise égal à (événement = Présent contenu RefusDAgrément ou événement = Présent contenu RetraitDAgrément) et non (date_de_départ_effective = Absent) et débordement_effectif et appréciation_fin_de_mois = Absent
+
+  définition jour_d_échéance_requis égal à (événement = Présent contenu RefusDAgrément ou événement = Présent contenu RetraitDAgrément) et non (date_de_départ_effective = Absent) et appréciation_jour_d_échéance = Absent
+
+  définition premier_jour_connu égal à (événement = Présent contenu RefusDAgrément ou événement = Présent contenu RetraitDAgrément) et non (date_de_départ_effective = Absent) et point_de_départ_requis = faux et fin_de_mois_requise = faux et jour_d_échéance_requis = faux
+
+  définition état_selon_point_de_départ égal à
+    si appréciation_point_de_départ = Présent contenu DateDeLaDécision alors état_selon_décision
+    sinon si appréciation_point_de_départ = Présent contenu DateDeLaNotification alors état_selon_notification
+    sinon si état_selon_décision = ÀQualifierL225_5 ou état_selon_notification = ÀQualifierL225_5 alors ÀQualifierL225_5
+    sinon si état_selon_décision = état_selon_notification alors état_selon_décision
+    sinon ÀQualifierL225_5
+
+  définition réponse égal à
+    si événement = Absent alors RéponseL225_5 { -- état_du_délai: DonnéeInconnueL225_5 -- premier_jour_de_dépôt_possible: Absent }
+    sinon si événement = Présent contenu AucunRefusNiRetrait alors RéponseL225_5 { -- état_du_délai: NonApplicableL225_5 -- premier_jour_de_dépôt_possible: Absent }
+    sinon RéponseL225_5 { -- état_du_délai: état_selon_point_de_départ -- premier_jour_de_dépôt_possible: (si premier_jour_connu alors Présent contenu premier_jour_effectif sinon Absent) }
+
+#[test]
+déclaration champ d'application TestEvenementAbsentL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestEvenementAbsentL225_5:
+  # LEGIARTI000006796848, version applicable du 2000-12-23 : le cas s’applique dès le premier jour de validité.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.événement égal à Absent
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Absent
+  définition cas.appréciation_point_de_départ égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_fin_de_mois égal à Absent
+  assertion cas.réponse.état_du_délai = DonnéeInconnueL225_5
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestAucunRefusNiRetraitL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestAucunRefusNiRetraitL225_5:
+  # LEGIARTI000006796848, version applicable du 2000-12-23 : le cas s’applique dès le premier jour de validité.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.événement égal à Présent contenu AucunRefusNiRetrait
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Absent
+  définition cas.appréciation_point_de_départ égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_fin_de_mois égal à Absent
+  assertion cas.réponse.état_du_délai = NonApplicableL225_5
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestPointDeDepartDecisionL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestPointDeDepartDecisionL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; départ à la décision le 2024-03-12, échéance le 2026-09-12.
+  définition cas.date_d_application égal à |2026-09-20|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-03-12|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaDécision
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = NouvelleDemandePossible
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2026-09-12|
+
+#[test]
+déclaration champ d'application TestPointDeDepartNotificationL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestPointDeDepartNotificationL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; départ à la notification le 2024-03-27, échéance le 2026-09-27.
+  définition cas.date_d_application égal à |2026-09-20|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-03-12|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = DélaiEnCours
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2026-09-27|
+
+#[test]
+déclaration champ d'application TestJourAnniversaireL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestJourAnniversaireL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt possible le jour anniversaire 2026-09-27.
+  définition cas.date_d_application égal à |2026-09-27|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = NouvelleDemandePossible
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2026-09-27|
+
+#[test]
+déclaration champ d'application TestJourLendemainL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestJourLendemainL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt possible seulement le lendemain 2026-09-28.
+  définition cas.date_d_application égal à |2026-09-27|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeLendemain
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = DélaiEnCours
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2026-09-28|
+
+#[test]
+déclaration champ d'application TestFinDernierJourL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestFinDernierJourL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 2024-08-31, dernier jour de février 2027.
+  définition cas.date_d_application égal à |2027-02-28|
+  définition cas.événement égal à Présent contenu RetraitDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-08-31|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-08-31|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = NouvelleDemandePossible
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2027-02-28|
+
+#[test]
+déclaration champ d'application TestFinPremierJourSuivantL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestFinPremierJourSuivantL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 2024-08-31, premier jour de mars 2027.
+  définition cas.date_d_application égal à |2027-02-28|
+  définition cas.événement égal à Présent contenu RetraitDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-08-31|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-08-31|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.réponse.état_du_délai = DélaiEnCours
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2027-03-01|
+
+#[test]
+déclaration champ d'application TestDepartRetenuAbsentL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestDepartRetenuAbsentL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision retenue comme départ est absente.
+  définition cas.date_d_application égal à |2026-09-20|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaDécision
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = DonnéeInconnueL225_5
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestPointAbsentDatesEgalesL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestPointAbsentDatesEgalesL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux dates de départ connues sont égales.
+  définition cas.date_d_application égal à |2027-02-28|
+  définition cas.événement égal à Présent contenu RetraitDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-08-31|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-08-31|
+  définition cas.appréciation_point_de_départ égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = NouvelleDemandePossible
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2027-02-28|
+
+#[test]
+déclaration champ d'application TestPointAbsentEtatsDifferentsL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestPointAbsentEtatsDifferentsL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les lectures du départ donnent des états différents.
+  définition cas.date_d_application égal à |2026-09-20|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-03-12|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = ÀQualifierL225_5
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestPointAbsentEtatCommunL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestPointAbsentEtatCommunL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux lectures du départ donnent le même état.
+  définition cas.date_d_application égal à |2026-09-28|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-03-12|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = NouvelleDemandePossible
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestJourAbsentEtatsDifferentsL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestJourAbsentEtatsDifferentsL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; à l’échéance, les lectures du jour donnent des états différents.
+  définition cas.date_d_application égal à |2026-09-27|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_fin_de_mois égal à Présent contenu DernierJourDuMoisDÉchéance
+  assertion cas.réponse.état_du_délai = ÀQualifierL225_5
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestFinAbsenteAvecDebordementL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestFinAbsenteAvecDebordementL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le mois d’arrivée est plus court et l’appréciation de fin de mois manque.
+  définition cas.date_d_application égal à |2027-02-28|
+  définition cas.événement égal à Présent contenu RetraitDAgrément
+  définition cas.date_de_la_décision égal à Présent contenu |2024-08-31|
+  définition cas.date_de_la_notification égal à Présent contenu |2024-08-31|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Absent
+  assertion cas.réponse.état_du_délai = ÀQualifierL225_5
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Absent
+
+#[test]
+déclaration champ d'application TestFinAbsenteSansDebordementL225_5:
+  cas champ d'application DélaiDeNouvelleDemandeL225_5
+
+champ d'application TestFinAbsenteSansDebordementL225_5:
+  # LEGIARTI000006796848, version applicable à compter du 2000-12-23 : date du scénario d’essai postérieure au début de validité.
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le mois d’arrivée a le quantième du départ, l’appréciation de fin de mois n’est pas requise.
+  définition cas.date_d_application égal à |2026-09-27|
+  définition cas.événement égal à Présent contenu RefusDAgrément
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.date_de_la_notification égal à Présent contenu |2024-03-27|
+  définition cas.appréciation_point_de_départ égal à Présent contenu DateDeLaNotification
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DépôtPossibleLeJourAnniversaire
+  définition cas.appréciation_fin_de_mois égal à Absent
+  assertion cas.réponse.état_du_délai = NouvelleDemandePossible
+  assertion cas.réponse.premier_jour_de_dépôt_possible = Présent contenu |2026-09-27|
+```

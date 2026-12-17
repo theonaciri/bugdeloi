@@ -1,0 +1,272 @@
+#### Article D245-54|LEGIARTI000006905879
+
+L'acquisition ou la location des aides techniques pour lesquels l'élément mentionné au 2° de l'article L. 245-3 est attribué doit s'effectuer au plus tard dans les douze mois suivant la notification de la décision d'attribution.
+
+Interface `ActionSocialeD245_54@v2`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'appelant fournit la date de notification de la décision d'attribution, la date éventuelle de l'acquisition ou de la location et, le cas échéant, la lecture retenue pour l'ajout de douze mois. La sortie indique si l'acquisition ou la location est intervenue au plus tard dans les douze mois suivant la notification.
+
+```catala
+déclaration énumération ActionSocialeD245_54Acquisition:
+  -- AcquisitionOuLocationÀUneDate contenu date
+  -- AucuneAcquisitionOuLocation
+  -- DateNonQualifiée
+
+déclaration énumération ActionSocialeD245_54Lecture:
+  -- AjoutDernierJourDuMoisCible
+  -- AjoutPremierJourDuMoisSuivant
+
+déclaration énumération ActionSocialeD245_54Issue:
+  -- DansLeDélai
+  -- AntérieureÀLaNotification
+  -- HorsDélai
+  -- NonEffectuée
+  -- DélaiÀQualifier
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeD245_54:
+  entrée date_d_application contenu date
+  entrée date_de_notification_de_la_décision contenu date
+  entrée acquisition_ou_location contenu ActionSocialeD245_54Acquisition
+  entrée appréciation_lecture_de_l_ajout_de_douze_mois contenu optionnel de ActionSocialeD245_54Lecture
+  résultat issue_au_regard_de_l_article contenu ActionSocialeD245_54Issue
+  interne année_de_notification contenu entier
+  interne mois_de_notification contenu entier
+  interne premier_jour_du_mois_de_notification contenu date
+  interne premier_jour_du_mois_cible contenu date
+  interne décalage_de_la_notification_dans_son_mois contenu entier
+  interne décalage_de_l_échéance_au_dernier_jour_dans_son_mois contenu entier
+  interne échéance_au_dernier_jour_du_mois_cible contenu date
+  interne échéance_au_premier_jour_du_mois_suivant contenu date
+  interne débordement_du_quantième contenu booléen
+  interne issue_si_dernier_jour_du_mois_cible contenu ActionSocialeD245_54Issue
+  interne issue_si_premier_jour_du_mois_suivant contenu ActionSocialeD245_54Issue
+
+champ d'application ActionSocialeD245_54:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+  # LEGIARTI000006905879, alinéa unique : « dans les douze mois suivant la notification de la décision d'attribution » ; année de la notification, reportée douze mois plus tard.
+  définition année_de_notification égal à Date.accès_année de date_de_notification_de_la_décision
+  # LEGIARTI000006905879, alinéa unique : « dans les douze mois suivant la notification de la décision d'attribution » ; mois de la notification, reporté douze mois plus tard.
+  définition mois_de_notification égal à Date.accès_mois de date_de_notification_de_la_décision
+  # LEGIARTI000006905879, alinéa unique : premier jour du mois de la notification, repère pour retrouver son quantième.
+  définition premier_jour_du_mois_de_notification égal à Date.depuis_année_mois_jour de année_de_notification, mois_de_notification, 1
+  # LEGIARTI000006905879, alinéa unique : premier jour du mois cible, douze mois après la notification, repère pour l’échéance.
+  définition premier_jour_du_mois_cible égal à Date.depuis_année_mois_jour de ((année_de_notification) + 1), mois_de_notification, 1
+  # LEGIARTI000006905879, alinéa unique : quantième de la notification, compté depuis le premier jour de son mois.
+  définition décalage_de_la_notification_dans_son_mois égal à entier de ((date_de_notification_de_la_décision - premier_jour_du_mois_de_notification) / 1 jour)
+  # LEGIARTI000006905879, alinéa unique : « au plus tard dans les douze mois suivant la notification » ; échéance au même quantième, ramenée au dernier jour du mois cible si le quantième n’y existe pas.
+  définition échéance_au_dernier_jour_du_mois_cible égal à Date.ajout_arrondi_inférieur de date_de_notification_de_la_décision, 12 mois
+  # LEGIARTI000006905879, alinéa unique : quantième de l’échéance au dernier jour du mois cible, compté depuis le premier jour du mois cible.
+  définition décalage_de_l_échéance_au_dernier_jour_dans_son_mois égal à entier de ((échéance_au_dernier_jour_du_mois_cible - premier_jour_du_mois_cible) / 1 jour)
+  # LEGIARTI000006905879, alinéa unique : le quantième de la notification n’existe pas dans le mois cible lorsque l’échéance ramenée au dernier jour a un quantième inférieur.
+  définition débordement_du_quantième égal à décalage_de_l_échéance_au_dernier_jour_dans_son_mois < décalage_de_la_notification_dans_son_mois
+  # LEGIARTI000006905879, alinéa unique : lecture du premier jour du mois suivant ; échéance décalée d’un jour seulement si le quantième déborde du mois cible.
+  définition échéance_au_premier_jour_du_mois_suivant égal à si débordement_du_quantième alors (Date.ajout_arrondi_inférieur de échéance_au_dernier_jour_du_mois_cible, 1 jour) sinon échéance_au_dernier_jour_du_mois_cible
+  # LEGIARTI000006905879, alinéa unique : acquisition strictement avant la notification, au plus tard à l’échéance au dernier jour du mois cible, ou après cette échéance ; aucune acquisition ou date non qualifiée.
+  définition issue_si_dernier_jour_du_mois_cible égal à
+    selon acquisition_ou_location sous forme
+    -- AcquisitionOuLocationÀUneDate contenu date_acquisition :
+      si date_acquisition < date_de_notification_de_la_décision alors AntérieureÀLaNotification
+      sinon si date_acquisition <= échéance_au_dernier_jour_du_mois_cible alors DansLeDélai
+      sinon HorsDélai
+    -- AucuneAcquisitionOuLocation : NonEffectuée
+    -- DateNonQualifiée : IssueNonQualifiée
+  # LEGIARTI000006905879, alinéa unique : acquisition strictement avant la notification, au plus tard à l’échéance au premier jour du mois suivant, ou après cette échéance ; aucune acquisition ou date non qualifiée.
+  définition issue_si_premier_jour_du_mois_suivant égal à
+    selon acquisition_ou_location sous forme
+    -- AcquisitionOuLocationÀUneDate contenu date_acquisition :
+      si date_acquisition < date_de_notification_de_la_décision alors AntérieureÀLaNotification
+      sinon si date_acquisition <= échéance_au_premier_jour_du_mois_suivant alors DansLeDélai
+      sinon HorsDélai
+    -- AucuneAcquisitionOuLocation : NonEffectuée
+    -- DateNonQualifiée : IssueNonQualifiée
+  # LEGIARTI000006905879, alinéa unique : lecture retenue pour le mois cible ; sans lecture choisie, issue commune aux deux échéances, sinon délai à qualifier lorsque les échéances divergent.
+  définition issue_au_regard_de_l_article égal à
+    selon appréciation_lecture_de_l_ajout_de_douze_mois sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+        -- AjoutDernierJourDuMoisCible : issue_si_dernier_jour_du_mois_cible
+        -- AjoutPremierJourDuMoisSuivant : issue_si_premier_jour_du_mois_suivant)
+    -- Absent : si issue_si_dernier_jour_du_mois_cible = issue_si_premier_jour_du_mois_suivant alors issue_si_dernier_jour_du_mois_cible sinon DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54DansLeDelai:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54DansLeDelai:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  # Cas d’essai synthétique : acquisition le 2020-06-15, valeur choisie pour le test, absente du texte.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2020-06-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = DansLeDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54EcheanceInclusive:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54EcheanceInclusive:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  # Cas d’essai synthétique : acquisition le 2021-01-15, douze mois après la notification, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2021-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Présent contenu AjoutPremierJourDuMoisSuivant
+  assertion cas.issue_au_regard_de_l_article = DansLeDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54ApresEcheance:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54ApresEcheance:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  # Cas d’essai synthétique : acquisition le 2021-01-16, un jour après l’échéance, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2021-01-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Présent contenu AjoutDernierJourDuMoisCible
+  assertion cas.issue_au_regard_de_l_article = HorsDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54AvantNotification:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54AvantNotification:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  # Cas d’essai synthétique : acquisition le 2020-01-14, un jour avant la notification, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2020-01-14|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = AntérieureÀLaNotification
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54JourNotification:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54JourNotification:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  # Cas d’essai synthétique : acquisition le 2020-01-15, jour de la notification, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2020-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = DansLeDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54AucuneAcquisition:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54AucuneAcquisition:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  définition cas.acquisition_ou_location égal à AucuneAcquisitionOuLocation
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = NonEffectuée
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54DateNonQualifiee:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54DateNonQualifiee:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-15, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-15|
+  définition cas.acquisition_ou_location égal à DateNonQualifiée
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Présent contenu AjoutDernierJourDuMoisCible
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54DelaiAQualifier:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54DelaiAQualifier:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2024-02-29, quantième absent douze mois plus tard, valeur choisie pour le test.
+  définition cas.date_de_notification_de_la_décision égal à |2024-02-29|
+  # Cas d’essai synthétique : acquisition le 2025-03-01, entre les deux échéances possibles, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54DernierJour:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54DernierJour:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2024-02-29, quantième absent douze mois plus tard, valeur choisie pour le test.
+  définition cas.date_de_notification_de_la_décision égal à |2024-02-29|
+  # Cas d’essai synthétique : acquisition le 2025-03-01, après le 2025-02-28, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Présent contenu AjoutDernierJourDuMoisCible
+  assertion cas.issue_au_regard_de_l_article = HorsDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54PremierJour:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54PremierJour:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2024-02-29, quantième absent douze mois plus tard, valeur choisie pour le test.
+  définition cas.date_de_notification_de_la_décision égal à |2024-02-29|
+  # Cas d’essai synthétique : acquisition le 2025-03-01, premier jour du mois suivant le mois cible, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Présent contenu AjoutPremierJourDuMoisSuivant
+  assertion cas.issue_au_regard_de_l_article = DansLeDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54IssueCommuneAvant:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54IssueCommuneAvant:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2024-02-29, quantième absent douze mois plus tard, valeur choisie pour le test.
+  définition cas.date_de_notification_de_la_décision égal à |2024-02-29|
+  # Cas d’essai synthétique : acquisition le 2025-02-28, avant les deux échéances possibles, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2025-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = DansLeDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54IssueCommuneApres:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54IssueCommuneApres:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2024-02-29, quantième absent douze mois plus tard, valeur choisie pour le test.
+  définition cas.date_de_notification_de_la_décision égal à |2024-02-29|
+  # Cas d’essai synthétique : acquisition le 2025-03-02, après les deux échéances possibles, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2025-03-02|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = HorsDélai
+
+#[test]
+déclaration champ d'application TestActionSocialeD245_54Janvier31:
+  cas champ d'application ActionSocialeD245_54
+
+champ d'application TestActionSocialeD245_54Janvier31:
+  # LEGIARTI000006905879, version applicable du 2005-12-20 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : notification le 2020-01-31, valeur choisie pour le test, absente du texte.
+  définition cas.date_de_notification_de_la_décision égal à |2020-01-31|
+  # Cas d’essai synthétique : acquisition le 2021-02-01, un jour après le même quantième douze mois plus tard, valeur choisie pour le test.
+  définition cas.acquisition_ou_location égal à AcquisitionOuLocationÀUneDate contenu |2021-02-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à Absent
+  assertion cas.issue_au_regard_de_l_article = HorsDélai
+```

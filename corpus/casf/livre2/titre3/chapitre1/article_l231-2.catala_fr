@@ -1,0 +1,201 @@
+#### Article L231-2|LEGIARTI000006796952
+
+L'ensemble des ressources de toute nature, compte non tenu des prestations familiales, de l'aide à l'enfance et de l'aide à la famille et y compris l'allocation ainsi que les créances alimentaires auxquelles peuvent prétendre les intéressés, ne peut dépasser un plafond qui est fixé par décret.
+
+Interface `PlafondDeRessourcesL231_2@v1`. Version applicable à compter du 2000-12-23, sans date de fin connue.
+
+L'appelant fournit un foyer de demandeurs à une date donnée, les ressources hors prestations familiales, aide à l'enfance et aide à la famille, le plafond fixé par décret et, le cas échéant, l'appréciation des créances alimentaires à retenir. La sortie donne le total des ressources prises en compte lorsque l'appréciation est connue et indique si ce total respecte ou dépasse le plafond.
+
+```catala
+déclaration énumération LectureCréancesL231_2:
+  -- CréancesAuxquellesIlsPeuventPrétendre
+  -- CréancesEffectivementPerçues
+
+déclaration énumération PlafondL231_2:
+  -- PlafondRespecté
+  -- PlafondDépassé
+  -- DonnéeInconnueL231_2
+  -- ÀQualifierL231_2
+
+déclaration structure RessourcesL231_2:
+  donnée ressources_de_toute_nature_hors_exclusions contenu argent
+  donnée allocation contenu argent
+  donnée créances_alimentaires_auxquelles_ils_peuvent_prétendre contenu optionnel de argent
+  donnée créances_alimentaires_perçues contenu optionnel de argent
+
+déclaration champ d'application PlafondDeRessourcesL231_2:
+  entrée date_d_application contenu date
+  entrée ressources contenu optionnel de RessourcesL231_2
+  entrée plafond_fixé_par_décret contenu optionnel de argent
+  entrée appréciation_créances_retenues contenu optionnel de LectureCréancesL231_2
+  résultat total_des_ressources contenu optionnel de argent
+  résultat plafond contenu PlafondL231_2
+  interne total_créances_prétendues contenu optionnel de argent
+  interne total_créances_perçues contenu optionnel de argent
+  interne plafond_créances_prétendues contenu PlafondL231_2
+  interne plafond_créances_perçues contenu PlafondL231_2
+
+champ d'application PlafondDeRessourcesL231_2:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2000-12-23|
+
+  # LEGIARTI000006796952, alinéa unique : l'ensemble des ressources de toute nature, compte non tenu des prestations familiales, de l'aide à l'enfance et de l'aide à la famille, y compris l'allocation.
+  définition total_créances_prétendues égal à
+    selon ressources sous forme
+    -- Présent contenu r : (selon r.créances_alimentaires_auxquelles_ils_peuvent_prétendre sous forme
+      -- Présent contenu c : Présent contenu (r.ressources_de_toute_nature_hors_exclusions + r.allocation + c)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006796952, alinéa unique : l'ensemble des ressources de toute nature, compte non tenu des prestations familiales, de l'aide à l'enfance et de l'aide à la famille, y compris l'allocation.
+  définition total_créances_perçues égal à
+    selon ressources sous forme
+    -- Présent contenu r : (selon r.créances_alimentaires_perçues sous forme
+      -- Présent contenu c : Présent contenu (r.ressources_de_toute_nature_hors_exclusions + r.allocation + c)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000006796952, alinéa unique : l'ensemble ne peut dépasser un plafond fixé par décret ; un plafond absent laisse le résultat inconnu.
+  définition plafond_créances_prétendues égal à
+    selon total_créances_prétendues sous forme
+    -- Présent contenu t : (selon plafond_fixé_par_décret sous forme
+      -- Présent contenu p : (si t <= p alors PlafondRespecté sinon PlafondDépassé)
+      -- Absent : DonnéeInconnueL231_2)
+    -- Absent : DonnéeInconnueL231_2
+
+  # LEGIARTI000006796952, alinéa unique : l'ensemble ne peut dépasser un plafond fixé par décret ; un plafond absent laisse le résultat inconnu.
+  définition plafond_créances_perçues égal à
+    selon total_créances_perçues sous forme
+    -- Présent contenu t : (selon plafond_fixé_par_décret sous forme
+      -- Présent contenu p : (si t <= p alors PlafondRespecté sinon PlafondDépassé)
+      -- Absent : DonnéeInconnueL231_2)
+    -- Absent : DonnéeInconnueL231_2
+
+  # LEGIARTI000006796952, alinéa unique : y compris les créances alimentaires de la lecture retenue ; appréciation absente, total absent.
+  définition total_des_ressources égal à
+    selon appréciation_créances_retenues sous forme
+    -- Présent contenu a : (selon a sous forme
+      -- CréancesAuxquellesIlsPeuventPrétendre : total_créances_prétendues
+      -- CréancesEffectivementPerçues : total_créances_perçues)
+    -- Absent : Absent
+
+  # LEGIARTI000006796952, alinéa unique : l'ensemble ne peut dépasser un plafond fixé par décret ; appréciation absente, résultat commun ou à qualifier.
+  définition plafond égal à
+    selon appréciation_créances_retenues sous forme
+    -- Présent contenu a : (selon a sous forme
+      -- CréancesAuxquellesIlsPeuventPrétendre : plafond_créances_prétendues
+      -- CréancesEffectivementPerçues : plafond_créances_perçues)
+    -- Absent : (si plafond_créances_prétendues = plafond_créances_perçues alors plafond_créances_prétendues sinon ÀQualifierL231_2)
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2Pretendre:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2Pretendre:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € + 100 € + 300 € = 1 200 €, plafond d'essai de 1 000 €.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Présent contenu 300 € -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_créances_retenues égal à Présent contenu CréancesAuxquellesIlsPeuventPrétendre
+  assertion cas.total_des_ressources = Présent contenu 1 200 €
+  assertion cas.plafond = PlafondDépassé
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2Percues:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2Percues:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € + 100 € + 0 € = 900 €, plafond d'essai de 1 000 €.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Présent contenu 300 € -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_créances_retenues égal à Présent contenu CréancesEffectivementPerçues
+  assertion cas.total_des_ressources = Présent contenu 900 €
+  assertion cas.plafond = PlafondRespecté
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2SansAppreciationResultatsDifferents:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2SansAppreciationResultatsDifferents:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € dépassent 1 000 € alors que 900 € le respectent.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Présent contenu 300 € -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_créances_retenues égal à Absent
+  assertion cas.total_des_ressources = Absent
+  assertion cas.plafond = ÀQualifierL231_2
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2SansAppreciationResultatCommun:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2SansAppreciationResultatCommun:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 950 € et 900 € respectent tous deux 1 000 €.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Présent contenu 50 € -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_créances_retenues égal à Absent
+  assertion cas.total_des_ressources = Absent
+  assertion cas.plafond = PlafondRespecté
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2PlafondAbsent:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2PlafondAbsent:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € + 100 € + 300 € = 1 200 €, plafond d'essai absent.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Présent contenu 300 € -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Absent
+  définition cas.appréciation_créances_retenues égal à Présent contenu CréancesAuxquellesIlsPeuventPrétendre
+  assertion cas.total_des_ressources = Présent contenu 1 200 €
+  assertion cas.plafond = DonnéeInconnueL231_2
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2RessourcesAbsentes:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2RessourcesAbsentes:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources d'essai absentes, plafond d'essai de 1 000 €.
+  définition cas.ressources égal à Absent
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_créances_retenues égal à Présent contenu CréancesAuxquellesIlsPeuventPrétendre
+  assertion cas.total_des_ressources = Absent
+  assertion cas.plafond = DonnéeInconnueL231_2
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2CreancesRetenuesAbsentes:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2CreancesRetenuesAbsentes:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créance retenue d'essai absente, plafond d'essai de 1 000 €.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Absent -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_créances_retenues égal à Présent contenu CréancesAuxquellesIlsPeuventPrétendre
+  assertion cas.total_des_ressources = Absent
+  assertion cas.plafond = DonnéeInconnueL231_2
+
+#[test]
+déclaration champ d'application TestPlafondDeRessourcesL231_2EgalitePlafond:
+  cas champ d'application PlafondDeRessourcesL231_2
+
+champ d'application TestPlafondDeRessourcesL231_2EgalitePlafond:
+  # LEGIARTI000006796952, version applicable du 2000-12-23 : cas daté postérieurement à cette version.
+  définition cas.date_d_application égal à |2024-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € + 100 € + 0 € = 900 €, plafond d'essai de 900 €.
+  définition cas.ressources égal à Présent contenu RessourcesL231_2 { -- ressources_de_toute_nature_hors_exclusions: 800 € -- allocation: 100 € -- créances_alimentaires_auxquelles_ils_peuvent_prétendre: Présent contenu 300 € -- créances_alimentaires_perçues: Présent contenu 0 € }
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 900 €
+  définition cas.appréciation_créances_retenues égal à Présent contenu CréancesEffectivementPerçues
+  assertion cas.total_des_ressources = Présent contenu 900 €
+  assertion cas.plafond = PlafondRespecté
+```
