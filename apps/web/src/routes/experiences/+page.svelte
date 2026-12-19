@@ -31,6 +31,18 @@ let { data }: PageProps = $props()
     <ul class="grid gap-5 md:grid-cols-2">
       <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
         <div>
+          <h2 class="text-2xl text-ink">David Lisnard : les propositions à l’épreuve des textes</h2>
+          <span class="mt-3 inline-flex rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong">Dossier civique indépendant</span>
+          <p class="mt-4 leading-relaxed text-muted">
+            Les contradictions du Livre noir comparées aux textes, un inventaire sourcé et des simulations Catala
+            sur des ménages fictifs. Les hypothèses politiques restent séparées du droit en vigueur.
+          </p>
+        </div>
+        <a href="/experiences/lisnard-2027" class="btn btn-primary mt-auto">Ouvrir le dossier →</a>
+      </li>
+
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
           <h2 class="text-2xl text-ink">
             Revenu disponible : impôt, allocations, APL, RSA et prime d’activité
           </h2>
