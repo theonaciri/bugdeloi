@@ -1,0 +1,178 @@
+#### Article D3324-37|LEGIARTI000031588627
+
+Lorsque le bénéficiaire ne peut être atteint à la dernière adresse indiquée par lui, les sommes auxquelles il peut prétendre sont tenues à sa disposition par l'entreprise pendant une durée d'un an à compter de la date d'expiration du délai prévu soit à l'article L. 3323-5, soit à l'article L. 3324-10 selon le cas. Passé ce délai, ces sommes sont remises à la Caisse des dépôts et consignations où l'intéressé peut les réclamer jusqu'au terme des délais prévus au III de l'article L. 312-20 du code monétaire et financier.
+
+Interface `SommesNonRéclaméesParticipation@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Le bénéficiaire injoignable laisse ses sommes à la disposition de l'entreprise pendant un an après l'expiration du délai de participation, puis à la Caisse des dépôts et consignations jusqu'au terme du délai de réclamation.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ÉtatCondition:
+  -- ConditionSatisfaite
+  -- ConditionNonSatisfaite
+  -- ConditionInconnue
+
+déclaration énumération IssueDate:
+  -- DateConnue contenu date
+  -- DateSansObjet
+  -- DateÀQualifier
+
+déclaration énumération IssueDisponibilité:
+  -- SommesDisponiblesDansLEntreprise
+  -- SommesDisponiblesÀLaCDC
+  -- DélaiDeRéclamationExpiré
+  -- DisponibilitéSansObjet
+  -- DisponibilitéÀQualifier
+
+déclaration champ d'application SommesNonRéclaméesParticipation:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_injoignable_à_la_dernière_adresse_indiquée contenu ÉtatCondition
+  entrée date_d_expiration_du_délai_L3323_5_ou_L3324_10 contenu optionnel de date
+  entrée date_de_terme_du_III_de_L312_20 contenu optionnel de date
+  résultat date_de_remise_à_la_CDC contenu IssueDate
+  résultat issue_disponibilité contenu IssueDisponibilité
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application SommesNonRéclaméesParticipation:
+  # LEGIARTI000031588627, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article D3324-37, premier alinéa, première phrase : les sommes sont tenues à disposition un an à compter de l'expiration du délai, puis remises à la CDC.
+  définition date_de_remise_à_la_CDC égal à
+    selon bénéficiaire_injoignable_à_la_dernière_adresse_indiquée sous forme
+    -- ConditionNonSatisfaite : DateSansObjet
+    -- ConditionInconnue : DateÀQualifier
+    -- ConditionSatisfaite : (selon date_d_expiration_du_délai_L3323_5_ou_L3324_10 sous forme
+      -- Absent : DateÀQualifier
+      # Article D3324-37, premier alinéa, première phrase : « pendant une durée d'un an ».
+      -- Présent contenu date_expiration : DateConnue contenu (Date.ajout_arrondi_inférieur de date_expiration, 1 an))
+
+  # Article D3324-37, premier alinéa, seconde phrase : les sommes sont réclamables auprès de la CDC jusqu'au terme du III de l'article L. 312-20 du code monétaire et financier.
+  définition issue_disponibilité égal à
+    selon date_de_remise_à_la_CDC sous forme
+    -- DateSansObjet : DisponibilitéSansObjet
+    -- DateÀQualifier : DisponibilitéÀQualifier
+    -- DateConnue contenu date_remise : (selon date_de_terme_du_III_de_L312_20 sous forme
+      -- Absent : (si date_d_application < date_remise alors SommesDisponiblesDansLEntreprise sinon DisponibilitéÀQualifier)
+      -- Présent contenu terme : (si date_d_application < date_remise alors SommesDisponiblesDansLEntreprise sinon (si date_d_application <= terme alors SommesDisponiblesÀLaCDC sinon DélaiDeRéclamationExpiré)))
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationDelaiEnCours:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationDelaiEnCours:
+  # LEGIARTI000031588627, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2015-12-31, remise un an après le 2016-12-31.
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Absent
+  assertion cas.date_de_remise_à_la_CDC = DateConnue contenu |2016-12-31|
+  # À la date d'application, le délai d'un an court encore.
+  assertion cas.issue_disponibilité = SommesDisponiblesDansLEntreprise
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationConditionNonSatisfaite:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationConditionNonSatisfaite:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : le bénéficiaire n'est pas injoignable, même avec une date d'expiration connue.
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionNonSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Absent
+  assertion cas.date_de_remise_à_la_CDC = DateSansObjet
+  assertion cas.issue_disponibilité = DisponibilitéSansObjet
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationConditionInconnue:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationConditionInconnue:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la condition est inconnue, même avec une date d'expiration connue.
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionInconnue
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Absent
+  assertion cas.date_de_remise_à_la_CDC = DateÀQualifier
+  assertion cas.issue_disponibilité = DisponibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationExpirationAbsente:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationExpirationAbsente:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la date d'expiration du délai est inconnue.
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Absent
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Absent
+  assertion cas.date_de_remise_à_la_CDC = DateÀQualifier
+  assertion cas.issue_disponibilité = DisponibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationVeilleDeLaRemise:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationVeilleDeLaRemise:
+  # Cas d'essai synthétique : la veille de la remise, le délai d'un an court encore.
+  définition cas.date_d_application égal à |2016-12-30|
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Présent contenu |2017-06-30|
+  assertion cas.date_de_remise_à_la_CDC = DateConnue contenu |2016-12-31|
+  assertion cas.issue_disponibilité = SommesDisponiblesDansLEntreprise
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationALaDateDeRemise:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationALaDateDeRemise:
+  # Cas d'essai synthétique : à la date anniversaire de remise, l'année de conservation est écoulée.
+  définition cas.date_d_application égal à |2016-12-31|
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Présent contenu |2017-06-30|
+  assertion cas.date_de_remise_à_la_CDC = DateConnue contenu |2016-12-31|
+  assertion cas.issue_disponibilité = SommesDisponiblesÀLaCDC
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationALaDateDeRemiseSansTerme:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationALaDateDeRemiseSansTerme:
+  # Cas d'essai synthétique : à la remise, le terme de réclamation est inconnu.
+  définition cas.date_d_application égal à |2016-12-31|
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Absent
+  assertion cas.date_de_remise_à_la_CDC = DateConnue contenu |2016-12-31|
+  assertion cas.issue_disponibilité = DisponibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationAuTerme:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationAuTerme:
+  # Cas d'essai synthétique : le terme est le dernier jour utile de réclamation.
+  définition cas.date_d_application égal à |2017-06-30|
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Présent contenu |2017-06-30|
+  assertion cas.date_de_remise_à_la_CDC = DateConnue contenu |2016-12-31|
+  assertion cas.issue_disponibilité = SommesDisponiblesÀLaCDC
+
+#[test]
+déclaration champ d'application TestSommesNonReclameesParticipationApresLeTerme:
+  cas champ d'application SommesNonRéclaméesParticipation
+
+champ d'application TestSommesNonReclameesParticipationApresLeTerme:
+  # Cas d'essai synthétique : le lendemain du terme, le délai de réclamation est expiré.
+  définition cas.date_d_application égal à |2017-07-01|
+  définition cas.bénéficiaire_injoignable_à_la_dernière_adresse_indiquée égal à ConditionSatisfaite
+  définition cas.date_d_expiration_du_délai_L3323_5_ou_L3324_10 égal à Présent contenu |2015-12-31|
+  définition cas.date_de_terme_du_III_de_L312_20 égal à Présent contenu |2017-06-30|
+  assertion cas.date_de_remise_à_la_CDC = DateConnue contenu |2016-12-31|
+  assertion cas.issue_disponibilité = DélaiDeRéclamationExpiré
+```

@@ -1,0 +1,208 @@
+#### Article R3334-3|LEGIARTI000031588650
+
+Le règlement du plan d'épargne pour la retraite collectif prévoit les conditions de délivrance des sommes ou valeurs inscrites aux comptes des participants sous forme de rente viagère acquise à titre onéreux. Toutefois, lorsque le règlement prévoit des modalités de délivrance en capital ou de conversion en rente des sommes ou valeurs inscrites aux comptes des participants, chaque participant exprime son choix lors du déblocage des sommes ou valeurs selon les modalités et dans les conditions définies par ce règlement.
+
+Interface `DélivranceDesSommesDuPlanDEpargneRetraiteCollectif@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ÉtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération ÉtatDeLaDélivrance:
+  -- DélivranceConforme
+  -- DélivranceNonConforme
+  -- ÉtatDeLaDélivranceInconnu
+
+déclaration champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif:
+  entrée date_d_application contenu date
+  entrée conditions_de_délivrance_en_rente_prévues contenu ÉtatCondition
+  entrée modalités_de_capital_ou_de_conversion_prévues contenu ÉtatCondition
+  entrée choix_du_participant_exprimé contenu ÉtatCondition
+  entrée choix_conforme_au_règlement contenu ÉtatCondition
+  résultat délivrance_conforme contenu ÉtatDeLaDélivrance
+  interne échec_établi contenu booléen
+  interne condition_inconnue contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif:
+  # LEGIARTI000031588650, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R3334-3, premier alinéa : la rente viagère acquise à titre onéreux est le principe ; son absence de prévision rend la délivrance non conforme.
+  définition échec_établi égal à
+    conditions_de_délivrance_en_rente_prévues = ConditionNonRemplie
+    ou (
+      # Article R3334-3, second alinéa : lorsque le règlement prévoit un capital ou une conversion, le choix du participant est requis.
+      modalités_de_capital_ou_de_conversion_prévues = ConditionRemplie
+      et (
+        # Article R3334-3, second alinéa : le participant doit avoir exprimé son choix.
+        choix_du_participant_exprimé = ConditionNonRemplie
+        # Article R3334-3, second alinéa : et ce choix doit être conforme au règlement.
+        ou choix_conforme_au_règlement = ConditionNonRemplie
+      )
+    )
+
+  # Article R3334-3 : une condition pertinente inconnue empêche de conclure, sauf échec établi.
+  définition condition_inconnue égal à
+    conditions_de_délivrance_en_rente_prévues = ConditionInconnue
+    ou modalités_de_capital_ou_de_conversion_prévues = ConditionInconnue
+    ou (
+      # Article R3334-3, second alinéa : le choix n'est pertinent que si le règlement prévoit un capital ou une conversion.
+      modalités_de_capital_ou_de_conversion_prévues = ConditionRemplie
+      et (
+        choix_du_participant_exprimé = ConditionInconnue
+        ou choix_conforme_au_règlement = ConditionInconnue
+      )
+    )
+
+  définition délivrance_conforme égal à
+    # Article R3334-3 : un échec établi l'emporte.
+    si échec_établi alors DélivranceNonConforme
+    # Article R3334-3 : à défaut d'échec, une inconnue empêche de conclure.
+    sinon si condition_inconnue alors ÉtatDeLaDélivranceInconnu
+    # Article R3334-3 : ni échec ni inconnue, la délivrance est conforme.
+    sinon DélivranceConforme
+
+#[test]
+déclaration champ d'application TestConformeSansModalites:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestConformeSansModalites:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la rente est prévue et aucune modalité de choix n’existe, donc les choix restent sans effet.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionNonRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionInconnue
+  définition cas.choix_conforme_au_règlement égal à ConditionInconnue
+  assertion cas.délivrance_conforme = DélivranceConforme
+
+#[test]
+déclaration champ d'application TestConformeAvecChoix:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestConformeAvecChoix:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la rente et les modalités de capital sont prévues, et le choix est exprimé et conforme.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionRemplie
+  assertion cas.délivrance_conforme = DélivranceConforme
+
+#[test]
+déclaration champ d'application TestNonConformeRenteNonPrevue:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestNonConformeRenteNonPrevue:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la rente n’est pas prévue.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionNonRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionNonRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionRemplie
+  assertion cas.délivrance_conforme = DélivranceNonConforme
+
+#[test]
+déclaration champ d'application TestNonConformeChoixNonExprime:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestNonConformeChoixNonExprime:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les modalités de capital sont prévues mais le participant n’a pas exprimé de choix.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionNonRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionRemplie
+  assertion cas.délivrance_conforme = DélivranceNonConforme
+
+#[test]
+déclaration champ d'application TestNonConformeChoixNonConforme:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestNonConformeChoixNonConforme:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le choix est exprimé mais n’est pas conforme au règlement.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionNonRemplie
+  assertion cas.délivrance_conforme = DélivranceNonConforme
+
+#[test]
+déclaration champ d'application TestInconnuRente:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestInconnuRente:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état de la condition de rente est inconnu.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionInconnue
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionNonRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionRemplie
+  assertion cas.délivrance_conforme = ÉtatDeLaDélivranceInconnu
+
+#[test]
+déclaration champ d'application TestInconnuModalites:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestInconnuModalites:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les modalités de capital ou de conversion sont inconnues.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionInconnue
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionRemplie
+  assertion cas.délivrance_conforme = ÉtatDeLaDélivranceInconnu
+
+#[test]
+déclaration champ d'application TestInconnuChoixExprime:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestInconnuChoixExprime:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si le participant a exprimé son choix.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionInconnue
+  définition cas.choix_conforme_au_règlement égal à ConditionRemplie
+  assertion cas.délivrance_conforme = ÉtatDeLaDélivranceInconnu
+
+#[test]
+déclaration champ d'application TestInconnuConformite:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestInconnuConformite:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si le choix est conforme au règlement.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionRemplie
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionInconnue
+  assertion cas.délivrance_conforme = ÉtatDeLaDélivranceInconnu
+
+#[test]
+déclaration champ d'application TestEchecPrimeSurInconnu:
+  cas champ d'application DélivranceDesSommesDuPlanDEpargneRetraiteCollectif
+
+champ d'application TestEchecPrimeSurInconnu:
+  # LEGIARTI000031588650, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la rente est inconnue, mais le choix exprimé n’est pas conforme, donc l’échec est établi.
+  définition cas.conditions_de_délivrance_en_rente_prévues égal à ConditionInconnue
+  définition cas.modalités_de_capital_ou_de_conversion_prévues égal à ConditionRemplie
+  définition cas.choix_du_participant_exprimé égal à ConditionRemplie
+  définition cas.choix_conforme_au_règlement égal à ConditionNonRemplie
+  assertion cas.délivrance_conforme = DélivranceNonConforme
+```

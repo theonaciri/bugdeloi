@@ -1,0 +1,167 @@
+#### Article R443-19|LEGIARTI000031571908
+
+Une copie de l'acte authentique de vente d'un logement-foyer par un organisme d'habitations à loyer modéré est notifiée par celui-ci, dès sa signature, au préfet signataire de la convention d'utilité sociale conclue par l'organisme avec l'Etat. Il en est de même de tout acte transférant la propriété ou la jouissance de ce logement-foyer ou constatant ledit transfert pris au cours du délai mentionné au troisième alinéa de l'article L. 443-15-6.
+
+Interface `NotificationDeLaCessionDUnLogementFoyer@v1`. Version applicable à compter du 2010-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation et l'état des conditions de fait ; la sortie qualifie la notification au préfet signataire. L'entrée `acte_pris_pendant_le_délai_de_L443_15_6` documente la seconde catégorie d'actes ; l'interface ne fournissant pas de discriminant entre les deux catégories, la qualification est déterminée dès qu'un acte transférant la propriété ou la jouissance est signé.
+
+```catala
+déclaration énumération ÉtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération ÉtatDeLaNotification:
+  -- NotificationRégulière
+  -- NotificationNonRégulière
+  -- ÉtatDeLaNotificationInconnu
+  -- NotificationSansObjet
+
+déclaration champ d'application NotificationDeLaCessionDUnLogementFoyer:
+  entrée date_d_application contenu date
+  entrée acte_transférant_la_propriété_ou_la_jouissance_signé contenu ÉtatCondition
+  entrée acte_pris_pendant_le_délai_de_L443_15_6 contenu ÉtatCondition
+  entrée copie_notifiée_au_préfet_signataire contenu ÉtatCondition
+  entrée notification_faite_dès_la_signature contenu ÉtatCondition
+  résultat notification_régulière contenu ÉtatDeLaNotification
+  interne issue_de_la_promptitude contenu ÉtatDeLaNotification
+  interne issue_de_la_copie contenu ÉtatDeLaNotification
+
+champ d'application NotificationDeLaCessionDUnLogementFoyer:
+  # LEGIARTI000031571908, version applicable du 2010-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2010-01-01|
+
+  # LEGIARTI000031571908, alinéa unique : la notification doit être faite dès la signature.
+  définition issue_de_la_promptitude égal à
+    selon notification_faite_dès_la_signature sous forme
+    -- ConditionNonRemplie : NotificationNonRégulière
+    -- ConditionInconnue : ÉtatDeLaNotificationInconnu
+    -- ConditionRemplie : NotificationRégulière
+
+  # LEGIARTI000031571908, alinéa unique : la copie doit être notifiée au préfet signataire ; une promptitude déjà établie comme fautive l’emporte sur l’incertitude de la copie.
+  définition issue_de_la_copie égal à
+    selon copie_notifiée_au_préfet_signataire sous forme
+    -- ConditionNonRemplie : NotificationNonRégulière
+    -- ConditionInconnue : si issue_de_la_promptitude = NotificationNonRégulière alors NotificationNonRégulière sinon ÉtatDeLaNotificationInconnu
+    -- ConditionRemplie : issue_de_la_promptitude
+
+  # LEGIARTI000031571908, alinéa unique : sans acte, la notification est sans objet ; avec un acte, la régularité suit la copie et la promptitude.
+  définition notification_régulière égal à
+    selon acte_transférant_la_propriété_ou_la_jouissance_signé sous forme
+    -- ConditionNonRemplie : NotificationSansObjet
+    -- ConditionInconnue : ÉtatDeLaNotificationInconnu
+    -- ConditionRemplie : issue_de_la_copie
+
+#[test]
+déclaration champ d'application TestNotificationSansObjet:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationSansObjet:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : aucun acte n’est signé ; les autres conditions restent inconnues.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionNonRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionNonRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionInconnue
+  définition cas.notification_faite_dès_la_signature égal à ConditionInconnue
+  assertion cas.notification_régulière = NotificationSansObjet
+
+#[test]
+déclaration champ d'application TestNotificationRégulière:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationRégulière:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : l’acte est signé, la copie est notifiée au préfet signataire dès la signature.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionRemplie
+  définition cas.notification_faite_dès_la_signature égal à ConditionRemplie
+  assertion cas.notification_régulière = NotificationRégulière
+
+#[test]
+déclaration champ d'application TestNotificationNonRégulièreCopie:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationNonRégulièreCopie:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : la copie n’est pas notifiée au préfet signataire.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionNonRemplie
+  définition cas.notification_faite_dès_la_signature égal à ConditionRemplie
+  assertion cas.notification_régulière = NotificationNonRégulière
+
+#[test]
+déclaration champ d'application TestNotificationNonRégulièreSignature:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationNonRégulièreSignature:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : la notification n’est pas faite dès la signature.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionRemplie
+  définition cas.notification_faite_dès_la_signature égal à ConditionNonRemplie
+  assertion cas.notification_régulière = NotificationNonRégulière
+
+#[test]
+déclaration champ d'application TestNotificationInconnueCopie:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationInconnueCopie:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : la copie est inconnue et la signature prompte.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionInconnue
+  définition cas.notification_faite_dès_la_signature égal à ConditionRemplie
+  assertion cas.notification_régulière = ÉtatDeLaNotificationInconnu
+
+#[test]
+déclaration champ d'application TestNotificationInconnueSignature:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationInconnueSignature:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : la copie est faite mais la promptitude est inconnue.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionRemplie
+  définition cas.notification_faite_dès_la_signature égal à ConditionInconnue
+  assertion cas.notification_régulière = ÉtatDeLaNotificationInconnu
+
+#[test]
+déclaration champ d'application TestNotificationInconnueActe:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationInconnueActe:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : l’existence de l’acte est inconnue.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionInconnue
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionInconnue
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionRemplie
+  définition cas.notification_faite_dès_la_signature égal à ConditionRemplie
+  assertion cas.notification_régulière = ÉtatDeLaNotificationInconnu
+
+#[test]
+déclaration champ d'application TestNotificationPrioritéÉchecSurInconnu:
+  cas champ d'application NotificationDeLaCessionDUnLogementFoyer
+
+champ d'application TestNotificationPrioritéÉchecSurInconnu:
+  # LEGIARTI000031571908, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d’essai synthétique : la copie est inconnue mais la notification n’est pas faite dès la signature ; l’échec établi l’emporte.
+  définition cas.acte_transférant_la_propriété_ou_la_jouissance_signé égal à ConditionRemplie
+  définition cas.acte_pris_pendant_le_délai_de_L443_15_6 égal à ConditionRemplie
+  définition cas.copie_notifiée_au_préfet_signataire égal à ConditionInconnue
+  définition cas.notification_faite_dès_la_signature égal à ConditionNonRemplie
+  assertion cas.notification_régulière = NotificationNonRégulière
+```
