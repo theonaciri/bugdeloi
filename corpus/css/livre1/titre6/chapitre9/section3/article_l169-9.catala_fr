@@ -1,0 +1,69 @@
+#### Article L169-9|LEGIARTI000031668436
+
+Lorsqu'un assuré change d'organisme gestionnaire au cours des périodes mentionnées, respectivement, aux articles L. 169-4 et L. 169-5, ce changement est sans incidence sur l'appréciation de la durée prévue aux mêmes articles.
+
+Interface `DuréePriseEnChargeTerrorismeL169_9@v1`. Version applicable à compter du 2015-12-23, sans date de fin connue.
+
+L'appelant fournit la date d'application et les périodes de prise en charge par organisme gestionnaire ; la sortie est la durée totale prise en compte, tous organismes confondus : un changement d'organisme n'interrompt ni ne remet à zéro le décompte, et une liste vide donne une durée nulle.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration structure DuréePriseEnChargeTerrorismeL169_9Période:
+  donnée organisme contenu entier
+  donnée durée_de_la_période contenu durée
+
+déclaration champ d'application DuréePriseEnChargeTerrorismeL169_9:
+  entrée date_d_application contenu date
+  entrée périodes_par_organisme contenu liste de DuréePriseEnChargeTerrorismeL169_9Période
+  résultat durée_totale_prise_en_compte contenu durée
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DuréePriseEnChargeTerrorismeL169_9:
+  # LEGIARTI000031668436, version applicable du 2015-12-23 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-23|
+  # Article L169-9, alinéa unique : le changement d'organisme gestionnaire au cours des périodes des articles L. 169-4 et L. 169-5 est sans incidence sur l'appréciation de la durée prévue aux mêmes articles ; les durées de toutes les périodes s'additionnent, quel que soit l'organisme.
+  définition durée_totale_prise_en_compte égal à
+    combine tout période parmi périodes_par_organisme
+    # Article L169-9, alinéa unique : une liste vide de périodes donne une durée nulle.
+    dans total initialement 0 jour
+    avec total + période.durée_de_la_période
+
+#[test]
+déclaration champ d'application TestDuréePriseEnChargeTerrorismeL169_9:
+  cas champ d'application DuréePriseEnChargeTerrorismeL169_9
+
+champ d'application TestDuréePriseEnChargeTerrorismeL169_9:
+  # LEGIARTI000031668436, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; changement d'organisme (1 puis 2) : 90 jours + 30 jours = 120 jours, sans remise à zéro.
+  définition cas.périodes_par_organisme égal à [
+    DuréePriseEnChargeTerrorismeL169_9Période { -- organisme: 1 -- durée_de_la_période: 90 jour };
+    DuréePriseEnChargeTerrorismeL169_9Période { -- organisme: 2 -- durée_de_la_période: 30 jour }
+  ]
+  assertion cas.durée_totale_prise_en_compte = 120 jour
+
+#[test]
+déclaration champ d'application TestDuréePriseEnChargeTerrorismeL169_9ListeVide:
+  cas champ d'application DuréePriseEnChargeTerrorismeL169_9
+
+champ d'application TestDuréePriseEnChargeTerrorismeL169_9ListeVide:
+  # LEGIARTI000031668436, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : aucune période de prise en charge ; la durée totale est nulle.
+  définition cas.périodes_par_organisme égal à []
+  assertion cas.durée_totale_prise_en_compte = 0 jour
+
+#[test]
+déclaration champ d'application TestDuréePriseEnChargeTerrorismeL169_9MemesOrganismes:
+  cas champ d'application DuréePriseEnChargeTerrorismeL169_9
+
+champ d'application TestDuréePriseEnChargeTerrorismeL169_9MemesOrganismes:
+  # LEGIARTI000031668436, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : un même organisme sur deux périodes : 30 jours + 45 jours = 75 jours.
+  définition cas.périodes_par_organisme égal à [
+    DuréePriseEnChargeTerrorismeL169_9Période { -- organisme: 1 -- durée_de_la_période: 30 jour };
+    DuréePriseEnChargeTerrorismeL169_9Période { -- organisme: 1 -- durée_de_la_période: 45 jour }
+  ]
+  assertion cas.durée_totale_prise_en_compte = 75 jour
+```

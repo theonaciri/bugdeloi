@@ -1,0 +1,258 @@
+#### Article R3341-6|LEGIARTI000031588662
+
+L'état récapitulatif comporte les informations et mentions suivantes : 1° L'identification du bénéficiaire ; 2° La description de ses avoirs acquis ou transférés dans l'entreprise par accord de participation et plans d'épargne dans lesquels il a effectué des versements, avec mention le cas échéant des dates auxquelles ces avoirs sont disponibles ; 3° L'identité et l'adresse des teneurs de registre mentionnés à l'article R. 3332-15 auprès desquels le bénéficiaire a un compte ; 4° La prise en charge éventuelle par l'entreprise, lorsque le bénéficiaire se trouve dans la situation prévue au 6° de l'article R. 3324-22 et qu'il n'a pas demandé la liquidation de ses avoirs, des frais de tenue de compte-conservation. Dans le cas où ceux-ci incombent au bénéficiaire, l'état récapitulatif précise les modalités de prise en charge, notamment s'il est fait application des dispositions de l'article R. 3332-17.
+
+Interface `ÉtatRécapitulatifDesAvoirsR3341_6@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDeLInformation:
+  -- InformationFournie
+  -- InformationManquante
+  -- InformationInconnue
+
+déclaration énumération IssueÉtat:
+  -- ÉtatComplet
+  -- ÉtatIncomplet
+  -- ÉtatÀQualifier
+
+déclaration champ d'application ÉtatRécapitulatifDesAvoirsR3341_6:
+  entrée date_d_application contenu date
+  entrée identification_du_bénéficiaire contenu ÉtatDeLInformation
+  entrée description_des_avoirs_et_dates_de_disponibilité contenu ÉtatDeLInformation
+  entrée identité_et_adresse_des_teneurs_de_registre contenu ÉtatDeLInformation
+  entrée bénéficiaire_dans_la_situation_du_6_de_R3324_22 contenu booléen
+  entrée bénéficiaire_a_demandé_la_liquidation contenu booléen
+  entrée mention_de_prise_en_charge_des_frais contenu ÉtatDeLInformation
+  entrée frais_incombent_au_bénéficiaire contenu booléen
+  entrée mention_des_modalités_de_prise_en_charge contenu ÉtatDeLInformation
+  résultat issue_état_récapitulatif contenu IssueÉtat
+  interne mention_prise_en_charge_requise contenu booléen
+  interne mention_modalités_requise contenu booléen
+  interne une_mention_requise_manque contenu booléen
+  interne une_mention_requise_est_inconnue contenu booléen
+
+champ d'application ÉtatRécapitulatifDesAvoirsR3341_6:
+  # LEGIARTI000031588662, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R3341-6, 4° : la mention des frais de tenue de compte-conservation n'est due que si le bénéficiaire est dans la situation du 6° de R. 3324-22 et qu'il n'a pas demandé la liquidation de ses avoirs.
+  définition mention_prise_en_charge_requise égal à
+    bénéficiaire_dans_la_situation_du_6_de_R3324_22
+    et (non bénéficiaire_a_demandé_la_liquidation)
+
+  # Article R3341-6, 4° : lorsque les frais incombent au bénéficiaire, l'état précise les modalités de prise en charge, notamment l'application de R. 3332-17.
+  définition mention_modalités_requise égal à frais_incombent_au_bénéficiaire
+
+  # Article R3341-6, 1° à 3° : l'identification du bénéficiaire, la description de ses avoirs et l'identité des teneurs de registre sont toujours requises ; 4° : les deux mentions conditionnelles ne le sont que dans les cas ci-dessus.
+  définition une_mention_requise_manque égal à
+    (identification_du_bénéficiaire = InformationManquante)
+    ou (description_des_avoirs_et_dates_de_disponibilité = InformationManquante)
+    ou (identité_et_adresse_des_teneurs_de_registre = InformationManquante)
+    ou (mention_prise_en_charge_requise
+        et (mention_de_prise_en_charge_des_frais = InformationManquante))
+    ou (mention_modalités_requise
+        et (mention_des_modalités_de_prise_en_charge = InformationManquante))
+
+  # Article R3341-6, 1° à 4° : une mention requise « non établie » rend l'état à qualifier, sauf manquement établi qui l'emporte.
+  définition une_mention_requise_est_inconnue égal à
+    (identification_du_bénéficiaire = InformationInconnue)
+    ou (description_des_avoirs_et_dates_de_disponibilité = InformationInconnue)
+    ou (identité_et_adresse_des_teneurs_de_registre = InformationInconnue)
+    ou (mention_prise_en_charge_requise
+        et (mention_de_prise_en_charge_des_frais = InformationInconnue))
+    ou (mention_modalités_requise
+        et (mention_des_modalités_de_prise_en_charge = InformationInconnue))
+
+  # Article R3341-6, 1° à 4° : priorité au manquement établi, puis à l'incertitude, puis à la complétude.
+  définition issue_état_récapitulatif égal à
+    si une_mention_requise_manque alors ÉtatIncomplet
+    sinon si une_mention_requise_est_inconnue alors ÉtatÀQualifier
+    sinon ÉtatComplet
+
+#[test]
+déclaration champ d'application TestÉtatRécapitulatifComplet:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestÉtatRécapitulatifComplet:
+  # Cas d’essai synthétique : toutes les mentions requises sont fournies ; l’état est complet.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatComplet
+
+#[test]
+déclaration champ d'application TestIdentificationManquante:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestIdentificationManquante:
+  # Cas d’essai synthétique : la mention du 1° manque, les autres sont fournies ; l’état est incomplet.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationManquante
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatIncomplet
+
+#[test]
+déclaration champ d'application TestIdentificationInconnue:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestIdentificationInconnue:
+  # Cas d’essai synthétique : la mention du 1° n’est pas établie, les autres sont fournies ; l’état est à qualifier.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationInconnue
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestSituationSixFausseIgnoreFrais:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestSituationSixFausseIgnoreFrais:
+  # Cas d’essai synthétique : hors de la situation du 6° de R. 3324-22, la mention des frais n’est pas requise même si elle manque.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationManquante
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatComplet
+
+#[test]
+déclaration champ d'application TestLiquidationDemandeeIgnoreFrais:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestLiquidationDemandeeIgnoreFrais:
+  # Cas d’essai synthétique : le bénéficiaire a demandé la liquidation ; la mention des frais n’est plus requise même si elle manque.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à vrai
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à vrai
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationManquante
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatComplet
+
+#[test]
+déclaration champ d'application TestMentionFraisRequiseManquante:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestMentionFraisRequiseManquante:
+  # Cas d’essai synthétique : dans la situation du 6° et sans demande de liquidation, la mention des frais est requise et manque.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à vrai
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationManquante
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatIncomplet
+
+#[test]
+déclaration champ d'application TestMentionFraisRequiseInconnue:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestMentionFraisRequiseInconnue:
+  # Cas d’essai synthétique : dans la situation du 6° et sans demande de liquidation, la mention des frais est requise mais non établie.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à vrai
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationInconnue
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestModalitesRequisesManquantes:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestModalitesRequisesManquantes:
+  # Cas d’essai synthétique : les frais incombent au bénéficiaire, la mention des modalités est requise et manque.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à vrai
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationManquante
+  assertion cas.issue_état_récapitulatif = ÉtatIncomplet
+
+#[test]
+déclaration champ d'application TestModalitesRequisesInconnues:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestModalitesRequisesInconnues:
+  # Cas d’essai synthétique : les frais incombent au bénéficiaire, la mention des modalités est requise mais non établie.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à vrai
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationInconnue
+  assertion cas.issue_état_récapitulatif = ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestModalitesNonRequises:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestModalitesNonRequises:
+  # Cas d’essai synthétique : les frais n’incombent pas au bénéficiaire, la mention des modalités n’est pas requise même si elle manque.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationFournie
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationFournie
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationManquante
+  assertion cas.issue_état_récapitulatif = ÉtatComplet
+
+#[test]
+déclaration champ d'application TestPrioriteManquementSurIncertitude:
+  cas champ d'application ÉtatRécapitulatifDesAvoirsR3341_6
+
+champ d'application TestPrioriteManquementSurIncertitude:
+  # Cas d’essai synthétique : un manquement établi et une incertitude coexistent ; le manquement l’emporte.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.identification_du_bénéficiaire égal à InformationManquante
+  définition cas.description_des_avoirs_et_dates_de_disponibilité égal à InformationInconnue
+  définition cas.identité_et_adresse_des_teneurs_de_registre égal à InformationFournie
+  définition cas.bénéficiaire_dans_la_situation_du_6_de_R3324_22 égal à faux
+  définition cas.bénéficiaire_a_demandé_la_liquidation égal à faux
+  définition cas.mention_de_prise_en_charge_des_frais égal à InformationFournie
+  définition cas.frais_incombent_au_bénéficiaire égal à faux
+  définition cas.mention_des_modalités_de_prise_en_charge égal à InformationFournie
+  assertion cas.issue_état_récapitulatif = ÉtatIncomplet
+```
