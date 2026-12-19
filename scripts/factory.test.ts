@@ -15,11 +15,13 @@ import {
   frozenInterfaceErrors,
   groupByFamilyModel,
   inferFamily,
+  isCoolingDown,
   isQuotaError,
   opencodeAuthHeaders,
   parseModelSpec,
   parseServerInfo,
   parseT3ThreadJson,
+  pickWriter,
   TRANSLATE_TEST_EXAMPLE,
   uncitedConstants,
   validateOracleYaml,
@@ -307,6 +309,33 @@ describe('scripts/factory.ts', () => {
       ),
     ).toHaveLength(1)
     expect(frozenInterfaceErrors(good.replace('`CasTest@v1`', 'CasTest@v1'), sheet)).toHaveLength(1)
+  })
+
+  test('un rédacteur plafonné ne prive pas les autres de tout le cycle', () => {
+    const writers = [
+      parseModelSpec('opencode-go/claude-haiku-5-5'),
+      parseModelSpec('opencode-go/subq-savant-1.4-free'),
+    ]
+    const limitedUntil = new Map<string, number>()
+    expect(pickWriter(writers, limitedUntil)?.model).toBe('claude-haiku-5-5')
+    limitedUntil.set('opencode-go/claude-haiku-5-5', Date.now() + 60_000)
+    expect(pickWriter(writers, limitedUntil)?.model).toBe('subq-savant-1.4-free')
+    limitedUntil.set('opencode-go/subq-savant-1.4-free', Date.now() + 60_000)
+    expect(pickWriter(writers, limitedUntil)).toBeNull()
+    // Le plafond expire : le rédacteur redevient disponible sans redémarrer la boucle.
+    expect(pickWriter(writers, limitedUntil, Date.now() + 120_000)?.model).toBe('claude-haiku-5-5')
+    // Deux travailleurs partent de rédacteurs différents pour ne pas saturer le même modèle gratuit.
+    expect(pickWriter(writers, new Map(), Date.now(), 1)?.model).toBe('subq-savant-1.4-free')
+    expect(pickWriter(writers, new Map(), Date.now(), 2)?.model).toBe('claude-haiku-5-5')
+  })
+
+  test('une tâche échouée deux fois est laissée de côté pendant 12 h', () => {
+    const now = 1_700_000_000_000
+    expect(isCoolingDown({}, 'translate-X-v1', now)).toBe(false)
+    expect(isCoolingDown({ 'translate-X-v1': { count: 1, at: now } }, 'translate-X-v1', now)).toBe(false)
+    const log = { 'translate-X-v1': { count: 2, at: now } }
+    expect(isCoolingDown(log, 'translate-X-v1', now + 60_000)).toBe(true)
+    expect(isCoolingDown(log, 'translate-X-v1', now + 13 * 60 * 60 * 1000)).toBe(false)
   })
 
   test("l'exemple de test du prompt n'utilise que l'apostrophe droite acceptée par Catala", () => {

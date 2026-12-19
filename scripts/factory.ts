@@ -28,7 +28,16 @@
  * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
  *    en lecture seule. L’échantillon ne vaut jamais avis de revue.
  */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
@@ -50,26 +59,141 @@ export function classifyCatalaCheck(code: number | null, diagnostic: string): Ca
   return { kind: 'invalid', diagnostic: diagnostic || `Catala a quitté avec le code ${code}.` }
 }
 
-/** Seul un exit 0 du compilateur autorise le dépôt. */
+/** Volume qui garde la bibliothèque standard compilée par `clerk start` (image épinglée). */
+const STDLIB_VOLUME = process.env.BDL_CATALA_STDLIB_VOLUME ?? 'bugdeloi-catala-stdlib'
+let stdlibReady: Promise<boolean> | null = null
+
+/**
+ * Prépare le volume `_build/libcatala` une seule fois par image : sans lui, `catala typecheck`
+ * refuse les fichiers qui appellent la bibliothèque standard (`Date.ajout_arrondi_inférieur`…),
+ * c'est-à-dire la majorité des traductions acceptées du corpus.
+ */
+async function ensureCatalaStdlib(image: string): Promise<boolean> {
+  if (!CONTAINER_ENGINE) return false
+  const inspect = Bun.spawn([CONTAINER_ENGINE, 'volume', 'inspect', STDLIB_VOLUME], {
+    stdout: 'ignore',
+    stderr: 'ignore',
+    timeout: 20_000,
+    killSignal: 'SIGKILL',
+  })
+  const exists = (await inspect.exited) === 0
+  if (!exists) {
+    const create = Bun.spawn([CONTAINER_ENGINE, 'volume', 'create', STDLIB_VOLUME], {
+      stdout: 'ignore',
+      stderr: 'ignore',
+      timeout: 20_000,
+      killSignal: 'SIGKILL',
+    })
+    if ((await create.exited) !== 0) return false
+  }
+  const probe = Bun.spawn(
+    [
+      CONTAINER_ENGINE,
+      'run',
+      '--rm',
+      '--pull=never',
+      '--network=none',
+      '--cpus=1',
+      '--memory=1g',
+      '--tmpfs',
+      '/tmp:rw,exec,size=512m,mode=1777',
+      '-v',
+      `${STDLIB_VOLUME}:/w`,
+      '-w',
+      '/w',
+      image,
+      'sh',
+      '-c',
+      'test -d _build/libcatala',
+    ],
+    { stdout: 'ignore', stderr: 'ignore', timeout: 60_000, killSignal: 'SIGKILL' },
+  )
+  if ((await probe.exited) === 0) return true
+  // Un seul constructeur à la fois : le volume est partagé par tous les travailleurs.
+  const lock = join(tmpdir(), 'bdl-catala-stdlib.lock')
+  let acquired = false
+  for (let i = 0; i < 120; i++) {
+    try {
+      mkdirSync(lock)
+      acquired = true
+      break
+    } catch {
+      try {
+        // Un constructeur interrompu laisse son verrou : au-delà de la durée maximale de
+        // construction (900 s), le verrou est périmé et peut être repris.
+        if (Date.now() - statSync(lock).mtimeMs > 900_000) rmSync(lock, { recursive: true, force: true })
+      } catch {}
+      await Bun.sleep(5_000)
+    }
+  }
+  if (!acquired) return false
+  try {
+    const build = Bun.spawn(
+      [
+        CONTAINER_ENGINE,
+        'run',
+        '--rm',
+        '--pull=never',
+        '--network=none',
+        '--cpus=2',
+        '--memory=2g',
+        '--tmpfs',
+        '/tmp:rw,exec,size=512m,mode=1777',
+        '-v',
+        `${STDLIB_VOLUME}:/w`,
+        '-w',
+        '/w',
+        image,
+        'sh',
+        '-c',
+        'test -d _build/libcatala || clerk start',
+      ],
+      { stdout: 'pipe', stderr: 'pipe', timeout: 900_000, killSignal: 'SIGKILL' },
+    )
+    const code = await build.exited
+    if (code !== 0) {
+      const diag = `${await new Response(build.stderr).text()}${await new Response(build.stdout).text()}`
+      console.error(`[factory] construction de la bibliothèque standard échouée :\n${diag.slice(0, 800)}`)
+    }
+    return code === 0
+  } finally {
+    rmSync(lock, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Compile un fichier avec la bibliothèque standard du corpus. Le fichier est copié dans le volume
+ * (nom unique pour que deux travailleurs ne se marchent pas dessus) puis supprimé.
+ * Seul un exit 0 du compilateur autorise le dépôt.
+ */
 export async function catalaTypecheckFile(content: string, name: string): Promise<CatalaCheckResult> {
   if (!CONTAINER_ENGINE) return { kind: 'unavailable', diagnostic: 'Podman ou Docker requis.' }
+  let image = process.env.BDL_CATALA_IMAGE
+  if (!image) {
+    const inspect = Bun.spawn([CONTAINER_ENGINE, 'image', 'inspect', LOCAL_CATALA_IMAGE], {
+      stdout: 'ignore',
+      stderr: 'ignore',
+      timeout: 10_000,
+      killSignal: 'SIGKILL',
+    })
+    image = (await inspect.exited) === 0 ? LOCAL_CATALA_IMAGE : REMOTE_CATALA_IMAGE
+  }
+  stdlibReady ??= ensureCatalaStdlib(image)
+  if (!(await stdlibReady)) {
+    stdlibReady = null
+    return {
+      kind: 'unavailable',
+      diagnostic: `bibliothèque standard Catala indisponible (volume ${STDLIB_VOLUME})`,
+    }
+  }
   const dir = mkdtempSync(join(tmpdir(), 'bdl-factory-cat-'))
-  const base = name.split('/').pop() || 'article.catala_fr'
-  const file = join(dir, base)
+  const base = (name.split('/').pop() || 'article.catala_fr').replace(/[^\w.-]/g, '_')
+  const inner = `essai_${Math.random().toString(36).slice(2, 10)}_${base}`
+  const file = join(dir, inner)
   try {
-    writeFileSync(file, content, 'utf8')
+    writeFileSync(file, `${content}\n`, 'utf8')
     chmodSync(dir, 0o755)
     chmodSync(file, 0o644)
-    let image = process.env.BDL_CATALA_IMAGE
-    if (!image) {
-      const inspect = Bun.spawn([CONTAINER_ENGINE, 'image', 'inspect', LOCAL_CATALA_IMAGE], {
-        stdout: 'ignore',
-        stderr: 'ignore',
-        timeout: 10_000,
-        killSignal: 'SIGKILL',
-      })
-      image = (await inspect.exited) === 0 ? LOCAL_CATALA_IMAGE : REMOTE_CATALA_IMAGE
-    }
     const res = Bun.spawn(
       [
         CONTAINER_ENGINE,
@@ -79,18 +203,19 @@ export async function catalaTypecheckFile(content: string, name: string): Promis
         '--network=none',
         '--read-only',
         '--cpus=1',
-        '--memory=512m',
+        '--memory=1g',
         '--tmpfs',
         '/tmp:rw,nodev,nosuid,size=64m,mode=1777',
         '-v',
-        `${dir}:/work:ro`,
+        `${STDLIB_VOLUME}:/work`,
+        '-v',
+        `${file}:/incoming.catala_fr:ro`,
         image,
-        'catala',
-        'typecheck',
-        '--color=never',
-        `/work/${base}`,
+        'sh',
+        '-c',
+        `cp /incoming.catala_fr /work/${inner} && cd /work && catala typecheck --color=never /work/${inner}; code=$?; rm -f /work/${inner}; exit $code`,
       ],
-      { stdout: 'pipe', stderr: 'pipe', timeout: 120_000, killSignal: 'SIGKILL' },
+      { stdout: 'pipe', stderr: 'pipe', timeout: 180_000, killSignal: 'SIGKILL' },
     )
     const [code, stderr, stdout] = await Promise.all([
       res.exited,
@@ -166,12 +291,16 @@ const QUOTA_RE =
   /free usage limit reached|rate limit|usage limit|hit your weekly limit|quota exceeded|too many requests|model is unavailable|upstream request failed|http\s*429|status\s*429|insufficient balance|payment required/i
 
 export const DEFAULT_WRITERS = [
-  'opencode-go/muse-ember-1.1-free',
+  'opencode-go/claude-haiku-5-5',
+  'opencode-go/gpt-5.6-luna',
+  'opencode-go/gemini-4-argon',
   'opencode-go/subq-savant-1.4-free',
-  'opencode-go/iceman-contributor-free',
-  'opencode/muse-ember-1.1-free',
+  'opencode-go/muse-ember-1.1-free',
   'opencode/subq-savant-1.4-free',
-  'opencode/deepseek-v4.1-flash-free',
+  'opencode/muse-ember-1.1-free',
+  'opencode/hy4-flash-free',
+  'opencode/iceman-free',
+  'opencode/nemotron-3.5-lightning-free',
 ]
 
 export function inferFamily(model: string): string {
@@ -849,6 +978,37 @@ export const TRANSLATE_TEST_EXAMPLE = [
   '```',
 ].join('\n')
 
+/**
+ * Squelette minimal d'un fichier accepté. Les modèles plaçaient l'assertion de date entre les
+ * déclarations, ce que `catala typecheck` refuse ; l'emplacement est donc montré, pas seulement décrit.
+ */
+export const TRANSLATE_SKELETON = [
+  '```catala',
+  '# Déclaration : seulement les types, aucune règle.',
+  "déclaration champ d'application ExempleArticle:",
+  '  entrée date_d_application contenu date',
+  '  entrée montant contenu argent',
+  '  résultat plafond contenu argent',
+  '',
+  "# Corps : l'assertion de date va ICI, en premier, puis les règles.",
+  "champ d'application ExempleArticle:",
+  '  # LEGIARTI…, version applicable du 2020-01-01 : la version ne vaut qu’à compter de cette date.',
+  '  assertion date_d_application >= |2020-01-01|',
+  '  # LEGIARTI…, alinéa 1 : citation de ce que la règle traduit.',
+  '  définition plafond égal à montant',
+  '',
+  '#[test]',
+  "déclaration champ d'application TestExempleArticle:",
+  "  cas champ d'application ExempleArticle",
+  '',
+  "champ d'application TestExempleArticle:",
+  '  définition cas.date_d_application égal à |2020-01-01|',
+  '  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.',
+  '  définition cas.montant égal à 100,00 €',
+  '  assertion cas.plafond = 100,00 €',
+  '```',
+].join('\n')
+
 function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, extraError?: string): string {
   const u = task.legal_units[0]
   const dateDebut = u?.date_debut ?? '2026-01-01'
@@ -861,11 +1021,13 @@ function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, e
     'Règles strictes :',
     `- Commence par : Interface \`${frozenVersion}\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
     `- Recopie la déclaration d’interface de la fiche N1 à l’identique, noms et accents compris (sans suffixe \`@vN\` dans le code Catala) ; ajoute seulement tes variables \`interne\`.`,
-    `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application, précédée d'une citation LEGI.`,
+    `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` DANS le bloc \`champ d'application\`, jamais entre les déclarations (voir le squelette ci-dessous).`,
     '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`) dans les trois lignes au-dessus.',
     '- N’invente jamais de mot-clé : la correspondance de motif s’écrit `selon x sous forme` puis `-- Cas : valeur` ; `combine tout x parmi l dans s initialement … avec …`.',
     "- Format de test attendu (jamais d’entrée/résultat directement dans un #[test]) ; dans le code, « champ d'application » prend une apostrophe droite :",
     TRANSLATE_TEST_EXAMPLE,
+    '- Squelette complet d’un fichier accepté (adapte les noms, garde cet ordre) :',
+    TRANSLATE_SKELETON,
     task.context_pack?.objective ? `\nObjectif guichet : ${task.context_pack.objective}` : '',
     extraError ? `\nCORRECTION EXIGÉE (erreur au tour précédent) :\n${extraError}` : '',
     n1Sheet ? `\n--- FICHE D’ANALYSE N1 FIGÉE ---\n${n1Sheet.slice(0, 5000)}` : '',
@@ -1248,13 +1410,90 @@ function parseArgs(argv: string[]) {
 /** Contributions acceptées depuis le lancement ; sert à espacer les cycles quand aucun rédacteur ne répond. */
 let acceptedCount = 0
 
+/**
+ * Durée pendant laquelle un rédacteur qui a renvoyé un plafond est écarté. Un quota hebdomadaire ne
+ * revient pas dans la minute ; réessayer à chaque article ne produirait que des 429 en série.
+ */
+export const WRITER_COOLDOWN_MS = 30 * 60 * 1000
+
+/**
+ * Premier rédacteur encore disponible. L'ancien index monotone écartait les modèles gratuits qui
+ * fonctionnaient dès qu'un modèle payant plafonné l'avait fait avancer d'un cran : tout le reste du
+ * cycle échouait alors en « tous les rédacteurs épuisés ».
+ */
+export function pickWriter(
+  writers: ModelSpec[],
+  limitedUntil: Map<string, number>,
+  now = Date.now(),
+  offset = 0,
+): ModelSpec | null {
+  if (writers.length === 0) return null
+  const start = ((offset % writers.length) + writers.length) % writers.length
+  const rotated = [...writers.slice(start), ...writers.slice(0, start)]
+  return rotated.find((w) => (limitedUntil.get(w.raw) ?? 0) <= now) ?? null
+}
+
+/** Journal local des tâches déjà échouées, pour ne pas les reprendre en boucle toutes les 10 min. */
+const FAILURE_LOG = join(import.meta.dir, '..', '.bdl', 'factory-failures.json')
+export const FAILURE_COOLDOWN_MS = 12 * 60 * 60 * 1000
+export const FAILURE_GIVE_UP = 2
+
+export type FailureLog = Record<string, { count: number; at: number }>
+
+export function readFailureLog(path = FAILURE_LOG): FailureLog {
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as FailureLog
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeFailureLog(log: FailureLog, path = FAILURE_LOG) {
+  try {
+    mkdirSync(join(path, '..'), { recursive: true })
+    writeFileSync(path, `${JSON.stringify(log)}\n`, 'utf8')
+  } catch (err) {
+    console.error(`[factory] journal des échecs non écrit : ${String(err)}`)
+  }
+}
+
+/**
+ * Une tâche déjà échouée `FAILURE_GIVE_UP` fois est laissée de côté `FAILURE_COOLDOWN_MS` : sans cela
+ * un article intraduisible est repris à chaque cycle et consomme le quota des modèles qui répondent.
+ */
+export function isCoolingDown(log: FailureLog, taskId: string, now = Date.now()): boolean {
+  const entry = log[taskId]
+  if (!entry || entry.count < FAILURE_GIVE_UP) return false
+  return now - entry.at < FAILURE_COOLDOWN_MS
+}
+
+function rememberFailure(taskIds: string[]) {
+  const log = readFailureLog()
+  const now = Date.now()
+  for (const id of taskIds) log[id] = { count: (log[id]?.count ?? 0) + 1, at: now }
+  writeFailureLog(log)
+}
+
+function forgetFailure(taskIds: string[]) {
+  const log = readFailureLog()
+  let touched = false
+  for (const id of taskIds) {
+    if (id in log) {
+      delete log[id]
+      touched = true
+    }
+  }
+  if (touched) writeFailureLog(log)
+}
+
 async function runSingleBatch(
   runner: Runner,
   opts: ReturnType<typeof parseArgs>,
   ghBin: string | null,
-  writerIdxRef: { current: number },
+  limitedUntil: Map<string, number>,
 ): Promise<boolean> {
-  const primaryWriter = opts.writers[writerIdxRef.current]
+  const primaryWriter = pickWriter(opts.writers, limitedUntil)
   if (!primaryWriter) {
     console.error('[factory] Tous les rédacteurs ont atteint leur plafond.')
     return false
@@ -1275,12 +1514,16 @@ async function runSingleBatch(
 
   const claims: Claim[] = []
   const skippedLeases: string[] = []
+  const coolingLeases: string[] = []
+  const failures = readFailureLog()
   for (const c of rawClaims) {
     const rawPath = c.task.allowed_paths[0] ?? `corpus/analyses/${c.task.legal_units[0]?.legiarti}.md`
     const relPath = rawPath.startsWith('corpus/') ? rawPath : `corpus/${rawPath}`
     const onMain = Bun.spawnSync(['git', 'cat-file', '-e', `origin/main:${relPath}`]).exitCode === 0
     if (onMain || openPrFiles.has(relPath)) {
       skippedLeases.push(c.lease)
+    } else if (isCoolingDown(failures, c.task.id)) {
+      coolingLeases.push(c.lease)
     } else {
       claims.push(c)
     }
@@ -1290,6 +1533,12 @@ async function runSingleBatch(
       `[factory] ${skippedLeases.length} doublon(s) déjà sur main ou en PR ouverte écarté(s) avant appel LLM.`,
     )
     void releaseLeases(opts.origin, skippedLeases, 'other')
+  }
+  if (coolingLeases.length > 0) {
+    console.log(
+      `[factory] ${coolingLeases.length} tâche(s) déjà échouée(s) ${FAILURE_GIVE_UP} fois, laissée(s) de côté 12 h.`,
+    )
+    void releaseLeases(opts.origin, coolingLeases, 'other')
   }
   if (claims.length === 0) {
     console.log('[factory] Lot entièrement déjà couvert, passage au lot suivant.')
@@ -1316,8 +1565,10 @@ async function runSingleBatch(
   const failedClaims: Claim[] = []
   const missingDepClaims: Claim[] = []
   const queue = [...claims]
+  // Un modèle gratuit rend souvent un 429 passager : deux essais espacés avant de le déclarer épuisé.
+  const quotaHits = new Map<string, number>()
 
-  async function worker() {
+  async function worker(workerIndex: number) {
     while (queue.length > 0) {
       const claim = queue.shift()
       if (!claim) break
@@ -1347,8 +1598,10 @@ async function runSingleBatch(
       let done = false
       let missingDep = false
       let attempts = 0
-      while (attempts < 3 && writerIdxRef.current < opts.writers.length) {
-        const writer = opts.writers[writerIdxRef.current]
+      while (attempts < 3) {
+        // Chaque travailleur part d'un rédacteur différent : les modèles gratuits sont ainsi répartis
+        // au lieu d'être tous sollicités en même temps, ce qui déclenche leurs limites de débit.
+        const writer = pickWriter(opts.writers, limitedUntil, Date.now(), workerIndex + attempts)
         if (!writer) break
         attempts++
         console.log(`[EN COURS] ${relPath} (${writer.model})`)
@@ -1360,8 +1613,21 @@ async function runSingleBatch(
               : buildOraclePrompt(claim.task, bofipExcerpts, opts.handle, writer, lastErr)
         const res = await runModel(runner, writer, prompt)
         if (res.quota) {
-          console.error(`[factory] Plafond/indispo sur ${writer.raw} — bascule sur le rédacteur suivant.`)
-          writerIdxRef.current++
+          const isFree = writer.model.endsWith('-free')
+          const hits = (quotaHits.get(writer.raw) ?? 0) + 1
+          quotaHits.set(writer.raw, hits)
+          if (isFree && hits < 3) {
+            console.error(
+              `[factory] Plafond/indispo sur ${writer.raw} (${hits}/2) — nouvelle tentative dans 20 s.`,
+            )
+            await Bun.sleep(20_000)
+            attempts--
+            continue
+          }
+          console.error(
+            `[factory] Plafond/indispo sur ${writer.raw} — ${String(res.out).slice(0, 160).replace(/\s+/g, ' ')} — bascule sur le rédacteur suivant.`,
+          )
+          limitedUntil.set(writer.raw, Date.now() + WRITER_COOLDOWN_MS)
           attempts--
           continue
         }
@@ -1396,6 +1662,7 @@ async function runSingleBatch(
         }
         if (errs.length === 0) {
           okClaims.push({ claim, path: relPath, content: fullContent, writer, attempts })
+          forgetFailure([claim.task.id])
           console.log(`[OK] ${relPath} (${writer.model}, ${attempts} essai(s))`)
           acceptedCount++
           done = true
@@ -1414,7 +1681,7 @@ async function runSingleBatch(
   }
 
   try {
-    await Promise.all(Array.from({ length: Math.min(effConc, claims.length) }, () => worker()))
+    await Promise.all(Array.from({ length: Math.min(effConc, claims.length) }, (_, i) => worker(i)))
   } finally {
     clearInterval(beatTimer)
   }
@@ -1432,6 +1699,7 @@ async function runSingleBatch(
     )
   }
   if (failedClaims.length > 0) {
+    rememberFailure(failedClaims.map((c) => c.task.id))
     await releaseLeases(
       opts.origin,
       failedClaims.map((c) => c.lease),
@@ -1550,7 +1818,7 @@ async function runSingleBatch(
       writeFileSync(item.path, item.content, 'utf8')
     }
   }
-  return writerIdxRef.current < opts.writers.length
+  return pickWriter(opts.writers, limitedUntil) !== null
 }
 
 async function main() {
@@ -1613,18 +1881,18 @@ async function main() {
     return
   }
 
-  const writerIdxRef = { current: 0 }
+  const limitedUntil = new Map<string, number>()
   for (let round = 1; round <= opts.loop; round++) {
-    // Tous les rédacteurs ont renvoyé un plafond : inutile de sortir, le prochain créneau peut rouvrir.
-    if (writerIdxRef.current >= opts.writers.length) {
-      console.log('[factory] Tous les rédacteurs ont atteint leur plafond ; nouvelle tentative dans 30 min.')
-      await Bun.sleep(30 * 60 * 1000)
-      writerIdxRef.current = 0
-    }
     console.log(`[factory] === Cycle ${round} ===`)
     const before = acceptedCount
-    const keepGoing = await runSingleBatch(runner, opts, ghBin, writerIdxRef)
-    if (!keepGoing) break
+    const keepGoing = await runSingleBatch(runner, opts, ghBin, limitedUntil)
+    if (!keepGoing) {
+      if (pickWriter(opts.writers, limitedUntil) !== null) break
+      // Tous les rédacteurs renvoient un plafond : inutile de sortir, un créneau peut se rouvrir.
+      console.log('[factory] Tous les rédacteurs sont plafonnés ; nouvelle tentative dans 30 min.')
+      await Bun.sleep(30 * 60 * 1000)
+      continue
+    }
     if (acceptedCount === before) {
       console.log('[factory] Aucune contribution acceptée à ce cycle ; pause de 5 min avant le suivant.')
       await Bun.sleep(5 * 60 * 1000)
