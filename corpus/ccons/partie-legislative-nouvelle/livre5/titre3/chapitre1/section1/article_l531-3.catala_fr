@@ -1,0 +1,87 @@
+#### Article L531-3|LEGIARTI000032224852
+
+Le non-respect de la mesure de consignation mentionnée à l'article L. 512-26 est puni d'un emprisonnement de deux ans et d'une amende de 300 000 euros.
+
+Interface `NonRespectConsignationL531_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et la qualification du non-respect de la mesure de consignation mentionnée à l'article L. 512-26 (présente vraie ou fausse, absente si elle n'est pas établie) ; la sortie énumère les peines encourues par l'article L. 531-3, sans décrire la peine effectivement prononcée. L'article L. 512-26 n'est ni reproduit ni recalculé.
+
+```catala
+déclaration structure PeinesL531_3:
+  donnée emprisonnement_maximal contenu durée
+  donnée amende_maximale contenu argent
+
+déclaration énumération IssuePeineL531_3:
+  -- AucunePeineParCetArticleL531_3
+  -- PeineÀQualifierL531_3
+  -- PeinesEncouruesL531_3 contenu PeinesL531_3
+
+déclaration champ d'application NonRespectConsignationL531_3:
+  entrée date_d_application contenu date
+  entrée appréciation_non_respect_de_la_mesure_de_consignation_mentionnée_à_l_article_L512_26 contenu optionnel de booléen
+  résultat issue contenu IssuePeineL531_3
+  interne emprisonnement_maximal_encouru contenu durée
+  interne amende_maximale_encourue contenu argent
+
+champ d'application NonRespectConsignationL531_3:
+  # LEGIARTI000032224852, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L531-3, alinéa unique : « Le non-respect de la mesure de consignation mentionnée à l'article L. 512-26 est puni d'un emprisonnement de deux ans et d'une amende de 300 000 euros. »
+  # Deux ans d'emprisonnement.
+  définition emprisonnement_maximal_encouru égal à 2 an
+
+  # Article L531-3, alinéa unique : 300 000 euros d'amende.
+  définition amende_maximale_encourue égal à 300 000 €
+
+  # Article L531-3, alinéa unique : la qualification du non-respect est reçue en entrée ;
+  # absente, elle n'est pas établie et la peine reste à qualifier.
+  définition issue égal à
+    selon appréciation_non_respect_de_la_mesure_de_consignation_mentionnée_à_l_article_L512_26 sous forme
+    -- Présent contenu non_respect :
+      (si non_respect alors
+        PeinesEncouruesL531_3 contenu (PeinesL531_3 {
+          -- emprisonnement_maximal: emprisonnement_maximal_encouru
+          -- amende_maximale: amende_maximale_encourue
+        })
+      sinon AucunePeineParCetArticleL531_3)
+    -- Absent : PeineÀQualifierL531_3
+
+#[test]
+déclaration champ d'application TestAucunePeineL531_3:
+  cas champ d'application NonRespectConsignationL531_3
+
+champ d'application TestAucunePeineL531_3:
+  # LEGIARTI000032224852, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la mesure de consignation est réputée respectée ; aucune peine n'est encourue par cet article.
+  définition cas.appréciation_non_respect_de_la_mesure_de_consignation_mentionnée_à_l_article_L512_26 égal à Présent contenu faux
+  assertion cas.issue = AucunePeineParCetArticleL531_3
+
+#[test]
+déclaration champ d'application TestPeineÀQualifierL531_3:
+  cas champ d'application NonRespectConsignationL531_3
+
+champ d'application TestPeineÀQualifierL531_3:
+  # LEGIARTI000032224852, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la qualification du non-respect n'est pas établie.
+  définition cas.appréciation_non_respect_de_la_mesure_de_consignation_mentionnée_à_l_article_L512_26 égal à Absent
+  assertion cas.issue = PeineÀQualifierL531_3
+
+#[test]
+déclaration champ d'application TestPeinesEncouruesL531_3:
+  cas champ d'application NonRespectConsignationL531_3
+
+champ d'application TestPeinesEncouruesL531_3:
+  # LEGIARTI000032224852, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la mesure de consignation est réputée non respectée.
+  définition cas.appréciation_non_respect_de_la_mesure_de_consignation_mentionnée_à_l_article_L512_26 égal à Présent contenu vrai
+  assertion cas.issue = PeinesEncouruesL531_3 contenu (PeinesL531_3 {
+    # Article L531-3, alinéa unique : deux ans d'emprisonnement.
+    -- emprisonnement_maximal: 2 an
+    # Article L531-3, alinéa unique : 300 000 euros d'amende.
+    -- amende_maximale: 300 000 €
+  })
+```
