@@ -1,0 +1,305 @@
+#### Article R1255-6|LEGIARTI000031814204
+
+Le fait de ne pas faire figurer sur les documents concernant l'entreprise de travail temporaire, notamment sur les contrats de mise à disposition et les contrats de mission, le nom et l'adresse du garant ainsi que la référence à l'article L. 1251-49, en méconnaissance des dispositions du premier alinéa de l'article R. 1251-15 est puni de l'amende prévue pour les contraventions de la deuxième classe. Le fait de méconnaître les dispositions relatives à l'affichage des informations sur la garantie financière prévu au second alinéa de l'article R. 1251-15, est puni de la même peine.
+
+Interface `TravR1255_6@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'indication que le document concerne l'entreprise de travail temporaire, l'état des mentions du document et celui de l'affichage de la garantie financière ; la sortie qualifie la contravention de deuxième classe, l'absence de contravention, le cas à qualifier ou le hors-champ.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravR1255_6ÉtatMention:
+  -- MentionPrésenteR1255_6
+  -- MentionManquanteR1255_6
+  -- MentionInconnueR1255_6
+
+déclaration énumération TravR1255_6IssueContravention:
+  -- R1255_6DeuxièmeClasse
+  -- R1255_6AucuneContravention
+  -- R1255_6ÀQualifier
+  -- R1255_6HorsChamp
+
+déclaration structure TravR1255_6MentionsDocument:
+  donnée nom_du_garant contenu TravR1255_6ÉtatMention
+  donnée adresse_du_garant contenu TravR1255_6ÉtatMention
+  donnée référence_à_l_article_l1251_49 contenu TravR1255_6ÉtatMention
+
+déclaration champ d'application TravR1255_6:
+  entrée date_d_application contenu date
+  entrée document_concerne_l_entreprise_de_travail_temporaire contenu booléen
+  entrée mentions_du_document contenu TravR1255_6MentionsDocument
+  entrée informations_sur_la_garantie_financière_affichées contenu TravR1255_6ÉtatMention
+  résultat issue_contravention contenu TravR1255_6IssueContravention
+  interne une_mention_manque contenu booléen
+  interne une_mention_est_inconnue contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR1255_6:
+  # LEGIARTI000031814204, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R1255-6, premier alinéa : le nom du garant, son adresse et la référence à l'article L. 1251-49 doivent figurer sur le document.
+  définition une_mention_manque égal à
+    (mentions_du_document.nom_du_garant = MentionManquanteR1255_6)
+    ou (mentions_du_document.adresse_du_garant = MentionManquanteR1255_6)
+    ou (mentions_du_document.référence_à_l_article_l1251_49 = MentionManquanteR1255_6)
+
+  # Article R1255-6, premier alinéa : une mention inconnue n'établit aucun manquement.
+  définition une_mention_est_inconnue égal à
+    (mentions_du_document.nom_du_garant = MentionInconnueR1255_6)
+    ou (mentions_du_document.adresse_du_garant = MentionInconnueR1255_6)
+    ou (mentions_du_document.référence_à_l_article_l1251_49 = MentionInconnueR1255_6)
+
+  # Article R1255-6, premier et second alinéas : un manquement établi est puni de la contravention de deuxième classe ; une information seule manquante reste à qualifier ; hors champ, le document ne concerne pas l'entreprise de travail temporaire et l'affichage est conforme.
+  définition issue_contravention égal à
+    # Second alinéa : l'affichage des informations sur la garantie financière manque.
+    si informations_sur_la_garantie_financière_affichées = MentionManquanteR1255_6 alors R1255_6DeuxièmeClasse
+    # Premier alinéa : une mention obligatoire manque sur un document concernant l'entreprise de travail temporaire.
+    sinon si document_concerne_l_entreprise_de_travail_temporaire et une_mention_manque alors R1255_6DeuxièmeClasse
+    # Second alinéa : l'affichage est inconnu, aucune contravention n'est établie.
+    sinon si informations_sur_la_garantie_financière_affichées = MentionInconnueR1255_6 alors R1255_6ÀQualifier
+    # Premier alinéa : une mention est inconnue, aucune contravention n'est établie.
+    sinon si document_concerne_l_entreprise_de_travail_temporaire et une_mention_est_inconnue alors R1255_6ÀQualifier
+    # Premier et second alinéas : document concerné, mentions et affichage présents.
+    sinon si document_concerne_l_entreprise_de_travail_temporaire alors R1255_6AucuneContravention
+    # Hors champ : document non concerné et affichage conforme.
+    sinon R1255_6HorsChamp
+
+#[test]
+déclaration champ d'application TestTravR1255_6ToutPrésent:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6ToutPrésent:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document concerné, toutes les mentions et l'affichage présents.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6AucuneContravention
+
+#[test]
+déclaration champ d'application TestTravR1255_6DocumentNonConcerné:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6DocumentNonConcerné:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seul le booléen de champ est mis à faux, tout le reste est conforme ; hors champ.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à faux
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6HorsChamp
+
+#[test]
+déclaration champ d'application TestTravR1255_6DocumentNonConcernéMentionsInconnues:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6DocumentNonConcernéMentionsInconnues:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : document non concerné et mentions inconnues ; le premier alinéa ne s'applique pas, l'inconnue ne bloque pas le hors-champ.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à faux
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionInconnueR1255_6
+    -- adresse_du_garant: MentionInconnueR1255_6
+    -- référence_à_l_article_l1251_49: MentionInconnueR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6HorsChamp
+
+#[test]
+déclaration champ d'application TestTravR1255_6NomManquant:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6NomManquant:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seul le nom du garant manque ; contravention de deuxième classe.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionManquanteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_6AdresseManquante:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6AdresseManquante:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seule l'adresse du garant manque ; contravention de deuxième classe.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionManquanteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_6RéférenceManquante:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6RéférenceManquante:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seule la référence à l'article L. 1251-49 manque ; contravention de deuxième classe.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionManquanteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_6NomInconnu:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6NomInconnu:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seul le nom du garant est inconnu ; aucune contravention établie, cas à qualifier.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionInconnueR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_6AdresseInconnue:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6AdresseInconnue:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seule l'adresse du garant est inconnue ; aucune contravention établie, cas à qualifier.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionInconnueR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_6RéférenceInconnue:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6RéférenceInconnue:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seule la référence à l'article L. 1251-49 est inconnue ; aucune contravention établie, cas à qualifier.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionInconnueR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionPrésenteR1255_6
+  assertion essai.issue_contravention = R1255_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_6AffichageManquant:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6AffichageManquant:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : mentions présentes mais affichage manquant ; contravention de deuxième classe (second alinéa).
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionManquanteR1255_6
+  assertion essai.issue_contravention = R1255_6DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_6AffichageInconnu:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6AffichageInconnu:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : mentions présentes, affichage inconnu ; aucune contravention établie, cas à qualifier.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionInconnueR1255_6
+  assertion essai.issue_contravention = R1255_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_6DocumentNonConcernéAffichageManquant:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6DocumentNonConcernéAffichageManquant:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : document non concerné mais affichage manquant, qui est en cause ; contravention de deuxième classe, pas hors champ.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à faux
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionManquanteR1255_6
+  assertion essai.issue_contravention = R1255_6DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_6DocumentNonConcernéAffichageInconnu:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6DocumentNonConcernéAffichageInconnu:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : document non concerné mais affichage inconnu ; l'affichage n'étant pas établi conforme, pas de hors champ, cas à qualifier.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à faux
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionPrésenteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionInconnueR1255_6
+  assertion essai.issue_contravention = R1255_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_6ManquementPrimeSurInformationInconnue:
+  essai champ d'application TravR1255_6
+
+champ d'application TestTravR1255_6ManquementPrimeSurInformationInconnue:
+  # LEGIARTI000031814204, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une mention manque et l'affichage est inconnu ; le manquement établi prime, contravention de deuxième classe.
+  définition essai.document_concerne_l_entreprise_de_travail_temporaire égal à vrai
+  définition essai.mentions_du_document égal à TravR1255_6MentionsDocument {
+    -- nom_du_garant: MentionManquanteR1255_6
+    -- adresse_du_garant: MentionPrésenteR1255_6
+    -- référence_à_l_article_l1251_49: MentionPrésenteR1255_6
+  }
+  définition essai.informations_sur_la_garantie_financière_affichées égal à MentionInconnueR1255_6
+  assertion essai.issue_contravention = R1255_6DeuxièmeClasse
+```
