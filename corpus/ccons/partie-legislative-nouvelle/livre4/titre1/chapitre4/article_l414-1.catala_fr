@@ -1,0 +1,90 @@
+#### Article L414-1|LEGIARTI000032225458
+
+Les établissements traitant par ionisation des denrées destinées à l'alimentation humaine ou animale font l'objet d'un agrément par l'autorité administrative dans des conditions prévues par décret en Conseil d'Etat. Toutefois, l'agrément n'est pas requis lorsque ces établissements traitent par ionisation des denrées dont la liste est définie par décret en Conseil d'Etat.
+
+Interface `ConsoL414_1AgrementIonisation@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité d'établissement traitant des denrées par ionisation et le statut des denrées au regard de la liste fixée par décret en Conseil d'Etat ; la sortie donne le régime d'agrément applicable. Les conditions de l'agrément délivré par l'autorité administrative sont renvoyées à un décret en Conseil d'Etat et restent hors périmètre.
+
+```catala
+déclaration énumération StatutListeDécretIonisation:
+  -- DenréeSurListeDéfinieParDécret
+  -- DenréeHorsListeDéfinieParDécret
+  -- StatutListeNonReçu
+
+déclaration énumération RégimeAgrémentIonisationL414_1:
+  -- AgrémentRequis
+  -- AgrémentNonRequisParException
+  -- DonnéeManquante
+  -- HorsChamp
+
+déclaration champ d'application ConsoL414_1AgrementIonisation:
+  entrée date_d_application contenu date
+  entrée établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale contenu booléen
+  entrée statut_des_denrées_au_regard_de_la_liste_définie_par_décret contenu StatutListeDécretIonisation
+  résultat régime_agrément contenu RégimeAgrémentIonisationL414_1
+
+champ d'application ConsoL414_1AgrementIonisation:
+  # LEGIARTI000032225458, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L414-1, première phrase : les établissements traitant par ionisation des denrées destinées à l'alimentation humaine ou animale font l'objet d'un agrément, sauf exception ci-dessous.
+  définition régime_agrément sous condition (établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale et (statut_des_denrées_au_regard_de_la_liste_définie_par_décret = DenréeHorsListeDéfinieParDécret)) conséquence égal à AgrémentRequis
+
+  # Article L414-1, deuxième phrase : « Toutefois, l'agrément n'est pas requis lorsque ces établissements traitent par ionisation des denrées dont la liste est définie par décret en Conseil d'Etat. »
+  définition régime_agrément sous condition (établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale et (statut_des_denrées_au_regard_de_la_liste_définie_par_décret = DenréeSurListeDéfinieParDécret)) conséquence égal à AgrémentNonRequisParException
+
+  # Article L414-1 : le statut de la liste n'est pas reçu, la donnée manque sans présumer que la denrée est hors liste.
+  définition régime_agrément sous condition (établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale et (statut_des_denrées_au_regard_de_la_liste_définie_par_décret = StatutListeNonReçu)) conséquence égal à DonnéeManquante
+
+  # Article L414-1, première phrase : hors du champ défini par le traitement par ionisation de denrées destinées à l'alimentation humaine ou animale, l'article ne s'applique pas.
+  définition régime_agrément sous condition non établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale conséquence égal à HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL414_1SurListe:
+  cas champ d'application ConsoL414_1AgrementIonisation
+
+champ d'application TestConsoL414_1SurListe:
+  # LEGIARTI000032225458, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; denrées traitées figurant sur la liste, l'agrément n'est pas requis par exception.
+  définition cas.établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale égal à vrai
+  définition cas.statut_des_denrées_au_regard_de_la_liste_définie_par_décret égal à DenréeSurListeDéfinieParDécret
+  assertion cas.régime_agrément = AgrémentNonRequisParException
+
+#[test]
+déclaration champ d'application TestConsoL414_1HorsChamp:
+  cas champ d'application ConsoL414_1AgrementIonisation
+
+champ d'application TestConsoL414_1HorsChamp:
+  # LEGIARTI000032225458, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'établissement ne traite pas les denrées par ionisation, l'article ne s'applique pas.
+  définition cas.établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale égal à faux
+  définition cas.statut_des_denrées_au_regard_de_la_liste_définie_par_décret égal à DenréeHorsListeDéfinieParDécret
+  assertion cas.régime_agrément = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL414_1HorsListe:
+  cas champ d'application ConsoL414_1AgrementIonisation
+
+champ d'application TestConsoL414_1HorsListe:
+  # LEGIARTI000032225458, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; denrées traitées hors de la liste, l'agrément est requis.
+  définition cas.établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale égal à vrai
+  définition cas.statut_des_denrées_au_regard_de_la_liste_définie_par_décret égal à DenréeHorsListeDéfinieParDécret
+  assertion cas.régime_agrément = AgrémentRequis
+
+#[test]
+déclaration champ d'application TestConsoL414_1StatutNonReçu:
+  cas champ d'application ConsoL414_1AgrementIonisation
+
+champ d'application TestConsoL414_1StatutNonReçu:
+  # LEGIARTI000032225458, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le statut de la liste n'est pas reçu, la donnée manque.
+  définition cas.établissement_traite_par_ionisation_des_denrées_destinées_à_l_alimentation_humaine_ou_animale égal à vrai
+  définition cas.statut_des_denrées_au_regard_de_la_liste_définie_par_décret égal à StatutListeNonReçu
+  assertion cas.régime_agrément = DonnéeManquante
+```
