@@ -1,0 +1,234 @@
+#### Article L313-51|LEGIARTI000031094576
+
+Un arrêté du ministre chargé de l'économie précise les modalités, les délais et le plafond d'indemnisation. Dans les conditions et selon les modalités prescrites à l'article L. 313-50 et au présent article, le mécanisme de garantie des cautions prend en charge rétroactivement les engagements de caution exigés par un texte législatif ou réglementaire octroyés par tout établissement de crédit ou société de financement ayant fait l'objet d'une procédure de sauvegarde ou de redressement judiciaire ouverte après le 1er janvier 1996 et qui n'a pu intégralement honorer ces engagements. Pour l'application de ces dispositions, le fonds de garantie des dépôts et de résolution assume, dès l'agrément du président de son directoire, la charge financière de ces engagements de caution pour le compte du mécanisme de garantie des cautions jusqu'au premier appel des cotisations affectées à ce mécanisme. La charge supportée du fait de cette intervention par le fonds de garantie des dépôts et de résolution est alors imputée sur le mécanisme de garantie des cautions. Nonobstant les dispositions de l'article L. 621-46 du code de commerce, les sommes versées par le mécanisme de garantie à ce titre confèrent au fonds de garantie des dépôts et de résolution un droit à répartition de dividende identique à celui des autres créanciers chirographaires admis à cette répartition.
+
+Interface `GarantieCautionsL313_51@v1`. Version applicable à compter du 2015-08-22, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'état de la procédure collective et trois booléens décrivant l'engagement de caution ; la sortie indique si le mécanisme de garantie des cautions prend en charge rétroactivement cet engagement. Les modalités, délais et plafonds d'indemnisation, renvoyés à un arrêté, sont hors du calcul.
+
+```catala
+déclaration énumération TypeProcédureCollectiveL313_51:
+  -- Sauvegarde
+  -- RedressementJudiciaire
+  -- AutreProcédureCollective
+
+déclaration structure ProcédureOuverteL313_51:
+  donnée type_de_procédure contenu TypeProcédureCollectiveL313_51
+  donnée date_d_ouverture contenu optionnel de date
+
+déclaration énumération ÉtatProcédureCollectiveL313_51:
+  -- AucuneProcédureCollective
+  -- ProcédureCollectiveOuverte contenu ProcédureOuverteL313_51
+  -- ÉtatProcédureInconnu
+
+déclaration énumération PriseEnChargeL313_51:
+  -- PriseEnChargeApplicable
+  -- PriseEnChargeNonApplicable
+  -- PriseEnChargeÀQualifier
+
+déclaration champ d'application GarantieCautionsL313_51:
+  entrée date_d_application contenu date
+  entrée procédure_collective contenu ÉtatProcédureCollectiveL313_51
+  entrée engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire contenu booléen
+  entrée établissement_de_crédit_ou_société_de_financement_concerné contenu booléen
+  entrée engagements_intégralement_honorés contenu booléen
+  résultat prise_en_charge_rétroactive_par_le_mécanisme contenu PriseEnChargeL313_51
+  interne conditions_préalables_réunies contenu booléen
+  interne issue_de_la_procédure contenu PriseEnChargeL313_51
+
+champ d'application GarantieCautionsL313_51:
+  # LEGIARTI000031094576, version applicable du 2015-08-22 : la version analysée ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2015-08-22|
+  # Article L313-51, deuxième phrase : l'engagement doit être exigé par un texte législatif ou réglementaire, octroyé par un établissement de crédit ou une société de financement, et ne pas avoir été intégralement honoré.
+  définition conditions_préalables_réunies égal à
+    engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire
+    et établissement_de_crédit_ou_société_de_financement_concerné
+    et non engagements_intégralement_honorés
+  # Article L313-51, deuxième phrase : sans procédure collective ouverte, la prise en charge est écartée ; l'état inconnu reste à qualifier.
+  # Article L313-51, deuxième phrase : seules la sauvegarde et le redressement judiciaire sont visés, à l'exclusion d'une liquidation judiciaire directe.
+  définition issue_de_la_procédure égal à
+    selon procédure_collective sous forme
+    -- AucuneProcédureCollective : PriseEnChargeNonApplicable
+    -- ÉtatProcédureInconnu : PriseEnChargeÀQualifier
+    -- ProcédureCollectiveOuverte contenu procédure : (selon procédure.type_de_procédure sous forme
+    -- AutreProcédureCollective : PriseEnChargeNonApplicable
+    -- Sauvegarde : (selon procédure.date_d_ouverture sous forme
+    # Article L313-51, deuxième phrase : « ouverte après le 1er janvier 1996 » ; cette date est exclue.
+    -- Présent contenu date_ouverture : si date_ouverture > |1996-01-01| alors PriseEnChargeApplicable sinon PriseEnChargeNonApplicable
+    -- Absent : PriseEnChargeÀQualifier)
+    -- RedressementJudiciaire : (selon procédure.date_d_ouverture sous forme
+    # Article L313-51, deuxième phrase : même seuil du 1er janvier 1996 pour le redressement judiciaire, date exclue.
+    -- Présent contenu date_ouverture : si date_ouverture > |1996-01-01| alors PriseEnChargeApplicable sinon PriseEnChargeNonApplicable
+    -- Absent : PriseEnChargeÀQualifier))
+  # Article L313-51, deuxième phrase : la prise en charge rétroactive n'intervient que si les conditions préalables sont réunies ; à défaut elle est écartée.
+  définition prise_en_charge_rétroactive_par_le_mécanisme égal à
+    si conditions_préalables_réunies alors issue_de_la_procédure sinon PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestApplicableSauvegardeApres1996:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestApplicableSauvegardeApres1996:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sauvegarde ouverte le 1996-01-02, donc après le seuil.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Présent contenu |1996-01-02| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeApplicable
+
+#[test]
+déclaration champ d'application TestApplicableRedressement:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestApplicableRedressement:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; redressement judiciaire ouvert le 2000-06-15.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: RedressementJudiciaire -- date_d_ouverture: Présent contenu |2000-06-15| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableSansTexte:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableSansTexte:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : l'engagement n'est pas exigé par un texte ; les autres valeurs sont favorables pour isoler la condition.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à faux
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Présent contenu |2000-01-01| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableSansEtablissement:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableSansEtablissement:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : l'engagement n'est pas octroyé par un établissement de crédit ou une société de financement.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à faux
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Présent contenu |2000-01-01| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableHonorés:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableHonorés:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : les engagements ont été intégralement honorés.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à vrai
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Présent contenu |2000-01-01| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableAucuneProcédure:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableAucuneProcédure:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : aucune procédure collective n'est ouverte.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à AucuneProcédureCollective
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableAutreProcédure:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableAutreProcédure:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : liquidation judiciaire directe, seul le texte visant sauvegarde et redressement est écarté.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: AutreProcédureCollective -- date_d_ouverture: Présent contenu |2000-01-01| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableDateSeuil:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableDateSeuil:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : sauvegarde ouverte le 1996-01-01, jour exclu par « après le 1er janvier 1996 ».
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Présent contenu |1996-01-01| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableAvantSeuil:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestNonApplicableAvantSeuil:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : sauvegarde ouverte le 1995-12-31, juste avant le seuil.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Présent contenu |1995-12-31| })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeNonApplicable
+
+#[test]
+déclaration champ d'application TestÀQualifierÉtatInconnu:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestÀQualifierÉtatInconnu:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : état de la procédure inconnu, aucune conclusion n'est possible.
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ÉtatProcédureInconnu
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestÀQualifierDateAbsenteSauvegarde:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestÀQualifierDateAbsenteSauvegarde:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : sauvegarde dont la date d'ouverture est inconnue (Absent).
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: Sauvegarde -- date_d_ouverture: Absent })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestÀQualifierDateAbsenteRedressement:
+  cas champ d'application GarantieCautionsL313_51
+
+champ d'application TestÀQualifierDateAbsenteRedressement:
+  # LEGIARTI000031094576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : redressement judiciaire dont la date d'ouverture est inconnue (Absent).
+  définition cas.engagement_de_caution_exigé_par_un_texte_législatif_ou_réglementaire égal à vrai
+  définition cas.établissement_de_crédit_ou_société_de_financement_concerné égal à vrai
+  définition cas.engagements_intégralement_honorés égal à faux
+  définition cas.procédure_collective égal à ProcédureCollectiveOuverte contenu (ProcédureOuverteL313_51 { -- type_de_procédure: RedressementJudiciaire -- date_d_ouverture: Absent })
+  assertion cas.prise_en_charge_rétroactive_par_le_mécanisme = PriseEnChargeÀQualifier
+```
