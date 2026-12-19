@@ -1,0 +1,118 @@
+#### Article R5522-79|LEGIARTI000031689007
+
+L'aide à la formation en mobilité ne peut être cumulée avec : 1° Un contrat d'accompagnement dans l'emploi ; 2° Un contrat emploi-jeune ; 3° (Abrogé) ; 4° (Abrogé) ; 5° L'allocation de retour à l'activité prévue à l'article L. 5524-1.
+
+Interface `CumulAideFormationMobilité@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Une invocation décrit un bénéficiaire de l'aide à la formation en mobilité et les autres dispositifs qu'il perçoit, pour dire si le cumul est permis. La fiche constate le cumul : elle ne règle ni ses effets (reprise, remboursement) ni la suspension des aides concernées.
+
+```catala
+# Déclarations : l'interface figée de la fiche N1, sans suffixe de version dans le code.
+déclaration énumération CumulAideFormationMobilitéBénéfice:
+  -- Bénéficiaire
+  -- NonBénéficiaire
+  -- BénéficeInconnu
+
+déclaration énumération CumulAideFormationMobilitéIssue:
+  -- CumulAutorisé
+  -- CumulInterdit
+  -- CumulÀQualifier
+
+déclaration champ d'application CumulAideFormationMobilité:
+  entrée date_d_application contenu date
+  entrée contrat_accompagnement_dans_l_emploi contenu CumulAideFormationMobilitéBénéfice
+  entrée contrat_emploi_jeune contenu CumulAideFormationMobilitéBénéfice
+  entrée allocation_de_retour_à_l_activité contenu CumulAideFormationMobilitéBénéfice
+  résultat cumul_de_l_aide contenu CumulAideFormationMobilitéIssue
+
+champ d'application CumulAideFormationMobilité:
+  # LEGIARTI000031689007, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R5522-79, alinéa unique : « L'aide à la formation en mobilité ne peut être cumulée avec : 1° Un contrat d'accompagnement dans l'emploi ; 2° Un contrat emploi-jeune ; 3° (Abrogé) ; 4° (Abrogé) ; 5° L'allocation de retour à l'activité prévue à l'article L. 5524-1. »
+  # Un seul dispositif suffit à interdire le cumul ; les 3° et 4° abrogés n'ont pas d'entrée.
+  définition cumul_de_l_aide égal à
+    si (contrat_accompagnement_dans_l_emploi = Bénéficiaire ou contrat_emploi_jeune = Bénéficiaire ou allocation_de_retour_à_l_activité = Bénéficiaire) alors CumulInterdit
+    # Aucun dispositif énuméré n'est perçu : le cumul est autorisé.
+    sinon si (contrat_accompagnement_dans_l_emploi = NonBénéficiaire et contrat_emploi_jeune = NonBénéficiaire et allocation_de_retour_à_l_activité = NonBénéficiaire) alors CumulAutorisé
+    # Un état inconnu peut encore changer l'issue : le cumul reste à qualifier.
+    sinon CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestCumulAucunDispositif:
+  x champ d'application CumulAideFormationMobilité
+
+champ d'application TestCumulAucunDispositif:
+  # LEGIARTI000031689007, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dispositif incompatible perçu, le cumul est permis.
+  définition x.contrat_accompagnement_dans_l_emploi égal à NonBénéficiaire
+  définition x.contrat_emploi_jeune égal à NonBénéficiaire
+  définition x.allocation_de_retour_à_l_activité égal à NonBénéficiaire
+  assertion x.cumul_de_l_aide = CumulAutorisé
+
+#[test]
+déclaration champ d'application TestCumulContratAccompagnementDansLEmploi:
+  x champ d'application CumulAideFormationMobilité
+
+champ d'application TestCumulContratAccompagnementDansLEmploi:
+  # LEGIARTI000031689007, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° suffit à interdire le cumul.
+  définition x.contrat_accompagnement_dans_l_emploi égal à Bénéficiaire
+  définition x.contrat_emploi_jeune égal à NonBénéficiaire
+  définition x.allocation_de_retour_à_l_activité égal à NonBénéficiaire
+  assertion x.cumul_de_l_aide = CumulInterdit
+
+#[test]
+déclaration champ d'application TestCumulContratEmploiJeune:
+  x champ d'application CumulAideFormationMobilité
+
+champ d'application TestCumulContratEmploiJeune:
+  # LEGIARTI000031689007, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2° suffit à interdire le cumul.
+  définition x.contrat_accompagnement_dans_l_emploi égal à NonBénéficiaire
+  définition x.contrat_emploi_jeune égal à Bénéficiaire
+  définition x.allocation_de_retour_à_l_activité égal à NonBénéficiaire
+  assertion x.cumul_de_l_aide = CumulInterdit
+
+#[test]
+déclaration champ d'application TestCumulAllocationRetourÀLActivité:
+  x champ d'application CumulAideFormationMobilité
+
+champ d'application TestCumulAllocationRetourÀLActivité:
+  # LEGIARTI000031689007, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 5° suffit à interdire le cumul.
+  définition x.contrat_accompagnement_dans_l_emploi égal à NonBénéficiaire
+  définition x.contrat_emploi_jeune égal à NonBénéficiaire
+  définition x.allocation_de_retour_à_l_activité égal à Bénéficiaire
+  assertion x.cumul_de_l_aide = CumulInterdit
+
+#[test]
+déclaration champ d'application TestCumulBénéficeInconnu:
+  x champ d'application CumulAideFormationMobilité
+
+champ d'application TestCumulBénéficeInconnu:
+  # LEGIARTI000031689007, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un état inconnu laisse l'issue indéterminée.
+  définition x.contrat_accompagnement_dans_l_emploi égal à BénéficeInconnu
+  définition x.contrat_emploi_jeune égal à NonBénéficiaire
+  définition x.allocation_de_retour_à_l_activité égal à NonBénéficiaire
+  assertion x.cumul_de_l_aide = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestCumulBénéficiaireEtInconnu:
+  x champ d'application CumulAideFormationMobilité
+
+champ d'application TestCumulBénéficiaireEtInconnu:
+  # LEGIARTI000031689007, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un bénéfice établi l'emporte sur les états inconnus.
+  définition x.contrat_accompagnement_dans_l_emploi égal à BénéficeInconnu
+  définition x.contrat_emploi_jeune égal à Bénéficiaire
+  définition x.allocation_de_retour_à_l_activité égal à BénéficeInconnu
+  assertion x.cumul_de_l_aide = CumulInterdit
+```

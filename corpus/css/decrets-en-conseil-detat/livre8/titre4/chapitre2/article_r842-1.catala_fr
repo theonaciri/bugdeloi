@@ -1,0 +1,354 @@
+#### Article R842-1|LEGIARTI000031694337
+
+Pour l'application de l'article L. 842-1, est considérée comme résidant en France de manière stable et effective la personne qui y réside de façon permanente ou qui accomplit hors de France un ou plusieurs séjours dont la durée de date à date ou la durée totale par année civile n'excède pas trois mois. Les séjours hors de France qui résultent des contrats mentionnés aux articles L. 262-34 ou L. 262-35 du code de l'action sociale et des familles ou du projet personnalisé d'accès à l'emploi mentionné à l' article L. 5411-6-1 du code du travail ne sont pas pris en compte dans le calcul de cette durée.
+
+Interface `ResidenceStableEffective@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date de séjour, la résidence permanente éventuelle, l’année civile de référence, les séjours hors de France et la lecture retenue de la condition des trois mois. La sortie qualifie la résidence stable et effective et donne les deux durées calculées.
+
+```catala
+déclaration structure SejourHorsDeFrance:
+  donnée date_de_debut contenu date
+  donnée date_de_fin contenu date
+  donnée sejour_exclu_du_calcul contenu booléen
+
+déclaration énumération MesureDeLaDuree:
+  -- MesureParSejour
+  -- MesureTotaleParAnnee
+  -- MesureSelonLesDeux
+
+déclaration énumération QualificationResidence:
+  -- ResidenceEtablie
+  -- ResidenceNonEtablie
+  -- ResidenceAQualifier
+
+déclaration champ d'application ResidenceStableEffective:
+  entrée date_d_application contenu date
+  entrée residence_permanente_en_france contenu booléen
+  entrée annee_civile_de_reference contenu entier
+  entrée sejours_hors_de_france contenu liste de SejourHorsDeFrance
+  entrée appréciation_mesure_de_la_duree contenu optionnel de MesureDeLaDuree
+  résultat sejour_le_plus_long contenu durée
+  résultat duree_totale_dans_l_annee contenu durée
+  résultat residence_stable_et_effective contenu QualificationResidence
+  interne sejours_retenus contenu liste de SejourHorsDeFrance
+  interne premier_jour_de_l_annee contenu date
+  interne dernier_jour_de_l_annee contenu date
+  interne plafond_legal contenu durée
+  interne duree_nulle contenu durée
+  interne fin_du_plafond_dans_l_annee contenu date
+  interne duree_legale_dans_l_annee contenu durée
+  interne condition_par_sejour contenu booléen
+  interne condition_totale_par_annee contenu booléen
+  interne condition_selon_les_deux contenu booléen
+
+champ d'application ResidenceStableEffective:
+  # LEGIARTI000031694337, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article R842-1, second alinéa : les séjours résultant des contrats L. 262-34, L. 262-35 ou du projet personnalisé d'accès à l'emploi ne sont pas pris en compte.
+  définition sejours_retenus égal à
+    liste de s parmi sejours_hors_de_france tel que non s.sejour_exclu_du_calcul
+
+  # CSS, article R842-1, premier alinéa : « durée totale par année civile ».
+  définition premier_jour_de_l_annee égal à
+    Date.depuis_année_mois_jour de annee_civile_de_reference, 1, 1
+
+  # CSS, article R842-1, premier alinéa : « durée totale par année civile ».
+  définition dernier_jour_de_l_annee égal à
+    Date.depuis_année_mois_jour de annee_civile_de_reference, 12, 31
+
+  # CSS, article R842-1, premier alinéa : « n'excède pas trois mois ».
+  # Plafond légal, borne incluse.
+  définition plafond_legal égal à 3 mois
+
+  # CSS, article R842-1, premier alinéa : sans séjour retenu, la durée accomplie hors de France est nulle.
+  # Élément neutre du maximum et de la somme.
+  définition duree_nulle égal à 0 jour
+
+  # Convention de calcul : le total annuel est une durée en jours ; le plafond de trois mois est rapporté au 1er janvier de l'année de référence pour être comparé en jours.
+  # TODO juridique : le texte ne fixe pas ce point de départ ; un relecteur doit confirmer la convention.
+  définition fin_du_plafond_dans_l_annee égal à
+    Date.ajout_arrondi_inférieur de premier_jour_de_l_annee, plafond_legal
+
+  définition duree_legale_dans_l_annee égal à
+    fin_du_plafond_dans_l_annee - premier_jour_de_l_annee
+
+  # CSS, article R842-1, premier alinéa : durée de chaque séjour de date à date ; le maximum porte sur les séjours non exclus.
+  définition sejour_le_plus_long égal à
+    combine tout s parmi sejours_retenus
+    dans plus_long initialement duree_nulle
+    avec (si (s.date_de_fin - s.date_de_debut) > plus_long
+          alors s.date_de_fin - s.date_de_debut
+          sinon plus_long)
+
+  # CSS, article R842-1, premier alinéa : durée totale par année civile ; seule la portion comprise dans l'année de référence est retenue.
+  définition duree_totale_dans_l_annee égal à
+    combine tout s parmi sejours_retenus
+    dans total initialement duree_nulle
+    avec (total +
+      (si s.date_de_fin < premier_jour_de_l_annee alors duree_nulle
+       sinon si s.date_de_debut > dernier_jour_de_l_annee alors duree_nulle
+       sinon
+         (si s.date_de_fin < dernier_jour_de_l_annee alors s.date_de_fin sinon dernier_jour_de_l_annee)
+         - (si s.date_de_debut > premier_jour_de_l_annee alors s.date_de_debut sinon premier_jour_de_l_annee)))
+
+  # CSS, article R842-1, premier alinéa : « la durée de date à date […] n'excède pas trois mois ».
+  # La comparaison porte sur les dates, pour ne pas comparer des jours à des mois ; elle équivaut au maximum des séjours non exclus comparé à trois mois.
+  définition condition_par_sejour égal à
+    non (existe s parmi sejours_retenus tel que
+      s.date_de_fin > (Date.ajout_arrondi_inférieur de s.date_de_debut, plafond_legal))
+
+  # CSS, article R842-1, premier alinéa : « la durée totale par année civile n'excède pas trois mois ».
+  définition condition_totale_par_annee égal à
+    duree_totale_dans_l_annee <= duree_legale_dans_l_annee
+
+  # CSS, article R842-1, premier alinéa : la lecture « les deux » exige les deux conditions.
+  définition condition_selon_les_deux égal à
+    condition_par_sejour et condition_totale_par_annee
+
+  # CSS, article R842-1, premier alinéa : résidence permanente, ou séjours hors de France n'excédant pas trois mois.
+  définition residence_stable_et_effective égal à
+    si residence_permanente_en_france alors
+      ResidenceEtablie
+    sinon si appréciation_mesure_de_la_duree = Présent contenu MesureParSejour alors
+      (si condition_par_sejour alors ResidenceEtablie sinon ResidenceNonEtablie)
+    sinon si appréciation_mesure_de_la_duree = Présent contenu MesureTotaleParAnnee alors
+      (si condition_totale_par_annee alors ResidenceEtablie sinon ResidenceNonEtablie)
+    sinon si appréciation_mesure_de_la_duree = Présent contenu MesureSelonLesDeux alors
+      (si condition_selon_les_deux alors ResidenceEtablie sinon ResidenceNonEtablie)
+    sinon si condition_selon_les_deux alors
+      ResidenceEtablie
+    sinon si non condition_par_sejour et non condition_totale_par_annee alors
+      ResidenceNonEtablie
+    sinon
+      ResidenceAQualifier
+
+#[test]
+déclaration champ d'application TestResidencePermanente:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestResidencePermanente:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : résidence permanente affirmée, aucun séjour hors de France ; durées nulles.
+  définition cas.residence_permanente_en_france égal à vrai
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à []
+  définition cas.appréciation_mesure_de_la_duree égal à Absent
+  assertion cas.sejour_le_plus_long = 0 jour
+  assertion cas.duree_totale_dans_l_annee = 0 jour
+  assertion cas.residence_stable_et_effective = ResidenceEtablie
+
+#[test]
+déclaration champ d'application TestMesureParSejourRespectee:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestMesureParSejourRespectee:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : un séjour de 31 jours, inférieur à trois mois ; lecture par séjour.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-02-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Présent contenu MesureParSejour
+  assertion cas.sejour_le_plus_long = 31 jour
+  assertion cas.duree_totale_dans_l_annee = 31 jour
+  assertion cas.residence_stable_et_effective = ResidenceEtablie
+
+#[test]
+déclaration champ d'application TestMesureParSejourDepassee:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestMesureParSejourDepassee:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : un séjour de 121 jours, supérieur à trois mois ; lecture par séjour.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-05-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Présent contenu MesureParSejour
+  assertion cas.sejour_le_plus_long = 121 jour
+  assertion cas.duree_totale_dans_l_annee = 121 jour
+  assertion cas.residence_stable_et_effective = ResidenceNonEtablie
+
+#[test]
+déclaration champ d'application TestMesureTotaleParAnneeDepassee:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestMesureTotaleParAnneeDepassee:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : deux séjours de 60 et 61 jours ; le maximum est de 61 jours, le total de 121 jours ; lecture totale.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-03-01|
+      -- sejour_exclu_du_calcul: faux
+    };
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-06-01|
+      -- date_de_fin: |2024-08-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Présent contenu MesureTotaleParAnnee
+  assertion cas.sejour_le_plus_long = 61 jour
+  assertion cas.duree_totale_dans_l_annee = 121 jour
+  assertion cas.residence_stable_et_effective = ResidenceNonEtablie
+
+#[test]
+déclaration champ d'application TestMesureSelonLesDeuxDepassee:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestMesureSelonLesDeuxDepassee:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : maximum de 61 jours et total de 121 jours ; la lecture « les deux » échoue par le total.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-03-01|
+      -- sejour_exclu_du_calcul: faux
+    };
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-06-01|
+      -- date_de_fin: |2024-08-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Présent contenu MesureSelonLesDeux
+  assertion cas.residence_stable_et_effective = ResidenceNonEtablie
+
+#[test]
+déclaration champ d'application TestLecturesDivergentesSansMesure:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestLecturesDivergentesSansMesure:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : chaque séjour est inférieur à trois mois, mais le total dépasse trois mois ; les lectures divergent.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-03-01|
+      -- sejour_exclu_du_calcul: faux
+    };
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-06-01|
+      -- date_de_fin: |2024-08-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Absent
+  assertion cas.sejour_le_plus_long = 61 jour
+  assertion cas.duree_totale_dans_l_annee = 121 jour
+  assertion cas.residence_stable_et_effective = ResidenceAQualifier
+
+#[test]
+déclaration champ d'application TestLecturesConcordantesFavorables:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestLecturesConcordantesFavorables:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : un séjour de 31 jours satisfait les deux lectures ; aucune lecture n'est choisie.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-02-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Absent
+  assertion cas.residence_stable_et_effective = ResidenceEtablie
+
+#[test]
+déclaration champ d'application TestLecturesConcordantesDefavorables:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestLecturesConcordantesDefavorables:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : un séjour de 121 jours écarte les deux lectures ; aucune lecture n'est choisie.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-05-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Absent
+  assertion cas.residence_stable_et_effective = ResidenceNonEtablie
+
+#[test]
+déclaration champ d'application TestSejourExcluIgnore:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestSejourExcluIgnore:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : le séjour long est exclu ; seul le séjour de 30 jours est retenu.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-01-01|
+      -- date_de_fin: |2024-05-01|
+      -- sejour_exclu_du_calcul: vrai
+    };
+    SejourHorsDeFrance {
+      -- date_de_debut: |2024-06-01|
+      -- date_de_fin: |2024-07-01|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Absent
+  assertion cas.sejour_le_plus_long = 30 jour
+  assertion cas.duree_totale_dans_l_annee = 30 jour
+  assertion cas.residence_stable_et_effective = ResidenceEtablie
+
+#[test]
+déclaration champ d'application TestPortionDeLAnneeCivile:
+  cas champ d'application ResidenceStableEffective
+
+champ d'application TestPortionDeLAnneeCivile:
+  # LEGIARTI000031694337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : séjour du 2023-12-15 au 2024-02-15 ; la portion 2024 va du 2024-01-01 au 2024-02-15, soit 45 jours.
+  définition cas.residence_permanente_en_france égal à faux
+  définition cas.annee_civile_de_reference égal à 2024
+  définition cas.sejours_hors_de_france égal à [
+    SejourHorsDeFrance {
+      -- date_de_debut: |2023-12-15|
+      -- date_de_fin: |2024-02-15|
+      -- sejour_exclu_du_calcul: faux
+    }
+  ]
+  définition cas.appréciation_mesure_de_la_duree égal à Présent contenu MesureTotaleParAnnee
+  assertion cas.sejour_le_plus_long = 62 jour
+  assertion cas.duree_totale_dans_l_annee = 45 jour
+  assertion cas.residence_stable_et_effective = ResidenceEtablie
+```
