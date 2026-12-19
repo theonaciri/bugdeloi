@@ -1,0 +1,123 @@
+#### Article R531-5|LEGIARTI000031500755
+
+La condition d'activité professionnelle prévue au cinquième alinéa de l'article L. 531-5 est appréciée, à l'ouverture du droit, le mois précédant celle-ci ou, si les conditions ne sont pas remplies au cours de ce mois, le mois d'ouverture du droit.
+
+Interface `MoisD_AppréciationActivitéR531_5@v1`. Version applicable à compter du 2014-04-27, sans date de fin connue.
+
+L'appelant fournit la date d'ouverture du droit et l'état de la condition d'activité professionnelle au mois précédent ; la sortie retient le premier jour du mois précédent ou celui du mois d'ouverture, et signale une appréciation à qualifier lorsque cet état est inconnu.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueMoisD_Appréciation:
+  -- MoisPrécédentRetenu
+  -- MoisDOuvertureRetenu
+  -- AppréciationÀQualifier
+
+déclaration champ d'application MoisD_AppréciationActivitéR531_5:
+  entrée date_d_application contenu date
+  entrée date_d_ouverture_du_droit contenu date
+  entrée condition_d_activité_remplie_le_mois_précédent contenu optionnel de booléen
+  résultat mois_d_appréciation contenu optionnel de date
+  résultat issue_mois_d_appréciation contenu IssueMoisD_Appréciation
+  interne année_d_ouverture contenu entier
+  interne mois_d_ouverture contenu entier
+  interne année_du_mois_précédent contenu entier
+  interne mois_du_mois_précédent contenu entier
+  interne premier_jour_du_mois_précédent contenu date
+  interne premier_jour_du_mois_d_ouverture contenu date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application MoisD_AppréciationActivitéR531_5:
+  # LEGIARTI000031500755, version applicable du 2014-04-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-04-27|
+
+  # Article R531-5 : le mois de référence est celui de l'ouverture du droit.
+  définition année_d_ouverture égal à Date.accès_année de date_d_ouverture_du_droit
+  définition mois_d_ouverture égal à Date.accès_mois de date_d_ouverture_du_droit
+
+  # Article R531-5 : le mois précédant janvier est décembre de l'année précédente.
+  définition année_du_mois_précédent égal à
+    si mois_d_ouverture = 1 alors année_d_ouverture - 1 sinon année_d_ouverture
+  # Article R531-5 : le mois précédent se déduit du mois d'ouverture.
+  définition mois_du_mois_précédent égal à
+    si mois_d_ouverture = 1 alors 12 sinon mois_d_ouverture - 1
+
+  # Article R531-5 : premier jour du mois précédant l'ouverture du droit.
+  définition premier_jour_du_mois_précédent égal à
+    Date.depuis_année_mois_jour de année_du_mois_précédent, mois_du_mois_précédent, 1
+  # Article R531-5 : premier jour du mois d'ouverture du droit.
+  définition premier_jour_du_mois_d_ouverture égal à
+    Date.depuis_année_mois_jour de année_d_ouverture, mois_d_ouverture, 1
+
+  # Article R531-5 : la condition est appréciée le mois précédent ; si elle n'y est pas remplie, le mois d'ouverture est retenu ; si elle est inconnue, l'appréciation reste à qualifier.
+  définition mois_d_appréciation égal à
+    selon condition_d_activité_remplie_le_mois_précédent sous forme
+    # Article R531-5 : condition remplie le mois précédent, ce mois est retenu ; sinon le mois d'ouverture.
+    -- Présent contenu condition_remplie : (si condition_remplie alors Présent contenu premier_jour_du_mois_précédent sinon Présent contenu premier_jour_du_mois_d_ouverture)
+    # Article R531-5 : on ignore si la condition était remplie le mois précédent ; aucun mois ne peut être retenu.
+    -- Absent : Absent
+
+  # Article R531-5 : l'issue qualifie le mois retenu pour l'appréciation.
+  définition issue_mois_d_appréciation égal à
+    selon condition_d_activité_remplie_le_mois_précédent sous forme
+    # Article R531-5 : le mois précédent est retenu quand la condition y est remplie.
+    -- Présent contenu condition_remplie : (si condition_remplie alors MoisPrécédentRetenu sinon MoisDOuvertureRetenu)
+    # Article R531-5 : condition inconnue le mois précédent, l'appréciation reste à qualifier.
+    -- Absent : AppréciationÀQualifier
+
+#[test]
+déclaration champ d'application TestConditionRemplie:
+  cas champ d'application MoisD_AppréciationActivitéR531_5
+
+champ d'application TestConditionRemplie:
+  # LEGIARTI000031500755, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-04-27|
+  # Cas d'essai synthétique : ouverture au 15 mars 2024, absente du texte ; le mois précédent est février 2024.
+  définition cas.date_d_ouverture_du_droit égal à |2024-03-15|
+  # Cas d'essai synthétique : condition réputée remplie le mois précédent.
+  définition cas.condition_d_activité_remplie_le_mois_précédent égal à Présent contenu vrai
+  assertion cas.mois_d_appréciation = Présent contenu |2024-02-01|
+  assertion cas.issue_mois_d_appréciation = MoisPrécédentRetenu
+
+#[test]
+déclaration champ d'application TestConditionNonRemplie:
+  cas champ d'application MoisD_AppréciationActivitéR531_5
+
+champ d'application TestConditionNonRemplie:
+  # LEGIARTI000031500755, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-04-27|
+  # Cas d'essai synthétique : ouverture au 15 mars 2024, absente du texte ; le mois d'ouverture est mars 2024.
+  définition cas.date_d_ouverture_du_droit égal à |2024-03-15|
+  # Cas d'essai synthétique : condition réputée non remplie le mois précédent.
+  définition cas.condition_d_activité_remplie_le_mois_précédent égal à Présent contenu faux
+  assertion cas.mois_d_appréciation = Présent contenu |2024-03-01|
+  assertion cas.issue_mois_d_appréciation = MoisDOuvertureRetenu
+
+#[test]
+déclaration champ d'application TestConditionInconnue:
+  cas champ d'application MoisD_AppréciationActivitéR531_5
+
+champ d'application TestConditionInconnue:
+  # LEGIARTI000031500755, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-04-27|
+  # Cas d'essai synthétique : ouverture au 15 mars 2024, absente du texte ; l'état du mois précédent est inconnu.
+  définition cas.date_d_ouverture_du_droit égal à |2024-03-15|
+  # Cas d'essai synthétique : condition du mois précédent inconnue.
+  définition cas.condition_d_activité_remplie_le_mois_précédent égal à Absent
+  assertion cas.mois_d_appréciation = Absent
+  assertion cas.issue_mois_d_appréciation = AppréciationÀQualifier
+
+#[test]
+déclaration champ d'application TestPassageJanvier:
+  cas champ d'application MoisD_AppréciationActivitéR531_5
+
+champ d'application TestPassageJanvier:
+  # LEGIARTI000031500755, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-04-27|
+  # Cas d'essai synthétique : ouverture au 10 janvier 2024, absente du texte ; le mois précédent est décembre 2023.
+  définition cas.date_d_ouverture_du_droit égal à |2024-01-10|
+  # Cas d'essai synthétique : condition réputée remplie le mois précédent.
+  définition cas.condition_d_activité_remplie_le_mois_précédent égal à Présent contenu vrai
+  assertion cas.mois_d_appréciation = Présent contenu |2023-12-01|
+  assertion cas.issue_mois_d_appréciation = MoisPrécédentRetenu
+```

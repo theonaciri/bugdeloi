@@ -1,0 +1,56 @@
+#### Article L1111-3|LEGIARTI000031565369
+
+Ne sont pas pris en compte dans le calcul des effectifs de l'entreprise : 1° Les apprentis ; 2° Les titulaires d'un contrat initiative-emploi, pendant la durée d'attribution de l'aide financière mentionnée à l'article L. 5134-72 ; 3° (Abrogé) ; 4° Les titulaires d'un contrat d'accompagnement dans l'emploi pendant la durée d'attribution de l'aide financière mentionnée à l'article L. 5134-30 ; 5° (Abrogé) ; 6° Les titulaires d'un contrat de professionnalisation jusqu'au terme prévu par le contrat lorsque celui-ci est à durée déterminée ou jusqu'à la fin de l'action de professionnalisation lorsque le contrat est à durée indéterminée. Toutefois, ces salariés sont pris en compte pour l'application des dispositions légales relatives à la tarification des risques d'accidents du travail et de maladies professionnelles.
+
+Interface `EffectifEntrepriseL1111_3@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit l'effectif total de l'entreprise et le nombre de salariés de chaque catégorie exclue ; `effectif_de_l_entreprise` retranche ces catégories, tandis que `effectif_pour_la_tarification_AT_MP` conserve l'effectif total. Les 3° et 5°, abrogés, ne sont pas modélisés.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application EffectifEntrepriseL1111_3:
+  entrée date_d_application contenu date
+  entrée effectif_total contenu entier
+  entrée nombre_d_apprentis contenu entier
+  entrée nombre_de_titulaires_de_CIE_pendant_l_aide_financière contenu entier
+  entrée nombre_de_titulaires_de_CAE_pendant_l_aide_financière contenu entier
+  entrée nombre_de_titulaires_de_contrat_de_professionnalisation_dans_la_période_visée contenu entier
+  résultat effectif_de_l_entreprise contenu entier
+  résultat effectif_pour_la_tarification_AT_MP contenu entier
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application EffectifEntrepriseL1111_3:
+  # LEGIARTI000031565369, version applicable à compter du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L1111-3, chapeau et 1°, 2°, 4°, 6° : les apprentis et les titulaires de contrats aidés
+  # ou de professionnalisation visés ne sont pas pris en compte dans le calcul des effectifs.
+  définition effectif_de_l_entreprise égal à
+    effectif_total
+    - nombre_d_apprentis
+    - nombre_de_titulaires_de_CIE_pendant_l_aide_financière
+    - nombre_de_titulaires_de_CAE_pendant_l_aide_financière
+    - nombre_de_titulaires_de_contrat_de_professionnalisation_dans_la_période_visée
+
+  # Article L1111-3, dernière phrase : ces salariés restent pris en compte pour l'application des
+  # dispositions légales relatives à la tarification des risques d'accidents du travail et de maladies
+  # professionnelles.
+  définition effectif_pour_la_tarification_AT_MP égal à effectif_total
+
+#[test]
+déclaration champ d'application TestEffectifEntrepriseL1111_3:
+  cas champ d'application EffectifEntrepriseL1111_3
+
+champ d'application TestEffectifEntrepriseL1111_3:
+  # LEGIARTI000031565369, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 - 5 - 3 - 4 - 6 = 82.
+  définition cas.effectif_total égal à 100
+  définition cas.nombre_d_apprentis égal à 5
+  définition cas.nombre_de_titulaires_de_CIE_pendant_l_aide_financière égal à 3
+  définition cas.nombre_de_titulaires_de_CAE_pendant_l_aide_financière égal à 4
+  définition cas.nombre_de_titulaires_de_contrat_de_professionnalisation_dans_la_période_visée égal à 6
+  assertion cas.effectif_de_l_entreprise = 82
+  # La tarification AT/MP retient l'effectif total, exclusions comprises.
+  assertion cas.effectif_pour_la_tarification_AT_MP = 100
+```
