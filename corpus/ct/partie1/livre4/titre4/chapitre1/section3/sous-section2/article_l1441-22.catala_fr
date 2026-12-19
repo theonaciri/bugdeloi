@@ -1,0 +1,229 @@
+#### Article L1441-22|LEGIARTI000032345336
+
+Le mandataire de la liste notifie à l'employeur de chacun des salariés candidats le nom du salarié de son entreprise qu'il entend présenter sur sa liste de candidats. Cette notification intervient à compter de la date d'ouverture du dépôt des candidatures.
+
+Interface `TravL144122NotificationListe@v1`. Version applicable à compter du 2017-02-01, sans date de fin connue.
+
+La sortie qualifie la notification ; l’appréciation du jour d’ouverture n’est consultée que lorsque la notification tombe le jour même de l’ouverture.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravL144122Notification:
+  -- TravL144122NotificationEffectuéeLe contenu date
+  -- TravL144122NotificationNonEffectuée
+  -- TravL144122DateDeNotificationInconnue
+
+déclaration énumération TravL144122Issue:
+  -- TravL144122NotificationRégulière
+  -- TravL144122SortieNonEffectuée
+  -- TravL144122ContenuManquant
+  -- TravL144122SortieDateInconnue
+  -- TravL144122NotificationAntérieureÀLOuverture
+  -- TravL144122NotificationLeJourDeLOuvertureÀQualifier
+  -- TravL144122NotificationFutureÀQualifier
+
+déclaration champ d'application TravL144122NotificationListe:
+  entrée date_d_application contenu date
+  entrée notification_du_mandataire_à_l_employeur_du_salarié_candidat contenu TravL144122Notification
+  entrée nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur contenu booléen
+  entrée date_d_ouverture_du_dépôt_des_candidatures contenu date
+  entrée appréciation_notification_autorisée_le_jour_de_l_ouverture contenu optionnel de booléen
+  résultat issue_de_la_notification contenu TravL144122Issue
+  interne issue_le_jour_de_l_ouverture contenu TravL144122Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravL144122NotificationListe:
+  # LEGIARTI000032345336, version applicable du 2017-02-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2017-02-01|
+
+  # Article L1441-22, seconde phrase : le jour de l’ouverture, « à compter de » ne tranche pas ;
+  # l’appréciation reçue décide, son absence laisse la question ouverte.
+  définition issue_le_jour_de_l_ouverture égal à
+    selon appréciation_notification_autorisée_le_jour_de_l_ouverture sous forme
+    -- Présent contenu autorisation_le_jour :
+      si autorisation_le_jour alors
+        TravL144122NotificationRégulière
+      sinon
+        TravL144122NotificationAntérieureÀLOuverture
+    -- Absent :
+      TravL144122NotificationLeJourDeLOuvertureÀQualifier
+
+  # LEGIARTI000032345336, alinéa unique : l’absence de notification est acquise d’abord ;
+  # un contenu manquant prime sur une date inconnue ; les bornes de dates qualifient ensuite.
+  définition issue_de_la_notification égal à
+    selon notification_du_mandataire_à_l_employeur_du_salarié_candidat sous forme
+    -- TravL144122NotificationNonEffectuée :
+      TravL144122SortieNonEffectuée
+    -- TravL144122DateDeNotificationInconnue :
+      si nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur alors
+        TravL144122SortieDateInconnue
+      sinon
+        TravL144122ContenuManquant
+    -- TravL144122NotificationEffectuéeLe contenu date_de_notification :
+      si non nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur alors
+        TravL144122ContenuManquant
+      sinon si date_de_notification < date_d_ouverture_du_dépôt_des_candidatures alors
+        TravL144122NotificationAntérieureÀLOuverture
+      sinon si date_de_notification > date_d_application alors
+        TravL144122NotificationFutureÀQualifier
+      sinon si date_de_notification = date_d_ouverture_du_dépôt_des_candidatures alors
+        issue_le_jour_de_l_ouverture
+      sinon
+        TravL144122NotificationRégulière
+
+#[test]
+déclaration champ d'application TestNotificationReguliere:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestNotificationReguliere:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification du 2017-01-20 après l’ouverture du 2017-01-15 et avant le 2017-02-01.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-20|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122NotificationRégulière
+
+#[test]
+déclaration champ d'application TestNotificationNonEffectuee:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestNotificationNonEffectuee:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la notification n’a pas été effectuée.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationNonEffectuée
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122SortieNonEffectuée
+
+#[test]
+déclaration champ d'application TestContenuManquantDateConnue:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestContenuManquantDateConnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le nom du salarié n’a pas été communiqué.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-20|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à faux
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122ContenuManquant
+
+#[test]
+déclaration champ d'application TestContenuManquantDateInconnue:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestContenuManquantDateInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le contenu manquant prime sur la date inconnue.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122DateDeNotificationInconnue
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à faux
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122ContenuManquant
+
+#[test]
+déclaration champ d'application TestDateInconnue:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestDateInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de notification manque, mais le contenu est connu.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122DateDeNotificationInconnue
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122SortieDateInconnue
+
+#[test]
+déclaration champ d'application TestNotificationAnterieure:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestNotificationAnterieure:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification du 2017-01-14 avant l’ouverture du 2017-01-15.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-14|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122NotificationAntérieureÀLOuverture
+
+#[test]
+déclaration champ d'application TestNotificationFuture:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestNotificationFuture:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification du 2017-02-02 après la date d’application du 2017-02-01.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-02-02|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122NotificationFutureÀQualifier
+
+#[test]
+déclaration champ d'application TestNotificationALaDateDApplication:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestNotificationALaDateDApplication:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le jour même de la date d’application.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-02-01|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122NotificationRégulière
+
+#[test]
+déclaration champ d'application TestJourOuvertureSansAppreciation:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestJourOuvertureSansAppreciation:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le jour de l’ouverture, sans appréciation.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-15|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122NotificationLeJourDeLOuvertureÀQualifier
+
+#[test]
+déclaration champ d'application TestJourOuvertureInclusive:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestJourOuvertureInclusive:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture inclusive du jour d’ouverture.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-15|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Présent contenu vrai
+  assertion cas.issue_de_la_notification = TravL144122NotificationRégulière
+
+#[test]
+déclaration champ d'application TestJourOuvertureExclusive:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestJourOuvertureExclusive:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture exclusive du jour d’ouverture.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-15|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Présent contenu faux
+  assertion cas.issue_de_la_notification = TravL144122NotificationAntérieureÀLOuverture
+
+#[test]
+déclaration champ d'application TestNotificationJusteApresOuverture:
+  cas champ d'application TravL144122NotificationListe
+
+champ d'application TestNotificationJusteApresOuverture:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification du 2017-01-16 juste après l’ouverture.
+  définition cas.date_d_application égal à |2017-02-01|
+  définition cas.notification_du_mandataire_à_l_employeur_du_salarié_candidat égal à TravL144122NotificationEffectuéeLe contenu |2017-01-16|
+  définition cas.nom_du_salarié_de_l_entreprise_communiqué_à_l_employeur égal à vrai
+  définition cas.date_d_ouverture_du_dépôt_des_candidatures égal à |2017-01-15|
+  définition cas.appréciation_notification_autorisée_le_jour_de_l_ouverture égal à Absent
+  assertion cas.issue_de_la_notification = TravL144122NotificationRégulière
+```
