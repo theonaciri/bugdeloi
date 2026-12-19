@@ -1,0 +1,72 @@
+#### Article R742-8|LEGIARTI000031483809
+
+Les pensions d'invalidité et les pensions de vieillesse sont calculées par référence au salaire annuel correspondant aux cotisations de l'assurance volontaire effectivement versées au cours de la période de référence. Toutefois, lorsqu'il est constaté que l'assuré a joui, sous forme de pension d'invalidité et de gains professionnels cumulés, pendant deux trimestres consécutifs, de ressources supérieures au quart du salaire correspondant à la catégorie dans laquelle il était rangé, le montant des arrérages de chaque trimestre ultérieur est réduit à concurrence du dépassement constaté au cours du trimestre précédent. Les titulaires d'une pension d'invalidité acquise au titre de l'assurance sociale volontaire bénéficient des dispositions prévues pour les assurés sociaux obligatoires par les articles R. 171-2 et R. 355-1. Ils bénéficient également des dispositions des articles L. 341-15 et L. 341-16, lorsqu'ils ont droit à une pension du régime général d'assurance vieillesse. Les périodes d'assurance obligatoire et d'assurance volontaire se cumulent pour l'ouverture du droit aux prestations d'assurance vieillesse et d'invalidité et pour le calcul de ces prestations. Un arrêté du ministre chargé de la sécurité sociale fixe le nombre des cotisations trimestrielles exigées des assurés sociaux volontaires pour avoir ou ouvrir droit aux différentes prestations définies au présent article.
+
+Interface `RéductionArréragesAssuranceVolontaireR742_8@v1`. Version applicable à compter du 1990-11-30, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application RéductionArréragesAssuranceVolontaireR742_8:
+  entrée date_d_application contenu date
+  entrée salaire_correspondant_à_la_catégorie contenu argent
+  entrée ressources_du_trimestre_précédent contenu argent
+  entrée arrérages_du_trimestre_ultérieur contenu argent
+  entrée condition_deux_trimestres_consécutifs_remplie contenu booléen
+  résultat seuil_du_quart_du_salaire contenu argent
+  résultat dépassement_du_trimestre_précédent contenu argent
+  résultat arrérages_réduits contenu argent
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application RéductionArréragesAssuranceVolontaireR742_8:
+  # LEGIARTI000031483809, version applicable du 1990-11-30 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1990-11-30|
+
+  # TODO juridique : le texte ne fixe pas l’arrondi du quart ; Catala arrondit la division au centime.
+  # CSS, article R742-8, deuxième phrase : le seuil est le quart du salaire de la catégorie.
+  définition seuil_du_quart_du_salaire égal à salaire_correspondant_à_la_catégorie / 4
+
+  # TODO juridique : plancher à zéro retenu par l’interface.
+  # CSS, article R742-8, deuxième phrase : dépassement du trimestre précédent au-delà du seuil.
+  définition dépassement_du_trimestre_précédent égal à Argent.max de 0 €, (ressources_du_trimestre_précédent - seuil_du_quart_du_salaire)
+
+  # CSS, article R742-8, deuxième phrase : réduction des arrérages du trimestre ultérieur.
+  définition arrérages_réduits égal à
+    si condition_deux_trimestres_consécutifs_remplie alors
+      # TODO juridique : le texte ne dit pas si la réduction peut rendre les arrérages négatifs ;
+      # l’interface retient zéro comme plancher.
+      # CSS, article R742-8, deuxième phrase : réduction à concurrence du dépassement.
+      Argent.max de 0 €, (arrérages_du_trimestre_ultérieur - dépassement_du_trimestre_précédent)
+    sinon arrérages_du_trimestre_ultérieur
+
+#[test]
+déclaration champ d'application TestRéductionArréragesAssuranceVolontaireR742_8:
+  situation champ d'application RéductionArréragesAssuranceVolontaireR742_8
+
+champ d'application TestRéductionArréragesAssuranceVolontaireR742_8:
+  # LEGIARTI000031483809, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |1990-11-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 000 € / 4 = 1 000 € ; 1 600 € − 1 000 € = 600 € ; 2 000 € − 600 € = 1 400 €.
+  définition situation.salaire_correspondant_à_la_catégorie égal à 4 000 €
+  définition situation.ressources_du_trimestre_précédent égal à 1 600 €
+  définition situation.arrérages_du_trimestre_ultérieur égal à 2 000 €
+  définition situation.condition_deux_trimestres_consécutifs_remplie égal à vrai
+  assertion situation.seuil_du_quart_du_salaire = 1 000 €
+  assertion situation.dépassement_du_trimestre_précédent = 600 €
+  assertion situation.arrérages_réduits = 1 400 €
+
+#[test]
+déclaration champ d'application TestRéductionArréragesAssuranceVolontaireR742_8SansDeuxTrimestres:
+  situation champ d'application RéductionArréragesAssuranceVolontaireR742_8
+
+champ d'application TestRéductionArréragesAssuranceVolontaireR742_8SansDeuxTrimestres:
+  # LEGIARTI000031483809, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |1990-11-30|
+  # Cas d’essai synthétique : mêmes valeurs, condition des deux trimestres non remplie ; les arrérages ne sont pas réduits.
+  définition situation.salaire_correspondant_à_la_catégorie égal à 4 000 €
+  définition situation.ressources_du_trimestre_précédent égal à 1 600 €
+  définition situation.arrérages_du_trimestre_ultérieur égal à 2 000 €
+  définition situation.condition_deux_trimestres_consécutifs_remplie égal à faux
+  assertion situation.seuil_du_quart_du_salaire = 1 000 €
+  assertion situation.dépassement_du_trimestre_précédent = 600 €
+  assertion situation.arrérages_réduits = 2 000 €
+```

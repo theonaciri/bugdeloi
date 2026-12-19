@@ -1,0 +1,265 @@
+#### Article R4626-35|LEGIARTI000031570881
+
+Le médecin du travail établit, à l'issue de chacun des examens médicaux prévus à la sous-section 2 de la section 4, à l'exception de l'examen de pré-reprise mentionné à l'article R. 4626-29-1, une fiche médicale d'aptitude en triple exemplaire. Il en remet un exemplaire à l'agent, classe un exemplaire dans son dossier médical en santé au travail et transmet le troisième à l'employeur par tout moyen conférant date certaine, qui le conserve dans le dossier administratif de l'agent. Cet exemplaire est présenté, à tout moment, sur leur demande, à l'inspecteur du travail et au médecin inspecteur du travail. Cette fiche ne contient aucun renseignement sur la nature des affections dont l'agent serait ou aurait été atteint. Elle mentionne uniquement les contre-indications et les recommandations concernant l'affectation éventuelle à certains postes de travail.
+
+Interface `FicheMédicaleDAptitude@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatFait:
+  -- FaitÉtabli
+  -- FaitNonÉtabli
+  -- FaitInconnu
+
+déclaration énumération ÉtatMention:
+  -- MentionPrésente
+  -- MentionAbsente
+  -- MentionInconnue
+
+déclaration énumération StatutFiche:
+  -- FicheSansObjet
+  -- FicheConforme
+  -- FicheNonConforme
+  -- FicheIndéterminée
+
+déclaration champ d'application FicheMédicaleDAptitude:
+  entrée date_d_application contenu date
+  entrée examen_médical_concerné contenu ÉtatFait
+  entrée exemplaire_remis_à_l_agent contenu ÉtatMention
+  entrée exemplaire_classé_dans_le_dossier_médical contenu ÉtatMention
+  entrée exemplaire_transmis_à_l_employeur_avec_date_certaine contenu ÉtatMention
+  entrée contient_des_renseignements_sur_la_nature_des_affections contenu ÉtatFait
+  entrée contient_des_mentions_hors_contre_indications_et_recommandations contenu ÉtatFait
+  entrée contre_indications_et_recommandations_mentionnées contenu ÉtatMention
+  résultat statut contenu StatutFiche
+
+champ d'application FicheMédicaleDAptitude:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R4626-35, premier alinéa : la fiche n’est établie qu’à l’issue d’un examen médical concerné, hors pré-reprise.
+  définition statut égal à
+    si examen_médical_concerné = FaitNonÉtabli alors FicheSansObjet
+    # Article R4626-35, premier alinéa : triple exemplaire, destinations, confidentialité et exclusivité des mentions.
+    sinon si (exemplaire_remis_à_l_agent = MentionAbsente
+      ou exemplaire_classé_dans_le_dossier_médical = MentionAbsente
+      ou exemplaire_transmis_à_l_employeur_avec_date_certaine = MentionAbsente
+      ou contient_des_renseignements_sur_la_nature_des_affections = FaitÉtabli
+      ou contient_des_mentions_hors_contre_indications_et_recommandations = FaitÉtabli
+      ou contre_indications_et_recommandations_mentionnées = MentionAbsente
+    ) alors FicheNonConforme
+    # Article R4626-35, premier alinéa : une donnée inconnue, sans non-conformité établie, laisse le statut indéterminé.
+    sinon si (examen_médical_concerné = FaitInconnu
+      ou exemplaire_remis_à_l_agent = MentionInconnue
+      ou exemplaire_classé_dans_le_dossier_médical = MentionInconnue
+      ou exemplaire_transmis_à_l_employeur_avec_date_certaine = MentionInconnue
+      ou contient_des_renseignements_sur_la_nature_des_affections = FaitInconnu
+      ou contient_des_mentions_hors_contre_indications_et_recommandations = FaitInconnu
+      ou contre_indications_et_recommandations_mentionnées = MentionInconnue
+    ) alors FicheIndéterminée
+    # Article R4626-35, premier alinéa : examen eu lieu, trois exemplaires présents et contenu conforme.
+    sinon FicheConforme
+
+#[test]
+déclaration champ d'application TestFicheConforme:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestFicheConforme:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : examen eu lieu, trois exemplaires présents et contenu conforme.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheConforme
+
+#[test]
+déclaration champ d'application TestFicheSansObjet:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestFicheSansObjet:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : examen non réalisé ; un exemplaire absent vérifie la priorité du sans-objet.
+  définition fiche.examen_médical_concerné égal à FaitNonÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionAbsente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheSansObjet
+
+#[test]
+déclaration champ d'application TestExemplaireAgentAbsent:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestExemplaireAgentAbsent:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'exemplaire remis à l'agent est établi absent.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionAbsente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheNonConforme
+
+#[test]
+déclaration champ d'application TestExemplaireDossierAbsent:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestExemplaireDossierAbsent:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'exemplaire classé dans le dossier médical est établi absent.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionAbsente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheNonConforme
+
+#[test]
+déclaration champ d'application TestExemplaireEmployeurAbsent:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestExemplaireEmployeurAbsent:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'exemplaire transmis à l'employeur est établi absent.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionAbsente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheNonConforme
+
+#[test]
+déclaration champ d'application TestRenseignementsAffections:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestRenseignementsAffections:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la fiche contient des renseignements sur la nature des affections.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheNonConforme
+
+#[test]
+déclaration champ d'application TestMentionsHorsListe:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestMentionsHorsListe:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la fiche comporte une mention hors de la liste autorisée.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheNonConforme
+
+#[test]
+déclaration champ d'application TestContreIndicationsAbsentes:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestContreIndicationsAbsentes:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : les contre-indications et recommandations sont établies absentes.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionAbsente
+  assertion fiche.statut = FicheNonConforme
+
+#[test]
+déclaration champ d'application TestExamenInconnu:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestExamenInconnu:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : on ignore si l'examen médical concerné a eu lieu.
+  définition fiche.examen_médical_concerné égal à FaitInconnu
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheIndéterminée
+
+#[test]
+déclaration champ d'application TestExemplaireInconnu:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestExemplaireInconnu:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : on ignore si l'exemplaire a été remis à l'agent.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionInconnue
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheIndéterminée
+
+#[test]
+déclaration champ d'application TestContenuInconnu:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestContenuInconnu:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : on ignore si la fiche contient des renseignements sur les affections.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitInconnu
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionPrésente
+  assertion fiche.statut = FicheIndéterminée
+
+#[test]
+déclaration champ d'application TestContreIndicationsInconnues:
+  fiche champ d'application FicheMédicaleDAptitude
+
+champ d'application TestContreIndicationsInconnues:
+  # LEGIARTI000031570881, version applicable du 2016-01-01 : le cas s’applique dès le premier jour.
+  définition fiche.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : on ignore si les contre-indications et recommandations sont mentionnées.
+  définition fiche.examen_médical_concerné égal à FaitÉtabli
+  définition fiche.exemplaire_remis_à_l_agent égal à MentionPrésente
+  définition fiche.exemplaire_classé_dans_le_dossier_médical égal à MentionPrésente
+  définition fiche.exemplaire_transmis_à_l_employeur_avec_date_certaine égal à MentionPrésente
+  définition fiche.contient_des_renseignements_sur_la_nature_des_affections égal à FaitNonÉtabli
+  définition fiche.contient_des_mentions_hors_contre_indications_et_recommandations égal à FaitNonÉtabli
+  définition fiche.contre_indications_et_recommandations_mentionnées égal à MentionInconnue
+  assertion fiche.statut = FicheIndéterminée
+```
