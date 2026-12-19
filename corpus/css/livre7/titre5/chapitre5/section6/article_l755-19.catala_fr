@@ -1,0 +1,146 @@
+#### Article L755-19|LEGIARTI000031324116
+
+La prestation d'accueil du jeune enfant est attribuée dans les collectivités mentionnées à l'article L. 751-1 dans les conditions définies au titre III du livre V du présent code. L'allocation de base de la prestation d'accueil du jeune enfant n'est pas cumulable avec les allocations familiales et leurs majorations pour âge servies au titre d'un seul enfant à charge. L'allocation de base et la prestation partagée d'éducation de l'enfant ne sont pas cumulables avec le complément familial défini à l'article L. 755-16.
+
+Interface `CumulPrestationsFamiliales@v1`. Version applicable à compter du 2015-10-16, sans date de fin connue.
+
+L’appelant fournit la date d’application, une paire de prestations familiales et, pour la paire allocation de base / allocations familiales servies pour un seul enfant, l’appréciation correspondante. La sortie indique si l’article L. 755-19 interdit leur cumul ; les règles d’attribution et de montant de la PAJE renvoyées au titre III du livre V restent hors périmètre.
+
+```catala
+déclaration énumération PrestationFamilialeL755_19:
+  -- AllocationDeBase
+  -- AllocationsFamilialesUnSeulEnfant
+  -- PrestationPartagéeDÉducationDeLEnfant
+  -- ComplémentFamilial
+  -- AutrePrestationFamiliale
+
+déclaration énumération CumulL755_19:
+  -- CumulInterdit
+  -- CumulNonInterditParCetArticle
+  -- CumulÀQualifier
+
+déclaration champ d'application CumulPrestationsL755_19:
+  entrée date_d_application contenu date
+  entrée première_prestation contenu PrestationFamilialeL755_19
+  entrée seconde_prestation contenu PrestationFamilialeL755_19
+  entrée appréciation_allocations_familiales_servies_pour_un_seul_enfant contenu optionnel de booléen
+  interne paire_allocation_base_allocations_familiales contenu booléen
+  interne paire_interdite_sans_condition contenu booléen
+  interne cumul_allocation_base_allocations_familiales contenu CumulL755_19
+  résultat cumul_des_deux_prestations contenu CumulL755_19
+
+champ d'application CumulPrestationsL755_19:
+  # LEGIARTI000031324116, version applicable du 2015-10-16 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-10-16|
+
+  # CSS, article L755-19, deuxième phrase : allocation de base et allocations familiales servies au titre d’un seul enfant à charge.
+  définition paire_allocation_base_allocations_familiales égal à ((première_prestation = AllocationDeBase) et (seconde_prestation = AllocationsFamilialesUnSeulEnfant)) ou ((première_prestation = AllocationsFamilialesUnSeulEnfant) et (seconde_prestation = AllocationDeBase))
+
+  # CSS, article L755-19, troisième phrase : allocation de base ou prestation partagée d’éducation de l’enfant avec le complément familial.
+  définition paire_interdite_sans_condition égal à ((première_prestation = AllocationDeBase) et (seconde_prestation = ComplémentFamilial)) ou ((première_prestation = ComplémentFamilial) et (seconde_prestation = AllocationDeBase)) ou ((première_prestation = PrestationPartagéeDÉducationDeLEnfant) et (seconde_prestation = ComplémentFamilial)) ou ((première_prestation = ComplémentFamilial) et (seconde_prestation = PrestationPartagéeDÉducationDeLEnfant))
+
+  # CSS, article L755-19, deuxième phrase : l’appréciation porte sur des allocations familiales servies pour un seul enfant.
+  définition cumul_allocation_base_allocations_familiales égal à
+    si appréciation_allocations_familiales_servies_pour_un_seul_enfant = Présent contenu vrai alors CumulInterdit
+    sinon si appréciation_allocations_familiales_servies_pour_un_seul_enfant = Présent contenu faux alors CumulNonInterditParCetArticle
+    sinon CumulÀQualifier
+
+  # CSS, article L755-19 : l’ordre de la paire est indifférent et les paires non citées ne sont pas interdites par cet article.
+  définition cumul_des_deux_prestations égal à
+    si première_prestation = seconde_prestation alors CumulNonInterditParCetArticle
+    sinon si paire_allocation_base_allocations_familiales alors cumul_allocation_base_allocations_familiales
+    sinon si paire_interdite_sans_condition alors CumulInterdit
+    # CSS, article L755-19 : une paire non citée n’est pas interdite par cet article, sans préjuger d’autres textes.
+    sinon CumulNonInterditParCetArticle
+
+#[test]
+déclaration champ d'application TestCumulAllocationDeBaseAllocationsFamilialesUnSeulEnfantAppreciationVraie:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulAllocationDeBaseAllocationsFamilialesUnSeulEnfantAppreciationVraie:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la paire est visée et les allocations familiales sont servies pour un seul enfant.
+  définition cas.première_prestation égal à AllocationDeBase
+  définition cas.seconde_prestation égal à AllocationsFamilialesUnSeulEnfant
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Présent contenu vrai
+  assertion cas.cumul_des_deux_prestations = CumulInterdit
+
+#[test]
+déclaration champ d'application TestCumulAllocationsFamilialesUnSeulEnfantAllocationDeBaseAppreciationFausse:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulAllocationsFamilialesUnSeulEnfantAllocationDeBaseAppreciationFausse:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; paire inversée et allocations familiales pour deux enfants ou plus.
+  définition cas.première_prestation égal à AllocationsFamilialesUnSeulEnfant
+  définition cas.seconde_prestation égal à AllocationDeBase
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Présent contenu faux
+  assertion cas.cumul_des_deux_prestations = CumulNonInterditParCetArticle
+
+#[test]
+déclaration champ d'application TestCumulAllocationDeBaseAllocationsFamilialesUnSeulEnfantAppreciationAbsente:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulAllocationDeBaseAllocationsFamilialesUnSeulEnfantAppreciationAbsente:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation, le nombre d’enfants est inconnu.
+  définition cas.première_prestation égal à AllocationDeBase
+  définition cas.seconde_prestation égal à AllocationsFamilialesUnSeulEnfant
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Absent
+  assertion cas.cumul_des_deux_prestations = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestCumulAllocationDeBaseComplementFamilial:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulAllocationDeBaseComplementFamilial:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ce cumul est interdit sans condition.
+  définition cas.première_prestation égal à AllocationDeBase
+  définition cas.seconde_prestation égal à ComplémentFamilial
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Absent
+  assertion cas.cumul_des_deux_prestations = CumulInterdit
+
+#[test]
+déclaration champ d'application TestCumulComplementFamilialPrestationPartageeEducationEnfant:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulComplementFamilialPrestationPartageeEducationEnfant:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; paire inversée, cumul interdit sans condition.
+  définition cas.première_prestation égal à ComplémentFamilial
+  définition cas.seconde_prestation égal à PrestationPartagéeDÉducationDeLEnfant
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Absent
+  assertion cas.cumul_des_deux_prestations = CumulInterdit
+
+#[test]
+déclaration champ d'application TestCumulMemePrestation:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulMemePrestation:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une prestation avec elle-même n’est pas un cumul.
+  définition cas.première_prestation égal à AllocationDeBase
+  définition cas.seconde_prestation égal à AllocationDeBase
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Absent
+  assertion cas.cumul_des_deux_prestations = CumulNonInterditParCetArticle
+
+#[test]
+déclaration champ d'application TestCumulAutrePrestationFamiliale:
+  cas champ d'application CumulPrestationsL755_19
+
+champ d'application TestCumulAutrePrestationFamiliale:
+  # LEGIARTI000031324116, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; paire non citée par l’article.
+  définition cas.première_prestation égal à AutrePrestationFamiliale
+  définition cas.seconde_prestation égal à AllocationDeBase
+  définition cas.appréciation_allocations_familiales_servies_pour_un_seul_enfant égal à Absent
+  assertion cas.cumul_des_deux_prestations = CumulNonInterditParCetArticle
+```

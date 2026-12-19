@@ -1,0 +1,147 @@
+#### Article L712-11-2|LEGIARTI000031323902
+
+Les ayants droit des personnes affiliées au régime unifié d'assurance maladie et maternité mentionnées au premier alinéa de l'article L. 712-11-1 résidant habituellement en métropole ou dans les collectivités mentionnées à l'article L. 751-1 bénéficient des prestations en nature dudit régime.
+
+Interface `PrestationsEnNatureRégimeUnifié@v1`. Version applicable à compter du 2015-10-16, sans date de fin connue.
+
+```catala
+déclaration énumération QualitéDAyantDroit:
+  -- AyantDroitDUnePersonneAffiliée
+  -- PersonneNonAyantDroit
+  -- QualitéDAyantDroitInconnue
+
+déclaration énumération RésidenceHabituelle:
+  -- RésidenceEnMétropole
+  -- RésidenceDansUneCollectivitéL751_1
+  -- RésidenceEnUnAutreLieu
+  -- RésidenceInconnue
+
+déclaration énumération IssuePrestationsEnNature:
+  -- PrestationsEnNatureOuvertes
+  -- PrestationsEnNatureNonOuvertes
+  -- PrestationsEnNatureÀQualifier
+
+déclaration champ d'application PrestationsEnNatureRégimeUnifié:
+  entrée date_d_application contenu date
+  entrée qualité_d_ayant_droit contenu QualitéDAyantDroit
+  entrée résidence_habituelle contenu RésidenceHabituelle
+  résultat issue_prestations contenu IssuePrestationsEnNature
+
+champ d'application PrestationsEnNatureRégimeUnifié:
+  # LEGIARTI000031323902, version applicable du 2015-10-16 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-16|
+  # CSS, article L712-11-2, alinéa unique : les ayants droit résidant en métropole ou dans une collectivité mentionnée à l'article L. 751-1 bénéficient des prestations en nature.
+  définition issue_prestations sous condition qualité_d_ayant_droit = AyantDroitDUnePersonneAffiliée et (résidence_habituelle = RésidenceEnMétropole ou résidence_habituelle = RésidenceDansUneCollectivitéL751_1) conséquence égal à PrestationsEnNatureOuvertes
+  # CSS, article L712-11-2, alinéa unique : la qualité d'ayant droit et la résidence sont cumulatives ; la résidence en un autre lieu écarte les prestations.
+  définition issue_prestations sous condition qualité_d_ayant_droit = PersonneNonAyantDroit ou résidence_habituelle = RésidenceEnUnAutreLieu conséquence égal à PrestationsEnNatureNonOuvertes
+  # CSS, article L712-11-2, alinéa unique : une donnée inconnue ne fait ouvrir ou fermer les prestations que si aucune branche fermée n'est déjà acquise.
+  définition issue_prestations sous condition (qualité_d_ayant_droit = QualitéDAyantDroitInconnue ou résidence_habituelle = RésidenceInconnue) et non (qualité_d_ayant_droit = PersonneNonAyantDroit ou résidence_habituelle = RésidenceEnUnAutreLieu) conséquence égal à PrestationsEnNatureÀQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureOuvertesMetropole:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureOuvertesMetropole:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ayant droit et résidence en métropole donnent des prestations ouvertes.
+  définition cas.qualité_d_ayant_droit égal à AyantDroitDUnePersonneAffiliée
+  définition cas.résidence_habituelle égal à RésidenceEnMétropole
+  assertion cas.issue_prestations = PrestationsEnNatureOuvertes
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureOuvertesCollectivite:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureOuvertesCollectivite:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une collectivité mentionnée à l'article L. 751-1 ouvre aussi les prestations.
+  définition cas.qualité_d_ayant_droit égal à AyantDroitDUnePersonneAffiliée
+  définition cas.résidence_habituelle égal à RésidenceDansUneCollectivitéL751_1
+  assertion cas.issue_prestations = PrestationsEnNatureOuvertes
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureNonOuvertesQualite:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureNonOuvertesQualite:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une personne non ayant droit n'ouvre pas les prestations, même en métropole.
+  définition cas.qualité_d_ayant_droit égal à PersonneNonAyantDroit
+  définition cas.résidence_habituelle égal à RésidenceEnMétropole
+  assertion cas.issue_prestations = PrestationsEnNatureNonOuvertes
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureNonOuvertesResidence:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureNonOuvertesResidence:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une résidence en un autre lieu n'ouvre pas les prestations, même pour un ayant droit.
+  définition cas.qualité_d_ayant_droit égal à AyantDroitDUnePersonneAffiliée
+  définition cas.résidence_habituelle égal à RésidenceEnUnAutreLieu
+  assertion cas.issue_prestations = PrestationsEnNatureNonOuvertes
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureAQualifierQualite:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureAQualifierQualite:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité d'ayant droit inconnue laisse l'issue à qualifier en métropole.
+  définition cas.qualité_d_ayant_droit égal à QualitéDAyantDroitInconnue
+  définition cas.résidence_habituelle égal à RésidenceEnMétropole
+  assertion cas.issue_prestations = PrestationsEnNatureÀQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureAQualifierResidence:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureAQualifierResidence:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la résidence inconnue laisse l'issue à qualifier pour un ayant droit.
+  définition cas.qualité_d_ayant_droit égal à AyantDroitDUnePersonneAffiliée
+  définition cas.résidence_habituelle égal à RésidenceInconnue
+  assertion cas.issue_prestations = PrestationsEnNatureÀQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsEnNatureAQualifierDeuxInconnues:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestPrestationsEnNatureAQualifierDeuxInconnues:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux inconnues laissent l'issue à qualifier.
+  définition cas.qualité_d_ayant_droit égal à QualitéDAyantDroitInconnue
+  définition cas.résidence_habituelle égal à RésidenceInconnue
+  assertion cas.issue_prestations = PrestationsEnNatureÀQualifier
+
+#[test]
+déclaration champ d'application TestBrancheFermeeQualitePrime:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestBrancheFermeeQualitePrime:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la branche fermée « non ayant droit » prime sur une résidence inconnue.
+  définition cas.qualité_d_ayant_droit égal à PersonneNonAyantDroit
+  définition cas.résidence_habituelle égal à RésidenceInconnue
+  assertion cas.issue_prestations = PrestationsEnNatureNonOuvertes
+
+#[test]
+déclaration champ d'application TestBrancheFermeeResidencePrime:
+  cas champ d'application PrestationsEnNatureRégimeUnifié
+
+champ d'application TestBrancheFermeeResidencePrime:
+  # LEGIARTI000031323902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la branche fermée « autre lieu de résidence » prime sur une qualité inconnue.
+  définition cas.qualité_d_ayant_droit égal à QualitéDAyantDroitInconnue
+  définition cas.résidence_habituelle égal à RésidenceEnUnAutreLieu
+  assertion cas.issue_prestations = PrestationsEnNatureNonOuvertes
+```
