@@ -1,0 +1,168 @@
+#### Article L5134-69-1|LEGIARTI000031087294
+
+Le contrat de travail associé à une aide à l'insertion professionnelle attribuée au titre d'un contrat initiative-emploi, conclu pour une durée déterminée, peut être prolongé dans la limite d'une durée totale de vingt-quatre mois, ou de cinq ans pour les salariés âgés de cinquante ans et plus rencontrant des difficultés particulières qui font obstacle à leur insertion durable dans l'emploi, ainsi que pour les personnes reconnues travailleurs handicapés. A titre dérogatoire, pour les salariés âgés de cinquante-huit ans ou plus, ce contrat de travail peut être prolongé jusqu'à la date à laquelle ils sont autorisés à faire valoir leurs droits à la retraite.
+
+Interface `ProlongationCIE_L5134_69_1@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+L’appelant fournit l’âge du salarié à la date d’évaluation, l’existence de difficultés particulières d’insertion durable, la reconnaissance comme travailleur handicapé, la durée totale envisagée en mois, la date de fin envisagée et la date d’ouverture des droits à la retraite ; les résultats indiquent l’extension du plafond à cinq ans, l’ouverture de la prolongation jusqu’à la retraite et si la prolongation envisagée est autorisée.
+
+```catala
+déclaration champ d'application ProlongationCIE_L5134_69_1:
+  entrée date_d_application contenu date
+  entrée âge_du_salarié_à_la_date_d_évaluation contenu entier
+  entrée salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable contenu booléen
+  entrée salarié_reconnu_travailleur_handicapé contenu booléen
+  entrée durée_totale_envisagée_en_mois contenu entier
+  entrée date_de_fin_envisagée contenu date
+  entrée date_d_ouverture_des_droits_à_la_retraite contenu date
+  résultat limite_de_vingt_quatre_mois_étendue_à_cinq_ans contenu booléen
+  résultat prolongation_jusqu_à_la_retraite_ouverte contenu booléen
+  résultat prolongation_autorisée_à_la_date_envisagée contenu booléen
+
+champ d'application ProlongationCIE_L5134_69_1:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L5134-69-1, première phrase : cinq ans pour les salariés âgés de cinquante ans et plus rencontrant des difficultés particulières, ainsi que pour les personnes reconnues travailleurs handicapés.
+  définition limite_de_vingt_quatre_mois_étendue_à_cinq_ans égal à ((âge_du_salarié_à_la_date_d_évaluation >= 50) et salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable) ou salarié_reconnu_travailleur_handicapé
+
+  # Article L5134-69-1, seconde phrase : à titre dérogatoire, pour les salariés âgés de cinquante-huit ans ou plus.
+  définition prolongation_jusqu_à_la_retraite_ouverte égal à âge_du_salarié_à_la_date_d_évaluation >= 58
+
+  définition prolongation_autorisée_à_la_date_envisagée égal à
+    si prolongation_jusqu_à_la_retraite_ouverte alors
+      # Article L5134-69-1, seconde phrase : prolongation jusqu’à la date d’ouverture des droits à la retraite.
+      date_de_fin_envisagée <= date_d_ouverture_des_droits_à_la_retraite
+    sinon si limite_de_vingt_quatre_mois_étendue_à_cinq_ans alors
+      # Article L5134-69-1, première phrase : cinq ans, soit soixante mois.
+      durée_totale_envisagée_en_mois <= 60
+    sinon
+      # Article L5134-69-1, première phrase : vingt-quatre mois.
+      durée_totale_envisagée_en_mois <= 24
+
+#[test]
+déclaration champ d'application TestProlongationCIE_RetraiteAutorisee:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_RetraiteAutorisee:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié de 58 ans sans difficulté ni handicap, durée de 72 mois mais fin au plus tard à l’ouverture des droits, donc prolongation autorisée.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 58
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à faux
+  définition cas.salarié_reconnu_travailleur_handicapé égal à faux
+  définition cas.durée_totale_envisagée_en_mois égal à 72
+  définition cas.date_de_fin_envisagée égal à |2031-01-31|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2031-12-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = faux
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = vrai
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = vrai
+
+#[test]
+déclaration champ d'application TestProlongationCIE_RetraiteDepassee:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_RetraiteDepassee:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié de 60 ans avec difficultés, durée de 12 mois mais fin après l’ouverture des droits, donc prolongation non autorisée.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 60
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à vrai
+  définition cas.salarié_reconnu_travailleur_handicapé égal à faux
+  définition cas.durée_totale_envisagée_en_mois égal à 12
+  définition cas.date_de_fin_envisagée égal à |2035-06-30|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2035-01-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = vrai
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = vrai
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = faux
+
+#[test]
+déclaration champ d'application TestProlongationCIE_LimiteSoixanteMois:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_LimiteSoixanteMois:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié de 57 ans avec difficultés, durée de 60 mois, donc prolongation autorisée par le plafond de cinq ans.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 57
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à vrai
+  définition cas.salarié_reconnu_travailleur_handicapé égal à faux
+  définition cas.durée_totale_envisagée_en_mois égal à 60
+  définition cas.date_de_fin_envisagée égal à |2030-01-01|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2025-01-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = vrai
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = faux
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = vrai
+
+#[test]
+déclaration champ d'application TestProlongationCIE_HandicapeSoixanteEtUnMois:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_HandicapeSoixanteEtUnMois:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié de 30 ans reconnu travailleur handicapé, durée de 61 mois, donc prolongation non autorisée.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 30
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à faux
+  définition cas.salarié_reconnu_travailleur_handicapé égal à vrai
+  définition cas.durée_totale_envisagée_en_mois égal à 61
+  définition cas.date_de_fin_envisagée égal à |2028-01-01|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2060-01-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = vrai
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = faux
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = faux
+
+#[test]
+déclaration champ d'application TestProlongationCIE_VingtQuatreMois:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_VingtQuatreMois:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié de 49 ans avec difficultés mais âgé de moins de cinquante ans et non handicapé, durée de 24 mois, donc prolongation autorisée.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 49
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à vrai
+  définition cas.salarié_reconnu_travailleur_handicapé égal à faux
+  définition cas.durée_totale_envisagée_en_mois égal à 24
+  définition cas.date_de_fin_envisagée égal à |2020-01-01|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2019-01-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = faux
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = faux
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = vrai
+
+#[test]
+déclaration champ d'application TestProlongationCIE_VingtCinqMois:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_VingtCinqMois:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié de 40 ans sans difficulté ni handicap, durée de 25 mois, donc prolongation non autorisée.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 40
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à faux
+  définition cas.salarié_reconnu_travailleur_handicapé égal à faux
+  définition cas.durée_totale_envisagée_en_mois égal à 25
+  définition cas.date_de_fin_envisagée égal à |2020-02-01|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2050-01-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = faux
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = faux
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = faux
+
+#[test]
+déclaration champ d'application TestProlongationCIE_CinquanteAnsDifficultees:
+  cas champ d'application ProlongationCIE_L5134_69_1
+
+champ d'application TestProlongationCIE_CinquanteAnsDifficultees:
+  # LEGIARTI000031087294, version applicable du 2015-08-19 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié exactement âgé de 50 ans avec difficultés, durée de 36 mois, donc prolongation autorisée par le plafond de cinq ans.
+  définition cas.âge_du_salarié_à_la_date_d_évaluation égal à 50
+  définition cas.salarié_rencontre_des_difficultés_particulières_faisant_obstacle_à_l_insertion_durable égal à vrai
+  définition cas.salarié_reconnu_travailleur_handicapé égal à faux
+  définition cas.durée_totale_envisagée_en_mois égal à 36
+  définition cas.date_de_fin_envisagée égal à |2027-01-01|
+  définition cas.date_d_ouverture_des_droits_à_la_retraite égal à |2026-01-01|
+  assertion cas.limite_de_vingt_quatre_mois_étendue_à_cinq_ans = vrai
+  assertion cas.prolongation_jusqu_à_la_retraite_ouverte = faux
+  assertion cas.prolongation_autorisée_à_la_date_envisagée = vrai
+```
