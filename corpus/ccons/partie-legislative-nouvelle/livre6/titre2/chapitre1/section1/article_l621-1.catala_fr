@@ -1,0 +1,160 @@
+#### Article L621-1|LEGIARTI000032224749
+
+Les associations régulièrement déclarées ayant pour objet statutaire explicite la défense des intérêts des consommateurs peuvent, si elles ont été agréées à cette fin en application de l'article L. 811-1, exercer les droits reconnus à la partie civile relativement aux faits portant un préjudice direct ou indirect à l'intérêt collectif des consommateurs. Les organisations définies à l'article L. 211-2 du code de l'action sociale et des familles sont dispensées de l'agrément pour agir en justice dans les conditions prévues au présent article.
+
+Interface `ConsommationL621_1ActionPartieCivile@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et les qualités de l'organisation ; la sortie distingue l'action possible, le défaut de conditions de qualité, le préjudice non établi et l'issue à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsommationL621_1Issue:
+  -- L621_1ActionPossible
+  -- L621_1ConditionsDeQualitéNonRemplies
+  -- L621_1PréjudiceNonÉtabli
+  -- L621_1IssueÀQualifier
+
+déclaration champ d'application ConsommationL621_1ActionPartieCivile:
+  entrée date_d_application contenu date
+  entrée association_régulièrement_déclarée contenu booléen
+  entrée objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs contenu booléen
+  entrée association_agréée_à_cette_fin_en_application_de_l_article_L811_1 contenu booléen
+  entrée organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles contenu booléen
+  entrée appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs contenu optionnel de booléen
+  résultat issue_de_l_action_en_partie_civile contenu ConsommationL621_1Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsommationL621_1ActionPartieCivile:
+  # LEGIARTI000032224749, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L621-1, première phrase : la qualité suppose une déclaration régulière et un objet statutaire explicite ; l'agrément est requis.
+  # Article L621-1, seconde phrase : l'organisation définie à l'article L211-2 du code de l'action sociale et des familles est dispensée de l'agrément, mais agit dans les conditions du présent article.
+  définition issue_de_l_action_en_partie_civile égal à
+    si non association_régulièrement_déclarée ou non objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs ou (non association_agréée_à_cette_fin_en_application_de_l_article_L811_1 et non organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles) alors L621_1ConditionsDeQualitéNonRemplies
+    sinon selon appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs sous forme
+      # Article L621-1, première phrase : le préjudice direct ou indirect à l'intérêt collectif des consommateurs est apprécié.
+      -- Présent contenu appreciation_recue : (si appreciation_recue alors L621_1ActionPossible sinon L621_1PréjudiceNonÉtabli)
+      # Article L621-1, première phrase : à défaut d'appréciation reçue, l'issue reste à qualifier.
+      -- Absent : L621_1IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL621_1ActionPossible:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1ActionPossible:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de qualité réunies, agrément accordé et préjudice reconnu.
+  définition cas.association_régulièrement_déclarée égal à vrai
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à vrai
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à faux
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Présent contenu vrai
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1ActionPossible
+
+#[test]
+déclaration champ d'application TestL621_1DeclarationManquante:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1DeclarationManquante:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la déclaration régulière manque, constaté même si l'appréciation du préjudice est Absent.
+  définition cas.association_régulièrement_déclarée égal à faux
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à vrai
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à faux
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Absent
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1ConditionsDeQualitéNonRemplies
+
+#[test]
+déclaration champ d'application TestL621_1ObjetManquant:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1ObjetManquant:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'objet statutaire explicite manque, constaté même si l'appréciation du préjudice est Absent.
+  définition cas.association_régulièrement_déclarée égal à vrai
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à faux
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à vrai
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à faux
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Absent
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1ConditionsDeQualitéNonRemplies
+
+#[test]
+déclaration champ d'application TestL621_1NiAgrementNiOrganisation:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1NiAgrementNiOrganisation:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni agrément ni dispense de l'article L211-2.
+  définition cas.association_régulièrement_déclarée égal à vrai
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à faux
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à faux
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Présent contenu vrai
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1ConditionsDeQualitéNonRemplies
+
+#[test]
+déclaration champ d'application TestL621_1DispenseAgrement:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1DispenseAgrement:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'organisation de l'article L211-2 est dispensée de l'agrément.
+  définition cas.association_régulièrement_déclarée égal à vrai
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à faux
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à vrai
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Présent contenu vrai
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1ActionPossible
+
+#[test]
+déclaration champ d'application TestL621_1DispenseLimitee:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1DispenseLimitee:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la dispense d'agrément ne couvre pas le défaut de déclaration.
+  définition cas.association_régulièrement_déclarée égal à faux
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à faux
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à vrai
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Présent contenu vrai
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1ConditionsDeQualitéNonRemplies
+
+#[test]
+déclaration champ d'application TestL621_1PrejudiceNonEtabli:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1PrejudiceNonEtabli:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions de qualité sont réunies mais le préjudice n'est pas reconnu.
+  définition cas.association_régulièrement_déclarée égal à vrai
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à vrai
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à faux
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Présent contenu faux
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1PréjudiceNonÉtabli
+
+#[test]
+déclaration champ d'application TestL621_1IssueAQualifier:
+  cas champ d'application ConsommationL621_1ActionPartieCivile
+
+champ d'application TestL621_1IssueAQualifier:
+  # LEGIARTI000032224749, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions de qualité sont réunies mais l'appréciation du préjudice est Absent.
+  définition cas.association_régulièrement_déclarée égal à vrai
+  définition cas.objet_statutaire_explicite_de_défense_des_intérêts_des_consommateurs égal à vrai
+  définition cas.association_agréée_à_cette_fin_en_application_de_l_article_L811_1 égal à vrai
+  définition cas.organisation_définie_à_l_article_L211_2_du_code_de_l_action_sociale_et_des_familles égal à faux
+  définition cas.appréciation_préjudice_direct_ou_indirect_à_l_intérêt_collectif_des_consommateurs égal à Absent
+  assertion cas.issue_de_l_action_en_partie_civile = L621_1IssueÀQualifier
+```
