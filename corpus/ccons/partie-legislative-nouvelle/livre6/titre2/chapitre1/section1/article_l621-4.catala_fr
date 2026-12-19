@@ -1,0 +1,168 @@
+#### Article L621-4|LEGIARTI000032224743
+
+Dans le cas où la juridiction répressive assortit l'ajournement d'une astreinte, elle en prévoit le taux et la date à compter de laquelle elle commence à courir. L'ajournement, qui ne peut intervenir qu'une seule fois, peut être décidé même si le prévenu ne comparaît pas en personne. Le juge peut ordonner l'exécution provisoire de la décision d'injonction.
+
+Interface `CconsL621_4@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'indication que l'ajournement est assorti d'une astreinte, les mentions de taux et de date de départ de l'astreinte et le nombre d'ajournements déjà prononcés ; la sortie classe les mentions de l'astreinte (sans objet, complètes, incomplètes ou inconnues) et indique si un nouvel ajournement est possible.
+
+```catala
+déclaration énumération CconsL621_4MentionsAstreinte:
+  -- CconsL621_4AstreinteSansObjet
+  -- CconsL621_4MentionsCompletes
+  -- CconsL621_4MentionsIncompletes
+  -- CconsL621_4MentionsInconnues
+
+déclaration énumération CconsL621_4PossibiliteAjournement:
+  -- CconsL621_4AjournementPossible
+  -- CconsL621_4AjournementInterditDejaPrononce
+
+déclaration champ d'application CconsL621_4:
+  entrée date_d_application contenu date
+  entrée ajournement_assorti_d_une_astreinte contenu booléen
+  entrée taux_d_astreinte_prevu contenu optionnel de booléen
+  entrée date_de_point_de_depart_de_l_astreinte_prevue contenu optionnel de booléen
+  entrée nombre_d_ajournements_deja_prononces contenu entier
+  résultat mentions_relatives_a_l_astreinte contenu CconsL621_4MentionsAstreinte
+  résultat possibilite_d_ajournement contenu CconsL621_4PossibiliteAjournement
+
+champ d'application CconsL621_4:
+  # LEGIARTI000032224743, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L621-4, première phrase : lorsque l'ajournement n'est pas assorti d'une astreinte, les mentions de taux et de date sont sans objet.
+  définition mentions_relatives_a_l_astreinte égal à
+    si non ajournement_assorti_d_une_astreinte alors CconsL621_4AstreinteSansObjet
+    # Article L621-4, première phrase : un défaut connu (Présent contenu faux) prime sur toute mention inconnue.
+    sinon si taux_d_astreinte_prevu = Présent contenu faux ou date_de_point_de_depart_de_l_astreinte_prevue = Présent contenu faux alors CconsL621_4MentionsIncompletes
+    # Article L621-4, première phrase : à défaut de défaut connu, une mention absente reste inconnue.
+    sinon si taux_d_astreinte_prevu = Absent ou date_de_point_de_depart_de_l_astreinte_prevue = Absent alors CconsL621_4MentionsInconnues
+    # Article L621-4, première phrase : taux et date de départ établis, les mentions sont complètes.
+    sinon CconsL621_4MentionsCompletes
+
+  # Article L621-4, deuxième phrase : l'ajournement ne peut intervenir qu'une seule fois.
+  définition possibilite_d_ajournement égal à
+    si nombre_d_ajournements_deja_prononces = 0 alors CconsL621_4AjournementPossible
+    # Article L621-4, deuxième phrase : un ajournement a déjà été prononcé, un nouveau n'est pas possible.
+    sinon CconsL621_4AjournementInterditDejaPrononce
+
+#[test]
+déclaration champ d'application TestCconsL621_4SansAstreinte:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4SansAstreinte:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans astreinte, des mentions établies restent sans objet.
+  définition article.ajournement_assorti_d_une_astreinte égal à faux
+  définition article.taux_d_astreinte_prevu égal à Présent contenu vrai
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu vrai
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4AstreinteSansObjet
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4MentionsCompletes:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4MentionsCompletes:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux et date de départ établis, les mentions sont complètes.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Présent contenu vrai
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu vrai
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsCompletes
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4TauxNonPrevu:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4TauxNonPrevu:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux n'est pas prévu, les mentions sont incomplètes.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Présent contenu faux
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu vrai
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsIncompletes
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4DateNonPrevue:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4DateNonPrevue:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de départ n'est pas prévue, les mentions sont incomplètes.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Présent contenu vrai
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu faux
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsIncompletes
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4TauxAbsent:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4TauxAbsent:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux est inconnu sans défaut connu, les mentions sont inconnues.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Absent
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu vrai
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsInconnues
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4DateAbsente:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4DateAbsente:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de départ est inconnue sans défaut connu, les mentions sont inconnues.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Présent contenu vrai
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Absent
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsInconnues
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4DefautConnuAvantInconnue:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4DefautConnuAvantInconnue:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut connu sur la date prime sur un taux inconnu, les mentions sont incomplètes.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Absent
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu faux
+  définition article.nombre_d_ajournements_deja_prononces égal à 0
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsIncompletes
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementPossible
+
+#[test]
+déclaration champ d'application TestCconsL621_4AjournementDejaPrononce:
+  article champ d'application CconsL621_4
+
+champ d'application TestCconsL621_4AjournementDejaPrononce:
+  # LEGIARTI000032224743, date de début de la version : le cas s'applique dès le premier jour.
+  définition article.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un ajournement déjà prononcé interdit le suivant.
+  définition article.ajournement_assorti_d_une_astreinte égal à vrai
+  définition article.taux_d_astreinte_prevu égal à Présent contenu vrai
+  définition article.date_de_point_de_depart_de_l_astreinte_prevue égal à Présent contenu vrai
+  définition article.nombre_d_ajournements_deja_prononces égal à 1
+  assertion article.mentions_relatives_a_l_astreinte = CconsL621_4MentionsCompletes
+  assertion article.possibilite_d_ajournement = CconsL621_4AjournementInterditDejaPrononce
+```
