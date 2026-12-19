@@ -1,0 +1,137 @@
+#### Article L1442-1|LEGIARTI000031091221
+
+L'Etat organise, dans des conditions déterminées par décret, la formation des conseillers prud'hommes et en assure le financement. Les conseillers prud'hommes suivent une formation initiale à l'exercice de leur fonction juridictionnelle et une formation continue. La formation initiale est commune aux conseillers prud'hommes employeurs et salariés. Elle est organisée par l'Etat. Tout conseiller prud'homme qui n'a pas satisfait à l'obligation de formation initiale dans un délai fixé par décret est réputé démissionnaire.
+
+Interface `FormationConseillerPrudHommeL1442_1@v1`. Version applicable à compter du 2015-08-08, sans date de fin connue.
+
+L'appelant fournit, pour un conseiller prud'homme, la date de début du délai de formation initiale, ce délai fixé par décret exprimé en mois, l'état de la formation initiale et la date d'évaluation. La sortie donne la date limite de formation, calculée au même quantième (dernier jour du mois d'arrivée si ce quantième n'existe pas), et indique si la démission est réputée, non réputée ou indéterminée selon cet état et les dates comparées à cette limite.
+
+```catala
+déclaration énumération ÉtatFormation:
+  -- FormationTerminéeLe contenu date
+  -- FormationNonTerminée
+  -- FormationInconnue
+
+déclaration énumération ÉtatDémission:
+  -- DémissionRéputée
+  -- DémissionNonRéputée
+  -- DémissionIndéterminée
+
+déclaration champ d'application FormationConseillerPrudHommeL1442_1:
+  entrée date_d_application contenu date
+  entrée date_de_début_du_délai contenu date
+  entrée délai_de_formation_initiale_en_mois contenu entier
+  entrée état_de_la_formation_initiale contenu ÉtatFormation
+  entrée date_d_évaluation contenu date
+  résultat date_limite_de_formation contenu date
+  résultat démission_réputée contenu ÉtatDémission
+
+champ d'application FormationConseillerPrudHommeL1442_1:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-08|
+  # LEGIARTI000031091221, dernière phrase : « Tout conseiller prud'homme qui n'a pas satisfait à l'obligation de formation initiale dans un délai fixé par décret est réputé démissionnaire » ; la date limite est le début du délai augmenté du délai fixé par décret, au même quantième, ramené au dernier jour du mois d'arrivée si ce quantième n'existe pas.
+  définition date_limite_de_formation égal à
+    Date.ajout_arrondi_inférieur de date_de_début_du_délai, (délai_de_formation_initiale_en_mois * 1 mois)
+  # LEGIARTI000031091221, dernière phrase : la démission est réputée lorsque l'obligation de formation initiale n'a pas été satisfaite dans le délai fixé par décret, selon que la formation est terminée à une date, non terminée ou inconnue à la date d'évaluation.
+  définition démission_réputée égal à
+    selon état_de_la_formation_initiale sous forme
+    -- FormationTerminéeLe contenu d : si d <= date_limite_de_formation alors DémissionNonRéputée sinon DémissionRéputée
+    -- FormationNonTerminée : si date_d_évaluation > date_limite_de_formation alors DémissionRéputée sinon DémissionNonRéputée
+    -- FormationInconnue : si date_d_évaluation > date_limite_de_formation alors DémissionIndéterminée sinon DémissionNonRéputée
+
+#[test]
+déclaration champ d'application TestFormationTermineeDansLeDelai:
+  cas champ d'application FormationConseillerPrudHommeL1442_1
+
+champ d'application TestFormationTermineeDansLeDelai:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2020-01-15 + 6 mois = 2020-07-15, formation terminée à la limite.
+  définition cas.date_de_début_du_délai égal à |2020-01-15|
+  définition cas.délai_de_formation_initiale_en_mois égal à 6
+  définition cas.état_de_la_formation_initiale égal à FormationTerminéeLe contenu |2020-07-15|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_évaluation égal à |2020-08-01|
+  assertion cas.date_limite_de_formation = |2020-07-15|
+  assertion cas.démission_réputée = DémissionNonRéputée
+
+#[test]
+déclaration champ d'application TestFormationTermineeApresLeDelai:
+  cas champ d'application FormationConseillerPrudHommeL1442_1
+
+champ d'application TestFormationTermineeApresLeDelai:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2020-01-15 + 6 mois = 2020-07-15, formation terminée après la limite.
+  définition cas.date_de_début_du_délai égal à |2020-01-15|
+  définition cas.délai_de_formation_initiale_en_mois égal à 6
+  définition cas.état_de_la_formation_initiale égal à FormationTerminéeLe contenu |2020-07-16|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_évaluation égal à |2020-07-20|
+  assertion cas.date_limite_de_formation = |2020-07-15|
+  assertion cas.démission_réputée = DémissionRéputée
+
+#[test]
+déclaration champ d'application TestFormationNonTermineeApresLeDelai:
+  cas champ d'application FormationConseillerPrudHommeL1442_1
+
+champ d'application TestFormationNonTermineeApresLeDelai:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2020-01-31 + 1 mois = 2020-02-29, dernier jour du mois d'arrivée, évaluation au-delà de la limite.
+  définition cas.date_de_début_du_délai égal à |2020-01-31|
+  définition cas.délai_de_formation_initiale_en_mois égal à 1
+  définition cas.état_de_la_formation_initiale égal à FormationNonTerminée
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_évaluation égal à |2020-03-01|
+  assertion cas.date_limite_de_formation = |2020-02-29|
+  assertion cas.démission_réputée = DémissionRéputée
+
+#[test]
+déclaration champ d'application TestFormationNonTermineeDansLeDelai:
+  cas champ d'application FormationConseillerPrudHommeL1442_1
+
+champ d'application TestFormationNonTermineeDansLeDelai:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2021-01-15 + 6 mois = 2021-07-15, évaluation à la limite.
+  définition cas.date_de_début_du_délai égal à |2021-01-15|
+  définition cas.délai_de_formation_initiale_en_mois égal à 6
+  définition cas.état_de_la_formation_initiale égal à FormationNonTerminée
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_évaluation égal à |2021-07-15|
+  assertion cas.date_limite_de_formation = |2021-07-15|
+  assertion cas.démission_réputée = DémissionNonRéputée
+
+#[test]
+déclaration champ d'application TestFormationInconnueApresLeDelai:
+  cas champ d'application FormationConseillerPrudHommeL1442_1
+
+champ d'application TestFormationInconnueApresLeDelai:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2019-06-10 + 12 mois = 2020-06-10, évaluation au-delà de la limite.
+  définition cas.date_de_début_du_délai égal à |2019-06-10|
+  définition cas.délai_de_formation_initiale_en_mois égal à 12
+  définition cas.état_de_la_formation_initiale égal à FormationInconnue
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_évaluation égal à |2020-06-11|
+  assertion cas.date_limite_de_formation = |2020-06-10|
+  assertion cas.démission_réputée = DémissionIndéterminée
+
+#[test]
+déclaration champ d'application TestFormationInconnueDansLeDelai:
+  cas champ d'application FormationConseillerPrudHommeL1442_1
+
+champ d'application TestFormationInconnueDansLeDelai:
+  # LEGIARTI000031091221, version applicable du 2015-08-08 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-08|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2019-06-10 + 12 mois = 2020-06-10, évaluation à la limite.
+  définition cas.date_de_début_du_délai égal à |2019-06-10|
+  définition cas.délai_de_formation_initiale_en_mois égal à 12
+  définition cas.état_de_la_formation_initiale égal à FormationInconnue
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.date_d_évaluation égal à |2020-06-10|
+  assertion cas.date_limite_de_formation = |2020-06-10|
+  assertion cas.démission_réputée = DémissionNonRéputée
+```
