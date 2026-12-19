@@ -1,0 +1,131 @@
+#### Article R1233-15-2|LEGIARTI000031403165
+
+Au regard des rapports mentionnés aux articles L. 1233-57-17 et L. 1233-57-20, le préfet du département dans lequel l'établissement a son siège, après avoir recueilli les observations de l'entreprise, s'il décide de demander le remboursement des aides publiques mentionné au deuxième alinéa de l'article L. 1233-57-21, notifie sa décision dans un délai d'un mois maximum à compter de sa décision de validation ou d'homologation mentionnées respectivement aux articles L. 1233-57-2 et L. 1233-57-3. Il adresse une copie de sa décision aux personnes publiques chargées du recouvrement.
+
+Interface `DélaiDeNotificationDeLaDemandeDeRemboursement@v1`. Version applicable à compter du 2015-11-01, sans date de fin connue.
+
+Une décision du préfet de demander le remboursement des aides publiques, consécutive à une décision de validation ou d'homologation, doit être notifiée dans un délai d'un mois. L'appelant fournit la date de la décision de validation ou d'homologation (parfois inconnue), indique si la notification a eu lieu et sa date ; la sortie donne l'échéance et l'état de la notification.
+
+```catala
+déclaration énumération ÉtatDeLaNotification:
+  -- NotificationDansLeDélai
+  -- NotificationHorsDélai
+  -- NotificationNonFaite
+  -- NotificationÀQualifier
+
+déclaration champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement:
+  entrée date_d_application contenu date
+  entrée date_de_la_décision_de_validation_ou_d_homologation contenu optionnel de date
+  entrée notification_effectuée contenu booléen
+  entrée date_de_notification contenu optionnel de date
+  résultat date_limite_de_notification contenu optionnel de date
+  résultat état_de_la_notification contenu ÉtatDeLaNotification
+
+champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement:
+  # LEGIARTI000031403165, version applicable du 2015-11-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-11-01|
+
+  # LEGIARTI000031403165, alinéa 1 : « notifie sa décision dans un délai d'un mois maximum à compter de sa décision de validation ou d'homologation ».
+  # TODO juridique : le texte ne tranche pas le quantième en fin de mois ; convention retenue : dernier jour du mois visé.
+  définition date_limite_de_notification égal à
+    selon date_de_la_décision_de_validation_ou_d_homologation sous forme
+    -- Absent : Absent
+    # LEGIARTI000031403165, alinéa 1 : un mois maximum à compter de la décision de validation ou d'homologation.
+    -- Présent contenu date_de_décision : Présent contenu (Date.ajout_arrondi_inférieur de date_de_décision, 1 mois)
+
+  # LEGIARTI000031403165, alinéa 1 : la notification est dans le délai si sa date est au plus tard à l'échéance (jour limite inclus).
+  définition état_de_la_notification égal à
+    si date_de_la_décision_de_validation_ou_d_homologation = Absent alors NotificationÀQualifier
+    sinon si notification_effectuée et (date_de_notification = Absent) alors NotificationÀQualifier
+    sinon si non notification_effectuée alors NotificationNonFaite
+    sinon (selon date_de_notification sous forme
+          -- Absent : NotificationÀQualifier
+          -- Présent contenu date_notification :
+            (selon date_limite_de_notification sous forme
+             -- Absent : NotificationÀQualifier
+             -- Présent contenu date_limite : si date_notification <= date_limite alors NotificationDansLeDélai sinon NotificationHorsDélai))
+
+#[test]
+déclaration champ d'application TestNotificationDansLeDélai:
+  cas champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement
+
+champ d'application TestNotificationDansLeDélai:
+  # LEGIARTI000031403165, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le 2024-01-10, notification le 2024-02-10, jour limite inclus.
+  définition cas.date_de_la_décision_de_validation_ou_d_homologation égal à Présent contenu |2024-01-10|
+  définition cas.notification_effectuée égal à vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-02-10|
+  assertion cas.date_limite_de_notification = Présent contenu |2024-02-10|
+  assertion cas.état_de_la_notification = NotificationDansLeDélai
+
+#[test]
+déclaration champ d'application TestNotificationHorsDélai:
+  cas champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement
+
+champ d'application TestNotificationHorsDélai:
+  # LEGIARTI000031403165, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le 2024-01-10, notification le 2024-02-11, un jour après le jour limite.
+  définition cas.date_de_la_décision_de_validation_ou_d_homologation égal à Présent contenu |2024-01-10|
+  définition cas.notification_effectuée égal à vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-02-11|
+  assertion cas.date_limite_de_notification = Présent contenu |2024-02-10|
+  assertion cas.état_de_la_notification = NotificationHorsDélai
+
+#[test]
+déclaration champ d'application TestNotificationNonFaite:
+  cas champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement
+
+champ d'application TestNotificationNonFaite:
+  # LEGIARTI000031403165, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le 2024-01-10, aucune notification.
+  définition cas.date_de_la_décision_de_validation_ou_d_homologation égal à Présent contenu |2024-01-10|
+  définition cas.notification_effectuée égal à faux
+  définition cas.date_de_notification égal à Absent
+  assertion cas.date_limite_de_notification = Présent contenu |2024-02-10|
+  assertion cas.état_de_la_notification = NotificationNonFaite
+
+#[test]
+déclaration champ d'application TestNotificationÀQualifierSansDécision:
+  cas champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement
+
+champ d'application TestNotificationÀQualifierSansDécision:
+  # LEGIARTI000031403165, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision de validation inconnue, l'échéance ne peut pas être calculée.
+  définition cas.date_de_la_décision_de_validation_ou_d_homologation égal à Absent
+  définition cas.notification_effectuée égal à vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-02-01|
+  assertion cas.date_limite_de_notification = Absent
+  assertion cas.état_de_la_notification = NotificationÀQualifier
+
+#[test]
+déclaration champ d'application TestNotificationÀQualifierSansDate:
+  cas champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement
+
+champ d'application TestNotificationÀQualifierSansDate:
+  # LEGIARTI000031403165, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le 2024-01-10, notification déclarée faite sans date.
+  définition cas.date_de_la_décision_de_validation_ou_d_homologation égal à Présent contenu |2024-01-10|
+  définition cas.notification_effectuée égal à vrai
+  définition cas.date_de_notification égal à Absent
+  assertion cas.date_limite_de_notification = Présent contenu |2024-02-10|
+  assertion cas.état_de_la_notification = NotificationÀQualifier
+
+#[test]
+déclaration champ d'application TestFinDeMois:
+  cas champ d'application DélaiDeNotificationDeLaDemandeDeRemboursement
+
+champ d'application TestFinDeMois:
+  # LEGIARTI000031403165, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le 2024-01-31, le mois suivant n'a pas de 31 : échéance le 2024-02-29.
+  définition cas.date_de_la_décision_de_validation_ou_d_homologation égal à Présent contenu |2024-01-31|
+  définition cas.notification_effectuée égal à vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-02-29|
+  assertion cas.date_limite_de_notification = Présent contenu |2024-02-29|
+  assertion cas.état_de_la_notification = NotificationDansLeDélai
+```
