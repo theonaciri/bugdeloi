@@ -1,0 +1,237 @@
+#### Article R842-3|LEGIARTI000031675687
+
+Le foyer mentionné au 1° de l'article L. 842-3 est composé : 1° Du bénéficiaire ; 2° De son conjoint, concubin, ou partenaire lié par un pacte civil de solidarité ; et 3° Des enfants et personnes à charge remplissant les deux conditions suivantes : a) Ouvrir droit aux prestations familiales ou avoir moins de vingt-cinq ans et être à la charge effective et permanente du bénéficiaire ou de son conjoint, concubin ou partenaire lié par un pacte civil de solidarité à condition, en cas d'arrivée au foyer après le dix-septième anniversaire, d'avoir avec le bénéficiaire ou son conjoint, son concubin ou son partenaire lié par un pacte civil de solidarité un lien de parenté jusqu'au quatrième degré inclus ; b) Ne pas bénéficier ou avoir bénéficié, au cours de l'année civile de droit, de la prime d'activité en tant que bénéficiaire ou conjoint, concubin ou partenaire lié par un pacte civil de solidarité d'un bénéficiaire.
+
+Interface `FoyerPrimeActivité842_3@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application FoyerPrimeActivité842_3:
+  entrée date_d_application contenu date
+  entrée est_le_bénéficiaire contenu booléen
+  entrée est_conjoint_concubin_ou_partenaire_pacs contenu booléen
+  entrée est_enfant_ou_personne_à_charge contenu booléen
+  entrée ouvre_droit_aux_prestations_familiales contenu booléen
+  entrée âge_en_années_révolues contenu entier
+  entrée à_la_charge_effective_et_permanente contenu booléen
+  entrée arrivée_au_foyer_après_le_dix_septième_anniversaire contenu booléen
+  entrée degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire contenu entier
+  entrée bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile contenu booléen
+  résultat condition_a_remplie contenu booléen
+  résultat condition_b_remplie contenu booléen
+  résultat est_membre_du_foyer contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application FoyerPrimeActivité842_3:
+  # LEGIARTI000031675687, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article R842-3, 3° a) : « Ouvrir droit aux prestations familiales ou avoir moins de vingt-cinq ans et être à la charge effective et permanente ».
+  définition condition_a_remplie égal à
+    (ouvre_droit_aux_prestations_familiales ou
+      # CSS, article R842-3, 3° a) : « avoir moins de vingt-cinq ans ».
+      (âge_en_années_révolues < 25 et à_la_charge_effective_et_permanente)) et
+    # CSS, article R842-3, 3° a) : « en cas d’arrivée au foyer après le dix-septième anniversaire », lien de parenté « jusqu’au quatrième degré inclus ».
+    ((non arrivée_au_foyer_après_le_dix_septième_anniversaire) ou
+      degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire <= 4)
+
+  # CSS, article R842-3, 3° b) : « Ne pas bénéficier ou avoir bénéficié, au cours de l’année civile de droit, de la prime d’activité ».
+  définition condition_b_remplie égal à
+    non bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile
+
+  # CSS, article R842-3, 1° et 2° : le bénéficiaire et son conjoint, concubin ou partenaire de PACS sont membres du foyer.
+  définition est_membre_du_foyer égal à
+    est_le_bénéficiaire ou
+    est_conjoint_concubin_ou_partenaire_pacs ou
+    # CSS, article R842-3, 3° : les enfants et personnes à charge remplissent les conditions a et b.
+    (est_enfant_ou_personne_à_charge et condition_a_remplie et condition_b_remplie)
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3EnfantOuvreDroit:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3EnfantOuvreDroit:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ouverture du droit aux prestations familiales, donc a = vrai, b = vrai, membre = vrai.
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à vrai
+  définition cas.ouvre_droit_aux_prestations_familiales égal à vrai
+  définition cas.âge_en_années_révolues égal à 30
+  définition cas.à_la_charge_effective_et_permanente égal à faux
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = vrai
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = vrai
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3Bénéficiaire:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3Bénéficiaire:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire, donc membre = vrai malgré a = faux.
+  définition cas.est_le_bénéficiaire égal à vrai
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à faux
+  définition cas.ouvre_droit_aux_prestations_familiales égal à faux
+  définition cas.âge_en_années_révolues égal à 30
+  définition cas.à_la_charge_effective_et_permanente égal à faux
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = faux
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = vrai
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3Conjoint:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3Conjoint:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint, donc membre = vrai malgré a = faux et b = faux.
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à vrai
+  définition cas.est_enfant_ou_personne_à_charge égal à faux
+  définition cas.ouvre_droit_aux_prestations_familiales égal à faux
+  définition cas.âge_en_années_révolues égal à 30
+  définition cas.à_la_charge_effective_et_permanente égal à faux
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à vrai
+  assertion cas.condition_a_remplie = faux
+  assertion cas.condition_b_remplie = faux
+  assertion cas.est_membre_du_foyer = vrai
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3ÂgeVingtCinqAns:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3ÂgeVingtCinqAns:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 ans révolus, donc a = faux car la condition est strictement « moins de 25 ans ».
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à vrai
+  définition cas.ouvre_droit_aux_prestations_familiales égal à faux
+  définition cas.âge_en_années_révolues égal à 25
+  définition cas.à_la_charge_effective_et_permanente égal à vrai
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = faux
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = faux
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3DegréCinquièmeAvecPrestationsFamiliales:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3DegréCinquièmeAvecPrestationsFamiliales:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; arrivée après 17 ans et degré 5, donc a = faux même si les prestations familiales sont ouvertes.
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à vrai
+  définition cas.ouvre_droit_aux_prestations_familiales égal à vrai
+  définition cas.âge_en_années_révolues égal à 30
+  définition cas.à_la_charge_effective_et_permanente égal à faux
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à vrai
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 5
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = faux
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = faux
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3DegréQuatrièmeJeuneÀCharge:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3DegréQuatrièmeJeuneÀCharge:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 ans, à charge, arrivée après 17 ans et degré 4, donc a = vrai (quatrième degré inclus).
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à vrai
+  définition cas.ouvre_droit_aux_prestations_familiales égal à faux
+  définition cas.âge_en_années_révolues égal à 24
+  définition cas.à_la_charge_effective_et_permanente égal à vrai
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à vrai
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 4
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = vrai
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = vrai
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3PrimeDéjàPerçue:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3PrimeDéjàPerçue:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prime déjà perçue, donc b = faux et membre = faux.
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à vrai
+  définition cas.ouvre_droit_aux_prestations_familiales égal à vrai
+  définition cas.âge_en_années_révolues égal à 30
+  définition cas.à_la_charge_effective_et_permanente égal à faux
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à vrai
+  assertion cas.condition_a_remplie = vrai
+  assertion cas.condition_b_remplie = faux
+  assertion cas.est_membre_du_foyer = faux
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3ChargeEffectiveAbsente:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3ChargeEffectiveAbsente:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 ans mais pas à la charge effective et permanente, donc a = faux.
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à vrai
+  définition cas.ouvre_droit_aux_prestations_familiales égal à faux
+  définition cas.âge_en_années_révolues égal à 24
+  définition cas.à_la_charge_effective_et_permanente égal à faux
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = faux
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = faux
+
+#[test]
+déclaration champ d'application TestFoyerPrimeActivité842_3PasEnfant:
+  cas champ d'application FoyerPrimeActivité842_3
+
+champ d'application TestFoyerPrimeActivité842_3PasEnfant:
+  # LEGIARTI000031675687, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ni bénéficiaire, ni conjoint, ni enfant à charge, donc membre = faux.
+  définition cas.est_le_bénéficiaire égal à faux
+  définition cas.est_conjoint_concubin_ou_partenaire_pacs égal à faux
+  définition cas.est_enfant_ou_personne_à_charge égal à faux
+  définition cas.ouvre_droit_aux_prestations_familiales égal à vrai
+  définition cas.âge_en_années_révolues égal à 10
+  définition cas.à_la_charge_effective_et_permanente égal à vrai
+  définition cas.arrivée_au_foyer_après_le_dix_septième_anniversaire égal à faux
+  définition cas.degré_de_parenté_avec_le_bénéficiaire_ou_son_partenaire égal à 0
+  définition cas.bénéficie_ou_a_bénéficié_de_la_prime_cette_année_civile égal à faux
+  assertion cas.condition_a_remplie = vrai
+  assertion cas.condition_b_remplie = vrai
+  assertion cas.est_membre_du_foyer = faux
+```

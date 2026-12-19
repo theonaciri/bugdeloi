@@ -1,0 +1,179 @@
+#### Article L169-7|LEGIARTI000031668430
+
+L'article L. 169-5 est applicable aux proches parents des personnes décédées ou blessées dans un acte de terrorisme dont l'identité a été communiquée par l'autorité judiciaire compétente au fonds de garantie mentionné au premier alinéa de l'article L. 422-1 du code des assurances. Les proches parents, au sens du présent article, sont : 1° Le conjoint, le concubin ou le partenaire lié par un pacte civil de solidarité ; 2° Les ascendants jusqu'au troisième degré ; 3° Les descendants jusqu'au troisième degré ; 4° Les frères et sœurs.
+
+Interface `ProchesParents169_7@v1`. Version applicable à compter du 2015-12-23, sans date de fin connue.
+
+L'appelant fournit la date d'application, le lien avec la personne décédée ou blessée, le degré de parenté éventuel et la communication d'identité au fonds ; la sortie indique si la personne est un proche parent au sens de l'article et si l'article L. 169-5 lui est applicable.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ProchesParents169_7Lien:
+  -- LienConjointConcubinOuPACS
+  -- LienAscendant
+  -- LienDescendant
+  -- LienFrèreOuSœur
+  -- LienAutre
+
+déclaration énumération ProchesParents169_7Identité:
+  -- IdentitéCommuniquéeParLAutoritéJudiciaire
+  -- IdentitéNonCommuniquée
+  -- CommunicationInconnue
+
+déclaration énumération ProchesParents169_7ProcheParent:
+  -- EstProcheParent
+  -- NEstPasProcheParent
+  -- ProcheParentÀQualifier
+
+déclaration énumération ProchesParents169_7Application:
+  -- L169_5Applicable
+  -- L169_5NonApplicable
+  -- L169_5ÀQualifier
+  -- L169_5SansObjet
+
+déclaration champ d'application ProchesParents169_7:
+  entrée date_d_application contenu date
+  entrée lien_avec_la_personne_décédée_ou_blessée contenu ProchesParents169_7Lien
+  entrée degré_de_parenté_pour_ascendant_ou_descendant contenu optionnel de entier
+  entrée identité_communiquée_au_fonds_par_l_autorité_judiciaire contenu ProchesParents169_7Identité
+  résultat est_proche_parent_au_sens_de_l_article contenu ProchesParents169_7ProcheParent
+  résultat article_L169_5_applicable contenu ProchesParents169_7Application
+  interne degré_maximal_d_un_proche_parent contenu entier
+  interne proche_parent_par_degré contenu ProchesParents169_7ProcheParent
+  interne application_si_proche_parent contenu ProchesParents169_7Application
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ProchesParents169_7:
+  # LEGIARTI000031668430, version applicable du 2015-12-23 : la version ne vaut qu’à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2015-12-23|
+
+  # LEGIARTI000031668430, 2° et 3° : « jusqu'au troisième degré » ; la borne du troisième degré est inclusive.
+  définition degré_maximal_d_un_proche_parent égal à 3
+
+  # LEGIARTI000031668430, 2° et 3° : pour un ascendant ou un descendant, le degré connu tranche ; sans degré connu, la qualité reste à qualifier.
+  définition proche_parent_par_degré égal à
+    selon degré_de_parenté_pour_ascendant_ou_descendant sous forme
+    -- Présent contenu degré : si degré <= degré_maximal_d_un_proche_parent alors EstProcheParent sinon NEstPasProcheParent
+    -- Absent : ProcheParentÀQualifier
+
+  # LEGIARTI000031668430, 1° à 4° : liste limitative des proches parents « au sens du présent article ».
+  définition est_proche_parent_au_sens_de_l_article égal à
+    selon lien_avec_la_personne_décédée_ou_blessée sous forme
+    -- LienConjointConcubinOuPACS : EstProcheParent
+    -- LienFrèreOuSœur : EstProcheParent
+    -- LienAscendant : proche_parent_par_degré
+    -- LienDescendant : proche_parent_par_degré
+    -- LienAutre : NEstPasProcheParent
+
+  # LEGIARTI000031668430, première phrase : l’identité communiquée par l’autorité judiciaire au fonds conditionne l’application de L. 169-5.
+  définition application_si_proche_parent égal à
+    selon identité_communiquée_au_fonds_par_l_autorité_judiciaire sous forme
+    -- IdentitéCommuniquéeParLAutoritéJudiciaire : L169_5Applicable
+    -- IdentitéNonCommuniquée : L169_5NonApplicable
+    -- CommunicationInconnue : L169_5ÀQualifier
+
+  # LEGIARTI000031668430, première phrase : L. 169-5 est applicable aux proches parents ; hors de cette qualité, elle est sans objet.
+  définition article_L169_5_applicable égal à
+    selon est_proche_parent_au_sens_de_l_article sous forme
+    -- NEstPasProcheParent : L169_5SansObjet
+    -- ProcheParentÀQualifier : L169_5ÀQualifier
+    -- EstProcheParent : application_si_proche_parent
+
+#[test]
+déclaration champ d'application TestProchesParents169_7Conjoint:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7Conjoint:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1° conjoint, identité communiquée.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienConjointConcubinOuPACS
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Absent
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à IdentitéCommuniquéeParLAutoritéJudiciaire
+  assertion x.est_proche_parent_au_sens_de_l_article = EstProcheParent
+  assertion x.article_L169_5_applicable = L169_5Applicable
+
+#[test]
+déclaration champ d'application TestProchesParents169_7Fratrie:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7Fratrie:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 4° frère ou sœur, identité non communiquée.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienFrèreOuSœur
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Absent
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à IdentitéNonCommuniquée
+  assertion x.est_proche_parent_au_sens_de_l_article = EstProcheParent
+  assertion x.article_L169_5_applicable = L169_5NonApplicable
+
+#[test]
+déclaration champ d'application TestProchesParents169_7AscendantTroisiemeDegre:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7AscendantTroisiemeDegre:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° ascendant au troisième degré, borne inclusive, identité communiquée.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienAscendant
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Présent contenu 3
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à IdentitéCommuniquéeParLAutoritéJudiciaire
+  assertion x.est_proche_parent_au_sens_de_l_article = EstProcheParent
+  assertion x.article_L169_5_applicable = L169_5Applicable
+
+#[test]
+déclaration champ d'application TestProchesParents169_7AscendantQuatriemeDegre:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7AscendantQuatriemeDegre:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° ascendant au quatrième degré, au-delà de la borne, identité pourtant communiquée.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienAscendant
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Présent contenu 4
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à IdentitéCommuniquéeParLAutoritéJudiciaire
+  assertion x.est_proche_parent_au_sens_de_l_article = NEstPasProcheParent
+  assertion x.article_L169_5_applicable = L169_5SansObjet
+
+#[test]
+déclaration champ d'application TestProchesParents169_7DescendantDeuxiemeDegre:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7DescendantDeuxiemeDegre:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 3° descendant au deuxième degré, communication inconnue.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienDescendant
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Présent contenu 2
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à CommunicationInconnue
+  assertion x.est_proche_parent_au_sens_de_l_article = EstProcheParent
+  assertion x.article_L169_5_applicable = L169_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestProchesParents169_7DescendantSansDegre:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7DescendantSansDegre:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 3° descendant dont le degré est inconnu, identité non communiquée.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienDescendant
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Absent
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à IdentitéNonCommuniquée
+  assertion x.est_proche_parent_au_sens_de_l_article = ProcheParentÀQualifier
+  assertion x.article_L169_5_applicable = L169_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestProchesParents169_7AutreLien:
+  x champ d'application ProchesParents169_7
+
+champ d'application TestProchesParents169_7AutreLien:
+  # LEGIARTI000031668430, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lien hors de la liste limitative, identité pourtant communiquée.
+  définition x.lien_avec_la_personne_décédée_ou_blessée égal à LienAutre
+  définition x.degré_de_parenté_pour_ascendant_ou_descendant égal à Absent
+  définition x.identité_communiquée_au_fonds_par_l_autorité_judiciaire égal à IdentitéCommuniquéeParLAutoritéJudiciaire
+  assertion x.est_proche_parent_au_sens_de_l_article = NEstPasProcheParent
+  assertion x.article_L169_5_applicable = L169_5SansObjet
+```

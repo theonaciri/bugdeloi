@@ -1,0 +1,160 @@
+#### Article 1640 E|LEGIARTI000031599648
+
+Pour l'application du 1 du I de l'article 1636 B sexies aux communes situées sur le territoire de la métropole du Grand Paris qui étaient membres au 1er janvier 2015 d'un établissement public de coopération intercommunale à fiscalité propre, le taux de référence de la taxe d'habitation, de la taxe foncière sur les propriétés bâties et de la taxe foncière sur les propriétés non bâties relatif à l'année 2016 est égal à la somme : a) D'une part, du taux communal de l'année 2015 ; b) Et, d'autre part, du taux intercommunal de l'année 2015.
+
+Interface `TauxDeRéférence2016DesCommunesDuGrandParis@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Le champ s'applique une fois par taxe ; la sortie est la somme des taux 2015 si les deux conditions de champ sont remplies, `TauxHorsChamp` si l'une échoue, et `TauxInconnu` sinon.
+
+```catala
+déclaration énumération ÉtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération TauxDeRéférence:
+  -- TauxSomme contenu décimal
+  -- TauxHorsChamp
+  -- TauxInconnu
+
+déclaration champ d'application TauxDeRéférence2016DesCommunesDuGrandParis:
+  entrée date_d_application contenu date
+  entrée commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris contenu ÉtatCondition
+  entrée commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre contenu ÉtatCondition
+  entrée taux_communal_2015 contenu décimal
+  entrée taux_intercommunal_2015 contenu décimal
+  résultat taux_de_référence_2016 contenu TauxDeRéférence
+
+champ d'application TauxDeRéférence2016DesCommunesDuGrandParis:
+  # LEGIARTI000031599648, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CGI, article 1640 E : le taux est hors champ dès qu'une condition de champ n'est pas remplie ; un échec établi l'emporte sur un état inconnu.
+  définition taux_de_référence_2016 égal à
+    si (commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris = ConditionNonRemplie) ou (commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre = ConditionNonRemplie) alors TauxHorsChamp
+    # CGI, article 1640 E : lorsque aucune condition n'échoue et qu'une condition est inconnue, le taux est inconnu.
+    sinon si (commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris = ConditionInconnue) ou (commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre = ConditionInconnue) alors TauxInconnu
+    # CGI, article 1640 E : si les deux conditions sont remplies, le taux de référence 2016 est la somme des taux communal et intercommunal de 2015.
+    sinon TauxSomme contenu (taux_communal_2015 + taux_intercommunal_2015)
+
+#[test]
+déclaration champ d'application TestSommeDesTaux:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestSommeDesTaux:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : conditions choisies pour le test, absentes du texte.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionRemplie
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionRemplie
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  # Cas d'essai synthétique : 0,10 + 0,05 = 0,15.
+  assertion situation.taux_de_référence_2016 = TauxSomme contenu 0,15
+
+#[test]
+déclaration champ d'application TestCommuneHorsChamp:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestCommuneHorsChamp:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition non remplie suffit à écarter le champ.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionNonRemplie
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionRemplie
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxHorsChamp
+
+#[test]
+déclaration champ d'application TestMembreHorsChamp:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestMembreHorsChamp:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition non remplie suffit à écarter le champ.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionRemplie
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionNonRemplie
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxHorsChamp
+
+#[test]
+déclaration champ d'application TestCommuneInconnue:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestCommuneInconnue:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition inconnue, sans échec établi, rend le taux inconnu.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionInconnue
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionRemplie
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxInconnu
+
+#[test]
+déclaration champ d'application TestMembreInconnu:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestMembreInconnu:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition inconnue, sans échec établi, rend le taux inconnu.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionRemplie
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionInconnue
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxInconnu
+
+#[test]
+déclaration champ d'application TestDeuxConditionsInconnues:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestDeuxConditionsInconnues:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : deux conditions inconnues et aucun échec établi.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionInconnue
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionInconnue
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxInconnu
+
+#[test]
+déclaration champ d'application TestEchecAvantInconnuePremiereCondition:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestEchecAvantInconnuePremiereCondition:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'échec établi sur la première condition l'emporte sur l'inconnue de la seconde.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionNonRemplie
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionInconnue
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxHorsChamp
+
+#[test]
+déclaration champ d'application TestEchecAvantInconnueSecondeCondition:
+  situation champ d'application TauxDeRéférence2016DesCommunesDuGrandParis
+
+champ d'application TestEchecAvantInconnueSecondeCondition:
+  # LEGIARTI000031599648, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'échec établi sur la seconde condition l'emporte sur l'inconnue de la première.
+  définition situation.commune_située_sur_le_territoire_de_la_métropole_du_Grand_Paris égal à ConditionInconnue
+  définition situation.commune_membre_au_1_janvier_2015_d_un_EPCI_à_fiscalité_propre égal à ConditionNonRemplie
+  # Cas d'essai synthétique : taux 0,10 et 0,05, absents du texte ; sans incidence sur l'issue.
+  définition situation.taux_communal_2015 égal à 0,10
+  définition situation.taux_intercommunal_2015 égal à 0,05
+  assertion situation.taux_de_référence_2016 = TauxHorsChamp
+```
