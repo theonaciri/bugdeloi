@@ -1,0 +1,281 @@
+#### Article L512-56|LEGIARTI000032224997
+
+Les opérations de visite et de saisie ne peuvent être commencées ni avant 6 heures, ni après 21 heures. Toutefois, les agents habilités peuvent, lorsque les nécessités de l'enquête l'exigent, procéder à ces opérations en dehors de ces heures dans les lieux utilisés à des fins professionnelles et dans les lieux d'exécution d'une prestation de services, sous réserve que l'ordonnance délivrée par le juge des libertés et de la détention le prévoie expressément et que ces lieux ne soient pas également à usage d'habitation.
+
+Interface `ConsoL512_56@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit l'heure locale de début des opérations et les conditions de l'exception hors heures ; la sortie indique si les opérations sont autorisées dans les heures, autorisées hors heures, interdites, ou à qualifier faute d'une condition appréciée.
+
+```catala
+déclaration énumération ConsoL512_56MentionOrdonnance:
+  -- ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  -- ConsoL512_56MentionAbsente
+  -- ConsoL512_56MentionInconnue
+
+déclaration énumération ConsoL512_56Autorisation:
+  -- ConsoL512_56OpérationsAutoriséesDansLesHeures
+  -- ConsoL512_56OpérationsAutoriséesHorsHeures
+  -- ConsoL512_56OpérationsInterdites
+  -- ConsoL512_56AutorisationÀQualifier
+
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConsoL512_56:
+  entrée date_d_application contenu date
+  entrée heure_de_début_des_opérations contenu décimal
+  entrée lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services contenu booléen
+  entrée lieu_également_à_usage_d_habitation contenu booléen
+  entrée ordonnance_prévoit_expressément_des_opérations_hors_heures contenu ConsoL512_56MentionOrdonnance
+  entrée appréciation_nécessités_de_l_enquête contenu optionnel de booléen
+  résultat autorisation_des_opérations contenu ConsoL512_56Autorisation
+  interne dans_les_heures contenu booléen
+  interne exception_écartée_par_un_lieu_non_professionnel contenu booléen
+  interne exception_écartée_par_un_usage_d_habitation contenu booléen
+  interne exception_écartée_par_l_ordonnance contenu booléen
+  interne exception_écartée_par_les_nécessités contenu booléen
+  interne mention_de_l_ordonnance_inconnue contenu booléen
+  interne nécessités_inconnues contenu booléen
+  interne exception_écartée contenu booléen
+  interne exception_inconnue contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL512_56:
+  # LEGIARTI000032224997, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-56, première phrase : « ni avant 6 heures, ni après 21 heures » ; les bornes 6 et 21 sont incluses.
+  définition dans_les_heures égal à (heure_de_début_des_opérations >= 6,0) et (heure_de_début_des_opérations <= 21,0)
+
+  # Article L512-56, première phrase : dans la plage horaire 6-21 heures, les opérations sont autorisées.
+  définition autorisation_des_opérations sous condition dans_les_heures conséquence égal à ConsoL512_56OpérationsAutoriséesDansLesHeures
+
+  # Article L512-56, deuxième phrase : l'exception suppose un lieu utilisé à des fins professionnelles ou d'exécution d'une prestation de services.
+  définition exception_écartée_par_un_lieu_non_professionnel égal à non lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services
+
+  # Article L512-56, deuxième phrase : « sous réserve que … ces lieux ne soient pas également à usage d'habitation ».
+  définition exception_écartée_par_un_usage_d_habitation égal à lieu_également_à_usage_d_habitation
+
+  # Article L512-56, deuxième phrase : « sous réserve que l'ordonnance délivrée par le juge des libertés et de la détention le prévoie expressément ».
+  définition exception_écartée_par_l_ordonnance égal à
+    selon ordonnance_prévoit_expressément_des_opérations_hors_heures sous forme
+    -- ConsoL512_56MentionAbsente : vrai
+    -- ConsoL512_56MentionExpliciteDesOpérationsHorsHeures : faux
+    -- ConsoL512_56MentionInconnue : faux
+
+  # Article L512-56, deuxième phrase : une mention de l'ordonnance non connue laisse l'autorisation à qualifier.
+  définition mention_de_l_ordonnance_inconnue égal à
+    selon ordonnance_prévoit_expressément_des_opérations_hors_heures sous forme
+    -- ConsoL512_56MentionAbsente : faux
+    -- ConsoL512_56MentionExpliciteDesOpérationsHorsHeures : faux
+    -- ConsoL512_56MentionInconnue : vrai
+
+  # Article L512-56, deuxième phrase : « lorsque les nécessités de l'enquête l'exigent ».
+  définition exception_écartée_par_les_nécessités égal à
+    selon appréciation_nécessités_de_l_enquête sous forme
+    -- Présent contenu appréciation : non appréciation
+    -- Absent : faux
+
+  # Article L512-56, deuxième phrase : des nécessités non appréciées laissent l'autorisation à qualifier.
+  définition nécessités_inconnues égal à
+    selon appréciation_nécessités_de_l_enquête sous forme
+    -- Présent contenu appréciation : faux
+    -- Absent : vrai
+
+  # Article L512-56, deuxième phrase : une condition connue qui fait défaut écarte l'exception.
+  définition exception_écartée égal à
+    exception_écartée_par_un_lieu_non_professionnel
+    ou exception_écartée_par_un_usage_d_habitation
+    ou exception_écartée_par_l_ordonnance
+    ou exception_écartée_par_les_nécessités
+
+  # Article L512-56, deuxième phrase : une condition non appréciée laisse l'autorisation à qualifier.
+  définition exception_inconnue égal à mention_de_l_ordonnance_inconnue ou nécessités_inconnues
+
+  # Article L512-56, deuxième phrase : hors heures, une condition connue qui fait défaut interdit les opérations.
+  définition autorisation_des_opérations sous condition (non dans_les_heures) et exception_écartée conséquence égal à ConsoL512_56OpérationsInterdites
+
+  # Article L512-56, deuxième phrase : hors heures, une condition non appréciée laisse l'autorisation à qualifier.
+  définition autorisation_des_opérations sous condition (non dans_les_heures) et (non exception_écartée) et exception_inconnue conséquence égal à ConsoL512_56AutorisationÀQualifier
+
+  # Article L512-56, deuxième phrase : hors heures, toutes les conditions réunies, les opérations sont autorisées.
+  définition autorisation_des_opérations sous condition (non dans_les_heures) et (non exception_écartée) et (non exception_inconnue) conséquence égal à ConsoL512_56OpérationsAutoriséesHorsHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56DansLesHeures:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56DansLesHeures:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 heures, exception entièrement réunie, les opérations sont autorisées dans les heures.
+  définition cas.heure_de_début_des_opérations égal à 10,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsAutoriséesDansLesHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56BorneBasse:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56BorneBasse:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 6 heures exactement, borne incluse ; l'exception n'est pas réunie, mais les opérations restent autorisées dans les heures.
+  définition cas.heure_de_début_des_opérations égal à 6,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à faux
+  définition cas.lieu_également_à_usage_d_habitation égal à vrai
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionAbsente
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu faux
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsAutoriséesDansLesHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56BorneHaute:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56BorneHaute:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 21 heures exactement, borne incluse ; l'exception n'est pas réunie, mais les opérations restent autorisées dans les heures.
+  définition cas.heure_de_début_des_opérations égal à 21,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à faux
+  définition cas.lieu_également_à_usage_d_habitation égal à vrai
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionAbsente
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu faux
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsAutoriséesDansLesHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56JusteAvantSixHeures:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56JusteAvantSixHeures:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 5,99 heures, juste avant la borne basse ; toutes les conditions de l'exception sont réunies, donc opérations autorisées hors heures.
+  définition cas.heure_de_début_des_opérations égal à 5,99
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsAutoriséesHorsHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56JusteAprèsVingtEtUneHeures:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56JusteAprèsVingtEtUneHeures:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 21,01 heures, juste après la borne haute ; toutes les conditions de l'exception sont réunies, donc opérations autorisées hors heures.
+  définition cas.heure_de_début_des_opérations égal à 21,01
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsAutoriséesHorsHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresExceptionRéunie:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresExceptionRéunie:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, lieu professionnel sans habitation, mention expresse, nécessités établies ; opérations autorisées hors heures.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsAutoriséesHorsHeures
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresLieuNonProfessionnel:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresLieuNonProfessionnel:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, seul le lieu n'est ni professionnel ni de prestation ; les opérations sont interdites.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à faux
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsInterdites
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresUsageHabitation:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresUsageHabitation:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, le lieu est aussi à usage d'habitation ; les opérations sont interdites.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à vrai
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsInterdites
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresMentionAbsente:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresMentionAbsente:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, l'ordonnance ne prévoit pas les opérations hors heures ; les opérations sont interdites.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionAbsente
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsInterdites
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresNécessitésNonÉtablies:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresNécessitésNonÉtablies:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, les nécessités de l'enquête sont appréciées comme non établies ; les opérations sont interdites.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu faux
+  assertion cas.autorisation_des_opérations = ConsoL512_56OpérationsInterdites
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresMentionInconnue:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresMentionInconnue:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, la mention de l'ordonnance est inconnue ; l'autorisation reste à qualifier.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionInconnue
+  définition cas.appréciation_nécessités_de_l_enquête égal à Présent contenu vrai
+  assertion cas.autorisation_des_opérations = ConsoL512_56AutorisationÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_56HorsHeuresNécessitésNonAppréciées:
+  cas champ d'application ConsoL512_56
+
+champ d'application TestConsoL512_56HorsHeuresNécessitésNonAppréciées:
+  # LEGIARTI000032224997, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : 22 heures, les nécessités de l'enquête ne sont pas appréciées ; l'autorisation reste à qualifier.
+  définition cas.heure_de_début_des_opérations égal à 22,0
+  définition cas.lieu_utilisé_à_des_fins_professionnelles_ou_d_exécution_de_prestation_de_services égal à vrai
+  définition cas.lieu_également_à_usage_d_habitation égal à faux
+  définition cas.ordonnance_prévoit_expressément_des_opérations_hors_heures égal à ConsoL512_56MentionExpliciteDesOpérationsHorsHeures
+  définition cas.appréciation_nécessités_de_l_enquête égal à Absent
+  assertion cas.autorisation_des_opérations = ConsoL512_56AutorisationÀQualifier
+```
