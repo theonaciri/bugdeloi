@@ -1,0 +1,102 @@
+#### Article L4753-1|LEGIARTI000032376335
+
+Le fait de ne pas se conformer aux décisions prises par l'agent de contrôle de l'inspection du travail mentionné à l'article L. 8112-1 en application de l'article L. 4733-2 ou de l'article L. 4733-3 est passible d'une amende au plus égale à 10 000 euros par jeune concerné.
+
+Interface `TravL47531AmendeNonConformitéDécisions@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’existence éventuelle d’une décision prise en application des articles L. 4733-2 ou L. 4733-3, et la non-conformité éventuelle à cette décision ; la sortie qualifie l’issue de l’amende pour un jeune concerné.
+
+```catala
+déclaration énumération TravL47531Issue:
+  -- TravL47531AmendeMaximaleDe10000EurosParJeuneConcerné contenu argent
+  -- TravL47531AucuneAmendeAuTitreDeCetArticle
+  -- TravL47531HorsChamp
+  -- TravL47531AmendeÀQualifier
+
+déclaration champ d'application TravL47531AmendeNonConformitéDécisions:
+  entrée date_d_application contenu date
+  entrée décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 contenu optionnel de booléen
+  entrée non_conformité_à_la_décision_prise contenu optionnel de booléen
+  résultat issue_de_l_amende contenu TravL47531Issue
+
+champ d'application TravL47531AmendeNonConformitéDécisions:
+  # LEGIARTI000032376335, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4753-1, alinéa unique : l’existence de la décision prise en application des articles L. 4733-2 ou L. 4733-3 est inconnue ; l’amende reste à qualifier.
+  définition issue_de_l_amende sous condition (décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Absent) conséquence égal à TravL47531AmendeÀQualifier
+
+  # Article L4753-1, alinéa unique : aucune décision n’a été prise en application des articles L. 4733-2 ou L. 4733-3 ; l’article ne s’applique pas.
+  définition issue_de_l_amende sous condition (décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu faux) conséquence égal à TravL47531HorsChamp
+
+  # Article L4753-1, alinéa unique : la décision existe mais la non-conformité n’est pas établie ; l’amende reste à qualifier.
+  définition issue_de_l_amende sous condition ((décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu vrai) et (non_conformité_à_la_décision_prise = Absent)) conséquence égal à TravL47531AmendeÀQualifier
+
+  # Article L4753-1, alinéa unique : « est passible d'une amende au plus égale à 10 000 euros par jeune concerné ».
+  définition issue_de_l_amende sous condition ((décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu vrai) et (non_conformité_à_la_décision_prise = Présent contenu vrai)) conséquence égal à
+    TravL47531AmendeMaximaleDe10000EurosParJeuneConcerné contenu 10 000 €
+
+  # Article L4753-1, alinéa unique : la décision existe et aucune non-conformité n’est établie ; aucune amende au titre de cet article.
+  définition issue_de_l_amende sous condition ((décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu vrai) et (non_conformité_à_la_décision_prise = Présent contenu faux)) conséquence égal à TravL47531AucuneAmendeAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestTravL47531DecisionInconnue:
+  dossier champ d'application TravL47531AmendeNonConformitéDécisions
+
+champ d'application TestTravL47531DecisionInconnue:
+  # LEGIARTI000032376335, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’existence de la décision est inconnue.
+  définition dossier.décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Absent
+  définition dossier.non_conformité_à_la_décision_prise égal à Absent
+  assertion dossier.issue_de_l_amende = TravL47531AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47531AbsenceDeDecision:
+  dossier champ d'application TravL47531AmendeNonConformitéDécisions
+
+champ d'application TestTravL47531AbsenceDeDecision:
+  # LEGIARTI000032376335, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision n’est prise.
+  définition dossier.décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu faux
+  définition dossier.non_conformité_à_la_décision_prise égal à Absent
+  assertion dossier.issue_de_l_amende = TravL47531HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47531NonConformiteInconnue:
+  dossier champ d'application TravL47531AmendeNonConformitéDécisions
+
+champ d'application TestTravL47531NonConformiteInconnue:
+  # LEGIARTI000032376335, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision existe mais la non-conformité est inconnue.
+  définition dossier.décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu vrai
+  définition dossier.non_conformité_à_la_décision_prise égal à Absent
+  assertion dossier.issue_de_l_amende = TravL47531AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47531NonConformiteEtablie:
+  dossier champ d'application TravL47531AmendeNonConformitéDécisions
+
+champ d'application TestTravL47531NonConformiteEtablie:
+  # LEGIARTI000032376335, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision existe et la non-conformité est établie.
+  définition dossier.décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu vrai
+  définition dossier.non_conformité_à_la_décision_prise égal à Présent contenu vrai
+  # Cas d’essai synthétique : la non-conformité établie donne le maximum de 10 000 € par jeune concerné.
+  assertion dossier.issue_de_l_amende = TravL47531AmendeMaximaleDe10000EurosParJeuneConcerné contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestTravL47531AucuneNonConformite:
+  dossier champ d'application TravL47531AmendeNonConformitéDécisions
+
+champ d'application TestTravL47531AucuneNonConformite:
+  # LEGIARTI000032376335, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision existe et aucune non-conformité n’est établie.
+  définition dossier.décision_prise_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu vrai
+  définition dossier.non_conformité_à_la_décision_prise égal à Présent contenu faux
+  assertion dossier.issue_de_l_amende = TravL47531AucuneAmendeAuTitreDeCetArticle
+```
