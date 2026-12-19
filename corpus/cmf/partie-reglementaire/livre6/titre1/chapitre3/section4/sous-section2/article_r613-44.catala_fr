@@ -1,0 +1,250 @@
+#### Article R613-44|LEGIARTI000031185790
+
+La notification des décisions mentionnées au VII de l'article L. 613-37 et au IV de l'article L. 613-37-1 est faite dans un délai de soixante-douze heures à compter de l'adoption de ces décisions. Ces dernières sont motivées.
+
+Interface `NotificationDesDécisionsDeRésolution@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+```catala
+déclaration énumération IssueNotification:
+  -- NotificationDansLeDélai
+  -- NotificationHorsDélai
+  -- NotificationEnAttente
+  -- NotificationNonFaite
+  -- NotificationÀQualifier
+  -- NotificationDonnéeManquante
+  -- NotificationSansObjet
+
+déclaration champ d'application NotificationDesDécisionsDeRésolution:
+  entrée date_d_application contenu date
+  entrée décision_adoptée contenu optionnel de booléen
+  entrée date_d_adoption contenu optionnel de date
+  entrée notification_faite contenu optionnel de booléen
+  entrée date_de_notification contenu optionnel de date
+  entrée date_d_observation contenu date
+  résultat échéance_de_notification contenu optionnel de date
+  résultat issue_de_la_notification contenu IssueNotification
+
+champ d'application NotificationDesDécisionsDeRésolution:
+  # LEGIARTI000031185790, version applicable du 2015-09-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Article R613-44, premier alinéa : l’échéance de notification est la date d’adoption augmentée de soixante-douze heures.
+  définition échéance_de_notification égal à
+    selon date_d_adoption sous forme
+    -- Présent contenu date_adoption :
+      si décision_adoptée = Présent contenu vrai alors
+        # Article R613-44, premier alinéa : soixante-douze heures, soit trois jours.
+        Présent contenu (date_adoption + 3 jour)
+      sinon Absent
+    -- Absent : Absent
+
+  # TODO juridique : le délai de 72 heures est représenté par trois jours à la granularité date ;
+  # l’heure de l’adoption et celle de la notification n’étant pas connues, le jour de l’échéance
+  # reste à qualifier, que la notification y soit faite ou non. Aucun report des week-ends ou
+  # jours fériés n’est appliqué.
+
+  # Article R613-44, premier alinéa : état de la notification à la date d’observation.
+  définition issue_de_la_notification égal à
+    si décision_adoptée = Absent alors NotificationDonnéeManquante
+    sinon si décision_adoptée = Présent contenu faux alors NotificationSansObjet
+    sinon
+      selon date_d_adoption sous forme
+      -- Présent contenu date_adoption :
+        (selon notification_faite sous forme
+        -- Présent contenu notification :
+          si notification alors
+            (selon date_de_notification sous forme
+            -- Présent contenu date_notification :
+              (selon échéance_de_notification sous forme
+              -- Présent contenu échéance :
+                si date_notification < échéance alors NotificationDansLeDélai
+                sinon si date_notification = échéance alors NotificationÀQualifier
+                sinon NotificationHorsDélai
+              -- Absent : NotificationDonnéeManquante)
+            -- Absent : NotificationDonnéeManquante)
+          sinon
+            (selon échéance_de_notification sous forme
+            -- Présent contenu échéance :
+              si date_d_observation < échéance alors NotificationEnAttente
+              sinon si date_d_observation = échéance alors NotificationÀQualifier
+              sinon NotificationNonFaite
+            -- Absent : NotificationDonnéeManquante)
+        -- Absent : NotificationDonnéeManquante)
+      -- Absent : NotificationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestNotificationSansObjet:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationSansObjet:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : aucune décision adoptée ; les autres entrées sont ignorées.
+  définition cas.décision_adoptée égal à Présent contenu faux
+  définition cas.date_d_adoption égal à Absent
+  définition cas.notification_faite égal à Absent
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-01|
+  assertion cas.échéance_de_notification = Absent
+  assertion cas.issue_de_la_notification = NotificationSansObjet
+
+#[test]
+déclaration champ d'application TestNotificationDonneeManquanteDecisionAbsente:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationDonneeManquanteDecisionAbsente:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : adoption inconnue.
+  définition cas.décision_adoptée égal à Absent
+  définition cas.date_d_adoption égal à Absent
+  définition cas.notification_faite égal à Absent
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-01|
+  assertion cas.échéance_de_notification = Absent
+  assertion cas.issue_de_la_notification = NotificationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestNotificationDonneeManquanteDateAdoptionAbsente:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationDonneeManquanteDateAdoptionAbsente:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : décision adoptée, date d'adoption inconnue.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Absent
+  définition cas.notification_faite égal à Absent
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-01|
+  assertion cas.échéance_de_notification = Absent
+  assertion cas.issue_de_la_notification = NotificationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestNotificationDonneeManquanteNotificationAbsente:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationDonneeManquanteNotificationAbsente:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : adoption connue, notification inconnue.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Absent
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-02|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestNotificationEnAttente:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationEnAttente:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : observation avant l'échéance, notification non faite.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu faux
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-02|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationEnAttente
+
+#[test]
+déclaration champ d'application TestNotificationAQualifierObservation:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationAQualifierObservation:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : observation le jour de l'échéance, notification non faite.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu faux
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-04|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationÀQualifier
+
+#[test]
+déclaration champ d'application TestNotificationNonFaite:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationNonFaite:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : observation après l'échéance, notification non faite.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu faux
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-05|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationNonFaite
+
+#[test]
+déclaration champ d'application TestNotificationDansLeDelai:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationDansLeDelai:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification faite avant l'échéance.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-01-03|
+  définition cas.date_d_observation égal à |2024-01-03|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationDansLeDélai
+
+#[test]
+déclaration champ d'application TestNotificationAQualifierNotification:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationAQualifierNotification:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification faite le jour de l'échéance.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-01-04|
+  définition cas.date_d_observation égal à |2024-01-04|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationÀQualifier
+
+#[test]
+déclaration champ d'application TestNotificationHorsDelai:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationHorsDelai:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification faite après l'échéance.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu vrai
+  définition cas.date_de_notification égal à Présent contenu |2024-01-05|
+  définition cas.date_d_observation égal à |2024-01-05|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationHorsDélai
+
+#[test]
+déclaration champ d'application TestNotificationDonneeManquanteDateNotificationAbsente:
+  cas champ d'application NotificationDesDécisionsDeRésolution
+
+champ d'application TestNotificationDonneeManquanteDateNotificationAbsente:
+  # LEGIARTI000031185790, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification annoncée faite, date de notification inconnue.
+  définition cas.décision_adoptée égal à Présent contenu vrai
+  définition cas.date_d_adoption égal à Présent contenu |2024-01-01|
+  définition cas.notification_faite égal à Présent contenu vrai
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_observation égal à |2024-01-02|
+  assertion cas.échéance_de_notification = Présent contenu |2024-01-04|
+  assertion cas.issue_de_la_notification = NotificationDonnéeManquante
+```
