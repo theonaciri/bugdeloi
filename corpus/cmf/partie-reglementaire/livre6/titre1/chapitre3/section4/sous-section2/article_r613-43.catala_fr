@@ -1,0 +1,392 @@
+#### Article R613-43|LEGIARTI000031185788
+
+Pour l'application du I de l'article L. 613-36, le collège de supervision notifie aux personnes tenues d'établir un plan préventif de rétablissement en application du I de l'article L. 613-35 les résultats de son examen dans un délai de six mois à compter de la réception de ce plan. Cette notification intervient après avis du collège de résolution. Le silence gardé par le collège de supervision à l'issue de ce délai vaut approbation du plan.
+
+Interface `DélaiExamenPlanPréventifR613_43@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+Le collège de supervision dispose, pour l'application du I de l'article L. 613-36, d'un délai de six mois à compter de la réception du plan préventif de rétablissement pour notifier les résultats de son examen, après avis du collège de résolution ; le silence gardé à l'issue de ce délai vaut approbation du plan. L'appelant fournit la date de réception du plan, la date à laquelle la situation est constatée, l'état de la notification et de l'avis, ainsi que, lorsqu'elle est tranchée, la lecture retenue pour l'ajout de six mois ; `issue_plan` qualifie la situation et `avis_préalable_respecté` constate l'ordre de l'avis et de la notification.
+
+```catala
+déclaration énumération NotificationRésultatsR613_43:
+  -- R613_43AucuneNotification
+  -- R613_43NotificationDatée contenu date
+  -- R613_43NotificationDateInconnue
+
+déclaration énumération AvisCollègeRésolutionR613_43:
+  -- R613_43AucunAvis
+  -- R613_43AvisDaté contenu date
+  -- R613_43AvisDateInconnue
+
+déclaration énumération LectureAjoutSixMoisR613_43:
+  -- R613_43QuantièmeÉcrêté
+  -- R613_43PremierJourDuMoisSuivant
+
+déclaration énumération IssuePlanR613_43:
+  -- R613_43ExamenEnCours
+  -- R613_43RésultatsNotifiésDansDélai
+  -- R613_43ApprobationTacite
+  -- R613_43NotificationTardive
+  -- R613_43ÀQualifier
+  -- R613_43DonnéeInconnue
+
+déclaration champ d'application DélaiExamenPlanPréventifR613_43:
+  entrée date_d_application contenu date
+  entrée date_réception_plan contenu date
+  entrée date_de_la_situation contenu date
+  entrée notification_résultats contenu NotificationRésultatsR613_43
+  entrée avis_collège_résolution contenu AvisCollègeRésolutionR613_43
+  entrée appréciation_ajout_de_mois contenu optionnel de LectureAjoutSixMoisR613_43
+  résultat date_limite_notification_au_plus_tôt contenu date
+  résultat date_limite_notification_au_plus_tard contenu date
+  résultat avis_préalable_respecté contenu optionnel de booléen
+  résultat issue_plan contenu IssuePlanR613_43
+  interne limite_ajoutée contenu date
+  interne dernier_jour_cible contenu entier
+  interne quantième_existe contenu booléen
+  interne notification_est_datée contenu booléen
+  interne avis_est_daté contenu booléen
+  interne date_notification contenu date
+  interne date_avis contenu date
+  interne date_décisive contenu date
+  interne zone_divergence contenu booléen
+  interne limite_retenue contenu date
+
+champ d'application DélaiExamenPlanPréventifR613_43:
+  # LEGIARTI000031185788, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2015-09-21|
+
+  # Cohérence des entrées : la réception du plan précède ou égale la date de la situation constatée.
+  assertion date_réception_plan <= date_de_la_situation
+
+  # Cohérence des entrées : une notification datée tombe entre la réception du plan et la date de la situation.
+  assertion
+    selon notification_résultats sous forme
+    -- R613_43AucuneNotification : vrai
+    -- R613_43NotificationDateInconnue : vrai
+    -- R613_43NotificationDatée contenu d : date_réception_plan <= d et d <= date_de_la_situation
+
+  # Cohérence des entrées : un avis daté tombe entre la réception du plan et la date de la situation.
+  assertion
+    selon avis_collège_résolution sous forme
+    -- R613_43AucunAvis : vrai
+    -- R613_43AvisDateInconnue : vrai
+    -- R613_43AvisDaté contenu d : date_réception_plan <= d et d <= date_de_la_situation
+
+  # Article R613-43, premier alinéa : délai de six mois à compter de la réception du plan ; lecture du quantième écrêté.
+  définition limite_ajoutée égal à Date.ajout_arrondi_inférieur de date_réception_plan, 6 mois
+
+  # Article R613-43, premier alinéa : le quantième est ramené au dernier jour du mois cible lorsqu'il n'existe pas.
+  définition dernier_jour_cible égal à Date.accès_jour de (Date.dernier_jour_du_mois de limite_ajoutée)
+
+  # Article R613-43, premier alinéa : le quantième du jour de réception existe dans le mois cible.
+  définition quantième_existe égal à Date.accès_jour de date_réception_plan <= dernier_jour_cible
+
+  # Article R613-43, premier alinéa : lecture R613_43QuantièmeÉcrêté, au plus tôt.
+  définition date_limite_notification_au_plus_tôt égal à limite_ajoutée
+
+  # Article R613-43, premier alinéa : lecture R613_43PremierJourDuMoisSuivant, au plus tard.
+  définition date_limite_notification_au_plus_tard égal à
+    si quantième_existe alors limite_ajoutée
+    # Article R613-43, premier alinéa : le premier jour du mois suivant suit immédiatement le dernier jour du mois cible.
+    sinon Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de limite_ajoutée), 1 jour
+
+  # Article R613-43, premier alinéa : une notification datée est identifiée comme telle.
+  définition notification_est_datée égal à
+    selon notification_résultats sous forme
+    -- R613_43AucuneNotification : faux
+    -- R613_43NotificationDateInconnue : faux
+    -- R613_43NotificationDatée contenu d : vrai
+
+  # Article R613-43, deuxième alinéa : un avis daté est identifié comme tel.
+  définition avis_est_daté égal à
+    selon avis_collège_résolution sous forme
+    -- R613_43AucunAvis : faux
+    -- R613_43AvisDateInconnue : faux
+    -- R613_43AvisDaté contenu d : vrai
+
+  # Article R613-43, premier alinéa : date portée par la variante de notification, sinon valeur de repli sans effet.
+  définition date_notification égal à
+    selon notification_résultats sous forme
+    -- R613_43AucuneNotification : date_réception_plan
+    -- R613_43NotificationDateInconnue : date_réception_plan
+    -- R613_43NotificationDatée contenu d : d
+
+  # Article R613-43, deuxième alinéa : date portée par la variante d'avis, sinon valeur de repli sans effet.
+  définition date_avis égal à
+    selon avis_collège_résolution sous forme
+    -- R613_43AucunAvis : date_réception_plan
+    -- R613_43AvisDateInconnue : date_réception_plan
+    -- R613_43AvisDaté contenu d : d
+
+  # Article R613-43, premier alinéa : la date décisive est celle de la notification si elle est datée, sinon la date de la situation.
+  définition date_décisive égal à si notification_est_datée alors date_notification sinon date_de_la_situation
+
+  # Article R613-43, deuxième alinéa : la notification intervient après avis du collège de résolution ; l'ordre inversé n'est pas prévu, seule la constatation est calculée.
+  définition avis_préalable_respecté égal à
+    si notification_est_datée et avis_est_daté
+    alors si date_avis <= date_notification alors Présent contenu vrai sinon Présent contenu faux
+    sinon Absent
+
+  # Article R613-43, premier alinéa : zone de divergence des deux lectures, lorsque le choix n'est pas tranché.
+  définition zone_divergence égal à
+    si appréciation_ajout_de_mois = Absent alors
+      date_limite_notification_au_plus_tôt < date_limite_notification_au_plus_tard
+      et date_décisive > date_limite_notification_au_plus_tôt
+      et date_décisive <= date_limite_notification_au_plus_tard
+    sinon faux
+
+  # Article R613-43, premier alinéa : limite retenue, ou limite commune hors divergence.
+  définition limite_retenue égal à
+    si appréciation_ajout_de_mois = Présent contenu R613_43QuantièmeÉcrêté alors date_limite_notification_au_plus_tôt
+    sinon si appréciation_ajout_de_mois = Présent contenu R613_43PremierJourDuMoisSuivant alors date_limite_notification_au_plus_tard
+    sinon si date_décisive <= date_limite_notification_au_plus_tôt alors date_limite_notification_au_plus_tôt
+    sinon date_limite_notification_au_plus_tard
+
+  # TODO juridique : le texte ne fixe pas explicitement que le jour limite est encore dans le délai (notification ce jour-là à temps, approbation tacite seulement à partir du lendemain) ; cette borne ne change le résultat qu'au seul jour anniversaire.
+  # Article R613-43, troisième alinéa : le silence à l'issue du délai vaut approbation du plan.
+  définition issue_plan égal à
+    si notification_résultats = R613_43NotificationDateInconnue alors R613_43DonnéeInconnue
+    sinon si zone_divergence alors R613_43ÀQualifier
+    sinon si notification_est_datée
+      alors (si date_notification <= limite_retenue alors R613_43RésultatsNotifiésDansDélai
+             sinon R613_43NotificationTardive)
+      sinon (si date_de_la_situation <= limite_retenue alors R613_43ExamenEnCours
+             sinon R613_43ApprobationTacite)
+
+#[test]
+déclaration champ d'application TestNotificationDansDélaiAvisPréalable:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestNotificationDansDélaiAvisPréalable:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2015-01-31 + 6 mois = 2015-07-31, quantième existant, notification à la limite, avis avant la notification.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-12-31|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2015-07-31|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-06-30|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.date_limite_notification_au_plus_tôt = |2015-07-31|
+  assertion cas.date_limite_notification_au_plus_tard = |2015-07-31|
+  assertion cas.avis_préalable_respecté = Présent contenu vrai
+  assertion cas.issue_plan = R613_43RésultatsNotifiésDansDélai
+
+#[test]
+déclaration champ d'application TestAucuneNotificationDélaiEnCours:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestAucuneNotificationDélaiEnCours:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : aucune notification et situation à la limite, le délai court encore ; aucun avis rendu.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-07-31|
+  définition cas.notification_résultats égal à R613_43AucuneNotification
+  définition cas.avis_collège_résolution égal à R613_43AucunAvis
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Absent
+  assertion cas.issue_plan = R613_43ExamenEnCours
+
+#[test]
+déclaration champ d'application TestApprobationTacite:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestApprobationTacite:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : aucune notification, situation au lendemain de la limite ; avis rendu mais non daté.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-08-01|
+  définition cas.notification_résultats égal à R613_43AucuneNotification
+  définition cas.avis_collège_résolution égal à R613_43AvisDateInconnue
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Absent
+  assertion cas.issue_plan = R613_43ApprobationTacite
+
+#[test]
+déclaration champ d'application TestNotificationTardive:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestNotificationTardive:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification datée après la limite, avis avant la notification ; l'approbation tacite acquise à la limite n'est pas retirée.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-08-15|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2015-08-01|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-07-31|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Présent contenu vrai
+  assertion cas.issue_plan = R613_43NotificationTardive
+
+#[test]
+déclaration champ d'application TestDonnéeInconnue:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestDonnéeInconnue:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : l'on ne sait pas si le collège a notifié ; l'issue ne peut être conclue malgré un avis daté.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-12-31|
+  définition cas.notification_résultats égal à R613_43NotificationDateInconnue
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-06-30|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Absent
+  assertion cas.issue_plan = R613_43DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestÀQualifierSansNotification:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestÀQualifierSansNotification:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : 2015-08-31 + 6 mois donne 2016-02-29 (quantième 31 absent) écrêté, ou 2016-03-01 (1er du mois suivant) ; situation au 2016-03-01, dans la zone de divergence, lecture non choisie.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-01|
+  définition cas.notification_résultats égal à R613_43AucuneNotification
+  définition cas.avis_collège_résolution égal à R613_43AucunAvis
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.date_limite_notification_au_plus_tôt = |2016-02-29|
+  assertion cas.date_limite_notification_au_plus_tard = |2016-03-01|
+  assertion cas.issue_plan = R613_43ÀQualifier
+
+#[test]
+déclaration champ d'application TestDivergenceLectureQuantièmeÉcrêtéApprobation:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestDivergenceLectureQuantièmeÉcrêtéApprobation:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : même situation que le cas de divergence, mais lecture R613_43QuantièmeÉcrêté choisie : limite 2016-02-29, situation au 2016-03-01.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-01|
+  définition cas.notification_résultats égal à R613_43AucuneNotification
+  définition cas.avis_collège_résolution égal à R613_43AucunAvis
+  définition cas.appréciation_ajout_de_mois égal à Présent contenu R613_43QuantièmeÉcrêté
+  assertion cas.issue_plan = R613_43ApprobationTacite
+
+#[test]
+déclaration champ d'application TestDivergenceLecturePremierJourExamenEnCours:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestDivergenceLecturePremierJourExamenEnCours:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : même situation que le cas de divergence, mais lecture R613_43PremierJourDuMoisSuivant choisie : limite 2016-03-01, situation à la limite.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-01|
+  définition cas.notification_résultats égal à R613_43AucuneNotification
+  définition cas.avis_collège_résolution égal à R613_43AucunAvis
+  définition cas.appréciation_ajout_de_mois égal à Présent contenu R613_43PremierJourDuMoisSuivant
+  assertion cas.issue_plan = R613_43ExamenEnCours
+
+#[test]
+déclaration champ d'application TestÀQualifierNotificationDatée:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestÀQualifierNotificationDatée:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification datée au 2016-03-01, date décisive dans la zone de divergence entre 2016-02-29 et 2016-03-01, lecture non choisie.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-02|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2016-03-01|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-12-31|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Présent contenu vrai
+  assertion cas.issue_plan = R613_43ÀQualifier
+
+#[test]
+déclaration champ d'application TestNotificationÀLaLimiteÉcrêtée:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestNotificationÀLaLimiteÉcrêtée:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification au 2016-02-29, jour de la limite écrêtée ; la date décisive n'est pas strictement postérieure à la limite la plus précoce, la borne est encore dans le délai.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-02|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2016-02-29|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-12-31|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.issue_plan = R613_43RésultatsNotifiésDansDélai
+
+#[test]
+déclaration champ d'application TestNotificationTardiveLectureÉcrêtée:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestNotificationTardiveLectureÉcrêtée:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification au 2016-03-01, lecture R613_43QuantièmeÉcrêté retenue (limite 2016-02-29) : notification tardive.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-02|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2016-03-01|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-12-31|
+  définition cas.appréciation_ajout_de_mois égal à Présent contenu R613_43QuantièmeÉcrêté
+  assertion cas.issue_plan = R613_43NotificationTardive
+
+#[test]
+déclaration champ d'application TestNotificationDansDélaiLecturePremierJour:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestNotificationDansDélaiLecturePremierJour:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification au 2016-03-01, lecture R613_43PremierJourDuMoisSuivant retenue (limite 2016-03-01) : notification dans le délai.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-02|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2016-03-01|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-12-31|
+  définition cas.appréciation_ajout_de_mois égal à Présent contenu R613_43PremierJourDuMoisSuivant
+  assertion cas.issue_plan = R613_43RésultatsNotifiésDansDélai
+
+#[test]
+déclaration champ d'application TestAvisPostérieurÀLaNotification:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestAvisPostérieurÀLaNotification:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : avis daté du 2015-08-01, postérieur à la notification du 2015-07-31 ; seule la constatation est calculée, la notification reste dans le délai.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-08-01|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2015-07-31|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-08-01|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Présent contenu faux
+  assertion cas.issue_plan = R613_43RésultatsNotifiésDansDélai
+
+#[test]
+déclaration champ d'application TestAvisDateInconnue:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestAvisDateInconnue:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification datée à temps, avis rendu mais non daté ; rien à ordonner sur l'ordre des actes.
+  définition cas.date_réception_plan égal à |2015-01-31|
+  définition cas.date_de_la_situation égal à |2015-12-31|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2015-07-31|
+  définition cas.avis_collège_résolution égal à R613_43AvisDateInconnue
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.avis_préalable_respecté = Absent
+  assertion cas.issue_plan = R613_43RésultatsNotifiésDansDélai
+
+#[test]
+déclaration champ d'application TestNotificationAuDelàDesDeuxLimites:
+  cas champ d'application DélaiExamenPlanPréventifR613_43
+
+champ d'application TestNotificationAuDelàDesDeuxLimites:
+  # LEGIARTI000031185788, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification au 2016-03-02, au-delà des deux limites 2016-02-29 et 2016-03-01 ; hors zone de divergence, notification tardive quelle que soit la lecture.
+  définition cas.date_réception_plan égal à |2015-08-31|
+  définition cas.date_de_la_situation égal à |2016-03-03|
+  définition cas.notification_résultats égal à R613_43NotificationDatée contenu |2016-03-02|
+  définition cas.avis_collège_résolution égal à R613_43AvisDaté contenu |2015-12-31|
+  définition cas.appréciation_ajout_de_mois égal à Absent
+  assertion cas.issue_plan = R613_43NotificationTardive
+```
