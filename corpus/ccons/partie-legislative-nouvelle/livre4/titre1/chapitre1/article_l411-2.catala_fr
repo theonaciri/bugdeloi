@@ -1,0 +1,223 @@
+#### Article L411-2|LEGIARTI000032225498
+
+Tout opérateur ayant connaissance, après avoir acquis ou cédé des produits, d'une non-conformité à la réglementation portant sur une qualité substantielle de tout ou partie de ces produits, en informe sans délai, par tous moyens dont il peut justifier, celui qui lui a fourni ces produits et ceux à qui il les a cédés.
+
+Interface `ConsoL411_2InformationNonConformite@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit les conditions de champ, les destinataires informés, les moyens de preuve et l’appréciation du caractère « sans délai » ; `issue_information` vaut `HorsChamp` hors champ, `InformationRégulière`, `InformationNonRégulière` ou `InformationÀQualifier` selon la forme et le délai.
+
+```catala
+déclaration énumération IssueInformationL411_2:
+  -- HorsChamp
+  -- InformationRégulière
+  -- InformationNonRégulière
+  -- InformationÀQualifier
+
+déclaration champ d'application ConsoL411_2InformationNonConformite:
+  entrée date_d_application contenu date
+  entrée opérateur_a_acquis_ou_cédé_des_produits contenu booléen
+  entrée opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession contenu booléen
+  entrée non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits contenu booléen
+  entrée a_informé_le_fournisseur contenu booléen
+  entrée a_informé_les_personnes_auxquelles_il_a_cédé_les_produits contenu booléen
+  entrée information_faite_par_des_moyens_dont_l_opérateur_peut_justifier contenu booléen
+  entrée appréciation_information_sans_délai contenu optionnel de booléen
+  interne dans_le_champ contenu booléen
+  interne formes_de_l_information_réunies contenu booléen
+  résultat issue_information contenu IssueInformationL411_2
+
+champ d'application ConsoL411_2InformationNonConformite:
+  # LEGIARTI000032225498, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L411-2, alinéa unique : les trois conditions de champ sont réunies (produits acquis ou cédés, connaissance de la non-conformité, qualité substantielle).
+  définition dans_le_champ égal à
+    opérateur_a_acquis_ou_cédé_des_produits
+    et opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession
+    et non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits
+
+  # Article L411-2, alinéa unique : l’information est faite au fournisseur et aux cessionnaires, par des moyens dont l’opérateur peut justifier.
+  définition formes_de_l_information_réunies égal à
+    a_informé_le_fournisseur
+    et a_informé_les_personnes_auxquelles_il_a_cédé_les_produits
+    et information_faite_par_des_moyens_dont_l_opérateur_peut_justifier
+
+  # Article L411-2, alinéa unique : hors de ces conditions, l’article n’impose rien.
+  définition issue_information sous condition non dans_le_champ conséquence égal à HorsChamp
+
+  # Article L411-2, alinéa unique : dans le champ, un défaut de forme rend l’information non régulière, avant même l’appréciation du délai.
+  définition issue_information sous condition
+    dans_le_champ et non formes_de_l_information_réunies
+    conséquence égal à InformationNonRégulière
+
+  # Article L411-2, alinéa unique : formes réunies, mais caractère « sans délai » non renseigné.
+  définition issue_information sous condition
+    dans_le_champ et formes_de_l_information_réunies
+    et appréciation_information_sans_délai = Absent
+    conséquence égal à InformationÀQualifier
+
+  # Article L411-2, alinéa unique : formes réunies et information faite sans délai.
+  définition issue_information sous condition
+    dans_le_champ et formes_de_l_information_réunies
+    et appréciation_information_sans_délai = Présent contenu vrai
+    conséquence égal à InformationRégulière
+
+  # Article L411-2, alinéa unique : formes réunies mais information tardive.
+  définition issue_information sous condition
+    dans_le_champ et formes_de_l_information_réunies
+    et appréciation_information_sans_délai = Présent contenu faux
+    conséquence égal à InformationNonRégulière
+
+#[test]
+déclaration champ d'application TestConsoL411_2CasNominal:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2CasNominal:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; formes réunies et information faite sans délai → InformationRégulière.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Présent contenu vrai
+  assertion cas.issue_information = InformationRégulière
+
+#[test]
+déclaration champ d'application TestConsoL411_2HorsChampSansAcquisitionOuCession:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2HorsChampSansAcquisitionOuCession:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’opérateur n’a acquis ni cédé de produits → HorsChamp.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à faux
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL411_2HorsChampSansConnaissance:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2HorsChampSansConnaissance:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de connaissance après acquisition ou cession → HorsChamp.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à faux
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL411_2HorsChampQualitéNonSubstantielle:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2HorsChampQualitéNonSubstantielle:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la non-conformité ne porte pas sur une qualité substantielle → HorsChamp.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à faux
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL411_2FournisseurNonInformé:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2FournisseurNonInformé:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fournisseur non informé, délai non renseigné → InformationNonRégulière.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à faux
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = InformationNonRégulière
+
+#[test]
+déclaration champ d'application TestConsoL411_2CessionnairesNonInformés:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2CessionnairesNonInformés:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cessionnaires non informés, délai non renseigné → InformationNonRégulière.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à faux
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = InformationNonRégulière
+
+#[test]
+déclaration champ d'application TestConsoL411_2MoyensNonJustifiables:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2MoyensNonJustifiables:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens non justifiables, délai non renseigné → InformationNonRégulière.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à faux
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = InformationNonRégulière
+
+#[test]
+déclaration champ d'application TestConsoL411_2DélaiNonRenseigné:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2DélaiNonRenseigné:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; formes réunies, appréciation du délai absente → InformationÀQualifier.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Absent
+  assertion cas.issue_information = InformationÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL411_2InformationTardive:
+  cas champ d'application ConsoL411_2InformationNonConformite
+
+champ d'application TestConsoL411_2InformationTardive:
+  # LEGIARTI000032225498, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; formes réunies mais information tardive → InformationNonRégulière.
+  définition cas.opérateur_a_acquis_ou_cédé_des_produits égal à vrai
+  définition cas.opérateur_a_eu_connaissance_de_la_non_conformité_après_acquisition_ou_cession égal à vrai
+  définition cas.non_conformité_porte_sur_une_qualité_substantielle_de_tout_ou_partie_des_produits égal à vrai
+  définition cas.a_informé_le_fournisseur égal à vrai
+  définition cas.a_informé_les_personnes_auxquelles_il_a_cédé_les_produits égal à vrai
+  définition cas.information_faite_par_des_moyens_dont_l_opérateur_peut_justifier égal à vrai
+  définition cas.appréciation_information_sans_délai égal à Présent contenu faux
+  assertion cas.issue_information = InformationNonRégulière
+```
