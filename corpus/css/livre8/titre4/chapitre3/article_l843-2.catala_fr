@@ -1,0 +1,71 @@
+#### Article L843-2|LEGIARTI000031087553
+
+Sous réserve du respect des conditions fixées au présent titre, le droit à la prime d'activité est ouvert à compter de la date de dépôt de la demande.
+
+Interface `CssL8432OuvertureDuDroit@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit le jour d'évaluation, la date de dépôt de la demande (qui peut manquer) et le respect des conditions fixées au titre IV de la prime d'activité ; la sortie donne la date d'ouverture du droit, ou signale que ces conditions ne sont pas remplies ou que la date de dépôt est inconnue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CssL8432DateDOuverture:
+  -- CssL8432OuvertLe contenu date
+  -- CssL8432ConditionsNonRemplies
+  -- CssL8432DateInconnue
+
+déclaration champ d'application CssL8432OuvertureDuDroit:
+  entrée date_d_application contenu date
+  entrée date_de_dépôt_de_la_demande contenu optionnel de date
+  entrée conditions_du_titre_remplies contenu booléen
+  résultat date_d_ouverture_du_droit contenu CssL8432DateDOuverture
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application CssL8432OuvertureDuDroit:
+  # LEGIARTI000031087553, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article L843-2 : « Sous réserve du respect des conditions fixées au présent titre » ; la réserve écarte l'ouverture du droit.
+  définition date_d_ouverture_du_droit sous condition non conditions_du_titre_remplies conséquence égal à CssL8432ConditionsNonRemplies
+
+  # CSS, article L843-2 : « le droit à la prime d'activité est ouvert à compter de la date de dépôt de la demande » ; la date d'instruction est sans effet.
+  définition date_d_ouverture_du_droit sous condition conditions_du_titre_remplies conséquence égal à
+    selon date_de_dépôt_de_la_demande sous forme
+    -- Présent contenu date_de_dépôt : CssL8432OuvertLe contenu date_de_dépôt
+    -- Absent : CssL8432DateInconnue
+
+#[test]
+déclaration champ d'application TestCssL8432OuvertureDuDroit:
+  essai champ d'application CssL8432OuvertureDuDroit
+
+champ d'application TestCssL8432OuvertureDuDroit:
+  # LEGIARTI000031087553, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies et dépôt le 2025-03-10, le droit s'ouvre à cette date.
+  définition essai.date_de_dépôt_de_la_demande égal à Présent contenu |2025-03-10|
+  définition essai.conditions_du_titre_remplies égal à vrai
+  assertion essai.date_d_ouverture_du_droit = CssL8432OuvertLe contenu |2025-03-10|
+
+#[test]
+déclaration champ d'application TestCssL8432ConditionsNonRemplies:
+  essai champ d'application CssL8432OuvertureDuDroit
+
+champ d'application TestCssL8432ConditionsNonRemplies:
+  # LEGIARTI000031087553, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même dépôt connu, mais les conditions du titre ne sont pas remplies.
+  définition essai.date_de_dépôt_de_la_demande égal à Présent contenu |2025-03-10|
+  définition essai.conditions_du_titre_remplies égal à faux
+  assertion essai.date_d_ouverture_du_droit = CssL8432ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestCssL8432DateInconnue:
+  essai champ d'application CssL8432OuvertureDuDroit
+
+champ d'application TestCssL8432DateInconnue:
+  # LEGIARTI000031087553, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; conditions remplies mais date de dépôt inconnue.
+  définition essai.date_de_dépôt_de_la_demande égal à Absent
+  définition essai.conditions_du_titre_remplies égal à vrai
+  assertion essai.date_d_ouverture_du_droit = CssL8432DateInconnue
+```

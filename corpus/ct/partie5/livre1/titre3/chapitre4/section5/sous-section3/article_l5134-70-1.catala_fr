@@ -1,0 +1,134 @@
+#### Article L5134-70-1|LEGIARTI000031087292
+
+La durée hebdomadaire du travail du titulaire d'un contrat initiative-emploi ne peut être inférieure à vingt heures, sauf lorsque la décision d'attribution de l'aide le prévoit pour répondre aux besoins d'un salarié âgé de soixante ans ou plus et éligible à un dispositif d'intéressement à la reprise d'activité des bénéficiaires des allocations du régime de solidarité.
+
+Interface `TravL513470_1DuréeDuCIE@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, la durée hebdomadaire du travail du titulaire du contrat initiative-emploi, ainsi que deux booléens décrivant le salarié (âgé de soixante ans ou plus et éligible à un dispositif d'intéressement) et la décision d'attribution de l'aide. La sortie `conformité` qualifie la durée au regard de l'article ; `durée_minimale_applicable` donne le minimum fixé par cet article, ou `Absent` lorsque l'exception du senior éligible est réunie.
+
+```catala
+déclaration énumération TravL513470_1Durée:
+  -- TravL513470_1DuréeRespectée
+  -- TravL513470_1DuréeInférieureÀVingtHeures
+  -- TravL513470_1ExceptionPourSeniorÉligible
+
+déclaration champ d'application TravL513470_1DuréeDuCIE:
+  entrée date_d_application contenu date
+  entrée durée_hebdomadaire_du_travail contenu entier
+  entrée salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement contenu booléen
+  entrée décision_d_attribution_prévoit_une_durée_inférieure contenu booléen
+  résultat conformité contenu TravL513470_1Durée
+  résultat durée_minimale_applicable contenu optionnel de entier
+  interne exception_senior_éligible contenu booléen
+
+champ d'application TravL513470_1DuréeDuCIE:
+  # LEGIARTI000031087292, version applicable du 2015-08-19 : la version ne vaut qu'à compter de cette date, sans fin connue.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L5134-70-1, alinéa unique : l'exception exige une décision prévoyant une durée inférieure pour répondre aux besoins d'un salarié âgé de soixante ans ou plus et éligible à un dispositif d'intéressement.
+  définition exception_senior_éligible égal à décision_d_attribution_prévoit_une_durée_inférieure et salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement
+
+  # Article L5134-70-1, alinéa unique : règle générale, la durée hebdomadaire du travail ne peut être inférieure à vingt heures.
+  étiquette règle_durée_minimale
+  # LEGIARTI000031087292, alinéa unique : le minimum est fixé à vingt heures.
+  définition durée_minimale_applicable égal à Présent contenu 20
+
+  # Article L5134-70-1, alinéa unique : « sauf lorsque la décision d'attribution de l'aide le prévoit... » ; aucun minimum n'est alors fixé par cet article.
+  exception règle_durée_minimale
+  définition durée_minimale_applicable sous condition exception_senior_éligible conséquence égal à Absent
+
+  # Article L5134-70-1, alinéa unique : hors exception, la durée est conforme lorsqu'elle est au moins égale au seuil.
+  # LEGIARTI000031087292, alinéa unique : comparaison au seuil de vingt heures.
+  définition conformité sous condition non exception_senior_éligible et durée_hebdomadaire_du_travail >= 20 conséquence égal à TravL513470_1DuréeRespectée
+
+  # Article L5134-70-1, alinéa unique : hors exception, une durée inférieure au seuil n'est pas conforme.
+  # LEGIARTI000031087292, alinéa unique : seuil de vingt heures.
+  définition conformité sous condition non exception_senior_éligible et durée_hebdomadaire_du_travail < 20 conséquence égal à TravL513470_1DuréeInférieureÀVingtHeures
+
+  # Article L5134-70-1, alinéa unique : exception pour le salarié senior éligible.
+  définition conformité sous condition exception_senior_éligible conséquence égal à TravL513470_1ExceptionPourSeniorÉligible
+
+#[test]
+déclaration champ d'application TestTravL513470_1DuréeRespectée:
+  cie champ d'application TravL513470_1DuréeDuCIE
+
+champ d'application TestTravL513470_1DuréeRespectée:
+  # LEGIARTI000031087292, date de début de la version : le cas s'applique dès le premier jour.
+  définition cie.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée supérieure à vingt heures, aucune exception.
+  définition cie.durée_hebdomadaire_du_travail égal à 25
+  définition cie.salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement égal à faux
+  définition cie.décision_d_attribution_prévoit_une_durée_inférieure égal à faux
+  assertion cie.conformité = TravL513470_1DuréeRespectée
+  assertion cie.durée_minimale_applicable = Présent contenu 20
+
+#[test]
+déclaration champ d'application TestTravL513470_1DuréeSeuilVingtHeuresAdmis:
+  cie champ d'application TravL513470_1DuréeDuCIE
+
+champ d'application TestTravL513470_1DuréeSeuilVingtHeuresAdmis:
+  # LEGIARTI000031087292, date de début de la version : le cas s'applique dès le premier jour.
+  définition cie.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeur choisie pour le test, absente du texte ; la borne est un minimum, vingt heures est admis.
+  définition cie.durée_hebdomadaire_du_travail égal à 20
+  définition cie.salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement égal à faux
+  définition cie.décision_d_attribution_prévoit_une_durée_inférieure égal à faux
+  assertion cie.conformité = TravL513470_1DuréeRespectée
+  assertion cie.durée_minimale_applicable = Présent contenu 20
+
+#[test]
+déclaration champ d'application TestTravL513470_1DuréeInférieureÀVingtHeures:
+  cie champ d'application TravL513470_1DuréeDuCIE
+
+champ d'application TestTravL513470_1DuréeInférieureÀVingtHeures:
+  # LEGIARTI000031087292, date de début de la version : le cas s'applique dès le premier jour.
+  définition cie.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inférieure au seuil de vingt heures.
+  définition cie.durée_hebdomadaire_du_travail égal à 15
+  définition cie.salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement égal à faux
+  définition cie.décision_d_attribution_prévoit_une_durée_inférieure égal à faux
+  assertion cie.conformité = TravL513470_1DuréeInférieureÀVingtHeures
+  assertion cie.durée_minimale_applicable = Présent contenu 20
+
+#[test]
+déclaration champ d'application TestTravL513470_1ExceptionPourSeniorÉligible:
+  cie champ d'application TravL513470_1DuréeDuCIE
+
+champ d'application TestTravL513470_1ExceptionPourSeniorÉligible:
+  # LEGIARTI000031087292, date de début de la version : le cas s'applique dès le premier jour.
+  définition cie.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions de l'exception sont réunies, aucun minimum.
+  définition cie.durée_hebdomadaire_du_travail égal à 10
+  définition cie.salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement égal à vrai
+  définition cie.décision_d_attribution_prévoit_une_durée_inférieure égal à vrai
+  assertion cie.conformité = TravL513470_1ExceptionPourSeniorÉligible
+  assertion cie.durée_minimale_applicable = Absent
+
+#[test]
+déclaration champ d'application TestTravL513470_1DécisionSeule:
+  cie champ d'application TravL513470_1DuréeDuCIE
+
+champ d'application TestTravL513470_1DécisionSeule:
+  # LEGIARTI000031087292, date de début de la version : le cas s'applique dès le premier jour.
+  définition cie.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : la décision prévoit seule une durée inférieure, sans salarié senior éligible ; l'exception est écartée.
+  définition cie.durée_hebdomadaire_du_travail égal à 25
+  définition cie.salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement égal à faux
+  définition cie.décision_d_attribution_prévoit_une_durée_inférieure égal à vrai
+  assertion cie.conformité = TravL513470_1DuréeRespectée
+  assertion cie.durée_minimale_applicable = Présent contenu 20
+
+#[test]
+déclaration champ d'application TestTravL513470_1SeniorSeul:
+  cie champ d'application TravL513470_1DuréeDuCIE
+
+champ d'application TestTravL513470_1SeniorSeul:
+  # LEGIARTI000031087292, date de début de la version : le cas s'applique dès le premier jour.
+  définition cie.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : le salarié est senior éligible, mais la décision ne prévoit pas de durée inférieure ; l'exception est écartée.
+  définition cie.durée_hebdomadaire_du_travail égal à 15
+  définition cie.salarié_âgé_de_soixante_ans_ou_plus_et_éligible_au_dispositif_d_intéressement égal à vrai
+  définition cie.décision_d_attribution_prévoit_une_durée_inférieure égal à faux
+  assertion cie.conformité = TravL513470_1DuréeInférieureÀVingtHeures
+  assertion cie.durée_minimale_applicable = Présent contenu 20
+```
