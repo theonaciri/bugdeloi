@@ -28,7 +28,16 @@
  * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
  *    en lecture seule. L’échantillon ne vaut jamais avis de revue.
  */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
@@ -102,14 +111,22 @@ async function ensureCatalaStdlib(image: string): Promise<boolean> {
   if ((await probe.exited) === 0) return true
   // Un seul constructeur à la fois : le volume est partagé par tous les travailleurs.
   const lock = join(tmpdir(), 'bdl-catala-stdlib.lock')
+  let acquired = false
   for (let i = 0; i < 120; i++) {
     try {
       mkdirSync(lock)
+      acquired = true
       break
     } catch {
+      try {
+        // Un constructeur interrompu laisse son verrou : au-delà de la durée maximale de
+        // construction (900 s), le verrou est périmé et peut être repris.
+        if (Date.now() - statSync(lock).mtimeMs > 900_000) rmSync(lock, { recursive: true, force: true })
+      } catch {}
       await Bun.sleep(5_000)
     }
   }
+  if (!acquired) return false
   try {
     const build = Bun.spawn(
       [
