@@ -1,0 +1,104 @@
+#### Article L341-32|LEGIARTI000032303399
+
+Le fait pour le prêteur de contrevenir aux dispositions du premier alinéa de l'article L. 313-64 relatives aux conditions d'octroi d'un prêt en devises étrangères est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL341_32@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualité de la personne et l’appréciation optionnelle de la contravention au premier alinéa de l’article L. 313-64 ; la sortie distingue hors-champ, à qualifier, absence d’infraction et infraction établie, l’amende n’étant présente que dans ce dernier cas.
+
+```catala
+déclaration énumération L341_32Qualite:
+  -- L341_32Preteur
+  -- L341_32AutreQualite
+
+déclaration énumération L341_32Issue:
+  -- L341_32InfractionEtablie
+  -- L341_32AucuneInfraction
+  -- L341_32AQualifier
+  -- L341_32HorsChamp
+
+déclaration champ d'application ConsoL341_32:
+  entrée date_d_application contenu date
+  entrée qualite_personne contenu L341_32Qualite
+  entrée appréciation_contravention_L313_64_premier_alinea contenu optionnel de booléen
+  résultat issue contenu L341_32Issue
+  résultat amende_euros contenu optionnel de argent
+
+champ d'application ConsoL341_32:
+  # LEGIARTI000032303399, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-32, alinéa unique : le fait est imputé au prêteur ; une autre qualité est hors champ.
+  définition issue sous condition qualite_personne = L341_32AutreQualite conséquence égal à L341_32HorsChamp
+
+  # Article L341-32, alinéa unique : renvoi au premier alinéa de l’article L. 313-64, dont le contenu n’est pas fourni ; sans appréciation, le cas est à qualifier.
+  définition issue sous condition (qualite_personne = L341_32Preteur) et (appréciation_contravention_L313_64_premier_alinea = Absent) conséquence égal à L341_32AQualifier
+
+  # Article L341-32, alinéa unique : lorsque la contravention n’est pas établie, aucune infraction n’est retenue.
+  définition issue sous condition (qualite_personne = L341_32Preteur) et (appréciation_contravention_L313_64_premier_alinea = Présent contenu faux) conséquence égal à L341_32AucuneInfraction
+
+  # Article L341-32, alinéa unique : la contravention établie caractérise l’infraction.
+  définition issue sous condition (qualite_personne = L341_32Preteur) et (appréciation_contravention_L313_64_premier_alinea = Présent contenu vrai) conséquence égal à L341_32InfractionEtablie
+
+  # Article L341-32, alinéa unique : l’amende n’est due que si l’infraction est établie ; elle reste absente dans tous les autres cas, sans valoir zéro.
+  définition amende_euros égal à
+    selon issue sous forme
+    # Article L341-32, alinéa unique : amende de 300 000 euros.
+    -- L341_32InfractionEtablie : Présent contenu 300 000 €
+    -- L341_32AucuneInfraction : Absent
+    -- L341_32AQualifier : Absent
+    -- L341_32HorsChamp : Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_32AQualifier:
+  essai champ d'application ConsoL341_32
+
+champ d'application TestConsoL341_32AQualifier:
+  # LEGIARTI000032303399, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : prêteur dans le champ et appréciation absente ; le cas est à qualifier et l’amende est absente.
+  définition essai.qualite_personne égal à L341_32Preteur
+  définition essai.appréciation_contravention_L313_64_premier_alinea égal à Absent
+  assertion essai.issue = L341_32AQualifier
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_32AucuneInfraction:
+  essai champ d'application ConsoL341_32
+
+champ d'application TestConsoL341_32AucuneInfraction:
+  # LEGIARTI000032303399, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : prêteur dans le champ et contravention appréciée fausse ; aucune infraction et aucune amende.
+  définition essai.qualite_personne égal à L341_32Preteur
+  définition essai.appréciation_contravention_L313_64_premier_alinea égal à Présent contenu faux
+  assertion essai.issue = L341_32AucuneInfraction
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_32InfractionEtablie:
+  essai champ d'application ConsoL341_32
+
+champ d'application TestConsoL341_32InfractionEtablie:
+  # LEGIARTI000032303399, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : prêteur dans le champ et contravention appréciée vraie ; l’infraction est établie.
+  définition essai.qualite_personne égal à L341_32Preteur
+  définition essai.appréciation_contravention_L313_64_premier_alinea égal à Présent contenu vrai
+  assertion essai.issue = L341_32InfractionEtablie
+  # Article L341-32, alinéa unique : l’amende est de 300 000 euros.
+  assertion essai.amende_euros = Présent contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_32HorsChamp:
+  essai champ d'application ConsoL341_32
+
+champ d'application TestConsoL341_32HorsChamp:
+  # LEGIARTI000032303399, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : autre qualité que prêteur, même avec une contravention appréciée vraie ; le hors-champ l’emporte et l’amende reste absente.
+  définition essai.qualite_personne égal à L341_32AutreQualite
+  définition essai.appréciation_contravention_L313_64_premier_alinea égal à Présent contenu vrai
+  assertion essai.issue = L341_32HorsChamp
+  assertion essai.amende_euros = Absent
+```
