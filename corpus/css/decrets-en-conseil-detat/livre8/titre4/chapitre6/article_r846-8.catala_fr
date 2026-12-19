@@ -1,0 +1,173 @@
+#### Article R846-8|LEGIARTI000031676201
+
+Le droit à la prime d'activité de la personne incarcérée qui n'a ni conjoint, ni partenaire lié par un pacte civil de solidarité, ni concubin, ni personne à charge, est suspendu à partir de la deuxième révision trimestrielle suivant le début de son incarcération. Lorsque la personne incarcérée a un conjoint, un partenaire lié par un pacte civil de solidarité, un concubin ou une personne à charge, il est procédé au terme du délai mentionné au premier alinéa à un examen des droits dont bénéficient ces autres personnes, le bénéficiaire n'étant plus alors compté au nombre des membres du foyer. Le droit à la prime d'activité est repris à compter du réexamen périodique du droit suivant la fin de l'incarcération. Les dispositions du présent article ne sont pas applicables aux personnes qui, conservant un enfant à charge, ont droit à la majoration mentionnée à l'article L. 842-7.
+
+Interface `PrimeActivitéIncarcérationR846_8@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date évaluée, la date de la deuxième révision trimestrielle suivant l'incarcération, la situation de fin d'incarcération et les indicateurs sur le foyer. Les sorties indiquent si les dispositions s'appliquent, si la prime est suspendue, si les droits des autres personnes doivent être examinés et si le droit est repris. La suspension de la première phrase est distinguée de l'examen des droits du foyer prévu à la deuxième phrase.
+
+```catala
+déclaration énumération SituationFinIncarcérationR846_8:
+  -- IncarcérationEnCoursR846_8
+  -- SortieAvecDateDeRéexamenR846_8 contenu date
+  -- SortieDateDeRéexamenInconnueR846_8
+
+déclaration champ d'application PrimeActivitéIncarcérationR846_8:
+  entrée date_d_application contenu date
+  entrée date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération contenu date
+  entrée situation_de_fin_d_incarcération contenu SituationFinIncarcérationR846_8
+  entrée date_évaluée contenu date
+  entrée personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge contenu booléen
+  entrée personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 contenu booléen
+  résultat dispositions_applicables contenu booléen
+  résultat prime_suspendue_à_la_date_évaluée contenu optionnel de booléen
+  résultat examen_des_droits_des_autres_personnes_à_opérer contenu booléen
+  résultat droit_repris_à_la_date_évaluée contenu optionnel de booléen
+  interne suspension_liée_à_la_situation contenu optionnel de booléen
+  interne reprise_liée_à_la_situation contenu optionnel de booléen
+
+champ d'application PrimeActivitéIncarcérationR846_8:
+  # LEGIARTI000031676201, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article R846-8, quatrième phrase : les dispositions ne sont pas applicables aux personnes qui, conservant un enfant à charge, ont droit à la majoration de l'article L. 842-7.
+  définition dispositions_applicables égal à
+    si personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 alors faux
+    sinon vrai
+
+  # CSS, article R846-8, premier alinéa : suspension à partir de la deuxième révision trimestrielle suivant le début de l'incarcération ; le réexamen périodique suivant la fin de l'incarcération décide de la reprise.
+  définition suspension_liée_à_la_situation égal à
+    selon situation_de_fin_d_incarcération sous forme
+    -- IncarcérationEnCoursR846_8 : Présent contenu vrai
+    -- SortieAvecDateDeRéexamenR846_8 contenu d_reprise : si date_évaluée < d_reprise alors Présent contenu vrai sinon Présent contenu faux
+    -- SortieDateDeRéexamenInconnueR846_8 : Absent
+
+  # CSS, article R846-8, premier alinéa : la suspension ne joue pas avant la deuxième révision ; la deuxième phrase vise le foyer avec conjoint, partenaire, concubin ou personne à charge.
+  définition prime_suspendue_à_la_date_évaluée égal à
+    si (non dispositions_applicables) ou personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge ou (date_évaluée < date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération) alors Présent contenu faux
+    sinon suspension_liée_à_la_situation
+
+  # CSS, article R846-8, deuxième phrase : examen des droits dont bénéficient les autres personnes du foyer au terme du délai.
+  définition examen_des_droits_des_autres_personnes_à_opérer égal à
+    dispositions_applicables et personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge et (date_évaluée >= date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération)
+
+  # CSS, article R846-8, troisième phrase : le droit est repris à compter du réexamen périodique suivant la fin de l'incarcération.
+  définition reprise_liée_à_la_situation égal à
+    selon situation_de_fin_d_incarcération sous forme
+    -- IncarcérationEnCoursR846_8 : Présent contenu faux
+    -- SortieAvecDateDeRéexamenR846_8 contenu d_reprise : si date_évaluée >= d_reprise alors Présent contenu vrai sinon Présent contenu faux
+    -- SortieDateDeRéexamenInconnueR846_8 : Absent
+
+  définition droit_repris_à_la_date_évaluée égal à
+    si non dispositions_applicables alors Présent contenu faux
+    sinon reprise_liée_à_la_situation
+
+#[test]
+déclaration champ d'application TestIncarcérationEnCours:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestIncarcérationEnCours:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; au 2026-07-01, deuxième révision atteinte et incarcération en cours : prime suspendue, droit non repris.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à IncarcérationEnCoursR846_8
+  définition cas.date_évaluée égal à |2026-07-01|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à faux
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Présent contenu vrai
+  assertion cas.droit_repris_à_la_date_évaluée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestSortieAvantRéexamen:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestSortieAvantRéexamen:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie connue avec réexamen au 2026-10-01 : au 2026-08-01 la prime reste suspendue et le droit n'est pas encore repris.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à SortieAvecDateDeRéexamenR846_8 contenu |2026-10-01|
+  définition cas.date_évaluée égal à |2026-08-01|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à faux
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Présent contenu vrai
+  assertion cas.droit_repris_à_la_date_évaluée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestSortieAuRéexamen:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestSortieAuRéexamen:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; au jour du réexamen (2026-10-01), la suspension cesse et le droit est repris.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à SortieAvecDateDeRéexamenR846_8 contenu |2026-10-01|
+  définition cas.date_évaluée égal à |2026-10-01|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à faux
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Présent contenu faux
+  assertion cas.droit_repris_à_la_date_évaluée = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDateDeRéexamenInconnue:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestDateDeRéexamenInconnue:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de réexamen non renseignée : suspension et reprise ne peuvent être déterminées, d'où Absent.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à SortieDateDeRéexamenInconnueR846_8
+  définition cas.date_évaluée égal à |2026-08-01|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à faux
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Absent
+  assertion cas.droit_repris_à_la_date_évaluée = Absent
+
+#[test]
+déclaration champ d'application TestMajorationL842_7:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestMajorationL842_7:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant à charge ouvrant la majoration : l'article ne s'applique pas.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à IncarcérationEnCoursR846_8
+  définition cas.date_évaluée égal à |2026-07-01|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à faux
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à vrai
+  assertion cas.dispositions_applicables = faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Présent contenu faux
+  assertion cas.examen_des_droits_des_autres_personnes_à_opérer = faux
+  assertion cas.droit_repris_à_la_date_évaluée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConjointOuPersonneÀCharge:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestConjointOuPersonneÀCharge:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint ou personne à charge au 2026-07-01 : examen des droits du foyer, sans suspension au titre de la première phrase.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à IncarcérationEnCoursR846_8
+  définition cas.date_évaluée égal à |2026-07-01|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à vrai
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Présent contenu faux
+  assertion cas.examen_des_droits_des_autres_personnes_à_opérer = vrai
+  assertion cas.droit_repris_à_la_date_évaluée = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestAvantDeuxièmeRévision:
+  cas champ d'application PrimeActivitéIncarcérationR846_8
+
+champ d'application TestAvantDeuxièmeRévision:
+  définition cas.date_d_application égal à |2026-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la veille de la deuxième révision, aucune suspension ni examen n'est encore dû.
+  définition cas.date_de_la_deuxième_révision_trimestrielle_suivant_l_incarcération égal à |2026-07-01|
+  définition cas.situation_de_fin_d_incarcération égal à IncarcérationEnCoursR846_8
+  définition cas.date_évaluée égal à |2026-06-30|
+  définition cas.personne_a_un_conjoint_un_partenaire_un_concubin_ou_une_personne_à_charge égal à faux
+  définition cas.personne_conserve_un_enfant_à_charge_et_a_droit_à_la_majoration_L842_7 égal à faux
+  assertion cas.prime_suspendue_à_la_date_évaluée = Présent contenu faux
+  assertion cas.examen_des_droits_des_autres_personnes_à_opérer = faux
+  assertion cas.droit_repris_à_la_date_évaluée = Présent contenu faux
+```

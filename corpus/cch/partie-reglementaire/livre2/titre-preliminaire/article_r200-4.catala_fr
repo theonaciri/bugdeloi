@@ -1,0 +1,95 @@
+#### Article R200-4|LEGIARTI000031682342
+
+L'associé qui souhaite se retirer de la société en forme la demande auprès de celle-ci ou de son représentant légal par lettre recommandée avec demande d'avis de réception. L'assemblée générale est convoquée par le représentant légal de la société dans le délai fixé par les statuts, sans que ce délai puisse excéder trois mois à partir de la première présentation de la lettre de demande de retrait. En l'absence de réunion de l'assemblée générale dans ce délai, l'accord de la société est réputé donné. Les notifications prévues au quatrième alinéa de l'article L. 201-5 et au deuxième alinéa de l'article L. 202-9 sont valablement faites par lettre recommandée avec demande d'avis de réception.
+
+Interface `RetraitAssociéR200_4@v1`. Version applicable à compter du 2015-12-24, sans date de fin connue.
+
+```catala
+déclaration champ d'application RetraitAssociéR200_4:
+  entrée date_d_application contenu date
+  entrée date_de_première_présentation_de_la_lettre_de_retrait contenu date
+  entrée délai_fixé_par_les_statuts_en_jours contenu entier
+  entrée date_de_réunion_de_l_assemblée_générale contenu optionnel de date
+  interne date_limite_du_délai_statutaire contenu date
+  interne date_limite_du_délai_légal contenu date
+  résultat date_limite_de_convocation contenu date
+  résultat accord_de_la_société_réputé_donné contenu booléen
+
+champ d'application RetraitAssociéR200_4:
+  # LEGIARTI000031682342, version applicable du 2015-12-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-24|
+
+  # Article R200-4, deuxième phrase : le délai fixé par les statuts court à partir de la première présentation de la lettre.
+  définition date_limite_du_délai_statutaire égal à
+    Date.ajout_arrondi_inférieur de date_de_première_présentation_de_la_lettre_de_retrait, (délai_fixé_par_les_statuts_en_jours * (1 jour))
+
+  # Article R200-4, deuxième phrase : ce délai ne peut excéder trois mois à partir de la même présentation.
+  définition date_limite_du_délai_légal égal à
+    Date.ajout_arrondi_inférieur de date_de_première_présentation_de_la_lettre_de_retrait, 3 mois
+
+  # Article R200-4, deuxième phrase : la date limite est la plus proche des deux échéances.
+  définition date_limite_de_convocation égal à
+    si date_limite_du_délai_statutaire <= date_limite_du_délai_légal alors date_limite_du_délai_statutaire sinon date_limite_du_délai_légal
+
+  # Article R200-4, troisième phrase : à défaut de réunion dans ce délai, l'accord de la société est réputé donné.
+  définition accord_de_la_société_réputé_donné égal à
+    selon date_de_réunion_de_l_assemblée_générale sous forme
+    -- Absent : vrai
+    -- Présent contenu date_de_réunion : date_de_réunion > date_limite_de_convocation
+
+#[test]
+déclaration champ d'application TestRetraitAssocieR200_4SansReunion:
+  cas champ d'application RetraitAssociéR200_4
+
+champ d'application TestRetraitAssocieR200_4SansReunion:
+  # LEGIARTI000031682342, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 jours avant le cap, soit une limite au 2026-02-14, et aucune réunion.
+  définition cas.date_de_première_présentation_de_la_lettre_de_retrait égal à |2026-01-15|
+  définition cas.délai_fixé_par_les_statuts_en_jours égal à 30
+  définition cas.date_de_réunion_de_l_assemblée_générale égal à Absent
+  assertion cas.date_limite_de_convocation = |2026-02-14|
+  assertion cas.accord_de_la_société_réputé_donné = vrai
+
+#[test]
+déclaration champ d'application TestRetraitAssocieR200_4ReunionALaLimite:
+  cas champ d'application RetraitAssociéR200_4
+
+champ d'application TestRetraitAssocieR200_4ReunionALaLimite:
+  # LEGIARTI000031682342, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le jour même de la limite, donc tenue dans le délai.
+  définition cas.date_de_première_présentation_de_la_lettre_de_retrait égal à |2026-01-15|
+  définition cas.délai_fixé_par_les_statuts_en_jours égal à 30
+  définition cas.date_de_réunion_de_l_assemblée_générale égal à Présent contenu |2026-02-14|
+  assertion cas.date_limite_de_convocation = |2026-02-14|
+  assertion cas.accord_de_la_société_réputé_donné = faux
+
+#[test]
+déclaration champ d'application TestRetraitAssocieR200_4ReunionApresLaLimite:
+  cas champ d'application RetraitAssociéR200_4
+
+champ d'application TestRetraitAssocieR200_4ReunionApresLaLimite:
+  # LEGIARTI000031682342, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réunion le lendemain de la limite, donc hors délai.
+  définition cas.date_de_première_présentation_de_la_lettre_de_retrait égal à |2026-01-15|
+  définition cas.délai_fixé_par_les_statuts_en_jours égal à 30
+  définition cas.date_de_réunion_de_l_assemblée_générale égal à Présent contenu |2026-02-15|
+  assertion cas.date_limite_de_convocation = |2026-02-14|
+  assertion cas.accord_de_la_société_réputé_donné = vrai
+
+#[test]
+déclaration champ d'application TestRetraitAssocieR200_4PlafondDeTroisMois:
+  cas champ d'application RetraitAssociéR200_4
+
+champ d'application TestRetraitAssocieR200_4PlafondDeTroisMois:
+  # LEGIARTI000031682342, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 120 jours dépassent le cap, qui ramène la limite au 2026-04-15.
+  définition cas.date_de_première_présentation_de_la_lettre_de_retrait égal à |2026-01-15|
+  définition cas.délai_fixé_par_les_statuts_en_jours égal à 120
+  définition cas.date_de_réunion_de_l_assemblée_générale égal à Présent contenu |2026-04-15|
+  assertion cas.date_limite_de_convocation = |2026-04-15|
+  assertion cas.accord_de_la_société_réputé_donné = faux
+```
