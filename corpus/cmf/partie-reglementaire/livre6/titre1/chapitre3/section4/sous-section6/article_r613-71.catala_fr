@@ -1,0 +1,114 @@
+#### Article R613-71|LEGIARTI000031185898
+
+Le plan de réorganisation des activités contient au moins les éléments suivants : 1° Un diagnostic détaillé des causes de la défaillance avérée ou prévisible de la personne en cause et des circonstances qui sont à l'origine de ses difficultés ; 2° Une description des mesures prévues, visant à rétablir la viabilité à long terme de la personne en cause ; 3° Un calendrier de mise en œuvre de ces mesures.
+
+Interface `PlanRéorganisationR613_71@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+L’appelant fournit la date d’application et, pour chacun des trois éléments du plan de réorganisation, une mention : présente, absente ou non qualifiée. La sortie `plan_complet` indique si les trois éléments exigés « au moins » par l’article sont réunis ; des éléments supplémentaires ne changent pas l’issue.
+
+```catala
+déclaration énumération R613_71Mention:
+  -- MentionPrésente
+  -- MentionAbsente
+  -- MentionNonQualifiée
+
+déclaration énumération R613_71Issue:
+  -- PlanComplet
+  -- PlanIncomplet
+  -- PlanNonQualifié
+
+déclaration champ d'application PlanRéorganisationR613_71:
+  entrée date_d_application contenu date
+  entrée diagnostic_des_causes_de_la_défaillance contenu R613_71Mention
+  entrée description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme contenu R613_71Mention
+  entrée calendrier_de_mise_en_œuvre_des_mesures contenu R613_71Mention
+  interne un_élément_absent contenu booléen
+  interne un_élément_non_qualifié contenu booléen
+  résultat plan_complet contenu R613_71Issue
+
+champ d'application PlanRéorganisationR613_71:
+  # LEGIARTI000031185898, version applicable du 2015-09-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Article R613-71, alinéa unique : le plan « contient au moins les éléments suivants » ; l’absence d’un seul élément suffit à le rendre incomplet.
+  définition un_élément_absent égal à
+    # Article R613-71, alinéa unique, 1° : diagnostic des causes de la défaillance.
+    (diagnostic_des_causes_de_la_défaillance = MentionAbsente)
+    # Article R613-71, alinéa unique, 2° : description des mesures visant à rétablir la viabilité.
+    ou (description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme = MentionAbsente)
+    # Article R613-71, alinéa unique, 3° : calendrier de mise en œuvre.
+    ou (calendrier_de_mise_en_œuvre_des_mesures = MentionAbsente)
+
+  # Article R613-71, alinéa unique : la présence d’un élément n’est reçue que si elle est qualifiée.
+  définition un_élément_non_qualifié égal à
+    # Article R613-71, alinéa unique, 1° : diagnostic des causes de la défaillance.
+    (diagnostic_des_causes_de_la_défaillance = MentionNonQualifiée)
+    # Article R613-71, alinéa unique, 2° : description des mesures visant à rétablir la viabilité.
+    ou (description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme = MentionNonQualifiée)
+    # Article R613-71, alinéa unique, 3° : calendrier de mise en œuvre.
+    ou (calendrier_de_mise_en_œuvre_des_mesures = MentionNonQualifiée)
+
+  # Article R613-71, alinéa unique : la liste minimale est incomplète dès qu’un élément manque.
+  définition plan_complet égal à
+    si un_élément_absent alors PlanIncomplet
+    # Article R613-71, alinéa unique : sinon, un élément non qualifié laisse le plan non qualifié.
+    sinon si un_élément_non_qualifié alors PlanNonQualifié
+    # Article R613-71, alinéa unique : les trois éléments présents et qualifiés donnent un plan complet.
+    sinon PlanComplet
+
+#[test]
+déclaration champ d'application TestPlanComplet:
+  cas champ d'application PlanRéorganisationR613_71
+
+champ d'application TestPlanComplet:
+  # LEGIARTI000031185898, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : les trois mentions sont choisies présentes, absentes du texte ; 3 éléments présents donnent PlanComplet.
+  définition cas.diagnostic_des_causes_de_la_défaillance égal à MentionPrésente
+  définition cas.description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme égal à MentionPrésente
+  définition cas.calendrier_de_mise_en_œuvre_des_mesures égal à MentionPrésente
+  # Résultat attendu : les trois éléments sont réunis.
+  assertion cas.plan_complet = PlanComplet
+
+#[test]
+déclaration champ d'application TestPlanIncomplet:
+  cas champ d'application PlanRéorganisationR613_71
+
+champ d'application TestPlanIncomplet:
+  # LEGIARTI000031185898, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : seul le diagnostic est absent, valeur choisie pour le test ; un élément absent donne PlanIncomplet.
+  définition cas.diagnostic_des_causes_de_la_défaillance égal à MentionAbsente
+  définition cas.description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme égal à MentionPrésente
+  définition cas.calendrier_de_mise_en_œuvre_des_mesures égal à MentionPrésente
+  # Résultat attendu : il manque un des trois éléments.
+  assertion cas.plan_complet = PlanIncomplet
+
+#[test]
+déclaration champ d'application TestPlanNonQualifié:
+  cas champ d'application PlanRéorganisationR613_71
+
+champ d'application TestPlanNonQualifié:
+  # LEGIARTI000031185898, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : le calendrier n’est pas qualifié, valeur choisie pour le test ; sans élément absent, cela donne PlanNonQualifié.
+  définition cas.diagnostic_des_causes_de_la_défaillance égal à MentionPrésente
+  définition cas.description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme égal à MentionPrésente
+  définition cas.calendrier_de_mise_en_œuvre_des_mesures égal à MentionNonQualifiée
+  # Résultat attendu : les trois éléments sont là, mais l’un n’est pas qualifié.
+  assertion cas.plan_complet = PlanNonQualifié
+
+#[test]
+déclaration champ d'application TestAbsencePrédominante:
+  cas champ d'application PlanRéorganisationR613_71
+
+champ d'application TestAbsencePrédominante:
+  # LEGIARTI000031185898, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : un élément non qualifié et un autre absent, valeurs choisies pour le test ; l’absence donne PlanIncomplet avant l’examen de la qualification.
+  définition cas.diagnostic_des_causes_de_la_défaillance égal à MentionNonQualifiée
+  définition cas.description_des_mesures_visant_à_rétablir_la_viabilité_à_long_terme égal à MentionAbsente
+  définition cas.calendrier_de_mise_en_œuvre_des_mesures égal à MentionPrésente
+  # Résultat attendu : l’absence d’un élément prime sur la non-qualification d’un autre.
+  assertion cas.plan_complet = PlanIncomplet
+```
