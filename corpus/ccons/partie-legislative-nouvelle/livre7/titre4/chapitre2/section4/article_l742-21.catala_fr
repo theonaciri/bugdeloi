@@ -1,0 +1,203 @@
+#### Article L742-21|LEGIARTI000032224329
+
+Lorsque l'actif réalisé est suffisant pour désintéresser les créanciers, le juge prononce la clôture de la procédure. Lorsque l'actif réalisé est insuffisant pour désintéresser les créanciers, lorsque le débiteur ne possède rien d'autre que des biens meublants nécessaires à la vie courante et des biens non professionnels indispensables à l'exercice de son activité professionnelle, ou lorsque l'actif n'est constitué que de biens dépourvus de valeur marchande ou dont les frais de vente seraient manifestement disproportionnés au regard de leur valeur vénale, le juge prononce la clôture pour insuffisance d'actif.
+
+Interface `ConsoL742_21ClotureProcedure@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la suffisance de l'actif réalisé, la situation patrimoniale du débiteur, ainsi que deux appréciations optionnelles (biens sans valeur marchande ou frais de vente disproportionnés, priorité entre les motifs). La sortie indique le motif de clôture retenu, reste à qualifier en cas de concours non tranché, ou inconnue si aucune condition n'est établie et qu'une donnée nécessaire manque.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL742_21SuffisanceActifRealise:
+  -- ConsoL742_21ActifSuffisantPourDesinteresserLesCreanciers
+  -- ConsoL742_21ActifInsuffisantPourDesinteresserLesCreanciers
+  -- ConsoL742_21SuffisanceDeLActifInconnue
+
+déclaration énumération ConsoL742_21SituationPatrimonialeDebiteur:
+  -- ConsoL742_21NePossedeQueBiensMeublantsNecessairesEtBiensNonProfessionnelsIndispensables
+  -- ConsoL742_21PossedeDAutresBiens
+  -- ConsoL742_21SituationPatrimonialeInconnue
+
+déclaration énumération ConsoL742_21LecturePrioriteMotifsCloture:
+  -- ConsoL742_21ClotureSimplePrioritaire
+  -- ConsoL742_21CloturePourInsuffisanceDActifPrioritaire
+
+déclaration énumération ConsoL742_21IssueCloture:
+  -- ConsoL742_21ClotureSimple
+  -- ConsoL742_21CloturePourInsuffisanceDActif
+  -- ConsoL742_21ClotureÀQualifier
+  -- ConsoL742_21ClotureInconnue
+
+déclaration champ d'application ConsoL742_21ClotureProcedure:
+  entrée date_d_application contenu date
+  entrée suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers contenu ConsoL742_21SuffisanceActifRealise
+  entrée situation_patrimoniale_du_debiteur contenu ConsoL742_21SituationPatrimonialeDebiteur
+  entrée appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes contenu optionnel de booléen
+  entrée appréciation_priorite_entre_les_motifs_de_cloture contenu optionnel de ConsoL742_21LecturePrioriteMotifsCloture
+  résultat issue_de_la_cloture contenu ConsoL742_21IssueCloture
+  interne motif_de_cloture_simple_etabli contenu booléen
+  interne motif_d_insuffisance_d_actif_etabli contenu booléen
+  interne issue_du_concours contenu ConsoL742_21IssueCloture
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL742_21ClotureProcedure:
+  # LEGIARTI000032224329, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L742-21, première phrase : « Lorsque l'actif réalisé est suffisant pour désintéresser les
+  # créanciers, le juge prononce la clôture de la procédure. »
+  définition motif_de_cloture_simple_etabli égal à
+    suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers = ConsoL742_21ActifSuffisantPourDesinteresserLesCreanciers
+
+  # Article L742-21, seconde phrase : l'insuffisance d'actif est établie dans l'un des trois cas
+  # alternatifs (actif insuffisant, biens meublants et non professionnels seuls, biens sans valeur
+  # marchande ou frais de vente manifestement disproportionnés). Une appréciation Absente ne vaut
+  # ni vrai ni faux : elle laisse la troisième hypothèse en attente.
+  définition motif_d_insuffisance_d_actif_etabli égal à
+    (suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers = ConsoL742_21ActifInsuffisantPourDesinteresserLesCreanciers) ou
+    (situation_patrimoniale_du_debiteur = ConsoL742_21NePossedeQueBiensMeublantsNecessairesEtBiensNonProfessionnelsIndispensables) ou
+    (appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes = Présent contenu vrai)
+
+  # Article L742-21 : en cas de concours des deux motifs, la priorité retenue tranche ; sans choix,
+  # l'issue reste à qualifier.
+  définition issue_du_concours égal à
+    selon appréciation_priorite_entre_les_motifs_de_cloture sous forme
+    -- Présent contenu priorite : (selon priorite sous forme
+      -- ConsoL742_21ClotureSimplePrioritaire : ConsoL742_21ClotureSimple
+      -- ConsoL742_21CloturePourInsuffisanceDActifPrioritaire : ConsoL742_21CloturePourInsuffisanceDActif)
+    -- Absent : ConsoL742_21ClotureÀQualifier
+
+  # Article L742-21 : un motif établi sans concours donne sa sortie ferme. Si aucune condition n'est
+  # établie, c'est que la suffisance de l'actif est nécessaire mais inconnue : la sortie est inconnue.
+  définition issue_de_la_cloture égal à
+    si motif_de_cloture_simple_etabli et motif_d_insuffisance_d_actif_etabli alors issue_du_concours
+    sinon si motif_de_cloture_simple_etabli alors ConsoL742_21ClotureSimple
+    sinon si motif_d_insuffisance_d_actif_etabli alors ConsoL742_21CloturePourInsuffisanceDActif
+    sinon ConsoL742_21ClotureInconnue
+
+#[test]
+déclaration champ d'application TestClotureSimple:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestClotureSimple:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actif suffisant, aucune insuffisance établie.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21ActifSuffisantPourDesinteresserLesCreanciers
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21PossedeDAutresBiens
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Présent contenu faux
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21ClotureSimple
+
+#[test]
+déclaration champ d'application TestInsuffisanceParActifInsuffisant:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestInsuffisanceParActifInsuffisant:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actif insuffisant, situation inconnue.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21ActifInsuffisantPourDesinteresserLesCreanciers
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21SituationPatrimonialeInconnue
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Absent
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21CloturePourInsuffisanceDActif
+
+#[test]
+déclaration champ d'application TestInsuffisanceParSituationPatrimoniale:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestInsuffisanceParSituationPatrimoniale:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le débiteur ne possède que les biens protégés, l'actif reste inconnu.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21SuffisanceDeLActifInconnue
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21NePossedeQueBiensMeublantsNecessairesEtBiensNonProfessionnelsIndispensables
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Absent
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21CloturePourInsuffisanceDActif
+
+#[test]
+déclaration champ d'application TestInsuffisanceParBiensSansValeur:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestInsuffisanceParBiensSansValeur:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'actif n'est constitué que de biens sans valeur marchande.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21SuffisanceDeLActifInconnue
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21PossedeDAutresBiens
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Présent contenu vrai
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21CloturePourInsuffisanceDActif
+
+#[test]
+déclaration champ d'application TestConcoursAQualifier:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestConcoursAQualifier:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux motifs sont établis et la priorité n'est pas tranchée.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21ActifSuffisantPourDesinteresserLesCreanciers
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21NePossedeQueBiensMeublantsNecessairesEtBiensNonProfessionnelsIndispensables
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Absent
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21ClotureÀQualifier
+
+#[test]
+déclaration champ d'application TestConcoursPrioriteClotureSimple:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestConcoursPrioriteClotureSimple:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux motifs sont établis et la clôture simple est déclarée prioritaire.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21ActifSuffisantPourDesinteresserLesCreanciers
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21NePossedeQueBiensMeublantsNecessairesEtBiensNonProfessionnelsIndispensables
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Absent
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Présent contenu ConsoL742_21ClotureSimplePrioritaire
+  assertion cas.issue_de_la_cloture = ConsoL742_21ClotureSimple
+
+#[test]
+déclaration champ d'application TestConcoursPrioriteInsuffisance:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestConcoursPrioriteInsuffisance:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux motifs sont établis et l'insuffisance d'actif est déclarée prioritaire.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21ActifSuffisantPourDesinteresserLesCreanciers
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21NePossedeQueBiensMeublantsNecessairesEtBiensNonProfessionnelsIndispensables
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Absent
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Présent contenu ConsoL742_21CloturePourInsuffisanceDActifPrioritaire
+  assertion cas.issue_de_la_cloture = ConsoL742_21CloturePourInsuffisanceDActif
+
+#[test]
+déclaration champ d'application TestDonneeManquante:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestDonneeManquante:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la suffisance de l'actif est inconnue et aucune condition d'insuffisance n'est établie.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21SuffisanceDeLActifInconnue
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21PossedeDAutresBiens
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Absent
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21ClotureInconnue
+
+#[test]
+déclaration champ d'application TestDonneeManquanteSituationInconnue:
+  cas champ d'application ConsoL742_21ClotureProcedure
+
+champ d'application TestDonneeManquanteSituationInconnue:
+  # LEGIARTI000032224329, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation patrimoniale et suffisance de l'actif inconnues, troisième hypothèse écartée.
+  définition cas.suffisance_de_l_actif_realise_pour_desinteresser_les_creanciers égal à ConsoL742_21SuffisanceDeLActifInconnue
+  définition cas.situation_patrimoniale_du_debiteur égal à ConsoL742_21SituationPatrimonialeInconnue
+  définition cas.appréciation_actif_constitue_uniquement_de_biens_depourvus_de_valeur_marchande_ou_aux_frais_de_vente_manifestement_disproportionnes égal à Présent contenu faux
+  définition cas.appréciation_priorite_entre_les_motifs_de_cloture égal à Absent
+  assertion cas.issue_de_la_cloture = ConsoL742_21ClotureInconnue
+```
