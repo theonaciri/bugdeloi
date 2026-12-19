@@ -1,0 +1,107 @@
+#### Article L341-23|LEGIARTI000032303451
+
+Le fait pour le prêteur ou l'intermédiaire de crédit de ne pas respecter les obligations en matière d'informations générales prévues aux dispositions de l'article L. 313-6 est puni d'une amende de 30 000 euros.
+
+Interface `ConsoL341_23@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L341_23Qualite:
+  -- L341_23PreteurOuIntermediaire
+  -- L341_23AutreQualite
+
+déclaration énumération L341_23Issue:
+  -- L341_23InfractionEtablie
+  -- L341_23AucuneInfraction
+  -- L341_23AQualifier
+  -- L341_23HorsChamp
+
+déclaration champ d'application ConsoL341_23:
+  entrée date_d_application contenu date
+  entrée qualite_personne contenu L341_23Qualite
+  entrée appréciation_obligations_information_generales_L313_6_respectees contenu optionnel de booléen
+  résultat issue contenu L341_23Issue
+  résultat amende_euros contenu optionnel de argent
+  interne issue_appreciation contenu L341_23Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL341_23:
+  # LEGIARTI000032303451, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-23 : le respect des obligations d'informations générales de l'article L. 313-6 est reçu en appréciation optionnelle ; inconnu, l'issue reste à qualifier.
+  définition issue_appreciation égal à
+    selon appréciation_obligations_information_generales_L313_6_respectees sous forme
+    -- Absent : L341_23AQualifier
+    -- Présent contenu respectees : si respectees alors L341_23AucuneInfraction sinon L341_23InfractionEtablie
+
+  # Article L341-23 : le défaut de qualité est examiné avant l'appréciation inconnue ; hors champ, aucune amende.
+  définition issue égal à
+    selon qualite_personne sous forme
+    -- L341_23AutreQualite : L341_23HorsChamp
+    -- L341_23PreteurOuIntermediaire : issue_appreciation
+
+  # Article L341-23 : l'amende de 30 000 euros sanctionne le non-respect des obligations d'information.
+  définition amende_euros égal à
+    selon issue sous forme
+    -- L341_23InfractionEtablie : Présent contenu 30 000 €
+    -- L341_23AucuneInfraction : Absent
+    -- L341_23AQualifier : Absent
+    -- L341_23HorsChamp : Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_23PreteurObligationsRespectees:
+  cas champ d'application ConsoL341_23
+
+champ d'application TestConsoL341_23PreteurObligationsRespectees:
+  # LEGIARTI000032303451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligations réputées respectées.
+  définition cas.qualite_personne égal à L341_23PreteurOuIntermediaire
+  définition cas.appréciation_obligations_information_generales_L313_6_respectees égal à Présent contenu vrai
+  # Cas d'essai synthétique : aucune infraction, aucune amende.
+  assertion cas.issue = L341_23AucuneInfraction
+  assertion cas.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_23PreteurObligationsNonRespectees:
+  cas champ d'application ConsoL341_23
+
+champ d'application TestConsoL341_23PreteurObligationsNonRespectees:
+  # LEGIARTI000032303451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligations réputées non respectées.
+  définition cas.qualite_personne égal à L341_23PreteurOuIntermediaire
+  définition cas.appréciation_obligations_information_generales_L313_6_respectees égal à Présent contenu faux
+  # Cas d'essai synthétique : infraction établie, amende attendue de 30 000 euros.
+  assertion cas.issue = L341_23InfractionEtablie
+  assertion cas.amende_euros = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_23PreteurAppreciationInconnue:
+  cas champ d'application ConsoL341_23
+
+champ d'application TestConsoL341_23PreteurAppreciationInconnue:
+  # LEGIARTI000032303451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation inconnue.
+  définition cas.qualite_personne égal à L341_23PreteurOuIntermediaire
+  définition cas.appréciation_obligations_information_generales_L313_6_respectees égal à Absent
+  # Cas d'essai synthétique : issue à qualifier, aucune amende.
+  assertion cas.issue = L341_23AQualifier
+  assertion cas.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_23AutreQualite:
+  cas champ d'application ConsoL341_23
+
+champ d'application TestConsoL341_23AutreQualite:
+  # LEGIARTI000032303451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne autre que le prêteur ou l'intermédiaire.
+  définition cas.qualite_personne égal à L341_23AutreQualite
+  définition cas.appréciation_obligations_information_generales_L313_6_respectees égal à Absent
+  # Cas d'essai synthétique : hors champ malgré l'appréciation inconnue, aucune amende.
+  assertion cas.issue = L341_23HorsChamp
+  assertion cas.amende_euros = Absent
+```

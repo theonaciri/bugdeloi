@@ -1,0 +1,111 @@
+#### Article L341-52|LEGIARTI000032306147
+
+Le fait de rémunérer ou de faire rémunérer les personnels mentionnés aux quatrième et septième alinéas de l'article L. 314-23 dans des conditions contraires à ces dispositions est puni d'une amende de 30 000 euros.
+
+Interface `ConsoL341_52@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L341_52Issue:
+  -- L341_52InfractionEtablie
+  -- L341_52AucuneInfraction
+  -- L341_52AQualifier
+  -- L341_52HorsChamp
+
+déclaration champ d'application ConsoL341_52:
+  entrée date_d_application contenu date
+  entrée personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 contenu booléen
+  entrée remuneration_versee_ou_faite_verser contenu booléen
+  entrée appréciation_conditions_contraires_dispositions_L314_23 contenu optionnel de booléen
+  résultat issue contenu L341_52Issue
+  résultat amende_euros contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL341_52:
+  # LEGIARTI000032306147, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-52 : le fait de rémunérer ou de faire rémunérer les personnels mentionnés aux quatrième et septième alinéas de l'article L. 314-23 dans des conditions contraires à ces dispositions est puni d'une amende de 30 000 euros.
+  définition issue égal à
+    selon appréciation_conditions_contraires_dispositions_L314_23 sous forme
+    -- Absent : si non personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 alors L341_52HorsChamp sinon si non remuneration_versee_ou_faite_verser alors L341_52AucuneInfraction sinon L341_52AQualifier
+    -- Présent contenu conditions_contraires : si non personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 alors L341_52HorsChamp sinon si non remuneration_versee_ou_faite_verser alors L341_52AucuneInfraction sinon si conditions_contraires alors L341_52InfractionEtablie sinon L341_52AucuneInfraction
+
+  # Article L341-52 : l'amende de 30 000 euros n'est due que si l'infraction est établie.
+  définition amende_euros égal à
+    selon appréciation_conditions_contraires_dispositions_L314_23 sous forme
+    -- Absent : Absent
+    # Article L341-52 : « ... est puni d'une amende de 30 000 euros. »
+    -- Présent contenu conditions_contraires : si non personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 alors Absent sinon si non remuneration_versee_ou_faite_verser alors Absent sinon si conditions_contraires alors Présent contenu 30 000 € sinon Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_52Infraction:
+  essai champ d'application ConsoL341_52
+
+champ d'application TestConsoL341_52Infraction:
+  # LEGIARTI000032306147, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personnels visés, rémunération versée et conditions contraires établies, soit 30 000 €.
+  définition essai.personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 égal à vrai
+  définition essai.remuneration_versee_ou_faite_verser égal à vrai
+  définition essai.appréciation_conditions_contraires_dispositions_L314_23 égal à Présent contenu vrai
+  assertion essai.issue = L341_52InfractionEtablie
+  # Article L341-52 : amende de 30 000 euros pour l'infraction établie.
+  assertion essai.amende_euros = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_52PersonnelsHorsChamp:
+  essai champ d'application ConsoL341_52
+
+champ d'application TestConsoL341_52PersonnelsHorsChamp:
+  # LEGIARTI000032306147, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personnels non visés, l'appréciation restant inconnue.
+  définition essai.personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 égal à faux
+  définition essai.remuneration_versee_ou_faite_verser égal à vrai
+  définition essai.appréciation_conditions_contraires_dispositions_L314_23 égal à Absent
+  assertion essai.issue = L341_52HorsChamp
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_52SansRemuneration:
+  essai champ d'application ConsoL341_52
+
+champ d'application TestConsoL341_52SansRemuneration:
+  # LEGIARTI000032306147, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personnels visés mais aucune rémunération, l'appréciation restant inconnue.
+  définition essai.personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 égal à vrai
+  définition essai.remuneration_versee_ou_faite_verser égal à faux
+  définition essai.appréciation_conditions_contraires_dispositions_L314_23 égal à Absent
+  assertion essai.issue = L341_52AucuneInfraction
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_52AppreciationAbsente:
+  essai champ d'application ConsoL341_52
+
+champ d'application TestConsoL341_52AppreciationAbsente:
+  # LEGIARTI000032306147, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions contraires ne sont pas encore appréciées.
+  définition essai.personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 égal à vrai
+  définition essai.remuneration_versee_ou_faite_verser égal à vrai
+  définition essai.appréciation_conditions_contraires_dispositions_L314_23 égal à Absent
+  assertion essai.issue = L341_52AQualifier
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_52ConditionsNonContraires:
+  essai champ d'application ConsoL341_52
+
+champ d'application TestConsoL341_52ConditionsNonContraires:
+  # LEGIARTI000032306147, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération versée sans conditions contraires établies.
+  définition essai.personnels_mentionnes_aux_4e_et_7e_alineas_L314_23 égal à vrai
+  définition essai.remuneration_versee_ou_faite_verser égal à vrai
+  définition essai.appréciation_conditions_contraires_dispositions_L314_23 égal à Présent contenu faux
+  assertion essai.issue = L341_52AucuneInfraction
+  assertion essai.amende_euros = Absent
+```

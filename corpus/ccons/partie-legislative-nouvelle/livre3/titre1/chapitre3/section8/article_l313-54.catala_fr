@@ -1,0 +1,322 @@
+#### Article L313-54|LEGIARTI000032309756
+
+Toute publicité faite, reçue ou perçue en France, qui, quel que soit son support, porte sur l'un des contrats régis par les dispositions de la présente section, précise l'identité du bailleur, la nature et l'objet du contrat. Si cette publicité comporte un ou plusieurs éléments chiffrés, elle mentionne la durée du bail ainsi que le coût annuel et le coût total de l'opération.
+
+Interface `ConsoL313_54@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération L313_54MentionObligatoire:
+  -- L313_54ObligatoirePresente
+  -- L313_54ObligatoireManquante
+  -- L313_54ObligatoireInconnue
+
+déclaration énumération L313_54MentionConditionnelle:
+  -- L313_54ConditionnelleSansObjet
+  -- L313_54ConditionnellePresente
+  -- L313_54ConditionnelleManquante
+  -- L313_54ConditionnelleInconnue
+
+déclaration énumération L313_54ElementMention:
+  -- L313_54IdentiteBailleur
+  -- L313_54NatureContrat
+  -- L313_54ObjetContrat
+  -- L313_54DureeBail
+  -- L313_54CoutAnnuel
+  -- L313_54CoutTotalOperation
+
+déclaration énumération L313_54Issue:
+  -- L313_54PubliciteConforme
+  -- L313_54PubliciteIrreguliere
+  -- L313_54AQualifier
+  -- L313_54HorsChamp
+
+déclaration champ d'application ConsoL313_54:
+  entrée date_d_application contenu date
+  entrée publicite_faite_recue_ou_percue_en_france contenu booléen
+  entrée publicite_porte_sur_contrat_regi_par_la_section contenu booléen
+  entrée publicite_comporte_element_chiffre contenu booléen
+  entrée mention_identite_bailleur contenu L313_54MentionObligatoire
+  entrée mention_nature_contrat contenu L313_54MentionObligatoire
+  entrée mention_objet_contrat contenu L313_54MentionObligatoire
+  entrée mention_duree_bail contenu L313_54MentionConditionnelle
+  entrée mention_cout_annuel contenu L313_54MentionConditionnelle
+  entrée mention_cout_total_operation contenu L313_54MentionConditionnelle
+  résultat issue contenu L313_54Issue
+  résultat elements_manquants contenu liste de L313_54ElementMention
+  interne dans_le_champ contenu booléen
+  interne elements_requis contenu liste de L313_54ElementMention
+  interne elements_requis_manquants contenu liste de L313_54ElementMention
+  interne au_moins_un_element_requis_inconnu contenu booléen
+
+champ d'application ConsoL313_54:
+  # LEGIARTI000032309756, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L313-54, premier alinéa : publicité faite, reçue ou perçue en France et portant sur un contrat régi par la section.
+  définition dans_le_champ égal à publicite_faite_recue_ou_percue_en_france et publicite_porte_sur_contrat_regi_par_la_section
+
+  # Article L313-54, premier et deuxième alinéas : mentions obligatoires et, si la publicité comporte des éléments chiffrés, mentions conditionnelles.
+  définition elements_requis égal à
+    [L313_54IdentiteBailleur; L313_54NatureContrat; L313_54ObjetContrat; L313_54DureeBail; L313_54CoutAnnuel; L313_54CoutTotalOperation]
+
+  # Article L313-54, premier et deuxième alinéas : un manquement confirmé est une mention requise absente ou, pour une mention conditionnelle, sans objet alors qu’elle est requise.
+  définition elements_requis_manquants égal à
+    liste de element parmi elements_requis tel que
+      selon element sous forme
+      -- L313_54IdentiteBailleur : mention_identite_bailleur = L313_54ObligatoireManquante
+      -- L313_54NatureContrat : mention_nature_contrat = L313_54ObligatoireManquante
+      -- L313_54ObjetContrat : mention_objet_contrat = L313_54ObligatoireManquante
+      -- L313_54DureeBail : publicite_comporte_element_chiffre et (mention_duree_bail = L313_54ConditionnelleManquante ou mention_duree_bail = L313_54ConditionnelleSansObjet)
+      -- L313_54CoutAnnuel : publicite_comporte_element_chiffre et (mention_cout_annuel = L313_54ConditionnelleManquante ou mention_cout_annuel = L313_54ConditionnelleSansObjet)
+      -- L313_54CoutTotalOperation : publicite_comporte_element_chiffre et (mention_cout_total_operation = L313_54ConditionnelleManquante ou mention_cout_total_operation = L313_54ConditionnelleSansObjet)
+
+  # Article L313-54, premier et deuxième alinéas : une mention requise dont l’état est inconnu.
+  définition au_moins_un_element_requis_inconnu égal à
+    existe element parmi elements_requis tel que
+      selon element sous forme
+      -- L313_54IdentiteBailleur : mention_identite_bailleur = L313_54ObligatoireInconnue
+      -- L313_54NatureContrat : mention_nature_contrat = L313_54ObligatoireInconnue
+      -- L313_54ObjetContrat : mention_objet_contrat = L313_54ObligatoireInconnue
+      -- L313_54DureeBail : publicite_comporte_element_chiffre et (mention_duree_bail = L313_54ConditionnelleInconnue)
+      -- L313_54CoutAnnuel : publicite_comporte_element_chiffre et (mention_cout_annuel = L313_54ConditionnelleInconnue)
+      -- L313_54CoutTotalOperation : publicite_comporte_element_chiffre et (mention_cout_total_operation = L313_54ConditionnelleInconnue)
+
+  # Article L313-54 : hors du champ, la variante L313_54HorsChamp distingue le hors-champ de la conformité ; un manquement connu l’emporte sur un état inconnu.
+  définition issue égal à
+    si non dans_le_champ alors L313_54HorsChamp
+    sinon si (nombre de elements_requis_manquants) > 0 alors L313_54PubliciteIrreguliere
+    sinon si au_moins_un_element_requis_inconnu alors L313_54AQualifier
+    sinon L313_54PubliciteConforme
+
+  # Article L313-54 : seules les mentions manquantes confirmées sont listées, et seulement dans le champ.
+  définition elements_manquants égal à
+    si dans_le_champ alors elements_requis_manquants sinon []
+
+#[test]
+déclaration champ d'application TestConsoL313_54HorsChampFrance:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54HorsChampFrance:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : publicité hors de France ; les autres valeurs sont choisies pour le test.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à faux
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à faux
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_annuel égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnelleSansObjet
+  assertion cas.issue = L313_54HorsChamp
+  assertion (nombre de cas.elements_manquants) = 0
+
+#[test]
+déclaration champ d'application TestConsoL313_54HorsChampContrat:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54HorsChampContrat:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : publicité portant sur un contrat non régi par la section ; les autres valeurs sont choisies pour le test.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à faux
+  définition cas.publicite_comporte_element_chiffre égal à faux
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_annuel égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnelleSansObjet
+  assertion cas.issue = L313_54HorsChamp
+  assertion (nombre de cas.elements_manquants) = 0
+
+#[test]
+déclaration champ d'application TestConsoL313_54ConformeSansElementChiffre:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ConformeSansElementChiffre:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : sans élément chiffré, les états des mentions conditionnelles sont ignorés.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à faux
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleManquante
+  définition cas.mention_cout_annuel égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnelleInconnue
+  assertion cas.issue = L313_54PubliciteConforme
+  assertion (nombre de cas.elements_manquants) = 0
+
+#[test]
+déclaration champ d'application TestConsoL313_54ConformeAvecElementChiffre:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ConformeAvecElementChiffre:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : toutes les mentions requises sont présentes.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à vrai
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_annuel égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnellePresente
+  assertion cas.issue = L313_54PubliciteConforme
+  assertion (nombre de cas.elements_manquants) = 0
+
+#[test]
+déclaration champ d'application TestConsoL313_54ObligatoireManquante:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ObligatoireManquante:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’identité du bailleur manque.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à faux
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoireManquante
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_annuel égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnelleSansObjet
+  assertion cas.issue = L313_54PubliciteIrreguliere
+  assertion (nombre de cas.elements_manquants) = 1
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54IdentiteBailleur
+
+#[test]
+déclaration champ d'application TestConsoL313_54ObligatoireInconnue:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ObligatoireInconnue:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’identité du bailleur est inconnue.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à faux
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoireInconnue
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_annuel égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnelleSansObjet
+  assertion cas.issue = L313_54AQualifier
+  assertion (nombre de cas.elements_manquants) = 0
+
+#[test]
+déclaration champ d'application TestConsoL313_54ConditionnelleManquante:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ConditionnelleManquante:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la durée du bail manque alors que la publicité comporte des éléments chiffrés.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à vrai
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleManquante
+  définition cas.mention_cout_annuel égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnellePresente
+  assertion cas.issue = L313_54PubliciteIrreguliere
+  assertion (nombre de cas.elements_manquants) = 1
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54DureeBail
+
+#[test]
+déclaration champ d'application TestConsoL313_54ConditionnelleSansObjet:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ConditionnelleSansObjet:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le coût annuel est sans objet alors que la publicité comporte des éléments chiffrés.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à vrai
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_annuel égal à L313_54ConditionnelleSansObjet
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnellePresente
+  assertion cas.issue = L313_54PubliciteIrreguliere
+  assertion (nombre de cas.elements_manquants) = 1
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54CoutAnnuel
+
+#[test]
+déclaration champ d'application TestConsoL313_54ConditionnelleInconnue:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ConditionnelleInconnue:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la durée du bail est inconnue alors que la publicité comporte des éléments chiffrés.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à vrai
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoirePresente
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleInconnue
+  définition cas.mention_cout_annuel égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnellePresente
+  assertion cas.issue = L313_54AQualifier
+  assertion (nombre de cas.elements_manquants) = 0
+
+#[test]
+déclaration champ d'application TestConsoL313_54ManquementLEmporteSurInconnue:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54ManquementLEmporteSurInconnue:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : un manquement confirmé et un état inconnu ; le manquement l’emporte.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à vrai
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoireManquante
+  définition cas.mention_nature_contrat égal à L313_54ObligatoireInconnue
+  définition cas.mention_objet_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_duree_bail égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_annuel égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnellePresente
+  assertion cas.issue = L313_54PubliciteIrreguliere
+  assertion (nombre de cas.elements_manquants) = 1
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54IdentiteBailleur
+
+#[test]
+déclaration champ d'application TestConsoL313_54PlusieursManquants:
+  cas champ d'application ConsoL313_54
+
+champ d'application TestConsoL313_54PlusieursManquants:
+  # LEGIARTI000032309756, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : quatre mentions requises manquent.
+  définition cas.publicite_faite_recue_ou_percue_en_france égal à vrai
+  définition cas.publicite_porte_sur_contrat_regi_par_la_section égal à vrai
+  définition cas.publicite_comporte_element_chiffre égal à vrai
+  définition cas.mention_identite_bailleur égal à L313_54ObligatoireManquante
+  définition cas.mention_nature_contrat égal à L313_54ObligatoirePresente
+  définition cas.mention_objet_contrat égal à L313_54ObligatoireManquante
+  définition cas.mention_duree_bail égal à L313_54ConditionnelleManquante
+  définition cas.mention_cout_annuel égal à L313_54ConditionnellePresente
+  définition cas.mention_cout_total_operation égal à L313_54ConditionnelleSansObjet
+  assertion cas.issue = L313_54PubliciteIrreguliere
+  assertion (nombre de cas.elements_manquants) = 4
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54IdentiteBailleur
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54ObjetContrat
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54DureeBail
+  assertion existe e parmi cas.elements_manquants tel que e = L313_54CoutTotalOperation
+```

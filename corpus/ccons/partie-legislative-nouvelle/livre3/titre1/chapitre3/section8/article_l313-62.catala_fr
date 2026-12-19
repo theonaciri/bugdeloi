@@ -1,0 +1,175 @@
+#### Article L313-62|LEGIARTI000032310694
+
+En cas de location assortie d'une promesse de vente, l'acte constatant la levée de l'option est conclu sous la condition suspensive prévue à l'article L. 313-41. Lorsque cette condition n'est pas réalisée, le bailleur restitue toutes sommes versées par le preneur à l'exception des loyers et des frais de remise en état du bien.
+
+Interface `ConsoL313_62@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoL313_62EtatDeLaConditionSuspensive:
+  -- ConsoL313_62ConditionRealisee
+  -- ConsoL313_62ConditionNonRealisee
+  -- ConsoL313_62ConditionInconnue
+
+déclaration énumération ConsoL313_62IssueRestitution:
+  -- ConsoL313_62HorsChamp
+  -- ConsoL313_62AucuneRestitutionAuTitreDeCetArticle
+  -- ConsoL313_62RestitutionDue contenu argent
+  -- ConsoL313_62DonneeInconnue
+  -- ConsoL313_62ÀQualifier
+
+déclaration champ d'application ConsoL313_62:
+  entrée date_d_application contenu date
+  entrée location_assortie_d_une_promesse_de_vente contenu booléen
+  entrée etat_de_la_condition_suspensive contenu ConsoL313_62EtatDeLaConditionSuspensive
+  entrée sommes_versees_par_le_preneur contenu optionnel de argent
+  entrée loyers_verses contenu optionnel de argent
+  entrée frais_de_remise_en_etat_du_bien contenu optionnel de argent
+  résultat issue_de_la_restitution contenu ConsoL313_62IssueRestitution
+
+champ d'application ConsoL313_62:
+  # LEGIARTI000032310694, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L313-62, alinéa 1 : l’article ne s’applique qu’en cas de location assortie d’une promesse de vente.
+  définition issue_de_la_restitution sous condition non location_assortie_d_une_promesse_de_vente conséquence égal à ConsoL313_62HorsChamp
+
+  # Article L313-62, alinéa 1 : la restitution n’est prescrite que si la condition suspensive n’est pas réalisée.
+  définition issue_de_la_restitution sous condition location_assortie_d_une_promesse_de_vente et (etat_de_la_condition_suspensive = ConsoL313_62ConditionRealisee) conséquence égal à ConsoL313_62AucuneRestitutionAuTitreDeCetArticle
+
+  # Article L313-62, alinéa 1 : l’état de la condition suspensive est inconnu, la règle ne peut conclure.
+  définition issue_de_la_restitution sous condition location_assortie_d_une_promesse_de_vente et (etat_de_la_condition_suspensive = ConsoL313_62ConditionInconnue) conséquence égal à ConsoL313_62ÀQualifier
+
+  # Article L313-62, alinéa 1 : lorsque la condition n’est pas réalisée, le bailleur restitue toutes sommes versées, sauf loyers et frais de remise en état.
+  définition issue_de_la_restitution sous condition location_assortie_d_une_promesse_de_vente et (etat_de_la_condition_suspensive = ConsoL313_62ConditionNonRealisee) conséquence égal à
+    selon sommes_versees_par_le_preneur sous forme
+    -- Présent contenu sommes_versees :
+      (selon loyers_verses sous forme
+      -- Présent contenu loyers :
+        (selon frais_de_remise_en_etat_du_bien sous forme
+        -- Présent contenu frais_de_remise :
+          # Article L313-62, alinéa 1 : les loyers et les frais sont retenus en entier ; la restitution ne peut être négative, d’où le plancher à 0 €.
+          ConsoL313_62RestitutionDue contenu (si (sommes_versees - loyers - frais_de_remise) >= 0 € alors sommes_versees - loyers - frais_de_remise sinon 0 €)
+        -- Absent : ConsoL313_62DonneeInconnue)
+      -- Absent : ConsoL313_62DonneeInconnue)
+    -- Absent : ConsoL313_62DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_62HorsChamp:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62HorsChamp:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionNonRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Présent contenu 10 000 €
+  définition cas.loyers_verses égal à Présent contenu 2 000 €
+  définition cas.frais_de_remise_en_etat_du_bien égal à Présent contenu 1 000 €
+  assertion cas.issue_de_la_restitution = ConsoL313_62HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL313_62ConditionRealisee:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62ConditionRealisee:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la condition est réalisée, aucune restitution n’est prescrite, même si les montants manquent.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Absent
+  définition cas.loyers_verses égal à Absent
+  définition cas.frais_de_remise_en_etat_du_bien égal à Absent
+  assertion cas.issue_de_la_restitution = ConsoL313_62AucuneRestitutionAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL313_62ConditionInconnue:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62ConditionInconnue:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionInconnue
+  définition cas.sommes_versees_par_le_preneur égal à Présent contenu 10 000 €
+  définition cas.loyers_verses égal à Présent contenu 2 000 €
+  définition cas.frais_de_remise_en_etat_du_bien égal à Présent contenu 1 000 €
+  assertion cas.issue_de_la_restitution = ConsoL313_62ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL313_62Restitution:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62Restitution:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 2 000 € − 1 000 € = 7 000 €.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionNonRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Présent contenu 10 000 €
+  définition cas.loyers_verses égal à Présent contenu 2 000 €
+  définition cas.frais_de_remise_en_etat_du_bien égal à Présent contenu 1 000 €
+  assertion cas.issue_de_la_restitution = ConsoL313_62RestitutionDue contenu 7 000 €
+
+#[test]
+déclaration champ d'application TestConsoL313_62SommesAbsentes:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62SommesAbsentes:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les sommes versées manquent ; la sortie reste inconnue.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionNonRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Absent
+  définition cas.loyers_verses égal à Présent contenu 2 000 €
+  définition cas.frais_de_remise_en_etat_du_bien égal à Présent contenu 1 000 €
+  assertion cas.issue_de_la_restitution = ConsoL313_62DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_62LoyersAbsents:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62LoyersAbsents:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les loyers manquent ; la sortie reste inconnue.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionNonRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Présent contenu 10 000 €
+  définition cas.loyers_verses égal à Absent
+  définition cas.frais_de_remise_en_etat_du_bien égal à Présent contenu 1 000 €
+  assertion cas.issue_de_la_restitution = ConsoL313_62DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_62FraisAbsents:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62FraisAbsents:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les frais de remise en état manquent ; la sortie reste inconnue.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionNonRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Présent contenu 10 000 €
+  définition cas.loyers_verses égal à Présent contenu 2 000 €
+  définition cas.frais_de_remise_en_etat_du_bien égal à Absent
+  assertion cas.issue_de_la_restitution = ConsoL313_62DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_62PlancherAZero:
+  cas champ d'application ConsoL313_62
+
+champ d'application TestConsoL313_62PlancherAZero:
+  # LEGIARTI000032310694, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : 1 000 € − 2 000 € − 500 € est négatif ; le plancher donne 0 €.
+  définition cas.location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.etat_de_la_condition_suspensive égal à ConsoL313_62ConditionNonRealisee
+  définition cas.sommes_versees_par_le_preneur égal à Présent contenu 1 000 €
+  définition cas.loyers_verses égal à Présent contenu 2 000 €
+  définition cas.frais_de_remise_en_etat_du_bien égal à Présent contenu 500 €
+  assertion cas.issue_de_la_restitution = ConsoL313_62RestitutionDue contenu 0 €
+```
