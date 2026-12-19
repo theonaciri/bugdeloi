@@ -1,0 +1,145 @@
+#### Article L733-5|LEGIARTI000032224443
+
+La commission prend en compte la connaissance que pouvait avoir chacun des créanciers, lors de la conclusion des différents contrats, de la situation d'endettement du débiteur. Elle peut également vérifier que le contrat a été consenti avec le sérieux qu'imposent les usages professionnels.
+
+Interface `ConsoL733_5@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+La commission examine la connaissance qu’avait le créancier de la situation d’endettement du débiteur et la vérification du sérieux du contrat ; le fichier ne modélise aucune conséquence automatique d’adoption ou de rejet du plan.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL733_5EtatDeLaConnaissanceDuCreancier:
+  -- ConnaissanceDeLaSituationDEndettementEtablie
+  -- ConnaissanceDeLaSituationDEndettementNonEtablie
+  -- ConnaissanceDeLaSituationDEndettementAQualifier
+
+déclaration énumération ConsoL733_5EtatDuSerieuxDuContrat:
+  -- SerieuxDuContratEtabli
+  -- SerieuxDuContratNonEtabli
+  -- SerieuxDuContratNonVerifie
+  -- SerieuxDuContratAQualifier
+
+déclaration champ d'application ConsoL733_5:
+  entrée date_d_application contenu date
+  entrée appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat contenu optionnel de booléen
+  entrée appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels contenu optionnel de booléen
+  entrée verification_du_serieux_du_contrat_engagee_par_la_commission contenu booléen
+  résultat etat_de_la_connaissance_du_creancier contenu ConsoL733_5EtatDeLaConnaissanceDuCreancier
+  résultat etat_du_serieux_du_contrat contenu ConsoL733_5EtatDuSerieuxDuContrat
+  résultat faculte_de_verification_du_serieux_du_contrat_ouverte contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL733_5:
+  # LEGIARTI000032224443, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L733-5, alinéa 1 : la connaissance de la situation d’endettement est un standard apprécié, reçu en entrée.
+  définition etat_de_la_connaissance_du_creancier égal à
+    si appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat = Absent alors ConnaissanceDeLaSituationDEndettementAQualifier
+    sinon si appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat = Présent contenu vrai alors ConnaissanceDeLaSituationDEndettementEtablie
+    sinon ConnaissanceDeLaSituationDEndettementNonEtablie
+
+  # Article L733-5, alinéa 2 : la vérification n’est retenue que si elle a été effectivement engagée.
+  définition etat_du_serieux_du_contrat égal à
+    si non verification_du_serieux_du_contrat_engagee_par_la_commission alors SerieuxDuContratNonVerifie
+    sinon si appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels = Absent alors SerieuxDuContratAQualifier
+    sinon si appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels = Présent contenu vrai alors SerieuxDuContratEtabli
+    sinon SerieuxDuContratNonEtabli
+
+  # Article L733-5, alinéa 2 : « Elle peut également vérifier… » ouvre la faculté sans l’obliger.
+  définition faculte_de_verification_du_serieux_du_contrat_ouverte égal à vrai
+
+#[test]
+déclaration champ d'application TestConsoL733_5SansAppreciation:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5SansAppreciation:
+  # LEGIARTI000032224443, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation, les états sont à qualifier et la vérification non engagée donne « non vérifié ».
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Absent
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Absent
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à faux
+  assertion cas.etat_de_la_connaissance_du_creancier = ConnaissanceDeLaSituationDEndettementAQualifier
+  assertion cas.etat_du_serieux_du_contrat = SerieuxDuContratNonVerifie
+  assertion cas.faculte_de_verification_du_serieux_du_contrat_ouverte = vrai
+
+#[test]
+déclaration champ d'application TestConsoL733_5ConnaissanceEtablie:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5ConnaissanceEtablie:
+  # LEGIARTI000032224443, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’appréciation positive établit la connaissance.
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Présent contenu vrai
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Absent
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à faux
+  assertion cas.etat_de_la_connaissance_du_creancier = ConnaissanceDeLaSituationDEndettementEtablie
+
+#[test]
+déclaration champ d'application TestConsoL733_5ConnaissanceNonEtablie:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5ConnaissanceNonEtablie:
+  # LEGIARTI000032224443, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’appréciation négative écarte la connaissance.
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Présent contenu faux
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Absent
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à faux
+  assertion cas.etat_de_la_connaissance_du_creancier = ConnaissanceDeLaSituationDEndettementNonEtablie
+
+#[test]
+déclaration champ d'application TestConsoL733_5SerieuxEtabli:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5SerieuxEtabli:
+  # LEGIARTI000032224443, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification engagée et appréciation positive.
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Absent
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Présent contenu vrai
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à vrai
+  assertion cas.etat_du_serieux_du_contrat = SerieuxDuContratEtabli
+  assertion cas.faculte_de_verification_du_serieux_du_contrat_ouverte = vrai
+
+#[test]
+déclaration champ d'application TestConsoL733_5SerieuxNonEtabli:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5SerieuxNonEtabli:
+  # LEGIARTI000032224443, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification engagée et appréciation négative.
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Absent
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Présent contenu faux
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à vrai
+  assertion cas.etat_du_serieux_du_contrat = SerieuxDuContratNonEtabli
+
+#[test]
+déclaration champ d'application TestConsoL733_5SerieuxAQualifier:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5SerieuxAQualifier:
+  # LEGIARTI000032224443, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification engagée mais appréciation absente.
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Absent
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Absent
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à vrai
+  assertion cas.etat_du_serieux_du_contrat = SerieuxDuContratAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL733_5SerieuxNonVerifie:
+  cas champ d'application ConsoL733_5
+
+champ d'application TestConsoL733_5SerieuxNonVerifie:
+  # LEGIARTI000032224443, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une appréciation présente ne vaut pas vérification engagée.
+  définition cas.appréciation_connaissance_par_le_creancier_de_la_situation_d_endettement_du_debiteur_lors_de_la_conclusion_du_contrat égal à Absent
+  définition cas.appréciation_contrat_consenti_avec_le_serieux_qu_imposent_les_usages_professionnels égal à Présent contenu vrai
+  définition cas.verification_du_serieux_du_contrat_engagee_par_la_commission égal à faux
+  assertion cas.etat_du_serieux_du_contrat = SerieuxDuContratNonVerifie
+```
