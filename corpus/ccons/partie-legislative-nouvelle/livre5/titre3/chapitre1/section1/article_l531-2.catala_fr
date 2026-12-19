@@ -1,0 +1,92 @@
+#### Article L531-2|LEGIARTI000032224854
+
+Les personnes physiques coupables du délit puni à l'article L. 531-1 encourent également à titre de peines complémentaires l'interdiction, suivant les modalités prévues à l'article 131-27 du code pénal, soit d'exercer une fonction publique ou d'exercer l'activité professionnelle ou sociale dans l'exercice ou à l'occasion de l'exercice de laquelle l'infraction a été commise, soit d'exercer une profession commerciale ou industrielle, de diriger, d'administrer, de gérer ou de contrôler à un titre quelconque, directement ou indirectement, pour leur propre compte ou pour le compte d'autrui, une entreprise commerciale ou industrielle ou une société commerciale. Ces interdictions d'exercice ne peuvent excéder une durée de cinq ans. Elles peuvent être prononcées cumulativement. Les personnes morales déclarées responsables pénalement, dans les conditions prévues à l'article 121-2 du code pénal, du délit puni à l'article L. 531-1 encourent, outre l'amende suivant les modalités prévues à l'article 131-38 du code pénal, les peines prévues aux 2° à 9° de l'article 131-39 du même code. L'interdiction mentionnée au 2° du même article 131-39 du code pénal porte sur l'activité dans l'exercice ou à l'occasion de l'exercice de laquelle l'infraction a été commise. Les peines prévues aux 2° à 7° de cet article ne peuvent être prononcées que pour une durée de cinq ans au plus.
+
+Interface `PeinesComplementairesL531_2@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la catégorie de personne et l’appréciation de la condamnation pour le délit puni à l’article L. 531-1 ; la sortie indique si des peines complémentaires sont encourues et, le cas échéant, leur plafond de cinq ans, sans déterminer la peine effectivement prononcée. Le plafond quinquennal est le même pour les personnes physiques et morales.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration structure PeinesComplementairesPrononcablesL531_2:
+  donnée durée_maximale_peine_complémentaire contenu durée
+
+déclaration énumération CatégoriePersonneL531_2:
+  -- PersonnePhysique
+  -- PersonneMorale
+
+déclaration énumération IssuePeinesComplementairesL531_2:
+  -- AucunePeineParCetArticleL531_2
+  -- PeineÀQualifierL531_2
+  -- PeinesComplementairesEncouruesL531_2 contenu PeinesComplementairesPrononcablesL531_2
+
+déclaration champ d'application PeinesComplementairesL531_2:
+  entrée date_d_application contenu date
+  entrée catégorie_personne contenu CatégoriePersonneL531_2
+  entrée appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 contenu optionnel de booléen
+  résultat issue contenu IssuePeinesComplementairesL531_2
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application PeinesComplementairesL531_2:
+  # LEGIARTI000032224854, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L531-2, premier alinéa : sans appréciation de la condamnation, la peine complémentaire ne peut être qualifiée.
+  définition issue sous condition appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 = Absent conséquence égal à PeineÀQualifierL531_2
+
+  # Article L531-2, premier et second alinéas : la personne n’est pas condamnée pour ce délit, aucune peine complémentaire n’est encourue par cet article.
+  définition issue sous condition appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 = (Présent contenu faux) conséquence égal à AucunePeineParCetArticleL531_2
+
+  # Article L531-2, premier et second alinéas : la personne est condamnée pour ce délit, les peines complémentaires sont encourues dans la limite de cinq ans.
+  définition issue sous condition appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 = (Présent contenu vrai) conséquence égal à (PeinesComplementairesEncouruesL531_2 contenu (PeinesComplementairesPrononcablesL531_2 { -- durée_maximale_peine_complémentaire: 5 an }))
+
+#[test]
+déclaration champ d'application TestPeinesComplementairesL531_2PersonnePhysiqueCondamnee:
+  cas champ d'application PeinesComplementairesL531_2
+
+champ d'application TestPeinesComplementairesL531_2PersonnePhysiqueCondamnee:
+  # LEGIARTI000032224854, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : catégorie et condamnation choisies pour le test, absentes du texte.
+  définition cas.catégorie_personne égal à PersonnePhysique
+  définition cas.appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 égal à (Présent contenu vrai)
+  # Article L531-2, premier alinéa : plafond de cinq ans.
+  assertion cas.issue = (PeinesComplementairesEncouruesL531_2 contenu (PeinesComplementairesPrononcablesL531_2 { -- durée_maximale_peine_complémentaire: 5 an }))
+
+#[test]
+déclaration champ d'application TestPeinesComplementairesL531_2PersonneMoraleCondamnee:
+  cas champ d'application PeinesComplementairesL531_2
+
+champ d'application TestPeinesComplementairesL531_2PersonneMoraleCondamnee:
+  # LEGIARTI000032224854, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : catégorie et condamnation choisies pour le test, absentes du texte.
+  définition cas.catégorie_personne égal à PersonneMorale
+  définition cas.appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 égal à (Présent contenu vrai)
+  # Article L531-2, second alinéa : plafond de cinq ans.
+  assertion cas.issue = (PeinesComplementairesEncouruesL531_2 contenu (PeinesComplementairesPrononcablesL531_2 { -- durée_maximale_peine_complémentaire: 5 an }))
+
+#[test]
+déclaration champ d'application TestPeinesComplementairesL531_2NonCondamnee:
+  cas champ d'application PeinesComplementairesL531_2
+
+champ d'application TestPeinesComplementairesL531_2NonCondamnee:
+  # LEGIARTI000032224854, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : catégorie et absence de condamnation choisies pour le test, absentes du texte.
+  définition cas.catégorie_personne égal à PersonnePhysique
+  définition cas.appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 égal à (Présent contenu faux)
+  assertion cas.issue = AucunePeineParCetArticleL531_2
+
+#[test]
+déclaration champ d'application TestPeinesComplementairesL531_2AppreciationAbsente:
+  cas champ d'application PeinesComplementairesL531_2
+
+champ d'application TestPeinesComplementairesL531_2AppreciationAbsente:
+  # LEGIARTI000032224854, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : catégorie choisie pour le test et appréciation laissée inconnue, absentes du texte.
+  définition cas.catégorie_personne égal à PersonneMorale
+  définition cas.appréciation_personne_condamnée_pour_le_délit_puni_à_l_article_L531_1 égal à Absent
+  assertion cas.issue = PeineÀQualifierL531_2
+```

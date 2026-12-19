@@ -1,0 +1,211 @@
+#### Article L613-3|LEGIARTI000032224788
+
+Lorsque le médiateur de la consommation est employé ou rémunéré exclusivement par un organisme ou une fédération professionnelle, il répond aux exigences prévues par les dispositions de l'article L. 613-1 et dispose d'un budget distinct et suffisant pour mener à bien sa mission, hormis le cas où il appartient à un organe collégial, composé à parité de représentants d'associations agréées de défense des consommateurs et de représentants des professionnels.
+
+Interface `ConsommationL613_3MédiateurOrganismeProfessionnel@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+Le médiateur est hors champ lorsqu'il n'est pas employé ou rémunéré exclusivement par un organisme ou une fédération professionnelle ; dans le champ, l'issue dépend des appréciations reçues et, en cas d'organe collégial paritaire, de la portée retenue pour l'exception.
+
+```catala
+déclaration énumération ConsommationL613_3PortéeException:
+  -- L613_3ExceptionCouvreToutesLesExigences
+  -- L613_3ExceptionCouvreSeulementLeBudgetDistinctEtSuffisant
+
+déclaration énumération ConsommationL613_3Issue:
+  -- L613_3HorsChamp
+  -- L613_3ExigencesSatisfaites
+  -- L613_3ExigencesNonSatisfaites
+  -- L613_3ExceptionOrganeCollégialSansExigence
+  -- L613_3IssueÀQualifier
+
+déclaration champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel:
+  entrée date_d_application contenu date
+  entrée médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle contenu booléen
+  entrée médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels contenu booléen
+  entrée appréciation_exigences_prévues_par_l_article_L613_1_satisfaites contenu optionnel de booléen
+  entrée appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission contenu optionnel de booléen
+  entrée appréciation_portée_de_l_exception_organe_collégial contenu optionnel de ConsommationL613_3PortéeException
+  résultat issue_des_exigences_de_l_article_L613_3 contenu ConsommationL613_3Issue
+
+champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel:
+  # LEGIARTI000032224788, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L613-3, alinéa unique : issue selon le champ, l’exception et les appréciations reçues.
+  définition issue_des_exigences_de_l_article_L613_3 égal à
+    si non médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle alors
+      L613_3HorsChamp
+    sinon si non médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels alors
+      si (appréciation_exigences_prévues_par_l_article_L613_1_satisfaites = Présent contenu faux) ou (appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission = Présent contenu faux) alors
+        L613_3ExigencesNonSatisfaites
+      sinon si (appréciation_exigences_prévues_par_l_article_L613_1_satisfaites = Absent) ou (appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission = Absent) alors
+        L613_3IssueÀQualifier
+      sinon
+        L613_3ExigencesSatisfaites
+    sinon si appréciation_portée_de_l_exception_organe_collégial = Présent contenu L613_3ExceptionCouvreToutesLesExigences alors
+      L613_3ExceptionOrganeCollégialSansExigence
+    sinon si appréciation_portée_de_l_exception_organe_collégial = Présent contenu L613_3ExceptionCouvreSeulementLeBudgetDistinctEtSuffisant alors
+      si appréciation_exigences_prévues_par_l_article_L613_1_satisfaites = Présent contenu vrai alors
+        L613_3ExigencesSatisfaites
+      sinon si appréciation_exigences_prévues_par_l_article_L613_1_satisfaites = Présent contenu faux alors
+        L613_3ExigencesNonSatisfaites
+      sinon
+        L613_3IssueÀQualifier
+    sinon
+      # Article L613-3 : sans portée choisie, les deux lectures de l’exception divergent (Candidat AMBIGUITE).
+      L613_3IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL613_3HorsChamp:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3HorsChamp:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : le médiateur n'est pas employé exclusivement par un organisme professionnel ; les autres entrées sont sans effet.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à faux
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à vrai
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu vrai
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Présent contenu L613_3ExceptionCouvreToutesLesExigences
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3HorsChamp
+
+#[test]
+déclaration champ d'application TestConsommationL613_3SansOrganeDeuxVraies:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3SansOrganeDeuxVraies:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : sans organe collégial, la portée choisie est sans effet et les deux appréciations sont vraies.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à faux
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu vrai
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Présent contenu L613_3ExceptionCouvreToutesLesExigences
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3ExigencesSatisfaites
+
+#[test]
+déclaration champ d'application TestConsommationL613_3SansOrganeExigencesFausses:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3SansOrganeExigencesFausses:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : sans organe collégial, une exigence de L. 613-1 connue fausse suffit.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à faux
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu faux
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Absent
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3ExigencesNonSatisfaites
+
+#[test]
+déclaration champ d'application TestConsommationL613_3SansOrganeBudgetFaux:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3SansOrganeBudgetFaux:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : sans organe collégial, un budget connu insuffisant suffit.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à faux
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu vrai
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu faux
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Absent
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3ExigencesNonSatisfaites
+
+#[test]
+déclaration champ d'application TestConsommationL613_3SansOrganeExigencesInconnues:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3SansOrganeExigencesInconnues:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : sans organe collégial, l'exigence de L. 613-1 est inconnue.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à faux
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Absent
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Absent
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL613_3SansOrganeBudgetInconnu:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3SansOrganeBudgetInconnu:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : sans organe collégial, le budget est inconnu.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à faux
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu vrai
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Absent
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Absent
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL613_3OrganeExceptionLarge:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3OrganeExceptionLarge:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : avec organe collégial, la lecture large de l'exception écarte toutes les exigences.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à vrai
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu faux
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu faux
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Présent contenu L613_3ExceptionCouvreToutesLesExigences
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3ExceptionOrganeCollégialSansExigence
+
+#[test]
+déclaration champ d'application TestConsommationL613_3OrganeExceptionBudgetSatisfait:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3OrganeExceptionBudgetSatisfait:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : avec organe collégial, la lecture étroite écarte le budget mais pas L. 613-1, ici satisfait.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à vrai
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu vrai
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu faux
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Présent contenu L613_3ExceptionCouvreSeulementLeBudgetDistinctEtSuffisant
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3ExigencesSatisfaites
+
+#[test]
+déclaration champ d'application TestConsommationL613_3OrganeExceptionBudgetNonSatisfait:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3OrganeExceptionBudgetNonSatisfait:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : avec organe collégial, la lecture étroite laisse L. 613-1 non satisfait malgré un budget favorable.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à vrai
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu faux
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Présent contenu L613_3ExceptionCouvreSeulementLeBudgetDistinctEtSuffisant
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3ExigencesNonSatisfaites
+
+#[test]
+déclaration champ d'application TestConsommationL613_3OrganeExceptionBudgetInconnu:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3OrganeExceptionBudgetInconnu:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : avec organe collégial, la lecture étroite laisse L. 613-1 inconnu.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à vrai
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Absent
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Présent contenu L613_3ExceptionCouvreSeulementLeBudgetDistinctEtSuffisant
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL613_3OrganePortéeAbsente:
+  cas champ d'application ConsommationL613_3MédiateurOrganismeProfessionnel
+
+champ d'application TestConsommationL613_3OrganePortéeAbsente:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : avec organe collégial, aucune portée n'est choisie ; les deux lectures divergent.
+  définition cas.médiateur_employé_ou_rémunéré_exclusivement_par_un_organisme_ou_une_fédération_professionnelle égal à vrai
+  définition cas.médiateur_appartient_à_un_organe_collégial_composé_à_parité_de_représentants_d_associations_agréées_de_défense_des_consommateurs_et_de_représentants_des_professionnels égal à vrai
+  définition cas.appréciation_exigences_prévues_par_l_article_L613_1_satisfaites égal à Présent contenu vrai
+  définition cas.appréciation_budget_distinct_et_suffisant_pour_mener_à_bien_sa_mission égal à Présent contenu vrai
+  définition cas.appréciation_portée_de_l_exception_organe_collégial égal à Absent
+  assertion cas.issue_des_exigences_de_l_article_L613_3 = L613_3IssueÀQualifier
+```
