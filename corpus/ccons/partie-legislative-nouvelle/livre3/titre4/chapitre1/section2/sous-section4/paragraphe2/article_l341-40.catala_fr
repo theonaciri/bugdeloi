@@ -1,0 +1,152 @@
+#### Article L341-40|LEGIARTI000032395659
+
+Le fait pour le prêteur de faire souscrire par l'emprunteur ou les cautions déclarées ou de recevoir de leur part l'acceptation de l'offre sans que celle-ci comporte de date ou dans le cas où elle comporte une date fausse de nature à faire croire qu'elle a été donnée après expiration du délai de dix jours prescrit à l'article L. 313-34, est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL34140AmendeOffreSansDateOuDateFaussePreteur@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL34140EtatDateOffre:
+  -- ConsoL34140OffreSansDate
+  -- ConsoL34140OffreAvecDateFausseApresExpirationDuDelaiDeDixJours
+  -- ConsoL34140OffreAvecDateNonFausse
+  -- ConsoL34140EtatDeLaDateInconnu
+
+déclaration énumération ConsoL34140Issue:
+  -- ConsoL34140AmendeEncourue contenu argent
+  -- ConsoL34140AucuneAmende
+  -- ConsoL34140AmendeAQualifier
+  -- ConsoL34140HorsChamp
+
+déclaration champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur:
+  entrée date_d_application contenu date
+  entrée est_preteur contenu booléen
+  entrée offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees contenu booléen
+  entrée acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees contenu booléen
+  entrée etat_de_la_date_de_l_offre contenu ConsoL34140EtatDateOffre
+  interne acte_etabli contenu booléen
+  interne date_ouvre_amende contenu booléen
+  interne montant_de_l_amende contenu argent
+  résultat issue contenu ConsoL34140Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur:
+  # LEGIARTI000032395659, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-40, alinéa unique : l'acte est établi par la souscription ou par l'acceptation de l'offre.
+  définition acte_etabli égal à
+    offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees
+    ou acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees
+
+  # Article L341-40, alinéa unique : la date de l'offre est absente ou fausse au point de faire croire qu'elle a été donnée après le délai de dix jours.
+  définition date_ouvre_amende égal à
+    selon etat_de_la_date_de_l_offre sous forme
+    -- ConsoL34140OffreSansDate : vrai
+    -- ConsoL34140OffreAvecDateFausseApresExpirationDuDelaiDeDixJours : vrai
+    -- ConsoL34140OffreAvecDateNonFausse : faux
+    -- ConsoL34140EtatDeLaDateInconnu : faux
+
+  # Article L341-40, alinéa unique : amende de 300 000 euros.
+  définition montant_de_l_amende égal à 300 000 €
+
+  # Article L341-40, alinéa unique : hors du champ, la personne n'est pas le prêteur.
+  définition issue sous condition non est_preteur conséquence égal à ConsoL34140HorsChamp
+
+  # Article L341-40, alinéa unique : sans souscription ni acceptation, aucun acte n'est établi.
+  définition issue sous condition est_preteur et non acte_etabli conséquence égal à ConsoL34140AucuneAmende
+
+  # Article L341-40, alinéa unique : une offre sans date ou dont la date fausse fait croire à un dépassement du délai est punie.
+  définition issue sous condition
+    est_preteur et acte_etabli et date_ouvre_amende
+    conséquence égal à ConsoL34140AmendeEncourue contenu montant_de_l_amende
+
+  # Article L341-40, alinéa unique : une date non fausse n'ouvre pas l'amende.
+  définition issue sous condition
+    est_preteur et acte_etabli et etat_de_la_date_de_l_offre = ConsoL34140OffreAvecDateNonFausse
+    conséquence égal à ConsoL34140AucuneAmende
+
+  # Article L341-40, alinéa unique : lorsque l'état de la date est inconnu, l'issue reste à qualifier.
+  définition issue sous condition
+    est_preteur et acte_etabli et etat_de_la_date_de_l_offre = ConsoL34140EtatDeLaDateInconnu
+    conséquence égal à ConsoL34140AmendeAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL34140AmendeOffreSansDateOuDateFaussePreteur:
+  cas champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur
+
+champ d'application TestConsoL34140AmendeOffreSansDateOuDateFaussePreteur:
+  # Cas d’essai synthétique : date de début de la version, choisie pour tester la borne.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : prêteur, offre souscrite, date absente ; amende de 300 000 € attendue.
+  définition cas.est_preteur égal à vrai
+  définition cas.offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees égal à vrai
+  définition cas.acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34140OffreSansDate
+  assertion cas.issue = ConsoL34140AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL34140AmendeAcceptationRecueDateFausse:
+  cas champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur
+
+champ d'application TestConsoL34140AmendeAcceptationRecueDateFausse:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : acceptation reçue seule, date fausse après le délai ; amende de 300 000 € attendue.
+  définition cas.est_preteur égal à vrai
+  définition cas.offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees égal à faux
+  définition cas.acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees égal à vrai
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34140OffreAvecDateFausseApresExpirationDuDelaiDeDixJours
+  assertion cas.issue = ConsoL34140AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL34140HorsChamp:
+  cas champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur
+
+champ d'application TestConsoL34140HorsChamp:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la personne n'est pas le prêteur ; hors champ attendu.
+  définition cas.est_preteur égal à faux
+  définition cas.offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees égal à vrai
+  définition cas.acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34140OffreSansDate
+  assertion cas.issue = ConsoL34140HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL34140AucuneAmendeSansActe:
+  cas champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur
+
+champ d'application TestConsoL34140AucuneAmendeSansActe:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : ni souscription ni acceptation, malgré une date fausse ; aucune amende attendue.
+  définition cas.est_preteur égal à vrai
+  définition cas.offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees égal à faux
+  définition cas.acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34140OffreAvecDateFausseApresExpirationDuDelaiDeDixJours
+  assertion cas.issue = ConsoL34140AucuneAmende
+
+#[test]
+déclaration champ d'application TestConsoL34140AucuneAmendeDateNonFausse:
+  cas champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur
+
+champ d'application TestConsoL34140AucuneAmendeDateNonFausse:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : offre souscrite avec une date non fausse ; aucune amende attendue.
+  définition cas.est_preteur égal à vrai
+  définition cas.offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees égal à vrai
+  définition cas.acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34140OffreAvecDateNonFausse
+  assertion cas.issue = ConsoL34140AucuneAmende
+
+#[test]
+déclaration champ d'application TestConsoL34140AmendeAQualifierDateInconnue:
+  cas champ d'application ConsoL34140AmendeOffreSansDateOuDateFaussePreteur
+
+champ d'application TestConsoL34140AmendeAQualifierDateInconnue:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : offre souscrite mais état de la date inconnu ; issue à qualifier.
+  définition cas.est_preteur égal à vrai
+  définition cas.offre_faite_souscrire_par_l_emprunteur_ou_les_cautions_declarees égal à vrai
+  définition cas.acceptation_de_l_offre_recue_de_l_emprunteur_ou_des_cautions_declarees égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34140EtatDeLaDateInconnu
+  assertion cas.issue = ConsoL34140AmendeAQualifier
+```

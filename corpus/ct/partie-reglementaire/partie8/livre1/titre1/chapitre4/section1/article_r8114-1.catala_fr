@@ -1,0 +1,122 @@
+#### Article R8114-1|LEGIARTI000032458625
+
+Le fait de méconnaître les dispositions de l'article R. 8113-1 est puni de l'amende prévue pour les contraventions de la quatrième classe. Cette amende est appliquée autant de fois qu'il y a de personnes employées dans des conditions susceptibles d'être sanctionnées au titre des dispositions de cet article.
+
+Interface `TravR8114_1@v1`. Version applicable à compter du 2016-04-28, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravR8114_1Fait:
+  -- TravR8114_1MeconnaissanceEtablie
+  -- TravR8114_1MeconnaissanceNonEtablie
+  -- TravR8114_1FaitInconnu
+
+déclaration énumération TravR8114_1IssueAmendes:
+  -- TravR8114_1InfractionNonEtablie
+  -- TravR8114_1AmendesAppliquees contenu entier
+  -- TravR8114_1IssueAQualifier
+
+déclaration champ d'application TravR8114_1:
+  entrée date_d_application contenu date
+  entrée fait_de_meconnaissance_des_dispositions_de_R8113_1 contenu TravR8114_1Fait
+  entrée nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees contenu entier
+  entrée montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe contenu optionnel de argent
+  résultat issue_des_amendes contenu TravR8114_1IssueAmendes
+  résultat montant_total_des_amendes contenu optionnel de argent
+  interne montant_unitaire_applicable contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR8114_1:
+  # LEGIARTI000032458625, version applicable du 2016-04-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-04-28|
+
+  # Article R8114-1, premier alinéa : le montant de l'amende de quatrième classe n'est applicable que si la méconnaissance est établie.
+  définition montant_unitaire_applicable égal à
+    selon fait_de_meconnaissance_des_dispositions_de_R8113_1 sous forme
+    -- TravR8114_1MeconnaissanceEtablie : montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe
+    -- TravR8114_1MeconnaissanceNonEtablie : Absent
+    -- TravR8114_1FaitInconnu : Absent
+
+  # Article R8114-1, premier alinéa : l'issue dépend de la qualification du fait.
+  définition issue_des_amendes égal à
+    selon fait_de_meconnaissance_des_dispositions_de_R8113_1 sous forme
+    -- TravR8114_1MeconnaissanceEtablie : TravR8114_1AmendesAppliquees contenu nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees
+    -- TravR8114_1MeconnaissanceNonEtablie : TravR8114_1InfractionNonEtablie
+    -- TravR8114_1FaitInconnu : TravR8114_1IssueAQualifier
+
+  # Article R8114-1, second alinéa : l'amende est appliquée autant de fois qu'il y a de personnes employées dans des conditions susceptibles d'être sanctionnées.
+  définition montant_total_des_amendes égal à
+    selon montant_unitaire_applicable sous forme
+    -- Présent contenu montant_unitaire : Présent contenu (montant_unitaire * nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestTravR8114_1AmendesAppliquees:
+  cas champ d'application TravR8114_1
+
+champ d'application TestTravR8114_1AmendesAppliquees:
+  # LEGIARTI000032458625, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-04-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € × 3 = 300,00 €.
+  définition cas.fait_de_meconnaissance_des_dispositions_de_R8113_1 égal à TravR8114_1MeconnaissanceEtablie
+  définition cas.nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees égal à 3
+  définition cas.montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe égal à Présent contenu 100,00 €
+  assertion cas.issue_des_amendes = TravR8114_1AmendesAppliquees contenu 3
+  assertion cas.montant_total_des_amendes = Présent contenu 300,00 €
+
+#[test]
+déclaration champ d'application TestTravR8114_1MontantAbsent:
+  cas champ d'application TravR8114_1
+
+champ d'application TestTravR8114_1MontantAbsent:
+  # LEGIARTI000032458625, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-04-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant unitaire absent, le total reste Absent.
+  définition cas.fait_de_meconnaissance_des_dispositions_de_R8113_1 égal à TravR8114_1MeconnaissanceEtablie
+  définition cas.nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees égal à 3
+  définition cas.montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe égal à Absent
+  assertion cas.issue_des_amendes = TravR8114_1AmendesAppliquees contenu 3
+  assertion cas.montant_total_des_amendes = Absent
+
+#[test]
+déclaration champ d'application TestTravR8114_1ZeroPersonne:
+  cas champ d'application TravR8114_1
+
+champ d'application TestTravR8114_1ZeroPersonne:
+  # LEGIARTI000032458625, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-04-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € × 0 = 0,00 €.
+  définition cas.fait_de_meconnaissance_des_dispositions_de_R8113_1 égal à TravR8114_1MeconnaissanceEtablie
+  définition cas.nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees égal à 0
+  définition cas.montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe égal à Présent contenu 100,00 €
+  assertion cas.issue_des_amendes = TravR8114_1AmendesAppliquees contenu 0
+  assertion cas.montant_total_des_amendes = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestTravR8114_1InfractionNonEtablie:
+  cas champ d'application TravR8114_1
+
+champ d'application TestTravR8114_1InfractionNonEtablie:
+  # LEGIARTI000032458625, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-04-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait n'est pas établi, aucune amende.
+  définition cas.fait_de_meconnaissance_des_dispositions_de_R8113_1 égal à TravR8114_1MeconnaissanceNonEtablie
+  définition cas.nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees égal à 3
+  définition cas.montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe égal à Présent contenu 100,00 €
+  assertion cas.issue_des_amendes = TravR8114_1InfractionNonEtablie
+  assertion cas.montant_total_des_amendes = Absent
+
+#[test]
+déclaration champ d'application TestTravR8114_1IssueAQualifier:
+  cas champ d'application TravR8114_1
+
+champ d'application TestTravR8114_1IssueAQualifier:
+  # LEGIARTI000032458625, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-04-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait est inconnu, l'issue reste à qualifier.
+  définition cas.fait_de_meconnaissance_des_dispositions_de_R8113_1 égal à TravR8114_1FaitInconnu
+  définition cas.nombre_de_personnes_employees_dans_des_conditions_susceptibles_d_etre_sanctionnees égal à 3
+  définition cas.montant_de_l_amende_prevue_pour_les_contraventions_de_quatrieme_classe égal à Présent contenu 100,00 €
+  assertion cas.issue_des_amendes = TravR8114_1IssueAQualifier
+  assertion cas.montant_total_des_amendes = Absent
+```
