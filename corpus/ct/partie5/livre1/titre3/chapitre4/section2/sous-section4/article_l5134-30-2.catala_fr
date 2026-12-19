@@ -1,0 +1,64 @@
+#### Article L5134-30-2|LEGIARTI000031088009
+
+Lorsque l'aide à l'insertion professionnelle prévue à la sous-section 2 de la présente section a été attribuée pour le recrutement d'un salarié qui était, avant son embauche, bénéficiaire du revenu de solidarité active financé par le département, le département participe au financement de l'aide mentionnée à l'article L. 5134-19-1. Cette participation est déterminée, dans des conditions fixées par décret, par référence au montant forfaitaire mentionné à l'article L. 262-2 du code de l'action sociale et des familles applicable à une personne isolée et en fonction de la majoration des taux prévue par la convention mentionnée à l'article L. 5134-19-4.
+
+Interface `ParticipationDépartementL5134_30_2@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ParticipationDépartementL5134_30_2Participation:
+  -- ParticipationRequise
+  -- ParticipationNonRequise
+
+déclaration champ d'application ParticipationDépartementL5134_30_2:
+  entrée date_d_application contenu date
+  entrée aide_attribuée_pour_le_recrutement contenu booléen
+  entrée salarié_bénéficiaire_du_RSA_financé_par_le_département_avant_l_embauche contenu booléen
+  résultat participation_du_département contenu ParticipationDépartementL5134_30_2Participation
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ParticipationDépartementL5134_30_2:
+  # LEGIARTI000031088009, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+  # Article L. 5134-30-2, alinéa unique, première phrase : lorsque l’aide a été attribuée pour le recrutement d’un salarié bénéficiaire du RSA financé par le département avant l’embauche, le département participe au financement.
+  définition participation_du_département sous condition aide_attribuée_pour_le_recrutement et salarié_bénéficiaire_du_RSA_financé_par_le_département_avant_l_embauche conséquence égal à ParticipationRequise
+  # Article L. 5134-30-2, alinéa unique, première phrase, a contrario : hors de ce cas, aucune participation n’est prévue par l’article.
+  définition participation_du_département sous condition non (aide_attribuée_pour_le_recrutement et salarié_bénéficiaire_du_RSA_financé_par_le_département_avant_l_embauche) conséquence égal à ParticipationNonRequise
+  # TODO juridique : le montant de la participation est renvoyé au décret, au montant forfaitaire de l’article L. 262-2 du CASF et à la convention de l’article L. 5134-19-4 ; il n’est pas calculé ici.
+
+#[test]
+déclaration champ d'application TestParticipationDépartementL5134_30_2:
+  cas champ d'application ParticipationDépartementL5134_30_2
+
+champ d'application TestParticipationDépartementL5134_30_2:
+  # LEGIARTI000031088009, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : aide attribuée et salarié bénéficiaire du RSA départemental avant l’embauche ; la participation est requise.
+  définition cas.aide_attribuée_pour_le_recrutement égal à vrai
+  définition cas.salarié_bénéficiaire_du_RSA_financé_par_le_département_avant_l_embauche égal à vrai
+  assertion cas.participation_du_département = ParticipationRequise
+
+#[test]
+déclaration champ d'application TestParticipationSansAide:
+  cas champ d'application ParticipationDépartementL5134_30_2
+
+champ d'application TestParticipationSansAide:
+  # LEGIARTI000031088009, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : aucune aide attribuée pour le recrutement ; la participation n’est pas requise.
+  définition cas.aide_attribuée_pour_le_recrutement égal à faux
+  définition cas.salarié_bénéficiaire_du_RSA_financé_par_le_département_avant_l_embauche égal à vrai
+  assertion cas.participation_du_département = ParticipationNonRequise
+
+#[test]
+déclaration champ d'application TestParticipationSansRSA:
+  cas champ d'application ParticipationDépartementL5134_30_2
+
+champ d'application TestParticipationSansRSA:
+  # LEGIARTI000031088009, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : aide attribuée, mais salarié non bénéficiaire du RSA départemental avant l’embauche ; la participation n’est pas requise.
+  définition cas.aide_attribuée_pour_le_recrutement égal à vrai
+  définition cas.salarié_bénéficiaire_du_RSA_financé_par_le_département_avant_l_embauche égal à faux
+  assertion cas.participation_du_département = ParticipationNonRequise
+```
