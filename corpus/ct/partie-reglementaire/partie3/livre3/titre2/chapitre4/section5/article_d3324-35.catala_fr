@@ -1,0 +1,75 @@
+#### Article D3324-35|LEGIARTI000031588614
+
+Lorsqu'aucun accord de participation n'a été conclu, les sommes inscrites en compte courant portent intérêt à compter du premier jour du sixième mois suivant la clôture de l'exercice au titre duquel la participation est attribuée.
+
+Interface `IntérêtsDuCompteCourantDeParticipation@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération DébutDesIntérêts:
+  -- IntérêtsÀPartirDu contenu date
+  -- AucunIntérêtAuTitreDeCetArticle
+  -- DébutDesIntérêtsInconnu
+
+déclaration champ d'application IntérêtsDuCompteCourantDeParticipation:
+  entrée date_d_application contenu date
+  entrée date_de_clôture_de_l_exercice contenu date
+  entrée accord_de_participation_conclu contenu ÉtatCondition
+  résultat date_de_début_des_intérêts contenu DébutDesIntérêts
+
+# Article D3324-35 : le premier jour du sixième mois suivant la clôture de l'exercice.
+déclaration premier_jour_du_sixieme_mois_suivant contenu date
+  dépend de date_de_cloture contenu date
+  égal à Date.ajout_arrondi_inférieur de (Date.depuis_année_mois_jour de (Date.accès_année de date_de_cloture), (Date.accès_mois de date_de_cloture), 1), 6 mois
+
+champ d'application IntérêtsDuCompteCourantDeParticipation:
+  # LEGIARTI000031588614, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article D3324-35 : lorsqu'aucun accord de participation n'a été conclu, les intérêts partent du premier jour du sixième mois suivant la clôture.
+  définition date_de_début_des_intérêts égal à
+    selon accord_de_participation_conclu sous forme
+    -- ConditionNonRemplie : IntérêtsÀPartirDu contenu (premier_jour_du_sixieme_mois_suivant de date_de_clôture_de_l_exercice)
+    -- ConditionRemplie : AucunIntérêtAuTitreDeCetArticle
+    -- ConditionInconnue : DébutDesIntérêtsInconnu
+
+#[test]
+déclaration champ d'application TestInteretsSansAccord:
+  cas champ d'application IntérêtsDuCompteCourantDeParticipation
+
+champ d'application TestInteretsSansAccord:
+  # LEGIARTI000031588614, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : clôture au 2015-12-31, le sixième mois suivant est juin 2016 ; valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.accord_de_participation_conclu égal à ConditionNonRemplie
+  assertion cas.date_de_début_des_intérêts = IntérêtsÀPartirDu contenu |2016-06-01|
+
+#[test]
+déclaration champ d'application TestInteretsAvecAccord:
+  cas champ d'application IntérêtsDuCompteCourantDeParticipation
+
+champ d'application TestInteretsAvecAccord:
+  # LEGIARTI000031588614, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : accord conclu ; valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.accord_de_participation_conclu égal à ConditionRemplie
+  assertion cas.date_de_début_des_intérêts = AucunIntérêtAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestInteretsAccordInconnu:
+  cas champ d'application IntérêtsDuCompteCourantDeParticipation
+
+champ d'application TestInteretsAccordInconnu:
+  # LEGIARTI000031588614, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : état de l'accord inconnu ; valeurs choisies pour le test, absentes du texte.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.accord_de_participation_conclu égal à ConditionInconnue
+  assertion cas.date_de_début_des_intérêts = DébutDesIntérêtsInconnu
+```
