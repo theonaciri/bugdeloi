@@ -1,0 +1,137 @@
+#### Article D412-86|LEGIARTI000031694892
+
+Les actions d'insertion professionnelle organisées en faveur des bénéficiaires du revenu de solidarité active ainsi que des membres de leur foyer pour l'exécution de l'engagement prévu à l'article L. 262-36 du code de l'action sociale et des familles ouvrent droit pour les intéressés à la protection prévue à l'article L. 412-8 (10°) lorsque, pour leur participation à ces mêmes actions, ils ne bénéficient pas à un autre titre d'une protection contre les accidents du travail et les maladies professionnelles. La personne morale organisatrice tient un registre mentionnant les assurés visés à l'alinéa précédent. Ce registre est mis à la disposition des agents des organismes de sécurité sociale.
+
+Interface `ProtectionInsertionRevenuSolidarite@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération EtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération OuvertureProtection:
+  -- ProtectionOuverte
+  -- ProtectionNonOuverte
+  -- ProtectionAQualifier
+
+déclaration champ d'application ProtectionInsertionRevenuSolidarite:
+  entrée date_d_application contenu date
+  entrée participation_a_une_action_d_insertion contenu EtatCondition
+  entrée protection_accident_travail_a_un_autre_titre contenu EtatCondition
+  résultat protection_accident_travail contenu OuvertureProtection
+
+champ d'application ProtectionInsertionRevenuSolidarite:
+  # LEGIARTI000031694892, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # LEGIARTI000031694892 (article D412-86), alinéa 1 : la protection est acquise à la personne qui participe à l’action d’insertion et qui ne bénéficie pas déjà, à un autre titre, d’une protection contre les accidents du travail et les maladies professionnelles.
+  définition protection_accident_travail égal à
+    si participation_a_une_action_d_insertion = ConditionNonRemplie
+       ou protection_accident_travail_a_un_autre_titre = ConditionRemplie
+    alors ProtectionNonOuverte
+    sinon si participation_a_une_action_d_insertion = ConditionRemplie
+            et protection_accident_travail_a_un_autre_titre = ConditionNonRemplie
+    alors ProtectionOuverte
+    # LEGIARTI000031694892 (article D412-86), alinéa 1 : dans les autres cas, au moins une condition est inconnue et aucune exclusion n’est acquise.
+    sinon ProtectionAQualifier
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteOuverte:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteOuverte:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; participation remplie et absence d’autre protection ouvrent la protection.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionRemplie
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionNonRemplie
+  assertion cas.protection_accident_travail = ProtectionOuverte
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteParticipationNonRemplie:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteParticipationNonRemplie:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’absence de participation exclut la protection.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionNonRemplie
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionNonRemplie
+  assertion cas.protection_accident_travail = ProtectionNonOuverte
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteAutreProtection:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteAutreProtection:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une protection déjà acquise à un autre titre exclut la protection.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionRemplie
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionRemplie
+  assertion cas.protection_accident_travail = ProtectionNonOuverte
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteParticipationInconnue:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteParticipationInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; participation inconnue sans exclusion connue, résultat à qualifier.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionInconnue
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionNonRemplie
+  assertion cas.protection_accident_travail = ProtectionAQualifier
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteAutreProtectionInconnue:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteAutreProtectionInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; autre protection inconnue sans exclusion connue, résultat à qualifier.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionRemplie
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionInconnue
+  assertion cas.protection_accident_travail = ProtectionAQualifier
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteDeuxInconnues:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteDeuxInconnues:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux conditions inconnues, résultat à qualifier.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionInconnue
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionInconnue
+  assertion cas.protection_accident_travail = ProtectionAQualifier
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteDeuxExclusions:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteDeuxExclusions:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux exclusions acquises, la protection reste non ouverte.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionNonRemplie
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionRemplie
+  assertion cas.protection_accident_travail = ProtectionNonOuverte
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteParticipationInconnueEtAutreProtection:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteParticipationInconnueEtAutreProtection:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’exclusion par une autre protection l’emporte sur la participation inconnue.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionInconnue
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionRemplie
+  assertion cas.protection_accident_travail = ProtectionNonOuverte
+
+#[test]
+déclaration champ d'application TestProtectionInsertionRevenuSolidariteParticipationNonRemplieEtAutreProtectionInconnue:
+  cas champ d'application ProtectionInsertionRevenuSolidarite
+
+champ d'application TestProtectionInsertionRevenuSolidariteParticipationNonRemplieEtAutreProtectionInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’absence de participation exclut la protection malgré l’inconnue sur l’autre protection.
+  définition cas.date_d_application égal à |2016-01-01|
+  définition cas.participation_a_une_action_d_insertion égal à ConditionNonRemplie
+  définition cas.protection_accident_travail_a_un_autre_titre égal à ConditionInconnue
+  assertion cas.protection_accident_travail = ProtectionNonOuverte
+```

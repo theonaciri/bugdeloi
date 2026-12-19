@@ -1,0 +1,169 @@
+#### Article L378-1|LEGIARTI000031728035
+
+Pour avoir droit ou ouvrir droit aux prestations en espèces à l'issue du congé de proche aidant mentionné à l'article L. 3142-22 du code du travail, l'assuré, sous réserve toutefois de reprendre son activité et de n'avoir perçu aucune rémunération au titre de l'aide familiale apportée, doit justifier des conditions prévues aux articles L. 313-1 et L. 341-2 du présent code, la période de congé n'entrant pas en compte pour l'appréciation des périodes mentionnées auxdits articles.
+
+Interface `DroitPrestationsEspècesAprèsCongéProcheAidant@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+Le champ d'application reçoit la date d'évaluation, les deux réserves du texte (reprise d'activité, absence de rémunération au titre de l'aide familiale), les conditions des articles L. 313-1 et L. 341-2 (établies, non établies, ou non renseignées) et les durées d'affiliation et de congé ; il rend la durée d'affiliation retenue hors congé, le droit aux prestations en espèces et son motif. Les deux durées sont fournies en mois ou en années, dans la même unité pour une évaluation donnée ; les essais les expriment en mois.
+
+```catala
+déclaration énumération ÉligibilitéPrestations:
+  -- DroitOuvert
+  -- DroitRefusé
+  -- DroitÀQualifier
+
+déclaration énumération MotifSurLeDroit:
+  -- RepriseAbsente
+  -- RémunérationAideFamiliale
+  -- ConditionsNonRemplies
+  -- ConditionsÀQualifier
+  -- DroitOuvertSansMotif
+
+déclaration champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant:
+  entrée date_d_application contenu date
+  entrée reprise_d_activité contenu booléen
+  entrée rémunération_au_titre_de_l_aide_familiale_perçue contenu booléen
+  entrée conditions_de_L313_1_et_L341_2_remplies contenu optionnel de booléen
+  entrée durée_d_affiliation_accomplie contenu durée
+  entrée durée_du_congé contenu durée
+  résultat durée_d_affiliation_retenue contenu durée
+  résultat droit_aux_prestations contenu ÉligibilitéPrestations
+  résultat motif contenu MotifSurLeDroit
+  interne durée_du_congé_déductible contenu durée
+
+champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant:
+  # LEGIARTI000031728035, version applicable du 2015-12-30 : la version ne vaut qu’à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2015-12-30|
+
+  # LEGIARTI000031728035, alinéa unique : « la période de congé n’entrant pas en compte pour l’appréciation des périodes mentionnées auxdits articles » ; la déduction est plafonnée à l’affiliation accomplie.
+  définition durée_du_congé_déductible égal à
+    si durée_du_congé <= durée_d_affiliation_accomplie alors durée_du_congé
+    sinon durée_d_affiliation_accomplie
+
+  # LEGIARTI000031728035, alinéa unique : affiliation retenue hors période de congé, jamais négative.
+  définition durée_d_affiliation_retenue égal à
+    durée_d_affiliation_accomplie - durée_du_congé_déductible
+
+  # LEGIARTI000031728035, alinéa unique : « sous réserve toutefois de reprendre son activité ».
+  définition motif égal à
+    si non reprise_d_activité alors RepriseAbsente
+    # LEGIARTI000031728035, alinéa unique : « et de n’avoir perçu aucune rémunération au titre de l’aide familiale apportée ».
+    sinon si rémunération_au_titre_de_l_aide_familiale_perçue alors RémunérationAideFamiliale
+    # LEGIARTI000031728035, alinéa unique : « doit justifier des conditions prévues aux articles L. 313-1 et L. 341-2 du présent code », conditions établies mais non remplies.
+    sinon si conditions_de_L313_1_et_L341_2_remplies = Présent contenu faux alors ConditionsNonRemplies
+    # LEGIARTI000031728035, alinéa unique : les conditions de L. 313-1 et L. 341-2 ne sont pas établies.
+    sinon si conditions_de_L313_1_et_L341_2_remplies = Absent alors ConditionsÀQualifier
+    # LEGIARTI000031728035, alinéa unique : réserves satisfaites et conditions justifiées.
+    sinon DroitOuvertSansMotif
+
+  # LEGIARTI000031728035, alinéa unique : le droit est ouvert quand les conditions sont justifiées, refusé quand une réserve ou une condition manque, à qualifier quand les conditions ne sont pas établies.
+  définition droit_aux_prestations égal à
+    selon motif sous forme
+    -- DroitOuvertSansMotif : DroitOuvert
+    -- RepriseAbsente : DroitRefusé
+    -- RémunérationAideFamiliale : DroitRefusé
+    -- ConditionsNonRemplies : DroitRefusé
+    -- ConditionsÀQualifier : DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestDroitOuvertSansMotif:
+  cas champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant
+
+champ d'application TestDroitOuvertSansMotif:
+  # LEGIARTI000031728035, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune réserve ni condition ne fait obstacle.
+  définition cas.reprise_d_activité égal à vrai
+  définition cas.rémunération_au_titre_de_l_aide_familiale_perçue égal à faux
+  définition cas.conditions_de_L313_1_et_L341_2_remplies égal à Présent contenu vrai
+  # Cas d’essai synthétique : 24 mois d’affiliation moins 6 mois de congé = 18 mois retenus.
+  définition cas.durée_d_affiliation_accomplie égal à 24 mois
+  définition cas.durée_du_congé égal à 6 mois
+  assertion cas.durée_d_affiliation_retenue = 18 mois
+  assertion cas.motif = DroitOuvertSansMotif
+  assertion cas.droit_aux_prestations = DroitOuvert
+
+#[test]
+déclaration champ d'application TestRepriseAbsente:
+  cas champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant
+
+champ d'application TestRepriseAbsente:
+  # LEGIARTI000031728035, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la reprise d’activité manque.
+  définition cas.reprise_d_activité égal à faux
+  définition cas.rémunération_au_titre_de_l_aide_familiale_perçue égal à faux
+  définition cas.conditions_de_L313_1_et_L341_2_remplies égal à Présent contenu vrai
+  # Cas d’essai synthétique : durées sans effet sur le motif.
+  définition cas.durée_d_affiliation_accomplie égal à 24 mois
+  définition cas.durée_du_congé égal à 6 mois
+  assertion cas.motif = RepriseAbsente
+  assertion cas.droit_aux_prestations = DroitRefusé
+
+#[test]
+déclaration champ d'application TestRémunérationAideFamiliale:
+  cas champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant
+
+champ d'application TestRémunérationAideFamiliale:
+  # LEGIARTI000031728035, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; activité reprise mais rémunération d’aide familiale perçue.
+  définition cas.reprise_d_activité égal à vrai
+  définition cas.rémunération_au_titre_de_l_aide_familiale_perçue égal à vrai
+  définition cas.conditions_de_L313_1_et_L341_2_remplies égal à Présent contenu vrai
+  # Cas d’essai synthétique : durées sans effet sur le motif.
+  définition cas.durée_d_affiliation_accomplie égal à 24 mois
+  définition cas.durée_du_congé égal à 6 mois
+  assertion cas.motif = RémunérationAideFamiliale
+  assertion cas.droit_aux_prestations = DroitRefusé
+
+#[test]
+déclaration champ d'application TestConditionsNonRemplies:
+  cas champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant
+
+champ d'application TestConditionsNonRemplies:
+  # LEGIARTI000031728035, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de L. 313-1 et L. 341-2 établies non remplies.
+  définition cas.reprise_d_activité égal à vrai
+  définition cas.rémunération_au_titre_de_l_aide_familiale_perçue égal à faux
+  définition cas.conditions_de_L313_1_et_L341_2_remplies égal à Présent contenu faux
+  # Cas d’essai synthétique : durées sans effet sur le motif.
+  définition cas.durée_d_affiliation_accomplie égal à 24 mois
+  définition cas.durée_du_congé égal à 6 mois
+  assertion cas.motif = ConditionsNonRemplies
+  assertion cas.droit_aux_prestations = DroitRefusé
+
+#[test]
+déclaration champ d'application TestConditionsÀQualifier:
+  cas champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant
+
+champ d'application TestConditionsÀQualifier:
+  # LEGIARTI000031728035, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de L. 313-1 et L. 341-2 non établies.
+  définition cas.reprise_d_activité égal à vrai
+  définition cas.rémunération_au_titre_de_l_aide_familiale_perçue égal à faux
+  définition cas.conditions_de_L313_1_et_L341_2_remplies égal à Absent
+  # Cas d’essai synthétique : durées sans effet sur le motif.
+  définition cas.durée_d_affiliation_accomplie égal à 24 mois
+  définition cas.durée_du_congé égal à 6 mois
+  assertion cas.motif = ConditionsÀQualifier
+  assertion cas.droit_aux_prestations = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestDuréePlancher:
+  cas champ d'application DroitPrestationsEspècesAprèsCongéProcheAidant
+
+champ d'application TestDuréePlancher:
+  # LEGIARTI000031728035, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.reprise_d_activité égal à vrai
+  définition cas.rémunération_au_titre_de_l_aide_familiale_perçue égal à faux
+  définition cas.conditions_de_L313_1_et_L341_2_remplies égal à Présent contenu vrai
+  # Cas d’essai synthétique : congé de 10 mois sur 3 mois d’affiliation, la durée retenue est plancher à zéro.
+  définition cas.durée_d_affiliation_accomplie égal à 3 mois
+  définition cas.durée_du_congé égal à 10 mois
+  assertion cas.durée_d_affiliation_retenue = 0 mois
+```

@@ -1,0 +1,149 @@
+#### Article L232-13|LEGIARTI000031727714
+
+Une convention, dont les clauses respectent un cahier des charges fixé par arrêté interministériel, est conclue entre le département et les organismes de sécurité sociale pour organiser les modalités de leur coopération pour la mise en œuvre de l'allocation personnalisée d'autonomie à domicile. Des conventions portant sur tout ou partie de cette mise en œuvre, et particulièrement sur celle des plans d'aide, peuvent également être conclues entre le département et des institutions et organismes publics sociaux et médico-sociaux, notamment des centres communaux ou intercommunaux d'action sociale, des centres locaux d'information et de coordination ou des organismes régis par le code de la mutualité ou des services d'aide à domicile. Toutefois, dans ce dernier cas, les institutions et organismes précédemment mentionnés ne peuvent participer à la mise en œuvre du plan d'aide qu'ils ont défini.
+
+Interface `ConventionMiseEnOeuvreAPA@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation et l'état des deux faits (participation de l'organisme à la mise en œuvre du plan, définition du plan par ce même organisme) ; la sortie indique si la participation est interdite, autorisée ou indéterminée.
+
+```catala
+déclaration énumération ÉtatFait:
+  -- FaitÉtabli
+  -- FaitNonÉtabli
+  -- FaitInconnu
+
+déclaration énumération IssueParticipation:
+  -- ParticipationAutorisée
+  -- ParticipationInterdite
+  -- ParticipationIndéterminée
+
+déclaration champ d'application ConventionMiseEnOeuvreAPA:
+  entrée date_d_application contenu date
+  entrée organisme_participe_à_la_mise_en_oeuvre_du_plan contenu ÉtatFait
+  entrée organisme_a_défini_le_plan_d_aide contenu ÉtatFait
+  résultat issue contenu IssueParticipation
+
+champ d'application ConventionMiseEnOeuvreAPA:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 (sans date de fin connue) : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+
+  # Article L232-13, troisième phrase : les institutions et organismes
+  # précédemment mentionnés « ne peuvent participer à la mise en œuvre du plan
+  # d'aide qu'ils ont défini ».
+  définition issue égal à
+    si (organisme_a_défini_le_plan_d_aide = FaitÉtabli) et (organisme_participe_à_la_mise_en_oeuvre_du_plan = FaitÉtabli) alors
+      ParticipationInterdite
+    # Article L232-13, troisième phrase : l'interdiction ne joue pas dès lors que l'organisme n'a pas défini le plan ou ne participe pas à sa mise en œuvre.
+    sinon si (organisme_a_défini_le_plan_d_aide = FaitNonÉtabli) ou (organisme_participe_à_la_mise_en_oeuvre_du_plan = FaitNonÉtabli) alors
+      ParticipationAutorisée
+    # Article L232-13, troisième phrase : un fait inconnu, que l'autre fait ne tranche pas, laisse l'issue indéterminée.
+    sinon ParticipationIndéterminée
+
+#[test]
+déclaration champ d'application TestParticipationInterdite:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestParticipationInterdite:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'organisme a défini le plan et participe à sa mise en œuvre, la participation est interdite.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitÉtabli
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitÉtabli
+  assertion cas.issue = ParticipationInterdite
+
+#[test]
+déclaration champ d'application TestDefiniSansParticipation:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestDefiniSansParticipation:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'organisme a défini le plan mais n'y participe pas, la participation est autorisée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitÉtabli
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitNonÉtabli
+  assertion cas.issue = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestDefiniParticipationInconnue:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestDefiniParticipationInconnue:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le plan est défini par l'organisme mais sa participation est inconnue, l'issue est indéterminée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitÉtabli
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitInconnu
+  assertion cas.issue = ParticipationIndéterminée
+
+#[test]
+déclaration champ d'application TestNonDefiniAvecParticipation:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestNonDefiniAvecParticipation:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'organisme participe mais n'a pas défini le plan, la participation est autorisée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitNonÉtabli
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitÉtabli
+  assertion cas.issue = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestNonDefiniSansParticipation:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestNonDefiniSansParticipation:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni définition du plan ni participation, la participation est autorisée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitNonÉtabli
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitNonÉtabli
+  assertion cas.issue = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestNonDefiniParticipationInconnue:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestNonDefiniParticipationInconnue:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absence de définition du plan tranche malgré la participation inconnue, la participation est autorisée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitNonÉtabli
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitInconnu
+  assertion cas.issue = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestDefinitionInconnueAvecParticipation:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestDefinitionInconnueAvecParticipation:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la participation est établie mais la définition du plan est inconnue, l'issue est indéterminée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitInconnu
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitÉtabli
+  assertion cas.issue = ParticipationIndéterminée
+
+#[test]
+déclaration champ d'application TestDefinitionInconnueSansParticipation:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestDefinitionInconnueSansParticipation:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absence de participation tranche malgré la définition inconnue, la participation est autorisée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitInconnu
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitNonÉtabli
+  assertion cas.issue = ParticipationAutorisée
+
+#[test]
+déclaration champ d'application TestFaitsInconnus:
+  cas champ d'application ConventionMiseEnOeuvreAPA
+
+champ d'application TestFaitsInconnus:
+  # LEGIARTI000031727714, version applicable du 2015-12-30 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux faits sont inconnus, l'issue est indéterminée.
+  définition cas.organisme_a_défini_le_plan_d_aide égal à FaitInconnu
+  définition cas.organisme_participe_à_la_mise_en_oeuvre_du_plan égal à FaitInconnu
+  assertion cas.issue = ParticipationIndéterminée
+```

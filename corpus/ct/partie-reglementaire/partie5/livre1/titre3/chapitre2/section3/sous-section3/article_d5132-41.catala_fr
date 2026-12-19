@@ -1,0 +1,148 @@
+#### Article D5132-41|LEGIARTI000031694903
+
+Pour l'application du troisième alinéa de l'article L. 5132-3-1, la participation mensuelle du département aux aides financières est égale, pour chaque salarié en insertion qui était, avant son embauche, bénéficiaire du revenu de solidarité active financé par le département, à 88 % du montant forfaitaire mentionné à l'article L. 262-2 du code de l'action sociale et des familles applicable à un foyer composé d'une seule personne, dans la limite de la durée de conventionnement avec la structure d'insertion par l'activité économique concernée.
+
+Interface `ParticipationMensuelleDépartementInsertion@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueParticipation:
+  -- ParticipationDue
+  -- ParticipationNonDue
+  -- ParticipationÀQualifier
+
+déclaration champ d'application ParticipationMensuelleDépartementInsertion:
+  entrée date_d_application contenu date
+  entrée montant_forfaitaire_base contenu argent
+  entrée salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche contenu booléen
+  entrée mois_écoulés_depuis_le_début_du_conventionnement contenu optionnel de entier
+  entrée durée_du_conventionnement_en_mois contenu optionnel de entier
+  résultat montant_de_la_participation_mensuelle contenu optionnel de argent
+  résultat participation_due_au_mois_évalué contenu IssueParticipation
+
+champ d'application ParticipationMensuelleDépartementInsertion:
+  # LEGIARTI000031694903, version applicable du 2016-01-01, sans date de fin connue : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime le produit d’un argent par un décimal.
+  # Article D5132-41, alinéa 1 : « à 88 % du montant forfaitaire mentionné à l’article L. 262-2 ... applicable à un foyer composé d’une seule personne ».
+  définition montant_de_la_participation_mensuelle égal à
+    si salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche alors Présent contenu (montant_forfaitaire_base * 88%)
+    sinon Absent
+
+  # Article D5132-41, alinéa 1 : la participation est due pour le salarié bénéficiaire, « dans la limite de la durée de conventionnement » ; la borne est inclusive.
+  définition participation_due_au_mois_évalué égal à
+    si non salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche alors ParticipationNonDue
+    sinon (
+      selon durée_du_conventionnement_en_mois sous forme
+      -- Présent contenu nombre_de_mois_convenus :
+        (selon mois_écoulés_depuis_le_début_du_conventionnement sous forme
+        -- Présent contenu rang_du_mois_évalué : si rang_du_mois_évalué <= nombre_de_mois_convenus alors ParticipationDue sinon ParticipationNonDue
+        -- Absent : ParticipationÀQualifier)
+      -- Absent : ParticipationÀQualifier)
+
+#[test]
+déclaration champ d'application TestParticipationMensuelleBeneficiaireDansLaLimite:
+  essai champ d'application ParticipationMensuelleDépartementInsertion
+
+champ d'application TestParticipationMensuelleBeneficiaireDansLaLimite:
+  # LEGIARTI000031694903, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : montant de référence choisi pour le test.
+  définition essai.montant_forfaitaire_base égal à 500,00 €
+  # Cas d’essai synthétique : le salarié était bénéficiaire avant son embauche.
+  définition essai.salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche égal à vrai
+  # Cas d’essai synthétique : premier mois évalué.
+  définition essai.mois_écoulés_depuis_le_début_du_conventionnement égal à Présent contenu 1
+  # Cas d’essai synthétique : conventionnement de douze mois.
+  définition essai.durée_du_conventionnement_en_mois égal à Présent contenu 12
+  # Cas d’essai synthétique : 500 € × 88 % = 440 €.
+  assertion essai.montant_de_la_participation_mensuelle = Présent contenu 440,00 €
+  assertion essai.participation_due_au_mois_évalué = ParticipationDue
+
+#[test]
+déclaration champ d'application TestParticipationMensuelleBeneficiaireMoisEgalALaDuree:
+  essai champ d'application ParticipationMensuelleDépartementInsertion
+
+champ d'application TestParticipationMensuelleBeneficiaireMoisEgalALaDuree:
+  # LEGIARTI000031694903, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : montant de référence choisi pour le test.
+  définition essai.montant_forfaitaire_base égal à 500,00 €
+  # Cas d’essai synthétique : le salarié était bénéficiaire avant son embauche.
+  définition essai.salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche égal à vrai
+  # Cas d’essai synthétique : douzième mois, égal à la durée de conventionnement.
+  définition essai.mois_écoulés_depuis_le_début_du_conventionnement égal à Présent contenu 12
+  # Cas d’essai synthétique : conventionnement de douze mois.
+  définition essai.durée_du_conventionnement_en_mois égal à Présent contenu 12
+  assertion essai.participation_due_au_mois_évalué = ParticipationDue
+
+#[test]
+déclaration champ d'application TestParticipationMensuelleBeneficiaireMoisAuDelaDeLaDuree:
+  essai champ d'application ParticipationMensuelleDépartementInsertion
+
+champ d'application TestParticipationMensuelleBeneficiaireMoisAuDelaDeLaDuree:
+  # LEGIARTI000031694903, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : montant de référence choisi pour le test.
+  définition essai.montant_forfaitaire_base égal à 500,00 €
+  # Cas d’essai synthétique : le salarié était bénéficiaire avant son embauche.
+  définition essai.salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche égal à vrai
+  # Cas d’essai synthétique : treizième mois, au-delà de la durée de conventionnement.
+  définition essai.mois_écoulés_depuis_le_début_du_conventionnement égal à Présent contenu 13
+  # Cas d’essai synthétique : conventionnement de douze mois.
+  définition essai.durée_du_conventionnement_en_mois égal à Présent contenu 12
+  assertion essai.participation_due_au_mois_évalué = ParticipationNonDue
+
+#[test]
+déclaration champ d'application TestParticipationMensuelleNonBeneficiaire:
+  essai champ d'application ParticipationMensuelleDépartementInsertion
+
+champ d'application TestParticipationMensuelleNonBeneficiaire:
+  # LEGIARTI000031694903, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : montant de référence choisi pour le test.
+  définition essai.montant_forfaitaire_base égal à 500,00 €
+  # Cas d’essai synthétique : le salarié n’était pas bénéficiaire avant son embauche.
+  définition essai.salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche égal à faux
+  # Cas d’essai synthétique : mois évalué connu.
+  définition essai.mois_écoulés_depuis_le_début_du_conventionnement égal à Présent contenu 5
+  # Cas d’essai synthétique : conventionnement de douze mois.
+  définition essai.durée_du_conventionnement_en_mois égal à Présent contenu 12
+  # Cas d’essai synthétique : aucune participation n’est calculée hors le cas du bénéficiaire.
+  assertion essai.montant_de_la_participation_mensuelle = Absent
+  assertion essai.participation_due_au_mois_évalué = ParticipationNonDue
+
+#[test]
+déclaration champ d'application TestParticipationMensuelleDureeAbsente:
+  essai champ d'application ParticipationMensuelleDépartementInsertion
+
+champ d'application TestParticipationMensuelleDureeAbsente:
+  # LEGIARTI000031694903, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : montant de référence choisi pour le test.
+  définition essai.montant_forfaitaire_base égal à 500,00 €
+  # Cas d’essai synthétique : le salarié était bénéficiaire avant son embauche.
+  définition essai.salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche égal à vrai
+  # Cas d’essai synthétique : mois évalué connu.
+  définition essai.mois_écoulés_depuis_le_début_du_conventionnement égal à Présent contenu 5
+  # Cas d’essai synthétique : durée de conventionnement inconnue.
+  définition essai.durée_du_conventionnement_en_mois égal à Absent
+  assertion essai.participation_due_au_mois_évalué = ParticipationÀQualifier
+
+#[test]
+déclaration champ d'application TestParticipationMensuelleMoisAbsent:
+  essai champ d'application ParticipationMensuelleDépartementInsertion
+
+champ d'application TestParticipationMensuelleMoisAbsent:
+  # LEGIARTI000031694903, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : montant de référence choisi pour le test.
+  définition essai.montant_forfaitaire_base égal à 500,00 €
+  # Cas d’essai synthétique : le salarié était bénéficiaire avant son embauche.
+  définition essai.salarié_était_bénéficiaire_du_RSA_financé_par_le_département_avant_embauche égal à vrai
+  # Cas d’essai synthétique : mois évalué inconnu.
+  définition essai.mois_écoulés_depuis_le_début_du_conventionnement égal à Absent
+  # Cas d’essai synthétique : conventionnement de douze mois.
+  définition essai.durée_du_conventionnement_en_mois égal à Présent contenu 12
+  assertion essai.participation_due_au_mois_évalué = ParticipationÀQualifier
+```

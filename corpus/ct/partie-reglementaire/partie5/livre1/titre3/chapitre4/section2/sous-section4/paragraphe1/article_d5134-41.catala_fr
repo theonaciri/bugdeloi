@@ -1,0 +1,76 @@
+#### Article D5134-41|LEGIARTI000031694898
+
+Pour l'application de l'article L. 5134-30-2, la participation mensuelle du département au financement de l'aide est égale à 88 % du montant forfaitaire mentionné à l'article L. 262-2 du code de l'action sociale et des familles, applicable à un foyer composé d'une seule personne, dans la limite de l'aide effectivement versée. Toutefois, lorsque la convention individuelle de contrat d'accompagnement dans l'emploi prévoit une prise en charge de la durée hebdomadaire de travail égale à sept heures en application de la dérogation prévue à l'article L. 5134-26, le taux de la participation mensuelle du département mentionné à l'alinéa précédent est réduit à 45 %.
+
+Interface `ParticipationDepartementCae@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ParticipationDepartementCae:
+  entrée date_d_application contenu date
+  entrée montant_forfaitaire_rsa_une_personne contenu argent
+  entrée aide_effectivement_versee contenu argent
+  entrée prise_en_charge_sept_heures contenu booléen
+  résultat taux_participation contenu décimal
+  résultat participation_mensuelle contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ParticipationDepartementCae:
+  # LEGIARTI000031694898, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article D5134-41, premier alinéa : règle générale, 88 % du montant forfaitaire.
+  étiquette taux_de_droit_commun
+  définition taux_participation égal à 88%
+
+  # Article D5134-41, second alinéa : « Toutefois, … » lorsque la convention prévoit sept heures hebdomadaires, le taux est réduit à 45 %.
+  exception taux_de_droit_commun
+  définition taux_participation sous condition prise_en_charge_sept_heures conséquence égal à 45%
+
+  # Article D5134-41, premier alinéa : la participation est plafonnée « dans la limite de l'aide effectivement versée ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ; le produit d'un argent par un décimal est arrondi au centime par Catala.
+  définition participation_mensuelle égal à
+    Argent.min de (montant_forfaitaire_rsa_une_personne * taux_participation), aide_effectivement_versee
+
+#[test]
+déclaration champ d'application TestParticipationDepartementCaeDroitCommun:
+  cas champ d'application ParticipationDepartementCae
+
+champ d'application TestParticipationDepartementCaeDroitCommun:
+  # LEGIARTI000031694898, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800,00 € × 88 % = 704,00 €, inférieur à l'aide versée de 1 000,00 €.
+  définition cas.montant_forfaitaire_rsa_une_personne égal à 800,00 €
+  définition cas.aide_effectivement_versee égal à 1 000,00 €
+  définition cas.prise_en_charge_sept_heures égal à faux
+  assertion cas.taux_participation = 88%
+  assertion cas.participation_mensuelle = 704,00 €
+
+#[test]
+déclaration champ d'application TestParticipationDepartementCaeSeptHeures:
+  cas champ d'application ParticipationDepartementCae
+
+champ d'application TestParticipationDepartementCaeSeptHeures:
+  # LEGIARTI000031694898, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800,00 € × 45 % = 360,00 €, inférieur à l'aide versée de 1 000,00 €.
+  définition cas.montant_forfaitaire_rsa_une_personne égal à 800,00 €
+  définition cas.aide_effectivement_versee égal à 1 000,00 €
+  définition cas.prise_en_charge_sept_heures égal à vrai
+  assertion cas.taux_participation = 45%
+  assertion cas.participation_mensuelle = 360,00 €
+
+#[test]
+déclaration champ d'application TestParticipationDepartementCaePlafond:
+  cas champ d'application ParticipationDepartementCae
+
+champ d'application TestParticipationDepartementCaePlafond:
+  # LEGIARTI000031694898, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800,00 € × 88 % = 704,00 €, plafonné par l'aide versée de 100,00 €.
+  définition cas.montant_forfaitaire_rsa_une_personne égal à 800,00 €
+  définition cas.aide_effectivement_versee égal à 100,00 €
+  définition cas.prise_en_charge_sept_heures égal à faux
+  assertion cas.taux_participation = 88%
+  assertion cas.participation_mensuelle = 100,00 €
+```

@@ -1,0 +1,103 @@
+#### Article L1271-15-1|LEGIARTI000031728133
+
+Dans des conditions fixées par décret, les émetteurs perçoivent de la part des personnes morales ou des entrepreneurs individuels rémunérés par chèque emploi-service universel une rémunération relative au remboursement de ces titres. Par dérogation au premier alinéa, les émetteurs ne perçoivent aucune rémunération pour les prestations visées aux 4°, 5° et 6° du B de l'article L. 1271-1.
+
+Interface `RémunérationÉmetteursCESU@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, l’état de la prestation au regard des 4°, 5° et 6° du B de L. 1271-1 et le montant éventuel fixé par décret ; la sortie indique si la rémunération est due et, le cas échéant, son montant.
+
+```catala
+déclaration énumération ÉtatFait:
+  -- FaitÉtabli
+  -- FaitNonÉtabli
+  -- FaitInconnu
+
+déclaration énumération IssueRémunération:
+  -- RémunérationDue
+  -- RémunérationNonDue
+  -- RémunérationIndéterminée
+
+déclaration champ d'application RémunérationÉmetteursCESU:
+  entrée date_d_application contenu date
+  entrée prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 contenu ÉtatFait
+  entrée rémunération_prévue_par_décret contenu optionnel de argent
+  résultat rémunération_perçue contenu optionnel de argent
+  résultat issue contenu IssueRémunération
+
+champ d'application RémunérationÉmetteursCESU:
+  # LEGIARTI000031728133, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L1271-15-1, premier alinéa : les émetteurs perçoivent une rémunération relative au remboursement des titres.
+  étiquette règle_générale_issue
+  définition issue sous condition prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 = FaitNonÉtabli conséquence égal à RémunérationDue
+
+  étiquette règle_générale_rémunération
+  définition rémunération_perçue sous condition prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 = FaitNonÉtabli conséquence égal à rémunération_prévue_par_décret
+
+  # Article L1271-15-1, second alinéa : par dérogation, aucune rémunération pour les prestations des 4°, 5° et 6° du B de L. 1271-1.
+  exception règle_générale_issue
+  définition issue sous condition prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 = FaitÉtabli conséquence égal à RémunérationNonDue
+
+  exception règle_générale_rémunération
+  # Article L1271-15-1, second alinéa : aucune rémunération n’est perçue, soit 0 €.
+  définition rémunération_perçue sous condition prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 = FaitÉtabli conséquence égal à Présent contenu 0 €
+
+  # Article L1271-15-1, premier alinéa : l’état de la prestation est inconnu, l’application de la dérogation ne peut être tranchée.
+  définition issue sous condition prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 = FaitInconnu conséquence égal à RémunérationIndéterminée
+
+  # Article L1271-15-1, premier alinéa : l’issue étant indéterminée, le montant perçu ne peut être calculé.
+  définition rémunération_perçue sous condition prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 = FaitInconnu conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestRémunérationCESUDue:
+  essai champ d'application RémunérationÉmetteursCESU
+
+champ d'application TestRémunérationCESUDue:
+  # LEGIARTI000031728133, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la prestation ne relève pas des 4°, 5° et 6° et le décret fixe 100 €.
+  définition essai.prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 égal à FaitNonÉtabli
+  définition essai.rémunération_prévue_par_décret égal à Présent contenu 100,00 €
+  assertion essai.issue = RémunérationDue
+  assertion essai.rémunération_perçue = Présent contenu 100,00 €
+
+#[test]
+déclaration champ d'application TestRémunérationCESUDueMontantInconnu:
+  essai champ d'application RémunérationÉmetteursCESU
+
+champ d'application TestRémunérationCESUDueMontantInconnu:
+  # LEGIARTI000031728133, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la prestation ne relève pas des 4°, 5° et 6° mais le montant du décret est inconnu.
+  définition essai.prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 égal à FaitNonÉtabli
+  définition essai.rémunération_prévue_par_décret égal à Absent
+  assertion essai.issue = RémunérationDue
+  assertion essai.rémunération_perçue = Absent
+
+#[test]
+déclaration champ d'application TestRémunérationCESUNonDue:
+  essai champ d'application RémunérationÉmetteursCESU
+
+champ d'application TestRémunérationCESUNonDue:
+  # LEGIARTI000031728133, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la prestation relève des 4°, 5° et 6°, le montant du décret est fourni mais aucune rémunération n’est perçue.
+  définition essai.prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 égal à FaitÉtabli
+  définition essai.rémunération_prévue_par_décret égal à Présent contenu 100,00 €
+  assertion essai.issue = RémunérationNonDue
+  assertion essai.rémunération_perçue = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRémunérationCESUIndéterminée:
+  essai champ d'application RémunérationÉmetteursCESU
+
+champ d'application TestRémunérationCESUIndéterminée:
+  # LEGIARTI000031728133, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état de la prestation est inconnu et le montant du décret est fourni, mais la perception reste indéterminée.
+  définition essai.prestation_relève_du_4_5_ou_6_du_B_de_L1271_1 égal à FaitInconnu
+  définition essai.rémunération_prévue_par_décret égal à Présent contenu 100,00 €
+  assertion essai.issue = RémunérationIndéterminée
+  assertion essai.rémunération_perçue = Absent
+```

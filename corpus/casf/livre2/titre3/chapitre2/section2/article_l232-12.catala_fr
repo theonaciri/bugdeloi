@@ -1,0 +1,136 @@
+#### Article L232-12|LEGIARTI000031727723
+
+L'allocation personnalisée d'autonomie est accordée par décision du président du conseil départemental et servie par le département sur proposition de l'équipe médico-sociale mentionnée à l'article L. 232-6. En cas d'urgence attestée, d'ordre médical ou social, le président du conseil départemental attribue l'allocation personnalisée d'autonomie à titre provisoire, et pour un montant forfaitaire fixé par décret, à dater du dépôt de la demande et jusqu'à l'expiration du délai de deux mois prévu au quatrième alinéa de l'article L. 232-14. L'allocation personnalisée d'autonomie est servie aux personnes sans domicile stable dans les conditions prévues au chapitre IV du titre VI du livre II.
+
+Interface `AllocationPersonnaliséeAutonomieL232_12@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+L’appelant fournit les dates de dépôt et d’évaluation, l’urgence attestée et le montant forfaitaire éventuel du décret ; le champ d’application rend la fin de la période provisoire, si l’allocation provisoire est servie et le montant servi lorsqu’il est connu.
+
+```catala
+déclaration énumération AllocationPersonnaliséeAutonomieL232_12MontantProvisoire:
+  -- MontantProvisoire contenu argent
+  -- AllocationProvisoireNonServie
+  -- MontantForfaitaireInconnu
+
+déclaration champ d'application AllocationPersonnaliséeAutonomieL232_12:
+  entrée date_d_application contenu date
+  entrée date_de_dépôt_de_la_demande contenu date
+  entrée urgence_attestée_d_ordre_médical_ou_social contenu booléen
+  entrée date_d_évaluation contenu date
+  entrée montant_forfaitaire_fixé_par_décret contenu optionnel de argent
+  résultat fin_de_la_période_provisoire contenu date
+  résultat allocation_provisoire_servie contenu booléen
+  résultat montant_provisoire_servi contenu AllocationPersonnaliséeAutonomieL232_12MontantProvisoire
+
+champ d'application AllocationPersonnaliséeAutonomieL232_12:
+  # LEGIARTI000031727723, version applicable du 2015-12-30 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+  # Article L232-12, deuxième phrase : « jusqu'à l'expiration du délai de deux mois prévu au quatrième alinéa de l'article L. 232-14 ».
+  définition fin_de_la_période_provisoire égal à Date.ajout_arrondi_inférieur de date_de_dépôt_de_la_demande, 2 mois
+  # Article L232-12, deuxième phrase : attribution « à dater du dépôt » et « jusqu'à l'expiration du délai ».
+  définition allocation_provisoire_servie égal à urgence_attestée_d_ordre_médical_ou_social et (date_d_évaluation >= date_de_dépôt_de_la_demande) et (date_d_évaluation <= fin_de_la_période_provisoire)
+  # TODO juridique : le texte ne précise pas si le jour d'expiration est encore couvert ; l'interface retient la borne incluse.
+  # Article L232-12, deuxième phrase : allocation provisoire non servie hors urgence ou hors période.
+  définition montant_provisoire_servi sous condition non allocation_provisoire_servie conséquence égal à AllocationProvisoireNonServie
+  # Article L232-12, deuxième phrase : montant forfaitaire fixé par décret lorsqu'il est connu.
+  définition montant_provisoire_servi sous condition allocation_provisoire_servie conséquence égal à
+    selon montant_forfaitaire_fixé_par_décret sous forme
+    -- Présent contenu montant : MontantProvisoire contenu montant
+    -- Absent : MontantForfaitaireInconnu
+
+#[test]
+déclaration champ d'application TestApaL232_12UrgenceNonAttestee:
+  demande champ d'application AllocationPersonnaliséeAutonomieL232_12
+
+champ d'application TestApaL232_12UrgenceNonAttestee:
+  # LEGIARTI000031727723, date de début de la version : le cas s’applique dès le premier jour.
+  définition demande.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le 2016-01-15, échéance le 2016-03-15, évaluation dans la période mais urgence non attestée, allocation non servie.
+  définition demande.date_de_dépôt_de_la_demande égal à |2016-01-15|
+  définition demande.urgence_attestée_d_ordre_médical_ou_social égal à faux
+  définition demande.date_d_évaluation égal à |2016-02-01|
+  définition demande.montant_forfaitaire_fixé_par_décret égal à Présent contenu 500 €
+  assertion demande.fin_de_la_période_provisoire = |2016-03-15|
+  assertion demande.allocation_provisoire_servie = faux
+  assertion demande.montant_provisoire_servi = AllocationProvisoireNonServie
+
+#[test]
+déclaration champ d'application TestApaL232_12AvantDepot:
+  demande champ d'application AllocationPersonnaliséeAutonomieL232_12
+
+champ d'application TestApaL232_12AvantDepot:
+  # LEGIARTI000031727723, date de début de la version : le cas s’applique dès le premier jour.
+  définition demande.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation la veille du dépôt, la période n’a pas commencé, allocation non servie.
+  définition demande.date_de_dépôt_de_la_demande égal à |2016-01-15|
+  définition demande.urgence_attestée_d_ordre_médical_ou_social égal à vrai
+  définition demande.date_d_évaluation égal à |2016-01-14|
+  définition demande.montant_forfaitaire_fixé_par_décret égal à Présent contenu 500 €
+  assertion demande.fin_de_la_période_provisoire = |2016-03-15|
+  assertion demande.allocation_provisoire_servie = faux
+  assertion demande.montant_provisoire_servi = AllocationProvisoireNonServie
+
+#[test]
+déclaration champ d'application TestApaL232_12ApresExpiration:
+  demande champ d'application AllocationPersonnaliséeAutonomieL232_12
+
+champ d'application TestApaL232_12ApresExpiration:
+  # LEGIARTI000031727723, date de début de la version : le cas s’applique dès le premier jour.
+  définition demande.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation au lendemain de l’expiration, allocation non servie.
+  définition demande.date_de_dépôt_de_la_demande égal à |2016-01-15|
+  définition demande.urgence_attestée_d_ordre_médical_ou_social égal à vrai
+  définition demande.date_d_évaluation égal à |2016-03-16|
+  définition demande.montant_forfaitaire_fixé_par_décret égal à Présent contenu 500 €
+  assertion demande.fin_de_la_période_provisoire = |2016-03-15|
+  assertion demande.allocation_provisoire_servie = faux
+  assertion demande.montant_provisoire_servi = AllocationProvisoireNonServie
+
+#[test]
+déclaration champ d'application TestApaL232_12JourDuDepot:
+  demande champ d'application AllocationPersonnaliséeAutonomieL232_12
+
+champ d'application TestApaL232_12JourDuDepot:
+  # LEGIARTI000031727723, date de début de la version : le cas s’applique dès le premier jour.
+  définition demande.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le jour du dépôt, borne incluse, allocation servie pour 500 €.
+  définition demande.date_de_dépôt_de_la_demande égal à |2016-01-15|
+  définition demande.urgence_attestée_d_ordre_médical_ou_social égal à vrai
+  définition demande.date_d_évaluation égal à |2016-01-15|
+  définition demande.montant_forfaitaire_fixé_par_décret égal à Présent contenu 500 €
+  assertion demande.fin_de_la_période_provisoire = |2016-03-15|
+  assertion demande.allocation_provisoire_servie = vrai
+  assertion demande.montant_provisoire_servi = MontantProvisoire contenu 500 €
+
+#[test]
+déclaration champ d'application TestApaL232_12JourExpirationArrondi:
+  demande champ d'application AllocationPersonnaliséeAutonomieL232_12
+
+champ d'application TestApaL232_12JourExpirationArrondi:
+  # LEGIARTI000031727723, date de début de la version : le cas s’applique dès le premier jour.
+  définition demande.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le 2016-12-31, expiration ramenée au 2017-02-28, borne incluse, allocation servie pour 300 €.
+  définition demande.date_de_dépôt_de_la_demande égal à |2016-12-31|
+  définition demande.urgence_attestée_d_ordre_médical_ou_social égal à vrai
+  définition demande.date_d_évaluation égal à |2017-02-28|
+  définition demande.montant_forfaitaire_fixé_par_décret égal à Présent contenu 300 €
+  assertion demande.fin_de_la_période_provisoire = |2017-02-28|
+  assertion demande.allocation_provisoire_servie = vrai
+  assertion demande.montant_provisoire_servi = MontantProvisoire contenu 300 €
+
+#[test]
+déclaration champ d'application TestApaL232_12MontantAbsent:
+  demande champ d'application AllocationPersonnaliséeAutonomieL232_12
+
+champ d'application TestApaL232_12MontantAbsent:
+  # LEGIARTI000031727723, date de début de la version : le cas s’applique dès le premier jour.
+  définition demande.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; allocation servie mais montant du décret inconnu.
+  définition demande.date_de_dépôt_de_la_demande égal à |2016-01-15|
+  définition demande.urgence_attestée_d_ordre_médical_ou_social égal à vrai
+  définition demande.date_d_évaluation égal à |2016-02-01|
+  définition demande.montant_forfaitaire_fixé_par_décret égal à Absent
+  assertion demande.fin_de_la_période_provisoire = |2016-03-15|
+  assertion demande.allocation_provisoire_servie = vrai
+  assertion demande.montant_provisoire_servi = MontantForfaitaireInconnu
+```
