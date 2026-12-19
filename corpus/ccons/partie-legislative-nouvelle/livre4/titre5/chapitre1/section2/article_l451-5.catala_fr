@@ -1,0 +1,98 @@
+#### Article L451-5|LEGIARTI000032225309
+
+Le montant des peines d'amende prévues aux articles L. 451-1 à L. 451-4 peut être porté, de manière proportionnée aux avantages tirés du délit, à 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus à la date des faits.
+
+Interface `ConsoL451_5MajorationAmendeChiffreAffaires@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConsoL451_5MajorationAmendeChiffreAffaires:
+  entrée date_d_application contenu date
+  entrée dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits contenu optionnel de argent
+  entrée avant_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits contenu optionnel de argent
+  entrée troisième_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits contenu optionnel de argent
+  résultat chiffre_affaires_moyen_annuel contenu optionnel de argent
+  résultat plafond_de_l_amende_majoree contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL451_5MajorationAmendeChiffreAffaires:
+  # LEGIARTI000032225309, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L451-5, alinéa unique : le chiffre d'affaires moyen annuel est calculé sur les trois derniers chiffres d'affaires annuels connus.
+  définition chiffre_affaires_moyen_annuel égal à
+    selon dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits sous forme
+    -- Présent contenu dernier_chiffre : (
+      selon avant_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits sous forme
+      -- Présent contenu avant_dernier_chiffre : (
+        selon troisième_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits sous forme
+        # Article L451-5, alinéa unique : moyenne arithmétique des trois chiffres d'affaires annuels connus.
+        -- Présent contenu troisième_chiffre : Présent contenu ((dernier_chiffre + avant_dernier_chiffre + troisième_chiffre) * (1,0 / 3,0))
+        -- Absent : Absent)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article L451-5, alinéa unique : le plafond est de 10 % du chiffre d'affaires moyen annuel.
+  # TODO juridique : le texte ne fixe pas d'arrondi au centime du plafond ; calcul exact en euros, arrondi au centime non tranché (écart inférieur à 1 euro).
+  définition plafond_de_l_amende_majoree égal à
+    selon chiffre_affaires_moyen_annuel sous forme
+    # Article L451-5, alinéa unique : 10 % du chiffre d'affaires moyen annuel.
+    -- Présent contenu moyenne : Présent contenu (moyenne * 10%)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesTroisChiffresConnus:
+  essai champ d'application ConsoL451_5MajorationAmendeChiffreAffaires
+
+champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesTroisChiffresConnus:
+  # LEGIARTI000032225309, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; (10 000 € + 20 000 € + 30 000 €) / 3 = 20 000 € ; 10 % = 2 000 €.
+  définition essai.dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 10 000 €
+  définition essai.avant_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 20 000 €
+  définition essai.troisième_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 30 000 €
+  assertion essai.chiffre_affaires_moyen_annuel = Présent contenu 20 000 €
+  assertion essai.plafond_de_l_amende_majoree = Présent contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesDernierChiffreAbsent:
+  essai champ d'application ConsoL451_5MajorationAmendeChiffreAffaires
+
+champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesDernierChiffreAbsent:
+  # LEGIARTI000032225309, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le dernier chiffre d'affaires est inconnu ; les deux sorties valent Absent.
+  définition essai.dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Absent
+  définition essai.avant_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 20 000 €
+  définition essai.troisième_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 30 000 €
+  assertion essai.chiffre_affaires_moyen_annuel = Absent
+  assertion essai.plafond_de_l_amende_majoree = Absent
+
+#[test]
+déclaration champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesAvantDernierChiffreAbsent:
+  essai champ d'application ConsoL451_5MajorationAmendeChiffreAffaires
+
+champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesAvantDernierChiffreAbsent:
+  # LEGIARTI000032225309, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l'avant-dernier chiffre d'affaires est inconnu ; les deux sorties valent Absent.
+  définition essai.dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 10 000 €
+  définition essai.avant_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Absent
+  définition essai.troisième_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 30 000 €
+  assertion essai.chiffre_affaires_moyen_annuel = Absent
+  assertion essai.plafond_de_l_amende_majoree = Absent
+
+#[test]
+déclaration champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesTroisiemeChiffreAbsent:
+  essai champ d'application ConsoL451_5MajorationAmendeChiffreAffaires
+
+champ d'application TestConsoL451_5MajorationAmendeChiffreAffairesTroisiemeChiffreAbsent:
+  # LEGIARTI000032225309, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le troisième dernier chiffre d'affaires est inconnu ; les deux sorties valent Absent.
+  définition essai.dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 10 000 €
+  définition essai.avant_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Présent contenu 20 000 €
+  définition essai.troisième_dernier_chiffre_d_affaires_annuel_connu_à_la_date_des_faits égal à Absent
+  assertion essai.chiffre_affaires_moyen_annuel = Absent
+  assertion essai.plafond_de_l_amende_majoree = Absent
+```
