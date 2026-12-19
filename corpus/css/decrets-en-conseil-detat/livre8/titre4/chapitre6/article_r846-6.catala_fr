@@ -1,0 +1,144 @@
+#### Article R846-6|LEGIARTI000031676181
+
+Les caisses de mutualité sociale agricole assurent le service de la prime d'activité : 1° Lorsque le bénéficiaire, son conjoint, son partenaire lié par un pacte civil de solidarité ou son concubin relève du régime des non-salariés des professions agricoles ; 2° Lorsque le bénéficiaire, son conjoint, son partenaire lié par un pacte civil de solidarité ou son concubin est salarié agricole, chef d'exploitation ou d'entreprise agricole ou artisan rural, sauf si des prestations familiales sont versées à l'un ou à l'autre par une caisse d'allocations familiales.
+
+Interface `ServiceDeLaPrimeDActivitéParLaMSAR846_6@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération R846_6Service:
+  -- R846_6AssuréParLaMSA
+  -- R846_6NonAssuréParLaMSA
+  -- R846_6ServiceÀQualifier
+
+déclaration champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6:
+  entrée date_d_application contenu date
+  entrée relève_du_régime_des_non_salariés_des_professions_agricoles contenu optionnel de booléen
+  entrée est_salarié_agricole_chef_d_exploitation_ou_artisan_rural contenu optionnel de booléen
+  entrée prestations_familiales_versées_par_une_caisse_d_allocations_familiales contenu optionnel de booléen
+  résultat service_par_la_MSA contenu R846_6Service
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6:
+  # LEGIARTI000031676181, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article R846-6, 1° : le bénéficiaire, son conjoint, partenaire ou concubin relève du régime des non-salariés agricoles.
+  définition service_par_la_MSA sous condition
+    relève_du_régime_des_non_salariés_des_professions_agricoles = Présent contenu vrai
+    conséquence égal à R846_6AssuréParLaMSA
+
+  # CSS, article R846-6, 2° : qualité agricole, sans prestations familiales versées par une CAF ; le 1° écarté.
+  définition service_par_la_MSA sous condition
+    est_salarié_agricole_chef_d_exploitation_ou_artisan_rural = Présent contenu vrai
+    et prestations_familiales_versées_par_une_caisse_d_allocations_familiales = Présent contenu faux
+    et non (relève_du_régime_des_non_salariés_des_professions_agricoles = Présent contenu vrai)
+    conséquence égal à R846_6AssuréParLaMSA
+
+  # CSS, article R846-6, 2° : exception des prestations familiales versées par une CAF, hors 1°.
+  définition service_par_la_MSA sous condition
+    relève_du_régime_des_non_salariés_des_professions_agricoles = Présent contenu faux
+    et prestations_familiales_versées_par_une_caisse_d_allocations_familiales = Présent contenu vrai
+    conséquence égal à R846_6NonAssuréParLaMSA
+
+  # CSS, article R846-6 : ni le 1° ni le 2° ne s'appliquent.
+  définition service_par_la_MSA sous condition
+    relève_du_régime_des_non_salariés_des_professions_agricoles = Présent contenu faux
+    et est_salarié_agricole_chef_d_exploitation_ou_artisan_rural = Présent contenu faux
+    et non (prestations_familiales_versées_par_une_caisse_d_allocations_familiales = Présent contenu vrai)
+    conséquence égal à R846_6NonAssuréParLaMSA
+
+  # Interface : lorsqu'une condition nécessaire au choix manque, le service reste à qualifier.
+  définition service_par_la_MSA égal à R846_6ServiceÀQualifier
+
+#[test]
+déclaration champ d'application TestAssureParLeRegimeAgricole:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestAssureParLeRegimeAgricole:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° suffit même si la CAF verse des prestations.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Présent contenu vrai
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Présent contenu vrai
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Présent contenu vrai
+  assertion cas.service_par_la_MSA = R846_6AssuréParLaMSA
+
+#[test]
+déclaration champ d'application TestAssureParQualiteAgricoleSansCaf:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestAssureParQualiteAgricoleSansCaf:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2° s'applique sans l'exception CAF.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Absent
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Présent contenu vrai
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Présent contenu faux
+  assertion cas.service_par_la_MSA = R846_6AssuréParLaMSA
+
+#[test]
+déclaration champ d'application TestNonAssureParQualiteAgricoleAvecCaf:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestNonAssureParQualiteAgricoleAvecCaf:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2° est écarté par l'exception CAF.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Présent contenu faux
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Présent contenu vrai
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Présent contenu vrai
+  assertion cas.service_par_la_MSA = R846_6NonAssuréParLaMSA
+
+#[test]
+déclaration champ d'application TestNonAssureAucunCas:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestNonAssureAucunCas:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ni 1° ni 2°, les prestations sont sans incidence.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Présent contenu faux
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Présent contenu faux
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Absent
+  assertion cas.service_par_la_MSA = R846_6NonAssuréParLaMSA
+
+#[test]
+déclaration champ d'application TestNonAssureCafSansQualiteConnue:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestNonAssureCafSansQualiteConnue:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; hors 1°, la CAF conduit au refus, que le 2° s'applique ou non.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Présent contenu faux
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Absent
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Présent contenu vrai
+  assertion cas.service_par_la_MSA = R846_6NonAssuréParLaMSA
+
+#[test]
+déclaration champ d'application TestAQualifierConditionManquante:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestAQualifierConditionManquante:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° est inconnu, le résultat peut être Assuré ou NonAssuré.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Absent
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Présent contenu faux
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Présent contenu faux
+  assertion cas.service_par_la_MSA = R846_6ServiceÀQualifier
+
+#[test]
+déclaration champ d'application TestAQualifierExceptionManquante:
+  cas champ d'application ServiceDeLaPrimeDActivitéParLaMSAR846_6
+
+champ d'application TestAQualifierExceptionManquante:
+  # LEGIARTI000031676181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'exception CAF est inconnue, le résultat peut être Assuré ou NonAssuré.
+  définition cas.relève_du_régime_des_non_salariés_des_professions_agricoles égal à Présent contenu faux
+  définition cas.est_salarié_agricole_chef_d_exploitation_ou_artisan_rural égal à Présent contenu vrai
+  définition cas.prestations_familiales_versées_par_une_caisse_d_allocations_familiales égal à Absent
+  assertion cas.service_par_la_MSA = R846_6ServiceÀQualifier
+```
