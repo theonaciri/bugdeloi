@@ -1,0 +1,194 @@
+#### Article L353-5|LEGIARTI000031688429
+
+Le conjoint survivant qui n'est pas titulaire d'un avantage personnel de vieillesse d'un régime de base obligatoire et qui satisfait à une condition d'âge a droit à une majoration forfaitaire de sa pension de réversion pour chaque enfant dont il a la charge au sens de l'article L. 161-1 et qui n'a pas atteint un âge déterminé. Cette majoration n'est pas due lorsque le conjoint survivant bénéficie ou est susceptible de bénéficier de prestations pour charge d'enfant du chef du décès de l'assuré dans le régime obligatoire d'assurance vieillesse de base dont celui-ci relevait. Elle est revalorisée dans les conditions prévues à l'article L. 161-23-1. Le bénéfice de cette majoration est supprimé lorsque l'une des conditions mentionnées au premier alinéa cesse d'être remplie, à l'exception de la condition d'âge exigée du titulaire. Les dispositions du présent article s'appliquent également aux conjoints mentionnés aux articles L. 353-2 et L. 353-3.
+
+Interface `MajorationPensionReversionL353_5@v1`. Version applicable à compter du 2015-12-23, sans date de fin connue.
+
+L’appelant fournit la date d’application, les trois appréciations du premier alinéa et le nombre d’enfants à charge sous l’âge déterminé ; les sorties disent si la majoration forfaitaire est due, à qualifier ou exclue, et combien de majorations compter. La même règle est réévaluée à `date_d_application`, ce qui traduit la suppression du bénéfice lorsqu’une condition du premier alinéa cesse d’être remplie, sauf la condition d’âge du titulaire ; la revalorisation (article L. 161-23-1) et l’extension aux conjoints des articles L. 353-2 et L. 353-3 sont hors périmètre.
+
+```catala
+déclaration énumération L353_5Appreciation:
+  -- AppreciationSatisfaite
+  -- AppreciationNonSatisfaite
+  -- AppreciationAQualifier
+
+déclaration énumération L353_5Droit:
+  -- DroitALaMajoration
+  -- PasDeDroitALaMajoration
+  -- DroitAQualifier
+
+déclaration champ d'application MajorationPensionReversionL353_5:
+  entrée date_d_application contenu date
+  entrée titulaire_avantage_personnel_vieillesse contenu L353_5Appreciation
+  entrée condition_d_age_remplie contenu L353_5Appreciation
+  entrée nombre_enfants_charges_sous_l_age_determine contenu entier
+  entrée beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces contenu L353_5Appreciation
+  résultat droit_a_la_majoration contenu L353_5Droit
+  résultat nombre_de_majorations contenu optionnel de entier
+
+champ d'application MajorationPensionReversionL353_5:
+  # LEGIARTI000031688429, version applicable du 2015-12-23 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-23|
+
+  # CSS, article L353-5, premier alinéa : le conjoint titulaire d’un avantage personnel
+  # de vieillesse, dont la condition d’âge n’est pas remplie, qui bénéficie ou est
+  # susceptible de bénéficier de prestations pour charge d’enfant du chef du décès, ou
+  # qui n’a aucun enfant à charge sous l’âge déterminé, n’a pas droit à la majoration.
+  définition droit_a_la_majoration égal à
+    si titulaire_avantage_personnel_vieillesse = AppreciationSatisfaite
+    ou condition_d_age_remplie = AppreciationNonSatisfaite
+    ou beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces = AppreciationSatisfaite
+    # CSS, article L353-5, premier alinéa : aucun enfant à charge sous l’âge déterminé.
+    ou nombre_enfants_charges_sous_l_age_determine = 0
+    alors PasDeDroitALaMajoration
+    # CSS, article L353-5, premier alinéa : une appréciation à qualifier empêche de conclure.
+    sinon si titulaire_avantage_personnel_vieillesse = AppreciationAQualifier
+    ou condition_d_age_remplie = AppreciationAQualifier
+    ou beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces = AppreciationAQualifier
+    alors DroitAQualifier
+    # CSS, article L353-5, premier alinéa : aucune exclusion ni appréciation à qualifier.
+    sinon DroitALaMajoration
+
+  # CSS, article L353-5, premier alinéa : une majoration par enfant à charge sous l’âge
+  # déterminé lorsque le droit est ouvert, rien sinon.
+  définition nombre_de_majorations égal à
+    selon droit_a_la_majoration sous forme
+    -- DroitALaMajoration : Présent contenu nombre_enfants_charges_sous_l_age_determine
+    -- PasDeDroitALaMajoration : Absent
+    -- DroitAQualifier : Absent
+
+#[test]
+déclaration champ d'application TestMajorationDroitOuvert:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationDroitOuvert:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux enfants à charge ouvrent deux majorations.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationNonSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 2
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = DroitALaMajoration
+  assertion cas.nombre_de_majorations = Présent contenu 2
+
+#[test]
+déclaration champ d'application TestMajorationAvantagePersonnel:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationAvantagePersonnel:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le conjoint est titulaire d’un avantage personnel de vieillesse, la majoration est refusée.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 2
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = PasDeDroitALaMajoration
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationConditionDAgeNonRemplie:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationConditionDAgeNonRemplie:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la condition d’âge n’est pas remplie, la majoration est refusée.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationNonSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationNonSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 2
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = PasDeDroitALaMajoration
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationPrestationsChargeEnfant:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationPrestationsChargeEnfant:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le conjoint bénéficie de prestations pour charge d’enfant du chef du décès, la majoration est refusée.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationNonSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 2
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationSatisfaite
+  assertion cas.droit_a_la_majoration = PasDeDroitALaMajoration
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationAucunEnfant:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationAucunEnfant:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun enfant à charge sous l’âge déterminé, la majoration est refusée.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationNonSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 0
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = PasDeDroitALaMajoration
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationAvantageAQualifier:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationAvantageAQualifier:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le titulaire de l’avantage personnel n’est pas établi, le droit reste à qualifier.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationAQualifier
+  définition cas.condition_d_age_remplie égal à AppreciationSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 1
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = DroitAQualifier
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationAgeAQualifier:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationAgeAQualifier:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la condition d’âge n’est pas établie, le droit reste à qualifier.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationNonSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationAQualifier
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 1
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = DroitAQualifier
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationPrestationsAQualifier:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationPrestationsAQualifier:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le bénéfice des prestations pour charge d’enfant n’est pas établi, le droit reste à qualifier.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationNonSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationSatisfaite
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 1
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationAQualifier
+  assertion cas.droit_a_la_majoration = DroitAQualifier
+  assertion cas.nombre_de_majorations = Absent
+
+#[test]
+déclaration champ d'application TestMajorationExclusionPrioritaire:
+  cas champ d'application MajorationPensionReversionL353_5
+
+champ d'application TestMajorationExclusionPrioritaire:
+  # LEGIARTI000031688429, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’avantage personnel exclut le droit même si l’âge reste à qualifier.
+  définition cas.titulaire_avantage_personnel_vieillesse égal à AppreciationSatisfaite
+  définition cas.condition_d_age_remplie égal à AppreciationAQualifier
+  définition cas.nombre_enfants_charges_sous_l_age_determine égal à 1
+  définition cas.beneficie_de_prestations_pour_charge_d_enfant_du_chef_du_deces égal à AppreciationNonSatisfaite
+  assertion cas.droit_a_la_majoration = PasDeDroitALaMajoration
+  assertion cas.nombre_de_majorations = Absent
+```
