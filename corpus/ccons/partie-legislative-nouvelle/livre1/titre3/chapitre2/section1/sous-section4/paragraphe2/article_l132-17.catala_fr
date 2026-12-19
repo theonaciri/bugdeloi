@@ -1,0 +1,127 @@
+#### Article L132-17|LEGIARTI000032227071
+
+La violation de l'interdiction mentionnée à l'article L. 121-12 est punie d'un emprisonnement de deux ans et d'une amende de 300 000 euros. Le montant de l'amende peut être porté, de manière proportionnée aux avantages tirés du délit, à 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus à la date des faits.
+
+Interface `ConsoL132_17@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualification de la violation de l’interdiction mentionnée à l’article L. 121-12 et, lorsqu’ils sont connus, les trois derniers chiffres d’affaires annuels. La sortie distingue la sanction encourue, le hors-champ et la sanction à qualifier ; les peines fixes restent calculées même si les chiffres d’affaires manquent.
+
+```catala
+déclaration énumération ConsoL132_17Issue:
+  -- ConsoL132_17SanctionEncourue
+  -- ConsoL132_17HorsChamp
+  -- ConsoL132_17SanctionÀQualifier
+
+déclaration champ d'application ConsoL132_17:
+  entrée date_d_application contenu date
+  entrée violation_de_l_interdiction_mentionnée_à_L121_12 contenu optionnel de booléen
+  entrée chiffres_d_affaires_annuels_connus_à_la_date_des_faits contenu optionnel de liste de argent
+  résultat issue contenu ConsoL132_17Issue
+  résultat emprisonnement_maximal_en_annees contenu optionnel de entier
+  résultat amende_fixe_encourue contenu optionnel de argent
+  résultat plafond_proportionnel_du_chiffre_d_affaires contenu optionnel de argent
+
+champ d'application ConsoL132_17:
+  # LEGIARTI000032227071, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L132-17, première phrase : la sanction est encourue si la violation est établie, hors champ si elle ne l’est pas, à qualifier si la qualification manque.
+  définition issue égal à
+    selon violation_de_l_interdiction_mentionnée_à_L121_12 sous forme
+    -- Présent contenu violation_etablie :
+      si violation_etablie alors ConsoL132_17SanctionEncourue
+      sinon ConsoL132_17HorsChamp
+    -- Absent : ConsoL132_17SanctionÀQualifier
+
+  # Article L132-17, première phrase : deux ans d’emprisonnement.
+  définition emprisonnement_maximal_en_annees égal à
+    si issue = ConsoL132_17SanctionEncourue alors Présent contenu 2 sinon Absent
+
+  # Article L132-17, première phrase : amende fixe de 300 000 euros.
+  définition amende_fixe_encourue égal à
+    si issue = ConsoL132_17SanctionEncourue alors Présent contenu 300 000 € sinon Absent
+
+  # TODO juridique : le texte ne fixe pas d’arrondi pour le plafond proportionnel ; Catala arrondit au centime, l’écart possible restant inférieur à 1 €.
+  définition plafond_proportionnel_du_chiffre_d_affaires égal à
+    si issue = ConsoL132_17SanctionEncourue alors
+      selon chiffres_d_affaires_annuels_connus_à_la_date_des_faits sous forme
+      # Article L132-17, deuxième phrase : 10 % du chiffre d’affaires moyen annuel, calculé sur les trois derniers chiffres d’affaires annuels connus ; le moyen est la somme divisée par trois.
+      -- Présent contenu l : si (nombre de l) = 3 alors Présent contenu ((Argent.somme de l) * (10% / 3,0)) sinon Absent
+      -- Absent : Absent
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_17SanctionAvecChiffres:
+  cas champ d'application ConsoL132_17
+
+champ d'application TestConsoL132_17SanctionAvecChiffres:
+  # LEGIARTI000032227071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : violation établie et trois chiffres d’affaires de 1 000 €, 2 000 € et 3 000 €, absents du texte ; moyenne 2 000 €, plafond 200 €.
+  définition cas.violation_de_l_interdiction_mentionnée_à_L121_12 égal à Présent contenu vrai
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Présent contenu [1 000 €; 2 000 €; 3 000 €]
+  assertion cas.issue = ConsoL132_17SanctionEncourue
+  assertion cas.emprisonnement_maximal_en_annees = Présent contenu 2
+  assertion cas.amende_fixe_encourue = Présent contenu 300 000 €
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestConsoL132_17SanctionSansChiffres:
+  cas champ d'application ConsoL132_17
+
+champ d'application TestConsoL132_17SanctionSansChiffres:
+  # LEGIARTI000032227071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : violation établie, chiffres d’affaires non reçus, absents du texte ; les peines fixes restent dues.
+  définition cas.violation_de_l_interdiction_mentionnée_à_L121_12 égal à Présent contenu vrai
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Absent
+  assertion cas.issue = ConsoL132_17SanctionEncourue
+  assertion cas.emprisonnement_maximal_en_annees = Présent contenu 2
+  assertion cas.amende_fixe_encourue = Présent contenu 300 000 €
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_17SanctionListeIncomplète:
+  cas champ d'application ConsoL132_17
+
+champ d'application TestConsoL132_17SanctionListeIncomplète:
+  # LEGIARTI000032227071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : violation établie mais seulement deux chiffres d’affaires reçus, absents du texte ; le plafond proportionnel n’est pas calculable.
+  définition cas.violation_de_l_interdiction_mentionnée_à_L121_12 égal à Présent contenu vrai
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Présent contenu [1 000 €; 2 000 €]
+  assertion cas.issue = ConsoL132_17SanctionEncourue
+  assertion cas.emprisonnement_maximal_en_annees = Présent contenu 2
+  assertion cas.amende_fixe_encourue = Présent contenu 300 000 €
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_17HorsChamp:
+  cas champ d'application ConsoL132_17
+
+champ d'application TestConsoL132_17HorsChamp:
+  # LEGIARTI000032227071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : violation non établie et chiffres d’affaires pourtant reçus, valeurs absentes du texte ; aucune peine n’est prononcée.
+  définition cas.violation_de_l_interdiction_mentionnée_à_L121_12 égal à Présent contenu faux
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Présent contenu [1 000 €; 2 000 €; 3 000 €]
+  assertion cas.issue = ConsoL132_17HorsChamp
+  assertion cas.emprisonnement_maximal_en_annees = Absent
+  assertion cas.amende_fixe_encourue = Absent
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_17SanctionÀQualifier:
+  cas champ d'application ConsoL132_17
+
+champ d'application TestConsoL132_17SanctionÀQualifier:
+  # LEGIARTI000032227071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : qualification non reçue et chiffres d’affaires pourtant reçus, valeurs absentes du texte ; les sorties optionnelles restent indéterminées.
+  définition cas.violation_de_l_interdiction_mentionnée_à_L121_12 égal à Absent
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Présent contenu [1 000 €; 2 000 €; 3 000 €]
+  assertion cas.issue = ConsoL132_17SanctionÀQualifier
+  assertion cas.emprisonnement_maximal_en_annees = Absent
+  assertion cas.amende_fixe_encourue = Absent
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+```

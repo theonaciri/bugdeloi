@@ -1,0 +1,124 @@
+#### Article L132-14|LEGIARTI000032227083
+
+Le fait d'abuser de la faiblesse ou de l'ignorance d'une personne au sens des articles L. 121-8 à L. 121-10 est puni d'un emprisonnement de trois ans et d'une amende de 375 000 euros. Le montant de l'amende peut être porté, de manière proportionnée aux avantages tirés du délit, à 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus à la date des faits.
+
+Interface `ConsoL132_14@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL132_14Issue:
+  -- ConsoL132_14SanctionEncourue
+  -- ConsoL132_14HorsChamp
+  -- ConsoL132_14SanctionÀQualifier
+
+déclaration champ d'application ConsoL132_14:
+  entrée date_d_application contenu date
+  entrée appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne_au_sens_des_articles_L121_8_à_L121_10 contenu optionnel de booléen
+  entrée chiffres_d_affaires_annuels_connus_à_la_date_des_faits contenu optionnel de liste de argent
+  résultat issue contenu ConsoL132_14Issue
+  résultat emprisonnement_maximal_en_annees contenu optionnel de entier
+  résultat amende_fixe_encourue contenu optionnel de argent
+  résultat plafond_proportionnel_du_chiffre_d_affaires contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL132_14:
+  # LEGIARTI000032227083, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L132-14, première phrase : le fait établi, non établi, ou la qualification manquante.
+  définition issue égal à
+    selon appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne_au_sens_des_articles_L121_8_à_L121_10 sous forme
+    # Article L132-14, première phrase : l'appréciation est reçue ; vrai si l'abus de faiblesse ou d'ignorance est établi.
+    -- Présent contenu appréciation : (si appréciation alors ConsoL132_14SanctionEncourue sinon ConsoL132_14HorsChamp)
+    # Article L132-14, première phrase : la qualification n'est pas reçue, la sanction n'est pas qualifiable.
+    -- Absent : ConsoL132_14SanctionÀQualifier
+
+  # Article L132-14, première phrase : trois ans d'emprisonnement.
+  définition emprisonnement_maximal_en_annees égal à
+    selon issue sous forme
+    # Article L132-14, première phrase : emprisonnement de trois ans.
+    -- ConsoL132_14SanctionEncourue : Présent contenu 3
+    -- ConsoL132_14HorsChamp : Absent
+    -- ConsoL132_14SanctionÀQualifier : Absent
+
+  # Article L132-14, première phrase : amende de 375 000 euros.
+  définition amende_fixe_encourue égal à
+    selon issue sous forme
+    # Article L132-14, première phrase : amende de 375 000 euros.
+    -- ConsoL132_14SanctionEncourue : Présent contenu 375 000 €
+    -- ConsoL132_14HorsChamp : Absent
+    -- ConsoL132_14SanctionÀQualifier : Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime à chaque opération, l'écart possible reste inférieur à 1 €.
+  # Article L132-14, deuxième phrase : le plafond de 10 % du chiffre d'affaires moyen annuel n'est calculable que si les trois chiffres d'affaires sont connus.
+  définition plafond_proportionnel_du_chiffre_d_affaires égal à
+    selon chiffres_d_affaires_annuels_connus_à_la_date_des_faits sous forme
+    # Article L132-14, deuxième phrase : 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus à la date des faits.
+    -- Présent contenu chiffres : si issue = ConsoL132_14SanctionEncourue alors Présent contenu (((Argent.somme de chiffres) / 3,0) * 0,1) sinon Absent
+    # Article L132-14, deuxième phrase : les chiffres d'affaires ne sont pas reçus ; ce défaut ne vaut jamais zéro.
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_14FaitEtabliAvecChiffres:
+  cas champ d'application ConsoL132_14
+
+champ d'application TestConsoL132_14FaitEtabliAvecChiffres:
+  # LEGIARTI000032227083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait est établi et les trois chiffres d'affaires sont connus.
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne_au_sens_des_articles_L121_8_à_L121_10 égal à Présent contenu vrai
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Présent contenu [100 000 €; 200 000 €; 300 000 €]
+  # Calcul attendu : moyenne de 200 000 € sur les trois exercices, plafond de 10 % = 20 000 €.
+  assertion cas.issue = ConsoL132_14SanctionEncourue
+  assertion cas.emprisonnement_maximal_en_annees = Présent contenu 3
+  assertion cas.amende_fixe_encourue = Présent contenu 375 000 €
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Présent contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestConsoL132_14FaitEtabliSansChiffres:
+  cas champ d'application ConsoL132_14
+
+champ d'application TestConsoL132_14FaitEtabliSansChiffres:
+  # LEGIARTI000032227083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait est établi mais les chiffres d'affaires ne sont pas reçus.
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne_au_sens_des_articles_L121_8_à_L121_10 égal à Présent contenu vrai
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Absent
+  # Calcul attendu : les peines fixes restent dues ; le plafond proportionnel n'est pas calculable.
+  assertion cas.issue = ConsoL132_14SanctionEncourue
+  assertion cas.emprisonnement_maximal_en_annees = Présent contenu 3
+  assertion cas.amende_fixe_encourue = Présent contenu 375 000 €
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_14FaitNonEtabli:
+  cas champ d'application ConsoL132_14
+
+champ d'application TestConsoL132_14FaitNonEtabli:
+  # LEGIARTI000032227083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait n'est pas établi, les chiffres sont fournis pour vérifier qu'ils sont ignorés.
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne_au_sens_des_articles_L121_8_à_L121_10 égal à Présent contenu faux
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Présent contenu [100 000 €; 200 000 €; 300 000 €]
+  # Calcul attendu : hors du champ de la sanction, aucune sortie n'est renseignée et la sortie n'est pas 0 €.
+  assertion cas.issue = ConsoL132_14HorsChamp
+  assertion cas.emprisonnement_maximal_en_annees = Absent
+  assertion cas.amende_fixe_encourue = Absent
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_14QualificationAbsente:
+  cas champ d'application ConsoL132_14
+
+champ d'application TestConsoL132_14QualificationAbsente:
+  # LEGIARTI000032227083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni la qualification ni les chiffres d'affaires ne sont reçus.
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne_au_sens_des_articles_L121_8_à_L121_10 égal à Absent
+  définition cas.chiffres_d_affaires_annuels_connus_à_la_date_des_faits égal à Absent
+  # Calcul attendu : la qualification manque, aucune sortie n'est renseignée.
+  assertion cas.issue = ConsoL132_14SanctionÀQualifier
+  assertion cas.emprisonnement_maximal_en_annees = Absent
+  assertion cas.amende_fixe_encourue = Absent
+  assertion cas.plafond_proportionnel_du_chiffre_d_affaires = Absent
+```
