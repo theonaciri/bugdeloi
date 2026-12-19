@@ -1,0 +1,105 @@
+#### Article L312-53|LEGIARTI000032226074
+
+Dans les cas de résolution du contrat de vente ou de prestations de services prévus à l'article L. 312-52, le vendeur ou le prestataire de services rembourse, sur simple demande, toute somme que l'acheteur aurait versée d'avance sur le prix.
+
+Interface `ConsoL312_53RemboursementAcompte@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualification du cas de résolution prévu à l’article L. 312-52, la présence d’une demande de remboursement et la somme versée d’avance sur le prix ; la sortie donne l’issue et, si la demande est formée dans un cas de résolution, le montant à rembourser.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL312_53RésolutionL312_52:
+  -- ConsoL312_53RésolutionPrévueParL312_52
+  -- ConsoL312_53AucuneRésolutionPrévueParL312_52
+  -- ConsoL312_53SituationInconnue
+
+déclaration énumération ConsoL312_53Issue:
+  -- ConsoL312_53HorsChamp
+  -- ConsoL312_53AucuneDemande
+  -- ConsoL312_53RemboursementDû contenu argent
+  -- ConsoL312_53ÀQualifier
+
+déclaration champ d'application ConsoL312_53RemboursementAcompte:
+  entrée date_d_application contenu date
+  entrée résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 contenu ConsoL312_53RésolutionL312_52
+  entrée demande_de_remboursement_formée_par_l_acheteur contenu booléen
+  entrée somme_versée_d_avance_sur_le_prix_par_l_acheteur contenu argent
+  résultat issue contenu ConsoL312_53Issue
+
+# Corps : l'assertion de date va d'abord dans le champ d'application, puis les règles.
+champ d'application ConsoL312_53RemboursementAcompte:
+  # LEGIARTI000032226074, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-53, alinéa unique : hors des cas de résolution prévus à l’article L. 312-52, aucun remboursement n’est dû.
+  définition issue sous condition résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 = ConsoL312_53AucuneRésolutionPrévueParL312_52 conséquence égal à ConsoL312_53HorsChamp
+
+  # Article L312-53, alinéa unique : si la situation de résolution est inconnue, l’issue reste à qualifier.
+  définition issue sous condition résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 = ConsoL312_53SituationInconnue conséquence égal à ConsoL312_53ÀQualifier
+
+  # Article L312-53, alinéa unique : dans un cas de résolution prévu, l’absence de demande n’ouvre pas le remboursement.
+  définition issue sous condition résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 = ConsoL312_53RésolutionPrévueParL312_52 et non demande_de_remboursement_formée_par_l_acheteur conséquence égal à ConsoL312_53AucuneDemande
+
+  # Article L312-53, alinéa unique : sur simple demande, le vendeur rembourse toute somme versée d’avance sur le prix.
+  définition issue sous condition résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 = ConsoL312_53RésolutionPrévueParL312_52 et demande_de_remboursement_formée_par_l_acheteur conséquence égal à ConsoL312_53RemboursementDû contenu somme_versée_d_avance_sur_le_prix_par_l_acheteur
+
+#[test]
+déclaration champ d'application TestConsoL312_53RemboursementSurDemande:
+  cas champ d'application ConsoL312_53RemboursementAcompte
+
+champ d'application TestConsoL312_53RemboursementSurDemande:
+  # LEGIARTI000032226074, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : résolution prévue et demande formée, absentes du texte.
+  définition cas.résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 égal à ConsoL312_53RésolutionPrévueParL312_52
+  définition cas.demande_de_remboursement_formée_par_l_acheteur égal à vrai
+  # Article L312-53, alinéa unique : le remboursement porte la somme versée d’avance ; 100,00 € est une valeur d’essai.
+  définition cas.somme_versée_d_avance_sur_le_prix_par_l_acheteur égal à 100,00 €
+  # Article L312-53, alinéa unique : le montant dû est exactement la somme versée d’avance.
+  assertion cas.issue = ConsoL312_53RemboursementDû contenu 100,00 €
+
+#[test]
+déclaration champ d'application TestConsoL312_53SansDemande:
+  cas champ d'application ConsoL312_53RemboursementAcompte
+
+champ d'application TestConsoL312_53SansDemande:
+  # LEGIARTI000032226074, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : résolution prévue, demande absente.
+  définition cas.résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 égal à ConsoL312_53RésolutionPrévueParL312_52
+  définition cas.demande_de_remboursement_formée_par_l_acheteur égal à faux
+  # Article L312-53, alinéa unique : la somme versée d’avance n’est remboursée que sur demande ; 100,00 € est une valeur d’essai.
+  définition cas.somme_versée_d_avance_sur_le_prix_par_l_acheteur égal à 100,00 €
+  # Article L312-53, alinéa unique : sans demande, aucune somme n’est remboursée.
+  assertion cas.issue = ConsoL312_53AucuneDemande
+
+#[test]
+déclaration champ d'application TestConsoL312_53HorsChamp:
+  cas champ d'application ConsoL312_53RemboursementAcompte
+
+champ d'application TestConsoL312_53HorsChamp:
+  # LEGIARTI000032226074, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucune résolution prévue à L. 312-52, même si une demande est formée.
+  définition cas.résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 égal à ConsoL312_53AucuneRésolutionPrévueParL312_52
+  définition cas.demande_de_remboursement_formée_par_l_acheteur égal à vrai
+  # Article L312-53, alinéa unique : hors des cas de L. 312-52, la somme versée d’avance n’est pas remboursée ; 100,00 € est une valeur d’essai.
+  définition cas.somme_versée_d_avance_sur_le_prix_par_l_acheteur égal à 100,00 €
+  # Article L312-53, alinéa unique : l’article ne s’applique pas hors de son champ.
+  assertion cas.issue = ConsoL312_53HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_53SituationInconnue:
+  cas champ d'application ConsoL312_53RemboursementAcompte
+
+champ d'application TestConsoL312_53SituationInconnue:
+  # LEGIARTI000032226074, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la qualification du cas de résolution est inconnue, même si une demande est formée.
+  définition cas.résolution_du_contrat_de_vente_ou_de_prestations_selon_L312_52 égal à ConsoL312_53SituationInconnue
+  définition cas.demande_de_remboursement_formée_par_l_acheteur égal à vrai
+  # Article L312-53, alinéa unique : le montant éventuel dépend de la qualification de la résolution ; 100,00 € est une valeur d’essai.
+  définition cas.somme_versée_d_avance_sur_le_prix_par_l_acheteur égal à 100,00 €
+  # Article L312-53, alinéa unique : une situation inconnue ne permet pas de conclure au remboursement.
+  assertion cas.issue = ConsoL312_53ÀQualifier
+```
