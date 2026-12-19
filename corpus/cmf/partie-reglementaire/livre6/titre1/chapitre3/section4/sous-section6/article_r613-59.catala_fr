@@ -1,0 +1,179 @@
+#### Article R613-59|LEGIARTI000031185874
+
+Pour l'application de l'article L. 613-50-6, les services et infrastructures mentionnés au III de cet article sont fournis : 1° Aux conditions prévues par un accord conclu avec la personne soumise à une procédure de résolution lorsqu'ils ont été fournis aux termes de cet accord immédiatement avant l'application d'une mesure de résolution ; 2° En l'absence d'un tel accord ou lorsque cet accord a expiré, aux conditions du marché.
+
+Interface `ServicesRésolutionR613_59@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatAccordR613_59:
+  -- AccordEnVigueurR613_59
+  -- AccordExpiréR613_59
+  -- SansAccordR613_59
+  -- ÉtatAccordInconnuR613_59
+
+déclaration énumération ÉtatFournitureR613_59:
+  -- FournitureSousAccordR613_59
+  -- FournitureHorsAccordR613_59
+  -- FournitureInconnueR613_59
+
+déclaration énumération ImmédiatetéFournitureR613_59:
+  -- ImmédiatetéRetenueR613_59
+  -- ImmédiatetéÉcartéeR613_59
+
+déclaration énumération ConditionsApplicablesR613_59:
+  -- ConditionsDeLAccordR613_59
+  -- ConditionsDuMarchéR613_59
+  -- ConditionsÀQualifierR613_59
+  -- ConditionsNonRégiesR613_59
+
+déclaration champ d'application ServicesRésolutionR613_59:
+  entrée date_d_application contenu date
+  entrée état_de_l_accord contenu ÉtatAccordR613_59
+  entrée fourniture_avant_la_mesure contenu ÉtatFournitureR613_59
+  entrée appréciation_immédiateté_de_la_fourniture contenu optionnel de ImmédiatetéFournitureR613_59
+  résultat conditions_applicables contenu ConditionsApplicablesR613_59
+
+champ d'application ServicesRésolutionR613_59:
+  # LEGIARTI000031185874, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Article R613-59, 2° : en l'absence d'accord ou lorsque l'accord a expiré, conditions du marché.
+  définition conditions_applicables sous condition
+    état_de_l_accord = AccordExpiréR613_59 ou
+    état_de_l_accord = SansAccordR613_59
+    conséquence égal à ConditionsDuMarchéR613_59
+
+  # Article R613-59, 1° : services fournis aux termes de l'accord immédiatement avant la mesure.
+  définition conditions_applicables sous condition
+    état_de_l_accord = AccordEnVigueurR613_59 et
+    fourniture_avant_la_mesure = FournitureSousAccordR613_59 et
+    (appréciation_immédiateté_de_la_fourniture = Présent contenu ImmédiatetéRetenueR613_59)
+    conséquence égal à ConditionsDeLAccordR613_59
+
+  # Article R613-59 : accord en vigueur mais services fournis hors de ses termes ; ni le 1° ni le 2° ne s'appliquent (candidat VIDE).
+  définition conditions_applicables sous condition
+    état_de_l_accord = AccordEnVigueurR613_59 et
+    fourniture_avant_la_mesure = FournitureHorsAccordR613_59
+    conséquence égal à ConditionsNonRégiesR613_59
+
+  # Article R613-59 : accord en vigueur et fourniture sous accord, mais non immédiatement antérieure ; aucun alinéa ne s'applique (candidat VIDE).
+  définition conditions_applicables sous condition
+    état_de_l_accord = AccordEnVigueurR613_59 et
+    fourniture_avant_la_mesure = FournitureSousAccordR613_59 et
+    (appréciation_immédiateté_de_la_fourniture = Présent contenu ImmédiatetéÉcartéeR613_59)
+    conséquence égal à ConditionsNonRégiesR613_59
+
+  # Article R613-59 : état ou fourniture inconnu, ou immédiateté non tranchée ; les conditions restent à qualifier.
+  définition conditions_applicables sous condition
+    état_de_l_accord = ÉtatAccordInconnuR613_59 ou
+    (état_de_l_accord = AccordEnVigueurR613_59 et
+     fourniture_avant_la_mesure = FournitureInconnueR613_59) ou
+    (état_de_l_accord = AccordEnVigueurR613_59 et
+     fourniture_avant_la_mesure = FournitureSousAccordR613_59 et
+     appréciation_immédiateté_de_la_fourniture = Absent)
+    conséquence égal à ConditionsÀQualifierR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_AccordRetenu:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_AccordRetenu:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord en vigueur et fourniture sous accord immédiatement antérieure → conditions de l'accord (1°).
+  définition cas.état_de_l_accord égal à AccordEnVigueurR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureSousAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Présent contenu ImmédiatetéRetenueR613_59
+  assertion cas.conditions_applicables = ConditionsDeLAccordR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_AccordExpiré:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_AccordExpiré:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord expiré, la fourniture et l'immédiateté ne changent rien → conditions du marché (2°).
+  définition cas.état_de_l_accord égal à AccordExpiréR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureSousAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Présent contenu ImmédiatetéRetenueR613_59
+  assertion cas.conditions_applicables = ConditionsDuMarchéR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_SansAccord:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_SansAccord:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun accord conclu → conditions du marché (2°), même sans appréciation.
+  définition cas.état_de_l_accord égal à SansAccordR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureHorsAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Absent
+  assertion cas.conditions_applicables = ConditionsDuMarchéR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_FournitureHorsAccord:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_FournitureHorsAccord:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord en vigueur mais fourniture hors accord → aucun alinéa ne s'applique (candidat VIDE).
+  définition cas.état_de_l_accord égal à AccordEnVigueurR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureHorsAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Absent
+  assertion cas.conditions_applicables = ConditionsNonRégiesR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_ImmédiatetéÉcartée:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_ImmédiatetéÉcartée:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fourniture sous accord mais non immédiatement antérieure → aucun alinéa (candidat VIDE).
+  définition cas.état_de_l_accord égal à AccordEnVigueurR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureSousAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Présent contenu ImmédiatetéÉcartéeR613_59
+  assertion cas.conditions_applicables = ConditionsNonRégiesR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_ÉtatInconnu:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_ÉtatInconnu:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'accord inconnu → conditions à qualifier.
+  définition cas.état_de_l_accord égal à ÉtatAccordInconnuR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureSousAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Présent contenu ImmédiatetéRetenueR613_59
+  assertion cas.conditions_applicables = ConditionsÀQualifierR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_FournitureInconnue:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_FournitureInconnue:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fourniture inconnue → conditions à qualifier.
+  définition cas.état_de_l_accord égal à AccordEnVigueurR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureInconnueR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Présent contenu ImmédiatetéRetenueR613_59
+  assertion cas.conditions_applicables = ConditionsÀQualifierR613_59
+
+#[test]
+déclaration champ d'application TestServicesRésolutionR613_59_ImmédiatetéAbsente:
+  cas champ d'application ServicesRésolutionR613_59
+
+champ d'application TestServicesRésolutionR613_59_ImmédiatetéAbsente:
+  # LEGIARTI000031185874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immédiateté non tranchée → conditions à qualifier.
+  définition cas.état_de_l_accord égal à AccordEnVigueurR613_59
+  définition cas.fourniture_avant_la_mesure égal à FournitureSousAccordR613_59
+  définition cas.appréciation_immédiateté_de_la_fourniture égal à Absent
+  assertion cas.conditions_applicables = ConditionsÀQualifierR613_59
+```

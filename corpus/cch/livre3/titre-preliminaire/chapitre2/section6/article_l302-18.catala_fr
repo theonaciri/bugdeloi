@@ -1,0 +1,145 @@
+#### Article L302-18|LEGIARTI000031322569
+
+Le plan local de lutte contre l'habitat indigne comporte les éléments suivants : 1° Un repérage exhaustif des différentes formes d'habitat indigne et informel présentes sur le territoire de la commune ou des différentes communes incluses dans le périmètre de l'établissement public de coopération intercommunale, comprenant l'indication de l'état technique et sanitaire des locaux d'habitation ainsi que, le cas échéant, la mention de la situation des constructions au regard de la propriété du terrain d'assiette, ainsi que leur localisation au regard des risques naturels ; 2° La définition des objectifs quantitatifs et qualitatifs du traitement de l'habitat indigne et informel, tant en matière de politique urbaine que de politique sociale, au vu des différentes situations analysées ; 3° L'affichage des priorités d'action pour la durée du programme, résultant de l'analyse des urgences sur les plans sanitaire et social, en incluant les situations de grave exposition aux risques naturels, accompagné d'un calendrier prévisionnel ; 4° L'affichage des moyens techniques, humains et financiers à mettre en œuvre ainsi que la programmation des procédures juridiques et opérationnelles à engager pour traiter les urgences repérées ; 5° L'indication des modes de mise en œuvre du programme, de son pilotage et de son évaluation. La mise en œuvre du plan local de lutte contre l'habitat indigne fait l'objet d'un protocole d'accord signé entre les communes ou l'établissement public de coopération intercommunale concerné et l'Etat, associant, le cas échéant, d'autres collectivités ou organismes publics. Ce protocole d'accord précise les objectifs et actions à engager pendant la durée du plan.
+
+Interface `PlanLocalLutteHabitatIndigne@v1`. Version applicable à compter du 2015-10-16, sans date de fin connue.
+
+L'appelant fournit l'état de présence de chacun des cinq éléments du plan et la signature constatée du protocole d'accord ; `completude_du_plan` en déduit la complétude du plan, et `conformite_du_protocole` la conformité du protocole.
+
+```catala
+déclaration énumération EtatElement:
+  -- ElementPresent
+  -- ElementManquant
+  -- ElementInconnu
+
+déclaration énumération EtatProtocole:
+  -- ProtocoleSigne
+  -- ProtocoleNonSigne
+  -- ProtocoleInconnu
+
+déclaration énumération CompletudePlan:
+  -- PlanComplet
+  -- PlanIncomplet
+  -- CompletudeAQualifier
+
+déclaration énumération ConformiteProtocole:
+  -- ProtocoleConforme
+  -- ProtocoleNonConforme
+  -- ProtocoleAQualifier
+
+déclaration champ d'application PlanLocalLutteHabitatIndigne:
+  entrée date_d_application contenu date
+  entrée element_1_reperage contenu EtatElement
+  entrée element_2_objectifs contenu EtatElement
+  entrée element_3_priorites_et_calendrier contenu EtatElement
+  entrée element_4_moyens_et_procedures contenu EtatElement
+  entrée element_5_mise_en_oeuvre_pilotage_evaluation contenu EtatElement
+  entrée etat_du_protocole contenu EtatProtocole
+  résultat completude_du_plan contenu CompletudePlan
+  résultat conformite_du_protocole contenu ConformiteProtocole
+  interne un_element_manquant contenu booléen
+  interne tous_les_elements_presents contenu booléen
+
+champ d'application PlanLocalLutteHabitatIndigne:
+  # LEGIARTI000031322569, version applicable du 2015-10-16 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-16|
+
+  # CCH, article L302-18, chapeau et 1° à 5° : le plan comporte cinq éléments, reçus présents, manquants ou inconnus.
+  définition un_element_manquant égal à
+    element_1_reperage = ElementManquant ou
+    element_2_objectifs = ElementManquant ou
+    element_3_priorites_et_calendrier = ElementManquant ou
+    element_4_moyens_et_procedures = ElementManquant ou
+    element_5_mise_en_oeuvre_pilotage_evaluation = ElementManquant
+
+  # CCH, article L302-18, chapeau et 1° à 5° : les cinq éléments sont présents.
+  définition tous_les_elements_presents égal à
+    element_1_reperage = ElementPresent et
+    element_2_objectifs = ElementPresent et
+    element_3_priorites_et_calendrier = ElementPresent et
+    element_4_moyens_et_procedures = ElementPresent et
+    element_5_mise_en_oeuvre_pilotage_evaluation = ElementPresent
+
+  # CCH, article L302-18, chapeau : au moins un élément manquant rend le plan incomplet.
+  définition completude_du_plan sous condition un_element_manquant conséquence égal à PlanIncomplet
+
+  # CCH, article L302-18, chapeau : les cinq éléments présents rendent le plan complet.
+  définition completude_du_plan sous condition tous_les_elements_presents conséquence égal à PlanComplet
+
+  # CCH, article L302-18, chapeau : sans manquant connu mais avec au moins un inconnu, la complétude reste à qualifier.
+  définition completude_du_plan sous condition non un_element_manquant et non tous_les_elements_presents conséquence égal à CompletudeAQualifier
+
+  # CCH, article L302-18, dernier alinéa : la mise en œuvre suppose un protocole d'accord signé.
+  définition conformite_du_protocole égal à
+    selon etat_du_protocole sous forme
+    -- ProtocoleSigne : ProtocoleConforme
+    -- ProtocoleNonSigne : ProtocoleNonConforme
+    -- ProtocoleInconnu : ProtocoleAQualifier
+
+#[test]
+déclaration champ d'application TestPlanCompletProtocoleConforme:
+  cas champ d'application PlanLocalLutteHabitatIndigne
+
+champ d'application TestPlanCompletProtocoleConforme:
+  # LEGIARTI000031322569, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : les cinq éléments sont fournis présents et le protocole signé.
+  définition cas.element_1_reperage égal à ElementPresent
+  définition cas.element_2_objectifs égal à ElementPresent
+  définition cas.element_3_priorites_et_calendrier égal à ElementPresent
+  définition cas.element_4_moyens_et_procedures égal à ElementPresent
+  définition cas.element_5_mise_en_oeuvre_pilotage_evaluation égal à ElementPresent
+  définition cas.etat_du_protocole égal à ProtocoleSigne
+  assertion cas.completude_du_plan = PlanComplet
+  assertion cas.conformite_du_protocole = ProtocoleConforme
+
+#[test]
+déclaration champ d'application TestPlanIncompletProtocoleNonConforme:
+  cas champ d'application PlanLocalLutteHabitatIndigne
+
+champ d'application TestPlanIncompletProtocoleNonConforme:
+  # LEGIARTI000031322569, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : seul le 3° est manquant, les autres éléments sont présents, le protocole n'est pas signé.
+  définition cas.element_1_reperage égal à ElementPresent
+  définition cas.element_2_objectifs égal à ElementPresent
+  définition cas.element_3_priorites_et_calendrier égal à ElementManquant
+  définition cas.element_4_moyens_et_procedures égal à ElementPresent
+  définition cas.element_5_mise_en_oeuvre_pilotage_evaluation égal à ElementPresent
+  définition cas.etat_du_protocole égal à ProtocoleNonSigne
+  assertion cas.completude_du_plan = PlanIncomplet
+  assertion cas.conformite_du_protocole = ProtocoleNonConforme
+
+#[test]
+déclaration champ d'application TestPlanAQualifierProtocoleAQualifier:
+  cas champ d'application PlanLocalLutteHabitatIndigne
+
+champ d'application TestPlanAQualifierProtocoleAQualifier:
+  # LEGIARTI000031322569, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : le 2° est inconnu, aucun élément n'est manquant, la signature du protocole est inconnue.
+  définition cas.element_1_reperage égal à ElementPresent
+  définition cas.element_2_objectifs égal à ElementInconnu
+  définition cas.element_3_priorites_et_calendrier égal à ElementPresent
+  définition cas.element_4_moyens_et_procedures égal à ElementPresent
+  définition cas.element_5_mise_en_oeuvre_pilotage_evaluation égal à ElementPresent
+  définition cas.etat_du_protocole égal à ProtocoleInconnu
+  assertion cas.completude_du_plan = CompletudeAQualifier
+  assertion cas.conformite_du_protocole = ProtocoleAQualifier
+
+#[test]
+déclaration champ d'application TestManquantPrimeSurInconnu:
+  cas champ d'application PlanLocalLutteHabitatIndigne
+
+champ d'application TestManquantPrimeSurInconnu:
+  # LEGIARTI000031322569, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : un élément inconnu et un autre manquant ; le manquant l'emporte sur le qualificatif.
+  définition cas.element_1_reperage égal à ElementInconnu
+  définition cas.element_2_objectifs égal à ElementManquant
+  définition cas.element_3_priorites_et_calendrier égal à ElementPresent
+  définition cas.element_4_moyens_et_procedures égal à ElementPresent
+  définition cas.element_5_mise_en_oeuvre_pilotage_evaluation égal à ElementPresent
+  définition cas.etat_du_protocole égal à ProtocoleSigne
+  assertion cas.completude_du_plan = PlanIncomplet
+```
