@@ -1,0 +1,155 @@
+#### Article R138-24-1|LEGIARTI000031093023
+
+I.-Les entreprises redevables des contributions mentionnées à l'article L. 138-20 sont tenues d'effectuer par voie dématérialisée les déclarations et les versements afférents à ces contributions, quel que soit le montant des contributions dont elles sont redevables. II.-Le mode de paiement dématérialisé des contributions mentionnées à l'article L. 138-20 est le virement bancaire. L'ordre de virement doit être accompagné des références permettant notamment l'identification du redevable ainsi que celle de la période au titre de laquelle le versement de la ou des contributions est dû. Ces références doivent être conformes à la codification indiquée par l'organisme en charge du recouvrement.
+
+Interface `TélédéclarationsContributionsR138_24_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et l'état de chacune des quatre obligations ; les sorties énumèrent les éléments non conformes et incertains et qualifient la conformité d'ensemble.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TélédéclarationsContributionsR138_24_1Élément:
+  -- DéclarationDématérialisée
+  -- VersementDématérialisé
+  -- VirementBancaire
+  -- RéférencesConformes
+
+déclaration énumération TélédéclarationsContributionsR138_24_1ÉtatDeLÉlément:
+  -- ÉlémentConforme
+  -- ÉlémentNonConforme
+  -- ÉlémentInconnu
+
+déclaration structure TélédéclarationsContributionsR138_24_1Éléments:
+  donnée déclaration_dématérialisée contenu TélédéclarationsContributionsR138_24_1ÉtatDeLÉlément
+  donnée versement_dématérialisé contenu TélédéclarationsContributionsR138_24_1ÉtatDeLÉlément
+  donnée virement_bancaire contenu TélédéclarationsContributionsR138_24_1ÉtatDeLÉlément
+  donnée références_conformes_à_la_codification contenu TélédéclarationsContributionsR138_24_1ÉtatDeLÉlément
+
+déclaration énumération TélédéclarationsContributionsR138_24_1Conformité:
+  -- Conforme
+  -- NonConforme
+  -- ConformitéÀQualifier
+
+déclaration champ d'application TélédéclarationsContributionsR138_24_1:
+  entrée date_d_application contenu date
+  entrée éléments contenu TélédéclarationsContributionsR138_24_1Éléments
+  résultat éléments_non_conformes contenu liste de TélédéclarationsContributionsR138_24_1Élément
+  résultat éléments_incertains contenu liste de TélédéclarationsContributionsR138_24_1Élément
+  résultat conformité_des_obligations contenu TélédéclarationsContributionsR138_24_1Conformité
+  interne tous_les_éléments contenu liste de TélédéclarationsContributionsR138_24_1Élément
+
+champ d'application TélédéclarationsContributionsR138_24_1:
+  # LEGIARTI000031093023, version applicable du 2016-01-01 (sans date de fin connue) : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+  # LEGIARTI000031093023, alinéa I : « quel que soit le montant » ; aucun seuil de montant ne dispense de l'obligation.
+  # LEGIARTI000031093023, alinéas I et II : les quatre obligations sont la déclaration dématérialisée, le versement dématérialisé, le virement bancaire et les références conformes à la codification.
+  définition tous_les_éléments égal à [DéclarationDématérialisée; VersementDématérialisé; VirementBancaire; RéférencesConformes]
+  # LEGIARTI000031093023, alinéas I et II : un élément est non conforme lorsque l'état déclaré correspondant est ÉlémentNonConforme.
+  définition éléments_non_conformes égal à
+    liste de élément parmi tous_les_éléments tel que
+      (selon élément sous forme
+        -- DéclarationDématérialisée : éléments.déclaration_dématérialisée = ÉlémentNonConforme
+        -- VersementDématérialisé : éléments.versement_dématérialisé = ÉlémentNonConforme
+        -- VirementBancaire : éléments.virement_bancaire = ÉlémentNonConforme
+        -- RéférencesConformes : éléments.références_conformes_à_la_codification = ÉlémentNonConforme)
+  # LEGIARTI000031093023, conventions d'entrée : un état non établi vaut ÉlémentInconnu, ce qui rend l'élément incertain.
+  définition éléments_incertains égal à
+    liste de élément parmi tous_les_éléments tel que
+      (selon élément sous forme
+        -- DéclarationDématérialisée : éléments.déclaration_dématérialisée = ÉlémentInconnu
+        -- VersementDématérialisé : éléments.versement_dématérialisé = ÉlémentInconnu
+        -- VirementBancaire : éléments.virement_bancaire = ÉlémentInconnu
+        -- RéférencesConformes : éléments.références_conformes_à_la_codification = ÉlémentInconnu)
+  # LEGIARTI000031093023, conventions de sortie : le manquement l'emporte sur l'incertitude.
+  définition conformité_des_obligations égal à
+    # LEGIARTI000031093023, conventions de sortie : NonConforme dès qu'un élément est non conforme (au moins un).
+    si nombre de éléments_non_conformes > 0 alors NonConforme
+    # LEGIARTI000031093023, conventions de sortie : à défaut de manquement, ConformitéÀQualifier si un élément est inconnu.
+    sinon si nombre de éléments_incertains > 0 alors ConformitéÀQualifier
+    # LEGIARTI000031093023, conventions de sortie : Conforme lorsque tous les états sont conformes.
+    sinon Conforme
+
+#[test]
+déclaration champ d'application TestToutConformeR138_24_1:
+  cas champ d'application TélédéclarationsContributionsR138_24_1
+
+champ d'application TestToutConformeR138_24_1:
+  # LEGIARTI000031093023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre obligations sont conformes.
+  définition cas.éléments égal à TélédéclarationsContributionsR138_24_1Éléments {
+    -- déclaration_dématérialisée: ÉlémentConforme
+    -- versement_dématérialisé: ÉlémentConforme
+    -- virement_bancaire: ÉlémentConforme
+    -- références_conformes_à_la_codification: ÉlémentConforme
+  }
+  # LEGIARTI000031093023, conventions de sortie : aucune obligation n'est en cause.
+  assertion cas.conformité_des_obligations = Conforme
+  # LEGIARTI000031093023, conventions de sortie : aucune liste n'est produite (zéro élément).
+  assertion nombre de cas.éléments_non_conformes = 0
+  # LEGIARTI000031093023, conventions de sortie : aucune liste n'est produite (zéro élément).
+  assertion nombre de cas.éléments_incertains = 0
+
+#[test]
+déclaration champ d'application TestDéclarationNonConformeR138_24_1:
+  cas champ d'application TélédéclarationsContributionsR138_24_1
+
+champ d'application TestDéclarationNonConformeR138_24_1:
+  # LEGIARTI000031093023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seule la déclaration est non conforme, les trois autres obligations sont conformes (valeurs absentes du texte).
+  définition cas.éléments égal à TélédéclarationsContributionsR138_24_1Éléments {
+    -- déclaration_dématérialisée: ÉlémentNonConforme
+    -- versement_dématérialisé: ÉlémentConforme
+    -- virement_bancaire: ÉlémentConforme
+    -- références_conformes_à_la_codification: ÉlémentConforme
+  }
+  # LEGIARTI000031093023, alinéa I : la déclaration dématérialisée fait défaut.
+  assertion cas.conformité_des_obligations = NonConforme
+  # LEGIARTI000031093023, alinéa I : un seul élément est non conforme, la déclaration dématérialisée.
+  assertion nombre de (liste de élément parmi cas.éléments_non_conformes tel que élément = DéclarationDématérialisée) = 1
+  # LEGIARTI000031093023, conventions de sortie : aucun état n'est inconnu.
+  assertion nombre de cas.éléments_incertains = 0
+
+#[test]
+déclaration champ d'application TestVersementInconnuR138_24_1:
+  cas champ d'application TélédéclarationsContributionsR138_24_1
+
+champ d'application TestVersementInconnuR138_24_1:
+  # LEGIARTI000031093023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : le versement dématérialisé n'est pas établi, les trois autres obligations sont conformes (valeurs absentes du texte).
+  définition cas.éléments égal à TélédéclarationsContributionsR138_24_1Éléments {
+    -- déclaration_dématérialisée: ÉlémentConforme
+    -- versement_dématérialisé: ÉlémentInconnu
+    -- virement_bancaire: ÉlémentConforme
+    -- références_conformes_à_la_codification: ÉlémentConforme
+  }
+  # LEGIARTI000031093023, conventions de sortie : aucun manquement n'est établi mais un état est inconnu.
+  assertion cas.conformité_des_obligations = ConformitéÀQualifier
+  # LEGIARTI000031093023, conventions de sortie : aucun élément n'est non conforme.
+  assertion nombre de cas.éléments_non_conformes = 0
+  # LEGIARTI000031093023, alinéa I : un seul élément est incertain, le versement dématérialisé.
+  assertion nombre de (liste de élément parmi cas.éléments_incertains tel que élément = VersementDématérialisé) = 1
+
+#[test]
+déclaration champ d'application TestVirementEtRéférencesR138_24_1:
+  cas champ d'application TélédéclarationsContributionsR138_24_1
+
+champ d'application TestVirementEtRéférencesR138_24_1:
+  # LEGIARTI000031093023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : le virement bancaire est non conforme et les références sont inconnues, les deux autres obligations sont conformes (valeurs absentes du texte).
+  définition cas.éléments égal à TélédéclarationsContributionsR138_24_1Éléments {
+    -- déclaration_dématérialisée: ÉlémentConforme
+    -- versement_dématérialisé: ÉlémentConforme
+    -- virement_bancaire: ÉlémentNonConforme
+    -- références_conformes_à_la_codification: ÉlémentInconnu
+  }
+  # LEGIARTI000031093023, conventions de sortie : le manquement au virement l'emporte sur l'incertitude.
+  assertion cas.conformité_des_obligations = NonConforme
+  # LEGIARTI000031093023, alinéa II : un seul élément est non conforme, le virement bancaire.
+  assertion nombre de (liste de élément parmi cas.éléments_non_conformes tel que élément = VirementBancaire) = 1
+  # LEGIARTI000031093023, alinéa II : un seul élément est incertain, les références conformes à la codification.
+  assertion nombre de (liste de élément parmi cas.éléments_incertains tel que élément = RéférencesConformes) = 1
+```

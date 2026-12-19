@@ -1,0 +1,307 @@
+#### Article L312-11|LEGIARTI000031094619
+
+Les décisions du conseil de surveillance sont prises à la majorité simple. Chaque membre siégeant au conseil de surveillance dispose d'un nombre de voix dépendant de sa contribution financière totale au fonds de garantie et de celles des établissements qui l'ont désigné comme leur représentant. En cas de partage égal des voix, le vote du président est prépondérant. Pour l'application de l'article L. 312-10 et du présent article, est pris en compte le montant du versement effectué par l'organe central pour le compte des établissements qui lui sont affiliés. Par dérogation au premier alinéa, les délibérations et l'avis mentionnés aux troisième et quatrième alinéas du I de l'article L. 312-10 ainsi que les délibérations mentionnées au cinquième alinéa du I de l'article L. 312-7 sont adoptés à la majorité simple des membres présents ou représentés.
+
+Interface `ConseilSurveillanceFGDR312_11@v1`. Version applicable à compter du 2015-08-22, sans date de fin connue.
+
+L'appelant fournit le type de délibération, les suffrages pour et contre, le vote du président et, pour une délibération exceptionnelle en cas d'égalité, l'appréciation de la prépondérance ; la sortie indique la majorité applicable et l'issue du vote. Le nombre de voix pondéré par les contributions n'est pas calculé, car le texte n'en donne aucune formule et les suffrages sont reçus en entrée.
+
+```catala
+déclaration énumération ConseilSurveillanceFGDR312_11Délibération:
+  -- DélibérationOrdinaire
+  -- DélibérationExceptionnelle
+  -- DélibérationInconnue
+
+déclaration énumération ConseilSurveillanceFGDR312_11Majorité:
+  -- MajoritéSimpleDesVoix
+  -- MajoritéSimpleDesMembresPrésentsOuReprésentés
+  -- MajoritéDuConseilInconnue
+
+déclaration énumération ConseilSurveillanceFGDR312_11VoteDuPrésident:
+  -- PrésidentAPourVoté
+  -- PrésidentAContreVoté
+  -- VoteDuPrésidentInconnu
+
+déclaration énumération ConseilSurveillanceFGDR312_11Prépondérance:
+  -- PrépondéranceApplicable
+  -- PrépondéranceInapplicable
+
+déclaration énumération ConseilSurveillanceFGDR312_11Issue:
+  -- DélibérationAdoptée
+  -- DélibérationRejetée
+  -- IssueÀQualifier
+  -- IssueInconnue
+
+déclaration champ d'application ConseilSurveillanceFGDR312_11:
+  entrée date_d_application contenu date
+  entrée type_de_délibération contenu ConseilSurveillanceFGDR312_11Délibération
+  entrée suffrages_pour contenu entier
+  entrée suffrages_contre contenu entier
+  entrée vote_du_président contenu ConseilSurveillanceFGDR312_11VoteDuPrésident
+  entrée appréciation_prépondérance_du_président_en_délibération_exceptionnelle contenu optionnel de ConseilSurveillanceFGDR312_11Prépondérance
+  résultat majorité_applicable contenu ConseilSurveillanceFGDR312_11Majorité
+  résultat issue_du_vote contenu ConseilSurveillanceFGDR312_11Issue
+  interne issue_du_départage_par_le_vote_du_président contenu ConseilSurveillanceFGDR312_11Issue
+  interne prépondérance_applicable_fournie contenu booléen
+  interne appréciation_prépondérance_absente contenu booléen
+  interne issue_en_cas_d_égalité_en_délibération_exceptionnelle contenu ConseilSurveillanceFGDR312_11Issue
+  interne issue_en_cas_d_égalité contenu ConseilSurveillanceFGDR312_11Issue
+
+champ d'application ConseilSurveillanceFGDR312_11:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-22|
+
+  # LEGIARTI000031094619 : « En cas de partage égal des voix, le vote du président est prépondérant. »
+  définition issue_du_départage_par_le_vote_du_président égal à
+    selon vote_du_président sous forme
+    -- PrésidentAPourVoté : DélibérationAdoptée
+    -- PrésidentAContreVoté : DélibérationRejetée
+    -- VoteDuPrésidentInconnu : IssueInconnue
+
+  # LEGIARTI000031094619 : « En cas de partage égal des voix, le vote du président est prépondérant. »
+  définition prépondérance_applicable_fournie égal à
+    selon appréciation_prépondérance_du_président_en_délibération_exceptionnelle sous forme
+    -- Absent : faux
+    -- Présent contenu appréciation_fournie : appréciation_fournie = PrépondéranceApplicable
+
+  # LEGIARTI000031094619 : « En cas de partage égal des voix, le vote du président est prépondérant. »
+  définition appréciation_prépondérance_absente égal à
+    selon appréciation_prépondérance_du_président_en_délibération_exceptionnelle sous forme
+    -- Absent : vrai
+    -- Présent contenu appréciation_fournie : faux
+
+  # LEGIARTI000031094619 : en cas d'égalité pour une délibération exceptionnelle, l'appréciation de la prépondérance départage ou non.
+  définition issue_en_cas_d_égalité_en_délibération_exceptionnelle égal à
+    si appréciation_prépondérance_absente alors IssueÀQualifier
+    sinon si prépondérance_applicable_fournie alors issue_du_départage_par_le_vote_du_président
+    sinon DélibérationRejetée
+
+  # LEGIARTI000031094619 : « En cas de partage égal des voix, le vote du président est prépondérant. »
+  définition issue_en_cas_d_égalité égal à
+    selon type_de_délibération sous forme
+    -- DélibérationOrdinaire : issue_du_départage_par_le_vote_du_président
+    -- DélibérationExceptionnelle : issue_en_cas_d_égalité_en_délibération_exceptionnelle
+    -- DélibérationInconnue : IssueInconnue
+
+  # LEGIARTI000031094619 : « Les décisions du conseil de surveillance sont prises à la majorité simple. »
+  # LEGIARTI000031094619 : « Par dérogation au premier alinéa, les délibérations et l'avis mentionnés aux troisième et quatrième alinéas du I de l'article L. 312-10 ainsi que les délibérations mentionnées au cinquième alinéa du I de l'article L. 312-7 sont adoptés à la majorité simple des membres présents ou représentés. »
+  définition majorité_applicable égal à
+    selon type_de_délibération sous forme
+    -- DélibérationOrdinaire : MajoritéSimpleDesVoix
+    -- DélibérationExceptionnelle : MajoritéSimpleDesMembresPrésentsOuReprésentés
+    -- DélibérationInconnue : MajoritéDuConseilInconnue
+
+  # LEGIARTI000031094619 : « Les décisions du conseil de surveillance sont prises à la majorité simple. »
+  définition issue_du_vote égal à
+    si suffrages_pour > suffrages_contre alors DélibérationAdoptée
+    sinon si suffrages_pour < suffrages_contre alors DélibérationRejetée
+    sinon issue_en_cas_d_égalité
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11OrdinairePourSuperieur:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11OrdinairePourSuperieur:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationOrdinaire
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 7
+  définition cas.suffrages_contre égal à 3
+  définition cas.vote_du_président égal à VoteDuPrésidentInconnu
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesVoix
+  assertion cas.issue_du_vote = DélibérationAdoptée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11OrdinairePourInferieur:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11OrdinairePourInferieur:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationOrdinaire
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 2
+  définition cas.suffrages_contre égal à 5
+  définition cas.vote_du_président égal à PrésidentAPourVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesVoix
+  assertion cas.issue_du_vote = DélibérationRejetée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11OrdinaireEgalitePresidentPour:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11OrdinaireEgalitePresidentPour:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationOrdinaire
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 4
+  définition cas.suffrages_contre égal à 4
+  définition cas.vote_du_président égal à PrésidentAPourVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesVoix
+  assertion cas.issue_du_vote = DélibérationAdoptée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11OrdinaireEgalitePresidentContre:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11OrdinaireEgalitePresidentContre:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationOrdinaire
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 4
+  définition cas.suffrages_contre égal à 4
+  définition cas.vote_du_président égal à PrésidentAContreVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesVoix
+  assertion cas.issue_du_vote = DélibérationRejetée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11OrdinaireEgalitePresidentInconnu:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11OrdinaireEgalitePresidentInconnu:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationOrdinaire
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 4
+  définition cas.suffrages_contre égal à 4
+  définition cas.vote_du_président égal à VoteDuPrésidentInconnu
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesVoix
+  assertion cas.issue_du_vote = IssueInconnue
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11ExceptionnellePourSuperieur:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11ExceptionnellePourSuperieur:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationExceptionnelle
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 6
+  définition cas.suffrages_contre égal à 2
+  définition cas.vote_du_président égal à VoteDuPrésidentInconnu
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesMembresPrésentsOuReprésentés
+  assertion cas.issue_du_vote = DélibérationAdoptée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgaliteSansAppreciation:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgaliteSansAppreciation:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationExceptionnelle
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 3
+  définition cas.suffrages_contre égal à 3
+  définition cas.vote_du_président égal à PrésidentAPourVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéSimpleDesMembresPrésentsOuReprésentés
+  assertion cas.issue_du_vote = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceApplicablePresidentPour:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceApplicablePresidentPour:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationExceptionnelle
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 5
+  définition cas.suffrages_contre égal à 5
+  définition cas.vote_du_président égal à PrésidentAPourVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Présent contenu PrépondéranceApplicable
+  assertion cas.majorité_applicable = MajoritéSimpleDesMembresPrésentsOuReprésentés
+  assertion cas.issue_du_vote = DélibérationAdoptée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceApplicablePresidentContre:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceApplicablePresidentContre:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationExceptionnelle
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 5
+  définition cas.suffrages_contre égal à 5
+  définition cas.vote_du_président égal à PrésidentAContreVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Présent contenu PrépondéranceApplicable
+  assertion cas.majorité_applicable = MajoritéSimpleDesMembresPrésentsOuReprésentés
+  assertion cas.issue_du_vote = DélibérationRejetée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceApplicablePresidentInconnu:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceApplicablePresidentInconnu:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationExceptionnelle
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 5
+  définition cas.suffrages_contre égal à 5
+  définition cas.vote_du_président égal à VoteDuPrésidentInconnu
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Présent contenu PrépondéranceApplicable
+  assertion cas.majorité_applicable = MajoritéSimpleDesMembresPrésentsOuReprésentés
+  assertion cas.issue_du_vote = IssueInconnue
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceInapplicablePresidentPour:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11ExceptionnelleEgalitePreponderanceInapplicablePresidentPour:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationExceptionnelle
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 5
+  définition cas.suffrages_contre égal à 5
+  définition cas.vote_du_président égal à PrésidentAPourVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Présent contenu PrépondéranceInapplicable
+  assertion cas.majorité_applicable = MajoritéSimpleDesMembresPrésentsOuReprésentés
+  assertion cas.issue_du_vote = DélibérationRejetée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11TypeInconnuPourSuperieur:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11TypeInconnuPourSuperieur:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationInconnue
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 8
+  définition cas.suffrages_contre égal à 1
+  définition cas.vote_du_président égal à VoteDuPrésidentInconnu
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéDuConseilInconnue
+  assertion cas.issue_du_vote = DélibérationAdoptée
+
+#[test]
+déclaration champ d'application TestConseilSurveillanceFGDR312_11TypeInconnuEgalite:
+  cas champ d'application ConseilSurveillanceFGDR312_11
+
+champ d'application TestConseilSurveillanceFGDR312_11TypeInconnuEgalite:
+  # LEGIARTI000031094619, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  définition cas.type_de_délibération égal à DélibérationInconnue
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.suffrages_pour égal à 2
+  définition cas.suffrages_contre égal à 2
+  définition cas.vote_du_président égal à PrésidentAPourVoté
+  définition cas.appréciation_prépondérance_du_président_en_délibération_exceptionnelle égal à Absent
+  assertion cas.majorité_applicable = MajoritéDuConseilInconnue
+  assertion cas.issue_du_vote = IssueInconnue
+```
