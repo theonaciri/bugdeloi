@@ -1,0 +1,285 @@
+#### Article R1254-4|LEGIARTI000031818253
+
+La déclaration préalable est datée et signée par le représentant légal de l'entreprise de portage salarial. Elle est adressée en deux exemplaires, sous pli recommandé avec accusé de réception, à l'inspection du travail dont relève le siège de l'entreprise. Elle est adressée dans les mêmes conditions à l'inspection du travail dont relève la succursale, l'agence ou le bureau annexe dont l'ouverture est prévue. L'entreprise de portage salarial informe l'inspection du travail des modifications de sa situation.
+
+Interface `TravR1254_4FormeDéclarationPréalable@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Le guichet fournit l'état de chaque exigence de forme de la déclaration préalable, la condition d'ouverture d'une succursale, d'une agence ou d'un bureau annexe, et l'état de l'information des modifications de situation. La sortie qualifie la déclaration (régulière, irrégulière ou à qualifier) et, séparément, l'information des modifications (informées, non informées, sans objet ou inconnues).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravR1254_4ÉtatForme:
+  -- FormeRespectée
+  -- FormeNonRespectée
+  -- FormeSansObjet
+  -- FormeInconnue
+
+déclaration énumération TravR1254_4IssueDéclaration:
+  -- DéclarationRégulière
+  -- DéclarationIrrégulière
+  -- DéclarationÀQualifier
+
+déclaration énumération TravR1254_4IssueInformationModifications:
+  -- ModificationsInformées
+  -- ModificationsNonInformées
+  -- ModificationsSansObjet
+  -- ModificationsInconnues
+
+déclaration champ d'application TravR1254_4FormeDéclarationPréalable:
+  entrée date_d_application contenu date
+  entrée déclaration_datée contenu TravR1254_4ÉtatForme
+  entrée déclaration_signée_par_représentant_légal contenu TravR1254_4ÉtatForme
+  entrée envoi_deux_exemplaires contenu TravR1254_4ÉtatForme
+  entrée envoi_pli_recommandé_avec_accusé_réception contenu TravR1254_4ÉtatForme
+  entrée destinataire_inspection_siège_entreprise contenu TravR1254_4ÉtatForme
+  entrée ouverture_succursale_agence_bureau_prévue contenu booléen
+  entrée envoi_inspection_succursale_agence_bureau contenu TravR1254_4ÉtatForme
+  entrée modification_situation_intervenue contenu booléen
+  entrée information_inspection_modifications contenu TravR1254_4ÉtatForme
+  résultat issue_déclaration contenu TravR1254_4IssueDéclaration
+  résultat issue_information_modifications contenu TravR1254_4IssueInformationModifications
+  interne défaut_de_forme_connu contenu booléen
+  interne incertitude_de_forme contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR1254_4FormeDéclarationPréalable:
+  # LEGIARTI000031818253, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R1254-4, première à troisième phrases : une exigence applicable non respectée rend la déclaration irrégulière.
+  # L'envoi à l'inspection de la succursale n'est exigé que si son ouverture est prévue.
+  définition défaut_de_forme_connu égal à
+    déclaration_datée = FormeNonRespectée ou
+    déclaration_signée_par_représentant_légal = FormeNonRespectée ou
+    envoi_deux_exemplaires = FormeNonRespectée ou
+    envoi_pli_recommandé_avec_accusé_réception = FormeNonRespectée ou
+    destinataire_inspection_siège_entreprise = FormeNonRespectée ou
+    (ouverture_succursale_agence_bureau_prévue et
+      envoi_inspection_succursale_agence_bureau = FormeNonRespectée)
+
+  # Article R1254-4, première à troisième phrases : une exigence applicable dont l'état est inconnu empêche de conclure.
+  définition incertitude_de_forme égal à
+    déclaration_datée = FormeInconnue ou
+    déclaration_signée_par_représentant_légal = FormeInconnue ou
+    envoi_deux_exemplaires = FormeInconnue ou
+    envoi_pli_recommandé_avec_accusé_réception = FormeInconnue ou
+    destinataire_inspection_siège_entreprise = FormeInconnue ou
+    (ouverture_succursale_agence_bureau_prévue et
+      envoi_inspection_succursale_agence_bureau = FormeInconnue)
+
+  # Article R1254-4, première à troisième phrases : un défaut connu l'emporte sur une incertitude ;
+  # l'envoi à la succursale est sans objet lorsque son ouverture n'est pas prévue.
+  définition issue_déclaration égal à
+    si défaut_de_forme_connu alors DéclarationIrrégulière
+    sinon si incertitude_de_forme alors DéclarationÀQualifier
+    sinon DéclarationRégulière
+
+  # Article R1254-4, quatrième phrase : l'information des modifications de situation est traitée séparément.
+  # Sans modification intervenue, elle est sans objet ; un état sans objet alors qu'une modification est
+  # intervenue est incohérent et rangé avec les informations inconnues.
+  définition issue_information_modifications égal à
+    si non modification_situation_intervenue alors ModificationsSansObjet
+    sinon si information_inspection_modifications = FormeRespectée alors ModificationsInformées
+    sinon si information_inspection_modifications = FormeNonRespectée alors ModificationsNonInformées
+    sinon ModificationsInconnues
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableRégulière:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableRégulière:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les exigences applicables sont respectées.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeSansObjet
+  assertion cas.issue_déclaration = DéclarationRégulière
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableSuccursaleNonRespectée:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableSuccursaleNonRespectée:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une ouverture est prévue et son envoi n'est pas respecté.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à vrai
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeNonRespectée
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeSansObjet
+  assertion cas.issue_déclaration = DéclarationIrrégulière
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableSuccursaleInconnue:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableSuccursaleInconnue:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une ouverture est prévue et son envoi est inconnu.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à vrai
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeInconnue
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeSansObjet
+  assertion cas.issue_déclaration = DéclarationÀQualifier
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableSuccursaleRespectée:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableSuccursaleRespectée:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une ouverture est prévue et son envoi est respecté.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à vrai
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeRespectée
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeSansObjet
+  assertion cas.issue_déclaration = DéclarationRégulière
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableDéfautAvantIncertitude:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableDéfautAvantIncertitude:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut connu et une incertitude coexistent.
+  définition cas.déclaration_datée égal à FormeNonRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeInconnue
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeSansObjet
+  assertion cas.issue_déclaration = DéclarationIrrégulière
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableIncertitudeSeule:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableIncertitudeSeule:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la signature est inconnue.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeInconnue
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeSansObjet
+  assertion cas.issue_déclaration = DéclarationÀQualifier
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableModificationsInformées:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableModificationsInformées:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une modification est intervenue et a été informée.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à vrai
+  définition cas.information_inspection_modifications égal à FormeRespectée
+  assertion cas.issue_déclaration = DéclarationRégulière
+  assertion cas.issue_information_modifications = ModificationsInformées
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableModificationsNonInformées:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableModificationsNonInformées:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une modification est intervenue sans être informée.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à vrai
+  définition cas.information_inspection_modifications égal à FormeNonRespectée
+  assertion cas.issue_déclaration = DéclarationRégulière
+  assertion cas.issue_information_modifications = ModificationsNonInformées
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableModificationsInconnues:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableModificationsInconnues:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une modification est intervenue et l'information est inconnue.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à vrai
+  définition cas.information_inspection_modifications égal à FormeInconnue
+  assertion cas.issue_déclaration = DéclarationRégulière
+  assertion cas.issue_information_modifications = ModificationsInconnues
+
+#[test]
+déclaration champ d'application TestTravR1254_4FormeDéclarationPréalableSansModification:
+  cas champ d'application TravR1254_4FormeDéclarationPréalable
+
+champ d'application TestTravR1254_4FormeDéclarationPréalableSansModification:
+  # LEGIARTI000031818253, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune modification n'est intervenue, l'état de l'information est sans effet.
+  définition cas.déclaration_datée égal à FormeRespectée
+  définition cas.déclaration_signée_par_représentant_légal égal à FormeRespectée
+  définition cas.envoi_deux_exemplaires égal à FormeRespectée
+  définition cas.envoi_pli_recommandé_avec_accusé_réception égal à FormeRespectée
+  définition cas.destinataire_inspection_siège_entreprise égal à FormeRespectée
+  définition cas.ouverture_succursale_agence_bureau_prévue égal à faux
+  définition cas.envoi_inspection_succursale_agence_bureau égal à FormeSansObjet
+  définition cas.modification_situation_intervenue égal à faux
+  définition cas.information_inspection_modifications égal à FormeInconnue
+  assertion cas.issue_déclaration = DéclarationRégulière
+  assertion cas.issue_information_modifications = ModificationsSansObjet
+```
