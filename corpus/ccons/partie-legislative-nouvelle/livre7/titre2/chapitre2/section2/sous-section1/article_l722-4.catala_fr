@@ -1,0 +1,148 @@
+#### Article L722-4|LEGIARTI000032224528
+
+En cas de saisie immobilière, lorsque la vente forcée a été ordonnée, le report de la date d'adjudication ne peut résulter que d'une décision du juge chargé de la saisie immobilière, saisi à cette fin par la commission, pour causes graves et dûment justifiées.
+
+Interface `ReportDateAdjudicationL722_4@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, les faits de saisie immobilière en cours et de vente forcée ordonnée, l’origine du report (décision du juge chargé de la saisie et saisine de ce juge par la commission) ainsi que l’appréciation reçue des causes graves et dûment justifiées. La sortie qualifie le report : autorisé, non autorisé, hors champ ou à qualifier.
+
+```catala
+déclaration énumération ConsoL722_4ReportDateAdjudication:
+  -- ConsoL722_4ReportAutorisé
+  -- ConsoL722_4ReportNonAutorisé
+  -- ConsoL722_4ReportHorsChamp
+  -- ConsoL722_4ReportÀQualifier
+
+déclaration champ d'application ReportDateAdjudicationL722_4:
+  entrée date_d_application contenu date
+  entrée saisie_immobilière_en_cours contenu booléen
+  entrée vente_forcée_ordonnée contenu booléen
+  entrée décision_du_juge_chargé_de_la_saisie_immobilière contenu booléen
+  entrée juge_saisi_à_cette_fin_par_la_commission contenu booléen
+  entrée appréciation_causes_graves_et_dûment_justifiées contenu optionnel de booléen
+  résultat qualification_du_report_de_la_date_d_adjudication contenu ConsoL722_4ReportDateAdjudication
+
+champ d'application ReportDateAdjudicationL722_4:
+  # LEGIARTI000032224528, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L722-4, alinéa unique : « En cas de saisie immobilière, lorsque la vente forcée a été ordonnée » ; hors de ces conditions, le report est hors champ.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition non (saisie_immobilière_en_cours et vente_forcée_ordonnée) conséquence égal à ConsoL722_4ReportHorsChamp
+
+  # Article L722-4, alinéa unique : le report « ne peut résulter que d’une décision du juge chargé de la saisie immobilière, saisi à cette fin par la commission ».
+  définition qualification_du_report_de_la_date_d_adjudication sous condition saisie_immobilière_en_cours et vente_forcée_ordonnée et (non décision_du_juge_chargé_de_la_saisie_immobilière ou non juge_saisi_à_cette_fin_par_la_commission) conséquence égal à ConsoL722_4ReportNonAutorisé
+
+  # Article L722-4, alinéa unique : « pour causes graves et dûment justifiées » ; l’appréciation n’est pas reçue, la qualification reste à faire.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition saisie_immobilière_en_cours et vente_forcée_ordonnée et décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission et (appréciation_causes_graves_et_dûment_justifiées = Absent) conséquence égal à ConsoL722_4ReportÀQualifier
+
+  # Article L722-4, alinéa unique : les causes ne sont pas graves ou ne sont pas dûment justifiées ; le report n’est pas autorisé.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition saisie_immobilière_en_cours et vente_forcée_ordonnée et décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission et (appréciation_causes_graves_et_dûment_justifiées = Présent contenu faux) conséquence égal à ConsoL722_4ReportNonAutorisé
+
+  # Article L722-4, alinéa unique : les causes sont graves et dûment justifiées ; le report est autorisé.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition saisie_immobilière_en_cours et vente_forcée_ordonnée et décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission et (appréciation_causes_graves_et_dûment_justifiées = Présent contenu vrai) conséquence égal à ConsoL722_4ReportAutorisé
+
+#[test]
+déclaration champ d'application TestReportL722_4Autorise:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4Autorise:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de champ et origine du report réunies, causes graves et justifiées.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportAutorisé
+
+#[test]
+déclaration champ d'application TestReportL722_4HorsChampSaisie:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4HorsChampSaisie:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans saisie immobilière en cours, le report est hors champ.
+  définition cas.saisie_immobilière_en_cours égal à faux
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportHorsChamp
+
+#[test]
+déclaration champ d'application TestReportL722_4HorsChampVente:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4HorsChampVente:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la vente forcée n’étant pas ordonnée, le report est hors champ.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à faux
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportHorsChamp
+
+#[test]
+déclaration champ d'application TestReportL722_4NonAutoriseDecision:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4NonAutoriseDecision:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans décision du juge chargé de la saisie immobilière, le report n’est pas autorisé, même si les causes sont justifiées.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à faux
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportNonAutorisé
+
+#[test]
+déclaration champ d'application TestReportL722_4NonAutoriseCommission:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4NonAutoriseCommission:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le juge n’ayant pas été saisi par la commission, le report n’est pas autorisé, même si les causes sont justifiées.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à faux
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportNonAutorisé
+
+#[test]
+déclaration champ d'application TestReportL722_4AQualifier:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4AQualifier:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’appréciation des causes n’étant pas reçue, la sortie reste à qualifier.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Absent
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportÀQualifier
+
+#[test]
+déclaration champ d'application TestReportL722_4NonAutoriseCauses:
+  cas champ d'application ReportDateAdjudicationL722_4
+
+champ d'application TestReportL722_4NonAutoriseCauses:
+  # LEGIARTI000032224528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les causes n’étant pas graves ou justifiées, le report n’est pas autorisé.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu faux
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL722_4ReportNonAutorisé
+```

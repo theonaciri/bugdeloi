@@ -1,0 +1,100 @@
+#### Article L722-11|LEGIARTI000032224510
+
+Nonobstant toute disposition légale ou toute clause contractuelle, aucune indivisibilité, résiliation ou résolution d'un contrat en cours ne peut résulter du seul fait de la décision de recevabilité de la demande.
+
+Interface `EffetDeLaRecevabilitéSurContratEnCoursL722_11@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, si la décision de recevabilité a été prononcée, si le contrat était en cours à cette date et l'effet allégué ; la sortie indique si cet effet est exclu par l'article ou hors de son champ. La mention « nonobstant toute disposition légale ou toute clause contractuelle » neutralise toute règle ou clause contraire sans être une condition de la règle.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL722_11EffetAllégué:
+  -- ConsoL722_11Indivisibilité
+  -- ConsoL722_11Résiliation
+  -- ConsoL722_11Résolution
+  -- ConsoL722_11AutreEffet
+
+déclaration énumération ConsoL722_11RéponseEffet:
+  -- ConsoL722_11EffetExclu
+  -- ConsoL722_11EffetHorsChamp
+
+déclaration champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11:
+  entrée date_d_application contenu date
+  entrée décision_de_recevabilité_prononcée contenu booléen
+  entrée contrat_en_cours_à_la_date_de_la_décision contenu booléen
+  entrée effet_allégué contenu ConsoL722_11EffetAllégué
+  interne effet_visé contenu booléen
+  résultat qualification_de_l_effet_allégué contenu ConsoL722_11RéponseEffet
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11:
+  # LEGIARTI000032224510, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032224510, alinéa unique : « aucune indivisibilité, résiliation ou résolution d'un contrat en cours ne peut résulter du seul fait de la décision de recevabilité de la demande » ; ces trois effets sont visés, tout autre effet ne l'est pas.
+  définition effet_visé égal à
+    selon effet_allégué sous forme
+    -- ConsoL722_11Indivisibilité : vrai
+    -- ConsoL722_11Résiliation : vrai
+    -- ConsoL722_11Résolution : vrai
+    -- ConsoL722_11AutreEffet : faux
+
+  # LEGIARTI000032224510, alinéa unique : l'effet n'est exclu que si la décision est prononcée et le contrat en cours à sa date ; il est hors champ dans les autres cas.
+  définition qualification_de_l_effet_allégué égal à
+    si décision_de_recevabilité_prononcée et contrat_en_cours_à_la_date_de_la_décision et effet_visé
+    alors ConsoL722_11EffetExclu
+    sinon ConsoL722_11EffetHorsChamp
+
+#[test]
+déclaration champ d'application TestEffetDeLaRecevabilitéSurContratEnCoursL722_11:
+  cas_applicable champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11
+  cas_decision_non_prononcee champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11
+  cas_contrat_non_en_cours champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11
+  cas_resiliation champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11
+  cas_resolution champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11
+  cas_autre_effet champ d'application EffetDeLaRecevabilitéSurContratEnCoursL722_11
+
+champ d'application TestEffetDeLaRecevabilitéSurContratEnCoursL722_11:
+  # LEGIARTI000032224510, date de début de la version : le premier cas se place à la borne.
+  définition cas_applicable.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision prononcée, contrat en cours et indivisibilité alléguée → effet exclu.
+  définition cas_applicable.décision_de_recevabilité_prononcée égal à vrai
+  définition cas_applicable.contrat_en_cours_à_la_date_de_la_décision égal à vrai
+  définition cas_applicable.effet_allégué égal à ConsoL722_11Indivisibilité
+  assertion cas_applicable.qualification_de_l_effet_allégué = ConsoL722_11EffetExclu
+
+  # Cas d'essai synthétique : décision non prononcée, les autres conditions restant remplies → effet hors champ.
+  définition cas_decision_non_prononcee.date_d_application égal à |2016-07-01|
+  définition cas_decision_non_prononcee.décision_de_recevabilité_prononcée égal à faux
+  définition cas_decision_non_prononcee.contrat_en_cours_à_la_date_de_la_décision égal à vrai
+  définition cas_decision_non_prononcee.effet_allégué égal à ConsoL722_11Indivisibilité
+  assertion cas_decision_non_prononcee.qualification_de_l_effet_allégué = ConsoL722_11EffetHorsChamp
+
+  # Cas d'essai synthétique : contrat non en cours à la date de la décision, les autres conditions restant remplies → effet hors champ.
+  définition cas_contrat_non_en_cours.date_d_application égal à |2016-07-01|
+  définition cas_contrat_non_en_cours.décision_de_recevabilité_prononcée égal à vrai
+  définition cas_contrat_non_en_cours.contrat_en_cours_à_la_date_de_la_décision égal à faux
+  définition cas_contrat_non_en_cours.effet_allégué égal à ConsoL722_11Indivisibilité
+  assertion cas_contrat_non_en_cours.qualification_de_l_effet_allégué = ConsoL722_11EffetHorsChamp
+
+  # Cas d'essai synthétique : résiliation alléguée, décision prononcée et contrat en cours → effet exclu.
+  définition cas_resiliation.date_d_application égal à |2016-07-01|
+  définition cas_resiliation.décision_de_recevabilité_prononcée égal à vrai
+  définition cas_resiliation.contrat_en_cours_à_la_date_de_la_décision égal à vrai
+  définition cas_resiliation.effet_allégué égal à ConsoL722_11Résiliation
+  assertion cas_resiliation.qualification_de_l_effet_allégué = ConsoL722_11EffetExclu
+
+  # Cas d'essai synthétique : résolution alléguée, décision prononcée et contrat en cours → effet exclu.
+  définition cas_resolution.date_d_application égal à |2016-07-01|
+  définition cas_resolution.décision_de_recevabilité_prononcée égal à vrai
+  définition cas_resolution.contrat_en_cours_à_la_date_de_la_décision égal à vrai
+  définition cas_resolution.effet_allégué égal à ConsoL722_11Résolution
+  assertion cas_resolution.qualification_de_l_effet_allégué = ConsoL722_11EffetExclu
+
+  # Cas d'essai synthétique : autre effet allégué, décision prononcée et contrat en cours → effet hors champ.
+  définition cas_autre_effet.date_d_application égal à |2016-07-01|
+  définition cas_autre_effet.décision_de_recevabilité_prononcée égal à vrai
+  définition cas_autre_effet.contrat_en_cours_à_la_date_de_la_décision égal à vrai
+  définition cas_autre_effet.effet_allégué égal à ConsoL722_11AutreEffet
+  assertion cas_autre_effet.qualification_de_l_effet_allégué = ConsoL722_11EffetHorsChamp
+```
