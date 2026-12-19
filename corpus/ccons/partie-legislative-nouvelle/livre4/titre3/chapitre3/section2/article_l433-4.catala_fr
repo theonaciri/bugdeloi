@@ -1,0 +1,180 @@
+#### Article L433-4|LEGIARTI000032225352
+
+Peuvent seuls procéder à la certification de produits ou de services les organismes qui bénéficient d'une accréditation délivrée par l'instance nationale d'accréditation, ou l'instance nationale d'accréditation d'un autre Etat membre de l'Union européenne, membre de la coopération européenne pour l'accréditation et ayant signé les accords de reconnaissance mutuelle multilatéraux couvrant la certification considérée.
+
+Interface `ConsoL433_4AccreditationOrganismeCertificateur@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’origine de l’accréditation et, pour une accréditation étrangère, les quatre appréciations optionnelles ; la sortie indique si l’organisme remplit la condition d’accréditation pour procéder à la certification.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL433_4OrigineAccreditation:
+  -- ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditation
+  -- ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  -- ConsoL433_4SansAccreditation
+
+déclaration champ d'application ConsoL433_4AccreditationOrganismeCertificateur:
+  entrée date_d_application contenu date
+  entrée origine_de_l_accréditation contenu ConsoL433_4OrigineAccreditation
+  entrée appréciation_autre_état_membre_de_l_union_européenne contenu optionnel de booléen
+  entrée appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation contenu optionnel de booléen
+  entrée appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux contenu optionnel de booléen
+  entrée appréciation_accords_couvrent_la_certification_considérée contenu optionnel de booléen
+  résultat organisme_habilité_à_procéder_à_la_certification contenu optionnel de booléen
+
+champ d'application ConsoL433_4AccreditationOrganismeCertificateur:
+  # LEGIARTI000032225352, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L433-4, alinéa unique : « Peuvent seuls… » ; l’accréditation française et l’accréditation étrangère sont alternatives.
+  définition organisme_habilité_à_procéder_à_la_certification égal à
+    selon origine_de_l_accréditation sous forme
+    -- ConsoL433_4SansAccreditation : Présent contenu faux
+    -- ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditation : Présent contenu vrai
+    -- ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre :
+      # Article L433-4, alinéa unique : pour l’instance d’un autre État membre, les quatre conditions sont cumulatives.
+      (combine tout appreciation parmi
+        [ appréciation_autre_état_membre_de_l_union_européenne;
+          appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation;
+          appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux;
+          appréciation_accords_couvrent_la_certification_considérée ]
+      dans cumul initialement (Présent contenu vrai)
+      avec (si (cumul = Présent contenu faux) ou (appreciation = Présent contenu faux) alors Présent contenu faux
+            sinon si (cumul = Absent) ou (appreciation = Absent) alors Absent
+            sinon Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestAccreditationFrancaise:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestAccreditationFrancaise:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : accréditation française ; les appréciations étrangères sont absentes.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditation
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Absent
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Absent
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Absent
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Absent
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestSansAccreditation:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestSansAccreditation:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune accréditation ; les appréciations étrangères sont absentes.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4SansAccreditation
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Absent
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Absent
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Absent
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Absent
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestEtrangereToutesVraies:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereToutesVraies:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : accréditation étrangère avec les quatre conditions vraies.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Présent contenu vrai
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu vrai
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu vrai
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu vrai
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestEtrangereEtatMembreFaux:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereEtatMembreFaux:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule l'appréciation « autre État membre » est fausse ; les trois autres sont vraies.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Présent contenu faux
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu vrai
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu vrai
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu vrai
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestEtrangereInstanceMembreFausse:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereInstanceMembreFausse:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule l'appréciation sur l'instance membre de la coopération est fausse.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Présent contenu vrai
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu faux
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu vrai
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu vrai
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestEtrangereAccordsNonSignes:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereAccordsNonSignes:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule l'appréciation sur la signature des accords multilatéraux est fausse.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Présent contenu vrai
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu vrai
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu faux
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu vrai
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestEtrangereCertificationNonCouverte:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereCertificationNonCouverte:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule l'appréciation sur la couverture de la certification considérée est fausse.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Présent contenu vrai
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu vrai
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu vrai
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu faux
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestEtrangereInconnue:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereInconnue:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : l'appréciation « autre État membre » est inconnue, les trois autres sont vraies.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Absent
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu vrai
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu vrai
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu vrai
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Absent
+
+#[test]
+déclaration champ d'application TestEtrangereDefautConnuAvantInconnue:
+  cas champ d'application ConsoL433_4AccreditationOrganismeCertificateur
+
+champ d'application TestEtrangereDefautConnuAvantInconnue:
+  # LEGIARTI000032225352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : une appréciation est inconnue et une autre est fausse ; le défaut connu l'emporte.
+  définition cas.origine_de_l_accréditation égal à ConsoL433_4AccreditationDelivreeParInstanceNationaleDAccreditationDUnAutreEtatMembre
+  définition cas.appréciation_autre_état_membre_de_l_union_européenne égal à Absent
+  définition cas.appréciation_instance_membre_de_la_coopération_européenne_pour_l_accréditation égal à Présent contenu faux
+  définition cas.appréciation_instance_a_signé_les_accords_de_reconnaissance_mutuelle_multilatéraux égal à Présent contenu vrai
+  définition cas.appréciation_accords_couvrent_la_certification_considérée égal à Présent contenu vrai
+  assertion cas.organisme_habilité_à_procéder_à_la_certification = Présent contenu faux
+```
