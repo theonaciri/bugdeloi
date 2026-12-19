@@ -1,0 +1,134 @@
+#### Article L454-4|LEGIARTI000032225232
+
+Les peines d'amende prévues aux articles L. 454-1 à L. 454-3 peuvent être portées, de manière proportionnée aux avantages tirés du délit, à 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus à la date des faits.
+
+Interface `ConsoL454_4@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’existence de peines d’amende, les chiffres d’affaires annuels connus à la date des faits et l’appréciation de proportionnalité ; la sortie donne le plafond de dix pour cent du chiffre d’affaires moyen annuel et la faculté de porter l’amende à ce plafond.
+
+```catala
+déclaration énumération MontantAmendeL454_4:
+  -- MontantAmendeL454_4Le contenu argent
+  -- MontantAmendeL454_4HorsChamp
+  -- MontantAmendeL454_4DonnéeManquante
+
+déclaration énumération FacultéAmendeL454_4:
+  -- FacultéAmendeL454_4Possible
+  -- FacultéAmendeL454_4NonProportionnée
+  -- FacultéAmendeL454_4ÀQualifier
+  -- FacultéAmendeL454_4HorsChamp
+
+déclaration champ d'application ConsoL454_4:
+  entrée date_d_application contenu date
+  entrée peines_amende_prévues_articles_l454_1_à_l454_3 contenu booléen
+  entrée chiffres_affaires_annuels_connus_à_la_date_des_faits contenu liste de argent
+  entrée appréciation_proportionnalité_aux_avantages_tirés_du_délit contenu optionnel de booléen
+  résultat plafond_amende_10_pourcent_ca_moyen_annuel contenu MontantAmendeL454_4
+  résultat faculté_portée_amende_à_10_pourcent contenu FacultéAmendeL454_4
+
+champ d'application ConsoL454_4:
+  # LEGIARTI000032225232, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L454-4, alinéa unique : hors champ si aucune peine d'amende n'est prévue aux articles L. 454-1 à L. 454-3.
+  définition plafond_amende_10_pourcent_ca_moyen_annuel sous condition non peines_amende_prévues_articles_l454_1_à_l454_3 conséquence égal à MontantAmendeL454_4HorsChamp
+  définition faculté_portée_amende_à_10_pourcent sous condition non peines_amende_prévues_articles_l454_1_à_l454_3 conséquence égal à FacultéAmendeL454_4HorsChamp
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime lors du produit d'un argent par un décimal.
+  # Article L454-4, alinéa unique : 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus.
+  définition plafond_amende_10_pourcent_ca_moyen_annuel sous condition peines_amende_prévues_articles_l454_1_à_l454_3 et ((nombre de chiffres_affaires_annuels_connus_à_la_date_des_faits) = 3) conséquence égal à
+    MontantAmendeL454_4Le contenu ((Argent.somme de chiffres_affaires_annuels_connus_à_la_date_des_faits) * (0,10 / 3,0))
+
+  # Article L454-4, alinéa unique : sans les trois derniers chiffres d'affaires connus, aucune valeur par défaut n'est donnée.
+  définition plafond_amende_10_pourcent_ca_moyen_annuel sous condition peines_amende_prévues_articles_l454_1_à_l454_3 et (non ((nombre de chiffres_affaires_annuels_connus_à_la_date_des_faits) = 3)) conséquence égal à MontantAmendeL454_4DonnéeManquante
+
+  # Article L454-4, alinéa unique : la portée de l'amende à 10 % est subordonnée à la proportionnalité aux avantages tirés du délit.
+  définition faculté_portée_amende_à_10_pourcent sous condition peines_amende_prévues_articles_l454_1_à_l454_3 conséquence égal à
+    selon appréciation_proportionnalité_aux_avantages_tirés_du_délit sous forme
+    -- Présent contenu proportionnée : si proportionnée alors FacultéAmendeL454_4Possible sinon FacultéAmendeL454_4NonProportionnée
+    -- Absent : FacultéAmendeL454_4ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL454_4AmendeProportionnee:
+  cas champ d'application ConsoL454_4
+
+champ d'application TestConsoL454_4AmendeProportionnee:
+  # LEGIARTI000032225232, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; moyenne de 12 000 €, 9 000 € et 6 000 € = 9 000 €, dont 10 % = 900 €.
+  définition cas.peines_amende_prévues_articles_l454_1_à_l454_3 égal à vrai
+  définition cas.chiffres_affaires_annuels_connus_à_la_date_des_faits égal à [12 000 €; 9 000 €; 6 000 €]
+  définition cas.appréciation_proportionnalité_aux_avantages_tirés_du_délit égal à Présent contenu vrai
+  assertion cas.plafond_amende_10_pourcent_ca_moyen_annuel = MontantAmendeL454_4Le contenu 900 €
+  assertion cas.faculté_portée_amende_à_10_pourcent = FacultéAmendeL454_4Possible
+
+#[test]
+déclaration champ d'application TestConsoL454_4HorsChamp:
+  cas champ d'application ConsoL454_4
+
+champ d'application TestConsoL454_4HorsChamp:
+  # LEGIARTI000032225232, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune peine d'amende prévue, les deux sorties sont hors champ.
+  définition cas.peines_amende_prévues_articles_l454_1_à_l454_3 égal à faux
+  définition cas.chiffres_affaires_annuels_connus_à_la_date_des_faits égal à [12 000 €; 9 000 €; 6 000 €]
+  définition cas.appréciation_proportionnalité_aux_avantages_tirés_du_délit égal à Présent contenu vrai
+  assertion cas.plafond_amende_10_pourcent_ca_moyen_annuel = MontantAmendeL454_4HorsChamp
+  assertion cas.faculté_portée_amende_à_10_pourcent = FacultéAmendeL454_4HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL454_4DeuxChiffresAffaires:
+  cas champ d'application ConsoL454_4
+
+champ d'application TestConsoL454_4DeuxChiffresAffaires:
+  # LEGIARTI000032225232, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux chiffres d'affaires seulement, le plafond est une donnée manquante.
+  définition cas.peines_amende_prévues_articles_l454_1_à_l454_3 égal à vrai
+  définition cas.chiffres_affaires_annuels_connus_à_la_date_des_faits égal à [12 000 €; 9 000 €]
+  définition cas.appréciation_proportionnalité_aux_avantages_tirés_du_délit égal à Présent contenu vrai
+  assertion cas.plafond_amende_10_pourcent_ca_moyen_annuel = MontantAmendeL454_4DonnéeManquante
+  assertion cas.faculté_portée_amende_à_10_pourcent = FacultéAmendeL454_4Possible
+
+#[test]
+déclaration champ d'application TestConsoL454_4QuatreChiffresAffaires:
+  cas champ d'application ConsoL454_4
+
+champ d'application TestConsoL454_4QuatreChiffresAffaires:
+  # LEGIARTI000032225232, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre chiffres d'affaires, le plafond est une donnée manquante.
+  définition cas.peines_amende_prévues_articles_l454_1_à_l454_3 égal à vrai
+  définition cas.chiffres_affaires_annuels_connus_à_la_date_des_faits égal à [12 000 €; 9 000 €; 6 000 €; 3 000 €]
+  définition cas.appréciation_proportionnalité_aux_avantages_tirés_du_délit égal à Présent contenu vrai
+  assertion cas.plafond_amende_10_pourcent_ca_moyen_annuel = MontantAmendeL454_4DonnéeManquante
+  assertion cas.faculté_portée_amende_à_10_pourcent = FacultéAmendeL454_4Possible
+
+#[test]
+déclaration champ d'application TestConsoL454_4NonProportionnee:
+  cas champ d'application ConsoL454_4
+
+champ d'application TestConsoL454_4NonProportionnee:
+  # LEGIARTI000032225232, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation défavorable, la faculté est non proportionnée.
+  définition cas.peines_amende_prévues_articles_l454_1_à_l454_3 égal à vrai
+  définition cas.chiffres_affaires_annuels_connus_à_la_date_des_faits égal à [12 000 €; 9 000 €; 6 000 €]
+  définition cas.appréciation_proportionnalité_aux_avantages_tirés_du_délit égal à Présent contenu faux
+  assertion cas.plafond_amende_10_pourcent_ca_moyen_annuel = MontantAmendeL454_4Le contenu 900 €
+  assertion cas.faculté_portée_amende_à_10_pourcent = FacultéAmendeL454_4NonProportionnée
+
+#[test]
+déclaration champ d'application TestConsoL454_4AppreciationAbsente:
+  cas champ d'application ConsoL454_4
+
+champ d'application TestConsoL454_4AppreciationAbsente:
+  # LEGIARTI000032225232, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation absente, la faculté reste à qualifier.
+  définition cas.peines_amende_prévues_articles_l454_1_à_l454_3 égal à vrai
+  définition cas.chiffres_affaires_annuels_connus_à_la_date_des_faits égal à [12 000 €; 9 000 €; 6 000 €]
+  définition cas.appréciation_proportionnalité_aux_avantages_tirés_du_délit égal à Absent
+  assertion cas.plafond_amende_10_pourcent_ca_moyen_annuel = MontantAmendeL454_4Le contenu 900 €
+  assertion cas.faculté_portée_amende_à_10_pourcent = FacultéAmendeL454_4ÀQualifier
+```
