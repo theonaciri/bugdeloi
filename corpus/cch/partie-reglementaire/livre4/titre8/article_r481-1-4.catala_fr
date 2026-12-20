@@ -1,0 +1,172 @@
+#### Article R481-1-4|LEGIARTI000032658082
+
+Les agréments accordés en vertu des dispositions des articles R. 481-1 à R. 481-1-3 peuvent être retirés en tout ou partie si la société agréée n'est plus en mesure, du point de vue technique ou financier, d'assumer de façon satisfaisante, sur tout ou partie du territoire pour lequel elle est agréée, la mission au titre de laquelle elle a obtenu son agrément. Ce retrait est prononcé, après que la société a été invitée à présenter ses observations conformément aux dispositions prévues à l'article L. 342-12, par arrêté du ministre chargé du logement après avis du comité régional de l'habitat et de l'hébergement mentionné à l'article R. 481-1.
+
+Interface `CchR481_1_4@v1`. Version applicable à compter du 2016-06-09, sans date de fin connue.
+
+Le champ d’application reçoit la date d’application, l’appréciation technique ou financière portée sur la société agréée, l’antériorité de l’invitation et de l’avis par rapport à l’arrêté, ainsi que le prononcé de l’arrêté ; `issue_retrait` qualifie le retrait. L’article ne fixe aucun quantum pour un retrait partiel : l’interface ne qualifie donc que la régularité du retrait.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CchR481_1_4IssueRetrait:
+  -- RetraitNonPrononcé
+  -- RetraitRégulier
+  -- RetraitIrrégulier
+  -- RetraitÀQualifier
+
+déclaration énumération CchR481_1_4AntérioritéActe:
+  -- ActeAbsentOuNonAntérieur
+  -- ActeAntérieur
+  -- AntérioritéInconnue
+
+déclaration champ d'application CchR481_1_4:
+  entrée date_d_application contenu date
+  entrée appréciation_incapacité_société_agréée contenu optionnel de booléen
+  entrée invitation_à_présenter_observations_avant_arrêté contenu CchR481_1_4AntérioritéActe
+  entrée avis_comité_régional_habitat_avant_arrêté contenu CchR481_1_4AntérioritéActe
+  entrée arrêté_ministre_logement_prononcé contenu booléen
+  résultat issue_retrait contenu CchR481_1_4IssueRetrait
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CchR481_1_4:
+  # LEGIARTI000032658082, version applicable du 2016-06-09 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-06-09|
+
+  # Article R481-1-4, premier et second alinéas : sans arrêté du ministre chargé du logement, aucun retrait n'est prononcé.
+  définition issue_retrait égal à
+    si non arrêté_ministre_logement_prononcé alors RetraitNonPrononcé
+    # Article R481-1-4, second alinéa : l'invitation et l'avis doivent précéder l'arrêté ; un acte absent ou non antérieur rend le retrait irrégulier.
+    sinon si (invitation_à_présenter_observations_avant_arrêté = ActeAbsentOuNonAntérieur ou avis_comité_régional_habitat_avant_arrêté = ActeAbsentOuNonAntérieur) alors RetraitIrrégulier
+    # Article R481-1-4, premier alinéa : une société encore en mesure d'assumer sa mission ne peut être retirée.
+    sinon si appréciation_incapacité_société_agréée = Présent contenu faux alors RetraitIrrégulier
+    # Article R481-1-4, premier et second alinéas : incapacité établie et les deux actes antérieurs à l'arrêté.
+    sinon si (invitation_à_présenter_observations_avant_arrêté = ActeAntérieur et avis_comité_régional_habitat_avant_arrêté = ActeAntérieur et appréciation_incapacité_société_agréée = Présent contenu vrai) alors RetraitRégulier
+    # Article R481-1-4 : les autres cas, notamment une appréciation absente ou un ordre des actes inconnu, restent à qualifier.
+    sinon RetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestCchR481_1_4RetraitRégulier:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4RetraitRégulier:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; la société est jugée incapable d’assumer sa mission.
+  définition cas.appréciation_incapacité_société_agréée égal à Présent contenu vrai
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation précède l’arrêté.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’avis précède l’arrêté.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’arrêté est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à vrai
+  # CCH, article R481-1-4 : les deux actes précèdent l’arrêté et l’incapacité est établie.
+  assertion cas.issue_retrait = RetraitRégulier
+
+#[test]
+déclaration champ d'application TestCchR481_1_4RetraitNonPrononcé:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4RetraitNonPrononcé:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’incapacité est établie.
+  définition cas.appréciation_incapacité_société_agréée égal à Présent contenu vrai
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation précède l’arrêté.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’avis précède l’arrêté.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; aucun arrêté n’est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à faux
+  # CCH, article R481-1-4 : sans arrêté, le retrait n’est pas prononcé.
+  assertion cas.issue_retrait = RetraitNonPrononcé
+
+#[test]
+déclaration champ d'application TestCchR481_1_4IrrégulierInvitationNonAntérieure:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4IrrégulierInvitationNonAntérieure:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’incapacité est établie.
+  définition cas.appréciation_incapacité_société_agréée égal à Présent contenu vrai
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation est absente ou non antérieure.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAbsentOuNonAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’avis précède l’arrêté.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’arrêté est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à vrai
+  # CCH, article R481-1-4 : l’absence d’invitation antérieure rend le retrait irrégulier.
+  assertion cas.issue_retrait = RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestCchR481_1_4IrrégulierAvisNonAntérieur:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4IrrégulierAvisNonAntérieur:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’incapacité est établie.
+  définition cas.appréciation_incapacité_société_agréée égal à Présent contenu vrai
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation précède l’arrêté.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas de régression, l’avis est postérieur à l’arrêté.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à ActeAbsentOuNonAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’arrêté est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à vrai
+  # CCH, article R481-1-4 : un avis non antérieur rend le retrait irrégulier.
+  assertion cas.issue_retrait = RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestCchR481_1_4IrrégulierCapacitéSatisfaisante:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4IrrégulierCapacitéSatisfaisante:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; la société est encore en mesure d’assumer sa mission.
+  définition cas.appréciation_incapacité_société_agréée égal à Présent contenu faux
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation précède l’arrêté.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’avis précède l’arrêté.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’arrêté est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à vrai
+  # CCH, article R481-1-4 : une capacité encore satisfaisante rend le retrait irrégulier.
+  assertion cas.issue_retrait = RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestCchR481_1_4ÀQualifierAppréciationAbsente:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4ÀQualifierAppréciationAbsente:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; aucune appréciation n’est fournie.
+  définition cas.appréciation_incapacité_société_agréée égal à Absent
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation précède l’arrêté.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’avis précède l’arrêté.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’arrêté est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à vrai
+  # CCH, article R481-1-4 : sans appréciation d’incapacité, le retrait reste à qualifier.
+  assertion cas.issue_retrait = RetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestCchR481_1_4ÀQualifierAntérioritéInconnue:
+  cas champ d'application CchR481_1_4
+
+champ d'application TestCchR481_1_4ÀQualifierAntérioritéInconnue:
+  # LEGIARTI000032658082, version du 2016-06-09 : la version s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-09|
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’incapacité est établie.
+  définition cas.appréciation_incapacité_société_agréée égal à Présent contenu vrai
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’invitation précède l’arrêté.
+  définition cas.invitation_à_présenter_observations_avant_arrêté égal à ActeAntérieur
+  # CCH, article R481-1-4 : cas de régression, l’ordre de l’avis et de l’arrêté est inconnu.
+  définition cas.avis_comité_régional_habitat_avant_arrêté égal à AntérioritéInconnue
+  # CCH, article R481-1-4 : cas d’essai synthétique ; l’arrêté est prononcé.
+  définition cas.arrêté_ministre_logement_prononcé égal à vrai
+  # CCH, article R481-1-4 : l’ordre inconnu d’un acte empêche de conclure et laisse le retrait à qualifier.
+  assertion cas.issue_retrait = RetraitÀQualifier
+```

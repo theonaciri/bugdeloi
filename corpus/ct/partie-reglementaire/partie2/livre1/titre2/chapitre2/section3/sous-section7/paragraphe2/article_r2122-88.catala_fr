@@ -1,0 +1,208 @@
+#### Article R2122-88|LEGIARTI000032493145
+
+N'entrent pas en compte dans le résultat des votes par correspondance : 1° Les enveloppes sans bulletin ; 2° Les bulletins blancs ; 3° Les bulletins multiples trouvés dans la même enveloppe et en faveur de candidatures différentes ; 4° Les bulletins désignant une candidature qui n'a pas été régulièrement publiée ou dont l'irrecevabilité a été constatée par le juge ; 5° Les bulletins d'un modèle différent de ceux qui ont été adressés aux électeurs ou qui comportent une mention manuscrite rendant incertaine l'expression du vote ; 6° Les bulletins portant des signes intérieurs ou extérieurs de reconnaissance ; 7° Les bulletins portant des mentions injurieuses ; 8° Les documents de propagande utilisés comme bulletin.
+
+Interface `TravR2122_88@v1`. Version applicable à compter du 2016-05-06, sans date de fin connue.
+
+```catala
+déclaration structure TravR2122_88EnveloppeDeVote:
+  donnée enveloppe_sans_bulletin contenu booléen
+  donnée bulletin_blanc contenu booléen
+  donnée bulletins_multiples_candidatures_differentes contenu booléen
+  donnée candidature_non_regulierement_publiee contenu booléen
+  donnée irrecevabilite_constatee_par_le_juge contenu booléen
+  donnée modele_different_des_bulletins_adresses contenu booléen
+  donnée mention_manuscrite_rendant_le_vote_incertain contenu booléen
+  donnée signes_interieurs_ou_exterieurs_de_reconnaissance contenu booléen
+  donnée mentions_injurieuses contenu booléen
+  donnée document_de_propagande_utilise_comme_bulletin contenu booléen
+
+déclaration énumération TravR2122_88MotifExclusion:
+  -- TravR2122_88EnveloppeSansBulletin
+  -- TravR2122_88BulletinBlanc
+  -- TravR2122_88BulletinsMultiplesCandidaturesDifferentes
+  -- TravR2122_88CandidatureNonPublieeOuIrrecevable
+  -- TravR2122_88ModeleDifferentOuMentionManuscriteIncertaine
+  -- TravR2122_88SignesDeReconnaissance
+  -- TravR2122_88MentionsInjurieuses
+  -- TravR2122_88DocumentDePropagandeCommeBulletin
+
+déclaration énumération TravR2122_88Sort:
+  -- TravR2122_88HorsChamp
+  -- TravR2122_88EntreEnCompte
+  -- TravR2122_88Ecarte
+
+déclaration champ d'application TravR2122_88:
+  entrée date_d_application contenu date
+  entrée concerne_vote_par_correspondance contenu booléen
+  entrée enveloppe contenu TravR2122_88EnveloppeDeVote
+  résultat sort_du_vote contenu TravR2122_88Sort
+  résultat motifs_exclusion contenu liste de TravR2122_88MotifExclusion
+  interne tous_les_motifs contenu liste de TravR2122_88MotifExclusion
+
+champ d'application TravR2122_88:
+  # LEGIARTI000032493145, version applicable du 2016-05-06 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-05-06|
+
+  # Article R2122-88, 1° à 8° : ordre des motifs d'exclusion du résultat.
+  définition tous_les_motifs égal à [
+    TravR2122_88EnveloppeSansBulletin;
+    TravR2122_88BulletinBlanc;
+    TravR2122_88BulletinsMultiplesCandidaturesDifferentes;
+    TravR2122_88CandidatureNonPublieeOuIrrecevable;
+    TravR2122_88ModeleDifferentOuMentionManuscriteIncertaine;
+    TravR2122_88SignesDeReconnaissance;
+    TravR2122_88MentionsInjurieuses;
+    TravR2122_88DocumentDePropagandeCommeBulletin
+  ]
+
+  # Article R2122-88 : hors du vote par correspondance, aucun motif n'est retenu ; sinon chaque fait vrai ajoute son motif.
+  définition motifs_exclusion égal à
+    si non concerne_vote_par_correspondance alors []
+    sinon liste de m parmi tous_les_motifs tel que
+      (selon m sous forme
+        # Article R2122-88, 1° : enveloppe sans bulletin.
+        -- TravR2122_88EnveloppeSansBulletin : enveloppe.enveloppe_sans_bulletin
+        # Article R2122-88, 2° : bulletin blanc.
+        -- TravR2122_88BulletinBlanc : enveloppe.bulletin_blanc
+        # Article R2122-88, 3° : bulletins multiples en faveur de candidatures différentes.
+        -- TravR2122_88BulletinsMultiplesCandidaturesDifferentes : enveloppe.bulletins_multiples_candidatures_differentes
+        # Article R2122-88, 4° : candidature non publiée ou irrecevabilité constatée par le juge.
+        -- TravR2122_88CandidatureNonPublieeOuIrrecevable : enveloppe.candidature_non_regulierement_publiee ou enveloppe.irrecevabilite_constatee_par_le_juge
+        # Article R2122-88, 5° : modèle différent ou mention manuscrite rendant le vote incertain.
+        -- TravR2122_88ModeleDifferentOuMentionManuscriteIncertaine : enveloppe.modele_different_des_bulletins_adresses ou enveloppe.mention_manuscrite_rendant_le_vote_incertain
+        # Article R2122-88, 6° : signes intérieurs ou extérieurs de reconnaissance.
+        -- TravR2122_88SignesDeReconnaissance : enveloppe.signes_interieurs_ou_exterieurs_de_reconnaissance
+        # Article R2122-88, 7° : mentions injurieuses.
+        -- TravR2122_88MentionsInjurieuses : enveloppe.mentions_injurieuses
+        # Article R2122-88, 8° : document de propagande utilisé comme bulletin.
+        -- TravR2122_88DocumentDePropagandeCommeBulletin : enveloppe.document_de_propagande_utilise_comme_bulletin
+      )
+
+  # Article R2122-88 : hors champ si le vote n'est pas par correspondance.
+  définition sort_du_vote égal à
+    si non concerne_vote_par_correspondance alors TravR2122_88HorsChamp
+    # Article R2122-88 : aucune exclusion, le vote entre en compte.
+    sinon si (nombre de motifs_exclusion) = 0 alors TravR2122_88EntreEnCompte
+    sinon TravR2122_88Ecarte
+
+#[test]
+déclaration champ d'application TestTravR2122_88HorsChamp:
+  cas champ d'application TravR2122_88
+
+champ d'application TestTravR2122_88HorsChamp:
+  # LEGIARTI000032493145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-05-06|
+  # Cas d'essai synthétique : enveloppe hors du vote par correspondance, tous les faits d'exclusion réunis pour vérifier qu'ils sont ignorés.
+  définition cas.concerne_vote_par_correspondance égal à faux
+  définition cas.enveloppe égal à TravR2122_88EnveloppeDeVote {
+    -- enveloppe_sans_bulletin: vrai
+    -- bulletin_blanc: vrai
+    -- bulletins_multiples_candidatures_differentes: vrai
+    -- candidature_non_regulierement_publiee: vrai
+    -- irrecevabilite_constatee_par_le_juge: vrai
+    -- modele_different_des_bulletins_adresses: vrai
+    -- mention_manuscrite_rendant_le_vote_incertain: vrai
+    -- signes_interieurs_ou_exterieurs_de_reconnaissance: vrai
+    -- mentions_injurieuses: vrai
+    -- document_de_propagande_utilise_comme_bulletin: vrai
+  }
+  assertion cas.sort_du_vote = TravR2122_88HorsChamp
+  assertion (nombre de cas.motifs_exclusion) = 0
+
+#[test]
+déclaration champ d'application TestTravR2122_88EntreEnCompte:
+  cas champ d'application TravR2122_88
+
+champ d'application TestTravR2122_88EntreEnCompte:
+  # LEGIARTI000032493145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-05-06|
+  # Cas d'essai synthétique : aucune cause d'exclusion.
+  définition cas.concerne_vote_par_correspondance égal à vrai
+  définition cas.enveloppe égal à TravR2122_88EnveloppeDeVote {
+    -- enveloppe_sans_bulletin: faux
+    -- bulletin_blanc: faux
+    -- bulletins_multiples_candidatures_differentes: faux
+    -- candidature_non_regulierement_publiee: faux
+    -- irrecevabilite_constatee_par_le_juge: faux
+    -- modele_different_des_bulletins_adresses: faux
+    -- mention_manuscrite_rendant_le_vote_incertain: faux
+    -- signes_interieurs_ou_exterieurs_de_reconnaissance: faux
+    -- mentions_injurieuses: faux
+    -- document_de_propagande_utilise_comme_bulletin: faux
+  }
+  assertion cas.sort_du_vote = TravR2122_88EntreEnCompte
+  assertion (nombre de cas.motifs_exclusion) = 0
+
+#[test]
+déclaration champ d'application TestTravR2122_88TousLesMotifs:
+  cas champ d'application TravR2122_88
+
+champ d'application TestTravR2122_88TousLesMotifs:
+  # LEGIARTI000032493145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-05-06|
+  # Cas d'essai synthétique : les huit catégories d'exclusion sont réunies.
+  définition cas.concerne_vote_par_correspondance égal à vrai
+  définition cas.enveloppe égal à TravR2122_88EnveloppeDeVote {
+    -- enveloppe_sans_bulletin: vrai
+    -- bulletin_blanc: vrai
+    -- bulletins_multiples_candidatures_differentes: vrai
+    -- candidature_non_regulierement_publiee: vrai
+    -- irrecevabilite_constatee_par_le_juge: vrai
+    -- modele_different_des_bulletins_adresses: vrai
+    -- mention_manuscrite_rendant_le_vote_incertain: vrai
+    -- signes_interieurs_ou_exterieurs_de_reconnaissance: vrai
+    -- mentions_injurieuses: vrai
+    -- document_de_propagande_utilise_comme_bulletin: vrai
+  }
+  assertion cas.sort_du_vote = TravR2122_88Ecarte
+  assertion (nombre de cas.motifs_exclusion) = 8
+
+#[test]
+déclaration champ d'application TestTravR2122_88Irrecevabilite:
+  cas champ d'application TravR2122_88
+
+champ d'application TestTravR2122_88Irrecevabilite:
+  # LEGIARTI000032493145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-05-06|
+  # Cas d'essai synthétique : seule l'irrecevabilité constatée par le juge est retenue.
+  définition cas.concerne_vote_par_correspondance égal à vrai
+  définition cas.enveloppe égal à TravR2122_88EnveloppeDeVote {
+    -- enveloppe_sans_bulletin: faux
+    -- bulletin_blanc: faux
+    -- bulletins_multiples_candidatures_differentes: faux
+    -- candidature_non_regulierement_publiee: faux
+    -- irrecevabilite_constatee_par_le_juge: vrai
+    -- modele_different_des_bulletins_adresses: faux
+    -- mention_manuscrite_rendant_le_vote_incertain: faux
+    -- signes_interieurs_ou_exterieurs_de_reconnaissance: faux
+    -- mentions_injurieuses: faux
+    -- document_de_propagande_utilise_comme_bulletin: faux
+  }
+  assertion cas.sort_du_vote = TravR2122_88Ecarte
+  assertion (nombre de cas.motifs_exclusion) = 1
+
+#[test]
+déclaration champ d'application TestTravR2122_88MentionManuscrite:
+  cas champ d'application TravR2122_88
+
+champ d'application TestTravR2122_88MentionManuscrite:
+  # LEGIARTI000032493145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-05-06|
+  # Cas d'essai synthétique : seule la mention manuscrite rendant le vote incertain est retenue.
+  définition cas.concerne_vote_par_correspondance égal à vrai
+  définition cas.enveloppe égal à TravR2122_88EnveloppeDeVote {
+    -- enveloppe_sans_bulletin: faux
+    -- bulletin_blanc: faux
+    -- bulletins_multiples_candidatures_differentes: faux
+    -- candidature_non_regulierement_publiee: faux
+    -- irrecevabilite_constatee_par_le_juge: faux
+    -- modele_different_des_bulletins_adresses: faux
+    -- mention_manuscrite_rendant_le_vote_incertain: vrai
+    -- signes_interieurs_ou_exterieurs_de_reconnaissance: faux
+    -- mentions_injurieuses: faux
+    -- document_de_propagande_utilise_comme_bulletin: faux
+  }
+  assertion cas.sort_du_vote = TravR2122_88Ecarte
+  assertion (nombre de cas.motifs_exclusion) = 1
+```

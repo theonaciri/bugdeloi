@@ -1,0 +1,65 @@
+#### Article L612-42|LEGIARTI000032655768
+
+I. - Les sanctions pécuniaires prononcées en application de la présente section peuvent faire l'objet d'une majoration, dans la limite de 10 % de leur montant, mise à la charge de la personne sanctionnée et destinée à financer l'aide aux victimes. Le X de l'article L. 612-40 est applicable à cette majoration et les motifs qu'il énonce sont appréciés pour en moduler le montant. Les sanctions et astreintes prévues à la présente section sont recouvrées par le Trésor public et versées au budget de l'Etat. II. - Un décret en Conseil d'Etat fixe les règles applicables à la présente section.
+
+Interface `CmfL612_42@v1`. Version applicable à compter du 2016-06-05, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'indication que la sanction a été prononcée en application de la section et, si elle est connue, son montant. La sortie `plafond_majoration` est le plafond de la majoration de 10 % destinée à financer l'aide aux victimes : `Absent` hors champ ou si le montant est inconnu, `Présent` avec ce plafond sinon ; la majoration effective reste discrétionnaire, seule sa limite est calculée.
+
+```catala
+déclaration champ d'application CmfL612_42:
+  entrée date_d_application contenu date
+  entrée sanction_prononcée_en_application_de_la_section contenu booléen
+  entrée montant_sanction contenu optionnel de argent
+  résultat plafond_majoration contenu optionnel de argent
+
+champ d'application CmfL612_42:
+  # LEGIARTI000032655768, version applicable du 2016-06-05 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-06-05|
+
+  # LEGIARTI000032655768, I, première phrase : les sanctions pécuniaires prononcées en application de la présente section peuvent faire l'objet d'une majoration, dans la limite de 10 % de leur montant, mise à la charge de la personne sanctionnée et destinée à financer l'aide aux victimes.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du montant par le taux.
+  définition plafond_majoration égal à
+    si non sanction_prononcée_en_application_de_la_section alors Absent
+    sinon
+      # LEGIARTI000032655768, I, première phrase : plafond de 10 % du montant de la sanction.
+      selon montant_sanction sous forme
+      -- Présent contenu montant_de_la_sanction : Présent contenu (montant_de_la_sanction * 10%)
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestCmfL612_42:
+  cas champ d'application CmfL612_42
+
+champ d'application TestCmfL612_42:
+  # LEGIARTI000032655768, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 % de 1 000 € = 100 €.
+  définition cas.sanction_prononcée_en_application_de_la_section égal à vrai
+  définition cas.montant_sanction égal à Présent contenu 1 000 €
+  assertion cas.plafond_majoration = Présent contenu 100 €
+
+#[test]
+déclaration champ d'application TestCmfL612_42HorsChamp:
+  cas champ d'application CmfL612_42
+
+champ d'application TestCmfL612_42HorsChamp:
+  # LEGIARTI000032655768, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-05|
+  # Cas d'essai synthétique : la sanction n'est pas prononcée en application de la section ; les 2 000 € sont ignorés et la sortie est Absent.
+  définition cas.sanction_prononcée_en_application_de_la_section égal à faux
+  définition cas.montant_sanction égal à Présent contenu 2 000 €
+  assertion cas.plafond_majoration = Absent
+
+#[test]
+déclaration champ d'application TestCmfL612_42MontantInconnu:
+  cas champ d'application CmfL612_42
+
+champ d'application TestCmfL612_42MontantInconnu:
+  # LEGIARTI000032655768, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-05|
+  # Cas d'essai synthétique : le montant de la sanction est inconnu ; la sortie est Absent.
+  définition cas.sanction_prononcée_en_application_de_la_section égal à vrai
+  définition cas.montant_sanction égal à Absent
+  assertion cas.plafond_majoration = Absent
+```
