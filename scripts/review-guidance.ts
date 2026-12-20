@@ -10,6 +10,13 @@ const anchors = { [agents]: '## 2. Glossaire', [guide]: '## Déposer', [template
 type File = keyof typeof anchors
 const rules = [
   {
+    id: 'clerk-137',
+    pattern: /REJECTED \(N2 · clerk test, code 137\)/,
+    corpus: false,
+    advice:
+      'Si clerk test sort avec le code 137 en N2, compare le pic mémoire du lot seul et du corpus entier dans l’image épinglée. Confirme la cause de l’arrêt avant de modifier une traduction.',
+  },
+  {
     id: 'oracle',
     pattern: /REJECTED \(N3 · oracles, code \d+\)[\s\S]*?oracles_generated_[^\n]*Assertion failed/,
     corpus: true,

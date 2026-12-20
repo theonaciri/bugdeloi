@@ -46,6 +46,10 @@
 
 ## Journal des décisions
 
+- 20/12/2026 · OpenAI · CI N2. Pic mémoire local de `clerk test` avec l’image amd64 épinglée,
+  1 018 Mio sur 31d7deda et 1 033 Mio sur f87ef327. Les 19 ajouts de #1037 seuls passent à 141 Mio.
+  Plafond N2 porté à 2 Gio sans swap pour conserver les 8 413 tests en une passe. N1 et N3 inchangés.
+
 - 14/12/2026 · OpenAI · PR #676, cache local. Les contrôles globaux utilisent les chemins et contenus capturés pour la clé. La clé est écrite après succès uniquement. Régression couverte lors d’une modification temporaire suivie du retour au contenu initial. N4 et les fiches demandées restent rejoués.
 
 - 14/12/2026 · OpenAI · PR #676, retour de revue. Les fiches illisibles sont signalées avant les appels LEGI. Le test CLI couvre un lot entièrement refusé et un lot mixte où seule la fiche lisible est envoyée.
@@ -891,6 +895,9 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Le code 137 ne suffit pas à diagnostiquer un manque de mémoire. Mesurer le groupe de contrôle jusqu’à
+  la fin de `clerk test`, quand les fichiers en tmpfs coexistent avec le bilan de tous les tests.
 
 - Une citation d’interface dans un commentaire Catala ne figure pas dans la prose lue par le contrôle. Une date de version se confronte à la fiche, une constante de règle à l’alinéa correspondant. La présence d’un commentaire ne garantit pas que sa source fixe la valeur.
 
