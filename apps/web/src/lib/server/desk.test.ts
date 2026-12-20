@@ -260,6 +260,77 @@ test.skipIf(!reachable)(
   },
 )
 
+test.skipIf(!reachable)(
+  'une analyse rendue n’est plus distribuée quand son article a dépassé N0',
+  async () => {
+    const client = createSql(url, { max: 1 })
+    const database = drizzle(client, { schema })
+    const textId = 'LEGITEXT999000000003'
+    const id = 'LEGIARTI999000000031'
+    const taskId = `analyst-${id}`
+    const text = 'Disposition fictive.'
+    const setLevel = async (level: 'N0' | 'N1' | 'N2' | 'REF' | null) => {
+      await database.delete(articleStatus).where(eq(articleStatus.articleId, id))
+      if (level)
+        await database.insert(articleStatus).values({ articleId: id, level, flags: [], evidence: {} })
+    }
+    const cases = [
+      { level: null, open: true },
+      { level: 'N0', open: true },
+      { level: 'N1', open: false },
+      { level: 'N2', open: false },
+      { level: 'REF', open: false },
+    ] as const
+    try {
+      await database.insert(legalText).values({ id: textId, title: 'Code fictif' })
+      await database.insert(legalArticle).values({
+        id,
+        textId,
+        num: '1',
+        etat: 'VIGUEUR',
+        type: 'AUTONOME',
+        dateDebut: '2000-01-01',
+        contentText: text,
+        textSha256: sha256Hex(text),
+      })
+      await database.insert(deskTask).values({
+        id: taskId,
+        role: 'analyst',
+        payload: {
+          node: id,
+          legal_units: [
+            { legiarti: id, date_debut: '2000-01-01', date_fin: null, text, text_sha256: sha256Hex(text) },
+          ],
+          interface: null,
+          context_pack: { objective: 'Donnée de test', code_title: '', article_number: null },
+          blind_to: [],
+          allowed_paths: [`analyses/${id}.md`],
+        },
+      })
+      for (const [index, { level, open }] of cases.entries()) {
+        await setLevel(level)
+        const claim = await claimTask(database, {
+          handle: `analyste-${index}`,
+          role: 'analyst',
+          family: 'openai',
+        })
+        expect(claim?.task.id ?? null).toBe(open ? taskId : null)
+        if (claim) await updateLease(database, claim.lease, 'other')
+      }
+    } finally {
+      try {
+        await database.delete(event).where(eq(event.subject, taskId))
+        await database.delete(deskTask).where(eq(deskTask.id, taskId))
+        await database.delete(articleStatus).where(eq(articleStatus.articleId, id))
+        await database.delete(legalArticle).where(eq(legalArticle.textId, textId))
+        await database.delete(legalText).where(eq(legalText.id, textId))
+      } finally {
+        await client.end()
+      }
+    }
+  },
+)
+
 test.skipIf(!reachable)('une traduction déjà intégrée n’est plus distribuée, article ★ compris', async () => {
   const client = createSql(url, { max: 1 })
   const database = drizzle(client, { schema })

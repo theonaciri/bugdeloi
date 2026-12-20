@@ -17,9 +17,18 @@ function translationIntegrated(legiarti: SQL | AnyPgColumn) {
     and (${articleStatus.level} in ('N2', 'N3', 'N4') or ${translatedReference}))`
 }
 
-/** Écarte une traduction rendue dont l'article a été traduit entre-temps : la refaire ne changerait rien. */
-export const neededDeskTask = sql`not (${deskTask.role} = 'translate'
-  and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})`
+/** Article déjà monté au-dessus de N0 (analysé, traduit ou ★) : même règle que les nouvelles tâches d'analyse. */
+function analysisIntegrated(legiarti: SQL | AnyPgColumn) {
+  return sql`exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${legiarti}
+    and ${articleStatus.level} <> 'N0')`
+}
+
+/** Écarte une tâche rendue dont l'étape a été franchie entre-temps : la refaire ne changerait rien.
+ * Une traduction dont l'article est traduit, une analyse dont l'article a dépassé N0 (fiche fusionnée puis promue
+ * après une remise avec motif, par exemple). */
+export const neededDeskTask = sql`not (
+  (${deskTask.role} = 'translate' and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})
+  or (${deskTask.role} = 'analyst' and ${analysisIntegrated(sql`${deskTask.payload}->>'node'`)}))`
 
 /**
  * Articles pour lesquels le guichet créerait une tâche au prochain appel.
@@ -70,8 +79,7 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
       translations.map((spec) => spec.legiarti),
     ),
     sql`not exists (select 1 from ${deskTask} where ${deskTask.id} = 'analyst-' || ${legalArticle.id})`,
-    sql`not exists (select 1 from ${articleStatus}
-      where ${articleStatus.articleId} = ${legalArticle.id} and ${articleStatus.level} <> 'N0')`,
+    sql`not ${analysisIntegrated(legalArticle.id)}`,
   )
 }
 
