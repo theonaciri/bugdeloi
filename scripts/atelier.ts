@@ -48,7 +48,48 @@ export function settings(env: Record<string, string | undefined> = process.env) 
     submitBatch: Math.min(MAX_SUBMIT, Math.floor(read('BDL_SUBMIT_BATCH', MAX_SUBMIT, 1))),
     submitAfterMs: read('BDL_SUBMIT_AFTER_MINUTES', 20) * 60000,
     staleMs: read('BDL_STALE_MINUTES', 30) * 60000,
+    refillFree: Math.floor(read('BDL_REFILL_FREE', 0)),
+    refillMax: Math.floor(read('BDL_REFILL_MAX', 200, 1)),
   }
+}
+/** Réapprovisionnement : nombre de baux à demander au guichet pour garder refillFree tâches libres, sans dépasser
+ * refillMax baux dans le clone ni MAX_SUBMIT par appel. 0 si le réglage est désactivé ou la file assez garnie. */
+export function refillCount(free: number, total: number, refillFree: number, refillMax: number) {
+  if (refillFree <= 0 || free >= refillFree) return 0
+  return Math.max(0, Math.min(MAX_SUBMIT, refillFree - free, refillMax - total))
+}
+/** Base commune avec bdl.sh sync : upstream/main depuis un fork, sinon origin/main. */
+function baseRef() {
+  return Bun.spawnSync(['git', 'remote', 'get-url', 'upstream']).exitCode === 0
+    ? 'upstream/main'
+    : 'origin/main'
+}
+/** Une analyse dont la fiche existe déjà sur la base ne produirait aucun travail : le guichet peut redonner une
+ * tâche rendue avec un motif après la fusion de sa fiche. Seules les analyses sont concernées : une traduction ou un
+ * oracle peut légitimement remplacer ou compléter un fichier existant. */
+export function redundantTasks(
+  tasks: Pick<Task, 'id' | 'role' | 'paths'>[],
+  exists: (path: string) => boolean,
+) {
+  return tasks.filter((t) => t.role === 'analyst' && t.paths.length > 0 && t.paths.every(exists))
+}
+function existsOnBase(ref: string) {
+  return (path: string) => Bun.spawnSync(['git', 'cat-file', '-e', `${ref}:${path}`]).exitCode === 0
+}
+/** Rend au guichet les analyses déjà fusionnées, sans les donner à un agent. Le guichet ne les redonne plus au même
+ * pseudo (remise avec motif). Renvoie les identifiants rendus. */
+function pruneRedundant(b: ReturnType<typeof board>) {
+  const base = baseRef()
+  Bun.spawnSync(['git', 'fetch', '--quiet', base.split('/')[0] ?? 'origin', 'main'])
+  const free = leases().filter((t) => !b.state(t))
+  const done: string[] = []
+  for (const t of redundantTasks(free, existsOnBase(base))) {
+    const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', 'release', t.id, 'other'], {
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
+    if (result.exitCode === 0) done.push(t.id)
+  }
+  return done
 }
 /** Tâches à déposer maintenant. Tout le lot quand plus rien n'est en cours ; sinon les fiches prêtes dès qu'elles
  * remplissent une PR (batch) ou que la plus ancienne attend depuis afterMs. Les tâches bloquées restent à part. */
@@ -195,6 +236,17 @@ export function board(root = '.bdl') {
     'PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS jobs (key TEXT PRIMARY KEY,agent TEXT,phase TEXT,since INTEGER,digest TEXT)',
   )
   db.exec('CREATE TABLE IF NOT EXISTS beats (key TEXT PRIMARY KEY, at INTEGER)')
+  db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
+  /** État du réapprovisionnement, tenu par le superviseur : « actif » avec la date de son dernier passage, ou
+   * « épuisé » quand le guichet n'a plus rien à donner. take n'attend une nouvelle tâche que si le superviseur
+   * réapprovisionne et s'est manifesté depuis moins de deux minutes : les sous-agents n'ont aucun réglage à porter. */
+  function refilling(value?: 'actif' | 'épuisé' | 'arrêté') {
+    if (value !== undefined)
+      db.run('INSERT OR REPLACE INTO meta VALUES (?,?)', ['refill', `${value} ${Date.now()}`])
+    const row = db.query<{ value: string }, [string]>('SELECT value FROM meta WHERE key=?').get('refill')
+    const [state = '', at = '0'] = row?.value.split(' ') ?? []
+    return state === 'actif' && Date.now() - Number(at) < 120000
+  }
   const confirmed = db.transaction((tasks: Task[], now: number) => {
     for (const t of tasks) db.run('INSERT OR REPLACE INTO beats VALUES (?,?)', [t.key, now])
   })
@@ -309,6 +361,7 @@ export function board(root = '.bdl') {
     jobs,
     take: take.immediate,
     refusal: () => refusal,
+    refilling,
     finish: finish.immediate,
     confirmed,
     requireWatch,
@@ -371,10 +424,13 @@ function budget(settled = 0) {
 }
 function client(...args: string[]) {
   const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', ...args], {
-    stdio: ['inherit', 'inherit', 'inherit'],
+    stdio: ['inherit', 'pipe', 'inherit'],
   })
+  const output = result.stdout.toString()
+  process.stdout.write(output)
   if (result.exitCode !== 0)
     throw Error('Guichet indisponible ou bail perdu. Suspendre les agents et contrôler les baux.')
+  return output
 }
 /** Un bail clos ou une panne réseau n'interrompt pas le suivi des autres baux. */
 function renew() {
@@ -570,6 +626,10 @@ async function main() {
     client('next', count)
   }
   const b = board()
+  if (cmd === 'start') {
+    const pruned = pruneRedundant(b)
+    if (pruned.length) console.log(`Analyses déjà fusionnées, rendues au guichet : ${pruned.join(', ')}`)
+  }
   try {
     const tasks = leases()
     if (cmd === 'brief') {
@@ -577,6 +637,8 @@ async function main() {
       planBuild(
         tasks.map((t) => t.id),
         true,
+        readLease,
+        tasks.length,
       )
       const t = tasks[0]
       if (!t) return
@@ -599,6 +661,11 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       let alert = ''
       let shown = ''
       let last = cpuSample()
+      let refillAt = 0
+      let refillNote = ''
+      let exhausted = false
+      let lastRefillState = ''
+      let refillStamp = 0
       // Une seule lecture des confirmations au démarrage ; ensuite le superviseur les tient en mémoire et
       // ne parle au guichet que lorsqu'un bail arrive à échéance ou qu'un nouveau bail apparaît.
       const confirmedAt = cmd === 'status' ? new Map<string, number>() : b.beats()
@@ -636,6 +703,27 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
             .filter(Boolean)
             .join('\n')
           retryAt = pending.length ? sent + 60000 : 0
+        }
+        const { refillFree, refillMax } = settings()
+        if (cmd !== 'status' && refillFree > 0 && Date.now() >= refillAt) {
+          const known = b.jobs()
+          const free = tasks.filter((t) => !known.has(t.key)).length
+          const wanted = refillCount(free, tasks.length, refillFree, refillMax)
+          if (wanted > 0) {
+            try {
+              const output = client('next', String(wanted))
+              const pruned = pruneRedundant(b)
+              if (pruned.length) refillNote = `Analyses déjà fusionnées, rendues : ${pruned.join(', ')}`
+              const empty = /Aucune tâche disponible/.test(output)
+              exhausted = empty
+              // Guichet vide ou lot entièrement redondant : patienter avant de redemander.
+              refillAt = empty ? Date.now() + 300000 : pruned.length >= wanted ? Date.now() + 30000 : 0
+            } catch (error) {
+              refillNote = `Réapprovisionnement impossible, nouvel essai dans une minute : ${(error as Error).message}`
+              refillAt = Date.now() + 60000
+            }
+            tasks = leases()
+          }
         }
         await Bun.sleep(300)
         const now = cpuSample()
@@ -693,7 +781,16 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         // L'écran effacé demande de réafficher l'alerte. Dans un journal, une fois suffit.
         if (alert && (process.stdout.isTTY || alert !== shown)) console.error(alert)
         shown = alert
-        if (cmd === 'status' || !rows.length) break
+        if (refillNote) console.log(refillNote)
+        refillNote = ''
+        // Une écriture réveille les take en attente : au plus toutes les 30 s, ou dès que l'état change.
+        const refillState = settings().refillFree > 0 ? (exhausted ? 'épuisé' : 'actif') : 'arrêté'
+        if (cmd !== 'status' && (refillState !== lastRefillState || Date.now() - refillStamp >= 30000)) {
+          b.refilling(refillState)
+          lastRefillState = refillState
+          refillStamp = Date.now()
+        }
+        if (cmd === 'status' || (!rows.length && (settings().refillFree <= 0 || exhausted))) break
         await Bun.sleep(4700)
       }
       return
@@ -765,13 +862,15 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       let t = b.take(lot, agent, (settled) => budget(settled).limit, staleMs)
       // Plafond atteint alors qu'une tâche attend : rester disponible plutôt que finir. Réveil à chaque écriture
       // de la file (une remise libère une place), au plus tard toutes les minutes pour la RAM libérée.
-      while (!t && b.refusal() === 'place' && Date.now() < deadline) {
+      // Avec le réapprovisionnement, une file vide se remplit : attendre aussi, sauf si le guichet est épuisé.
+      const refill = () => b.refilling()
+      while (!t && (b.refusal() === 'place' || refill()) && Date.now() < deadline) {
         await changed('.bdl', Math.min(60000, deadline - Date.now()))
         t = b.take(consistentLot(leases()), agent, (settled) => budget(settled).limit, staleMs)
       }
       if (!t)
         return console.log(
-          b.refusal() === 'place'
+          b.refusal() === 'place' || refill()
             ? 'Aucune affectation disponible dans le budget actuel.'
             : 'Plus aucune tâche libre dans ce lot.',
         )

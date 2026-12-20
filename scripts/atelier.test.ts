@@ -11,6 +11,8 @@ import {
   depositPlan,
   oldestBeat,
   overlaps,
+  redundantTasks,
+  refillCount,
   renewalDue,
   renewedIds,
   settings,
@@ -295,7 +297,19 @@ test('huit processus partagent la file, reprise, blocage et nouvelle réservatio
 }, 30000)
 
 test('réglages d’attente et de dépôt : valeurs prudentes par défaut, 0 désactive, valeur invalide refusée', () => {
-  expect(settings({})).toEqual({ waitMs: 540000, submitBatch: 30, submitAfterMs: 1200000, staleMs: 1800000 })
+  expect(settings({})).toEqual({
+    waitMs: 540000,
+    submitBatch: 30,
+    submitAfterMs: 1200000,
+    staleMs: 1800000,
+    refillFree: 0,
+    refillMax: 200,
+  })
+  expect(settings({ BDL_REFILL_FREE: '12', BDL_REFILL_MAX: '80' })).toMatchObject({
+    refillFree: 12,
+    refillMax: 80,
+  })
+  expect(() => settings({ BDL_REFILL_MAX: '0' })).toThrow('BDL_REFILL_MAX')
   expect(
     settings({ BDL_TAKE_WAIT_MINUTES: '0', BDL_SUBMIT_BATCH: '90', BDL_STALE_MINUTES: '5' }),
   ).toMatchObject({
@@ -438,3 +452,46 @@ test('un agent sans place attend et prend la tâche libérée par une remise', a
     rmSync(root, { recursive: true, force: true })
   }
 }, 30000)
+
+test('réapprovisionnement : garde la file garnie sans dépasser le plafond du clone ni 30 baux par appel', () => {
+  expect(refillCount(5, 50, 0, 200)).toBe(0)
+  expect(refillCount(10, 50, 10, 200)).toBe(0)
+  expect(refillCount(0, 50, 10, 200)).toBe(10)
+  expect(refillCount(0, 50, 80, 200)).toBe(30)
+  expect(refillCount(0, 195, 20, 200)).toBe(5)
+  expect(refillCount(0, 210, 20, 200)).toBe(0)
+})
+
+test('une analyse dont la fiche existe déjà sur la base est redondante, pas une traduction', () => {
+  const onBase = new Set(['corpus/analyses/LEGIARTI000000000001.md', 'corpus/cgi/article_1.catala_fr'])
+  const tasks = [
+    {
+      id: 'analyst-LEGIARTI000000000001',
+      role: 'analyst',
+      paths: ['corpus/analyses/LEGIARTI000000000001.md'],
+    },
+    {
+      id: 'analyst-LEGIARTI000000000002',
+      role: 'analyst',
+      paths: ['corpus/analyses/LEGIARTI000000000002.md'],
+    },
+    { id: 'translate-LEGIARTI000000000001-v1', role: 'translate', paths: ['corpus/cgi/article_1.catala_fr'] },
+  ]
+  expect(redundantTasks(tasks, (p) => onBase.has(p)).map((t) => t.id)).toEqual([
+    'analyst-LEGIARTI000000000001',
+  ])
+})
+
+test('take n’attend un réapprovisionnement que si le superviseur le tient actif', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-refill-'))
+  const b = board(root)
+  try {
+    expect(b.refilling()).toBe(false)
+    expect(b.refilling('actif')).toBe(true)
+    expect(b.refilling('épuisé')).toBe(false)
+    expect(b.refilling('arrêté')).toBe(false)
+  } finally {
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})

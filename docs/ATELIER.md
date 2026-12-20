@@ -24,7 +24,9 @@ bun tools/bdl.ts sync
 bun scripts/atelier.ts start 30
 ```
 
-Le dernier appel réserve au guichet et garde le tableau au premier plan. Commencer à 3 articles sur une machine neuve. Pour traduire, choisir `translate`. Sans Podman ni Docker, les contrôles statiques restent locaux et la CI compile après le dépôt. Un échec de configuration se règle avant d’augmenter le lot.
+Le dernier appel réserve au guichet et garde le tableau au premier plan. Il rend aussitôt au guichet, avec le motif `other`, les analyses dont la fiche existe déjà sur `origin/main` (ou `upstream/main`) : le guichet peut redonner une tâche rendue avec un motif après la fusion de sa fiche, et il ne la redonne plus au même pseudo.
+
+Pour que chaque sous-agent ait toujours une tâche, lancer le tableau avec `BDL_REFILL_FREE=<N>` : le superviseur redemande des baux au guichet dès qu'il reste moins de N tâches libres, au plus 30 par appel et `BDL_REFILL_MAX` (200) baux dans le clone, puis rend les analyses déjà fusionnées. Pendant ce temps, `take` attend une tâche au lieu de répondre « Plus aucune tâche libre ». Il ne répond ainsi que lorsque le guichet n'a plus rien à donner ou que le superviseur ne tourne plus depuis deux minutes. Exemple pour 50 sous-agents : `BDL_AGENTS=50 BDL_REFILL_FREE=50 bun scripts/atelier.ts start 50`. Commencer à 3 articles sur une machine neuve. Pour traduire, choisir `translate`. Sans Podman ni Docker, les contrôles statiques restent locaux et la CI compile après le dépôt. Un échec de configuration se règle avant d’augmenter le lot.
 
 Dans un deuxième terminal du même clone, le coordinateur utilise les commandes suivantes.
 
