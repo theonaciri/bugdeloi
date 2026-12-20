@@ -9,6 +9,7 @@ import {
   chunks,
   commonDeclarations,
   depositPlan,
+  deskBudget,
   oldestBeat,
   overlaps,
   redundantTasks,
@@ -142,8 +143,10 @@ test('la file sépare les agents tout juste lancés de ceux dont la mémoire est
       blind: [],
     }))
     const two = (settled: number) => settled + 2
-    // Sans suivi, aucune prise. Un bail en retard ne bloque que sa propre tâche.
-    expect(() => b.take(tasks, 'A', two)).toThrow('Suivi absent')
+    // Sans suivi, aucune prise : refus « suivi », que take attend si le superviseur tourne. Un bail en retard ne
+    // bloque que sa propre tâche.
+    expect(b.take(tasks, 'A', two)).toBeNull()
+    expect(b.refusal()).toBe('suivi')
     b.confirmed(tasks, Date.now())
     const late = { ...(tasks[0] as (typeof tasks)[0]), id: 'retard', key: 'retard' }
     b.confirmed([late], Date.now() - 600001)
@@ -304,7 +307,10 @@ test('réglages d’attente et de dépôt : valeurs prudentes par défaut, 0 dé
     staleMs: 1800000,
     refillFree: 0,
     refillMax: 200,
+    deskPerMinute: 24,
   })
+  // Le guichet refuse au-delà de 30 requêtes par minute : le budget reste en dessous.
+  expect(settings({ BDL_DESK_PER_MINUTE: '50' }).deskPerMinute).toBe(29)
   expect(settings({ BDL_REFILL_FREE: '12', BDL_REFILL_MAX: '80' })).toMatchObject({
     refillFree: 12,
     refillMax: 80,
@@ -482,14 +488,62 @@ test('une analyse dont la fiche existe déjà sur la base est redondante, pas un
   ])
 })
 
-test('take n’attend un réapprovisionnement que si le superviseur le tient actif', () => {
-  const root = mkdtempSync(join(tmpdir(), 'atelier-refill-'))
+test('battement du superviseur : take attend tant qu’il tourne, réapprovisionne seulement en mode réappro', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-superviseur-'))
   const b = board(root)
   try {
-    expect(b.refilling()).toBe(false)
-    expect(b.refilling('actif')).toBe(true)
-    expect(b.refilling('épuisé')).toBe(false)
-    expect(b.refilling('arrêté')).toBe(false)
+    expect(b.supervisor()).toEqual({ alive: false, refilling: false })
+    expect(b.supervisor('réappro')).toEqual({ alive: true, refilling: true })
+    expect(b.supervisor('suivi')).toEqual({ alive: true, refilling: false })
+    expect(b.supervisor('épuisé')).toEqual({ alive: true, refilling: false })
+    // Plus de deux minutes sans passage : superviseur considéré comme arrêté.
+    expect(b.supervisor('réappro', Date.now() - 120001)).toEqual({ alive: false, refilling: false })
+  } finally {
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('budget guichet : le superviseur ne compte que la dernière minute et ne dépasse jamais son plafond', () => {
+  const now = 1_000_000
+  expect(deskBudget([], now, 24)).toEqual({ recent: [], left: 24 })
+  const stamps = [now - 61000, now - 59000, now - 1000, now]
+  expect(deskBudget(stamps, now, 24)).toEqual({ recent: [now - 59000, now - 1000, now], left: 21 })
+  expect(
+    deskBudget(
+      Array.from({ length: 30 }, () => now),
+      now,
+      24,
+    ).left,
+  ).toBe(0)
+})
+
+test('une analyse redondante marquée n’est ni donnée par take ni comptée dans le dépôt', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-redondante-'))
+  const b = board(root)
+  try {
+    const tasks = ['r', 'n'].map((id) => ({
+      id,
+      key: 'k' + id,
+      model: 'test',
+      family: 'anthropic',
+      role: 'analyst',
+      paths: [],
+      blind: [],
+    }))
+    const [r, n] = tasks as [(typeof tasks)[0], (typeof tasks)[0]]
+    b.confirmed(tasks, Date.now())
+    b.mark(r, 'redondant')
+    expect(b.jobs().get('kr')?.phase).toBe('redondant')
+    expect(b.take(tasks, 'A', () => 4)?.id).toBe('n')
+    expect(b.take(tasks, 'B', () => 4)).toBeNull()
+    expect(b.refusal()).toBe('fin')
+    b.finish(n, 'A', 'prêt')
+    // Seule la redondante reste hors « prêt » : le lot est complet, pas partiel.
+    const jobs = tasks.map((t) => ({ id: t.id, phase: b.state(t)?.phase ?? null, since: 0 }))
+    expect(depositPlan(jobs, Date.now(), 30, 0)).toEqual({ ids: ['n'], partial: false })
+    b.forget('kr')
+    expect(b.jobs().has('kr')).toBe(false)
   } finally {
     b.close()
     rmSync(root, { recursive: true, force: true })
