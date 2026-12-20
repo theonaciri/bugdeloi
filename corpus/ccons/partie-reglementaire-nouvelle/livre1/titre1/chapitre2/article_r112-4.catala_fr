@@ -1,0 +1,249 @@
+#### Article R112-4|LEGIARTI000032807144
+
+L'autorité administrative mentionnée à l'article R. 112-1 notifie sa position formelle au demandeur par tout moyen permettant d'apporter la preuve de sa date de réception. Les agents mentionnés à l'article L. 511-5 sont chargés d'effectuer les constatations relatives à la situation du professionnel mentionnée au 1° de l'article L. 112-6. Dans les cas prévus aux 1° et 3° du même article, l'autorité compétente notifie au professionnel sa nouvelle position formelle au moins deux semaines avant sa prise d'effet et par tout moyen permettant d'apporter la preuve de sa date de réception. L'arrêté mentionné à l'article R. 112-1 précise les modalités de la notification de la position formelle de l'administration.
+
+Interface `ConsoR112_4@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit les dates d'application et d'évaluation, les faits de notification et la situation de nouvelle position ; la sortie indique si la nouvelle position formelle a été notifiée au moins deux semaines avant sa prise d'effet, ou pourquoi le délai n'est pas encore qualifiable.
+
+```catala
+déclaration énumération ConsoR112_4SituationDeNouvellePosition:
+  -- NouvellePositionDansCas1Ou3Le contenu date
+  -- NouvellePositionDansCas1Ou3DateInconnue
+  -- HorsDesCas1Et3DeL112_6
+
+déclaration énumération ConsoR112_4NotificationDeLaNouvellePosition:
+  -- NotificationEnvoyeeLe contenu date
+  -- NotificationNonEnvoyee
+  -- DateDeNotificationInconnue
+
+déclaration énumération ConsoR112_4RespectDuDelaiDeNotification:
+  -- NotificationDansLeDelai
+  -- NotificationHorsDelai
+  -- DelaiDeNotificationEnCours
+  -- RespectDuDelaiAQualifier
+  -- HorsChamp
+
+déclaration champ d'application ConsoR112_4:
+  entrée date_d_application contenu date
+  entrée date_d_évaluation contenu date
+  entrée notification_initiale_par_moyen_permettant_la_preuve_de_reception contenu booléen
+  entrée situation_de_nouvelle_position contenu ConsoR112_4SituationDeNouvellePosition
+  entrée notification_de_la_nouvelle_position contenu ConsoR112_4NotificationDeLaNouvellePosition
+  entrée notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception contenu booléen
+  résultat notification_initiale_conforme_au_premier_alinea contenu booléen
+  résultat notification_nouvelle_position_obligatoire contenu booléen
+  résultat notification_nouvelle_position_conforme_aux_modalites_de_preuve contenu optionnel de booléen
+  résultat date_limite_de_notification contenu optionnel de date
+  résultat notification_au_moins_deux_semaines_avant_prise_d_effet contenu ConsoR112_4RespectDuDelaiDeNotification
+
+champ d'application ConsoR112_4:
+  # LEGIARTI000032807144, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # Cohérence des entrées : le jour d'évaluation ne précède pas la date d'application.
+  assertion date_d_évaluation >= date_d_application
+  # Cohérence des entrées : une notification datée après le jour d'évaluation est une entrée invalide.
+  assertion
+    selon notification_de_la_nouvelle_position sous forme
+    -- NotificationEnvoyeeLe contenu date_de_notification : date_de_notification <= date_d_évaluation
+    -- NotificationNonEnvoyee : vrai
+    -- DateDeNotificationInconnue : vrai
+
+  # Article R112-4, premier alinéa : la position formelle est notifiée « par tout moyen permettant
+  # d'apporter la preuve de sa date de réception » ; la sortie reprend donc le fait reçu.
+  définition notification_initiale_conforme_au_premier_alinea égal à
+    notification_initiale_par_moyen_permettant_la_preuve_de_reception
+
+  # Article R112-4, deuxième alinéa : les agents de l'article L. 511-5 effectuent les constatations
+  # relatives à la situation du professionnel mentionnée au 1° de l'article L. 112-6 ; cette habilitation
+  # ne modifie pas le calcul du délai, elle n'est donc pas une entrée du champ d'application.
+  # Article R112-4, troisième alinéa : la nouvelle position formelle est notifiée au professionnel
+  # dans les cas prévus aux 1° et 3° du même article, et seulement dans ces cas.
+  définition notification_nouvelle_position_obligatoire égal à
+    selon situation_de_nouvelle_position sous forme
+    -- NouvellePositionDansCas1Ou3Le contenu date_de_prise_d_effet : vrai
+    -- NouvellePositionDansCas1Ou3DateInconnue : vrai
+    -- HorsDesCas1Et3DeL112_6 : faux
+
+  # Article R112-4, quatrième alinéa : l'arrêté mentionné à l'article R. 112-1 précise les modalités de
+  # notification ; hors des cas 1° et 3°, aucune nouvelle position n'est notifiée, la sortie est Absent.
+  définition notification_nouvelle_position_conforme_aux_modalites_de_preuve égal à
+    si notification_nouvelle_position_obligatoire alors
+      Présent contenu notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception
+    sinon Absent
+
+  # Article R112-4, troisième alinéa : la nouvelle position est notifiée « au moins deux semaines avant
+  # sa prise d'effet » ; deux semaines valent quatorze jours calendaires.
+  définition date_limite_de_notification égal à
+    selon situation_de_nouvelle_position sous forme
+    # Article R112-4, troisième alinéa : deux semaines = quatorze jours calendaires avant la prise d'effet.
+    -- NouvellePositionDansCas1Ou3Le contenu date_de_prise_d_effet : Présent contenu (date_de_prise_d_effet - 14 jour)
+    -- NouvellePositionDansCas1Ou3DateInconnue : Absent
+    -- HorsDesCas1Et3DeL112_6 : Absent
+
+  # Article R112-4, troisième alinéa : respect de la notification au moins deux semaines avant la prise d'effet.
+  définition notification_au_moins_deux_semaines_avant_prise_d_effet égal à
+    selon situation_de_nouvelle_position sous forme
+    -- HorsDesCas1Et3DeL112_6 : HorsChamp
+    -- NouvellePositionDansCas1Ou3DateInconnue : RespectDuDelaiAQualifier
+    -- NouvellePositionDansCas1Ou3Le contenu date_de_prise_d_effet :
+      (selon notification_de_la_nouvelle_position sous forme
+       -- DateDeNotificationInconnue : RespectDuDelaiAQualifier
+       # Article R112-4, troisième alinéa : notification reçue au plus tard quatorze jours avant la prise d'effet.
+       -- NotificationEnvoyeeLe contenu date_de_notification :
+         (si date_de_notification <= (date_de_prise_d_effet - 14 jour)
+          alors NotificationDansLeDelai
+          sinon NotificationHorsDelai)
+       # Article R112-4, troisième alinéa : sans notification, le délai est expiré après quatorze jours avant la prise d'effet.
+       -- NotificationNonEnvoyee :
+         (si date_d_évaluation > (date_de_prise_d_effet - 14 jour)
+          alors NotificationHorsDelai
+          sinon DelaiDeNotificationEnCours))
+
+#[test]
+déclaration champ d'application TestConsoR112_4DansLeDelai:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4DansLeDelai:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prise d'effet au 2016-07-20, limite au 2016-07-06, envoi exactement à la limite.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à NotificationEnvoyeeLe contenu |2016-07-06|
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_initiale_conforme_au_premier_alinea = vrai
+  assertion cas.notification_nouvelle_position_obligatoire = vrai
+  assertion cas.notification_nouvelle_position_conforme_aux_modalites_de_preuve = Présent contenu vrai
+  assertion cas.date_limite_de_notification = Présent contenu |2016-07-06|
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = NotificationDansLeDelai
+
+#[test]
+déclaration champ d'application TestConsoR112_4HorsDelaiEnvoi:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4HorsDelaiEnvoi:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; envoi un jour après la limite du 2016-07-06.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à NotificationEnvoyeeLe contenu |2016-07-07|
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = NotificationHorsDelai
+
+#[test]
+déclaration champ d'application TestConsoR112_4NonEnvoyeeDelaiExpire:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4NonEnvoyeeDelaiExpire:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation après la limite du 2016-07-06, aucune notification.
+  définition cas.date_d_évaluation égal à |2016-07-07|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à NotificationNonEnvoyee
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = NotificationHorsDelai
+
+#[test]
+déclaration champ d'application TestConsoR112_4NonEnvoyeeDelaiEnCours:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4NonEnvoyeeDelaiEnCours:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le jour même de la limite du 2016-07-06, aucune notification.
+  définition cas.date_d_évaluation égal à |2016-07-06|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à NotificationNonEnvoyee
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = DelaiDeNotificationEnCours
+
+#[test]
+déclaration champ d'application TestConsoR112_4DateNotificationInconnue:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4DateNotificationInconnue:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi inconnue.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à DateDeNotificationInconnue
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = RespectDuDelaiAQualifier
+  assertion cas.date_limite_de_notification = Présent contenu |2016-07-06|
+
+#[test]
+déclaration champ d'application TestConsoR112_4PriseDEffetInconnue:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4PriseDEffetInconnue:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prise d'effet inconnue.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3DateInconnue
+  définition cas.notification_de_la_nouvelle_position égal à NotificationNonEnvoyee
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_nouvelle_position_obligatoire = vrai
+  assertion cas.notification_nouvelle_position_conforme_aux_modalites_de_preuve = Présent contenu vrai
+  assertion cas.date_limite_de_notification = Absent
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = RespectDuDelaiAQualifier
+
+#[test]
+déclaration champ d'application TestConsoR112_4HorsDesCas:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4HorsDesCas:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation hors des cas 1° et 3°.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à HorsDesCas1Et3DeL112_6
+  définition cas.notification_de_la_nouvelle_position égal à NotificationNonEnvoyee
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_nouvelle_position_obligatoire = faux
+  assertion cas.notification_nouvelle_position_conforme_aux_modalites_de_preuve = Absent
+  assertion cas.date_limite_de_notification = Absent
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoR112_4ModalitesNonConformes:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4ModalitesNonConformes:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification faite sans preuve de réception.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à NotificationEnvoyeeLe contenu |2016-07-06|
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à faux
+  assertion cas.notification_nouvelle_position_conforme_aux_modalites_de_preuve = Présent contenu faux
+  assertion cas.notification_au_moins_deux_semaines_avant_prise_d_effet = NotificationDansLeDelai
+
+#[test]
+déclaration champ d'application TestConsoR112_4NotificationInitialeNonConforme:
+  cas champ d'application ConsoR112_4
+
+champ d'application TestConsoR112_4NotificationInitialeNonConforme:
+  # LEGIARTI000032807144, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; position initiale notifiée sans preuve de réception.
+  définition cas.date_d_évaluation égal à |2016-07-10|
+  définition cas.notification_initiale_par_moyen_permettant_la_preuve_de_reception égal à faux
+  définition cas.situation_de_nouvelle_position égal à NouvellePositionDansCas1Ou3Le contenu |2016-07-20|
+  définition cas.notification_de_la_nouvelle_position égal à NotificationEnvoyeeLe contenu |2016-07-06|
+  définition cas.notification_nouvelle_position_par_moyen_permettant_la_preuve_de_reception égal à vrai
+  assertion cas.notification_initiale_conforme_au_premier_alinea = faux
+```
