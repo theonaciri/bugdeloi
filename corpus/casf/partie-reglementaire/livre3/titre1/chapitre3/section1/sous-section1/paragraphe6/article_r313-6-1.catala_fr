@@ -1,0 +1,147 @@
+#### Article R313-6-1|LEGIARTI000032723219
+
+La commission d'information et de sélection peut demander, après un premier examen, à un ou plusieurs des candidats de préciser ou de compléter le contenu de leurs projets dans un délai de quinze jours suivants la notification de cette demande. L'ensemble des candidats dont les projets n'ont pas été refusés au préalable en est informé dans un délai de huit jours suivant la réunion de la commission. La commission sursoit à l'examen des projets pendant au plus un mois à compter de la date d'envoi de la notification de la demande de complément d'information aux candidats.
+
+Interface `DemandeComplémentCandidatsR313_6_1@v1`. Version applicable à compter du 2016-06-18, sans date de fin connue.
+
+Le champ d'application reçoit la date d'évaluation, l'envoi de la demande de complément, sa notification au candidat et la date de réunion de la commission, puis calcule les trois échéances prévues par l'article R313-6-1 du code de l'action sociale et des familles.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CasfR313_6_1EnvoiDemande:
+  -- DemandeEnvoyéeLe contenu date
+  -- AucuneDemandeEnvoyée
+  -- DateDEnvoiDeLaDemandeInconnue
+
+déclaration énumération CasfR313_6_1NotificationDemande:
+  -- DemandeNotifiéeLe contenu date
+  -- AucuneNotificationDeDemande
+  -- DateDeNotificationDeLaDemandeInconnue
+
+déclaration énumération CasfR313_6_1RéunionCommission:
+  -- RéunionTenueLe contenu date
+  -- AucuneRéunionTenue
+  -- DateDeRéunionInconnue
+
+déclaration énumération CasfR313_6_1ÉchéanceComplément:
+  -- ComplémentAuPlusTardLe contenu date
+  -- ComplémentNonDéclenché
+  -- ÉchéanceComplémentIndéterminée
+
+déclaration énumération CasfR313_6_1ÉchéanceInformation:
+  -- InformationAuPlusTardLe contenu date
+  -- InformationNonDéclenchée
+  -- ÉchéanceInformationIndéterminée
+
+déclaration énumération CasfR313_6_1ÉchéanceSuspension:
+  -- SuspensionJusquAuPlusTardLe contenu date
+  -- SuspensionSansObjet
+  -- ÉchéanceSuspensionIndéterminée
+
+déclaration champ d'application DemandeComplémentCandidatsR313_6_1:
+  entrée date_d_application contenu date
+  entrée envoi_de_la_demande_de_complément contenu CasfR313_6_1EnvoiDemande
+  entrée notification_de_la_demande_au_candidat contenu CasfR313_6_1NotificationDemande
+  entrée réunion_de_la_commission contenu CasfR313_6_1RéunionCommission
+  résultat échéance_de_complément_pour_le_candidat contenu CasfR313_6_1ÉchéanceComplément
+  résultat échéance_d_information_des_candidats_non_refusés contenu CasfR313_6_1ÉchéanceInformation
+  résultat échéance_de_fin_de_suspension_de_l_examen contenu CasfR313_6_1ÉchéanceSuspension
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DemandeComplémentCandidatsR313_6_1:
+  # LEGIARTI000032723219, version applicable du 2016-06-18 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-06-18|
+
+  # Article R313-6-1, première phrase : le candidat peut compléter ses projets dans les quinze jours suivant la notification.
+  définition échéance_de_complément_pour_le_candidat égal à
+    selon notification_de_la_demande_au_candidat sous forme
+    # Article R313-6-1, première phrase : délai de quinze jours suivant la notification de la demande.
+    -- DemandeNotifiéeLe contenu date_de_notification : ComplémentAuPlusTardLe contenu (date_de_notification + 15 jour)
+    -- AucuneNotificationDeDemande : ComplémentNonDéclenché
+    -- DateDeNotificationDeLaDemandeInconnue : ÉchéanceComplémentIndéterminée
+
+  # Article R313-6-1, deuxième phrase : les candidats dont les projets n'ont pas été refusés sont informés huit jours suivant la réunion.
+  définition échéance_d_information_des_candidats_non_refusés égal à
+    selon réunion_de_la_commission sous forme
+    # Article R313-6-1, deuxième phrase : délai de huit jours suivant la réunion de la commission.
+    -- RéunionTenueLe contenu date_de_réunion : InformationAuPlusTardLe contenu (date_de_réunion + 8 jour)
+    -- AucuneRéunionTenue : InformationNonDéclenchée
+    -- DateDeRéunionInconnue : ÉchéanceInformationIndéterminée
+
+  # Article R313-6-1, troisième phrase : la commission sursoit à l'examen pendant au plus un mois à compter de l'envoi.
+  définition échéance_de_fin_de_suspension_de_l_examen égal à
+    selon envoi_de_la_demande_de_complément sous forme
+    # Article R313-6-1, troisième phrase : un mois calendaire à compter de la date d'envoi, ramené au dernier jour du mois si nécessaire.
+    -- DemandeEnvoyéeLe contenu date_d_envoi : SuspensionJusquAuPlusTardLe contenu (Date.ajout_arrondi_inférieur de date_d_envoi, 1 mois)
+    -- AucuneDemandeEnvoyée : SuspensionSansObjet
+    -- DateDEnvoiDeLaDemandeInconnue : ÉchéanceSuspensionIndéterminée
+
+#[test]
+déclaration champ d'application TestDemandeComplémentDatesConnues:
+  cas champ d'application DemandeComplémentCandidatsR313_6_1
+
+champ d'application TestDemandeComplémentDatesConnues:
+  # Date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : dates choisies pour le test, absentes du texte ; 2016-07-01 + 15 jours = 2016-07-16, 2016-07-10 + 8 jours = 2016-07-18 et 2016-06-30 + 1 mois = 2016-07-30.
+  définition cas.envoi_de_la_demande_de_complément égal à DemandeEnvoyéeLe contenu |2016-06-30|
+  définition cas.notification_de_la_demande_au_candidat égal à DemandeNotifiéeLe contenu |2016-07-01|
+  définition cas.réunion_de_la_commission égal à RéunionTenueLe contenu |2016-07-10|
+  assertion cas.échéance_de_complément_pour_le_candidat = ComplémentAuPlusTardLe contenu |2016-07-16|
+  assertion cas.échéance_d_information_des_candidats_non_refusés = InformationAuPlusTardLe contenu |2016-07-18|
+  assertion cas.échéance_de_fin_de_suspension_de_l_examen = SuspensionJusquAuPlusTardLe contenu |2016-07-30|
+
+#[test]
+déclaration champ d'application TestDemandeComplémentAucunÉvénement:
+  cas champ d'application DemandeComplémentCandidatsR313_6_1
+
+champ d'application TestDemandeComplémentAucunÉvénement:
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : aucune demande, aucune notification et aucune réunion, absentes du texte.
+  définition cas.envoi_de_la_demande_de_complément égal à AucuneDemandeEnvoyée
+  définition cas.notification_de_la_demande_au_candidat égal à AucuneNotificationDeDemande
+  définition cas.réunion_de_la_commission égal à AucuneRéunionTenue
+  assertion cas.échéance_de_complément_pour_le_candidat = ComplémentNonDéclenché
+  assertion cas.échéance_d_information_des_candidats_non_refusés = InformationNonDéclenchée
+  assertion cas.échéance_de_fin_de_suspension_de_l_examen = SuspensionSansObjet
+
+#[test]
+déclaration champ d'application TestDemandeComplémentDatesInconnues:
+  cas champ d'application DemandeComplémentCandidatsR313_6_1
+
+champ d'application TestDemandeComplémentDatesInconnues:
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : événements survenus mais dates inconnues, absentes du texte.
+  définition cas.envoi_de_la_demande_de_complément égal à DateDEnvoiDeLaDemandeInconnue
+  définition cas.notification_de_la_demande_au_candidat égal à DateDeNotificationDeLaDemandeInconnue
+  définition cas.réunion_de_la_commission égal à DateDeRéunionInconnue
+  assertion cas.échéance_de_complément_pour_le_candidat = ÉchéanceComplémentIndéterminée
+  assertion cas.échéance_d_information_des_candidats_non_refusés = ÉchéanceInformationIndéterminée
+  assertion cas.échéance_de_fin_de_suspension_de_l_examen = ÉchéanceSuspensionIndéterminée
+
+#[test]
+déclaration champ d'application TestDemandeComplémentÉtatsMêlés:
+  cas champ d'application DemandeComplémentCandidatsR313_6_1
+
+champ d'application TestDemandeComplémentÉtatsMêlés:
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : chaque sortie ne dépend que de son entrée ; 2016-07-01 + 15 jours = 2016-07-16.
+  définition cas.envoi_de_la_demande_de_complément égal à AucuneDemandeEnvoyée
+  définition cas.notification_de_la_demande_au_candidat égal à DemandeNotifiéeLe contenu |2016-07-01|
+  définition cas.réunion_de_la_commission égal à DateDeRéunionInconnue
+  assertion cas.échéance_de_complément_pour_le_candidat = ComplémentAuPlusTardLe contenu |2016-07-16|
+  assertion cas.échéance_d_information_des_candidats_non_refusés = ÉchéanceInformationIndéterminée
+  assertion cas.échéance_de_fin_de_suspension_de_l_examen = SuspensionSansObjet
+
+#[test]
+déclaration champ d'application TestDemandeComplémentFinDeMois:
+  cas champ d'application DemandeComplémentCandidatsR313_6_1
+
+champ d'application TestDemandeComplémentFinDeMois:
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : envoi le 31 août 2016 ; septembre n'ayant que 30 jours, un mois plus tard donne le 30 septembre 2016.
+  définition cas.envoi_de_la_demande_de_complément égal à DemandeEnvoyéeLe contenu |2016-08-31|
+  définition cas.notification_de_la_demande_au_candidat égal à AucuneNotificationDeDemande
+  définition cas.réunion_de_la_commission égal à AucuneRéunionTenue
+  assertion cas.échéance_de_fin_de_suspension_de_l_examen = SuspensionJusquAuPlusTardLe contenu |2016-09-30|
+```
