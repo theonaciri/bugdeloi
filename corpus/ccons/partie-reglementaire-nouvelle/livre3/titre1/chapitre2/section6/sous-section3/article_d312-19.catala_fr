@@ -1,0 +1,83 @@
+#### Article D312-19|LEGIARTI000032807452
+
+Lorsque le bailleur n'exige pas la résiliation du contrat, il peut demander au locataire défaillant une indemnité égale à 8 % des échéances échues impayées. Cependant, dans le cas où le bailleur accepte des reports d'échéances à venir, le montant de l'indemnité est ramené à 4 % des échéances reportées. Le montant de l'indemnité est majoré des taxes fiscales applicables.
+
+Interface `ConsoD312_19@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, les deux faits sur la position du bailleur, les montants des échéances échues impayées ou reportées et le montant des taxes fiscales applicables ; la sortie donne le montant maximal d'indemnité que le bailleur peut demander, majoré des taxes fiscales, ou `IndemnitéHorsChamp` s'il exige la résiliation du contrat.
+
+```catala
+déclaration énumération ConsoD312_19Indemnité:
+  -- MontantIndemnitéDemandable contenu argent
+  -- IndemnitéHorsChamp
+
+déclaration champ d'application ConsoD312_19:
+  entrée date_d_application contenu date
+  entrée bailleur_exige_la_résiliation_du_contrat contenu booléen
+  entrée bailleur_accepte_des_reports_d_échéances_à_venir contenu booléen
+  entrée montant_des_échéances_échues_impayées contenu argent
+  entrée montant_des_échéances_reportées contenu argent
+  entrée montant_des_taxes_fiscales_applicables contenu argent
+  résultat indemnité_demandable contenu ConsoD312_19Indemnité
+
+champ d'application ConsoD312_19:
+  # LEGIARTI000032807452, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un montant par un taux.
+  # Article D312-19, première phrase : « Lorsque le bailleur n'exige pas la résiliation du contrat, il peut demander au locataire défaillant une indemnité égale à 8 % des échéances échues impayées. »
+  étiquette indemnité_huit_pour_cent
+  définition indemnité_demandable sous condition non bailleur_exige_la_résiliation_du_contrat conséquence égal à MontantIndemnitéDemandable contenu ((montant_des_échéances_échues_impayées * 8%) + montant_des_taxes_fiscales_applicables)
+
+  # Article D312-19, deuxième phrase : « Cependant, dans le cas où le bailleur accepte des reports d'échéances à venir, le montant de l'indemnité est ramené à 4 % des échéances reportées. »
+  exception indemnité_huit_pour_cent
+  définition indemnité_demandable sous condition (non bailleur_exige_la_résiliation_du_contrat) et bailleur_accepte_des_reports_d_échéances_à_venir conséquence égal à MontantIndemnitéDemandable contenu ((montant_des_échéances_reportées * 4%) + montant_des_taxes_fiscales_applicables)
+
+  # Article D312-19, première phrase : l'article ne règle que le cas où le bailleur n'exige pas la résiliation ; hors de ce cas, la sortie vaut IndemnitéHorsChamp.
+  définition indemnité_demandable sous condition bailleur_exige_la_résiliation_du_contrat conséquence égal à IndemnitéHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoD312_19HuitPourCent:
+  cas champ d'application ConsoD312_19
+
+champ d'application TestConsoD312_19HuitPourCent:
+  # LEGIARTI000032807452, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 8 % × 1 000 € + 50 € = 130 €.
+  définition cas.bailleur_exige_la_résiliation_du_contrat égal à faux
+  définition cas.bailleur_accepte_des_reports_d_échéances_à_venir égal à faux
+  définition cas.montant_des_échéances_échues_impayées égal à 1 000 €
+  définition cas.montant_des_échéances_reportées égal à 3 000 €
+  définition cas.montant_des_taxes_fiscales_applicables égal à 50 €
+  assertion cas.indemnité_demandable = MontantIndemnitéDemandable contenu 130 €
+
+#[test]
+déclaration champ d'application TestConsoD312_19Reports:
+  cas champ d'application ConsoD312_19
+
+champ d'application TestConsoD312_19Reports:
+  # LEGIARTI000032807452, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 % × 3 000 € + 50 € = 170 €.
+  définition cas.bailleur_exige_la_résiliation_du_contrat égal à faux
+  définition cas.bailleur_accepte_des_reports_d_échéances_à_venir égal à vrai
+  définition cas.montant_des_échéances_échues_impayées égal à 1 000 €
+  définition cas.montant_des_échéances_reportées égal à 3 000 €
+  définition cas.montant_des_taxes_fiscales_applicables égal à 50 €
+  assertion cas.indemnité_demandable = MontantIndemnitéDemandable contenu 170 €
+
+#[test]
+déclaration champ d'application TestConsoD312_19HorsChamp:
+  cas champ d'application ConsoD312_19
+
+champ d'application TestConsoD312_19HorsChamp:
+  # LEGIARTI000032807452, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le bailleur exige la résiliation, l'article ne s'applique pas.
+  définition cas.bailleur_exige_la_résiliation_du_contrat égal à vrai
+  définition cas.bailleur_accepte_des_reports_d_échéances_à_venir égal à faux
+  définition cas.montant_des_échéances_échues_impayées égal à 1 000 €
+  définition cas.montant_des_échéances_reportées égal à 3 000 €
+  définition cas.montant_des_taxes_fiscales_applicables égal à 50 €
+  assertion cas.indemnité_demandable = IndemnitéHorsChamp
+```
