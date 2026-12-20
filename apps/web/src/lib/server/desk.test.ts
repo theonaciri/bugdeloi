@@ -299,7 +299,14 @@ test.skipIf(!reachable)(
         payload: {
           node: id,
           legal_units: [
-            { legiarti: id, date_debut: '2000-01-01', date_fin: null, text, text_sha256: sha256Hex(text) },
+            {
+              legiarti: id,
+              date_debut: '2000-01-01',
+              date_fin: null,
+              text,
+              text_sha256: sha256Hex(text),
+              source_url: '',
+            },
           ],
           interface: null,
           context_pack: { objective: 'Donnée de test', code_title: '', article_number: null },
