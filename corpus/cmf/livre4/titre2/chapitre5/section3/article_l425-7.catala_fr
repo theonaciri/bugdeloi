@@ -1,0 +1,141 @@
+#### Article L425-7|LEGIARTI000032755673
+
+Le gestionnaire du système organisé de négociation instaure des règles transparentes concernant les critères permettant de déterminer les instruments financiers qui peuvent être négociés dans le cadre de son système. Lorsqu'un instrument financier mentionné au 2 du II de l'article L. 211-1, admis aux négociations sur un marché réglementé, est également négocié sur un système organisé de négociation sans le consentement de l'émetteur, ce dernier n'est soumis à aucune obligation d'information financière à l'égard du gestionnaire de ce système.
+
+Interface `CmfL425_7@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+L'unité est un instrument financier examiné à la date d'application et, le cas échéant, son émetteur. La première phrase (règles transparentes du gestionnaire sur les critères de négociation) reste hors périmètre ; la seconde phrase est calculable : elle écarte l'obligation d'information financière de l'émetteur envers le gestionnaire du système organisé de négociation lorsque l'instrument est visé au 2 du II de l'article L. 211-1, qu'il est admis aux négociations sur un marché réglementé, qu'il est également négocié sur un système organisé de négociation et que l'émetteur n'y a pas consenti. La qualification de l'instrument au titre du 2 du II de l'article L. 211-1 est une appréciation reçue (`appréciation_instrument_mentionné_au_2_du_II_de_L211_1`, `Absent` si elle n'est pas qualifiée) ; les faits `instrument_admis_aux_négociations_sur_un_marché_réglementé`, `instrument_également_négocié_sur_un_système_organisé_de_négociation` et `consentement_de_l_émetteur` sont reçus en entrée.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueExemptionInformationL425_7:
+  -- ExemptionInformationAccordéeL425_7
+  -- ExemptionInformationNonAccordéeL425_7
+  -- ExemptionInformationHorsChampL425_7
+  -- ExemptionInformationÀQualifierL425_7
+
+déclaration champ d'application CmfL425_7:
+  entrée date_d_application contenu date
+  entrée appréciation_instrument_mentionné_au_2_du_II_de_L211_1 contenu optionnel de booléen
+  entrée instrument_admis_aux_négociations_sur_un_marché_réglementé contenu booléen
+  entrée instrument_également_négocié_sur_un_système_organisé_de_négociation contenu booléen
+  entrée consentement_de_l_émetteur contenu booléen
+  résultat issue_exemption_d_obligation_d_information_financière contenu IssueExemptionInformationL425_7
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application CmfL425_7:
+  # LEGIARTI000032755673, version applicable du 2018-01-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # LEGIARTI000032755673, seconde phrase : l'appréciation de l'instrument au titre du 2 du II de l'article L. 211-1 est requise pour appliquer l'exemption.
+  définition issue_exemption_d_obligation_d_information_financière sous condition
+    appréciation_instrument_mentionné_au_2_du_II_de_L211_1 = Absent
+  conséquence égal à ExemptionInformationÀQualifierL425_7
+
+  # LEGIARTI000032755673, seconde phrase : l'exemption ne concerne qu'un instrument financier mentionné au 2 du II de l'article L. 211-1.
+  définition issue_exemption_d_obligation_d_information_financière sous condition
+    appréciation_instrument_mentionné_au_2_du_II_de_L211_1 = Présent contenu faux
+  conséquence égal à ExemptionInformationHorsChampL425_7
+
+  # LEGIARTI000032755673, seconde phrase : l'instrument mentionné au 2 du II de l'article L. 211-1, admis aux négociations sur un marché réglementé, est également négocié sur un système organisé de négociation sans le consentement de l'émetteur, donc l'émetteur n'est soumis à aucune obligation d'information financière à l'égard du gestionnaire de ce système.
+  définition issue_exemption_d_obligation_d_information_financière sous condition
+    appréciation_instrument_mentionné_au_2_du_II_de_L211_1 = Présent contenu vrai
+    et instrument_admis_aux_négociations_sur_un_marché_réglementé
+    et instrument_également_négocié_sur_un_système_organisé_de_négociation
+    et non consentement_de_l_émetteur
+  conséquence égal à ExemptionInformationAccordéeL425_7
+
+  # LEGIARTI000032755673, seconde phrase : si l'une des conditions cumulatives manque, l'exemption n'est pas accordée par cet article.
+  définition issue_exemption_d_obligation_d_information_financière sous condition
+    appréciation_instrument_mentionné_au_2_du_II_de_L211_1 = Présent contenu vrai
+    et (
+      (non instrument_admis_aux_négociations_sur_un_marché_réglementé)
+      ou (non instrument_également_négocié_sur_un_système_organisé_de_négociation)
+      ou consentement_de_l_émetteur
+    )
+  conséquence égal à ExemptionInformationNonAccordéeL425_7
+
+#[test]
+déclaration champ d'application TestExemptionAccordéeL425_7:
+  cas champ d'application CmfL425_7
+
+champ d'application TestExemptionAccordéeL425_7:
+  # LEGIARTI000032755673, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; instrument mentionné au 2 du II admis sur marché réglementé, également négocié sur SOT, sans consentement de l'émetteur.
+  définition cas.appréciation_instrument_mentionné_au_2_du_II_de_L211_1 égal à Présent contenu vrai
+  définition cas.instrument_admis_aux_négociations_sur_un_marché_réglementé égal à vrai
+  définition cas.instrument_également_négocié_sur_un_système_organisé_de_négociation égal à vrai
+  définition cas.consentement_de_l_émetteur égal à faux
+  assertion cas.issue_exemption_d_obligation_d_information_financière = ExemptionInformationAccordéeL425_7
+
+#[test]
+déclaration champ d'application TestExemptionNonAccordéeNonAdmisL425_7:
+  cas champ d'application CmfL425_7
+
+champ d'application TestExemptionNonAccordéeNonAdmisL425_7:
+  # LEGIARTI000032755673, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; instrument mentionné au 2 du II, non admis sur marché réglementé, également négocié sur SOT, sans consentement.
+  définition cas.appréciation_instrument_mentionné_au_2_du_II_de_L211_1 égal à Présent contenu vrai
+  définition cas.instrument_admis_aux_négociations_sur_un_marché_réglementé égal à faux
+  définition cas.instrument_également_négocié_sur_un_système_organisé_de_négociation égal à vrai
+  définition cas.consentement_de_l_émetteur égal à faux
+  assertion cas.issue_exemption_d_obligation_d_information_financière = ExemptionInformationNonAccordéeL425_7
+
+#[test]
+déclaration champ d'application TestExemptionNonAccordéeNonNégociéSOTL425_7:
+  cas champ d'application CmfL425_7
+
+champ d'application TestExemptionNonAccordéeNonNégociéSOTL425_7:
+  # LEGIARTI000032755673, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; instrument mentionné au 2 du II, admis sur marché réglementé, non négocié sur SOT, sans consentement.
+  définition cas.appréciation_instrument_mentionné_au_2_du_II_de_L211_1 égal à Présent contenu vrai
+  définition cas.instrument_admis_aux_négociations_sur_un_marché_réglementé égal à vrai
+  définition cas.instrument_également_négocié_sur_un_système_organisé_de_négociation égal à faux
+  définition cas.consentement_de_l_émetteur égal à faux
+  assertion cas.issue_exemption_d_obligation_d_information_financière = ExemptionInformationNonAccordéeL425_7
+
+#[test]
+déclaration champ d'application TestExemptionNonAccordéeAvecConsentementL425_7:
+  cas champ d'application CmfL425_7
+
+champ d'application TestExemptionNonAccordéeAvecConsentementL425_7:
+  # LEGIARTI000032755673, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; instrument mentionné au 2 du II, admis sur marché réglementé, également négocié sur SOT, avec consentement de l'émetteur.
+  définition cas.appréciation_instrument_mentionné_au_2_du_II_de_L211_1 égal à Présent contenu vrai
+  définition cas.instrument_admis_aux_négociations_sur_un_marché_réglementé égal à vrai
+  définition cas.instrument_également_négocié_sur_un_système_organisé_de_négociation égal à vrai
+  définition cas.consentement_de_l_émetteur égal à vrai
+  assertion cas.issue_exemption_d_obligation_d_information_financière = ExemptionInformationNonAccordéeL425_7
+
+#[test]
+déclaration champ d'application TestExemptionHorsChampL425_7:
+  cas champ d'application CmfL425_7
+
+champ d'application TestExemptionHorsChampL425_7:
+  # LEGIARTI000032755673, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; instrument non mentionné au 2 du II, autres faits sans incidence.
+  définition cas.appréciation_instrument_mentionné_au_2_du_II_de_L211_1 égal à Présent contenu faux
+  définition cas.instrument_admis_aux_négociations_sur_un_marché_réglementé égal à vrai
+  définition cas.instrument_également_négocié_sur_un_système_organisé_de_négociation égal à vrai
+  définition cas.consentement_de_l_émetteur égal à faux
+  assertion cas.issue_exemption_d_obligation_d_information_financière = ExemptionInformationHorsChampL425_7
+
+#[test]
+déclaration champ d'application TestExemptionÀQualifierL425_7:
+  cas champ d'application CmfL425_7
+
+champ d'application TestExemptionÀQualifierL425_7:
+  # LEGIARTI000032755673, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation de l'instrument absente, autres faits sans incidence.
+  définition cas.appréciation_instrument_mentionné_au_2_du_II_de_L211_1 égal à Absent
+  définition cas.instrument_admis_aux_négociations_sur_un_marché_réglementé égal à vrai
+  définition cas.instrument_également_négocié_sur_un_système_organisé_de_négociation égal à vrai
+  définition cas.consentement_de_l_émetteur égal à faux
+  assertion cas.issue_exemption_d_obligation_d_information_financière = ExemptionInformationÀQualifierL425_7
+```
