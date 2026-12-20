@@ -1,0 +1,117 @@
+#### Article R313-22|LEGIARTI000032807562
+
+Le montant des frais d'étude, prévus à l'article L. 313-38, que le prêteur peut demander à l'emprunteur lorsque le contrat en vue duquel le prêt a été demandé n'est pas conclu, est limité à 0,75 % du montant du prêt, sans pouvoir excéder 150 euros.
+
+Interface `ConsoR313_22@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application ConsoR313_22:
+  entrée date_d_application contenu date
+  entrée contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu contenu booléen
+  entrée montant_du_prêt contenu argent
+  entrée montant_des_frais_d_étude_demandés contenu optionnel de argent
+  résultat plafond_des_frais_d_étude contenu optionnel de argent
+  résultat frais_d_étude_demandés_respectent_le_plafond contenu optionnel de booléen
+  interne limite_des_frais_d_étude contenu argent
+
+champ d'application ConsoR313_22:
+  # LEGIARTI000032807562, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R313-22, alinéa 1 : 0,75 % du montant du prêt, sans pouvoir excéder 150 euros.
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime, écart inférieur à 1 euro.
+  définition limite_des_frais_d_étude égal à Argent.min de (montant_du_prêt * 0,75%), 150 €
+
+  # Article R313-22, alinéa 1 : le plafond ne s’applique que si le contrat n’est pas conclu.
+  définition plafond_des_frais_d_étude égal à
+    si contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu alors Absent
+    sinon Présent contenu limite_des_frais_d_étude
+
+  # Article R313-22, alinéa 1 : compare les frais demandés au plafond ; Absent hors champ ou sans montant demandé.
+  définition frais_d_étude_demandés_respectent_le_plafond égal à
+    selon montant_des_frais_d_étude_demandés sous forme
+    -- Absent : Absent
+    -- Présent contenu montant : si contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu alors Absent sinon Présent contenu (montant <= limite_des_frais_d_étude)
+
+#[test]
+déclaration champ d'application TestConsoR313_22SousLePlafond:
+  cas champ d'application ConsoR313_22
+
+champ d'application TestConsoR313_22SousLePlafond:
+  # LEGIARTI000032807562, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 0,75 % = 75 €.
+  définition cas.contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu égal à faux
+  définition cas.montant_du_prêt égal à 10 000 €
+  définition cas.montant_des_frais_d_étude_demandés égal à Présent contenu 70 €
+  assertion cas.plafond_des_frais_d_étude = Présent contenu 75 €
+  assertion cas.frais_d_étude_demandés_respectent_le_plafond = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_22EgalAuPlafond:
+  cas champ d'application ConsoR313_22
+
+champ d'application TestConsoR313_22EgalAuPlafond:
+  # LEGIARTI000032807562, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; « limité à » admet l’égalité : 75 € = 75 €.
+  définition cas.contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu égal à faux
+  définition cas.montant_du_prêt égal à 10 000 €
+  définition cas.montant_des_frais_d_étude_demandés égal à Présent contenu 75 €
+  assertion cas.frais_d_étude_demandés_respectent_le_plafond = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_22AuDessusDuPlafond:
+  cas champ d'application ConsoR313_22
+
+champ d'application TestConsoR313_22AuDessusDuPlafond:
+  # LEGIARTI000032807562, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 80 € > 75 €.
+  définition cas.contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu égal à faux
+  définition cas.montant_du_prêt égal à 10 000 €
+  définition cas.montant_des_frais_d_étude_demandés égal à Présent contenu 80 €
+  assertion cas.frais_d_étude_demandés_respectent_le_plafond = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConsoR313_22PlafondDe150Euros:
+  cas champ d'application ConsoR313_22
+
+champ d'application TestConsoR313_22PlafondDe150Euros:
+  # LEGIARTI000032807562, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 000 € × 0,75 % = 225 €, plafonné à 150 €.
+  définition cas.contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu égal à faux
+  définition cas.montant_du_prêt égal à 30 000 €
+  définition cas.montant_des_frais_d_étude_demandés égal à Présent contenu 150 €
+  assertion cas.plafond_des_frais_d_étude = Présent contenu 150 €
+  assertion cas.frais_d_étude_demandés_respectent_le_plafond = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_22ContratConclu:
+  cas champ d'application ConsoR313_22
+
+champ d'application TestConsoR313_22ContratConclu:
+  # LEGIARTI000032807562, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat conclu, l’article ne s’applique pas.
+  définition cas.contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu égal à vrai
+  définition cas.montant_du_prêt égal à 10 000 €
+  définition cas.montant_des_frais_d_étude_demandés égal à Présent contenu 70 €
+  assertion cas.plafond_des_frais_d_étude = Absent
+  assertion cas.frais_d_étude_demandés_respectent_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_22SansMontantDemande:
+  cas champ d'application ConsoR313_22
+
+champ d'application TestConsoR313_22SansMontantDemande:
+  # LEGIARTI000032807562, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun montant demandé, pas de comparaison possible.
+  définition cas.contrat_en_vue_duquel_le_prêt_a_été_demandé_conclu égal à faux
+  définition cas.montant_du_prêt égal à 10 000 €
+  définition cas.montant_des_frais_d_étude_demandés égal à Absent
+  assertion cas.plafond_des_frais_d_étude = Présent contenu 75 €
+  assertion cas.frais_d_étude_demandés_respectent_le_plafond = Absent
+```
