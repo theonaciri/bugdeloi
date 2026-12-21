@@ -1,0 +1,197 @@
+#### Article L4753-2|LEGIARTI000032376333
+
+Le fait d'employer un travailleur âgé de moins de dix-huit ans à un ou plusieurs travaux interdits prévus à l'article L. 4153-8 et aux dispositions réglementaires prises pour son application ou à des travaux réglementés prévus à l'article L. 4153-9 en méconnaissance des conditions énoncées à ce même article et des dispositions réglementaires prises pour son application est passible d'une amende de 2 000 euros par travailleur concerné.
+
+Interface `TravL47532AmendeTravailleurMineur@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant examine un travailleur à une date d'application et indique s'il a moins de dix-huit ans ainsi que l'état de chacune des deux branches d'emploi irrégulier (établie, écartée ou inconnue) ; la sortie vaut amende de 2 000 euros par travailleur concerné, aucune amende au titre de cet article, amende à qualifier, ou hors champ.
+
+```catala
+# Déclaration d'interface figée : seulement les types, aucune règle.
+déclaration énumération TravL47532Issue:
+  -- TravL47532AmendeDe2000EurosParTravailleurConcerné contenu argent
+  -- TravL47532AucuneAmendeAuTitreDeCetArticle
+  -- TravL47532HorsChamp
+  -- TravL47532AmendeÀQualifier
+
+déclaration champ d'application TravL47532AmendeTravailleurMineur:
+  entrée date_d_application contenu date
+  entrée travailleur_âgé_de_moins_de_dix_huit_ans contenu optionnel de booléen
+  entrée emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application contenu optionnel de booléen
+  entrée emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application contenu optionnel de booléen
+  résultat issue_de_l_amende contenu TravL47532Issue
+  interne travailleur_mineur contenu booléen
+  interne travailleur_majeur contenu booléen
+  interne âge_inconnu contenu booléen
+  interne branche_interdite_établie contenu booléen
+  interne branche_interdite_inconnue contenu booléen
+  interne branche_réglementée_établie contenu booléen
+  interne branche_réglementée_inconnue contenu booléen
+  interne branche_établie contenu booléen
+  interne branche_inconnue contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravL47532AmendeTravailleurMineur:
+  # LEGIARTI000032376333, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4753-2 : la condition de champ est l'âge de moins de dix-huit ans.
+  définition travailleur_mineur égal à
+    travailleur_âgé_de_moins_de_dix_huit_ans = Présent contenu vrai
+
+  # Article L4753-2 : un travailleur de dix-huit ans ou plus n'est pas dans le champ.
+  définition travailleur_majeur égal à
+    travailleur_âgé_de_moins_de_dix_huit_ans = Présent contenu faux
+
+  # Article L4753-2 : l'âge peut être inconnu.
+  définition âge_inconnu égal à
+    travailleur_âgé_de_moins_de_dix_huit_ans = Absent
+
+  # Article L4753-2 : première branche, emploi à un ou plusieurs travaux interdits de l'article L. 4153-8.
+  définition branche_interdite_établie égal à
+    emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application = Présent contenu vrai
+
+  # Article L4753-2 : état inconnu de la première branche.
+  définition branche_interdite_inconnue égal à
+    emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application = Absent
+
+  # Article L4753-2 : seconde branche, travaux réglementés de l'article L. 4153-9 en méconnaissance de ses conditions.
+  définition branche_réglementée_établie égal à
+    emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application = Présent contenu vrai
+
+  # Article L4753-2 : état inconnu de la seconde branche.
+  définition branche_réglementée_inconnue égal à
+    emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application = Absent
+
+  # Article L4753-2 : une seule branche établie suffit.
+  définition branche_établie égal à
+    branche_interdite_établie ou branche_réglementée_établie
+
+  # Article L4753-2 : au moins une branche reste inconnue.
+  définition branche_inconnue égal à
+    branche_interdite_inconnue ou branche_réglementée_inconnue
+
+  # Article L4753-2 : l'âge est testé avant l'amende ; un travailleur de dix-huit ans ou plus est hors champ.
+  définition issue_de_l_amende sous condition travailleur_majeur conséquence égal à
+    TravL47532HorsChamp
+
+  # Article L4753-2 : un âge inconnu laisse l'amende à qualifier.
+  définition issue_de_l_amende sous condition âge_inconnu conséquence égal à
+    TravL47532AmendeÀQualifier
+
+  # Article L4753-2 : amende de 2 000 euros par travailleur concerné lorsqu'une branche est établie pour un mineur.
+  définition issue_de_l_amende sous condition travailleur_mineur et branche_établie conséquence égal à
+    TravL47532AmendeDe2000EurosParTravailleurConcerné contenu 2 000 €
+
+  # Article L4753-2 : aucune branche établie mais une branche inconnue, l'amende reste à qualifier.
+  définition issue_de_l_amende sous condition travailleur_mineur et non branche_établie et branche_inconnue conséquence égal à
+    TravL47532AmendeÀQualifier
+
+  # Article L4753-2 : les deux branches sont écartées, aucune amende au titre de cet article.
+  définition issue_de_l_amende sous condition travailleur_mineur et non branche_établie et non branche_inconnue conséquence égal à
+    TravL47532AucuneAmendeAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestPremiereBrancheEtablie:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestPremiereBrancheEtablie:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur mineur, première branche établie, seconde inconnue ; 2 000 € par travailleur concerné.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu vrai
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Absent
+  assertion cas.issue_de_l_amende = TravL47532AmendeDe2000EurosParTravailleurConcerné contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestSecondeBrancheEtablie:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestSecondeBrancheEtablie:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur mineur, première branche écartée, seconde établie ; 2 000 € par travailleur concerné.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu faux
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47532AmendeDe2000EurosParTravailleurConcerné contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestAucuneBrancheEtablie:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestAucuneBrancheEtablie:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur mineur, les deux branches sont écartées ; aucune amende au titre de cet article.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu faux
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu faux
+  assertion cas.issue_de_l_amende = TravL47532AucuneAmendeAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestPremiereBrancheInconnue:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestPremiereBrancheInconnue:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur mineur, première branche inconnue, seconde écartée ; amende à qualifier.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Absent
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu faux
+  assertion cas.issue_de_l_amende = TravL47532AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestSecondeBrancheInconnue:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestSecondeBrancheInconnue:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur mineur, première branche écartée, seconde inconnue ; amende à qualifier.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu faux
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Absent
+  assertion cas.issue_de_l_amende = TravL47532AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestAgeInconnu:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestAgeInconnu:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : âge inconnu, première branche établie ; la précondition d'âge prime et l'amende reste à qualifier.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Absent
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu vrai
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu faux
+  assertion cas.issue_de_l_amende = TravL47532AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur de dix-huit ans ou plus, les deux branches seraient établies ; la précondition d'âge prime.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu vrai
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47532HorsChamp
+
+#[test]
+déclaration champ d'application TestPremiereInconnueSecondeEtablie:
+  cas champ d'application TravL47532AmendeTravailleurMineur
+
+champ d'application TestPremiereInconnueSecondeEtablie:
+  # LEGIARTI000032376333, début de validité : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : travailleur mineur, première branche inconnue mais seconde établie ; une branche établie suffit.
+  définition cas.travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.emploi_à_un_ou_plusieurs_travaux_interdits_prévus_à_l_article_L_4153_8_ou_aux_dispositions_réglementaires_prises_pour_son_application égal à Absent
+  définition cas.emploi_à_des_travaux_réglementés_prévus_à_l_article_L_4153_9_en_méconnaissance_des_conditions_énoncées_à_ce_même_article_ou_des_dispositions_réglementaires_prises_pour_son_application égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47532AmendeDe2000EurosParTravailleurConcerné contenu 2 000 €
+```

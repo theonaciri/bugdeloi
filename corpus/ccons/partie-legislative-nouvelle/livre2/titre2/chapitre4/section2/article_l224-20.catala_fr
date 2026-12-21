@@ -1,0 +1,111 @@
+#### Article L224-20|LEGIARTI000032226689
+
+Au terme du contrat, le professionnel informe le consommateur propriétaire ou futur propriétaire du matériel de stockage du gaz de pétrole liquéfié des obligations qui lui incombent quant à l'entretien et à la maintenance du matériel.
+
+Interface `InformationFinContratGplConsoL224_20@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit le jour d'évaluation, les qualités des parties au contrat, l'état du contrat et la fourniture de l'information ; la sortie indique si l'information a été donnée au terme du contrat, ou pourquoi l'obligation ne s'applique pas ou n'est pas encore déclenchée. Le contenu des obligations d'entretien et de maintenance n'est pas fixé par l'article et reste hors périmètre.
+
+```catala
+déclaration énumération IssueInformationFinContratConsoL224_20:
+  -- IssueInformationFinContratConsoL224_20Conforme
+  -- IssueInformationFinContratConsoL224_20InformationManquante
+  -- IssueInformationFinContratConsoL224_20ContratNonTermine
+  -- IssueInformationFinContratConsoL224_20HorsChamp
+
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application InformationFinContratGplConsoL224_20:
+  entrée date_d_application contenu date
+  entrée professionnel_contrat_l224_17 contenu booléen
+  entrée consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl contenu booléen
+  entrée contrat_termine contenu booléen
+  entrée information_obligations_entretien_maintenance_fournie contenu booléen
+  résultat issue_information_fin_contrat contenu IssueInformationFinContratConsoL224_20
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application InformationFinContratGplConsoL224_20:
+  # LEGIARTI000032226689, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L224-20 : les conditions de champ (professionnel du contrat, propriétaire ou futur propriétaire du matériel) sont testées en premier ; hors champ si l'une des deux est fausse.
+  définition issue_information_fin_contrat sous condition (non professionnel_contrat_l224_17) ou (non consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl) conséquence égal à IssueInformationFinContratConsoL224_20HorsChamp
+
+  # Article L224-20 : l'obligation d'information ne se déclenche qu'au terme du contrat.
+  définition issue_information_fin_contrat sous condition professionnel_contrat_l224_17 et consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl et non contrat_termine conséquence égal à IssueInformationFinContratConsoL224_20ContratNonTermine
+
+  # Article L224-20 : au terme du contrat, le professionnel a informé le consommateur des obligations d'entretien et de maintenance du matériel.
+  définition issue_information_fin_contrat sous condition professionnel_contrat_l224_17 et consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl et contrat_termine et information_obligations_entretien_maintenance_fournie conséquence égal à IssueInformationFinContratConsoL224_20Conforme
+
+  # Article L224-20 : au terme du contrat, le professionnel n'a pas informé le consommateur.
+  définition issue_information_fin_contrat sous condition professionnel_contrat_l224_17 et consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl et contrat_termine et non information_obligations_entretien_maintenance_fournie conséquence égal à IssueInformationFinContratConsoL224_20InformationManquante
+
+#[test]
+déclaration champ d'application TestInformationFinContratGplConsoL224_20Conforme:
+  cas champ d'application InformationFinContratGplConsoL224_20
+
+champ d'application TestInformationFinContratGplConsoL224_20Conforme:
+  # LEGIARTI000032226689, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dans le champ, contrat terminé et information fournie → Conforme.
+  définition cas.professionnel_contrat_l224_17 égal à vrai
+  définition cas.consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl égal à vrai
+  définition cas.contrat_termine égal à vrai
+  définition cas.information_obligations_entretien_maintenance_fournie égal à vrai
+  assertion cas.issue_information_fin_contrat = IssueInformationFinContratConsoL224_20Conforme
+
+#[test]
+déclaration champ d'application TestInformationFinContratGplConsoL224_20HorsChampProfessionnel:
+  cas champ d'application InformationFinContratGplConsoL224_20
+
+champ d'application TestInformationFinContratGplConsoL224_20HorsChampProfessionnel:
+  # LEGIARTI000032226689, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le contrat n'est pas celui d'un professionnel au sens de L224-17 → HorsChamp.
+  définition cas.professionnel_contrat_l224_17 égal à faux
+  définition cas.consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl égal à vrai
+  définition cas.contrat_termine égal à vrai
+  définition cas.information_obligations_entretien_maintenance_fournie égal à vrai
+  assertion cas.issue_information_fin_contrat = IssueInformationFinContratConsoL224_20HorsChamp
+
+#[test]
+déclaration champ d'application TestInformationFinContratGplConsoL224_20HorsChampConsommateur:
+  cas champ d'application InformationFinContratGplConsoL224_20
+
+champ d'application TestInformationFinContratGplConsoL224_20HorsChampConsommateur:
+  # LEGIARTI000032226689, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le consommateur n'est ni propriétaire ni futur propriétaire du matériel → HorsChamp.
+  définition cas.professionnel_contrat_l224_17 égal à vrai
+  définition cas.consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl égal à faux
+  définition cas.contrat_termine égal à vrai
+  définition cas.information_obligations_entretien_maintenance_fournie égal à vrai
+  assertion cas.issue_information_fin_contrat = IssueInformationFinContratConsoL224_20HorsChamp
+
+#[test]
+déclaration champ d'application TestInformationFinContratGplConsoL224_20ContratNonTermine:
+  cas champ d'application InformationFinContratGplConsoL224_20
+
+champ d'application TestInformationFinContratGplConsoL224_20ContratNonTermine:
+  # LEGIARTI000032226689, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dans le champ mais le contrat n'est pas arrivé à son terme → ContratNonTermine.
+  définition cas.professionnel_contrat_l224_17 égal à vrai
+  définition cas.consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl égal à vrai
+  définition cas.contrat_termine égal à faux
+  définition cas.information_obligations_entretien_maintenance_fournie égal à vrai
+  assertion cas.issue_information_fin_contrat = IssueInformationFinContratConsoL224_20ContratNonTermine
+
+#[test]
+déclaration champ d'application TestInformationFinContratGplConsoL224_20InformationManquante:
+  cas champ d'application InformationFinContratGplConsoL224_20
+
+champ d'application TestInformationFinContratGplConsoL224_20InformationManquante:
+  # LEGIARTI000032226689, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat terminé mais information non fournie → InformationManquante.
+  définition cas.professionnel_contrat_l224_17 égal à vrai
+  définition cas.consommateur_proprietaire_ou_futur_proprietaire_materiel_stockage_gpl égal à vrai
+  définition cas.contrat_termine égal à vrai
+  définition cas.information_obligations_entretien_maintenance_fournie égal à faux
+  assertion cas.issue_information_fin_contrat = IssueInformationFinContratConsoL224_20InformationManquante
+```

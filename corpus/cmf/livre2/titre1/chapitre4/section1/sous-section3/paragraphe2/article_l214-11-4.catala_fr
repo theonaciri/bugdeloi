@@ -1,0 +1,110 @@
+#### Article L214-11-4|LEGIARTI000032252379
+
+L'Autorité des marchés financiers et l'Autorité de contrôle prudentiel et de résolution peuvent obtenir du dépositaire sur simple demande toutes les informations obtenues dans l'exercice de ses fonctions nécessaires à l'exercice de leurs missions respectives. Si l'OPCVM ou la société de gestion est agréé par une autre autorité que celle du dépositaire, l'Autorité des marchés financiers et l'Autorité de contrôle prudentiel et de résolution communiquent sans délai les informations reçues aux autorités compétentes dont relève l'OPCVM ou la société de gestion.
+
+Interface `CmfL214_11_4CommunicationInformationsDépositaire@v1`. Version applicable à compter du 2016-03-19, sans date de fin connue.
+
+L'appelant fournit la date d'application, la condition d'agrément de l'OPCVM ou de la société de gestion par une autre autorité que celle du dépositaire, l'indication que la communication des informations reçues aux autorités compétentes a été effectuée et l'appréciation optionnelle du caractère « sans délai ». La sortie `issue_communication` qualifie cette communication : hors champ, conforme, non conforme ou à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CmfL214_11_4IssueCommunication:
+  -- CommunicationHorsChampL214_11_4
+  -- CommunicationConformeL214_11_4
+  -- CommunicationNonConformeL214_11_4
+  -- CommunicationÀQualifierL214_11_4
+
+déclaration champ d'application CmfL214_11_4CommunicationInformationsDépositaire:
+  entrée date_d_application contenu date
+  entrée opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire contenu booléen
+  entrée communication_des_informations_reçues_aux_autorités_compétentes_effectuée contenu booléen
+  entrée appréciation_communication_effectuée_sans_délai contenu optionnel de booléen
+  résultat issue_communication contenu CmfL214_11_4IssueCommunication
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL214_11_4CommunicationInformationsDépositaire:
+  # LEGIARTI000032252379, version applicable du 2016-03-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-19|
+
+  # Article L214-11-4, première phrase : la faculté pour les autorités d'obtenir du dépositaire les informations nécessaires à leurs missions ne fixe aucune grandeur à calculer ; elle est hors périmètre.
+
+  # Article L214-11-4, seconde phrase : si l'OPCVM ou la société de gestion relève de la même autorité que le dépositaire, le texte ne règle pas ce cas ; il est hors champ.
+  définition issue_communication sous condition non opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire conséquence égal à CommunicationHorsChampL214_11_4
+
+  # Article L214-11-4, seconde phrase : les informations reçues doivent être communiquées aux autorités compétentes dont relève l'OPCVM ou la société de gestion ; la communication n'a pas été effectuée.
+  définition issue_communication sous condition opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire et non communication_des_informations_reçues_aux_autorités_compétentes_effectuée conséquence égal à CommunicationNonConformeL214_11_4
+
+  # Article L214-11-4, seconde phrase : la communication a été effectuée sans délai.
+  définition issue_communication sous condition opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire et communication_des_informations_reçues_aux_autorités_compétentes_effectuée et (appréciation_communication_effectuée_sans_délai = Présent contenu vrai) conséquence égal à CommunicationConformeL214_11_4
+
+  # Article L214-11-4, seconde phrase : la communication a été effectuée mais tardivement.
+  définition issue_communication sous condition opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire et communication_des_informations_reçues_aux_autorités_compétentes_effectuée et (appréciation_communication_effectuée_sans_délai = Présent contenu faux) conséquence égal à CommunicationNonConformeL214_11_4
+
+  # Article L214-11-4, seconde phrase : la communication a été effectuée, mais le caractère « sans délai » n'est pas apprécié.
+  définition issue_communication sous condition opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire et communication_des_informations_reçues_aux_autorités_compétentes_effectuée et (appréciation_communication_effectuée_sans_délai = Absent) conséquence égal à CommunicationÀQualifierL214_11_4
+
+#[test]
+déclaration champ d'application TestCmfL214_11_4HorsChamp:
+  essai champ d'application CmfL214_11_4CommunicationInformationsDépositaire
+
+champ d'application TestCmfL214_11_4HorsChamp:
+  # LEGIARTI000032252379, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'OPCVM relève de la même autorité que le dépositaire, donc hors champ.
+  définition essai.opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire égal à faux
+  définition essai.communication_des_informations_reçues_aux_autorités_compétentes_effectuée égal à vrai
+  définition essai.appréciation_communication_effectuée_sans_délai égal à Présent contenu vrai
+  assertion essai.issue_communication = CommunicationHorsChampL214_11_4
+
+#[test]
+déclaration champ d'application TestCmfL214_11_4CommunicationNonEffectuée:
+  essai champ d'application CmfL214_11_4CommunicationInformationsDépositaire
+
+champ d'application TestCmfL214_11_4CommunicationNonEffectuée:
+  # LEGIARTI000032252379, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'OPCVM relève d'une autre autorité mais la communication n'a pas été effectuée.
+  définition essai.opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire égal à vrai
+  définition essai.communication_des_informations_reçues_aux_autorités_compétentes_effectuée égal à faux
+  définition essai.appréciation_communication_effectuée_sans_délai égal à Présent contenu vrai
+  assertion essai.issue_communication = CommunicationNonConformeL214_11_4
+
+#[test]
+déclaration champ d'application TestCmfL214_11_4CommunicationConforme:
+  essai champ d'application CmfL214_11_4CommunicationInformationsDépositaire
+
+champ d'application TestCmfL214_11_4CommunicationConforme:
+  # LEGIARTI000032252379, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication effectuée sans délai.
+  définition essai.opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire égal à vrai
+  définition essai.communication_des_informations_reçues_aux_autorités_compétentes_effectuée égal à vrai
+  définition essai.appréciation_communication_effectuée_sans_délai égal à Présent contenu vrai
+  assertion essai.issue_communication = CommunicationConformeL214_11_4
+
+#[test]
+déclaration champ d'application TestCmfL214_11_4CommunicationTardive:
+  essai champ d'application CmfL214_11_4CommunicationInformationsDépositaire
+
+champ d'application TestCmfL214_11_4CommunicationTardive:
+  # LEGIARTI000032252379, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication effectuée mais tardive.
+  définition essai.opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire égal à vrai
+  définition essai.communication_des_informations_reçues_aux_autorités_compétentes_effectuée égal à vrai
+  définition essai.appréciation_communication_effectuée_sans_délai égal à Présent contenu faux
+  assertion essai.issue_communication = CommunicationNonConformeL214_11_4
+
+#[test]
+déclaration champ d'application TestCmfL214_11_4CommunicationÀQualifier:
+  essai champ d'application CmfL214_11_4CommunicationInformationsDépositaire
+
+champ d'application TestCmfL214_11_4CommunicationÀQualifier:
+  # LEGIARTI000032252379, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication effectuée, caractère « sans délai » non apprécié.
+  définition essai.opcvm_ou_société_de_gestion_agréé_par_une_autre_autorité_que_celle_du_dépositaire égal à vrai
+  définition essai.communication_des_informations_reçues_aux_autorités_compétentes_effectuée égal à vrai
+  définition essai.appréciation_communication_effectuée_sans_délai égal à Absent
+  assertion essai.issue_communication = CommunicationÀQualifierL214_11_4
+```

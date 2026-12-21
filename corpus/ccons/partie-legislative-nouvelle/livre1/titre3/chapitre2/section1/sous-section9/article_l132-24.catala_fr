@@ -1,0 +1,92 @@
+#### Article L132-24|LEGIARTI000032227045
+
+Le fait pour tout annonceur de diffuser ou faire diffuser une publicité interdite dans les conditions prévues à l'article L. 121-22 est passible d'une amende administrative dont le montant ne peut excéder 15 000 euros pour une personne physique et 75 000 euros pour une personne morale. Cette amende est prononcée dans les conditions prévues au chapitre II du titre II du livre V.
+
+Interface `ConsoL132_24@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualification reçue du fait de diffusion d'une publicité interdite au sens de l'article L. 121-22 et la nature de la personne sanctionnée ; la sortie donne l'issue : amende maximale selon la nature, hors champ si le fait n'est pas établi, à qualifier si la qualification est absente.
+
+```catala
+déclaration énumération ConsoL132_24NaturePersonne:
+  -- ConsoL132_24PersonnePhysique
+  -- ConsoL132_24PersonneMorale
+
+déclaration énumération ConsoL132_24Issue:
+  -- ConsoL132_24AmendeMaximale contenu argent
+  -- ConsoL132_24HorsChamp
+  -- ConsoL132_24ÀQualifier
+
+déclaration champ d'application ConsoL132_24:
+  entrée date_d_application contenu date
+  entrée fait_de_diffuser_ou_faire_diffuser_une_publicité_interdite_au_sens_de_L121_22 contenu optionnel de booléen
+  entrée nature_de_la_personne contenu ConsoL132_24NaturePersonne
+  résultat issue contenu ConsoL132_24Issue
+  interne plafond_legal contenu argent
+
+champ d'application ConsoL132_24:
+  # LEGIARTI000032227045, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L132-24, première phrase : le plafond de l'amende administrative dépend de la nature de la personne.
+  définition plafond_legal égal à
+    selon nature_de_la_personne sous forme
+    # Article L132-24, première phrase : 15 000 euros pour une personne physique.
+    -- ConsoL132_24PersonnePhysique : 15 000 €
+    # Article L132-24, première phrase : 75 000 euros pour une personne morale.
+    -- ConsoL132_24PersonneMorale : 75 000 €
+
+  # Article L132-24, première phrase : le fait qualifié ouvre l'amende ; non établi, il est hors champ ;
+  # sans qualification reçue, l'issue reste à qualifier.
+  définition issue égal à
+    selon fait_de_diffuser_ou_faire_diffuser_une_publicité_interdite_au_sens_de_L121_22 sous forme
+    -- Absent : ConsoL132_24ÀQualifier
+    -- Présent contenu qualification : si qualification alors (ConsoL132_24AmendeMaximale contenu plafond_legal) sinon ConsoL132_24HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL132_24AmendePersonnePhysique:
+  cas champ d'application ConsoL132_24
+
+champ d'application TestConsoL132_24AmendePersonnePhysique:
+  # LEGIARTI000032227045, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : fait établi et personne physique, absents du texte ; le plafond vaut 15 000 €.
+  définition cas.fait_de_diffuser_ou_faire_diffuser_une_publicité_interdite_au_sens_de_L121_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_personne égal à ConsoL132_24PersonnePhysique
+  assertion cas.issue = (ConsoL132_24AmendeMaximale contenu 15 000 €)
+
+#[test]
+déclaration champ d'application TestConsoL132_24AmendePersonneMorale:
+  cas champ d'application ConsoL132_24
+
+champ d'application TestConsoL132_24AmendePersonneMorale:
+  # LEGIARTI000032227045, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : fait établi et personne morale, absents du texte ; le plafond vaut 75 000 €.
+  définition cas.fait_de_diffuser_ou_faire_diffuser_une_publicité_interdite_au_sens_de_L121_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_personne égal à ConsoL132_24PersonneMorale
+  assertion cas.issue = (ConsoL132_24AmendeMaximale contenu 75 000 €)
+
+#[test]
+déclaration champ d'application TestConsoL132_24FaitFaux:
+  cas champ d'application ConsoL132_24
+
+champ d'application TestConsoL132_24FaitFaux:
+  # LEGIARTI000032227045, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la qualification reçue est fausse, le fait n'est pas établi.
+  définition cas.fait_de_diffuser_ou_faire_diffuser_une_publicité_interdite_au_sens_de_L121_22 égal à Présent contenu faux
+  définition cas.nature_de_la_personne égal à ConsoL132_24PersonnePhysique
+  assertion cas.issue = ConsoL132_24HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL132_24QualificationAbsente:
+  cas champ d'application ConsoL132_24
+
+champ d'application TestConsoL132_24QualificationAbsente:
+  # LEGIARTI000032227045, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune qualification n'est reçue.
+  définition cas.fait_de_diffuser_ou_faire_diffuser_une_publicité_interdite_au_sens_de_L121_22 égal à Absent
+  définition cas.nature_de_la_personne égal à ConsoL132_24PersonnePhysique
+  assertion cas.issue = ConsoL132_24ÀQualifier
+```

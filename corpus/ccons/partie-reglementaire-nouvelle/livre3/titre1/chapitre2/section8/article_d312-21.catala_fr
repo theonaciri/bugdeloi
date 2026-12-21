@@ -1,0 +1,156 @@
+#### Article D312-21|LEGIARTI000032807460
+
+Pour les crédits mentionnés à l'article L. 312-57, les informations sur le coût du crédit qui doivent être indiquées dans les publicités en application de l'article L. 312-6 doivent être fournies à l'aide d'un exemple représentatif répondant aux caractéristiques suivantes : 1° Un montant de 500 euros ; 2° Un montant de 1 000 euros ; 3° Un montant de 3 000 euros ; 4° La durée de remboursement maximale prévue par l'offre commerciale sur laquelle porte la publicité. Le prêteur choisit de présenter un ou plusieurs des montants mentionnés aux 1°, 2° et 3° de façon que l'exemple représentatif corresponde au mieux à la nature des crédits dont il fait la publicité.
+
+Interface `ConsoD312_21@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit les caractéristiques de l’exemple représentatif : montants présentés, durée de l’exemple, durée maximale de l’offre et appréciation sur la correspondance au mieux à la nature des crédits. La sortie distingue un exemple conforme, non conforme, à qualifier ou hors champ. Les deux durées sont comparées dans l’unité fournie par l’appelant.
+
+```catala
+déclaration énumération ConsoD312_21ÉtatExemple:
+  -- ExempleConforme
+  -- ExempleNonConforme
+  -- ExempleÀQualifier
+  -- ExempleHorsChamp
+
+déclaration champ d'application ConsoD312_21:
+  entrée date_d_application contenu date
+  entrée crédit_mentionné_à_l_article_l312_57 contenu booléen
+  entrée montants_présentés_dans_l_exemple contenu liste de argent
+  entrée durée_de_remboursement_de_l_exemple contenu durée
+  entrée durée_de_remboursement_maximale_prévue_par_l_offre contenu durée
+  entrée appréciation_correspondance_au_mieux_à_la_nature_des_crédits contenu optionnel de booléen
+  résultat état_de_l_exemple_représentatif contenu ConsoD312_21ÉtatExemple
+  interne montants_invalides contenu liste de argent
+  interne montants_valides contenu booléen
+  interne duree_egale contenu booléen
+  interne qualification_appreciation contenu ConsoD312_21ÉtatExemple
+
+champ d'application ConsoD312_21:
+  # LEGIARTI000032807460, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article D312-21, 1° à 3° : les seuls montants admis sont 500 euros, 1 000 euros et 3 000 euros.
+  définition montants_invalides égal à
+    liste de m parmi montants_présentés_dans_l_exemple tel que non (m = 500 € ou m = 1 000 € ou m = 3 000 €)
+
+  # Article D312-21, 1° à 3° : le prêteur présente un ou plusieurs de ces montants, tous admis.
+  définition montants_valides égal à
+    ((nombre de montants_présentés_dans_l_exemple) > 0) et ((nombre de montants_invalides) = 0)
+
+  # Article D312-21, 4° : la durée de l’exemple est la durée maximale prévue par l’offre commerciale.
+  définition duree_egale égal à
+    durée_de_remboursement_de_l_exemple = durée_de_remboursement_maximale_prévue_par_l_offre
+
+  # Article D312-21 : une appréciation absente laisse l’exemple à qualifier ; une appréciation fausse le rend non conforme.
+  définition qualification_appreciation égal à
+    selon appréciation_correspondance_au_mieux_à_la_nature_des_crédits sous forme
+    -- Absent : ExempleÀQualifier
+    -- Présent contenu appréciation : (si appréciation alors ExempleConforme sinon ExempleNonConforme)
+
+  # Article D312-21 : hors champ pour les crédits non mentionnés à l’article L. 312-57 ; sinon les montants et la durée
+  # doivent être conformes avant l’examen de l’appréciation.
+  définition état_de_l_exemple_représentatif égal à
+    si non crédit_mentionné_à_l_article_l312_57 alors ExempleHorsChamp
+    sinon si non montants_valides alors ExempleNonConforme
+    sinon si non duree_egale alors ExempleNonConforme
+    sinon qualification_appreciation
+
+#[test]
+déclaration champ d'application TestConsoD312_21HorsChamp:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21HorsChamp:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : crédit hors du champ de l’article L. 312-57, malgré une durée différente.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à faux
+  définition cas.montants_présentés_dans_l_exemple égal à [500 €]
+  définition cas.durée_de_remboursement_de_l_exemple égal à 12 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Absent
+  assertion cas.état_de_l_exemple_représentatif = ExempleHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoD312_21ListeVide:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21ListeVide:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : liste vide, aucun montant présenté.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à vrai
+  définition cas.montants_présentés_dans_l_exemple égal à []
+  définition cas.durée_de_remboursement_de_l_exemple égal à 24 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Absent
+  assertion cas.état_de_l_exemple_représentatif = ExempleNonConforme
+
+#[test]
+déclaration champ d'application TestConsoD312_21MontantNonAdmis:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21MontantNonAdmis:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : 2 000 € n’est pas l’un des montants des 1°, 2° et 3°.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à vrai
+  définition cas.montants_présentés_dans_l_exemple égal à [500 €; 2 000 €]
+  définition cas.durée_de_remboursement_de_l_exemple égal à 24 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Absent
+  assertion cas.état_de_l_exemple_représentatif = ExempleNonConforme
+
+#[test]
+déclaration champ d'application TestConsoD312_21DureeDifferente:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21DureeDifferente:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la durée de l’exemple diffère de la durée maximale de l’offre.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à vrai
+  définition cas.montants_présentés_dans_l_exemple égal à [1 000 €]
+  définition cas.durée_de_remboursement_de_l_exemple égal à 12 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Absent
+  assertion cas.état_de_l_exemple_représentatif = ExempleNonConforme
+
+#[test]
+déclaration champ d'application TestConsoD312_21SansAppreciation:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21SansAppreciation:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : montants et durée conformes, appréciation non choisie.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à vrai
+  définition cas.montants_présentés_dans_l_exemple égal à [500 €; 1 000 €; 3 000 €]
+  définition cas.durée_de_remboursement_de_l_exemple égal à 24 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Absent
+  assertion cas.état_de_l_exemple_représentatif = ExempleÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoD312_21AppreciationFausse:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21AppreciationFausse:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : montants et durée conformes, mais l’appréciation est fausse.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à vrai
+  définition cas.montants_présentés_dans_l_exemple égal à [500 €; 3 000 €]
+  définition cas.durée_de_remboursement_de_l_exemple égal à 24 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Présent contenu faux
+  assertion cas.état_de_l_exemple_représentatif = ExempleNonConforme
+
+#[test]
+déclaration champ d'application TestConsoD312_21AppreciationVraie:
+  cas champ d'application ConsoD312_21
+
+champ d'application TestConsoD312_21AppreciationVraie:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : montants et durée conformes, appréciation positive.
+  définition cas.crédit_mentionné_à_l_article_l312_57 égal à vrai
+  définition cas.montants_présentés_dans_l_exemple égal à [500 €; 1 000 €]
+  définition cas.durée_de_remboursement_de_l_exemple égal à 24 mois
+  définition cas.durée_de_remboursement_maximale_prévue_par_l_offre égal à 24 mois
+  définition cas.appréciation_correspondance_au_mieux_à_la_nature_des_crédits égal à Présent contenu vrai
+  assertion cas.état_de_l_exemple_représentatif = ExempleConforme
+```

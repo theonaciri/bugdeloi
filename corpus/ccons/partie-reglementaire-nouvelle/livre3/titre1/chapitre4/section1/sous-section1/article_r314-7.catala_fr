@@ -1,0 +1,234 @@
+#### Article R314-7|LEGIARTI000032807616
+
+Pour une autorisation de découvert ou une facilité de découvert, lorsque le taux annuel effectif global est calculé avant leur utilisation, le calcul est effectué selon la méthode définie par la formule figurant en annexe au présent code et mentionnée à l'article R. 314-3. Après utilisation d'une autorisation de découvert, d'une facilité de découvert ou d'un dépassement, le taux annuel effectif global est calculé en rapportant le montant du crédit à prendre en considération, selon la méthode des nombres définie par le B de l'annexe du décret n° 2002-928 du 10 juin 2002 pris en application de l'article 1er du décret n° 2002-927 du 10 juin 2002, à une période d'un jour à l'expiration de laquelle il est réputé remboursé en même temps que les agios y afférents. A cet effet, chacun des soldes débiteurs successivement inscrits en compte au cours de l'intervalle séparant deux arrêtés contractuels est multiplié par sa propre durée en jours. Pour les découverts destinés à financer les besoins d'une activité professionnelle, le taux effectif global est calculé en rapportant le montant du crédit à prendre en considération, selon la méthode des nombres mentionnée au deuxième alinéa, à une période d'un jour à l'expiration de laquelle il est réputé remboursé en même temps que les agios y afférents. A cet effet, chacun des soldes débiteurs successivement inscrits en compte au cours de l'intervalle séparant deux arrêtés contractuels est multiplié par sa propre durée en jours.
+
+Interface `ConsoR314_7@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Interface figée de la fiche N1 : types et signatures seulement.
+déclaration structure ConsoR314_7SoldeDébiteur:
+  donnée montant contenu argent
+  donnée durée_en_jours contenu entier
+
+déclaration énumération ConsoR314_7PrioritéDeLaMéthode:
+  -- PrioritéÀLaFormuleDeLAnnexe
+  -- PrioritéÀLaMéthodeDesNombres
+
+déclaration énumération ConsoR314_7FormuleDeLAnnexe:
+  -- FormuleDeLAnnexeApplicable
+  -- FormuleDeLAnnexeÉcartée
+  -- FormuleDeLAnnexeÀQualifier
+  -- FormuleDeLAnnexeHorsChamp
+
+déclaration énumération ConsoR314_7MéthodeDesNombres:
+  -- MéthodeDesNombresApplicable
+  -- MéthodeDesNombresÉcartée
+  -- MéthodeDesNombresÀQualifier
+  -- MéthodeDesNombresHorsChamp
+
+déclaration champ d'application ConsoR314_7:
+  entrée date_d_application contenu date
+  entrée autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé contenu booléen
+  entrée calcul_du_taux_effectif_global_avant_utilisation contenu booléen
+  entrée découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle contenu booléen
+  entrée appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation contenu optionnel de ConsoR314_7PrioritéDeLaMéthode
+  entrée soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels contenu liste de ConsoR314_7SoldeDébiteur
+  résultat formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable contenu ConsoR314_7FormuleDeLAnnexe
+  résultat méthode_des_nombres_appliquée_par_solde_et_durée contenu ConsoR314_7MéthodeDesNombres
+  résultat montant_du_crédit_rapporté_à_une_période_d_un_jour contenu optionnel de argent
+  interne dans_le_champ contenu booléen
+  interne avant_utilisation_sans_activité_professionnelle contenu booléen
+  interne ambiguïté_avant_utilisation_professionnelle contenu booléen
+  interne priorité_à_la_formule contenu booléen
+  interne priorité_à_la_méthode_des_nombres contenu booléen
+  interne absence_de_priorité contenu booléen
+  interne méthode_indéterminée contenu booléen
+  interne formule_s_applique contenu booléen
+  interne méthode_des_nombres_s_applique contenu booléen
+  interne total_des_produits_par_jour contenu argent
+
+champ d'application ConsoR314_7:
+  # LEGIARTI000032807616, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Cohérence des entrées : le calcul avant utilisation suppose le découvert non encore utilisé.
+  assertion non (calcul_du_taux_effectif_global_avant_utilisation et autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé)
+
+  # Article R314-7, premier à troisième alinéas : l'une des trois situations ouvre le champ.
+  définition dans_le_champ égal à calcul_du_taux_effectif_global_avant_utilisation ou autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé ou découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle
+
+  # Article R314-7, premier alinéa : calcul avant utilisation, hors activité professionnelle.
+  définition avant_utilisation_sans_activité_professionnelle égal à calcul_du_taux_effectif_global_avant_utilisation et non autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé et non découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle
+
+  # Article R314-7, premier et troisième alinéas : les deux méthodes sont décrites pour un découvert professionnel calculé avant utilisation.
+  définition ambiguïté_avant_utilisation_professionnelle égal à découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle et calcul_du_taux_effectif_global_avant_utilisation et non autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé
+
+  # Article R314-7, premier et troisième alinéas : priorité expresse donnée à la formule de l'annexe.
+  définition priorité_à_la_formule égal à appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation = Présent contenu PrioritéÀLaFormuleDeLAnnexe
+
+  # Article R314-7, premier et troisième alinéas : priorité expresse donnée à la méthode des nombres.
+  définition priorité_à_la_méthode_des_nombres égal à appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation = Présent contenu PrioritéÀLaMéthodeDesNombres
+
+  # Article R314-7, premier et troisième alinéas : aucune priorité n'est choisie.
+  définition absence_de_priorité égal à appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation = Absent
+
+  # Article R314-7, premier et troisième alinéas : sans priorité, les deux lectures restent possibles.
+  définition méthode_indéterminée égal à ambiguïté_avant_utilisation_professionnelle et absence_de_priorité
+
+  # Article R314-7, premier alinéa : la formule de l'annexe s'applique.
+  définition formule_s_applique égal à avant_utilisation_sans_activité_professionnelle ou (ambiguïté_avant_utilisation_professionnelle et priorité_à_la_formule)
+
+  # Article R314-7, deuxième et troisième alinéas : la méthode des nombres s'applique.
+  définition méthode_des_nombres_s_applique égal à autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé ou (découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle et non calcul_du_taux_effectif_global_avant_utilisation) ou (ambiguïté_avant_utilisation_professionnelle et priorité_à_la_méthode_des_nombres)
+
+  # TODO juridique : la formule de l'annexe et la méthode des nombres du B de l'annexe du décret n° 2002-928 ne sont pas reproduites ; seule la somme des soldes pondérés est calculée.
+  # Article R314-7, deuxième et troisième alinéas : chaque solde débiteur est multiplié par sa durée en jours ; le produit est déjà rapporté à une période d'un jour et la somme part de zéro.
+  définition total_des_produits_par_jour égal à
+    combine tout solde parmi soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels
+    dans cumul initialement 0 €
+    avec (cumul + (solde.montant * (décimal de (solde.durée_en_jours))))
+
+  # Article R314-7 : hors du champ, aucune méthode n'est retenue.
+  définition formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable égal à
+    si non dans_le_champ alors FormuleDeLAnnexeHorsChamp
+    # Article R314-7, premier et troisième alinéas : le concours des deux méthodes n'est pas tranché.
+    sinon si méthode_indéterminée alors FormuleDeLAnnexeÀQualifier
+    # Article R314-7, premier alinéa : la formule de l'annexe s'applique.
+    sinon si formule_s_applique alors FormuleDeLAnnexeApplicable
+    # Article R314-7, deuxième et troisième alinéas : la méthode des nombres s'applique.
+    sinon FormuleDeLAnnexeÉcartée
+
+  # Article R314-7 : hors du champ, aucune méthode n'est retenue.
+  définition méthode_des_nombres_appliquée_par_solde_et_durée égal à
+    si non dans_le_champ alors MéthodeDesNombresHorsChamp
+    # Article R314-7, premier et troisième alinéas : le concours des deux méthodes n'est pas tranché.
+    sinon si méthode_indéterminée alors MéthodeDesNombresÀQualifier
+    # Article R314-7, deuxième et troisième alinéas : la méthode des nombres s'applique.
+    sinon si méthode_des_nombres_s_applique alors MéthodeDesNombresApplicable
+    # Article R314-7, premier alinéa : la formule de l'annexe s'applique.
+    sinon MéthodeDesNombresÉcartée
+
+  # Article R314-7, deuxième et troisième alinéas : le montant n'est calculé que si la méthode des nombres est retenue.
+  définition montant_du_crédit_rapporté_à_une_période_d_un_jour égal à
+    si méthode_des_nombres_s_applique alors Présent contenu total_des_produits_par_jour
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestConsoR314_7FormuleAvantUtilisation:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7FormuleAvantUtilisation:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la formule de l'annexe s'applique avant utilisation.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à faux
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à vrai
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à faux
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Absent
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à []
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeApplicable
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresÉcartée
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Absent
+
+#[test]
+déclaration champ d'application TestConsoR314_7Utilisation:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7Utilisation:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € × 10 jours + 500 € × 5 jours = 12 500 €.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à vrai
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à faux
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à faux
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Absent
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à [ConsoR314_7SoldeDébiteur { -- montant: 1 000 € -- durée_en_jours: 10 }; ConsoR314_7SoldeDébiteur { -- montant: 500 € -- durée_en_jours: 5 }]
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeÉcartée
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresApplicable
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Présent contenu 12 500 €
+
+#[test]
+déclaration champ d'application TestConsoR314_7ActivitéProfessionnelle:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7ActivitéProfessionnelle:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € × 3 jours = 6 000 €.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à faux
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à faux
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à vrai
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Absent
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à [ConsoR314_7SoldeDébiteur { -- montant: 2 000 € -- durée_en_jours: 3 }]
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeÉcartée
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresApplicable
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Présent contenu 6 000 €
+
+#[test]
+déclaration champ d'application TestConsoR314_7HorsChamp:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7HorsChamp:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des trois situations n'est réunie.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à faux
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à faux
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à faux
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Absent
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à []
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeHorsChamp
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresHorsChamp
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Absent
+
+#[test]
+déclaration champ d'application TestConsoR314_7AmbiguïtéSansPriorité:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7AmbiguïtéSansPriorité:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux méthodes sont possibles et aucune priorité n'est choisie.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à faux
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à vrai
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à vrai
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Absent
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à [ConsoR314_7SoldeDébiteur { -- montant: 1 000 € -- durée_en_jours: 7 }]
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeÀQualifier
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresÀQualifier
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Absent
+
+#[test]
+déclaration champ d'application TestConsoR314_7PrioritéFormule:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7PrioritéFormule:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la priorité donnée à la formule écarte la méthode des nombres.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à faux
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à vrai
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à vrai
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Présent contenu PrioritéÀLaFormuleDeLAnnexe
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à [ConsoR314_7SoldeDébiteur { -- montant: 1 000 € -- durée_en_jours: 7 }]
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeApplicable
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresÉcartée
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Absent
+
+#[test]
+déclaration champ d'application TestConsoR314_7PrioritéNombres:
+  cas champ d'application ConsoR314_7
+
+champ d'application TestConsoR314_7PrioritéNombres:
+  # LEGIARTI000032807616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la priorité donnée à la méthode des nombres donne 1 000 € × 7 jours = 7 000 €.
+  définition cas.autorisation_ou_facilité_de_découvert_ou_dépassement_utilisé égal à faux
+  définition cas.calcul_du_taux_effectif_global_avant_utilisation égal à vrai
+  définition cas.découvert_destiné_à_financer_les_besoins_d_une_activité_professionnelle égal à vrai
+  définition cas.appréciation_priorité_de_la_méthode_pour_un_découvert_professionnel_calculé_avant_utilisation égal à Présent contenu PrioritéÀLaMéthodeDesNombres
+  définition cas.soldes_débiteurs_successivement_inscrits_entre_deux_arrêtés_contractuels égal à [ConsoR314_7SoldeDébiteur { -- montant: 1 000 € -- durée_en_jours: 7 }]
+  assertion cas.formule_de_l_annexe_mentionnée_à_l_article_R314_3_applicable = FormuleDeLAnnexeÉcartée
+  assertion cas.méthode_des_nombres_appliquée_par_solde_et_durée = MéthodeDesNombresApplicable
+  assertion cas.montant_du_crédit_rapporté_à_une_période_d_un_jour = Présent contenu 7 000 €
+```

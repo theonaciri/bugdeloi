@@ -1,0 +1,188 @@
+#### Article L312-41|LEGIARTI000032226100
+
+Toute publicité, quel qu'en soit le support, qui porte sur une opération de crédit dont la durée est supérieure à trois mois et pour laquelle ne sont pas requis d'intérêts ou d'autres frais, indique le montant de l'escompte sur le prix d'achat éventuellement consenti en cas de paiement comptant et précise qui prend en charge le coût du crédit consenti gratuitement.
+
+Interface `ConsoL312_41PubliciteCreditGratuit@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit les conditions cumulatives de champ, l'état de la mention d'escompte et la présence de la précision sur la prise en charge ; `issue` indique si la publicité respecte l'obligation d'information de l'article L312-41.
+
+```catala
+déclaration énumération ConsoL312_41MentionEscompte:
+  -- ConsoL312_41EscompteSansObjet
+  -- ConsoL312_41EscompteIndiqué
+  -- ConsoL312_41EscompteManquant
+  -- ConsoL312_41EscompteInconnu
+
+déclaration énumération ConsoL312_41Issue:
+  -- ConsoL312_41HorsChamp
+  -- ConsoL312_41Respectée
+  -- ConsoL312_41NonRespectée
+  -- ConsoL312_41ÀQualifier
+
+déclaration champ d'application ConsoL312_41PubliciteCreditGratuit:
+  entrée date_d_application contenu date
+  entrée publicité_portant_sur_une_opération_de_crédit contenu booléen
+  entrée durée_du_crédit_supérieure_à_trois_mois contenu booléen
+  entrée intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit contenu booléen
+  entrée mention_du_montant_de_l_escompte_sur_le_prix_d_achat contenu ConsoL312_41MentionEscompte
+  entrée mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit contenu booléen
+  interne dans_le_champ contenu booléen
+  résultat issue contenu ConsoL312_41Issue
+
+champ d'application ConsoL312_41PubliciteCreditGratuit:
+  # LEGIARTI000032226100, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-41, alinéa unique : publicité portant sur une opération de crédit de durée supérieure à trois mois pour laquelle ne sont pas requis d'intérêts ou d'autres frais.
+  définition dans_le_champ égal à
+    publicité_portant_sur_une_opération_de_crédit
+    et durée_du_crédit_supérieure_à_trois_mois
+    et non intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit
+
+  # Article L312-41, alinéa unique : hors de ces conditions cumulatives, l'obligation d'information ne s'applique pas.
+  définition issue sous condition non dans_le_champ conséquence égal à ConsoL312_41HorsChamp
+
+  # Article L312-41, alinéa unique : l'escompte existe mais son montant n'est pas indiqué, ou la prise en charge n'est pas précisée ; un défaut de forme connu est constaté en premier.
+  définition issue sous condition dans_le_champ et ((mention_du_montant_de_l_escompte_sur_le_prix_d_achat = ConsoL312_41EscompteManquant) ou non mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit) conséquence égal à ConsoL312_41NonRespectée
+
+  # Article L312-41, alinéa unique : l'existence ou la mention de l'escompte est inconnue, sans autre défaut connu.
+  définition issue sous condition dans_le_champ et (mention_du_montant_de_l_escompte_sur_le_prix_d_achat = ConsoL312_41EscompteInconnu) et mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit conséquence égal à ConsoL312_41ÀQualifier
+
+  # Article L312-41, alinéa unique : les mentions requises sont présentes ou sans objet.
+  définition issue sous condition dans_le_champ et ((mention_du_montant_de_l_escompte_sur_le_prix_d_achat = ConsoL312_41EscompteIndiqué) ou (mention_du_montant_de_l_escompte_sur_le_prix_d_achat = ConsoL312_41EscompteSansObjet)) et mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit conséquence égal à ConsoL312_41Respectée
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitRespectee:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitRespectee:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; escompte indiqué et prise en charge précisée, donc Respectée.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteIndiqué
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41Respectée
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitHorsChampPublicite:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitHorsChampPublicite:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la condition de publicité manque, donc HorsChamp.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à faux
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteIndiqué
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41HorsChamp
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitHorsChampDuree:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitHorsChampDuree:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la condition de durée manque, donc HorsChamp.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à faux
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteIndiqué
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41HorsChamp
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitHorsChampFrais:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitHorsChampFrais:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des intérêts ou frais étant requis, le crédit n'est pas gratuit, donc HorsChamp.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à vrai
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteIndiqué
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41HorsChamp
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitEscompteManquant:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitEscompteManquant:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'escompte existe mais son montant n'est pas indiqué, donc NonRespectée.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteManquant
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41NonRespectée
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitPriseEnChargeAbsente:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitPriseEnChargeAbsente:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la prise en charge n'est pas précisée, donc NonRespectée.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteIndiqué
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à faux
+  assertion cas.issue = ConsoL312_41NonRespectée
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitEscompteInconnu:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitEscompteInconnu:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence ou mention de l'escompte inconnue, prise en charge précisée, donc ÀQualifier.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteInconnu
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41ÀQualifier
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitEscompteInconnuSansPriseEnCharge:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitEscompteInconnuSansPriseEnCharge:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut connu (prise en charge absente) l'emporte sur l'incertitude de l'escompte, donc NonRespectée.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteInconnu
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à faux
+  assertion cas.issue = ConsoL312_41NonRespectée
+
+#[test]
+déclaration champ d'application TestPubliciteCreditGratuitEscompteSansObjet:
+  cas champ d'application ConsoL312_41PubliciteCreditGratuit
+
+champ d'application TestPubliciteCreditGratuitEscompteSansObjet:
+  # LEGIARTI000032226100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun escompte consenti et prise en charge précisée, donc Respectée.
+  définition cas.publicité_portant_sur_une_opération_de_crédit égal à vrai
+  définition cas.durée_du_crédit_supérieure_à_trois_mois égal à vrai
+  définition cas.intérêts_ou_autres_frais_requis_pour_l_opération_de_crédit égal à faux
+  définition cas.mention_du_montant_de_l_escompte_sur_le_prix_d_achat égal à ConsoL312_41EscompteSansObjet
+  définition cas.mention_de_qui_prend_en_charge_le_coût_du_crédit_gratuit égal à vrai
+  assertion cas.issue = ConsoL312_41Respectée
+```

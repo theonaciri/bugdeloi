@@ -1,0 +1,132 @@
+#### Article L121-6|LEGIARTI000032227285
+
+Une pratique commerciale est agressive lorsque du fait de sollicitations répétées et insistantes ou de l'usage d'une contrainte physique ou morale, et compte tenu des circonstances qui l'entourent : 1° Elle altère ou est de nature à altérer de manière significative la liberté de choix d'un consommateur ; 2° Elle vicie ou est de nature à vicier le consentement d'un consommateur ; 3° Elle entrave l'exercice des droits contractuels d'un consommateur. Afin de déterminer si une pratique commerciale recourt au harcèlement, à la contrainte, y compris la force physique, ou à une influence injustifiée, les éléments suivants sont pris en considération : 1° Le moment et l'endroit où la pratique est mise en œuvre, sa nature et sa persistance ; 2° Le recours à la menace physique ou verbale ; 3° L'exploitation, en connaissance de cause, par le professionnel, de tout malheur ou circonstance particulière d'une gravité propre à altérer le jugement du consommateur, dans le but d'influencer la décision du consommateur à l'égard du produit ; 4° Tout obstacle non contractuel important ou disproportionné imposé par le professionnel lorsque le consommateur souhaite faire valoir ses droits contractuels, et notamment celui de mettre fin au contrat ou de changer de produit ou de fournisseur ; 5° Toute menace d'action alors que cette action n'est pas légalement possible.
+
+Interface `ConsoL121_6@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique s'il s'agit d'une pratique commerciale et fournit chaque appréciation sous forme optionnelle (`Absent` lorsque la qualification n'est pas choisie). La sortie distingue une pratique agressive, non agressive, à qualifier ou hors champ.
+
+```catala
+déclaration énumération ConsoL121_6Issue:
+  -- ConsoL121_6Agressive
+  -- ConsoL121_6NonAgressive
+  -- ConsoL121_6ÀQualifier
+  -- ConsoL121_6HorsChamp
+
+déclaration champ d'application ConsoL121_6:
+  entrée date_d_application contenu date
+  entrée pratique_commerciale contenu booléen
+  entrée appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale contenu optionnel de booléen
+  entrée appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur contenu optionnel de booléen
+  entrée appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur contenu optionnel de booléen
+  entrée appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur contenu optionnel de booléen
+  résultat issue contenu ConsoL121_6Issue
+  interne fait_déclencheur_établi contenu booléen
+  interne fait_déclencheur_écarté contenu booléen
+  interne un_effet_établi contenu booléen
+  interne tous_les_effets_écartés contenu booléen
+
+champ d'application ConsoL121_6:
+  # LEGIARTI000032227285, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L121-6, premier alinéa : le fait de sollicitations répétées et insistantes ou d'usage d'une contrainte physique ou morale est établi.
+  définition fait_déclencheur_établi égal à appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale = Présent contenu vrai
+
+  # Article L121-6, premier alinéa : le fait de sollicitations répétées et insistantes ou d'usage d'une contrainte physique ou morale est écarté.
+  définition fait_déclencheur_écarté égal à appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale = Présent contenu faux
+
+  # Article L121-6, premier alinéa, 1° à 3° : au moins un des trois effets alternatifs sur le consommateur est établi.
+  définition un_effet_établi égal à (appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur = Présent contenu vrai) ou (appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur = Présent contenu vrai) ou (appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur = Présent contenu vrai)
+
+  # Article L121-6, premier alinéa, 1° à 3° : aucun des trois effets alternatifs sur le consommateur n'est établi.
+  définition tous_les_effets_écartés égal à (appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur = Présent contenu faux) et (appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur = Présent contenu faux) et (appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur = Présent contenu faux)
+
+  # Article L121-6, premier et second alinéas : qualification de la pratique commerciale.
+  définition issue égal à
+    # Article L121-6 : la pratique n'entre pas dans le champ de la qualification.
+    si non pratique_commerciale alors ConsoL121_6HorsChamp
+    # Article L121-6, premier alinéa : le fait déclencheur manque, même si un effet est établi.
+    sinon si fait_déclencheur_écarté alors ConsoL121_6NonAgressive
+    # Article L121-6, premier alinéa, 1° à 3° : aucun des trois effets alternatifs n'est établi.
+    sinon si tous_les_effets_écartés alors ConsoL121_6NonAgressive
+    # Article L121-6, premier alinéa : le fait déclencheur et au moins un des trois effets alternatifs sont établis.
+    sinon si fait_déclencheur_établi et un_effet_établi alors ConsoL121_6Agressive
+    # Article L121-6, premier alinéa : aucun cas ferme n'est établi, une appréciation reste absente ; la qualification reste à établir.
+    sinon ConsoL121_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL121_6HorsChamp:
+  cas champ d'application ConsoL121_6
+
+champ d'application TestConsoL121_6HorsChamp:
+  # LEGIARTI000032227285, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la pratique n'entre pas dans le champ.
+  définition cas.pratique_commerciale égal à faux
+  définition cas.appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale égal à Présent contenu vrai
+  définition cas.appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur égal à Présent contenu vrai
+  définition cas.appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur égal à Absent
+  définition cas.appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur égal à Absent
+  assertion cas.issue = ConsoL121_6HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL121_6FaitDeclencheurEcarté:
+  cas champ d'application ConsoL121_6
+
+champ d'application TestConsoL121_6FaitDeclencheurEcarté:
+  # LEGIARTI000032227285, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait déclencheur manque malgré un effet établi.
+  définition cas.pratique_commerciale égal à vrai
+  définition cas.appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale égal à Présent contenu faux
+  définition cas.appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur égal à Présent contenu vrai
+  définition cas.appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur égal à Absent
+  définition cas.appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur égal à Absent
+  assertion cas.issue = ConsoL121_6NonAgressive
+
+#[test]
+déclaration champ d'application TestConsoL121_6AucunEffet:
+  cas champ d'application ConsoL121_6
+
+champ d'application TestConsoL121_6AucunEffet:
+  # LEGIARTI000032227285, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun des trois effets alternatifs n'est établi.
+  définition cas.pratique_commerciale égal à vrai
+  définition cas.appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale égal à Présent contenu vrai
+  définition cas.appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur égal à Présent contenu faux
+  définition cas.appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur égal à Présent contenu faux
+  définition cas.appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur égal à Présent contenu faux
+  assertion cas.issue = ConsoL121_6NonAgressive
+
+#[test]
+déclaration champ d'application TestConsoL121_6Agressive:
+  cas champ d'application ConsoL121_6
+
+champ d'application TestConsoL121_6Agressive:
+  # LEGIARTI000032227285, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait déclencheur et un effet alternatif sont établis.
+  définition cas.pratique_commerciale égal à vrai
+  définition cas.appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale égal à Présent contenu vrai
+  définition cas.appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur égal à Absent
+  définition cas.appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur égal à Présent contenu vrai
+  définition cas.appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur égal à Présent contenu faux
+  assertion cas.issue = ConsoL121_6Agressive
+
+#[test]
+déclaration champ d'application TestConsoL121_6ÀQualifier:
+  cas champ d'application ConsoL121_6
+
+champ d'application TestConsoL121_6ÀQualifier:
+  # LEGIARTI000032227285, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune qualification ferme, une appréciation est absente.
+  définition cas.pratique_commerciale égal à vrai
+  définition cas.appréciation_sollicitations_répétées_et_insistantes_ou_contrainte_physique_ou_morale égal à Absent
+  définition cas.appréciation_altération_ou_susceptibilité_d_altération_significative_de_la_liberté_de_choix_du_consommateur égal à Absent
+  définition cas.appréciation_vice_ou_susceptibilité_de_vice_du_consentement_du_consommateur égal à Présent contenu faux
+  définition cas.appréciation_entrave_à_l_exercice_des_droits_contractuels_du_consommateur égal à Présent contenu faux
+  assertion cas.issue = ConsoL121_6ÀQualifier
+```

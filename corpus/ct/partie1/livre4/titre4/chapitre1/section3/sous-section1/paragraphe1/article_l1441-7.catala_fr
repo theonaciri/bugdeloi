@@ -1,0 +1,220 @@
+#### Article L1441-7|LEGIARTI000032345293
+
+Les conditions requises des candidats sont les suivantes : 1° Etre de nationalité française ; 2° Ne pas avoir au bulletin n° 2 du casier judiciaire de mentions incompatibles avec l'exercice des fonctions prud'homales et n'être l'objet d'aucune interdiction, déchéance ou incapacité relative à leurs droits civiques ; 3° Etre âgés de vingt et un ans au moins ; 4° Avoir exercé une activité professionnelle de deux ans ou justifier d'un mandat prud'homal dans les dix ans précédant la candidature.
+
+Interface `TravL14417ConditionsCandidat@v1`. Version applicable à compter du 2017-02-01, sans date de fin connue.
+
+L’appelant fournit les faits constatés sur le candidat. La sortie indique si les conditions sont remplies, non remplies, ou restent à qualifier lorsqu’une appréciation ou l’état de l’expérience manque.
+
+```catala
+déclaration énumération TravL14417ConditionExpérience:
+  -- TravL14417ExpérienceOuMandatRempli
+  -- TravL14417ExpérienceOuMandatNonRempli
+  -- TravL14417ExpérienceOuMandatInconnu
+
+déclaration énumération TravL14417Issue:
+  -- TravL14417ConditionsRemplies
+  -- TravL14417ConditionsNonRemplies
+  -- TravL14417ConditionsÀQualifier
+
+déclaration champ d'application TravL14417ConditionsCandidat:
+  entrée date_d_application contenu date
+  entrée nationalité_française contenu booléen
+  entrée appréciation_mentions_incompatibles_au_bulletin_n_2 contenu optionnel de booléen
+  entrée interdiction_déchéance_ou_incapacité_civique contenu booléen
+  entrée âge_du_candidat contenu entier
+  entrée condition_expérience_ou_mandat contenu TravL14417ConditionExpérience
+  résultat issue_des_conditions contenu TravL14417Issue
+  interne nationalité_conforme contenu booléen
+  interne mentions_incompatibles_connues contenu booléen
+  interne appréciation_mentions_inconnue contenu booléen
+  interne âge_conforme contenu booléen
+  interne expérience_non_remplie contenu booléen
+  interne expérience_inconnue contenu booléen
+  interne défaut_connu contenu booléen
+  interne inconnue_persistante contenu booléen
+
+champ d'application TravL14417ConditionsCandidat:
+  # LEGIARTI000032345293, version applicable du 2017-02-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2017-02-01|
+
+  # Article L1441-7, 1° : la nationalité française est requise.
+  définition nationalité_conforme égal à nationalité_française
+
+  # Article L1441-7, 2° : des mentions incompatibles au bulletin n° 2 font obstacle.
+  définition mentions_incompatibles_connues égal à appréciation_mentions_incompatibles_au_bulletin_n_2 = Présent contenu vrai
+
+  # Article L1441-7, 2° : à défaut d’appréciation, la condition reste à qualifier.
+  définition appréciation_mentions_inconnue égal à appréciation_mentions_incompatibles_au_bulletin_n_2 = Absent
+
+  # Article L1441-7, 3° : le candidat doit être âgé de vingt et un ans au moins.
+  définition âge_conforme égal à âge_du_candidat >= 21
+
+  # Article L1441-7, 4° : l’expérience ou le mandat prud’homal est une condition distincte.
+  définition expérience_non_remplie égal à condition_expérience_ou_mandat = TravL14417ExpérienceOuMandatNonRempli
+
+  # Article L1441-7, 4° : un état inconnu de l’expérience ou du mandat laisse la condition à qualifier.
+  définition expérience_inconnue égal à condition_expérience_ou_mandat = TravL14417ExpérienceOuMandatInconnu
+
+  # Article L1441-7, 1° à 4° : un seul défaut connu suffit à écarter la candidature.
+  définition défaut_connu égal à (non nationalité_conforme) ou mentions_incompatibles_connues ou interdiction_déchéance_ou_incapacité_civique ou (non âge_conforme) ou expérience_non_remplie
+
+  # Article L1441-7 : à défaut de défaut connu, une appréciation ou un état d’expérience manquant empêche de conclure.
+  définition inconnue_persistante égal à appréciation_mentions_inconnue ou expérience_inconnue
+
+  # Article L1441-7 : une condition connue comme non remplie l’emporte sur une inconnue.
+  définition issue_des_conditions égal à
+    si défaut_connu alors TravL14417ConditionsNonRemplies
+    sinon si inconnue_persistante alors TravL14417ConditionsÀQualifier
+    sinon TravL14417ConditionsRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417ConditionsRemplies:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417ConditionsRemplies:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont remplies.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417NationaliteEtrangere:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417NationaliteEtrangere:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la nationalité étrangère suffit à écarter la candidature.
+  définition candidat.nationalité_française égal à faux
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417MentionsIncompatibles:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417MentionsIncompatibles:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; des mentions incompatibles au bulletin n° 2 écartent la candidature.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu vrai
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417InterdictionCivique:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417InterdictionCivique:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une interdiction civique écarté la candidature.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à vrai
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417AgeInsuffisant:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417AgeInsuffisant:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; vingt ans est sous le seuil de vingt et un ans.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 20
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417ExperienceNonRemplie:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417ExperienceNonRemplie:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’absence d’expérience ou de mandat écarte la candidature.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatNonRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417MentionsAbsentes:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417MentionsAbsentes:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation, la condition reste à qualifier.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Absent
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL14417ExperienceInconnue:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417ExperienceInconnue:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un état inconnu de l’expérience laisse la condition à qualifier.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatInconnu
+  assertion candidat.issue_des_conditions = TravL14417ConditionsÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL14417DefautConnuPrioritaire:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417DefautConnuPrioritaire:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un âge insuffisant l’emporte sur une appréciation absente.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Absent
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à faux
+  définition candidat.âge_du_candidat égal à 20
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatRempli
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14417InconnueEtDefaut:
+  candidat champ d'application TravL14417ConditionsCandidat
+
+champ d'application TestTravL14417InconnueEtDefaut:
+  # LEGIARTI000032345293, date de début de la version : le cas s’applique dès le premier jour.
+  définition candidat.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une interdiction civique l’emporte sur une expérience inconnue.
+  définition candidat.nationalité_française égal à vrai
+  définition candidat.appréciation_mentions_incompatibles_au_bulletin_n_2 égal à Présent contenu faux
+  définition candidat.interdiction_déchéance_ou_incapacité_civique égal à vrai
+  définition candidat.âge_du_candidat égal à 21
+  définition candidat.condition_expérience_ou_mandat égal à TravL14417ExpérienceOuMandatInconnu
+  assertion candidat.issue_des_conditions = TravL14417ConditionsNonRemplies
+```

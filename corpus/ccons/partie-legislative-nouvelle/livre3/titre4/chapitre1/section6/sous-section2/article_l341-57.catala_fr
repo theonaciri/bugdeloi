@@ -1,0 +1,227 @@
+#### Article L341-57|LEGIARTI000032303048
+
+Le fait pour le prêteur d'accorder un prêt viager hypothécaire sans saisir l'emprunteur d'une offre préalable conforme à l'article L. 315-9 ou dans des conditions non conformes aux articles L. 315-10 et L. 315-11, est puni d'une amende de 150 000 euros.
+
+Interface `ConsoL341_57@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date de la situation, les deux conditions de champ (prêteur et prêt viager hypothécaire accordé), la remise ou non d'une offre préalable, et les qualifications optionnelles de conformité aux articles L. 315-9 d'une part, L. 315-10 et L. 315-11 d'autre part, qui ne sont pas reproduits. La sortie indique l'amende de 150 000 € encourue, l'absence d'amende, une issue à qualifier tant qu'une qualification déterminante reste `Absent`, ou `HorsChamp`.
+
+```catala
+déclaration énumération IssueAmendeL341_57:
+  -- AmendeEncourueL341_57
+  -- AucuneAmendeL341_57
+  -- AmendeÀQualifierL341_57
+  -- HorsChamp
+
+déclaration champ d'application ConsoL341_57:
+  entrée date_d_application contenu date
+  entrée est_le_prêteur contenu booléen
+  entrée accorde_un_prêt_viager_hypothécaire contenu booléen
+  entrée a_saisi_l_emprunteur_d_une_offre_préalable contenu booléen
+  entrée offre_préalable_conforme_à_L315_9 contenu optionnel de booléen
+  entrée conditions_conformes_aux_articles_L315_10_et_L315_11 contenu optionnel de booléen
+  résultat issue_amende contenu IssueAmendeL341_57
+  résultat amende_encourue contenu optionnel de argent
+
+champ d'application ConsoL341_57:
+  # LEGIARTI000032303048, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-57 : hors du champ lorsque l'unité n'est pas un prêteur accordant un prêt viager hypothécaire.
+  définition issue_amende égal à
+    si non (est_le_prêteur et accorde_un_prêt_viager_hypothécaire) alors HorsChamp
+    # Article L341-57 : « sans saisir l'emprunteur d'une offre préalable » suffit à l'amende.
+    sinon si non a_saisi_l_emprunteur_d_une_offre_préalable alors AmendeEncourueL341_57
+    # Article L341-57 : « ou dans des conditions non conformes aux articles L. 315-10 et L. 315-11 ».
+    sinon si conditions_conformes_aux_articles_L315_10_et_L315_11 = Présent contenu faux alors AmendeEncourueL341_57
+    # Article L341-57 : offre préalable remise mais non conforme à l'article L. 315-9.
+    sinon si offre_préalable_conforme_à_L315_9 = Présent contenu faux alors AmendeEncourueL341_57
+    # Article L341-57 : offre remise conforme à L. 315-9 et conditions conformes à L. 315-10 et L. 315-11.
+    sinon si (offre_préalable_conforme_à_L315_9 = Présent contenu vrai) et (conditions_conformes_aux_articles_L315_10_et_L315_11 = Présent contenu vrai) alors AucuneAmendeL341_57
+    # Article L341-57 : qualification déterminante non établie (Absent), sans non-conformité ni absence d'offre déjà établie.
+    sinon AmendeÀQualifierL341_57
+
+  définition amende_encourue égal à
+    selon issue_amende sous forme
+    # Article L341-57 : « est puni d'une amende de 150 000 euros ».
+    -- AmendeEncourueL341_57 : Présent contenu 150 000 €
+    -- AucuneAmendeL341_57 : Absent
+    -- AmendeÀQualifierL341_57 : Absent
+    -- HorsChamp : Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_57HorsChampPreteur:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57HorsChampPreteur:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le défaut de qualité de prêteur écarte la sanction : HorsChamp.
+  définition cas.est_le_prêteur égal à faux
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu vrai
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu vrai
+  assertion cas.issue_amende = HorsChamp
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_57HorsChampPretViager:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57HorsChampPretViager:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun prêt viager hypothécaire accordé : HorsChamp.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à faux
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu vrai
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu vrai
+  assertion cas.issue_amende = HorsChamp
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_57AmendeSansOffre:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AmendeSansOffre:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune offre préalable remise, l'amende est due même si les qualifications sont favorables : 150 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à faux
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu vrai
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu vrai
+  assertion cas.issue_amende = AmendeEncourueL341_57
+  assertion cas.amende_encourue = Présent contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_57AmendeOffreNonConforme:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AmendeOffreNonConforme:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offre remise mais non conforme à L. 315-9 : 150 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu faux
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu vrai
+  assertion cas.issue_amende = AmendeEncourueL341_57
+  assertion cas.amende_encourue = Présent contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_57AmendeConditionsNonConformes:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AmendeConditionsNonConformes:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions non conformes à L. 315-10 et L. 315-11 : 150 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu vrai
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu faux
+  assertion cas.issue_amende = AmendeEncourueL341_57
+  assertion cas.amende_encourue = Présent contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_57AmendeBranchesCumulables:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AmendeBranchesCumulables:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni offre ni conditions conformes : les deux branches cumulables mènent à 150 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à faux
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Absent
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu faux
+  assertion cas.issue_amende = AmendeEncourueL341_57
+  assertion cas.amende_encourue = Présent contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_57AmendeConditionsNonConformesOffreInconnue:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AmendeConditionsNonConformesOffreInconnue:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions non conformes malgré une conformité d'offre inconnue : 150 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Absent
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu faux
+  assertion cas.issue_amende = AmendeEncourueL341_57
+  assertion cas.amende_encourue = Présent contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_57AucuneAmende:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AucuneAmende:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offre conforme à L. 315-9 et conditions conformes : aucune amende.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu vrai
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu vrai
+  assertion cas.issue_amende = AucuneAmendeL341_57
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_57AQualifierOffreInconnue:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AQualifierOffreInconnue:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conformité de l'offre à L. 315-9 inconnue : issue à qualifier, pas d'amende établie.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Absent
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Présent contenu vrai
+  assertion cas.issue_amende = AmendeÀQualifierL341_57
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_57AQualifierConditionsInconnues:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AQualifierConditionsInconnues:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conformité des conditions inconnue : issue à qualifier.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Présent contenu vrai
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Absent
+  assertion cas.issue_amende = AmendeÀQualifierL341_57
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_57AQualifierQualificationsInconnues:
+  cas champ d'application ConsoL341_57
+
+champ d'application TestConsoL341_57AQualifierQualificationsInconnues:
+  # LEGIARTI000032303048, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux qualifications sont inconnues : issue à qualifier.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.accorde_un_prêt_viager_hypothécaire égal à vrai
+  définition cas.a_saisi_l_emprunteur_d_une_offre_préalable égal à vrai
+  définition cas.offre_préalable_conforme_à_L315_9 égal à Absent
+  définition cas.conditions_conformes_aux_articles_L315_10_et_L315_11 égal à Absent
+  assertion cas.issue_amende = AmendeÀQualifierL341_57
+  assertion cas.amende_encourue = Absent
+```
