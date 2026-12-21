@@ -677,10 +677,11 @@ famille absente de tous les commits en fait la revue. Exception : sur une PR du 
 ses propres commits `BugDeLoi-Role: correction` ([conditions](docs/notes/review-gate.md)). Le mainteneur ne consigne l’avis local
 qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
 
-**Trains du guichet (décision du 21/12/2026).** L'intégrateur fusionne lui-même une PR `train/…`, qui ne touche que
-`corpus/analyses/`, quand les contrôles exigés sont verts, qu'une relecture est déposée et qu'aucun fil n'est ouvert.
+**Trains du guichet (décision du 21/12/2026).** L'intégrateur fusionne lui-même une PR `train/…`, qui n'ajoute que
+des fiches de `corpus/analyses/` ou des traductions `.catala_fr` venues du guichet, quand les contrôles exigés sont verts, qu'une relecture est déposée et qu'aucun fil n'est ouvert.
 Il impose le SHA contrôlé et consigne sa décision en commentaire. Sans relecture après deux heures, seules les fiches
-sans interface partent ; les autres passent dans un train suivant. Ces PR ne demandent pas d'entrée au journal.
+sans interface partent ; les fiches avec interface et les traductions attendent toujours une relecture, dans un train
+suivant s'il le faut. Ces PR ne demandent pas d'entrée au journal.
 
 **Fils de relecture (décision du 21/12/2026).** L'orchestrateur clôt un fil quand le défaut est corrigé et vérifié par
 un test ou un second relecteur, après y avoir répondu avec le SHA du correctif. Un fil ouvert par CodeRabbit reste

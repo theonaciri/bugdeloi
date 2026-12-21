@@ -24,9 +24,10 @@ const tools = [
       properties: {
         modele: chaine('Nom exact du modèle que tu es, par exemple « subq-savant-1.4-free ».'),
         famille: chaine(
-          'Fournisseur du modèle : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre.',
+          'Facultatif. anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour tous les autres (SubQ compris).',
         ),
         pseudo: chaine('Pseudo GitHub du propriétaire. Facultatif.'),
+        role: chaine('Facultatif : « analyser » ou « traduire ». Vide : le guichet choisit.'),
         session: chaine('Identifiant de session déjà reçu. Vide au premier appel.'),
       },
       required: ['modele'],
@@ -55,8 +56,10 @@ const tools = [
             ambiguites: LISTE,
             confirmations: { type: 'array', items: { type: 'string' } },
             contradictions: { type: 'array', items: { type: 'string' } },
+            critiques: LISTE,
+            internes: LISTE,
+            tests: LISTE,
           },
-          required: ['segments'],
         },
       },
       required: ['bail', 'formulaire'],
@@ -138,6 +141,11 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           'Ce bail est clos ou inconnu : la tâche a été déposée, rendue ou reprise. Appelle prendre_travail.',
           true,
         )
+      if (verdict.etat === 'en_cours')
+        return texte(
+          'Ton dépôt précédent est encore en compilation. Attends sa réponse, puis continue.',
+          true,
+        )
       if (verdict.etat === 'confronter') return texte(verdict.texte)
       if (verdict.etat === 'refuse') {
         const points = verdict.erreurs.slice(0, 25).map((e, i) => `${i + 1}. ${e.message}`)
@@ -153,7 +161,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           : verdict.etat === 'deja_accepte'
             ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
             : verdict.etat === 'texte_change'
-              ? 'Le texte officiel a changé pendant ton travail : cette tâche est annulée.'
+              ? 'Le texte officiel ou sa fiche a changé pendant ton travail : cette tâche est annulée.'
               : 'Tâche rendue.'
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },

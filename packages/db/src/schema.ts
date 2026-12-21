@@ -359,6 +359,10 @@ export type DeskLeaseContext = {
   refusals: number
   /** Seconde lecture rendue à l'aveugle, gardée pendant que l'agent la confronte à la première. */
   lecture?: unknown
+  /** Empreinte de l'interface remise pour une traduction : une fiche v2 arrivée entre-temps annule le dépôt. */
+  contrat?: string
+  /** Travail demandé par l'agent. */
+  role?: 'analyst' | 'translate'
 }
 
 export type DeskTaskPayload = {
@@ -438,8 +442,16 @@ export const deskTask = pgTable(
   ],
 )
 
-/** Suite d'un dépôt : lecture en attente d'une seconde, texte retenu, texte écarté, puis parcours dans une PR. */
-export const SUBMISSION_STATUSES = ['lecture', 'retenue', 'ecartee', 'en_pr', 'integree', 'refusee'] as const
+/** Suite d'un dépôt : lecture en attente d'une seconde, fiche en attente d'un critique, texte retenu, texte écarté, puis parcours dans une PR. */
+export const SUBMISSION_STATUSES = [
+  'lecture',
+  'a_critiquer',
+  'retenue',
+  'ecartee',
+  'en_pr',
+  'integree',
+  'refusee',
+] as const
 
 /** Dépôts du guichet MCP. Le serveur écrit le fichier ; l'intégrateur le porte dans une PR. */
 export const workSubmission = pgTable(
@@ -462,6 +474,8 @@ export const workSubmission = pgTable(
     divergences: jsonb('divergences').$type<string[]>().notNull().default([]),
     directives: jsonb('directives').$type<number[]>().notNull().default([]),
     refusals: integer('refusals').notNull().default(0),
+    /** Passages de critique déjà faits sur cette version. */
+    reviewRound: integer('review_round').notNull().default(0),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     prNumber: integer('pr_number'),

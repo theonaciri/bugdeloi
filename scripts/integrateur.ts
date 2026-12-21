@@ -23,16 +23,16 @@ import { createDb, deskTask, workError, workSubmission } from '../packages/db/sr
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
 export const REGLAGES = {
-  /** Fiches par train : une relecture attentive reste possible. */
-  taille: 40,
-  /** Un train part dès ce nombre de fiches, ou quand la plus ancienne attend depuis `attenteMs`. */
-  minimum: 20,
+  /** Fichiers par train : une relecture attentive reste possible. */
+  taille: { analyst: 40, translate: 20 },
+  /** Un train part à moitié plein, ou quand le plus ancien dépôt attend depuis `attenteMs`. */
   attenteMs: 10 * 60_000,
-  trainsOuverts: 3,
+  trainsOuverts: 4,
   trainsBloques: 3,
   relectureMs: 2 * 60 * 60_000,
 }
-const FICHE = /^corpus\/analyses\/LEGIARTI\d{12}(?:\.v\d+)?\.md$/
+const FICHE =
+  /^corpus\/(?:analyses\/LEGIARTI\d{12}(?:\.v\d+)?\.md|(?:cgi|css|cch|ct|casf|cr|ccons|cmf)\/[\w./-]+\/article_[\w.-]+\.catala_fr)$/
 const EXIGES = ['verify', 'corpus-check', 'coderabbit-gate']
 
 export interface Train {
@@ -71,7 +71,7 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
     return { action: 'examiner', raison: 'trop de fils, de fichiers ou de contrôles pour décider' }
   const attendus = new Set(train.attendus)
   if (train.fichiers.some((f) => !FICHE.test(f)))
-    return { action: 'examiner', raison: 'la PR touche un fichier hors de corpus/analyses' }
+    return { action: 'examiner', raison: 'la PR touche un fichier hors du corpus' }
   if (train.alteres.length > 0)
     return { action: 'examiner', raison: `contenu changé hors du guichet : ${train.alteres.join(', ')}` }
   // Fiches mises en cause, et fiches déjà rendues en base dont le retrait n'a pas atteint GitHub.
@@ -104,22 +104,28 @@ export function fichesEnErreur(sortie: string, paths: string[]): Map<string, str
     if (!/ECHEC|DOUBLON|MIGRATION/.test(ligne)) continue
     for (const path of paths) {
       const id = /LEGIARTI\d{12}/.exec(path)?.[0]
-      if ((ligne.includes(path) || (id && ligne.includes(id))) && !enErreur.has(path))
-        enErreur.set(path, ligne.trim().slice(0, 600))
+      // Le contrôle du corpus écrit ses chemins depuis corpus/.
+      const vise = ligne.includes(path.replace(/^corpus\//, '')) || (id && ligne.includes(id))
+      if (vise && !enErreur.has(path)) enErreur.set(path, ligne.trim().slice(0, 600))
     }
   }
   return enErreur
 }
 
 /** Un commit par famille et modèle : la provenance de chaque fiche reste lisible (AGENTS.md §6). */
-export function messageCommit(depots: { taskId: string; family: string; model: string }[]): string {
+const VERBES = { analyst: 'Analyser', translate: 'Traduire' } as const
+type Role = keyof typeof VERBES
+
+export function messageCommit(
+  depots: { taskId: string; family: string; model: string; role: string }[],
+): string {
   const [premier] = depots
   if (!premier) throw new Error('Commit sans dépôt')
   return [
-    `Analyser ${depots.length} article${depots.length > 1 ? 's' : ''} au guichet (${premier.model})`,
+    `${VERBES[premier.role as Role]} ${depots.length} article${depots.length > 1 ? 's' : ''} au guichet (${premier.model})`,
     '',
     ...depots.map((d) => `BugDeLoi-Task: ${d.taskId}`),
-    'BugDeLoi-Role: analyst',
+    `BugDeLoi-Role: ${premier.role}`,
     `BugDeLoi-Family: ${premier.family}`,
     `BugDeLoi-Model: ${premier.model}`,
   ].join('\n')
@@ -477,6 +483,9 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
       '--squash',
       '--match-head-commit',
       train.head,
+      // Le train a pu perdre des fichiers depuis son ouverture : le titre dit ce qui est vraiment fusionné.
+      '--subject',
+      `${train.fichiers.every((f) => f.endsWith('.md')) ? 'Analyser' : 'Traduire'} ${train.fichiers.length} article${train.fichiers.length > 1 ? 's' : ''} au guichet (#${train.number})`,
       '--delete-branch',
     ],
     RACINE,
@@ -526,11 +535,11 @@ export function controlerDepot(paths: string[]): Map<string, string> {
   rmSync(types, { recursive: true, force: true })
   mkdirSync(types, { recursive: true })
   const corpus = commande(['bun', 'scripts/check-corpus-pr.ts', '--base', base], DEPOT, true)
-  const fiches = commande(
-    ['bun', 'scripts/check-sheets.ts', '--emit-dir', types, '--files', ...paths],
-    DEPOT,
-    true,
-  )
+  const md = paths.filter((p) => p.endsWith('.md'))
+  const fiches =
+    md.length === 0
+      ? { ok: true, sortie: '' }
+      : commande(['bun', 'scripts/check-sheets.ts', '--emit-dir', types, '--files', ...md], DEPOT, true)
   const enErreur = fichesEnErreur(
     [corpus.ok ? '' : corpus.sortie, fiches.ok ? '' : fiches.sortie].join('\n'),
     paths,
@@ -597,18 +606,18 @@ async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   log(`${branche} : ${pr ? 'PR fermée' : 'jamais ouverte'}, fiches remises en attente`)
 }
 
-async function ouvrir(): Promise<boolean> {
+async function ouvrir(role: Role): Promise<boolean> {
   let depots = await db
     .select()
     .from(workSubmission)
-    .where(eq(workSubmission.status, 'retenue'))
+    .where(and(eq(workSubmission.status, 'retenue'), eq(workSubmission.role, role)))
     .orderBy(asc(workSubmission.id))
-    .limit(REGLAGES.taille)
+    .limit(REGLAGES.taille[role])
   const plusAncien = depots[0]?.createdAt.getTime() ?? Date.now()
-  if (depots.length < REGLAGES.minimum && Date.now() - plusAncien < REGLAGES.attenteMs) return false
+  if (depots.length < REGLAGES.taille[role] / 2 && Date.now() - plusAncien < REGLAGES.attenteMs) return false
   if (depots.length === 0) return false
   if (dryRun) {
-    log(`ouvrirait un train de ${depots.length} fiche(s)`)
+    log(`ouvrirait un train ${role} de ${depots.length} fichier(s)`)
     return false
   }
 
@@ -669,9 +678,9 @@ async function ouvrir(): Promise<boolean> {
       '--head',
       branche,
       '--title',
-      `Analyser ${depots.length} articles (guichet)`,
+      `${VERBES[role]} ${depots.length} articles (guichet)`,
       '--body',
-      corpsPr(depots, calculables),
+      role === 'translate' ? corpsTraductions(depots) : corpsPr(depots, calculables),
     ],
     RACINE,
   ).sortie
@@ -679,6 +688,27 @@ async function ouvrir(): Promise<boolean> {
   await db.update(workSubmission).set({ prNumber: numero }).where(inArray(workSubmission.id, ids))
   log(`train #${numero} ouvert : ${depots.length} fiches, dont ${calculables} avec interface`)
   return true
+}
+
+function corpsTraductions(
+  depots: { node: string; path: string; model: string; content: string; divergences: string[] }[],
+): string {
+  const ligne = (d: (typeof depots)[number]) => {
+    const tests = d.content.match(/^#\[test\]/gm)?.length ?? 0
+    const aveugles = d.content.match(/^déclaration champ d'application Test\S*Aveugle/gm)?.length ?? 0
+    const origine = d.divergences.length ? 'arbitrée' : `${aveugles} écrits à l'aveugle`
+    return `| ${/^#### (Article [^|]+)/m.exec(d.content)?.[1] ?? d.node} | \`${d.node}\` | ${tests} | ${origine} | ${d.model} |`
+  }
+  return `${depots.length} traductions N2 écrites par formulaire au guichet.
+
+Contrôles déjà passés : texte officiel et interface recopiés par le serveur, compilation et tests avec Catala 1.3.2, constantes citées. Un second agent, qui n'avait que le texte et l'interface, a écrit des tests ; en cas de désaccord, un troisième a tranché. Ces tests d'agents ne valent pas un oracle N3.
+
+**Relecture.** Une remarque posée sur une traduction la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres ne l'attendent pas. Si le défaut vient de la fiche d'analyse, commencer la remarque par « Fiche : ».
+
+| Article | Identifiant | Tests | Second agent | Modèle final |
+| --- | --- | --- | --- | --- |
+${depots.map(ligne).join('\n')}
+`
 }
 
 function corpsPr(
@@ -689,19 +719,23 @@ function corpsPr(
     family: string
     content: string
     divergences: string[]
+    reviewRound: number
   }[],
   calculables: number,
 ): string {
   const ligne = (d: (typeof depots)[number]) => {
     const titre = /^# Article (.+)$/m.exec(d.content)?.[1] ?? d.node
-    const lecture = d.divergences.length
-      ? `arbitrée (${d.divergences.length} écart(s))`
-      : 'lectures concordantes'
+    const lecture =
+      d.reviewRound >= 3
+        ? '**non confirmée** : le dernier critique a encore corrigé'
+        : d.divergences.length
+          ? `confirmée après ${d.divergences.length} point(s) discuté(s)`
+          : 'confirmée'
     return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : 'hors périmètre'} | ${lecture} | ${d.model} |`
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
-Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes.
+Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes, puis un critique chargé de trouver des contre-exemples.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 
@@ -791,7 +825,10 @@ async function passage() {
     }
   }
   git('fetch', '--quiet', 'origin')
-  while (ouverts < REGLAGES.trainsOuverts && bloques < REGLAGES.trainsBloques && (await ouvrir())) ouverts++
+  for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {
+    if (ouverts >= REGLAGES.trainsOuverts || bloques >= REGLAGES.trainsBloques) break
+    if (await ouvrir(role)) ouverts++
+  }
 }
 
 if (import.meta.main) {

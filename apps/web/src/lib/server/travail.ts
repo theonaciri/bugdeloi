@@ -6,7 +6,9 @@
  * 2. sinon un second agent, d'une autre session, lit l'article sans savoir qu'une lecture existe ;
  *    Il reçoit ensuite la première lecture et confronte les résultats des deux ;
  * 3. si les deux lectures divergent, un troisième agent reçoit les deux et tranche ;
- * 4. si la relecture met la fiche en cause, l'intégrateur la rend et un autre agent la corrige avec la remarque.
+ * 4. un critique d'une autre session cherche des contre-exemples et corrige ; un second critique passe après lui ;
+ * 5. si la relecture met la fiche en cause, l'intégrateur la rend et un autre agent la corrige avec la remarque,
+ *    puis elle repasse devant un critique.
  * L'accord de deux lectures est un filtre, jamais un marqueur de preuve (AGENTS.md §4.2).
  *
  * L'agent n'a ni clone, ni Git, ni script. Le serveur écrit la fiche et l'intégrateur la porte dans une PR.
@@ -29,6 +31,13 @@ import {
 } from '@bugdeloi/core/fiche'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
+  controlerTraduction,
+  lireTraduction,
+  type TestForm,
+  type TraductionForm,
+  testsPerdus,
+} from '@bugdeloi/core/traduction'
+import {
   type Db,
   DESK_FAMILIES,
   type DeskLeaseContext,
@@ -42,6 +51,14 @@ import { and, asc, count, desc, eq, gt, inArray, isNotNull, ne, sql } from 'driz
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
 import { notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
+import {
+  compiler,
+  contratDe,
+  erreurDe,
+  fauteDuTesteur,
+  fichier,
+  texteTraduction,
+} from './travail-traduction.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -50,14 +67,19 @@ const now = sql`statement_timestamp()`
 export const DEPOTS_PAR_SESSION = 12
 /** Refus successifs avant de confier la tâche à un autre agent. */
 export const REFUS_MAX = 6
-const PRIORITE = { seconde: 10, arbitrage: 20 } as const
+const PRIORITE = { seconde: 10, arbitrage: 20, critique: 25 } as const
+/** Passages de critique avant la PR, si chacun trouve encore un défaut. */
+export const TOURS_DE_CRITIQUE = 3
 
 type Famille = (typeof DESK_FAMILIES)[number]
+type Role = 'analyst' | 'translate'
 export interface Identite {
   pseudo: string
   famille: Famille
   modele: string
   session: string
+  /** Travail demandé par l'agent. Vide : le guichet choisit et passe à l'autre s'il n'y a plus rien. */
+  role?: Role
 }
 
 const PSEUDO = /^(?=.{1,39}$)[a-z0-9]+(?:-[a-z0-9]+)*$/i
@@ -77,7 +99,22 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
     famille: DESK_FAMILIES.find((f) => f === famille) ?? familleDuModele(modele),
     modele: modele || 'inconnu',
     session: SESSION.test(session) ? session : randomUUID(),
+    ...(ROLES[texte(args.role).toLowerCase()] ? { role: ROLES[texte(args.role).toLowerCase()] } : {}),
   }
+}
+
+const ROLES: Record<string, Role> = {
+  analyser: 'analyst',
+  analyse: 'analyst',
+  analyst: 'analyst',
+  traduire: 'translate',
+  traduction: 'translate',
+  translate: 'translate',
+}
+
+/** Travail demandé d'abord, l'autre ensuite. Les traductions restent sur demande tant que leur essai dure. */
+export function ordreDesRoles({ role }: Pick<Identite, 'role'>): Role[] {
+  return role === 'translate' ? ['translate', 'analyst'] : ['analyst', 'translate']
 }
 
 function familleDuModele(modele: string): Famille {
@@ -101,7 +138,7 @@ export function recoitEssai(directiveId: number, taskId: string): boolean {
   return Number.parseInt(sha256Hex(`${directiveId}:${taskId}`).slice(0, 2), 16) % 2 === 0
 }
 
-async function consignesPour(tx: Tx, role: 'analyst', taskId: string, texte: string): Promise<Consigne[]> {
+async function consignesPour(tx: Tx, role: Role, taskId: string, texte: string): Promise<Consigne[]> {
   const rows = await tx
     .select()
     .from(directive)
@@ -202,16 +239,22 @@ function texteTache(
     '  appreciation = dépend d’une notion non définie (« motif légitime »). hors_perimetre = organisation, renvoi, définition sans effet.',
     `- mesures : chaque mesure, avec son usage (${USAGES.join(' | ')}) et une explication.`,
     seulementHors
-      ? '- Si aucun segment ne permet de décider ou de calculer quoi que ce soit, segments suffit : laisse les autres listes vides.'
+      ? '- Si aucun segment ne permet de décider ou de calculer quoi que ce soit, segments et mesures suffisent : laisse les autres listes vides, exemples compris.'
       : '',
     '- entrees et resultats : nom, type, sens. Types : booléen, argent, entier, décimal, date, durée, fait_date, « liste TYPE », ou un type que tu déclares.',
     '  fait_date = un événement daté : il gère seul « accompli le… », « non accompli » et « date inconnue ».',
-    '  « Inconnu », « hors champ » et « à qualifier » sont ajoutés par le serveur : ne crée pas de champ pour eux.',
+    '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
+    '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
     '- enumerations : nom et variantes [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». Une exception du texte va dans « sauf ».',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
     '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}].',
-    '  Condition de l’article non remplie : le résultat est « faux » (ou 0 €). « hors_champ » vaut seulement quand l’article ne parle pas de la situation.',
+    '- ÉTATS d’un résultat, à examiner dans cet ordre :',
+    '  1. hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
+    '  2. donnée manquante : un fait nécessaire est inconnu, et le résultat changerait selon sa valeur ;',
+    '  3. à qualifier : tous les faits sont connus, mais le texte admet deux lectures ;',
+    '  4. la réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ ».',
+    '  Écris les règles dans cet ordre de priorité. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant ici.',
     '',
     'RÈGLES : appuie-toi sur ce texte seul, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
@@ -255,6 +298,7 @@ function texteConfrontation(premiere: FicheForm): string {
     '2. Note chaque cas où le résultat change, ou où une condition du texte manque chez l’un des deux.',
     '3. Rappelle deposer_travail avec le même bail et ton formulaire COMPLET, amélioré avec ce que l’autre a mieux vu et que le texte confirme.',
     '   Ajoute dans le formulaire la liste "contradictions" : une phrase par cas où les deux lectures donnent un résultat différent, ou [] s’il n’y en a aucun.',
+    'Dans chaque phrase, écris « lecture 1 » pour la fiche ci-dessus et « lecture 2 » pour la tienne, jamais « moi » ou « l’autre ».',
     'Une contradiction n’est pas une faute : un troisième agent tranchera. Ne la cache pas.',
   ].join('\n')
 }
@@ -266,6 +310,61 @@ function lireContradictions(formulaire: unknown): string[] | null {
     .filter((c): c is string => typeof c === 'string' && c.trim().length > 10)
     .map((c) => `Contradiction : ${c.replace(/\s+/g, ' ').slice(0, 500)}`)
     .slice(0, 20)
+}
+
+/** Questions tirées des défauts que la relecture des PR relève le plus souvent. */
+const GRILLE = [
+  'Un état inconnu donne-t-il quelque part vrai, faux, 0 € ou une date ? Essaie chaque entrée absente, une par une, et chaque fait à date inconnue.',
+  'Deux règles donnent-elles des issues différentes pour le même cas ? Le hors champ est-il testé en premier dans toutes les règles ?',
+  'Une condition, une exception ou une catégorie de personnes du texte manque-t-elle ? La place dans le code (section, chapitre) limite-t-elle le champ ?',
+  'Le nom d’un résultat promet-il plus que ce que l’article décide ? Une condition nécessaire n’ouvre pas à elle seule un droit. « Peut » n’est pas « fait ».',
+  'Essaie la veille, le jour et le lendemain de chaque date. Un fait postérieur efface-t-il à tort un effet déjà né ? À quelle date la situation est-elle observée ?',
+  'Un pourcentage ou une moitié tombe-t-il entre deux centimes ? 10 % de 20,09 € = 2,009 € : comparer « 10 × montant » à la base, jamais un plafond arrondi.',
+  'Un choix reçu en entrée est-il vérifié contre les options que le texte permet ?',
+  'Les données de deux personnes, organismes ou contrats sont-elles mélangées ?',
+  'Un article cité, un ancien code ou un régime transitoire est-il supposé connu ?',
+]
+
+function texteCritique(candidate: FicheForm): string {
+  return [
+    '',
+    "CRITIQUE : d'autres agents ont rédigé la fiche ci-dessous. Ton travail est de la prendre en défaut avant la relecture finale. Ne la refais pas de zéro.",
+    'Cherche des cas concrets où elle conclut autrement que le texte. Pose-toi ces questions, une par une :',
+    ...GRILLE.map((q, i) => `${i + 1}. ${q}`),
+    '',
+    'RÉPONDS avec deposer_travail et un formulaire qui contient :',
+    '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé les neuf questions. Une préférence de style n’est pas un défaut.',
+    '- si "critiques" n’est pas vide : tout le formulaire de la fiche, corrigé, avec un exemple par défaut trouvé.',
+    '',
+    `FICHE À CRITIQUER : ${JSON.stringify(candidate)}`,
+  ].join('\n')
+}
+
+/** Défauts trouvés par le critique. `null` : la liste manque, la critique n'a pas eu lieu. */
+function lireCritiques(formulaire: unknown): string[] | null {
+  const brut = (formulaire as { critiques?: unknown } | null)?.critiques
+  if (!Array.isArray(brut)) return null
+  const lues = brut
+    .map((c) => {
+      const o = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>
+      const champ = (k: string) =>
+        typeof o[k] === 'string' ? (o[k] as string).replace(/\s+/g, ' ').trim() : ''
+      return typeof c === 'string'
+        ? c.trim()
+        : [
+            champ('segment'),
+            champ('cas'),
+            champ('fiche') && `fiche : ${champ('fiche')}`,
+            champ('texte') && `texte : ${champ('texte')}`,
+          ]
+            .filter(Boolean)
+            .join(' ; ')
+    })
+    .filter((c) => c.length > 20)
+    .map((c) => `Critique : ${c.slice(0, 700)}`)
+    .slice(0, 12)
+  // Une liste non vide mais illisible n'est pas une approbation.
+  return brut.length > 0 && lues.length === 0 ? null : lues
 }
 
 // ─── Prendre et déposer ─────────────────────────────────────────────────────────────────────────
@@ -306,8 +405,39 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
   return d ? { form: d.form as FicheForm, remarque: (d.note ?? '').slice(0, 4000) } : null
 }
 
+/** Fiche rédigée qui attend un critique, avec le nombre de passages déjà faits. */
+async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
+  const [d] = await tx
+    .select()
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.taskId, taskId),
+        eq(workSubmission.status, 'a_critiquer'),
+        eq(workSubmission.textSha256, sha256),
+      ),
+    )
+    .orderBy(desc(workSubmission.id))
+    .limit(1)
+  return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
+}
+
+let reexaminees = false
+/** À chaque version en ligne, les traductions écartées faute de déclaration sont réexaminées : une fiche v2 a pu arriver. */
+async function reexaminer(database: Db) {
+  if (reexaminees) return
+  reexaminees = true
+  await database.transaction(
+    (tx) => tx.update(deskTask).set({ priority: 0 }).where(eq(deskTask.priority, -1)),
+    readWrite,
+  )
+}
+
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
-  const { session, pseudo, famille, modele } = identite
+  await reexaminer(database)
+  const { session, pseudo, famille, modele, role } = identite
+  // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
+  nomPris('')
   return database.transaction(async (tx) => {
     const [faits] = await tx
       .select({ n: count() })
@@ -315,7 +445,13 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       .where(eq(workSubmission.session, session))
     if ((faits?.n ?? 0) >= DEPOTS_PAR_SESSION) return { etat: 'relais', session }
 
-    const context: DeskLeaseContext = { session, model: modele, directives: [], refusals: 0 }
+    const context: DeskLeaseContext = {
+      session,
+      model: modele,
+      directives: [],
+      refusals: 0,
+      ...(role ? { role } : {}),
+    }
     // Réponse perdue : la session tient déjà un bail. Elle retrouve sa tâche sous un nouveau jeton.
     const [tenue] = await tx
       .select()
@@ -336,22 +472,42 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         .set({ leaseDigest: sha256Hex(bail) })
         .where(eq(deskTask.id, tenue.id))
       const source = await lireArticle(tx, tenue.payload.node)
-      return remettre(tx, tenue.id, bail, session, source, tenue.leaseContext ?? context)
+      return remettre(tx, tenue.role, tenue.id, bail, session, source, tenue.leaseContext ?? context)
     }
 
-    const claim = await claimOneInTx(tx, { handle: pseudo, role: 'analyst', family: famille, context })
-    if (!claim) return { etat: 'vide', session }
-    const source = await lireArticle(tx, claim.task.node)
-    const choisies = await consignesPour(tx, 'analyst', claim.task.id, source.text)
-    const avec = { ...context, directives: choisies.map((c) => c.id) }
-    await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, claim.task.id))
-    return remettre(tx, claim.task.id, claim.lease, session, source, avec)
+    for (const travail of ordreDesRoles(identite)) {
+      for (;;) {
+        const claim = await claimOneInTx(tx, { handle: pseudo, role: travail, family: famille, context })
+        if (!claim) break
+        const { id, node } = claim.task
+        if (travail === 'translate' && !contratDe(node)) {
+          // Fiche ancienne, sans déclaration Catala : à reprendre en v2 avant toute traduction.
+          await tx
+            .update(deskTask)
+            .set({ ...libre, priority: -1, releaseReason: 'interface_too_weak' })
+            .where(eq(deskTask.id, id))
+          continue
+        }
+        const source = await lireArticle(tx, node)
+        const choisies = await consignesPour(tx, travail, id, source.text)
+        const contrat = travail === 'translate' ? contratDe(node)?.empreinte : undefined
+        const avec = {
+          ...context,
+          directives: choisies.map((c) => c.id),
+          ...(contrat ? { contrat } : {}),
+        }
+        await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, id))
+        return remettre(tx, travail, id, claim.lease, session, source, avec)
+      }
+    }
+    return { etat: 'vide', session }
   }, readWrite)
 }
 
 /** Texte complet de la tâche à l'étape où elle en est : première lecture, confrontation, arbitrage ou correction. */
 async function remettre(
   tx: Tx,
+  role: string,
   id: string,
   bail: string,
   session: string,
@@ -366,10 +522,45 @@ async function remettre(
         .orderBy(asc(directive.id))
     : []
   const deja = await lectures(tx, id, source.sha256)
+  const refusee = await aCorriger(tx, id, source.sha256)
+  if (role === 'translate') {
+    const contrat = contratDe(source.legiarti)
+    if (!contrat) throw new Error(`Interface illisible pour ${source.legiarti}`)
+    const segments = decouper(source.html)
+    const [code, tests] = deja
+    const etape = refusee
+      ? {
+          genre: 'corriger' as const,
+          code: refusee.form as unknown as TraductionForm,
+          remarque: refusee.remarque,
+        }
+      : code && tests
+        ? {
+            genre: 'arbitrer' as const,
+            code: code.form as TraductionForm,
+            tests: (tests.form as TraductionForm).tests,
+            echecs: tests.divergences.join('\n'),
+          }
+        : { genre: code ? ('tester' as const) : ('traduire' as const) }
+    const texte = texteTraduction(
+      source,
+      contrat,
+      segments,
+      relever(segments),
+      consignes.map((c) => c.body),
+      etape,
+    )
+    return { etat: 'tache', bail, session, id, texte }
+  }
+  const candidate = await aCritiquer(tx, id, source.sha256)
+  if (candidate) {
+    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form)}`
+    return { etat: 'tache', bail, session, id, texte }
+  }
   const [a, b] = deja.map((l) => l.form as FicheForm)
   const arbitrage =
     a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
-  const texte = texteTache(source, consignes, arbitrage, await aCorriger(tx, id, source.sha256))
+  const texte = texteTache(source, consignes, arbitrage, refusee)
   const suite =
     context.lecture && a
       ? `\n\nTa lecture aveugle : ${JSON.stringify(context.lecture)}\n\n${texteConfrontation(a)}`
@@ -378,12 +569,13 @@ async function remettre(
 }
 
 export type Verdict =
-  | { etat: 'accepte'; suite: 'retenue' | 'seconde_lecture' | 'arbitrage'; identite: Identite }
+  | { etat: 'accepte'; suite: 'retenue' | 'seconde_lecture' | 'arbitrage' | 'critique'; identite: Identite }
   | { etat: 'refuse'; erreurs: Erreur[]; restant: number }
   | { etat: 'confronter'; texte: string }
   | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
   | { etat: 'texte_change'; identite: Identite }
+  | { etat: 'en_cours' }
   | { etat: 'bail_clos' }
 
 async function bailCourant(tx: Tx, bail: string) {
@@ -428,6 +620,7 @@ function identiteDuBail(row: Ligne): Identite {
     famille: row.leaseFamily ?? 'local-autre',
     modele: row.leaseContext?.model ?? 'inconnu',
     session: row.leaseContext?.session ?? randomUUID(),
+    ...(row.leaseContext?.role ? { role: row.leaseContext.role } : {}),
   }
 }
 const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other' | 'text_mismatch') =>
@@ -439,149 +632,241 @@ const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other' | 'text_misma
     label: taskLabel(row.payload),
   })
 
+/** Bail valide et texte inchangé, ou la réponse à rendre tout de suite. */
+async function ouvrirDepot(
+  tx: Tx,
+  bail: string,
+): Promise<{ row: Ligne; identite: Identite; source: ArticleSource } | Verdict> {
+  const row = await bailCourant(tx, bail)
+  if (!row?.leaseContext) {
+    // Réponse perdue, dépôt rejoué : le premier envoi a bien été enregistré.
+    const [fait] = await tx
+      .select()
+      .from(workSubmission)
+      .where(eq(workSubmission.leaseDigest, sha256Hex(bail)))
+      .limit(1)
+    if (!fait) return { etat: 'bail_clos' }
+    const { handle, family, model, session } = fait
+    return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
+  }
+  const identite = identiteDuBail(row)
+  const source = await lireArticle(tx, row.payload.node)
+  // LEGI a changé le texte pendant le bail : la réponse porte sur l'ancien, elle ne vaut plus rien.
+  if (row.payload.legal_units[0]?.text_sha256 !== source.sha256) {
+    await tx
+      .update(deskTask)
+      .set({ ...libre, priority: 0, releaseReason: 'text_mismatch' })
+      .where(eq(deskTask.id, row.id))
+    await journal(tx, row, 'text_mismatch')
+    return { etat: 'texte_change', identite }
+  }
+  return { row, identite, source }
+}
+
+/** Consigne les erreurs. Après REFUS_MAX refus, la tâche passe à un autre agent. */
+async function refuser(tx: Tx, row: Ligne, identite: Identite, erreurs: Erreur[]): Promise<Verdict> {
+  const context = row.leaseContext
+  if (!context) return { etat: 'bail_clos' }
+  const refusals = context.refusals + 1
+  const base = {
+    source: 'guichet' as const,
+    taskId: row.id,
+    role: row.role,
+    session: identite.session,
+    model: identite.modele,
+    directives: context.directives,
+  }
+  await tx
+    .insert(workError)
+    .values(erreurs.slice(0, 40).map((e) => ({ ...base, code: e.code, message: e.message.slice(0, 400) })))
+  if (refusals < REFUS_MAX) {
+    await tx
+      .update(deskTask)
+      .set({ leaseContext: { ...context, refusals } })
+      .where(eq(deskTask.id, row.id))
+    return { etat: 'refuse', erreurs, restant: REFUS_MAX - refusals }
+  }
+  await tx.insert(workError).values({ ...base, code: 'ABANDON', message: `${REFUS_MAX} refus de suite` })
+  await tx
+    .update(deskTask)
+    .set({ ...libre, releaseReason: 'other' })
+    .where(eq(deskTask.id, row.id))
+  await journal(tx, row, 'other')
+  return { etat: 'abandonne', identite }
+}
+
+type Contenu = { form: unknown; path: string; content: string; divergences?: string[] }
+const depotDe = (row: Ligne, identite: Identite, source: ArticleSource, bail: string, contenu: Contenu) => ({
+  ...contenu,
+  taskId: row.id,
+  role: row.role,
+  node: row.payload.node,
+  textSha256: source.sha256,
+  session: identite.session,
+  handle: identite.pseudo,
+  family: identite.famille,
+  model: identite.modele,
+  directives: row.leaseContext?.directives ?? [],
+  refusals: row.leaseContext?.refusals ?? 0,
+  startedAt: row.leaseStartedAt ?? new Date(),
+  leaseDigest: sha256Hex(bail),
+})
+type NouveauDepot = ReturnType<typeof depotDe> & { reviewRound?: number }
+
+/** Étape faite : la suite est servie en priorité à un autre agent. */
+async function attendre(tx: Tx, depot: NouveauDepot, priority: number) {
+  await tx.insert(workSubmission).values({ ...depot, status: 'lecture' })
+  await tx
+    .update(deskTask)
+    .set({ ...libre, releaseReason: null, priority })
+    .where(eq(deskTask.id, depot.taskId))
+}
+
+/** Fiche rédigée : elle passe devant un critique d'une autre session. */
+async function soumettreAuCritique(
+  tx: Tx,
+  row: Ligne,
+  identite: Identite,
+  depot: NouveauDepot,
+  tour: number,
+): Promise<Verdict> {
+  await tx
+    .update(workSubmission)
+    .set({ status: 'ecartee' })
+    .where(and(eq(workSubmission.taskId, row.id), inArray(workSubmission.status, ['lecture', 'a_critiquer'])))
+  await tx.insert(workSubmission).values({ ...depot, status: 'a_critiquer', reviewRound: tour })
+  await tx
+    .update(deskTask)
+    .set({ ...libre, releaseReason: null, priority: PRIORITE.critique })
+    .where(eq(deskTask.id, row.id))
+  return { etat: 'accepte', suite: 'critique', identite }
+}
+
+/** Travail terminé : l'intégrateur portera ce fichier dans une PR. */
+async function retenir(tx: Tx, row: Ligne, identite: Identite, depot: NouveauDepot): Promise<Verdict> {
+  await tx
+    .update(workSubmission)
+    .set({ status: 'ecartee' })
+    .where(and(eq(workSubmission.taskId, row.id), inArray(workSubmission.status, ['lecture', 'a_critiquer'])))
+  await tx.insert(workSubmission).values({ ...depot, status: 'retenue' })
+  await tx
+    .update(deskTask)
+    .set({
+      ...libre,
+      priority: 0,
+      releaseReason: 'submitted',
+      completedAt: now,
+      submittedLeaseDigest: depot.leaseDigest,
+    })
+    .where(eq(deskTask.id, row.id))
+  await journal(tx, row, 'submitted')
+  return { etat: 'accepte', suite: 'retenue', identite }
+}
+
 export async function deposerTravail(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
-  // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
+  const [tache] = await database
+    .select({ role: deskTask.role })
+    .from(deskTask)
+    .where(eq(deskTask.leaseDigest, sha256Hex(bail)))
+  return tache?.role === 'translate'
+    ? deposerTraduction(database, bail, formulaire)
+    : deposerAnalyse(database, bail, formulaire)
+}
+
+async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
   return database.transaction(async (tx) => {
-    const row = await bailCourant(tx, bail)
-    if (!row?.leaseContext || row.role !== 'analyst') {
-      // Réponse perdue, dépôt rejoué : le premier envoi a bien été enregistré.
-      const [fait] = await tx
-        .select()
-        .from(workSubmission)
-        .where(eq(workSubmission.leaseDigest, sha256Hex(bail)))
-        .limit(1)
-      if (!fait) return { etat: 'bail_clos' }
-      const { handle, family, model, session } = fait
-      return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
-    }
-    const identite = identiteDuBail(row)
-    const source = await lireArticle(tx, row.payload.node)
-    // LEGI a changé le texte pendant le bail : la réponse porte sur l'ancien, elle ne vaut plus rien.
-    if (row.payload.legal_units[0]?.text_sha256 !== source.sha256) {
-      await tx
-        .update(deskTask)
-        .set({ ...libre, priority: 0, releaseReason: 'text_mismatch' })
-        .where(eq(deskTask.id, row.id))
-      await journal(tx, row, 'text_mismatch')
-      return { etat: 'texte_change', identite }
+    const ouvert = await ouvrirDepot(tx, bail)
+    if ('etat' in ouvert) return ouvert
+    const { row, identite, source } = ouvert
+    if (row.role !== 'analyst') return { etat: 'bail_clos' }
+    const candidate = await aCritiquer(tx, row.id, source.sha256)
+    const critiques = candidate ? lireCritiques(formulaire) : null
+    if (candidate && !critiques)
+      return refuser(tx, row, identite, [
+        {
+          code: 'CRITIQUE_ABSENTE',
+          message:
+            'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après les neuf questions.',
+        },
+      ])
+    if (candidate && critiques?.length === 0) {
+      const { id: _id, createdAt: _date, prNumber: _pr, train: _train, ...reste } = candidate.depot
+      // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.
+      return retenir(tx, row, identite, {
+        ...reste,
+        session: identite.session,
+        leaseDigest: sha256Hex(bail),
+      })
     }
     const segments = decouper(source.html)
     const form = lireFormulaire(formulaire)
     const erreurs = controler(form, segments, relever(segments))
-    const directives = row.leaseContext.directives
-
-    if (erreurs.length > 0) {
-      const refusals = row.leaseContext.refusals + 1
-      await tx.insert(workError).values(
-        erreurs.slice(0, 40).map((e) => ({
-          source: 'guichet' as const,
-          taskId: row.id,
-          role: row.role,
-          session: identite.session,
-          model: identite.modele,
-          code: e.code,
-          message: e.message.slice(0, 400),
-          directives,
-        })),
-      )
-      if (refusals < REFUS_MAX) {
-        await tx
-          .update(deskTask)
-          .set({ leaseContext: { ...row.leaseContext, refusals } })
-          .where(eq(deskTask.id, row.id))
-        return { etat: 'refuse', erreurs, restant: REFUS_MAX - refusals }
-      }
-      await tx.insert(workError).values({
-        source: 'guichet',
-        taskId: row.id,
-        role: row.role,
-        session: identite.session,
-        model: identite.modele,
-        code: 'ABANDON',
-        message: `${REFUS_MAX} refus de suite`,
-        directives,
-      })
-      await tx
-        .update(deskTask)
-        .set({ ...libre, releaseReason: 'other' })
-        .where(eq(deskTask.id, row.id))
-      await journal(tx, row, 'other')
-      return { etat: 'abandonne', identite }
-    }
+    if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
 
     const deja = await lectures(tx, row.id, source.sha256)
-    const fiche = (f: FicheForm, auteurs: string) =>
-      rendre(source, f, {
+    const auteur = `${identite.modele} (famille ${identite.famille})`
+    const depot = (f: FicheForm, auteurs: string, divergences: string[] = []) => {
+      const { path, content } = rendre(source, f, {
         pris: nomPris,
         provenance: `Fiche rédigée par formulaire au guichet BugDeLoi : ${auteurs}. Contrôles mécaniques passés ; relecture indépendante en attente. L'interface est figée à la fusion.`,
       })
-    const auteur = `${identite.modele} (famille ${identite.famille})`
-    const rendu = fiche(form, auteur)
-    const depot = {
-      taskId: row.id,
-      role: row.role,
-      node: row.payload.node,
-      textSha256: source.sha256,
-      session: identite.session,
-      handle: identite.pseudo,
-      family: identite.famille,
-      model: identite.modele,
-      form,
-      path: rendu.path,
-      content: rendu.content,
-      directives,
-      refusals: row.leaseContext.refusals,
-      startedAt: row.leaseStartedAt ?? new Date(),
-      leaseDigest: sha256Hex(bail),
+      return depotDe(row, identite, source, bail, { form: f, path, content, divergences })
     }
-    const attendre = async (priority: number, lecture: unknown = form, divergences: string[] = []) => {
-      await tx.insert(workSubmission).values({ ...depot, form: lecture, divergences, status: 'lecture' })
-      await tx
-        .update(deskTask)
-        .set({ ...libre, releaseReason: null, priority })
-        .where(eq(deskTask.id, row.id))
+    if (candidate && critiques) {
+      // Le registre garde chaque défaut : les plus fréquents deviennent des consignes.
+      await tx.insert(workError).values(
+        critiques.map((message) => ({
+          source: 'relecture' as const,
+          taskId: row.id,
+          role: row.role,
+          session: candidate.depot.session,
+          model: candidate.depot.model,
+          code: 'CRITIQUE',
+          message,
+          directives: candidate.depot.directives,
+        })),
+      )
+      const tour = candidate.tour + 1
+      const suivant = depot(form, `révision critique par ${auteur}`, [
+        ...candidate.depot.divergences,
+        ...critiques,
+      ])
+      return tour >= TOURS_DE_CRITIQUE
+        ? // Dernier passage : la fiche part quand même, signalée dans la PR comme non confirmée.
+          retenir(tx, row, identite, { ...suivant, reviewRound: tour })
+        : soumettreAuCritique(tx, row, identite, suivant, tour)
     }
-    const retenir = async (values: Partial<typeof workSubmission.$inferInsert> = {}) => {
-      if (deja.length)
-        await tx
-          .update(workSubmission)
-          .set({ status: 'ecartee' })
-          .where(and(eq(workSubmission.taskId, row.id), eq(workSubmission.status, 'lecture')))
-      await tx.insert(workSubmission).values({ ...depot, ...values, status: 'retenue' })
-      await tx
-        .update(deskTask)
-        .set({
-          ...libre,
-          priority: 0,
-          releaseReason: 'submitted',
-          completedAt: now,
-          submittedLeaseDigest: sha256Hex(bail),
-        })
-        .where(eq(deskTask.id, row.id))
-      await journal(tx, row, 'submitted')
-      return { etat: 'accepte', suite: 'retenue', identite } as const
-    }
-
     if (await aCorriger(tx, row.id, source.sha256))
-      return retenir({ content: fiche(form, `correction après relecture par ${auteur}`).content })
+      return soumettreAuCritique(
+        tx,
+        row,
+        identite,
+        depot(form, `correction après relecture par ${auteur}`),
+        1,
+      )
+
     const [premiere, seconde] = deja
     if (premiere && seconde) {
       const ecarts = comparer(premiere.form as FicheForm, seconde.form as FicheForm)
-      return retenir({
-        content: fiche(form, `arbitrage de deux lectures par ${auteur}`).content,
-        divergences: [...ecarts, ...seconde.divergences],
-      })
+      return soumettreAuCritique(
+        tx,
+        row,
+        identite,
+        depot(form, `arbitrage de deux lectures par ${auteur}`, [...ecarts, ...seconde.divergences]),
+        0,
+      )
     }
+    const arbitrage = { etat: 'accepte', suite: 'arbitrage', identite } as const
     if (premiere) {
       const autre = premiere.form as FicheForm
-      const aveugle = row.leaseContext.lecture as FicheForm | undefined
+      const aveugle = row.leaseContext?.lecture as FicheForm | undefined
       if (!aveugle) {
         if (comparer(autre, form).length > 0) {
-          await attendre(PRIORITE.arbitrage)
-          return { etat: 'accepte', suite: 'arbitrage', identite }
+          await attendre(tx, depot(form, auteur), PRIORITE.arbitrage)
+          return arbitrage
         }
-        if (form.segments.some((s) => s.classe !== 'hors_perimetre')) {
+        if (form.segments.some((s) => s.classe !== 'hors_perimetre') && row.leaseContext) {
           await tx
             .update(deskTask)
             .set({ leaseContext: { ...row.leaseContext, lecture: form } })
@@ -593,17 +878,129 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
         // Liste absente : la confrontation n'a pas eu lieu, ou sa consigne s'est perdue.
         if (!contradictions) return { etat: 'confronter', texte: texteConfrontation(autre) }
         if (contradictions.length > 0) {
-          await attendre(PRIORITE.arbitrage, aveugle, contradictions)
-          return { etat: 'accepte', suite: 'arbitrage', identite }
+          await attendre(tx, depot(aveugle, auteur, contradictions), PRIORITE.arbitrage)
+          return arbitrage
         }
       }
       const auteurs = `deux lectures concordantes, ${premiere.model} (famille ${premiere.family}) et ${auteur}`
-      return retenir({ content: fiche(form, auteurs).content })
+      return form.segments.every((s) => s.classe === 'hors_perimetre')
+        ? retenir(tx, row, identite, depot(form, auteurs))
+        : soumettreAuCritique(tx, row, identite, depot(form, auteurs), 0)
     }
     // Sans aucune règle ni phrase écartée sur confirmation, une seconde lecture n'apprendrait rien.
     if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0)
-      return retenir()
-    await attendre(PRIORITE.seconde)
+      return retenir(tx, row, identite, depot(form, auteur))
+    await attendre(tx, depot(form, auteur), PRIORITE.seconde)
     return { etat: 'accepte', suite: 'seconde_lecture', identite }
   }, readWrite)
+}
+
+/** Dépôts en cours de compilation, par bail : un appel répété n'occupe pas une seconde place. */
+const enCours = new Set<string>()
+
+async function deposerTraduction(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+  if (enCours.has(bail)) return { etat: 'en_cours' }
+  enCours.add(bail)
+  try {
+    return await controlerEtDeposer(database, bail, formulaire)
+  } finally {
+    enCours.delete(bail)
+  }
+}
+
+/** Formulaire d'une traduction gardé en base, avec les tests du second agent quand il a déjà travaillé. */
+type TraductionGardee = TraductionForm & { aveugles?: TestForm[] }
+
+/**
+ * Traduction ou tests aveugles. La préparation et la compilation se font hors transaction ; l'écriture revérifie
+ * ensuite le bail et le texte. L'étape ne peut pas changer entre-temps : seul le porteur du bail la fait avancer.
+ */
+async function controlerEtDeposer(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+  const preparation = await database.transaction(async (tx) => {
+    const ouvert = await ouvrirDepot(tx, bail)
+    if ('etat' in ouvert) return ouvert
+    const { row, source } = ouvert
+    return {
+      ...ouvert,
+      deja: await lectures(tx, row.id, source.sha256),
+      correction: await aCorriger(tx, row.id, source.sha256),
+    }
+  }, readWrite)
+  if ('etat' in preparation) return preparation
+  const { row, identite, source, deja, correction } = preparation
+  const contrat = contratDe(source.legiarti)
+  const path = row.payload.allowed_paths[0]
+  if (!contrat || !path) return { etat: 'bail_clos' }
+  // L'agent a travaillé sur une autre version de la fiche : son formulaire ne vaut plus pour celle-ci.
+  if (row.leaseContext?.contrat !== contrat.empreinte)
+    return database.transaction(async (tx) => {
+      const ouvert = await ouvrirDepot(tx, bail)
+      if ('etat' in ouvert) return ouvert
+      await tx
+        .update(workSubmission)
+        .set({ status: 'ecartee', note: 'La fiche d’analyse a changé.' })
+        .where(and(eq(workSubmission.taskId, row.id), eq(workSubmission.status, 'lecture')))
+      await tx
+        .update(deskTask)
+        .set({ ...libre, priority: 0, releaseReason: 'text_mismatch' })
+        .where(eq(deskTask.id, row.id))
+      await journal(tx, ouvert.row, 'text_mismatch')
+      return { etat: 'texte_change', identite }
+    }, readWrite)
+
+  const [code, tests] = deja
+  const aveugle = Boolean(code) && !tests && !correction
+  const form = lireTraduction(formulaire)
+  const segments = decouper(source.html)
+  const gardee = correction?.form as unknown as TraductionGardee | undefined
+  const attendus = gardee
+    ? [...gardee.tests, ...(gardee.aveugles ?? [])]
+    : code && tests
+      ? [...(code.form as TraductionForm).tests, ...(tests.form as TraductionForm).tests]
+      : []
+  const erreurs = [
+    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle),
+    ...testsPerdus(form, attendus),
+  ]
+  const ecrire = (f: (tx: Tx, frais: Ligne) => Promise<Verdict>) =>
+    database.transaction(async (tx) => {
+      const ouvert = await ouvrirDepot(tx, bail)
+      return 'etat' in ouvert ? ouvert : f(tx, ouvert.row)
+    }, readWrite)
+  if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
+
+  const contenu = (f: TraductionGardee, content: string, divergences: string[] = []) =>
+    depotDe(row, identite, source, bail, { form: f, path: `corpus/${path}`, content, divergences })
+
+  if (aveugle && code) {
+    const programme = code.form as TraductionForm
+    const content = fichier(source, contrat, programme, form.tests)
+    const resultat = await compiler(content)
+    if (resultat.ok)
+      return ecrire((tx, frais) =>
+        retenir(tx, frais, identite, {
+          ...contenu({ ...programme, aveugles: form.tests }, content),
+          // Le code reste attribué à son auteur ; la session du testeur est comptée pour son relais.
+          handle: code.handle,
+          family: code.family,
+          model: code.model,
+        }),
+      )
+    const faute = fauteDuTesteur(resultat, content)
+    if (faute) return ecrire((tx, frais) => refuser(tx, frais, identite, [faute]))
+    return ecrire(async (tx) => {
+      await attendre(tx, contenu(form, content, [resultat.diagnostic]), PRIORITE.arbitrage)
+      return { etat: 'accepte', suite: 'arbitrage', identite }
+    })
+  }
+
+  const content = fichier(source, contrat, form)
+  const resultat = await compiler(content)
+  if (!resultat.ok) return ecrire((tx, frais) => refuser(tx, frais, identite, [erreurDe(resultat)]))
+  return ecrire(async (tx, frais) => {
+    if (correction || (code && tests))
+      return retenir(tx, frais, identite, contenu(form, content, tests?.divergences ?? []))
+    await attendre(tx, contenu(form, content), PRIORITE.seconde)
+    return { etat: 'accepte', suite: 'seconde_lecture', identite }
+  })
 }
