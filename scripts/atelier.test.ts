@@ -309,8 +309,8 @@ test('réglages d’attente et de dépôt : valeurs prudentes par défaut, 0 dé
     refillMax: 200,
     deskPerMinute: 24,
   })
-  // Le guichet refuse au-delà de 30 requêtes par minute : le budget reste en dessous.
-  expect(settings({ BDL_DESK_PER_MINUTE: '50' }).deskPerMinute).toBe(29)
+  // Cadence locale bornée à 60 requêtes par minute.
+  expect(settings({ BDL_DESK_PER_MINUTE: '90' }).deskPerMinute).toBe(60)
   expect(settings({ BDL_REFILL_FREE: '12', BDL_REFILL_MAX: '80' })).toMatchObject({
     refillFree: 12,
     refillMax: 80,
@@ -492,17 +492,60 @@ test('battement du superviseur : take attend tant qu’il tourne, réapprovision
   const root = mkdtempSync(join(tmpdir(), 'atelier-superviseur-'))
   const b = board(root)
   try {
-    expect(b.supervisor()).toEqual({ alive: false, refilling: false })
-    expect(b.supervisor('réappro')).toEqual({ alive: true, refilling: true })
-    expect(b.supervisor('suivi')).toEqual({ alive: true, refilling: false })
-    expect(b.supervisor('épuisé')).toEqual({ alive: true, refilling: false })
-    // Plus de deux minutes sans passage : superviseur considéré comme arrêté.
-    expect(b.supervisor('réappro', Date.now() - 120001)).toEqual({ alive: false, refilling: false })
+    expect(b.supervisor()).toEqual({ alive: false, refilling: false, seen: false })
+    expect(b.supervisor('réappro')).toEqual({ alive: true, refilling: true, seen: true })
+    expect(b.supervisor('suivi')).toEqual({ alive: true, refilling: false, seen: true })
+    expect(b.supervisor('épuisé')).toEqual({ alive: true, refilling: false, seen: true })
+    // Plus de deux minutes sans passage : superviseur considéré comme arrêté, mais déjà vu dans ce clone.
+    expect(b.supervisor('réappro', Date.now() - 120001)).toEqual({
+      alive: false,
+      refilling: false,
+      seen: true,
+    })
   } finally {
     b.close()
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('take signale hors-clone (code 4) et superviseur arrêté (code 3) sans confondre un lot terminé', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-gardefou-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const run = (...args: string[]) =>
+    Bun.spawn([process.execPath, file, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
+  try {
+    // Aucun bail et aucun superviseur jamais vu : code 4 avec le dossier courant.
+    const outside = run('take', 'A1')
+    expect(await outside.exited).toBe(4)
+    expect(await new Response(outside.stderr).text()).toContain(root)
+
+    // Superviseur déjà vu mais lot vide (tous les baux déposés) : fin propre, pas code 4.
+    const b = board(join(root, '.bdl'))
+    b.supervisor('suivi', Date.now() - 120001)
+    b.close()
+    const finished = run('take', 'A1')
+    expect(await finished.exited).toBe(0)
+    expect(await new Response(finished.stdout).text()).toContain('Plus aucune tâche libre')
+
+    // Bail non confirmé et superviseur arrêté : code 3.
+    mkdirSync(join(root, '.bdl', 'leases'), { recursive: true })
+    writeFileSync(
+      join(root, '.bdl', 'leases', 'a.json'),
+      JSON.stringify({
+        task: { id: 'a', role: 'analyst', allowed_paths: ['analyses/a.md'] },
+        origin: 'https://example.org',
+        family: 'openai',
+        model: 'test',
+        lease: 'privé-a',
+      }),
+    )
+    const stopped = run('take', 'A1')
+    expect(await stopped.exited).toBe(3)
+    expect(await new Response(stopped.stderr).text()).toContain('Superviseur arrêté')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 15000)
 
 test('budget guichet : le superviseur ne compte que la dernière minute et ne dépasse jamais son plafond', () => {
   const now = 1_000_000
