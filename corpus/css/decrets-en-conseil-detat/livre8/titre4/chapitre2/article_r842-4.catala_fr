@@ -1,0 +1,62 @@
+#### Article R842-4|LEGIARTI000031675698
+
+Lorsqu'il n'est pas tenu compte, pour la détermination du foyer bénéficiaire, du conjoint, concubin ou partenaire lié par un pacte civil de solidarité parce qu'il ne remplit pas une ou plusieurs des conditions mentionnées aux articles L. 842-1 et L. 842-2 ses ressources au sens de l'article L. 842-4 sont prises en compte, et ses revenus professionnels sont assimilés à des revenus de remplacement mentionnés au 2° de l'article L. 842-4.
+
+Interface `RessourcesPartenaireR842_4@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'indicateur de prise en compte du partenaire dans le foyer et les ressources séparées ; la sortie donne le total des ressources du foyer et la qualification des revenus professionnels du partenaire, assimilés ou non à des revenus de remplacement.
+
+```catala
+déclaration énumération RessourcesPartenaireR842_4Qualification:
+  -- RevenusDeRemplacement
+  -- RevenusProfessionnels
+
+déclaration champ d'application RessourcesPartenaireR842_4:
+  entrée date_d_application contenu date
+  entrée le_partenaire_est_pris_en_compte_dans_le_foyer contenu booléen
+  entrée ressources_du_foyer_hors_partenaire contenu argent
+  entrée ressources_du_partenaire contenu argent
+  résultat ressources_totales_du_foyer contenu argent
+  résultat qualification_des_revenus_professionnels_du_partenaire contenu RessourcesPartenaireR842_4Qualification
+
+champ d'application RessourcesPartenaireR842_4:
+  # LEGIARTI000031675698, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R842-4 : les ressources du partenaire au sens de l'article L. 842-4 sont prises en compte dans le total du foyer.
+  définition ressources_totales_du_foyer égal à ressources_du_foyer_hors_partenaire + ressources_du_partenaire
+
+  # Article R842-4 : lorsque le partenaire est tenu compte dans le foyer, ses revenus professionnels gardent leur nature.
+  définition qualification_des_revenus_professionnels_du_partenaire sous condition le_partenaire_est_pris_en_compte_dans_le_foyer conséquence égal à RevenusProfessionnels
+
+  # Article R842-4 : lorsqu'il n'est pas tenu compte du partenaire, ses revenus professionnels sont assimilés aux revenus de remplacement du 2° de l'article L. 842-4.
+  définition qualification_des_revenus_professionnels_du_partenaire sous condition non le_partenaire_est_pris_en_compte_dans_le_foyer conséquence égal à RevenusDeRemplacement
+
+#[test]
+déclaration champ d'application TestRessourcesPartenaireNonPrisEnCompte:
+  cas champ d'application RessourcesPartenaireR842_4
+
+champ d'application TestRessourcesPartenaireNonPrisEnCompte:
+  # LEGIARTI000031675698, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 700 € + 300 € = 1 000 €.
+  définition cas.le_partenaire_est_pris_en_compte_dans_le_foyer égal à faux
+  définition cas.ressources_du_foyer_hors_partenaire égal à 700 €
+  définition cas.ressources_du_partenaire égal à 300 €
+  assertion cas.ressources_totales_du_foyer = 1 000 €
+  assertion cas.qualification_des_revenus_professionnels_du_partenaire = RevenusDeRemplacement
+
+#[test]
+déclaration champ d'application TestRessourcesPartenairePrisEnCompte:
+  cas champ d'application RessourcesPartenaireR842_4
+
+champ d'application TestRessourcesPartenairePrisEnCompte:
+  # LEGIARTI000031675698, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € + 450 € = 1 650 €.
+  définition cas.le_partenaire_est_pris_en_compte_dans_le_foyer égal à vrai
+  définition cas.ressources_du_foyer_hors_partenaire égal à 1 200 €
+  définition cas.ressources_du_partenaire égal à 450 €
+  assertion cas.ressources_totales_du_foyer = 1 650 €
+  assertion cas.qualification_des_revenus_professionnels_du_partenaire = RevenusProfessionnels
+```

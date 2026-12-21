@@ -1,0 +1,218 @@
+#### Article L211-19|LEGIARTI000031643661
+
+Pour chaque ordre de négociation, cession ou mutation d'un titre financier inscrit dans un compte tenu par l'émetteur et admis aux opérations d'un dépositaire central, ou pour toute autre modification affectant l'inscription en compte dudit titre financier, l'intermédiaire mentionné à l'article L. 211-3 établit un bordereau de références nominatives. Ce bordereau indique les éléments d'identification du donneur d'ordre, la nature juridique de ses droits et les restrictions dont le titre financier peut être frappé et porte un code permettant de déterminer l'opération à laquelle il se rattache. Le règlement général de l'Autorité des marchés financiers détermine les modalités et les délais de circulation du bordereau de références nominatives entre l'intermédiaire, le dépositaire central et l'émetteur.
+
+Interface `BordereauDeRéférencesNominatives@v2`. Version applicable à compter du 2015-12-19, sans date de fin connue.
+
+L’appelant fournit la date d’appréciation, l’état de l’opération, du bordereau et des quatre mentions ; la sortie qualifie le bordereau de conforme, non conforme, inconnu ou sans objet.
+
+```catala
+déclaration énumération ÉtatConditionL211_19:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération ÉtatMentionL211_19:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+  -- MentionSansObjet
+
+déclaration énumération ÉtatDuBordereau:
+  -- BordereauConforme
+  -- BordereauNonConforme
+  -- ÉtatDuBordereauInconnu
+  -- BordereauSansObjet
+
+déclaration champ d'application BordereauDeRéférencesNominatives:
+  entrée date_d_application contenu date
+  entrée opération_affectant_l_inscription_en_compte contenu ÉtatConditionL211_19
+  entrée bordereau_établi_par_l_intermédiaire contenu ÉtatConditionL211_19
+  entrée mention_identification_du_donneur_d_ordre contenu ÉtatMentionL211_19
+  entrée mention_nature_juridique_des_droits contenu ÉtatMentionL211_19
+  entrée mention_restrictions contenu ÉtatMentionL211_19
+  entrée mention_code_de_l_opération contenu ÉtatMentionL211_19
+  résultat bordereau_conforme contenu ÉtatDuBordereau
+  interne opération_affecte_l_inscription contenu booléen
+  interne aucune_opération_n_affecte_l_inscription contenu booléen
+  interne bordereau_établi contenu booléen
+  interne bordereau_non_établi contenu booléen
+  interne mention_obligatoire_manquante contenu booléen
+  interne mentions_toutes_présentes_ou_sans_objet contenu booléen
+  interne échec_établi contenu booléen
+
+champ d'application BordereauDeRéférencesNominatives:
+  # LEGIARTI000031643661, version applicable du 2015-12-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-19|
+
+  # Article L211-19, alinéa unique : l’opération affecte l’inscription en compte.
+  définition opération_affecte_l_inscription égal à
+    selon opération_affectant_l_inscription_en_compte sous forme
+    -- ConditionRemplie : vrai
+    -- ConditionNonRemplie : faux
+    -- ConditionInconnue : faux
+
+  # Article L211-19, alinéa unique : aucune opération n’affecte l’inscription en compte.
+  définition aucune_opération_n_affecte_l_inscription égal à
+    selon opération_affectant_l_inscription_en_compte sous forme
+    -- ConditionNonRemplie : vrai
+    -- ConditionRemplie : faux
+    -- ConditionInconnue : faux
+
+  # Article L211-19, alinéa unique : l’intermédiaire établit le bordereau.
+  définition bordereau_établi égal à
+    selon bordereau_établi_par_l_intermédiaire sous forme
+    -- ConditionRemplie : vrai
+    -- ConditionNonRemplie : faux
+    -- ConditionInconnue : faux
+
+  # Article L211-19, alinéa unique : le bordereau n’est pas établi.
+  définition bordereau_non_établi égal à
+    selon bordereau_établi_par_l_intermédiaire sous forme
+    -- ConditionNonRemplie : vrai
+    -- ConditionRemplie : faux
+    -- ConditionInconnue : faux
+
+  # Article L211-19, alinéa unique : le bordereau indique les éléments d’identification, la nature des droits, les restrictions et le code de l’opération.
+  définition mention_obligatoire_manquante égal à mention_identification_du_donneur_d_ordre = MentionManquante ou mention_nature_juridique_des_droits = MentionManquante ou mention_restrictions = MentionManquante ou mention_code_de_l_opération = MentionManquante
+
+  # Article L211-19, alinéa unique : chaque mention est présente ou sans objet.
+  définition mentions_toutes_présentes_ou_sans_objet égal à (mention_identification_du_donneur_d_ordre = MentionPrésente ou mention_identification_du_donneur_d_ordre = MentionSansObjet) et (mention_nature_juridique_des_droits = MentionPrésente ou mention_nature_juridique_des_droits = MentionSansObjet) et (mention_restrictions = MentionPrésente ou mention_restrictions = MentionSansObjet) et (mention_code_de_l_opération = MentionPrésente ou mention_code_de_l_opération = MentionSansObjet)
+
+  # Article L211-19, alinéa unique : un échec établi l’emporte sur un état inconnu.
+  définition échec_établi égal à bordereau_non_établi ou mention_obligatoire_manquante
+
+  # Article L211-19, alinéa unique : priorités de l’interface entre sans objet, non conforme, conforme et inconnu.
+  définition bordereau_conforme égal à
+    si aucune_opération_n_affecte_l_inscription alors BordereauSansObjet
+    sinon si opération_affecte_l_inscription alors (si échec_établi alors BordereauNonConforme sinon si bordereau_établi et mentions_toutes_présentes_ou_sans_objet alors BordereauConforme sinon ÉtatDuBordereauInconnu)
+    sinon ÉtatDuBordereauInconnu
+
+#[test]
+déclaration champ d'application TestBordereauSansObjet:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauSansObjet:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune opération n’affecte l’inscription, donc le bordereau est sans objet malgré les autres entrées.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionNonRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionNonRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionManquante
+  définition cas.mention_nature_juridique_des_droits égal à MentionInconnue
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = BordereauSansObjet
+
+#[test]
+déclaration champ d'application TestBordereauNonConformeSansBordereau:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauNonConformeSansBordereau:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une opération a lieu et le bordereau n’est pas établi.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionNonRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionPrésente
+  définition cas.mention_nature_juridique_des_droits égal à MentionPrésente
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = BordereauNonConforme
+
+#[test]
+déclaration champ d'application TestBordereauNonConformeMentionManquante:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauNonConformeMentionManquante:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le bordereau est établi mais une mention obligatoire manque.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionManquante
+  définition cas.mention_nature_juridique_des_droits égal à MentionPrésente
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = BordereauNonConforme
+
+#[test]
+déclaration champ d'application TestEchecEtabliPrimantSurInconnue:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestEchecEtabliPrimantSurInconnue:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le bordereau manque et une mention est inconnue, l’échec établi l’emporte.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionNonRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionPrésente
+  définition cas.mention_nature_juridique_des_droits égal à MentionInconnue
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = BordereauNonConforme
+
+#[test]
+déclaration champ d'application TestBordereauConforme:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauConforme:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le bordereau est établi et toutes les mentions sont présentes ou sans objet.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionPrésente
+  définition cas.mention_nature_juridique_des_droits égal à MentionPrésente
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = BordereauConforme
+
+#[test]
+déclaration champ d'application TestBordereauInconnuOperation:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauInconnuOperation:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état de l’opération est inconnu.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionInconnue
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionPrésente
+  définition cas.mention_nature_juridique_des_droits égal à MentionPrésente
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = ÉtatDuBordereauInconnu
+
+#[test]
+déclaration champ d'application TestBordereauInconnuBordereau:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauInconnuBordereau:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état du bordereau est inconnu.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionInconnue
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionPrésente
+  définition cas.mention_nature_juridique_des_droits égal à MentionPrésente
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionPrésente
+  assertion cas.bordereau_conforme = ÉtatDuBordereauInconnu
+
+#[test]
+déclaration champ d'application TestBordereauInconnuMention:
+  cas champ d'application BordereauDeRéférencesNominatives
+
+champ d'application TestBordereauInconnuMention:
+  # LEGIARTI000031643661, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention est inconnue sans échec établi.
+  définition cas.opération_affectant_l_inscription_en_compte égal à ConditionRemplie
+  définition cas.bordereau_établi_par_l_intermédiaire égal à ConditionRemplie
+  définition cas.mention_identification_du_donneur_d_ordre égal à MentionPrésente
+  définition cas.mention_nature_juridique_des_droits égal à MentionPrésente
+  définition cas.mention_restrictions égal à MentionSansObjet
+  définition cas.mention_code_de_l_opération égal à MentionInconnue
+  assertion cas.bordereau_conforme = ÉtatDuBordereauInconnu
+```

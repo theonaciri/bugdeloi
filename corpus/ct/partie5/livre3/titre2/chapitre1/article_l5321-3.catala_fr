@@ -1,0 +1,176 @@
+#### Article L5321-3|LEGIARTI000031643464
+
+Aucune rétribution, directe ou indirecte, ne peut être exigée des personnes à la recherche d'un emploi en contrepartie de la fourniture de services de placement, sous réserve des dispositions : 1° De l'article L. 7121-9, relatives aux conditions de placement, à titre onéreux, des artistes du spectacle ; 2° De l'article L. 222-6 du code du sport, relatives aux conditions d'exercice de l'activité d'agent sportif.
+
+Interface `RétributionDesDemandeursDEmploiL5321_3@v1`. Version applicable à compter du 2015-12-19, sans date de fin connue.
+
+L'appelant fournit la date d'application, le fait qu'une rétribution soit exigée, la nature du placement et, pour les exceptions, les conditions de l'article d'exception ; `issue_rétribution` dit si aucune rétribution n'est exigée, si elle est autorisée par l'exception, interdite, ou à qualifier.
+
+```catala
+déclaration énumération NatureDuPlacement:
+  -- PlacementGénéral
+  -- PlacementDArtistesDuSpectacle
+  -- AgentSportif
+
+déclaration énumération IssueRétribution:
+  -- AucuneRétributionExigée
+  -- RétributionAutoriséeParLException
+  -- RétributionInterdite
+  -- RétributionÀQualifier
+
+déclaration champ d'application RétributionDesDemandeursDEmploiL5321_3:
+  entrée date_d_application contenu date
+  entrée rétribution_exigée contenu booléen
+  entrée nature_du_placement contenu NatureDuPlacement
+  entrée conditions_de_l_exception_remplies contenu optionnel de booléen
+  résultat issue_rétribution contenu IssueRétribution
+
+champ d'application RétributionDesDemandeursDEmploiL5321_3:
+  # LEGIARTI000031643464, version applicable du 2015-12-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-19|
+
+  # Article L. 5321-3, premier alinéa : aucune rétribution n’est exigée, la prohibition n’a pas à jouer.
+  définition issue_rétribution sous condition non rétribution_exigée conséquence égal à AucuneRétributionExigée
+
+  # Article L. 5321-3, premier alinéa : la prohibition s’applique au placement général.
+  définition issue_rétribution sous condition rétribution_exigée et (nature_du_placement = PlacementGénéral) conséquence égal à RétributionInterdite
+
+  # Article L. 5321-3, 1° et 2° : les conditions de l’exception sont réunies.
+  définition issue_rétribution sous condition rétribution_exigée et (nature_du_placement = PlacementDArtistesDuSpectacle ou nature_du_placement = AgentSportif) et (conditions_de_l_exception_remplies = Présent contenu vrai) conséquence égal à RétributionAutoriséeParLException
+
+  # Article L. 5321-3, 1° et 2° : les conditions de l’exception ne sont pas réunies.
+  définition issue_rétribution sous condition rétribution_exigée et (nature_du_placement = PlacementDArtistesDuSpectacle ou nature_du_placement = AgentSportif) et (conditions_de_l_exception_remplies = Présent contenu faux) conséquence égal à RétributionInterdite
+
+  # Article L. 5321-3, 1° et 2° : les conditions de l’exception ne sont pas établies, la sortie reste à qualifier.
+  définition issue_rétribution sous condition rétribution_exigée et (nature_du_placement = PlacementDArtistesDuSpectacle ou nature_du_placement = AgentSportif) et (conditions_de_l_exception_remplies = Absent) conséquence égal à RétributionÀQualifier
+
+#[test]
+déclaration champ d'application TestL5321_3AucuneRétribution:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3AucuneRétribution:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune rétribution exigée.
+  définition cas.rétribution_exigée égal à faux
+  définition cas.nature_du_placement égal à PlacementGénéral
+  définition cas.conditions_de_l_exception_remplies égal à Absent
+  assertion cas.issue_rétribution = AucuneRétributionExigée
+
+#[test]
+déclaration champ d'application TestL5321_3PlacementGénéralInterdit:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3PlacementGénéralInterdit:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rétribution exigée pour un placement général.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à PlacementGénéral
+  définition cas.conditions_de_l_exception_remplies égal à Absent
+  assertion cas.issue_rétribution = RétributionInterdite
+
+#[test]
+déclaration champ d'application TestL5321_3PlacementGénéralSansException:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3PlacementGénéralSansException:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’exception des artistes ou de l’agent sportif ne vise pas le placement général.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à PlacementGénéral
+  définition cas.conditions_de_l_exception_remplies égal à Présent contenu vrai
+  assertion cas.issue_rétribution = RétributionInterdite
+
+#[test]
+déclaration champ d'application TestL5321_3ArtistesConditionsRemplies:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3ArtistesConditionsRemplies:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l’exception réunies.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à PlacementDArtistesDuSpectacle
+  définition cas.conditions_de_l_exception_remplies égal à Présent contenu vrai
+  assertion cas.issue_rétribution = RétributionAutoriséeParLException
+
+#[test]
+déclaration champ d'application TestL5321_3ArtistesConditionsNonRemplies:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3ArtistesConditionsNonRemplies:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l’exception non réunies.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à PlacementDArtistesDuSpectacle
+  définition cas.conditions_de_l_exception_remplies égal à Présent contenu faux
+  assertion cas.issue_rétribution = RétributionInterdite
+
+#[test]
+déclaration champ d'application TestL5321_3ArtistesConditionsAbsentes:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3ArtistesConditionsAbsentes:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l’exception non établies.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à PlacementDArtistesDuSpectacle
+  définition cas.conditions_de_l_exception_remplies égal à Absent
+  assertion cas.issue_rétribution = RétributionÀQualifier
+
+#[test]
+déclaration champ d'application TestL5321_3AgentSportifConditionsRemplies:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3AgentSportifConditionsRemplies:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l’exception réunies.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à AgentSportif
+  définition cas.conditions_de_l_exception_remplies égal à Présent contenu vrai
+  assertion cas.issue_rétribution = RétributionAutoriséeParLException
+
+#[test]
+déclaration champ d'application TestL5321_3AgentSportifConditionsNonRemplies:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3AgentSportifConditionsNonRemplies:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l’exception non réunies.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à AgentSportif
+  définition cas.conditions_de_l_exception_remplies égal à Présent contenu faux
+  assertion cas.issue_rétribution = RétributionInterdite
+
+#[test]
+déclaration champ d'application TestL5321_3AgentSportifConditionsAbsentes:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3AgentSportifConditionsAbsentes:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l’exception non établies.
+  définition cas.rétribution_exigée égal à vrai
+  définition cas.nature_du_placement égal à AgentSportif
+  définition cas.conditions_de_l_exception_remplies égal à Absent
+  assertion cas.issue_rétribution = RétributionÀQualifier
+
+#[test]
+déclaration champ d'application TestL5321_3AucuneRétributionArtistes:
+  cas champ d'application RétributionDesDemandeursDEmploiL5321_3
+
+champ d'application TestL5321_3AucuneRétributionArtistes:
+  # LEGIARTI000031643464, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune rétribution exigée, les conditions de l’exception sont sans objet.
+  définition cas.rétribution_exigée égal à faux
+  définition cas.nature_du_placement égal à PlacementDArtistesDuSpectacle
+  définition cas.conditions_de_l_exception_remplies égal à Absent
+  assertion cas.issue_rétribution = AucuneRétributionExigée
+```
