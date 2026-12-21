@@ -1,0 +1,330 @@
+#### Article L131-60|LEGIARTI000006645241
+
+Les prescriptions en cas d'action exercée en justice ne courent que du jour de la dernière poursuite judiciaire. Elles ne s'appliquent pas s'il y a eu condamnation ou si la dette a été reconnue par acte séparé. L'interruption de la prescription n'a d'effet que contre celui à l'égard duquel l'acte interruptif a été fait. Néanmoins, les prétendus débiteurs sont tenus, s'ils en sont requis, d'affirmer sous serment qu'ils ne sont plus redevables et leurs veuves, héritiers ou ayants cause, qu'ils estiment de bonne foi ne plus rien devoir.
+
+Interface `CoursPrescriptionActionJustice@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération QualiteDebiteur:
+  -- Débiteur
+  -- Veuve
+  -- HéritierOuAyantCause
+
+déclaration champ d'application CoursPrescriptionActionJustice:
+  entrée date_d_application contenu date
+  entrée date_derniere_poursuite_judiciaire contenu optionnel de date
+  entrée condamnation_intervenue contenu booléen
+  entrée dette_reconnue_par_acte_separe contenu booléen
+  entrée acte_interruptif_fait_contre_debiteur contenu booléen
+  entrée debiteur_requis_serment contenu booléen
+  entrée qualite_debiteur contenu QualiteDebiteur
+  entrée appréciation_bonne_foi contenu booléen
+  résultat date_point_de_depart contenu optionnel de date
+  résultat prescription_applicable contenu booléen
+  résultat interruption_opposable contenu booléen
+  résultat serment_exigible contenu booléen
+  résultat serment_porte_sur_bonne_foi contenu optionnel de booléen
+
+champ d'application CoursPrescriptionActionJustice:
+  # Article L131-60, LEGIARTI000006645241 : début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-60, A1.1 : Le point de départ de la prescription en cas d'action en justice est le jour de la dernière poursuite judiciaire, quand elle est reçue.
+  définition date_point_de_depart égal à
+    date_derniere_poursuite_judiciaire
+
+  # Article L131-60, A1.2 : L'ancien délai de prescription ne s'applique plus après une condamnation ou une reconnaissance de dette par acte séparé.
+  définition prescription_applicable égal à
+    non (condamnation_intervenue ou dette_reconnue_par_acte_separe)
+
+  # Article L131-60, A2 : L'interruption de la prescription n'a d'effet que contre celui à l'égard duquel l'acte interruptif a été fait.
+  définition interruption_opposable égal à
+    acte_interruptif_fait_contre_debiteur
+
+  # Article L131-60, A3 : Le débiteur requis est tenu d'affirmer sous serment ; les veuves, héritiers ou ayants cause affirment leur bonne foi, le débiteur lui-même n'étant pas visé par cette partie de la phrase.
+  définition serment_exigible égal à
+    debiteur_requis_serment
+
+  définition serment_porte_sur_bonne_foi égal à
+    selon qualite_debiteur sous forme
+    -- Débiteur : Absent
+    -- n'importe quel : Présent contenu appréciation_bonne_foi
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeCasCourant:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeCasCourant:
+  # Cas d'essai synthétique (Article L131-60) : Poursuite reçue, ni condamnation ni reconnaissance de dette, acte interruptif fait contre ce débiteur, serment requis d'une veuve de bonne foi : tout est déterminé.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Veuve
+  définition cas.appréciation_bonne_foi égal à vrai
+  assertion (cas.serment_exigible = (vrai))
+  assertion (cas.date_point_de_depart = (Présent contenu |2026-01-01|))
+  assertion (cas.interruption_opposable = (vrai))
+  assertion (cas.prescription_applicable = (vrai))
+  assertion (cas.serment_porte_sur_bonne_foi = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAucunePoursuiteReçue:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAucunePoursuiteReçue:
+  # Cas d'essai synthétique (Article L131-60) : Sans date de dernière poursuite judiciaire, le point de départ reste inconnu.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Absent
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à faux
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.date_point_de_depart = (Absent))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeCondamnationIntervenue:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeCondamnationIntervenue:
+  # Cas d'essai synthétique (Article L131-60) : Une condamnation est intervenue : l'ancien délai de prescription ne s'applique plus.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à vrai
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à faux
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.prescription_applicable = (faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeDetteReconnue:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeDetteReconnue:
+  # Cas d'essai synthétique (Article L131-60) : La dette a été reconnue par acte séparé : l'ancien délai de prescription ne s'applique plus, même sans condamnation.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à vrai
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à faux
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.prescription_applicable = (faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeInterruptionFaiteContreUnAutre:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeInterruptionFaiteContreUnAutre:
+  # Cas d'essai synthétique (Article L131-60) : L'acte interruptif n'a pas été fait à l'égard de ce débiteur : l'interruption ne lui est pas opposable.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à faux
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.interruption_opposable = (faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeHéritierDeMauvaiseFoi:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeHéritierDeMauvaiseFoi:
+  # Cas d'essai synthétique (Article L131-60) : Serment non requis mais qualité d'héritier : la sortie sur la bonne foi reste renseignée par l'appréciation reçue.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à faux
+  définition cas.qualite_debiteur égal à HéritierOuAyantCause
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.serment_exigible = (faux))
+  assertion (cas.serment_porte_sur_bonne_foi = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeDébiteurLuiMême:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeDébiteurLuiMême:
+  # Cas d'essai synthétique (Article L131-60) : Le débiteur requis est tenu au serment, mais l'affirmation de bonne foi ne vise que les veuves, héritiers ou ayants cause : Absent pour lui.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à vrai
+  assertion (cas.serment_exigible = (vrai))
+  assertion (cas.serment_porte_sur_bonne_foi = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleActionEnJusticePoursuivie:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleActionEnJusticePoursuivie:
+  # Cas d'essai synthétique (Article L131-60) : A1 : le point de départ est le jour de la dernière poursuite judiciaire reçue, l'ancien délai reste applicable, l'acte interruptif vise ce débiteur et le serment requis est exigible ; pour le débiteur lui-même l'affirmation ne porte pas sur la bonne foi.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.date_point_de_depart = (Présent contenu |2026-01-01|))
+  assertion (cas.prescription_applicable = (vrai))
+  assertion (cas.interruption_opposable = (vrai))
+  assertion (cas.serment_exigible = (vrai))
+  assertion (cas.serment_porte_sur_bonne_foi = (Absent))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleAucunePoursuiteReçue:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleAucunePoursuiteReçue:
+  # Cas d'essai synthétique (Article L131-60) : A1 : sans poursuite judiciaire reçue, le point de départ reste inconnu, mais le délai ancien n'est pas écarté pour autant.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Absent
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.date_point_de_depart = (Absent))
+  assertion (cas.prescription_applicable = (vrai))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleCondamnationIntervenue:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleCondamnationIntervenue:
+  # Cas d'essai synthétique (Article L131-60) : A1 phrase 2 : une condamnation écarte l'ancien délai de prescription ; aucune poursuite n'est reçue ici.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Absent
+  définition cas.condamnation_intervenue égal à vrai
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.prescription_applicable = (faux))
+  assertion (cas.date_point_de_depart = (Absent))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleDetteReconnueParActeSéparé:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleDetteReconnueParActeSéparé:
+  # Cas d'essai synthétique (Article L131-60) : A1 phrase 2 : la reconnaissance de dette par acte séparé écarte aussi l'ancien délai.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Absent
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à vrai
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.prescription_applicable = (faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleActeInterruptifContreUnAutre:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleActeInterruptifContreUnAutre:
+  # Cas d'essai synthétique (Article L131-60) : A2 : l'interruption n'a d'effet que contre celui à l'égard duquel l'acte interruptif a été fait.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à faux
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.interruption_opposable = (faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleSermentNonRequis:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleSermentNonRequis:
+  # Cas d'essai synthétique (Article L131-60) : A3 : le débiteur n'est tenu d'affirmer sous serment que s'il en est requis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à faux
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.serment_exigible = (faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleVeuveAppeléeAuSerment:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleVeuveAppeléeAuSerment:
+  # Cas d'essai synthétique (Article L131-60) : A3 : la veuve requis est tenue d'affirmer sa bonne foi ; c'est l'appréciation reçue qui est portée.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Veuve
+  définition cas.appréciation_bonne_foi égal à vrai
+  assertion (cas.serment_exigible = (vrai))
+  assertion (cas.serment_porte_sur_bonne_foi = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleHéritierAppeléAuSerment:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleHéritierAppeléAuSerment:
+  # Cas d'essai synthétique (Article L131-60) : A3 : l'héritier ou ayant cause est visé comme la veuve, et sa bonne foi reçue est fausse.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à HéritierOuAyantCause
+  définition cas.appréciation_bonne_foi égal à faux
+  assertion (cas.serment_porte_sur_bonne_foi = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCoursPrescriptionActionJusticeAveugleBonneFoiHorsChampDuDébiteur:
+  cas champ d'application CoursPrescriptionActionJustice
+
+champ d'application TestCoursPrescriptionActionJusticeAveugleBonneFoiHorsChampDuDébiteur:
+  # Cas d'essai synthétique (Article L131-60) : A3 : pour le débiteur lui-même, l'affirmation de bonne foi n'est pas en cause, même si l'appréciation est fournie.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.date_derniere_poursuite_judiciaire égal à Présent contenu |2026-01-01|
+  définition cas.condamnation_intervenue égal à faux
+  définition cas.dette_reconnue_par_acte_separe égal à faux
+  définition cas.acte_interruptif_fait_contre_debiteur égal à vrai
+  définition cas.debiteur_requis_serment égal à vrai
+  définition cas.qualite_debiteur égal à Débiteur
+  définition cas.appréciation_bonne_foi égal à vrai
+  assertion (cas.serment_porte_sur_bonne_foi = (Absent))
+  assertion (cas.serment_exigible = (vrai))
+
+```

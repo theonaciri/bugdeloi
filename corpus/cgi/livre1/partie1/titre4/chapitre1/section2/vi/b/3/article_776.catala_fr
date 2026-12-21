@@ -1,0 +1,549 @@
+#### Article 776|LEGIARTI000006310345
+
+I. - Les dispositions du I de l'article 764 sont applicables à la liquidation des droits de mutation entre vifs, à titre gratuit, toutes les fois que les meubles transmis sont vendus publiquement dans les deux ans de l'acte de donation. II. - En ce qui concerne les bijoux, pierreries, objets d'art ou de collection, la valeur imposable ne peut, sous réserve de ce qui est dit au I, être inférieure à 60 % de l'évaluation faite dans les contrats ou conventions d'assurances contre le vol ou contre l'incendie en cours à la date de la donation et conclus par le donateur, son conjoint ou ses auteurs depuis moins de dix ans. S'il existe plusieurs polices susceptibles d'être retenues pour l'application du forfait, celui-ci est calculé sur la moyenne des évaluations figurant dans ces polices.
+
+Interface `EvaluationMeublesDonnes776@v1`. Version applicable à compter du 1983-12-30, sans date de fin connue.
+
+```catala
+déclaration structure EvaluationMeublesDonnes776Police:
+  donnée appréciation_assurance_contre_le_vol_ou_l_incendie contenu booléen
+  donnée appréciation_souscripteur_visé contenu booléen
+  donnée appréciation_en_cours_à_la_donation contenu booléen
+  donnée date_de_conclusion contenu date
+  donnée valeur_assurée_du_bien contenu argent
+
+déclaration champ d'application EvaluationMeublesDonnes776:
+  entrée date_d_application contenu date
+  entrée appréciation_donation_entre_vifs_d_un_meuble contenu booléen
+  entrée appréciation_bijou_pierrerie_objet_d_art_ou_de_collection contenu booléen
+  entrée date_de_l_acte_de_donation contenu date
+  entrée appréciation_borne_des_deux_ans_si_jour_inexistant contenu optionnel de date
+  entrée appréciation_borne_des_dix_ans_si_jour_inexistant contenu optionnel de date
+  entrée ventes_publiques_du_même_bien_après_donation contenu liste de date
+  entrée polices_couvrant_le_même_bien contenu liste de EvaluationMeublesDonnes776Police
+  résultat renvoi_au_i_du_764 contenu booléen
+  résultat plancher_d_assurance_en_euros contenu optionnel de décimal
+  interne borne_des_deux_ans contenu date
+  interne total_assuré contenu argent
+  interne masse_indicateurs contenu argent
+
+champ d'application EvaluationMeublesDonnes776:
+  # Article 776, LEGIARTI000006310345 : début de validité de la version.
+  assertion date_d_application >= |1983-12-30|
+
+  # Article 776, A1 : La borne des deux ans est la date de l'acte augmentée de deux années ; le dossier fournit la borne quand le jour anniversaire n'existe pas.
+  définition borne_des_deux_ans égal à
+    selon appréciation_borne_des_deux_ans_si_jour_inexistant sous forme
+    -- Présent contenu jour_borne_deux_ans : jour_borne_deux_ans
+    # Article 776, A1 : La borne des deux ans est la date de l'acte augmentée de deux années ; le dossier fournit la borne quand le jour anniversaire n'existe pas.
+    -- Absent : Date.ajout_arrondi_inférieur de date_de_l_acte_de_donation, 2 an
+
+  # Article 776, A1 : Le renvoi au I du 764 s'applique à la donation d'un meuble quand une vente publique du même bien a lieu au plus tard à la borne des deux ans, borne incluse.
+  définition renvoi_au_i_du_764 égal à
+    appréciation_donation_entre_vifs_d_un_meuble
+    et (existe vente parmi ventes_publiques_du_même_bien_après_donation tel que vente <= borne_des_deux_ans)
+
+  # Article 776, A2 : Somme des valeurs assurées des polices contre le vol ou l'incendie, souscrites par un souscripteur visé, en cours à la donation, conclues après la borne des dix ans (borne exclue : le dossier fournit sa borne si le jour 
+  définition total_assuré égal à
+    Argent.somme de (transforme chaque police parmi polices_couvrant_le_même_bien en
+      (si (police.appréciation_assurance_contre_le_vol_ou_l_incendie
+          et police.appréciation_souscripteur_visé
+          et police.appréciation_en_cours_à_la_donation
+          et police.date_de_conclusion <= date_de_l_acte_de_donation
+          et (selon appréciation_borne_des_dix_ans_si_jour_inexistant sous forme
+          -- Présent contenu borne_retenue : police.date_de_conclusion > borne_retenue
+          # Article 776, A2 : Somme des valeurs assurées des polices contre le vol ou l'incendie, souscrites par un souscripteur visé, en cours à la donation, conclues après la borne des dix ans (borne exclue : le dossier fournit sa borne si le jour 
+          -- Absent : (Date.ajout_arrondi_inférieur de police.date_de_conclusion, 10 an) > date_de_l_acte_de_donation))
+        alors police.valeur_assurée_du_bien
+        sinon 0 €))
+
+  # Article 776, A2 : Nombre de polices retenues, compté comme une somme d'euros unitaires, pour servir de diviseur à la moyenne.
+  définition masse_indicateurs égal à
+    Argent.somme de (transforme chaque police parmi polices_couvrant_le_même_bien en
+      (si (police.appréciation_assurance_contre_le_vol_ou_l_incendie
+          et police.appréciation_souscripteur_visé
+          et police.appréciation_en_cours_à_la_donation
+          et police.date_de_conclusion <= date_de_l_acte_de_donation
+          et (selon appréciation_borne_des_dix_ans_si_jour_inexistant sous forme
+          -- Présent contenu borne_retenue : police.date_de_conclusion > borne_retenue
+          # Article 776, A2 : Nombre de polices retenues, compté comme une somme d'euros unitaires, pour servir de diviseur à la moyenne.
+          -- Absent : (Date.ajout_arrondi_inférieur de police.date_de_conclusion, 10 an) > date_de_l_acte_de_donation))
+        alors 1 €
+        sinon 0 €))
+
+  # Article 776, A2, A3 : Pour un bijou, pierrerie, objet d'art ou de collection qui ne relève pas du I du 764 et couvert par au moins une police retenue, le plancher est 60 % de la moyenne des valeurs assurées ; sinon aucun plancher n'est déterm
+  définition plancher_d_assurance_en_euros égal à
+    si appréciation_bijou_pierrerie_objet_d_art_ou_de_collection
+        et non renvoi_au_i_du_764
+        # Article 776, A2, A3 : Pour un bijou, pierrerie, objet d'art ou de collection qui ne relève pas du I du 764 et couvert par au moins une police retenue, le plancher est 60 % de la moyenne des valeurs assurées ; sinon aucun plancher n'est déterm
+        et masse_indicateurs > 0 €
+    alors Présent contenu (0,6 * (total_assuré / masse_indicateurs))
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776VenteDansLesDeuxAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776VenteDansLesDeuxAns:
+  # Cas d'essai synthétique (Article 776) : Une vente publique entre la donation et la borne des deux ans déclenche le renvoi au I ; le forfait d'assurance ne s'applique pas.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2021-01-10|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776VenteAuJourDeLaBorne:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776VenteAuJourDeLaBorne:
+  # Cas d'essai synthétique (Article 776) : La borne des deux ans est incluse : une vente ce jour-là déclenche encore le renvoi.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2022-06-15|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776VenteAprèsLaBorne:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776VenteAprèsLaBorne:
+  # Cas d'essai synthétique (Article 776) : Une vente le lendemain de la borne n'est plus dans les deux ans : pas de renvoi, le forfait de 60 % de 1000 s'applique.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2022-06-16|]
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 600,0))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PasDeVente:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PasDeVente:
+  # Cas d'essai synthétique (Article 776) : Sans vente publique, le renvoi ne s'applique pas ; le plancher vaut 60 % de 1000.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 600,0))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776MoyenneDeDeuxPolices:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776MoyenneDeDeuxPolices:
+  # Cas d'essai synthétique (Article 776) : Deux polices retenues : 60 % de la moyenne (1000 + 3000) / 2 = 2000, soit 1200.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }; EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2012-01-01| -- valeur_assurée_du_bien: 3 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 1200,0))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PoliceÀLaBorneDesDixAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PoliceÀLaBorneDesDixAns:
+  # Cas d'essai synthétique (Article 776) : La borne des dix ans est exclue : une police conclue exactement ce jour n'est pas retenue, aucun plancher.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2010-06-15| -- valeur_assurée_du_bien: 2 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PoliceAprèsLaBorneDesDixAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PoliceAprèsLaBorneDesDixAns:
+  # Cas d'essai synthétique (Article 776) : Une police conclue le lendemain de la borne des dix ans est retenue : 60 % de 2000 = 1200.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2010-06-16| -- valeur_assurée_du_bien: 2 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 1200,0))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PoliceAuJourDeLaDonation:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PoliceAuJourDeLaDonation:
+  # Cas d'essai synthétique (Article 776) : Une police conclue le jour de la donation est retenue (au plus tard à la donation) : 60 % de 500 = 300.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2020-06-15| -- valeur_assurée_du_bien: 500 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 300,0))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PoliceAprèsLaDonation:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PoliceAprèsLaDonation:
+  # Cas d'essai synthétique (Article 776) : Une police conclue après la donation n'est pas retenue : aucun plancher.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2020-06-16| -- valeur_assurée_du_bien: 500 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776RisqueNonCouvert:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776RisqueNonCouvert:
+  # Cas d'essai synthétique (Article 776) : Une police qui ne couvre pas le vol ou l'incendie n'est pas retenue.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: faux -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776SouscripteurNonVisé:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776SouscripteurNonVisé:
+  # Cas d'essai synthétique (Article 776) : Une police souscrite par une personne hors donateur, conjoint ou auteurs n'est pas retenue.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: faux -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PoliceNonEnCours:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PoliceNonEnCours:
+  # Cas d'essai synthétique (Article 776) : Une police qui n'est pas en cours à la donation n'est pas retenue.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: faux -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776PasUnBijou:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776PasUnBijou:
+  # Cas d'essai synthétique (Article 776) : Hors champ : un bien qui n'est ni bijou, pierrerie, objet d'art ou de collection ne reçoit aucun plancher.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à faux
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776DonationNonQualifiée:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776DonationNonQualifiée:
+  # Cas d'essai synthétique (Article 776) : Sans donation entre vifs d'un meuble, le renvoi au I ne s'applique pas.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à faux
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2021-01-01|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776JourAnniversaireInexistant:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776JourAnniversaireInexistant:
+  # Cas d'essai synthétique (Article 776) : Quand le 29 février n'existe pas deux ans plus tard, la borne fournie par le dossier est retenue et une vente ce jour-là déclenche le renvoi.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-02-29|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Présent contenu |2022-02-28|
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Présent contenu |2010-02-28|
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2022-02-28|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776BorneDesDixAnsFournie:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776BorneDesDixAnsFournie:
+  # Cas d'essai synthétique (Article 776) : La borne des dix ans fournie par le dossier (arrondi supérieur) est retenue : la police conclue ce jour est exclue, aucun plancher.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-02-29|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Présent contenu |2010-03-01|
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2010-03-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleVenteDansLesDeuxAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleVenteDansLesDeuxAns:
+  # Cas d'essai synthétique (Article 776) : Une vente publique un an après la donation : le renvoi au I du 764 s'applique. Bien non visé par le II, donc pas de plancher.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à faux
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2021-06-15|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleVenteJusteAprèsLaBorneDesDeuxAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleVenteJusteAprèsLaBorneDesDeuxAns:
+  # Cas d'essai synthétique (Article 776) : La vente du 16 juin 2022 est un jour après les deux ans de l'acte du 15 juin 2020 : hors du délai, pas de renvoi.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à faux
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2022-06-16|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleVenteÀLaBorneDesDeuxAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleVenteÀLaBorneDesDeuxAns:
+  # Cas d'essai synthétique (Article 776) : La vente tombe le jour anniversaire, dernier jour de la deuxième année : elle est encore dans les deux ans de l'acte.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à faux
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2022-06-15|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleVenteLeJourDeLaDonation:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleVenteLeJourDeLaDonation:
+  # Cas d'essai synthétique (Article 776) : Une vente publique le jour même de l'acte est comprise dans les deux ans de l'acte.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à faux
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2020-06-15|]
+  définition cas.polices_couvrant_le_même_bien égal à []
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveuglePlancherÀ60PourCent:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveuglePlancherÀ60PourCent:
+  # Cas d'essai synthétique (Article 776) : Un bijou, aucune vente publique, une police retenue de 1 000 € : le plancher est 60 % de 1 000 €, soit 600 €.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-01-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 600,00))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleMoyenneDeDeuxPolices:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleMoyenneDeDeuxPolices:
+  # Cas d'essai synthétique (Article 776) : Deux polices retenues de 1 000 € et 2 000 € : le forfait porte sur leur moyenne, 1 500 €, dont 60 % font 900 €.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-01-01| -- valeur_assurée_du_bien: 1 000 € }; EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2016-01-01| -- valeur_assurée_du_bien: 2 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 900,00))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveuglePoliceÀLaBorneDesDixAnsExclue:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveuglePoliceÀLaBorneDesDixAnsExclue:
+  # Cas d'essai synthétique (Article 776) : Police conclue le 15 juin 2010, exactement dix ans avant la donation : elle n'est pas conclue depuis moins de dix ans, elle est écartée et aucun plancher n'est déterminé.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2010-06-15| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveuglePoliceJusteAprèsLaBorneDesDixAns:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveuglePoliceJusteAprèsLaBorneDesDixAns:
+  # Cas d'essai synthétique (Article 776) : Police conclue le 16 juin 2010, un jour après la borne : conclue depuis moins de dix ans, elle est retenue et 600 € sont déterminés.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2010-06-16| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Présent contenu 600,00))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleLeRenvoiAuIÉcarteLePlancher:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleLeRenvoiAuIÉcarteLePlancher:
+  # Cas d'essai synthétique (Article 776) : Bijou vendu publiquement dans les deux ans : le I s'applique et le II ne détermine alors aucun plancher, malgré une police retenue de 1 000 €.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à [|2021-01-01|]
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-01-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (vrai))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleBienHorsDesCatégoriesDuII:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleBienHorsDesCatégoriesDuII:
+  # Cas d'essai synthétique (Article 776) : Le bien n'est ni bijou, ni pierrerie, ni objet d'art ou de collection : la police de 1 000 € ne fonde aucun plancher.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à faux
+  définition cas.date_de_l_acte_de_donation égal à |2020-06-15|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Absent
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2015-01-01| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+#[test]
+déclaration champ d'application TestEvaluationMeublesDonnes776AveugleBorneDesDixAnsFourniePourUn29Février:
+  cas champ d'application EvaluationMeublesDonnes776
+
+champ d'application TestEvaluationMeublesDonnes776AveugleBorneDesDixAnsFourniePourUn29Février:
+  # Cas d'essai synthétique (Article 776) : Donation le 29 février 2020 : la borne des dix ans, jour inexistant en 2010, est fournie au 28 février. Une police conclue ce jour-là n'est pas strictement après la borne : elle est exclue.
+  définition cas.date_d_application égal à |1983-12-30|
+  définition cas.appréciation_donation_entre_vifs_d_un_meuble égal à vrai
+  définition cas.appréciation_bijou_pierrerie_objet_d_art_ou_de_collection égal à vrai
+  définition cas.date_de_l_acte_de_donation égal à |2020-02-29|
+  définition cas.appréciation_borne_des_deux_ans_si_jour_inexistant égal à Absent
+  définition cas.appréciation_borne_des_dix_ans_si_jour_inexistant égal à Présent contenu |2010-02-28|
+  définition cas.ventes_publiques_du_même_bien_après_donation égal à []
+  définition cas.polices_couvrant_le_même_bien égal à [EvaluationMeublesDonnes776Police { -- appréciation_assurance_contre_le_vol_ou_l_incendie: vrai -- appréciation_souscripteur_visé: vrai -- appréciation_en_cours_à_la_donation: vrai -- date_de_conclusion: |2010-02-28| -- valeur_assurée_du_bien: 1 000 € }]
+  assertion (cas.renvoi_au_i_du_764 = (faux))
+  assertion (cas.plancher_d_assurance_en_euros = (Absent))
+
+```
