@@ -1,0 +1,170 @@
+#### Article R1255-9|LEGIARTI000031814181
+
+Le fait, pour la personne mentionnée à l'article D. 1253-2 et au dernier alinéa de l'article D. 1253-4, de transmettre des informations inexactes ou de ne pas faire connaître leur modification dans le délai fixé à ces articles, est puni de l'amende prévue pour les contraventions de la deuxième classe.
+
+Interface `TravR1255_9@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravR1255_9IssueInfraction:
+  -- InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+  -- AucuneInfraction
+  -- InfractionÀQualifier
+  -- InfractionHorsChamp
+
+déclaration champ d'application TravR1255_9:
+  entrée date_d_application contenu date
+  entrée personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 contenu booléen
+  entrée informations_inexactes_transmises contenu optionnel de booléen
+  entrée modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 contenu optionnel de booléen
+  interne informations_inexactes_établies contenu booléen
+  interne modification_non_communiquée_établie contenu booléen
+  interne informations_inexactes_inconnues contenu booléen
+  interne modification_non_communiquée_inconnue contenu booléen
+  résultat issue_infraction contenu TravR1255_9IssueInfraction
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR1255_9:
+  # LEGIARTI000031814181, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R1255-9 : « transmettre des informations inexactes » est établi quand la première branche est vraie.
+  définition informations_inexactes_établies égal à
+    selon informations_inexactes_transmises sous forme
+    -- Présent contenu fait_établi : fait_établi
+    -- Absent : faux
+
+  # Article R1255-9 : la première branche reste inconnue quand son fait n'est pas connu.
+  définition informations_inexactes_inconnues égal à
+    selon informations_inexactes_transmises sous forme
+    -- Présent contenu fait_connu : faux
+    -- Absent : vrai
+
+  # Article R1255-9 : « ne pas faire connaître leur modification dans le délai fixé » est la seconde branche du délit.
+  définition modification_non_communiquée_établie égal à
+    selon modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 sous forme
+    -- Présent contenu fait_établi : fait_établi
+    -- Absent : faux
+
+  # Article R1255-9 : la seconde branche reste inconnue quand son fait n'est pas connu.
+  définition modification_non_communiquée_inconnue égal à
+    selon modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 sous forme
+    -- Présent contenu fait_connu : faux
+    -- Absent : vrai
+
+  # Article R1255-9 : hors le cas de la personne mentionnée à l'article D. 1253-2 et au dernier alinéa de l'article D. 1253-4, le délit n'est pas constitué.
+  définition issue_infraction sous condition non personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 conséquence égal à InfractionHorsChamp
+
+  # Article R1255-9 : l'une des deux branches du délit étant établie, l'amende de deuxième classe s'applique.
+  définition issue_infraction sous condition personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 et (informations_inexactes_établies ou modification_non_communiquée_établie) conséquence égal à InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+
+  # Article R1255-9 : les deux branches étant connues et fausses, aucune infraction n'est retenue.
+  définition issue_infraction sous condition personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 et non informations_inexactes_établies et non modification_non_communiquée_établie et non informations_inexactes_inconnues et non modification_non_communiquée_inconnue conséquence égal à AucuneInfraction
+
+  # Article R1255-9 : aucune branche n'étant établie mais au moins une restant inconnue, l'infraction reste à qualifier.
+  définition issue_infraction sous condition personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 et non informations_inexactes_établies et non modification_non_communiquée_établie et (informations_inexactes_inconnues ou modification_non_communiquée_inconnue) conséquence égal à InfractionÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_9HorsChamp:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9HorsChamp:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la personne n'entre pas dans le champ, bien qu'une branche soit établie ; le défaut de qualité l'emporte.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à faux
+  définition cas.informations_inexactes_transmises égal à Présent contenu vrai
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Absent
+  assertion cas.issue_infraction = InfractionHorsChamp
+
+#[test]
+déclaration champ d'application TestTravR1255_9InformationsInexactes:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9InformationsInexactes:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la personne est dans le champ et la première branche est établie.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Présent contenu vrai
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Présent contenu faux
+  assertion cas.issue_infraction = InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_9ModificationNonCommuniquee:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9ModificationNonCommuniquee:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la personne est dans le champ et la seconde branche est établie.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Présent contenu faux
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Présent contenu vrai
+  assertion cas.issue_infraction = InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_9LesDeuxBranchesVraies:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9LesDeuxBranchesVraies:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : les deux branches alternatives sont établies en même temps.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Présent contenu vrai
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Présent contenu vrai
+  assertion cas.issue_infraction = InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_9AucuneInfraction:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9AucuneInfraction:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : les deux branches sont connues et fausses.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Présent contenu faux
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Présent contenu faux
+  assertion cas.issue_infraction = AucuneInfraction
+
+#[test]
+déclaration champ d'application TestTravR1255_9PremiereBrancheInconnue:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9PremiereBrancheInconnue:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la première branche est inconnue et la seconde est fausse.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Absent
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Présent contenu faux
+  assertion cas.issue_infraction = InfractionÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_9SecondeBrancheInconnue:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9SecondeBrancheInconnue:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la seconde branche est inconnue et la première est fausse.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Présent contenu faux
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Absent
+  assertion cas.issue_infraction = InfractionÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_9DeuxBranchesInconnues:
+  cas champ d'application TravR1255_9
+
+champ d'application TestTravR1255_9DeuxBranchesInconnues:
+  # LEGIARTI000031814181, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : aucune branche n'est connue.
+  définition cas.personne_mentionnée_à_l_article_D1253_2_ou_au_dernier_alinéa_de_l_article_D1253_4 égal à vrai
+  définition cas.informations_inexactes_transmises égal à Absent
+  définition cas.modification_des_informations_non_communiquée_dans_le_délai_fixé_par_D1253_2_ou_D1253_4 égal à Absent
+  assertion cas.issue_infraction = InfractionÀQualifier
+```

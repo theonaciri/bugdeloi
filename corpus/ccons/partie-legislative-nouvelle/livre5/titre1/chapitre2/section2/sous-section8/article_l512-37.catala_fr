@@ -1,0 +1,147 @@
+#### Article L512-37|LEGIARTI000032225041
+
+Le juge des libertés et de la détention peut ordonner la mainlevée de la mesure de consignation à tout moment. Elle est de droit dans tous les cas où les agents habilités ont constaté la conformité des marchandises consignées ou leur mise en conformité à la suite de l'engagement du responsable de leur première mise sur le marché ou de leur détenteur.
+
+Interface `ConsoL512_37@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'existence d'une mesure de consignation en cours et, pour chacune des deux constatations des agents habilités (conformité des marchandises consignées, mise en conformité à la suite de l'engagement du responsable ou du détenteur), une valeur optionnelle. La sortie dit si la mainlevée est de droit, si elle n'est pas de droit mais reste possible par ordonnance du juge des libertés et de la détention, si la situation est inconnue faute de constatation renseignée, ou si l'article est hors champ faute de mesure en cours.
+
+`Absent` signifie que la constatation n'est pas renseignée, jamais qu'elle est négative.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL512_37SituationDeLaMainlevée:
+  -- ConsoL512_37MainlevéeDeDroit
+  -- ConsoL512_37MainlevéeNonDeDroitMaisPossible
+  -- ConsoL512_37SituationInconnue
+  -- ConsoL512_37HorsChamp
+
+déclaration champ d'application ConsoL512_37:
+  entrée date_d_application contenu date
+  entrée mesure_de_consignation_en_cours contenu booléen
+  entrée conformité_des_marchandises_consignées_constatée_par_les_agents_habilités contenu optionnel de booléen
+  entrée mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités contenu optionnel de booléen
+  résultat situation_de_la_mainlevée contenu ConsoL512_37SituationDeLaMainlevée
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL512_37:
+  # LEGIARTI000032225041, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-37, première phrase : hors mesure de consignation en cours, l'article ne règle pas la mainlevée.
+  définition situation_de_la_mainlevée sous condition non mesure_de_consignation_en_cours conséquence égal à ConsoL512_37HorsChamp
+
+  # Article L512-37, deuxième phrase : la mainlevée est de droit si les agents habilités ont constaté la conformité des marchandises consignées ou leur mise en conformité.
+  définition situation_de_la_mainlevée sous condition
+    (mesure_de_consignation_en_cours et
+      ((conformité_des_marchandises_consignées_constatée_par_les_agents_habilités = Présent contenu vrai) ou
+        (mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités = Présent contenu vrai)))
+    conséquence égal à ConsoL512_37MainlevéeDeDroit
+
+  # Article L512-37, première phrase : à défaut de mainlevée de droit, le juge des libertés et de la détention peut toujours l'ordonner à tout moment ; elle n'est pas impossible.
+  définition situation_de_la_mainlevée sous condition
+    (mesure_de_consignation_en_cours et
+      (conformité_des_marchandises_consignées_constatée_par_les_agents_habilités = Présent contenu faux) et
+      (mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités = Présent contenu faux))
+    conséquence égal à ConsoL512_37MainlevéeNonDeDroitMaisPossible
+
+  # Article L512-37, deuxième phrase : aucune constatation n'est vraie et l'une au moins est Absent ; Absent n'est jamais négatif.
+  définition situation_de_la_mainlevée sous condition
+    (mesure_de_consignation_en_cours et
+      non ((conformité_des_marchandises_consignées_constatée_par_les_agents_habilités = Présent contenu vrai) ou
+        (mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités = Présent contenu vrai)) et
+      ((conformité_des_marchandises_consignées_constatée_par_les_agents_habilités = Absent) ou
+        (mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités = Absent)))
+    conséquence égal à ConsoL512_37SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_37HorsChamp:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37HorsChamp:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mesure de consignation en cours, donc hors champ.
+  définition cas.mesure_de_consignation_en_cours égal à faux
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Absent
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Absent
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_37MainleveeDeDroitParConformite:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37MainleveeDeDroitParConformite:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la conformité constatée suffit au « ou », la seconde constatation est négative.
+  définition cas.mesure_de_consignation_en_cours égal à vrai
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Présent contenu vrai
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Présent contenu faux
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37MainlevéeDeDroit
+
+#[test]
+déclaration champ d'application TestConsoL512_37MainleveeDeDroitParMiseEnConformite:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37MainleveeDeDroitParMiseEnConformite:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mise en conformité constatée suffit au « ou », la conformité est négative.
+  définition cas.mesure_de_consignation_en_cours égal à vrai
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Présent contenu faux
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Présent contenu vrai
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37MainlevéeDeDroit
+
+#[test]
+déclaration champ d'application TestConsoL512_37MainleveeDeDroitMalgreAbsence:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37MainleveeDeDroitMalgreAbsence:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une constatation absente n'empêche pas l'autre, vraie, d'ouvrir le droit à mainlevée.
+  définition cas.mesure_de_consignation_en_cours égal à vrai
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Absent
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Présent contenu vrai
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37MainlevéeDeDroit
+
+#[test]
+déclaration champ d'application TestConsoL512_37MainleveeNonDeDroitMaisPossible:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37MainleveeNonDeDroitMaisPossible:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux constatations sont négatives, la mainlevée n'est pas de droit mais le juge peut l'ordonner.
+  définition cas.mesure_de_consignation_en_cours égal à vrai
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Présent contenu faux
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Présent contenu faux
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37MainlevéeNonDeDroitMaisPossible
+
+#[test]
+déclaration champ d'application TestConsoL512_37SituationInconnueUneAbsente:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37SituationInconnueUneAbsente:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une constatation absente n'est pas négative, le droit à mainlevée reste inconnu.
+  définition cas.mesure_de_consignation_en_cours égal à vrai
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Absent
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Présent contenu faux
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_37SituationInconnueDeuxAbsentes:
+  cas champ d'application ConsoL512_37
+
+champ d'application TestConsoL512_37SituationInconnueDeuxAbsentes:
+  # LEGIARTI000032225041, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune constatation n'est renseignée.
+  définition cas.mesure_de_consignation_en_cours égal à vrai
+  définition cas.conformité_des_marchandises_consignées_constatée_par_les_agents_habilités égal à Absent
+  définition cas.mise_en_conformité_à_la_suite_de_l_engagement_du_responsable_ou_du_détenteur_constatée_par_les_agents_habilités égal à Absent
+  assertion cas.situation_de_la_mainlevée = ConsoL512_37SituationInconnue
+```

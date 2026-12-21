@@ -1,0 +1,90 @@
+#### Article L521-10|LEGIARTI000032224949
+
+Lorsqu'il est constaté que tout ou partie des produits n'est pas conforme à la réglementation en vigueur, les agents habilités peuvent en ordonner la mise en conformité, aux frais de l'opérateur, dans un délai qu'ils fixent. Si la mise en conformité n'est pas possible, l'autorité administrative peut ordonner par arrêté l'utilisation à d'autres fins, la réexportation ou la destruction des produits dans un délai qu'elle fixe. Ces mesures s'appliquent, le cas échéant, à l'ensemble des produits, y compris les éléments qui ne sont plus sous le contrôle direct de l'opérateur à qui elles incombent.
+
+Interface `ConsoL521_10@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL521_10MesureAlternative:
+  -- ConsoL521_10UtilisationÀDautresFins
+  -- ConsoL521_10Réexportation
+  -- ConsoL521_10Destruction
+
+déclaration énumération ConsoL521_10Résultat:
+  -- ConsoL521_10MiseEnConformitéOrdonnable
+  -- ConsoL521_10AlternativesOrdonnables contenu liste de ConsoL521_10MesureAlternative
+  -- ConsoL521_10RésultatÀQualifier
+  -- ConsoL521_10HorsChamp
+
+déclaration champ d'application ConsoL521_10:
+  entrée date_d_application contenu date
+  entrée constat_non_conformité contenu booléen
+  entrée mise_en_conformité_possible contenu optionnel de booléen
+  résultat résultat_des_mesures contenu ConsoL521_10Résultat
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL521_10:
+  # LEGIARTI000032224949, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L521-10, première phrase : hors constat de non-conformité, aucune mesure n'est ordonnable.
+  définition résultat_des_mesures sous condition non constat_non_conformité conséquence égal à ConsoL521_10HorsChamp
+
+  # Article L521-10, première et deuxième phrases : le constat est établi, mais la possibilité de mise en conformité n'est pas établie.
+  définition résultat_des_mesures sous condition constat_non_conformité et (mise_en_conformité_possible = Absent) conséquence égal à ConsoL521_10RésultatÀQualifier
+
+  # Article L521-10, première phrase : « les agents habilités peuvent en ordonner la mise en conformité ».
+  définition résultat_des_mesures sous condition constat_non_conformité et (mise_en_conformité_possible = Présent contenu vrai) conséquence égal à ConsoL521_10MiseEnConformitéOrdonnable
+
+  # Article L521-10, deuxième phrase : « l'utilisation à d'autres fins, la réexportation ou la destruction des produits ».
+  définition résultat_des_mesures sous condition constat_non_conformité et (mise_en_conformité_possible = Présent contenu faux) conséquence égal à ConsoL521_10AlternativesOrdonnables contenu [ConsoL521_10UtilisationÀDautresFins; ConsoL521_10Réexportation; ConsoL521_10Destruction]
+
+#[test]
+déclaration champ d'application TestConsoL521_10HorsChamp:
+  cas champ d'application ConsoL521_10
+
+champ d'application TestConsoL521_10HorsChamp:
+  # LEGIARTI000032224949, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le constat de non-conformité est faux, la mise en conformité serait sans objet.
+  définition cas.constat_non_conformité égal à faux
+  définition cas.mise_en_conformité_possible égal à Présent contenu vrai
+  assertion cas.résultat_des_mesures = ConsoL521_10HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL521_10Qualifier:
+  cas champ d'application ConsoL521_10
+
+champ d'application TestConsoL521_10Qualifier:
+  # LEGIARTI000032224949, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constat établi, possibilité de mise en conformité non établie.
+  définition cas.constat_non_conformité égal à vrai
+  définition cas.mise_en_conformité_possible égal à Absent
+  assertion cas.résultat_des_mesures = ConsoL521_10RésultatÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL521_10MiseEnConformite:
+  cas champ d'application ConsoL521_10
+
+champ d'application TestConsoL521_10MiseEnConformite:
+  # LEGIARTI000032224949, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constat établi et mise en conformité possible.
+  définition cas.constat_non_conformité égal à vrai
+  définition cas.mise_en_conformité_possible égal à Présent contenu vrai
+  assertion cas.résultat_des_mesures = ConsoL521_10MiseEnConformitéOrdonnable
+
+#[test]
+déclaration champ d'application TestConsoL521_10Alternatives:
+  cas champ d'application ConsoL521_10
+
+champ d'application TestConsoL521_10Alternatives:
+  # LEGIARTI000032224949, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constat établi et mise en conformité impossible.
+  définition cas.constat_non_conformité égal à vrai
+  définition cas.mise_en_conformité_possible égal à Présent contenu faux
+  assertion cas.résultat_des_mesures = ConsoL521_10AlternativesOrdonnables contenu [ConsoL521_10UtilisationÀDautresFins; ConsoL521_10Réexportation; ConsoL521_10Destruction]
+```

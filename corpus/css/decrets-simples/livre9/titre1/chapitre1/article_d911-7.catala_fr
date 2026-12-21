@@ -1,0 +1,102 @@
+#### Article D911-7|LEGIARTI000031808536
+
+Les salariés mentionnés au III de l'article L. 911-7-1 sont ceux dont la durée du contrat de travail ou du contrat de mission est inférieure ou égale à trois mois ou ceux dont la durée effective du travail prévue par ce contrat est inférieure ou égale à 15 heures par semaine.
+
+Interface `CssD911_7@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+La durée du contrat est reçue en mois et la durée effective en heures par semaine ; la sortie distingue le salarié concerné, non concerné, ou hors champ.
+
+```catala
+déclaration énumération CssD911_7TypeDeContrat:
+  -- ContratDeTravail
+  -- ContratDeMission
+  -- AutreSituationContractuelle
+
+déclaration énumération CssD911_7Issue:
+  -- SalariéConcerné
+  -- SalariéNonConcerné
+  -- SalariéHorsChamp
+
+déclaration champ d'application CssD911_7:
+  entrée date_d_application contenu date
+  entrée type_de_contrat contenu CssD911_7TypeDeContrat
+  entrée durée_contrat_mois contenu décimal
+  entrée durée_effective_hebdomadaire_heures contenu décimal
+  résultat issue_salarié_mentionné contenu CssD911_7Issue
+
+champ d'application CssD911_7:
+  # LEGIARTI000031808536, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article D911-7, alinéa unique : le texte ne vise que le contrat de travail et le contrat de mission.
+  définition issue_salarié_mentionné sous condition
+    type_de_contrat = AutreSituationContractuelle
+    conséquence égal à SalariéHorsChamp
+
+  # CSS, article D911-7, alinéa unique : durée du contrat ou de mission inférieure ou égale à trois mois, ou durée effective hebdomadaire inférieure ou égale à 15 heures.
+  définition issue_salarié_mentionné sous condition
+    (type_de_contrat = ContratDeTravail ou type_de_contrat = ContratDeMission)
+    et (durée_contrat_mois <= 3,0 ou durée_effective_hebdomadaire_heures <= 15,0)
+    conséquence égal à SalariéConcerné
+
+  # CSS, article D911-7, alinéa unique : ni la durée du contrat ni la durée effective hebdomadaire ne sont dans les bornes.
+  définition issue_salarié_mentionné sous condition
+    (type_de_contrat = ContratDeTravail ou type_de_contrat = ContratDeMission)
+    # CSS, article D911-7, alinéa unique : la durée du contrat dépasse trois mois.
+    et durée_contrat_mois > 3,0
+    # CSS, article D911-7, alinéa unique : la durée effective hebdomadaire dépasse 15 heures.
+    et durée_effective_hebdomadaire_heures > 15,0
+    conséquence égal à SalariéNonConcerné
+
+#[test]
+déclaration champ d'application TestCssD911_7DureeContrat:
+  cas champ d'application CssD911_7
+
+champ d'application TestCssD911_7DureeContrat:
+  # LEGIARTI000031808536, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; trois mois est la borne incluse.
+  définition cas.type_de_contrat égal à ContratDeTravail
+  définition cas.durée_contrat_mois égal à 3,0
+  définition cas.durée_effective_hebdomadaire_heures égal à 20,0
+  assertion cas.issue_salarié_mentionné = SalariéConcerné
+
+#[test]
+déclaration champ d'application TestCssD911_7DureeEffective:
+  cas champ d'application CssD911_7
+
+champ d'application TestCssD911_7DureeEffective:
+  # LEGIARTI000031808536, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 heures est la borne incluse pour un contrat de mission.
+  définition cas.type_de_contrat égal à ContratDeMission
+  définition cas.durée_contrat_mois égal à 4,0
+  définition cas.durée_effective_hebdomadaire_heures égal à 15,0
+  assertion cas.issue_salarié_mentionné = SalariéConcerné
+
+#[test]
+déclaration champ d'application TestCssD911_7HorsSeuils:
+  cas champ d'application CssD911_7
+
+champ d'application TestCssD911_7HorsSeuils:
+  # LEGIARTI000031808536, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux durées dépassent les seuils.
+  définition cas.type_de_contrat égal à ContratDeTravail
+  définition cas.durée_contrat_mois égal à 3,01
+  définition cas.durée_effective_hebdomadaire_heures égal à 15,01
+  assertion cas.issue_salarié_mentionné = SalariéNonConcerné
+
+#[test]
+déclaration champ d'application TestCssD911_7AutreSituation:
+  cas champ d'application CssD911_7
+
+champ d'application TestCssD911_7AutreSituation:
+  # LEGIARTI000031808536, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une autre situation contractuelle reste hors champ.
+  définition cas.type_de_contrat égal à AutreSituationContractuelle
+  définition cas.durée_contrat_mois égal à 1,0
+  définition cas.durée_effective_hebdomadaire_heures égal à 1,0
+  assertion cas.issue_salarié_mentionné = SalariéHorsChamp
+```

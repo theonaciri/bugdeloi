@@ -1,0 +1,83 @@
+#### Article L521-11|LEGIARTI000032224947
+
+Les frais résultant de la mise en œuvre des mesures prévues à l'article L. 521-10 sont à la charge des opérateurs désignés dans l'arrêté.
+
+Interface `ConsoL521_11@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'existence de mesures de l'article L. 521-10 et la désignation des opérateurs par l'arrêté ; la sortie attribue seulement la charge des frais, sans quantum.
+
+```catala
+déclaration énumération ConsoL521_11ChargeFrais:
+  -- ConsoL521_11FraisÀChargeDeLOpérateur
+  -- ConsoL521_11FraisNonÀChargeDeLOpérateur
+  -- ConsoL521_11ChargeÀQualifier
+  -- ConsoL521_11HorsChamp
+
+déclaration champ d'application ConsoL521_11:
+  entrée date_d_application contenu date
+  entrée mesures_l521_10_mises_en_œuvre contenu booléen
+  entrée opérateur_désigné_dans_l_arrêté contenu optionnel de booléen
+  résultat charge_des_frais contenu ConsoL521_11ChargeFrais
+
+champ d'application ConsoL521_11:
+  # LEGIARTI000032224947, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L521-11 : aucune mesure de l'article L. 521-10 mise en œuvre, l'article ne s'applique pas.
+  définition charge_des_frais sous condition non mesures_l521_10_mises_en_œuvre conséquence égal à ConsoL521_11HorsChamp
+
+  # Article L521-11 : les frais sont à la charge des opérateurs désignés dans l'arrêté ; une désignation
+  # inconnue (arrêté non versé) reste à qualifier.
+  définition charge_des_frais sous condition mesures_l521_10_mises_en_œuvre conséquence égal à
+    selon opérateur_désigné_dans_l_arrêté sous forme
+    -- Présent contenu désigné : si désigné alors ConsoL521_11FraisÀChargeDeLOpérateur sinon ConsoL521_11FraisNonÀChargeDeLOpérateur
+    -- Absent : ConsoL521_11ChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL521_11OpérateurDésigné:
+  cas champ d'application ConsoL521_11
+
+champ d'application TestConsoL521_11OpérateurDésigné:
+  # LEGIARTI000032224947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des mesures sont mises en œuvre et l'opérateur est désigné.
+  définition cas.mesures_l521_10_mises_en_œuvre égal à vrai
+  définition cas.opérateur_désigné_dans_l_arrêté égal à Présent contenu vrai
+  assertion cas.charge_des_frais = ConsoL521_11FraisÀChargeDeLOpérateur
+
+#[test]
+déclaration champ d'application TestConsoL521_11OpérateurNonDésigné:
+  cas champ d'application ConsoL521_11
+
+champ d'application TestConsoL521_11OpérateurNonDésigné:
+  # LEGIARTI000032224947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des mesures sont mises en œuvre mais l'arrêté ne désigne pas l'opérateur.
+  définition cas.mesures_l521_10_mises_en_œuvre égal à vrai
+  définition cas.opérateur_désigné_dans_l_arrêté égal à Présent contenu faux
+  assertion cas.charge_des_frais = ConsoL521_11FraisNonÀChargeDeLOpérateur
+
+#[test]
+déclaration champ d'application TestConsoL521_11DésignationInconnue:
+  cas champ d'application ConsoL521_11
+
+champ d'application TestConsoL521_11DésignationInconnue:
+  # LEGIARTI000032224947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des mesures sont mises en œuvre mais l'arrêté n'est pas versé, la désignation est inconnue.
+  définition cas.mesures_l521_10_mises_en_œuvre égal à vrai
+  définition cas.opérateur_désigné_dans_l_arrêté égal à Absent
+  assertion cas.charge_des_frais = ConsoL521_11ChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL521_11HorsChamp:
+  cas champ d'application ConsoL521_11
+
+champ d'application TestConsoL521_11HorsChamp:
+  # LEGIARTI000032224947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mesure de l'article L. 521-10 n'est mise en œuvre, même si l'opérateur est désigné.
+  définition cas.mesures_l521_10_mises_en_œuvre égal à faux
+  définition cas.opérateur_désigné_dans_l_arrêté égal à Présent contenu vrai
+  assertion cas.charge_des_frais = ConsoL521_11HorsChamp
+```

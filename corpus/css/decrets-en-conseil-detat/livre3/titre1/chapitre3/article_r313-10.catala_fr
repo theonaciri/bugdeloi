@@ -1,0 +1,259 @@
+#### Article R313-10|LEGIARTI000031827897
+
+La détermination du droit aux prestations en espèces, en application des dispositions des articles L. 313-1 et L. 341-2, est effectuée au vu de l'attestation prévue à l'article R. 323-10. Toutefois, en ce qui concerne la prise en charge des frais de santé, l'attestation ci-dessus mentionnée pourra être remplacée par les pièces prévues à l'article L. 143-3 du code du travail, à condition que ces pièces portent la mention du numéro sous lequel l'employeur effectue le versement des cotisations de sécurité sociale dues pour les travailleurs qu'il emploie, ainsi que du nom et de l'adresse de l'organisme auquel l'employeur verse ces cotisations. Un arrêté du ministre chargé de la sécurité sociale fixe les modalités selon lesquelles l'assuré qui demande le bénéfice des prestations doit justifier qu'à la date à laquelle est survenu le fait ouvrant droit aux prestations il avait la qualité de salarié ou assimilé au sens de la législation sur les assurances sociales.
+
+Interface `CssR313_10JustificationDroitPrestations@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la nature de la prestation, l'état de l'attestation R. 323-10 et des pièces L. 143-3 avec leurs mentions, ainsi que, s'il est connu, le respect des modalités fixées par l'arrêté. La sortie indique si la justification est recevable, non recevable, ou reste à qualifier.
+
+```catala
+déclaration énumération CssR313_10NaturePrestation:
+  -- PrestationsEnEspèces
+  -- FraisDeSanté
+
+déclaration énumération CssR313_10ÉtatPièce:
+  -- PiècePrésente
+  -- PièceAbsente
+  -- PièceInconnue
+
+déclaration énumération CssR313_10IssueJustification:
+  -- JustificationRecevable
+  -- JustificationNonRecevable
+  -- JustificationÀQualifier
+
+déclaration champ d'application CssR313_10JustificationDroitPrestations:
+  entrée date_d_application contenu date
+  entrée nature_prestation contenu CssR313_10NaturePrestation
+  entrée attestation_R323_10_présentée contenu CssR313_10ÉtatPièce
+  entrée pièces_L143_3_code_travail_présentées contenu CssR313_10ÉtatPièce
+  entrée pièces_L143_3_mentions_employeur_et_organisme contenu CssR313_10ÉtatPièce
+  entrée appréciation_modalités_arrêté_respectées contenu optionnel de booléen
+  interne issue_des_mentions contenu CssR313_10IssueJustification
+  interne issue_des_pièces_L143_3 contenu CssR313_10IssueJustification
+  interne issue_de_l_attestation contenu CssR313_10IssueJustification
+  interne issue_au_vu_des_pièces contenu CssR313_10IssueJustification
+  interne issue_après_modalités contenu CssR313_10IssueJustification
+  résultat issue_justification contenu CssR313_10IssueJustification
+
+champ d'application CssR313_10JustificationDroitPrestations:
+  # LEGIARTI000031827897, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article R313-10, deuxième phrase : mentions que doivent porter les pièces L. 143-3.
+  définition issue_des_mentions égal à
+    selon pièces_L143_3_mentions_employeur_et_organisme sous forme
+    -- PiècePrésente : JustificationRecevable
+    -- PièceAbsente : JustificationNonRecevable
+    -- PièceInconnue : JustificationÀQualifier
+
+  # CSS, article R313-10, deuxième phrase : un manque connu rend les pièces insuffisantes ; une incertitude sans manquement connu laisse la justification à qualifier.
+  définition issue_des_pièces_L143_3 égal à
+    selon pièces_L143_3_code_travail_présentées sous forme
+    -- PiècePrésente : issue_des_mentions
+    -- PièceAbsente : JustificationNonRecevable
+    -- PièceInconnue : si issue_des_mentions = JustificationRecevable alors JustificationÀQualifier sinon issue_des_mentions
+
+  # CSS, article R313-10, première phrase : l'attestation R. 323-10 justifie le droit ; son absence le retire et son incertitude laisse à qualifier.
+  définition issue_de_l_attestation égal à
+    selon attestation_R323_10_présentée sous forme
+    -- PiècePrésente : JustificationRecevable
+    -- PièceAbsente : JustificationNonRecevable
+    -- PièceInconnue : JustificationÀQualifier
+
+  # CSS, article R313-10, première et deuxième phrases : pour les frais de santé, les pièces L. 143-3 peuvent remplacer une attestation qui n'est pas présentée.
+  définition issue_au_vu_des_pièces égal à
+    selon nature_prestation sous forme
+    -- PrestationsEnEspèces : issue_de_l_attestation
+    -- FraisDeSanté : si issue_de_l_attestation = JustificationRecevable alors JustificationRecevable sinon issue_des_pièces_L143_3
+
+  # CSS, article R313-10, troisième phrase : les modalités fixées par l'arrêté sont appréciées si elles sont connues ; leur absence laisse la justification à qualifier, sans valeur par défaut.
+  définition issue_après_modalités égal à
+    selon appréciation_modalités_arrêté_respectées sous forme
+    -- Présent contenu appréciation : si appréciation alors issue_au_vu_des_pièces sinon JustificationNonRecevable
+    -- Absent : JustificationÀQualifier
+
+  # CSS, article R313-10 : un manquement connu aux pièces ou aux modalités rend la justification non recevable.
+  définition issue_justification égal à
+    si issue_au_vu_des_pièces = JustificationNonRecevable alors JustificationNonRecevable
+    sinon issue_après_modalités
+
+#[test]
+déclaration champ d'application TestCssR313_10EspecesAttestationPresenteeModalitesRespectees:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10EspecesAttestationPresenteeModalitesRespectees:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation présentée et modalités respectées, donc justification recevable.
+  définition cas.nature_prestation égal à PrestationsEnEspèces
+  définition cas.attestation_R323_10_présentée égal à PiècePrésente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  assertion cas.issue_justification = JustificationRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10EspecesAttestationPresenteeModalitesAbsentes:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10EspecesAttestationPresenteeModalitesAbsentes:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation présentée mais modalités inconnues, donc justification à qualifier.
+  définition cas.nature_prestation égal à PrestationsEnEspèces
+  définition cas.attestation_R323_10_présentée égal à PiècePrésente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  assertion cas.issue_justification = JustificationÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR313_10EspecesAttestationPresenteeModalitesNonRespectees:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10EspecesAttestationPresenteeModalitesNonRespectees:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation présentée mais modalités non respectées, donc justification non recevable.
+  définition cas.nature_prestation égal à PrestationsEnEspèces
+  définition cas.attestation_R323_10_présentée égal à PiècePrésente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu faux
+  assertion cas.issue_justification = JustificationNonRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10EspecesAttestationAbsente:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10EspecesAttestationAbsente:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation absente, donc justification non recevable.
+  définition cas.nature_prestation égal à PrestationsEnEspèces
+  définition cas.attestation_R323_10_présentée égal à PièceAbsente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  assertion cas.issue_justification = JustificationNonRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10EspecesAttestationInconnue:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10EspecesAttestationInconnue:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation inconnue, donc justification à qualifier.
+  définition cas.nature_prestation égal à PrestationsEnEspèces
+  définition cas.attestation_R323_10_présentée égal à PièceInconnue
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  assertion cas.issue_justification = JustificationÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR313_10EspecesAttestationInconnueModalitesNonRespectees:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10EspecesAttestationInconnueModalitesNonRespectees:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un manquement connu aux modalités n'est pas masqué par l'incertitude sur l'attestation.
+  définition cas.nature_prestation égal à PrestationsEnEspèces
+  définition cas.attestation_R323_10_présentée égal à PièceInconnue
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu faux
+  assertion cas.issue_justification = JustificationNonRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10SanteAttestationPresenteePiecesAbsentes:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10SanteAttestationPresenteePiecesAbsentes:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'attestation présentée suffit, même si les pièces sont absentes.
+  définition cas.nature_prestation égal à FraisDeSanté
+  définition cas.attestation_R323_10_présentée égal à PiècePrésente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceAbsente
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceAbsente
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  assertion cas.issue_justification = JustificationRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10SantePiecesPresentesMentionsPresentes:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10SantePiecesPresentesMentionsPresentes:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les pièces remplacent l'attestation absente et portent les mentions, donc justification recevable.
+  définition cas.nature_prestation égal à FraisDeSanté
+  définition cas.attestation_R323_10_présentée égal à PièceAbsente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PiècePrésente
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PiècePrésente
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  assertion cas.issue_justification = JustificationRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10SantePiecesPresentesMentionsAbsentes:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10SantePiecesPresentesMentionsAbsentes:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièces présentes mais mentions absentes, donc justification non recevable.
+  définition cas.nature_prestation égal à FraisDeSanté
+  définition cas.attestation_R323_10_présentée égal à PièceAbsente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PiècePrésente
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PièceAbsente
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  assertion cas.issue_justification = JustificationNonRecevable
+
+#[test]
+déclaration champ d'application TestCssR313_10SantePiecesInconnuesMentionsPresentes:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10SantePiecesInconnuesMentionsPresentes:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièces inconnues sans manquement connu, donc justification à qualifier.
+  définition cas.nature_prestation égal à FraisDeSanté
+  définition cas.attestation_R323_10_présentée égal à PièceAbsente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PièceInconnue
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PiècePrésente
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  assertion cas.issue_justification = JustificationÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR313_10SantePiecesPresentesMentionsPresentesModalitesAbsentes:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10SantePiecesPresentesMentionsPresentesModalitesAbsentes:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièces et mentions présentes mais modalités inconnues, donc justification à qualifier.
+  définition cas.nature_prestation égal à FraisDeSanté
+  définition cas.attestation_R323_10_présentée égal à PièceAbsente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PiècePrésente
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PiècePrésente
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  assertion cas.issue_justification = JustificationÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR313_10SantePiecesPresentesMentionsPresentesModalitesNonRespectees:
+  cas champ d'application CssR313_10JustificationDroitPrestations
+
+champ d'application TestCssR313_10SantePiecesPresentesMentionsPresentesModalitesNonRespectees:
+  # LEGIARTI000031827897, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièces et mentions présentes mais modalités non respectées, donc justification non recevable.
+  définition cas.nature_prestation égal à FraisDeSanté
+  définition cas.attestation_R323_10_présentée égal à PièceAbsente
+  définition cas.pièces_L143_3_code_travail_présentées égal à PiècePrésente
+  définition cas.pièces_L143_3_mentions_employeur_et_organisme égal à PiècePrésente
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu faux
+  assertion cas.issue_justification = JustificationNonRecevable
+```
