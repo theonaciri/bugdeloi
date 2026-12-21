@@ -1,0 +1,90 @@
+#### Article L633-3|LEGIARTI000031726860
+
+A titre dérogatoire, dans les établissements sociaux et médico-sociaux relevant des 6°, 7° et 12° du I de l'article L. 312-1 du code de l'action sociale et des familles, la durée du contrat prévu à l'article L. 633-2 du présent code est celle du contrat de séjour conclu entre le résident et le gestionnaire en application des articles L. 311-4 ou L. 342-1 du code de l'action sociale et des familles. Les clauses et mentions obligatoires prévues au présent chapitre peuvent être insérées dans le contrat de séjour. Pour les établissements mentionnés au premier alinéa du présent article, le règlement de fonctionnement mentionné à l'article L. 311-7 du code de l'action sociale et des familles tient lieu de règlement intérieur.
+
+Interface `ContratLogementFoyer@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+Le champ d'application reçoit la date d'application, le rattachement de l'établissement aux catégories 6°, 7° et 12° du I de l'article L. 312-1 du code de l'action sociale et des familles et, le cas échéant, la durée du contrat de séjour ; il rend la durée retenue et indique si le règlement de fonctionnement tient lieu de règlement intérieur.
+
+```catala
+déclaration énumération ContratLogementFoyerDurée:
+  -- DuréeDuContratDeSéjour contenu durée
+  -- DuréeDeDroitCommun
+  -- DuréeInconnue
+
+déclaration champ d'application ContratLogementFoyer:
+  entrée date_d_application contenu date
+  entrée établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 contenu booléen
+  entrée durée_du_contrat_de_séjour contenu optionnel de durée
+  résultat durée_retenue contenu ContratLogementFoyerDurée
+  résultat règlement_de_fonctionnement_tient_lieu_de_règlement_intérieur contenu booléen
+
+champ d'application ContratLogementFoyer:
+  # LEGIARTI000031726860, version applicable du 2015-12-30 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+
+  # Article L633-3, premier alinéa, première phrase : à titre dérogatoire, dans les établissements relevant des 6°, 7° et 12° du I de L. 312-1 du CASF, la durée est celle du contrat de séjour ; une durée non reçue est inconnue.
+  définition durée_retenue sous condition établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 conséquence égal à
+    selon durée_du_contrat_de_séjour sous forme
+    -- Présent contenu durée_du_séjour : DuréeDuContratDeSéjour contenu durée_du_séjour
+    -- Absent : DuréeInconnue
+
+  # Article L633-3, premier alinéa, première phrase : hors de ces établissements, la durée est celle du contrat de logement-foyer de droit commun.
+  définition durée_retenue sous condition non établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 conséquence égal à DuréeDeDroitCommun
+
+  # Article L633-3, premier alinéa, troisième phrase : pour ces établissements, le règlement de fonctionnement mentionné à L. 311-7 du CASF tient lieu de règlement intérieur.
+  définition règlement_de_fonctionnement_tient_lieu_de_règlement_intérieur égal à
+    établissement_relevant_des_6_7_ou_12_du_I_de_L312_1
+
+#[test]
+déclaration champ d'application TestContratLogementFoyerDuréeDuSéjour:
+  cas champ d'application ContratLogementFoyer
+
+champ d'application TestContratLogementFoyerDuréeDuSéjour:
+  # LEGIARTI000031726860, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : établissement visé et contrat de séjour de 12 mois, valeurs absentes du texte ; la durée retenue est celle du contrat de séjour et le règlement de fonctionnement tient lieu de règlement intérieur.
+  définition cas.établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 égal à vrai
+  définition cas.durée_du_contrat_de_séjour égal à Présent contenu 12 mois
+  assertion cas.durée_retenue = DuréeDuContratDeSéjour contenu 12 mois
+  assertion cas.règlement_de_fonctionnement_tient_lieu_de_règlement_intérieur = vrai
+
+#[test]
+déclaration champ d'application TestContratLogementFoyerDuréeInconnue:
+  cas champ d'application ContratLogementFoyer
+
+champ d'application TestContratLogementFoyerDuréeInconnue:
+  # LEGIARTI000031726860, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : établissement visé et durée du contrat de séjour absente, valeurs choisies pour le test ; la durée retenue est inconnue et le règlement de fonctionnement tient lieu de règlement intérieur.
+  définition cas.établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 égal à vrai
+  définition cas.durée_du_contrat_de_séjour égal à Absent
+  assertion cas.durée_retenue = DuréeInconnue
+  assertion cas.règlement_de_fonctionnement_tient_lieu_de_règlement_intérieur = vrai
+
+#[test]
+déclaration champ d'application TestContratLogementFoyerDuréeDeDroitCommunAvecDurée:
+  cas champ d'application ContratLogementFoyer
+
+champ d'application TestContratLogementFoyerDuréeDeDroitCommunAvecDurée:
+  # LEGIARTI000031726860, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : établissement non visé avec une durée de séjour de 6 mois, valeurs choisies pour le test ; la durée de droit commun s'applique et le règlement intérieur de droit commun demeure applicable.
+  définition cas.établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 égal à faux
+  définition cas.durée_du_contrat_de_séjour égal à Présent contenu 6 mois
+  assertion cas.durée_retenue = DuréeDeDroitCommun
+  assertion cas.règlement_de_fonctionnement_tient_lieu_de_règlement_intérieur = faux
+
+#[test]
+déclaration champ d'application TestContratLogementFoyerDuréeDeDroitCommunSansDurée:
+  cas champ d'application ContratLogementFoyer
+
+champ d'application TestContratLogementFoyerDuréeDeDroitCommunSansDurée:
+  # LEGIARTI000031726860, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : établissement non visé et durée du contrat de séjour absente, valeurs choisies pour le test ; la durée de droit commun s'applique et le règlement intérieur de droit commun demeure applicable.
+  définition cas.établissement_relevant_des_6_7_ou_12_du_I_de_L312_1 égal à faux
+  définition cas.durée_du_contrat_de_séjour égal à Absent
+  assertion cas.durée_retenue = DuréeDeDroitCommun
+  assertion cas.règlement_de_fonctionnement_tient_lieu_de_règlement_intérieur = faux
+```
