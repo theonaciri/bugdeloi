@@ -17,9 +17,11 @@ function translationIntegrated(legiarti: SQL | AnyPgColumn) {
     and (${articleStatus.level} in ('N2', 'N3', 'N4') or ${translatedReference}))`
 }
 
-/** Écarte une traduction rendue dont l'article a été traduit entre-temps : la refaire ne changerait rien. */
-export const neededDeskTask = sql`not (${deskTask.role} = 'translate'
-  and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})`
+/** Écarte une analyse ou une traduction rendue dont l'étape a été franchie entre-temps par une autre voie. */
+export const neededDeskTask = sql`(not (${deskTask.role} = 'translate'
+  and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})
+  and not (${deskTask.role} = 'analyst' and exists (select 1 from ${articleStatus}
+    where ${articleStatus.articleId} = ${deskTask.payload}->>'node' and ${articleStatus.level} <> 'N0')))`
 
 /**
  * Articles pour lesquels le guichet créerait une tâche au prochain appel.

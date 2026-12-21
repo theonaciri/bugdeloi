@@ -1,0 +1,876 @@
+/**
+ * Fiche d'analyse par formulaire. L'agent répond à des questions fermées sur un texte déjà découpé ; ce module
+ * contrôle ses réponses puis écrit la fiche : en-tête, citation, empreinte, noms et déclaration Catala.
+ *
+ * Trois familles d'erreurs disparaissent par construction : citation inexacte, syntaxe ou nom Catala invalide,
+ * et confusion entre « faux », « inconnu », « hors champ » et « à qualifier » (AGENTS.md §7 bis, point 2). Une
+ * erreur de compréhension reste possible : la seconde lecture et la relecture s'en chargent.
+ */
+import { CODES, legifranceArticleUrl, normalizeLegalText } from './legi.ts'
+
+export const CLASSES = ['calculable', 'appreciation', 'hors_perimetre'] as const
+export type Classe = (typeof CLASSES)[number]
+export const USAGES = ['seuil', 'taux', 'montant', 'delai', 'date', 'nombre', 'hors_perimetre'] as const
+export type Usage = (typeof USAGES)[number]
+export const CAS = ['courant', 'limite', 'inconnu', 'hors_champ'] as const
+export type Cas = (typeof CAS)[number]
+
+export interface Segment {
+  id: string
+  texte: string
+}
+export interface Mesure {
+  id: string
+  segment: string
+  texte: string
+  /** Le texte compare une valeur à cette mesure (« au moins », « supérieur à ») : la borne doit être essayée. */
+  borne: boolean
+}
+export interface ArticleSource {
+  legiarti: string
+  textId: string
+  num: string | null
+  dateDebut: string
+  dateFin: string | null
+  html: string
+  text: string
+  sha256: string
+  sections: string[]
+  nota: string | null
+}
+
+export interface Champ {
+  nom: string
+  type: string
+  sens: string
+}
+export interface FicheForm {
+  segments: { id: string; classe: Classe; raison: string }[]
+  mesures: { id: string; usage: Usage; explication: string }[]
+  entrees: Champ[]
+  resultats: Champ[]
+  enumerations: { nom: string; variantes: { nom: string; type?: string; sens: string }[] }[]
+  structures: { nom: string; champs: Champ[] }[]
+  regles: { segments: string[]; si: string; alors: string; sauf?: string }[]
+  exemples: { cas: Cas; mesures: string[]; donnees: string; resultat: string }[]
+  ambiguites: {
+    segment: string
+    question: string
+    lectures: { lecture: string; exemple: string; resultat: string }[]
+  }[]
+  confirmations: string[]
+}
+
+export interface Erreur {
+  /** Identifiant stable : c'est lui que le registre des erreurs compte. */
+  code: string
+  message: string
+}
+
+// ─── Découpage du texte ─────────────────────────────────────────────────────────────────────────
+
+const MAX_SEGMENTS = 80
+
+function phrases(text: string): string[] {
+  return text
+    .split(/(?<=[.;])\s+(?=[A-ZÉÈÀÊÎÔ])/)
+    .reduce<string[]>((all, part) => {
+      const last = all.at(-1)
+      if (
+        last !== undefined &&
+        /\b(?:[LRDA]\*?|art|al|n°)\.?$|(?:^|\s)[IVX]+\s*\.?$|^[a-z0-9]{1,3}[.)]$/i.test(last)
+      )
+        all[all.length - 1] = `${last} ${part}`
+      else all.push(part)
+      return all
+    }, [])
+    .filter(Boolean)
+}
+
+/** Alinéas officiels, puis phrases : `A2.1` est la première phrase de l'alinéa 2. */
+export function decouper(html: string): Segment[] {
+  const alineas = html
+    .split(/<br\s*\/?>|<\/p>|<\/tr>|<\/div>|<\/li>/gi)
+    .map((part) => normalizeLegalText(part.replace(/<\/t[dh]>/gi, ' | ')))
+    .filter((part) => /[\p{L}\p{N}]/u.test(part))
+  const fins = alineas.flatMap((texte, i) => {
+    const parts = phrases(texte)
+    return parts.length > 1
+      ? parts.map((phrase, j) => ({ id: `A${i + 1}.${j + 1}`, texte: phrase }))
+      : [{ id: `A${i + 1}`, texte }]
+  })
+  return fins.length <= MAX_SEGMENTS ? fins : alineas.map((texte, i) => ({ id: `A${i + 1}`, texte }))
+}
+
+const MOT_NOMBRE =
+  '(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt(?:-(?:et-un|deux|trois|quatre|cinq|six|sept|huit|neuf))?|trente|quarante|quarante-huit|cinquante|soixante(?:-(?:douze|quinze|dix))?|quatre-vingts?(?:-dix)?|cent|deux cents|mille)'
+const NOMBRE = `(?:\\d{1,3}(?:[ .]\\d{3})+|\\d+)(?:,\\d+)?`
+const MOIS = '(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)'
+const MESURES = new RegExp(
+  [
+    `${NOMBRE}\\s*(?:millions? d')?(?:€|euros?|francs?|centimes?)`,
+    `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
+    `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
+    `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?)(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
+    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
+    `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
+  ].join('|'),
+  'giu',
+)
+const DATE_DE_TEXTE =
+  /(?:loi|décret|ordonnance|arrêté|règlement|directive|décision|convention|accord)[^.;]{0,80}\bdu\s*$/iu
+
+const COMPARAISON =
+  "(?:au moins|au plus|plus de|moins de|jusqu'à|(?:supérieure?s?|inférieure?s?|égale?s?)(?: ou égale?s?)? à|excède(?:nt|r)?|dépasse(?:nt|r)?|atteint|atteignent|au-delà de|en deçà de|à partir de|minimum de|maximum de|dans la limite de)"
+const COMPARE = new RegExp(`^${COMPARAISON}`, 'iu')
+const COMPARE_AVANT = new RegExp(
+  `${COMPARAISON}\\s*(?:un |une |la |le |les |l')?(?:montant de |somme de |durée de |délai de |seuil de |taux de )?$`,
+  'iu',
+)
+
+/** Montants, taux, délais, dates et seuils que l'agent doit tous expliquer. */
+export function relever(segments: Segment[]): Mesure[] {
+  const mesures: Mesure[] = []
+  for (const { id, texte } of segments) {
+    for (const match of texte.matchAll(MESURES)) {
+      const before = texte.slice(0, match.index)
+      if (/[\p{L}\p{N}]$/u.test(before) || DATE_DE_TEXTE.test(before)) continue
+      const mesure = match[0].trim()
+      const borne = COMPARE.test(mesure) || COMPARE_AVANT.test(before)
+      mesures.push({ id: `M${mesures.length + 1}`, segment: id, texte: mesure, borne })
+    }
+  }
+  return mesures
+}
+
+/** Tournures qui posent souvent une condition : les classer « hors périmètre » demande une confirmation. */
+const REGLE =
+  /(?<![\p{L}\p{N}_])(?:lorsqu[e']|en cas d[e']|sous réserve|à défaut|à condition|sauf|sans délai|préalablement|au plus tard|dans (?:un|le) délai|au moins|supérieure?s?|inférieure?s?|excède|atteint|doit|doivent|ne peu(?:t|vent)|à peine de|au prorata|proportionnel|réparti|calculée?s?|fixée? à|égale?s? à|a droit|ont droit|est (?:due?|versée?|accordée?|attribuée?|refusée?|suspendue?|supprimée?|prononcée?)|est (?:interdit|exonéré|exclu|réputé|dispensé))/iu
+
+export function poseUneRegle(texte: string): boolean {
+  return REGLE.test(texte)
+}
+
+// ─── Lecture du formulaire ──────────────────────────────────────────────────────────────────────
+
+const LISTES = [
+  'segments',
+  'mesures',
+  'entrees',
+  'resultats',
+  'enumerations',
+  'structures',
+  'regles',
+  'exemples',
+  'ambiguites',
+  'confirmations',
+] as const
+
+function objet(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+function texteDe(value: unknown): string {
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (typeof value !== 'string') return ''
+  return (
+    value
+      // Ni titre, ni citation, ni bloc, ni lien Markdown : la prose de l'agent reste du texte.
+      .replace(/[`#<>\\]/g, '')
+      .replace(/\[/g, '(')
+      .replace(/\]/g, ')')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200)
+  )
+}
+function listeDe(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value
+  return value === undefined || value === null || value === '' ? [] : [value]
+}
+const textes = (value: unknown) => listeDe(value).map(texteDe).filter(Boolean)
+/** Une clé sans accent, tolérante aux variantes qu'un modèle écrit (`délai`, `Hors périmètre`). */
+function cle(value: unknown): string {
+  return texteDe(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
+}
+const champ = (value: unknown): Champ => {
+  const o = objet(value)
+  return { nom: texteDe(o.nom), type: texteDe(o.type), sens: texteDe(o.sens) }
+}
+
+/** Ramène un JSON quelconque à la forme attendue. Les valeurs absentes deviennent vides ; le contrôle les refuse. */
+export function lireFormulaire(input: unknown): FicheForm {
+  let raw = input
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw)
+    } catch {
+      raw = {}
+    }
+  }
+  const o = objet(raw)
+  const l = Object.fromEntries(LISTES.map((name) => [name, listeDe(o[name]).slice(0, 2000)])) as Record<
+    (typeof LISTES)[number],
+    unknown[]
+  >
+  return {
+    segments: l.segments.map((v) => {
+      const s = objet(v)
+      return { id: texteDe(s.id), classe: cle(s.classe) as Classe, raison: texteDe(s.raison) }
+    }),
+    mesures: l.mesures.map((v) => {
+      const m = objet(v)
+      return { id: texteDe(m.id), usage: cle(m.usage) as Usage, explication: texteDe(m.explication) }
+    }),
+    entrees: l.entrees.map(champ),
+    resultats: l.resultats.map(champ),
+    enumerations: l.enumerations.map((v) => {
+      const e = objet(v)
+      return {
+        nom: texteDe(e.nom),
+        variantes: listeDe(e.variantes).map((w) => {
+          if (typeof w === 'string') return { nom: texteDe(w), sens: '' }
+          const { nom, type, sens } = champ(w)
+          return type ? { nom, type, sens } : { nom, sens }
+        }),
+      }
+    }),
+    structures: l.structures.map((v) => {
+      const s = objet(v)
+      return { nom: texteDe(s.nom), champs: listeDe(s.champs).map(champ) }
+    }),
+    regles: l.regles.map((v) => {
+      const r = objet(v)
+      const sauf = texteDe(r.sauf)
+      return {
+        segments: textes(r.segments ?? r.segment),
+        si: texteDe(r.si),
+        alors: texteDe(r.alors),
+        ...(sauf ? { sauf } : {}),
+      }
+    }),
+    exemples: l.exemples.map((v) => {
+      const e = objet(v)
+      return {
+        cas: cle(e.cas) as Cas,
+        mesures: textes(e.mesures),
+        donnees: texteDe(e.donnees),
+        resultat: texteDe(e.resultat),
+      }
+    }),
+    ambiguites: l.ambiguites.map((v) => {
+      const a = objet(v)
+      return {
+        segment: texteDe(a.segment),
+        question: texteDe(a.question),
+        lectures: listeDe(a.lectures).map((w) => {
+          const r = objet(w)
+          return { lecture: texteDe(r.lecture), exemple: texteDe(r.exemple), resultat: texteDe(r.resultat) }
+        }),
+      }
+    }),
+    confirmations: textes(l.confirmations),
+  }
+}
+
+// ─── Noms et types Catala ───────────────────────────────────────────────────────────────────────
+
+const RESERVES = new Set(
+  'résultat entrée interne contexte donnée condition conséquence état étiquette exception type règle structure somme contenu date durée argent entier décimal booléen an mois jour minimum maximum définition assertion déclaration champ dans et ou non si alors sinon avec selon de liste optionnel vrai faux nombre pour tout existe parmi tel que on a soit égal sous forme rempli'.split(
+    ' ',
+  ),
+)
+
+function mots(nom: string): string[] {
+  return nom
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+}
+export function nomVariable(nom: string): string {
+  const base = mots(nom).join('_').toLowerCase()
+  if (!base) return ''
+  const sure = /^\p{L}/u.test(base) ? base : `n_${base}`
+  return RESERVES.has(sure) ? `${sure}_retenu` : sure
+}
+export function nomType(nom: string): string {
+  const base = mots(nom)
+    .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
+    .join('')
+  return !base || /^\p{Lu}/u.test(base) ? base : `N${base}`
+}
+
+const PRIMITIFS: Record<string, string> = {
+  booleen: 'booléen',
+  bool: 'booléen',
+  boolean: 'booléen',
+  oui_non: 'booléen',
+  argent: 'argent',
+  montant: 'argent',
+  entier: 'entier',
+  nombre: 'entier',
+  decimal: 'décimal',
+  taux: 'décimal',
+  date: 'date',
+  duree: 'durée',
+}
+/** Type prêt à l'emploi : un fait daté a toujours trois états. */
+const FAIT_DATE = 'fait_date'
+
+interface TypeLu {
+  liste: boolean
+  base: string
+  primitif: boolean
+}
+function lireType(type: string, connus: Set<string>): TypeLu | null {
+  let reste = type.trim()
+  // L'inconnu est ajouté par le serveur : « optionnel » est lu, puis ignoré.
+  reste = reste.replace(/^optionnel(?:le)?\s+(?:de\s+)?/i, '')
+  const liste = /^liste\s+(?:de\s+|d')?/i.test(reste)
+  reste = reste.replace(/^liste\s+(?:de\s+|d')?/i, '').trim()
+  const simple = cle(reste)
+  if (simple === FAIT_DATE) return { liste, base: FAIT_DATE, primitif: true }
+  const primitif = PRIMITIFS[simple]
+  if (primitif) return { liste, base: primitif, primitif: true }
+  const nom = nomType(reste)
+  return connus.has(nom) ? { liste, base: nom, primitif: false } : null
+}
+
+const PREFIXES: Record<string, string> = {
+  [CODES.CGI.id]: 'Cgi',
+  [CODES.CSS.id]: 'Css',
+  [CODES.CCH.id]: 'Cch',
+  [CODES.CT.id]: 'Trav',
+  [CODES.CASF.id]: 'Casf',
+  [CODES.CR.id]: 'Route',
+  [CODES.CCONS.id]: 'Conso',
+  [CODES.CMF.id]: 'Cmf',
+}
+
+/** Nom du champ d'application, tiré de l'article : deux agents ne peuvent pas entrer en collision. */
+export function nomInterface(
+  source: Pick<ArticleSource, 'textId' | 'num' | 'legiarti'>,
+  pris: (nom: string) => boolean,
+) {
+  const numero = (source.num ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  const base = `${PREFIXES[source.textId] ?? 'Code'}${/^\d/.test(numero) ? 'A' : ''}${numero || source.legiarti.slice(-8)}`
+  return pris(base) ? `${base}V${source.legiarti.slice(-8)}` : base
+}
+
+// ─── Contrôle ───────────────────────────────────────────────────────────────────────────────────
+
+/** Nombres d'un texte, sans séparateur de milliers ni décimales nulles : « 1 500,00 € » donne « 1500 ». */
+function nombres(texte: string): string[] {
+  return (texte.match(/\d{1,3}(?:[ .\u00a0\u202f]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[,.]\d+)?/g) ?? []).map((n) =>
+    n
+      .replace(/[ .\u00a0\u202f](?=\d{3}(?!\d))/g, '')
+      .replace('.', ',')
+      .replace(/,0+$/, ''),
+  )
+}
+
+const URL_RE = /https?:\/\/|www\./i
+
+export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
+  const erreurs: Erreur[] = []
+  const refuse = (code: string, message: string) => erreurs.push({ code, message })
+  const parId = new Map(form.segments.map((s) => [s.id, s]))
+  const texteSegment = new Map(segments.map((s) => [s.id, s.texte]))
+  const confirmes = new Set(form.confirmations)
+
+  for (const { id } of segments)
+    if (!parId.has(id)) refuse('SEGMENT_OUBLIE', `${id} n'est pas classé. Classe chaque segment du texte.`)
+  for (const s of form.segments) {
+    if (!texteSegment.has(s.id)) {
+      refuse(
+        'SEGMENT_INCONNU',
+        `${s.id || '(vide)'} n'existe pas. Identifiants : ${segments.map((x) => x.id).join(', ')}.`,
+      )
+      continue
+    }
+    if (!CLASSES.includes(s.classe))
+      refuse('CLASSE_INVALIDE', `${s.id} : classe « ${s.classe} » inconnue. Choix : ${CLASSES.join(', ')}.`)
+    if (s.raison.length < 15)
+      refuse(
+        'RAISON_VIDE',
+        `${s.id} : écris une raison précise (ce que le segment décide, ou pourquoi il ne décide rien).`,
+      )
+    if (s.classe === 'hors_perimetre' && poseUneRegle(texteSegment.get(s.id) ?? '') && !confirmes.has(s.id))
+      refuse(
+        'REGLE_ECARTEE',
+        `${s.id} contient une condition, une obligation ou un seuil (« ${(texteSegment.get(s.id) ?? '').slice(0, 140)} »). Donne-lui une entrée et une règle. S'il ne décide vraiment rien, explique-le dans sa raison et ajoute "${s.id}" à confirmations.`,
+      )
+  }
+
+  const usages = new Map(form.mesures.map((m) => [m.id, m]))
+  for (const m of mesures) {
+    const lu = usages.get(m.id)
+    if (!lu) {
+      refuse('MESURE_OUBLIEE', `${m.id} « ${m.texte} » (${m.segment}) n'est pas expliquée.`)
+      continue
+    }
+    if (!USAGES.includes(lu.usage))
+      refuse('USAGE_INVALIDE', `${m.id} : usage « ${lu.usage} » inconnu. Choix : ${USAGES.join(', ')}.`)
+    if (lu.explication.length < 10)
+      refuse('MESURE_VIDE', `${m.id} « ${m.texte} » : dis à quoi elle sert dans la règle.`)
+    if (lu.usage !== 'hors_perimetre' && parId.get(m.segment)?.classe === 'hors_perimetre')
+      refuse(
+        'MESURE_INCOHERENTE',
+        `${m.id} « ${m.texte} » sert à la règle, mais son segment ${m.segment} est classé hors_perimetre.`,
+      )
+  }
+  for (const id of usages.keys())
+    if (!mesures.some((m) => m.id === id)) refuse('MESURE_INCONNUE', `${id} n'existe pas dans ce texte.`)
+
+  const actifs = form.segments.filter((s) => s.classe === 'calculable' || s.classe === 'appreciation')
+  const toutTexte = JSON.stringify(form)
+  if (URL_RE.test(toutTexte)) refuse('LIEN', "Retire les liens : la fiche ne cite que le texte de l'article.")
+
+  if (actifs.length === 0) {
+    if (form.entrees.length + form.resultats.length + form.regles.length > 0)
+      refuse(
+        'INTERFACE_SANS_REGLE',
+        'Tout est classé hors_perimetre, mais tu donnes des entrées, résultats ou règles. Reclasse les segments concernés, ou vide ces listes.',
+      )
+    return erreurs
+  }
+
+  if (form.resultats.length === 0)
+    refuse('SANS_RESULTAT', "Donne au moins un résultat : ce que l'article permet de décider ou de calculer.")
+  if (form.entrees.length === 0)
+    refuse('SANS_ENTREE', "Donne les entrées : les faits qu'il faut connaître pour appliquer l'article.")
+
+  // Types et noms.
+  const connus = new Set<string>()
+  for (const { nom, kind } of [
+    ...form.enumerations.map((e) => ({ nom: e.nom, kind: 'énumération' })),
+    ...form.structures.map((s) => ({ nom: s.nom, kind: 'structure' })),
+  ]) {
+    const propre = nomType(nom)
+    if (!propre) refuse('NOM_INVALIDE', `Une ${kind} n'a pas de nom utilisable.`)
+    else if (connus.has(propre)) refuse('NOM_DOUBLE', `Deux types portent le nom « ${propre} ».`)
+    else connus.add(propre)
+  }
+  for (const e of form.enumerations)
+    if (new Set(e.variantes.map((v) => nomType(v.nom)).filter(Boolean)).size < 2)
+      refuse(
+        'ENUM_COURTE',
+        `L'énumération « ${e.nom} » doit avoir au moins deux variantes de noms différents.`,
+      )
+  for (const s of form.structures)
+    if (s.champs.length === 0) refuse('STRUCTURE_VIDE', `La structure « ${s.nom} » n'a aucun champ.`)
+  const choix = `booléen, argent, entier, décimal, date, durée, fait_date${connus.size ? `, ${[...connus].join(', ')}` : ''} (précédé de « liste » si besoin)`
+  const verifieType = (ou: string, type: string, interdit?: string) => {
+    const lu = lireType(type, connus)
+    if (!lu) refuse('TYPE_INVALIDE', `${ou} : type « ${type || '(vide)'} » inconnu. Choix : ${choix}.`)
+    else if (interdit && lu.base === interdit)
+      refuse('TYPE_RECURSIF', `${ou} : « ${interdit} » ne peut pas se contenir lui-même.`)
+  }
+  const noms = new Set<string>()
+  for (const [liste, champs] of [
+    ['entrée', form.entrees],
+    ['résultat', form.resultats],
+  ] as const)
+    for (const c of champs) {
+      const nom = nomVariable(c.nom)
+      if (!nom) refuse('NOM_INVALIDE', `Une ${liste} n'a pas de nom.`)
+      else if (noms.has(nom)) refuse('NOM_DOUBLE', `« ${nom} » est donné deux fois.`)
+      noms.add(nom)
+      verifieType(`${liste} ${c.nom}`, c.type)
+      if (c.sens.length < 10)
+        refuse(
+          'SENS_VIDE',
+          `${liste} ${c.nom} : explique en une phrase ce que contient ce champ, avec son unité.`,
+        )
+    }
+  for (const e of form.enumerations)
+    for (const v of e.variantes) if (v.type) verifieType(`variante ${v.nom}`, v.type, nomType(e.nom))
+  for (const s of form.structures)
+    for (const c of s.champs) verifieType(`champ ${s.nom}.${c.nom}`, c.type, nomType(s.nom))
+
+  // Couverture : chaque segment actif a une règle, chaque champ sert.
+  const couverts = new Set(form.regles.flatMap((r) => r.segments))
+  for (const s of actifs)
+    if (!couverts.has(s.id))
+      refuse('SEGMENT_SANS_REGLE', `${s.id} est classé ${s.classe}, mais aucune règle ne le cite.`)
+  for (const [i, r] of form.regles.entries()) {
+    if (r.si.length < 5 || r.alors.length < 5)
+      refuse(
+        'REGLE_VIDE',
+        `Règle ${i + 1} : remplis « si » et « alors » avec les noms des entrées et des résultats.`,
+      )
+    for (const id of r.segments)
+      if (!texteSegment.has(id)) refuse('SEGMENT_INCONNU', `Règle ${i + 1} : ${id} n'existe pas.`)
+  }
+  const contient = (textes: string[], nom: string) => {
+    const cible = nomVariable(nom)
+    return textes.some((t) => {
+      const plat = `_${nomVariable(t)}_`
+      return t.includes(nom) || plat.includes(`_${cible}_`)
+    })
+  }
+  const regles = form.regles.flatMap((r) => [r.si, r.alors, r.sauf ?? ''])
+  for (const c of form.entrees)
+    if (c.nom && !contient(regles, c.nom))
+      refuse(
+        'ENTREE_INUTILE',
+        `L'entrée « ${c.nom} » n'apparaît dans aucune règle : écris la règle qui l'utilise, ou retire-la.`,
+      )
+  for (const c of form.resultats)
+    if (
+      c.nom &&
+      !contient(
+        form.regles.map((r) => r.alors),
+        c.nom,
+      )
+    )
+      refuse(
+        'RESULTAT_SANS_REGLE',
+        `Le résultat « ${c.nom} » n'est donné par aucun « alors » : nomme-le dans la règle qui le fixe.`,
+      )
+  if (
+    form.segments.some((s) => s.classe === 'appreciation') &&
+    !form.entrees.some((c) => /^appr[ée]ciation/i.test(c.nom))
+  )
+    refuse(
+      'APPRECIATION_ABSENTE',
+      'Un segment est classé appreciation : ajoute une entrée dont le nom commence par « appréciation_ » pour la notion que le texte ne définit pas.',
+    )
+
+  // Exemples : ils forcent à penser aux bornes et aux données manquantes.
+  for (const e of form.exemples) {
+    if (!CAS.includes(e.cas))
+      refuse('CAS_INVALIDE', `Exemple : cas « ${e.cas} » inconnu. Choix : ${CAS.join(', ')}.`)
+    if (e.donnees.length < 5 || e.resultat.length < 2)
+      refuse('EXEMPLE_VIDE', 'Un exemple doit donner ses données et son résultat.')
+  }
+  for (const cas of ['courant', 'inconnu', 'hors_champ'] as const)
+    if (!form.exemples.some((e) => e.cas === cas))
+      refuse(
+        'EXEMPLE_MANQUANT',
+        {
+          courant: 'Ajoute un exemple « courant » avec des valeurs concrètes.',
+          inconnu: 'Ajoute un exemple « inconnu » : une donnée manque. Que peut-on encore conclure ?',
+          hors_champ: "Ajoute un exemple « hors_champ » : une situation que l'article ne règle pas.",
+        }[cas],
+      )
+  const limites = form.exemples.filter((e) => e.cas === 'limite')
+  for (const m of mesures) {
+    const usage = usages.get(m.id)?.usage
+    if (!usage || usage === 'hors_perimetre' || !(m.borne || usage === 'seuil' || usage === 'delai')) continue
+    const essais = limites.filter((e) => e.mesures.includes(m.id))
+    if (essais.length === 0) {
+      refuse(
+        'BORNE_SANS_EXEMPLE',
+        `${m.id} « ${m.texte} » : ajoute un exemple « limite » exactement à cette borne, avec mesures ["${m.id}"].`,
+      )
+      continue
+    }
+    // Un montant ou un taux en chiffres se retrouve tel quel dans l'exemple. Un délai se vérifie avec des dates.
+    const chiffre = /(\d[\d .]*(?:,\d+)?)\s*(?:€|euros?|%|pour cent)/iu.exec(m.texte)?.[1]?.trim()
+    if (chiffre && !essais.some((e) => nombres(e.donnees).includes(nombres(chiffre)[0] ?? '')))
+      refuse(
+        'BORNE_INEXACTE',
+        `${m.id} « ${m.texte} » : l'exemple « limite » doit donner exactement la valeur ${chiffre} dans ses données.`,
+      )
+    if (usage === 'delai' && !essais.some((e) => /\d/.test(e.donnees)))
+      refuse(
+        'BORNE_INEXACTE',
+        `${m.id} « ${m.texte} » : l'exemple « limite » doit donner les dates ou la durée en chiffres.`,
+      )
+  }
+
+  for (const a of form.ambiguites) {
+    if (!texteSegment.has(a.segment))
+      refuse('SEGMENT_INCONNU', `Ambiguïté : segment « ${a.segment} » inconnu.`)
+    const issues = new Set(a.lectures.map((l) => cle(l.resultat)).filter(Boolean))
+    if (a.lectures.length < 2 || a.lectures.some((l) => !l.lecture || !l.exemple) || issues.size < 2)
+      refuse(
+        'AMBIGUITE_VIDE',
+        `Ambiguïté sur ${a.segment} : donne au moins deux lectures, chacune avec un exemple, et des résultats différents. Si les résultats sont les mêmes, retire-la.`,
+      )
+  }
+  return erreurs
+}
+
+// ─── Écriture de la fiche ───────────────────────────────────────────────────────────────────────
+
+export interface FicheRendue {
+  path: string
+  content: string
+  /** `Nom@v1`, ou `null` pour un article hors périmètre. */
+  interface: string | null
+}
+
+const phrase = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`)
+
+export function rendre(
+  source: ArticleSource,
+  form: FicheForm,
+  options: { pris: (nom: string) => boolean; provenance: string },
+): FicheRendue {
+  const segments = decouper(source.html)
+  const mesures = relever(segments)
+  const actif = form.segments.some((s) => s.classe !== 'hors_perimetre')
+  // Le guichet lit le mot « calculable » pour ouvrir une traduction : il n'apparaît que là où il est vrai.
+  const neutre = (t: string) =>
+    t
+      .replace(/\bcalculables?\b/gi, 'chiffrable')
+      .replace(/entr[ée]es? d['’]appr[ée]ciation/gi, 'appréciation')
+  const code = Object.values(CODES).find((c) => c.id === source.textId)
+  const out: string[] = [
+    `# Article ${source.num ?? source.legiarti} (${code?.title ?? 'Texte officiel'})`,
+    '',
+    `Source [LEGI ${source.legiarti}](${legifranceArticleUrl(source.legiarti)}), version applicable du ${source.dateDebut}${
+      source.dateFin && !source.dateFin.startsWith('2999')
+        ? ` (jusqu'au ${source.dateFin})`
+        : ' (sans date de fin connue)'
+    }.`,
+    '',
+  ]
+  if (source.sections.length)
+    out.push(`Hiérarchie LEGI : ${source.sections.join(' > ').replace(/[.\s]+$/, '')}.`, '')
+  out.push(
+    `Empreinte normalisée SHA-256 \`${source.sha256}\`.`,
+    '',
+    `> ${normalizeLegalText(source.text)}`,
+    '',
+  )
+  if (source.nota) out.push('### Note LEGI (hors empreinte)', '', normalizeLegalText(source.nota), '')
+
+  let id: string | null = null
+  out.push('## Interface proposée', '')
+  if (!actif) {
+    out.push(
+      "Aucune interface proposée : l'article est entièrement hors périmètre, comme l'explique le classement.",
+      '',
+    )
+  } else {
+    const scope = nomInterface(source, options.pris)
+    id = `${scope}@v1`
+    out.push(`\`${id}\``, '', '```catala', ...declaration(scope, form), '```', '')
+    out.push(
+      "Toute entrée peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu et le fait accompli à une date inconnue. Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`)" +
+        (form.ambiguites.length ? ' et le cas que le texte ne tranche pas (`ÀQualifier`).' : '.'),
+      '',
+      '### Entrées',
+      '',
+      ...form.entrees.map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      '',
+      '### Résultats',
+      '',
+      ...form.resultats.map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      '',
+    )
+    const notes = [
+      ...form.enumerations.flatMap((e) =>
+        e.variantes
+          .filter((v) => v.sens)
+          .map((v) => `- ${nomType(e.nom)}, ${nomType(v.nom)} : ${phrase(v.sens)}`),
+      ),
+      ...form.structures.flatMap((s) =>
+        s.champs
+          .filter((c) => c.sens)
+          .map((c) => `- ${nomType(s.nom)}, \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      ),
+    ]
+    if (notes.length) out.push('### Types', '', ...notes, '')
+  }
+
+  out.push('## Classement des alinéas', '')
+  if (form.ambiguites.length)
+    out.push(
+      `Le choix entre les lectures possibles est reçu en entrée : ${form.ambiguites.map((_, i) => `\`appréciation_lecture_${i + 1}\``).join(', ')}. \`Absent\` signifie « lecture non choisie » : la sortie est alors à qualifier si les lectures divergent.`,
+      '',
+    )
+  const classes = new Map(form.segments.map((s) => [s.id, s]))
+  const libelle = {
+    calculable: 'calculable',
+    appreciation: "entrée d'appréciation",
+    hors_perimetre: 'hors périmètre',
+  }
+  for (const s of segments) {
+    const c = classes.get(s.id)
+    if (!c) continue
+    const raison = c.classe === 'hors_perimetre' ? neutre(c.raison) : c.raison
+    out.push(
+      `- **${s.id}, ${libelle[c.classe]}.** « ${s.texte.length > 220 ? `${s.texte.slice(0, 217)}…` : s.texte} » ${phrase(raison)}`,
+    )
+  }
+  out.push('')
+
+  if (mesures.length) {
+    const lus = new Map(form.mesures.map((m) => [m.id, m]))
+    out.push('## Montants, taux, délais et dates du texte', '')
+    for (const m of mesures) {
+      const lu = lus.get(m.id)
+      if (lu)
+        out.push(
+          `- ${m.id}, « ${m.texte} » (${m.segment}), ${lu.usage.replace('_', ' ').replace('hors perimetre', 'sans effet sur la règle')} : ${phrase(lu.explication)}`,
+        )
+    }
+    out.push('')
+  }
+
+  if (actif) {
+    out.push('## Règles', '')
+    for (const [i, r] of form.regles.entries())
+      out.push(
+        `${i + 1}. (${r.segments.join(', ')}) Si ${r.si.replace(/^si\s+/i, '')}, alors ${phrase(r.alors.replace(/^alors\s+/i, ''))}${r.sauf ? ` Sauf : ${phrase(r.sauf)}` : ''}`,
+      )
+    out.push('', '## Exemples', '')
+    for (const e of form.exemples)
+      out.push(
+        `- ${e.cas.replace('_', ' ')}${e.mesures.length ? ` (${e.mesures.join(', ')})` : ''} : ${phrase(e.donnees)} Résultat : ${phrase(e.resultat)}`,
+      )
+    out.push('')
+    for (const a of form.ambiguites) {
+      out.push(`### Candidat AMBIGUITE : ${a.question}`, '', `Segment ${a.segment}.`, '')
+      for (const l of a.lectures)
+        out.push(`- ${phrase(l.lecture)} Exemple : ${phrase(l.exemple)} Résultat : ${phrase(l.resultat)}`)
+      out.push('')
+    }
+  }
+  out.push('## Provenance', '', options.provenance, '')
+  return { path: `corpus/analyses/${source.legiarti}.md`, content: out.join('\n'), interface: id }
+}
+
+/** Déclaration Catala : noms préfixés, inconnu et hors champ ajoutés à chaque champ. */
+export function declaration(scope: string, form: FicheForm): string[] {
+  const connus = new Set([
+    ...form.enumerations.map((e) => nomType(e.nom)),
+    ...form.structures.map((s) => nomType(s.nom)),
+  ])
+  const champs = [
+    ...form.entrees,
+    ...form.resultats,
+    ...form.structures.flatMap((s) => s.champs),
+    ...form.enumerations.flatMap((e) =>
+      e.variantes.map((v) => ({ nom: v.nom, type: v.type ?? '', sens: '' })),
+    ),
+  ]
+  const faitDate = champs.some((c) => c.type && lireType(c.type, connus)?.base === FAIT_DATE)
+  const nomme = (t: TypeLu) =>
+    t.base === FAIT_DATE ? `${scope}FaitDaté` : t.primitif ? t.base : `${scope}${t.base}`
+  const contenu = (type: string) => {
+    const t = lireType(type, connus) ?? { liste: false, base: 'booléen', primitif: true }
+    return { t, texte: `${t.liste ? 'liste de ' : ''}${nomme(t)}` }
+  }
+  /** Une donnée reçue peut toujours être inconnue. Un fait daté porte déjà cet état. */
+  const recu = (type: string) => {
+    const { t, texte } = contenu(type)
+    return t.base === FAIT_DATE && !t.liste ? texte : `optionnel de ${texte}`
+  }
+  const variantes = new Set<string>()
+  const variante = (nom: string, type: string) => {
+    const unique = variantes.has(nom) ? `${nom}${type}` : nom
+    variantes.add(unique)
+    return unique
+  }
+
+  const out: string[] = []
+  if (faitDate) {
+    out.push(`déclaration énumération ${scope}FaitDaté:`)
+    for (const [nom, suite] of [
+      ['FaitLe', ' contenu date'],
+      ['FaitNonAccompli', ''],
+      ['FaitÀDateInconnue', ''],
+    ] as const)
+      out.push(`  -- ${variante(nom, 'FaitDaté')}${suite}`)
+    out.push('')
+  }
+  for (const e of form.enumerations) {
+    out.push(`déclaration énumération ${scope}${nomType(e.nom)}:`)
+    for (const nom of new Set(e.variantes.map((v) => nomType(v.nom)).filter(Boolean))) {
+      const type = e.variantes.find((v) => nomType(v.nom) === nom)?.type
+      out.push(`  -- ${variante(nom, nomType(e.nom))}${type ? ` contenu ${contenu(type).texte}` : ''}`)
+    }
+    out.push('')
+  }
+  for (const s of form.structures) {
+    out.push(`déclaration structure ${scope}${nomType(s.nom)}:`)
+    for (const c of s.champs) out.push(`  donnée ${nomVariable(c.nom)} contenu ${recu(c.type)}`)
+    out.push('')
+  }
+  const resultats = form.resultats.map((c) => ({ ...c, propre: nomVariable(c.nom), court: nomType(c.nom) }))
+  for (const r of resultats) {
+    out.push(`déclaration énumération ${scope}Issue${r.court}:`)
+    out.push(`  -- ${r.court}Déterminé contenu ${contenu(r.type).texte}`)
+    out.push(`  -- ${r.court}HorsChamp`)
+    out.push(`  -- ${r.court}DonnéeManquante`)
+    if (form.ambiguites.length) out.push(`  -- ${r.court}ÀQualifier`)
+    out.push('')
+  }
+  if (form.ambiguites.length) {
+    form.ambiguites.forEach((a, i) => {
+      out.push(`déclaration énumération ${scope}Lecture${i + 1}:`)
+      a.lectures.forEach((_, j) => {
+        out.push(`  -- Lecture${i + 1}Choix${j + 1}`)
+      })
+      out.push('')
+    })
+  }
+  out.push(`déclaration champ d'application ${scope}:`, '  entrée date_d_application contenu date')
+  for (const c of form.entrees) {
+    const nom = nomVariable(c.nom)
+    if (nom !== 'date_d_application') out.push(`  entrée ${nom} contenu ${recu(c.type)}`)
+  }
+  form.ambiguites.forEach((_, i) => {
+    out.push(`  entrée appréciation_lecture_${i + 1} contenu optionnel de ${scope}Lecture${i + 1}`)
+  })
+  for (const r of resultats) out.push(`  résultat ${r.propre} contenu ${scope}Issue${r.court}`)
+  return out
+}
+
+// ─── Comparaison de deux lectures ───────────────────────────────────────────────────────────────
+
+/** Un seuil et un nombre se confondent souvent sans conséquence ; un délai et un montant, jamais. */
+const NATURE: Record<Usage, string> = {
+  seuil: 'valeur',
+  nombre: 'valeur',
+  montant: 'valeur',
+  taux: 'valeur',
+  delai: 'temps',
+  date: 'temps',
+  hors_perimetre: 'aucune',
+}
+
+/** Points sur lesquels deux lectures indépendantes divergent. Leur accord est un filtre, jamais une preuve. */
+export function comparer(a: FicheForm, b: FicheForm): string[] {
+  const ecarts: string[] = []
+  const classesB = new Map(b.segments.map((s) => [s.id, s]))
+  for (const s of a.segments) {
+    const autre = classesB.get(s.id)
+    if (autre && autre.classe !== s.classe)
+      ecarts.push(
+        `${s.id} : lecture 1 « ${s.classe} » (${s.raison}) ; lecture 2 « ${autre.classe} » (${autre.raison})`,
+      )
+  }
+  const usagesB = new Map(b.mesures.map((m) => [m.id, m]))
+  for (const m of a.mesures) {
+    const autre = usagesB.get(m.id)
+    if (autre && NATURE[autre.usage] !== NATURE[m.usage])
+      ecarts.push(
+        `${m.id} : lecture 1 « ${m.usage} » (${m.explication}) ; lecture 2 « ${autre.usage} » (${autre.explication})`,
+      )
+  }
+  const doutes = (f: FicheForm) => new Set(f.ambiguites.map((x) => x.segment))
+  const [da, db] = [doutes(a), doutes(b)]
+  for (const id of new Set([...da, ...db]))
+    if (da.has(id) !== db.has(id))
+      ecarts.push(`${id} : seule la lecture ${da.has(id) ? 1 : 2} y voit une ambiguïté`)
+  if (a.resultats.length !== b.resultats.length)
+    ecarts.push(
+      `Résultats : lecture 1 [${a.resultats.map((r) => r.nom).join(', ')}] ; lecture 2 [${b.resultats.map((r) => r.nom).join(', ')}]`,
+    )
+  return ecarts
+}

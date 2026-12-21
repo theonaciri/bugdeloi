@@ -1,0 +1,75 @@
+import { expect, test } from 'bun:test'
+import { decider, fichesEnErreur, messageCommit, type Train } from './integrateur.ts'
+
+const a = 'corpus/analyses/LEGIARTI000000000001.md'
+const b = 'corpus/analyses/LEGIARTI000000000002.md'
+const vert = { verify: 'success', 'corpus-check': 'success', 'coderabbit-gate': 'success' } as const
+const train: Train = {
+  number: 1,
+  head: 'x',
+  branch: 'train/1',
+  createdAt: 0,
+  checks: vert,
+  relectures: ['x'],
+  bloque: false,
+  tronque: false,
+  remarques: [],
+  fichiers: [a, b],
+  alteres: [],
+  attendus: [a, b],
+}
+
+test('un train vert et relu fusionne ; une remarque ne retient que sa fiche', () => {
+  expect(decider(train, 1)).toEqual({ action: 'fusionner' })
+  const remarques = [
+    { thread: 't1', path: a, body: 'Cas faux.', robot: false },
+    { thread: 't2', path: a, body: 'Autre cas.', robot: false },
+  ]
+  expect(decider({ ...train, remarques }, 1)).toEqual({ action: 'retirer', paths: [a] })
+  // Même pendant la CI : la fiche repart sans attendre.
+  expect(decider({ ...train, remarques, checks: {} }, 1).action).toBe('retirer')
+})
+
+test('ne fusionne jamais sans contrôle vert, sans relecture ou avec un fil ouvert', () => {
+  for (const nom of Object.keys(vert)) {
+    const { [nom as keyof typeof vert]: _, ...reste } = vert
+    expect(decider({ ...train, checks: reste }, 1).action).toBe('attendre')
+    expect(decider({ ...train, checks: { ...vert, [nom]: 'failure' } }, 1).action).toBe('examiner')
+  }
+  expect(decider({ ...train, relectures: [] }, 10, 100).action).toBe('attendre')
+  expect(decider({ ...train, relectures: [] }, 100, 100).action).toBe('delester')
+  const ailleurs = [{ thread: 't', path: 'README.md', body: 'x', robot: false }]
+  expect(decider({ ...train, remarques: ailleurs }, 1).action).toBe('examiner')
+})
+
+test('retrouve les fiches citées par la CI, par chemin ou par identifiant', () => {
+  const sortie = `[N1 ECHEC] ${a} : empreinte fausse.\n[À RELIRE] ${b} : indice\n[N2 MIGRATION] x (LEGIARTI000000000002) : retrait`
+  expect([...fichesEnErreur(sortie, [a, b]).keys()]).toEqual([a, b])
+  expect(fichesEnErreur(`[À RELIRE] ${b} : indice`, [a, b]).size).toBe(0)
+})
+
+test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
+  const message = messageCommit([{ taskId: 'analyst-1', family: 'deepseek', model: 'm' }])
+  expect(message).toContain('BugDeLoi-Task: analyst-1')
+  expect(message).toContain('BugDeLoi-Family: deepseek')
+})
+
+test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
+  // La base a déjà rendu la fiche, la PR la contient encore.
+  expect(decider({ ...train, attendus: [b] }, 1)).toEqual({ action: 'retirer', paths: [a] })
+  const remarques = [{ thread: 't', path: a, body: 'Cas faux.', robot: false }]
+  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques }, 1)).toEqual({ action: 'clore' })
+  const robot = remarques.map((r) => ({ ...r, robot: true }))
+  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques: robot }, 1).action).toBe('attendre')
+})
+
+test('une fiche attendue mais absente de la PR empêche la fusion et repart en attente', () => {
+  expect(decider({ ...train, fichiers: [b] }, 1)).toEqual({ action: 'detacher', paths: [a] })
+})
+
+test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analyses', () => {
+  expect(decider({ ...train, tronque: true }, 1).action).toBe('examiner')
+  expect(decider({ ...train, bloque: true }, 1).action).toBe('examiner')
+  expect(decider({ ...train, alteres: [a] }, 1).action).toBe('examiner')
+  expect(decider({ ...train, fichiers: [a, b, 'package.json'] }, 1).action).toBe('examiner')
+})

@@ -1,0 +1,182 @@
+import { expect, test } from 'bun:test'
+import { sheetErrors } from '../../../scripts/check-sheets.ts'
+import {
+  type ArticleSource,
+  comparer,
+  controler,
+  decouper,
+  lireFormulaire,
+  relever,
+  rendre,
+} from './fiche.ts'
+import { CODES, normalizeLegalText, sha256Hex } from './legi.ts'
+
+const html = `<p>La demande est présentée dans un délai de deux mois à compter de la notification. Passé ce délai, elle est irrecevable.</p>
+<p>1° Le montant de l'aide est de 1 500 euros ;</p><p>2° Un décret du 3 mai 2020 précise les modalités.</p>`
+const text = normalizeLegalText(html)
+const source: ArticleSource = {
+  legiarti: 'LEGIARTI000099990001',
+  textId: CODES.CT.id,
+  num: 'R5213-51',
+  dateDebut: '2020-01-01',
+  dateFin: null,
+  html,
+  text,
+  sha256: sha256Hex(text),
+  sections: ['Livre II', 'Section 1'],
+  nota: null,
+}
+const segments = decouper(html)
+const mesures = relever(segments)
+const juste = {
+  segments: [
+    { id: 'A1.1', classe: 'calculable', raison: 'Fixe le délai de présentation de la demande.' },
+    { id: 'A1.2', classe: 'Calculable', raison: 'Fixe la sanction du dépassement du délai.' },
+    { id: 'A2', classe: 'calculable', raison: "Fixe le montant forfaitaire de l'aide." },
+    { id: 'A3', classe: 'hors périmètre', raison: 'Renvoie à un décret, rien de calculable ici.' },
+  ],
+  mesures: [
+    { id: 'M1', usage: 'délai', explication: 'Délai maximal entre notification et demande.' },
+    { id: 'M2', usage: 'montant', explication: "Montant forfaitaire de l'aide." },
+  ],
+  entrees: [
+    { nom: 'notification', type: 'fait_date', sens: 'Date de notification de la décision.' },
+    { nom: 'demande', type: 'fait_date', sens: 'Date de présentation de la demande.' },
+    { nom: 'complet', type: 'booléen', sens: 'Indique si le dossier est complet.' },
+  ],
+  resultats: [
+    { nom: 'recevable', type: 'booléen', sens: 'Recevabilité de la demande au regard du délai.' },
+    { nom: 'aide', type: 'argent', sens: "Montant de l'aide en euros." },
+  ],
+  regles: [
+    {
+      segments: ['A1.1', 'A1.2'],
+      si: 'demande est au plus tard deux mois après notification',
+      alors: 'recevable est vrai, sinon faux',
+    },
+    { segments: ['A2'], si: 'recevable est vrai et complet est vrai', alors: 'aide vaut 1 500 euros' },
+  ],
+  exemples: [
+    {
+      cas: 'courant',
+      mesures: [],
+      donnees: 'Notifié le 1er mars, demandé le 10 mars',
+      resultat: 'recevable',
+    },
+    {
+      cas: 'limite',
+      mesures: ['M1'],
+      donnees: 'Notifié le 1er mars, demandé le 1er mai',
+      resultat: 'recevable',
+    },
+    {
+      cas: 'inconnu',
+      donnees: 'Notifié le 1er mars, date de demande inconnue',
+      resultat: 'donnée manquante',
+    },
+    { cas: 'hors_champ', donnees: "Aucune notification n'a été faite", resultat: 'hors champ' },
+  ],
+}
+const options = { pris: () => false, provenance: 'Fiche de test.' }
+const codes = (form: unknown) => controler(lireFormulaire(form), segments, mesures).map((e) => e.code)
+
+test('découpe le texte et relève chaque mesure, sauf la date d’un texte cité', () => {
+  expect(segments.map((s) => s.id)).toEqual(['A1.1', 'A1.2', 'A2', 'A3'])
+  expect(mesures.map((m) => m.texte)).toEqual(['deux mois', '1 500 euros'])
+})
+
+test('une fiche acceptée passe le contrôle du dépôt, même avec des libellés approximatifs', () => {
+  expect(codes(juste)).toEqual([])
+  const fiche = rendre(source, lireFormulaire(juste), options)
+  expect(fiche.interface).toBe('TravR5213_51@v1')
+  expect(
+    sheetErrors(fiche.path, fiche.content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
+  expect(fiche.content).toContain('-- FaitÀDateInconnue')
+  expect(fiche.content).toContain('entrée complet contenu optionnel de booléen')
+  expect(fiche.content).toContain('-- AideHorsChamp')
+})
+
+test('refuse l’oubli d’un segment, d’une mesure, d’une borne et une condition écartée', () => {
+  expect(codes({ ...juste, segments: juste.segments.slice(1) })).toContain('SEGMENT_OUBLIE')
+  expect(codes({ ...juste, mesures: juste.mesures.slice(1) })).toContain('MESURE_OUBLIEE')
+  expect(codes({ ...juste, exemples: juste.exemples.filter((e) => e.cas !== 'limite') })).toContain(
+    'BORNE_SANS_EXEMPLE',
+  )
+  const ecarte = juste.segments.map((s) => (s.id === 'A1.1' ? { ...s, classe: 'hors_perimetre' } : s))
+  expect(codes({ ...juste, segments: ecarte })).toContain('REGLE_ECARTEE')
+  expect(codes({ ...juste, segments: ecarte })).toContain('MESURE_INCOHERENTE')
+  expect(
+    codes({
+      ...juste,
+      entrees: [...juste.entrees, { nom: 'inutile', type: 'argent', sens: 'Jamais employée ici.' }],
+    }),
+  ).toContain('ENTREE_INUTILE')
+  const cher = decouper("<p>L'aide est due si le revenu est inférieur à 1 500 euros.</p>")
+  const [m] = relever(cher)
+  expect(m).toMatchObject({ texte: '1 500 euros', borne: true })
+  const seuil = (donnees: string) => ({
+    ...juste,
+    segments: [{ id: 'A1', classe: 'calculable', raison: 'Fixe le plafond de revenu.' }],
+    mesures: [{ id: 'M1', usage: 'montant', explication: 'Plafond de revenu.' }],
+    regles: juste.regles.map((r) => ({ ...r, segments: ['A1'] })),
+    exemples: juste.exemples.map((e) => (e.cas === 'limite' ? { ...e, donnees } : e)),
+  })
+  const refus = (donnees: string) =>
+    controler(lireFormulaire(seuil(donnees)), cher, relever(cher)).map((e) => e.code)
+  expect(refus('revenu de 80 euros')).toEqual(['BORNE_INEXACTE'])
+  expect(refus('revenu de 15 000 euros')).toEqual(['BORNE_INEXACTE'])
+  expect(refus('revenu de 1500 €')).toEqual([])
+  expect(refus('revenu de 1 500,00 euros')).toEqual([])
+  for (const vide of [null, 'texte', {}, [], { segments: 3 }]) expect(codes(vide)).toContain('SEGMENT_OUBLIE')
+})
+
+test('écrit une fiche hors périmètre sans interface ni mot qui ouvrirait une traduction', () => {
+  const htmlHors = '<p>Un arrêté fixe la composition du comité.</p>'
+  const t = normalizeLegalText(htmlHors)
+  const form = lireFormulaire({
+    segments: [{ id: 'A1', classe: 'hors_perimetre', raison: 'Renvoi à un arrêté, rien de calculable.' }],
+  })
+  expect(controler(form, decouper(htmlHors), [])).toEqual([])
+  const s = { ...source, html: htmlHors, text: t, sha256: sha256Hex(t) }
+  const fiche = rendre(s, form, options)
+  expect(fiche.interface).toBeNull()
+  expect(
+    sheetErrors(fiche.path, fiche.content, { textSha256: s.sha256, dateDebut: s.dateDebut }, true),
+  ).toEqual([])
+  expect(fiche.content).not.toMatch(/(?<!non )calculable/)
+})
+
+test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier » à chaque résultat', () => {
+  const form = {
+    ...juste,
+    ambiguites: [
+      {
+        segment: 'A1.1',
+        question: 'Le délai inclut-il le dernier jour ?',
+        lectures: [
+          { lecture: 'Jour inclus', exemple: 'Demande le 1er mai', resultat: 'recevable' },
+          { lecture: 'Jour exclu', exemple: 'Demande le 1er mai', resultat: 'irrecevable' },
+        ],
+      },
+    ],
+  }
+  expect(codes(form)).toEqual([])
+  const { path, content } = rendre(source, lireFormulaire(form), options)
+  expect(
+    sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
+  expect(content).toContain('entrée appréciation_lecture_1 contenu optionnel de TravR5213_51Lecture1')
+  expect(content).toContain('-- AideÀQualifier')
+})
+
+test('la comparaison signale classe, usage et ambiguïté divergents', () => {
+  const a = lireFormulaire(juste)
+  expect(comparer(a, a)).toEqual([])
+  const b = lireFormulaire({
+    ...juste,
+    segments: juste.segments.map((s) => (s.id === 'A3' ? { ...s, classe: 'calculable' } : s)),
+    mesures: juste.mesures.map((m) => (m.id === 'M2' ? { ...m, usage: 'hors_perimetre' } : m)),
+  })
+  expect(comparer(a, b)).toHaveLength(2)
+})
