@@ -211,7 +211,8 @@ function texteTache(
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». Une exception du texte va dans « sauf ».',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
     '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}].',
-    '- confirmations : identifiants des segments hors_perimetre que le serveur te demande de confirmer.',
+    '  Condition de l’article non remplie : le résultat est « faux » (ou 0 €). « hors_champ » vaut seulement quand l’article ne parle pas de la situation.',
+    '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant ici.',
     '',
     'RÈGLES : appuie-toi sur ce texte seul, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
     '',
@@ -226,7 +227,7 @@ function texteTache(
       'ARBITRAGE : deux agents ont déjà lu cet article, et leurs lectures divergent :',
       ...arbitrage.ecarts.map((e) => `- ${e}`),
       '',
-      'Relis le texte, tranche chaque point et rends un formulaire complet. Ne fais pas une moyenne : garde ce que le texte dit. Si les deux lectures sont vraiment possibles, écris une ambiguïté.',
+      'Relis le texte, tranche chaque point et rends un formulaire complet. Ne fais pas une moyenne : garde ce que le texte dit. Si le texte permet vraiment les deux, garde le segment calculable, décris la question dans ambiguites avec un exemple par lecture, et n’en choisis aucune dans les règles.',
       `Lecture 1 : ${JSON.stringify(arbitrage.lectures[0])}`,
       `Lecture 2 : ${JSON.stringify(arbitrage.lectures[1])}`,
     )
