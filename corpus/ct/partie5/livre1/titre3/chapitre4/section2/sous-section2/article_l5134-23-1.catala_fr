@@ -1,0 +1,236 @@
+#### Article L5134-23-1|LEGIARTI000031087284
+
+Il peut être dérogé, selon des modalités fixées par voie réglementaire, à la durée maximale pour laquelle est attribuée une aide à l'insertion professionnelle, soit lorsque celle-ci concerne un salarié âgé de cinquante ans et plus rencontrant des difficultés particulières qui font obstacle à son insertion durable dans l'emploi ou une personne reconnue travailleur handicapé, soit pour permettre d'achever une action de formation professionnelle en cours de réalisation et prévue au titre de l'aide attribuée. La durée de cette prolongation ne peut excéder le terme de l'action concernée.
+
+Interface `ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+L'appelant fournit le jour d'observation, les trois motifs d'appréciation (salarié âgé avec difficultés, travailleur handicapé, formation en cours) reçus sous forme optionnelle, la prolongation envisagée (début et durée) et le terme de l'action concernée. La sortie désigne le motif de dérogation établi, la date de fin calculée de la prolongation et le respect du terme de l'action. Les modalités fixées par voie réglementaire sont hors périmètre.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération R5134_23_1Motif:
+  -- R5134_23_1MotifÂgeOuHandicap
+  -- R5134_23_1MotifAchèvementDeFormation
+  -- R5134_23_1AucunMotif
+  -- R5134_23_1MotifÀQualifier
+
+déclaration énumération R5134_23_1Conformité:
+  -- R5134_23_1Conforme
+  -- R5134_23_1NonConforme
+  -- R5134_23_1ConformitéÀQualifier
+
+déclaration champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1:
+  entrée date_d_application contenu date
+  entrée salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières contenu optionnel de booléen
+  entrée personne_reconnue_travailleur_handicapé contenu optionnel de booléen
+  entrée action_de_formation_en_cours_au_titre_de_l_aide contenu optionnel de booléen
+  entrée date_de_début_de_la_prolongation contenu optionnel de date
+  entrée durée_de_la_prolongation contenu optionnel de durée
+  entrée terme_de_l_action_concernée contenu optionnel de date
+  résultat motif_de_la_dérogation contenu R5134_23_1Motif
+  résultat date_de_fin_de_la_prolongation contenu optionnel de date
+  résultat respect_du_terme_de_l_action contenu R5134_23_1Conformité
+
+# Corps : assertion de date en premier, puis les règles.
+champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1:
+  # LEGIARTI000031087284, version applicable du 2015-08-19 sans date de fin connue : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L5134-23-1, premier alinéa : le motif se tire des conditions d'appréciation reçues.
+  # LEGIARTI000031087284, alinéa 1 : salarié âgé de cinquante ans et plus avec difficultés particulières, ou personne reconnue travailleur handicapé.
+  définition motif_de_la_dérogation égal à
+    si ((salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières = Présent contenu vrai) ou (personne_reconnue_travailleur_handicapé = Présent contenu vrai)) alors R5134_23_1MotifÂgeOuHandicap
+    # LEGIARTI000031087284, alinéa 1 : à défaut, achever une action de formation en cours au titre de l'aide.
+    sinon si (action_de_formation_en_cours_au_titre_de_l_aide = Présent contenu vrai) alors R5134_23_1MotifAchèvementDeFormation
+    # LEGIARTI000031087284, alinéa 1 : les trois conditions sont écartées, aucun motif n'est établi.
+    sinon si ((salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières = Présent contenu faux) et (personne_reconnue_travailleur_handicapé = Présent contenu faux) et (action_de_formation_en_cours_au_titre_de_l_aide = Présent contenu faux)) alors R5134_23_1AucunMotif
+    # LEGIARTI000031087284, alinéa 1 : une condition non renseignée laisse le motif à qualifier.
+    sinon R5134_23_1MotifÀQualifier
+
+  # Article L5134-23-1, deuxième alinéa : la fin est la somme du début et de la durée de la prolongation.
+  # LEGIARTI000031087284, alinéa 2 : une date ou une durée manquante rend la fin absente.
+  définition date_de_fin_de_la_prolongation égal à
+    selon date_de_début_de_la_prolongation sous forme
+    -- Présent contenu d :
+      (selon durée_de_la_prolongation sous forme
+      # LEGIARTI000031087284, alinéa 2 : début plus durée donne la date de fin.
+      -- Présent contenu p : Présent contenu (d + p)
+      # LEGIARTI000031087284, alinéa 2 : durée manquante, fin absente.
+      -- Absent : Absent
+      )
+    # LEGIARTI000031087284, alinéa 2 : début manquant, fin absente.
+    -- Absent : Absent
+
+  # Article L5134-23-1, deuxième alinéa : la durée de la prolongation ne peut excéder le terme de l'action.
+  définition respect_du_terme_de_l_action égal à
+    selon date_de_fin_de_la_prolongation sous forme
+    -- Présent contenu f :
+      (selon terme_de_l_action_concernée sous forme
+      -- Présent contenu t :
+        # LEGIARTI000031087284, alinéa 2 : fin au plus tard au terme conforme, fin au-delà non conforme.
+        (si f <= t alors R5134_23_1Conforme sinon R5134_23_1NonConforme)
+      # LEGIARTI000031087284, alinéa 2 : terme manquant, conformité à qualifier.
+      -- Absent : R5134_23_1ConformitéÀQualifier
+      )
+    # LEGIARTI000031087284, alinéa 2 : fin manquante, conformité à qualifier.
+    -- Absent : R5134_23_1ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestMotifAge:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestMotifAge:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2020-01-01 + 6 mois = 2020-07-01, égal au terme.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu vrai
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-01-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 6 mois
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-07-01|
+  assertion cas.motif_de_la_dérogation = R5134_23_1MotifÂgeOuHandicap
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2020-07-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1Conforme
+
+#[test]
+déclaration champ d'application TestMotifHandicap:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestMotifHandicap:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : l'âge est écarté et le handicap seul est établi ; 2021-03-01 + 1 an = 2022-03-01.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu vrai
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2021-03-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 1 an
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2022-03-01|
+  assertion cas.motif_de_la_dérogation = R5134_23_1MotifÂgeOuHandicap
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2022-03-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1Conforme
+
+#[test]
+déclaration champ d'application TestMotifFormation:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestMotifFormation:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : âge et handicap écartés, formation établie ; 2020-02-01 + 3 mois = 2020-05-01.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu vrai
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-02-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 3 mois
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-05-01|
+  assertion cas.motif_de_la_dérogation = R5134_23_1MotifAchèvementDeFormation
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2020-05-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1Conforme
+
+#[test]
+déclaration champ d'application TestAucunMotif:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestAucunMotif:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : les trois conditions sont écartées ; 2020-01-01 + 1 mois = 2020-02-01.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-01-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 1 mois
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-02-01|
+  assertion cas.motif_de_la_dérogation = R5134_23_1AucunMotif
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2020-02-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1Conforme
+
+#[test]
+déclaration champ d'application TestMotifÀQualifier:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestMotifÀQualifier:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : l'âge est inconnu, les deux autres conditions écartées ; motif à qualifier.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Absent
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-01-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 1 mois
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-02-01|
+  assertion cas.motif_de_la_dérogation = R5134_23_1MotifÀQualifier
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2020-02-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1Conforme
+
+#[test]
+déclaration champ d'application TestTermeDépassé:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestTermeDépassé:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : borne juste au-delà du terme ; 2020-01-01 + 6 mois = 2020-07-01 > 2020-06-30.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu vrai
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-01-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 6 mois
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-06-30|
+  assertion cas.motif_de_la_dérogation = R5134_23_1MotifÂgeOuHandicap
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2020-07-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1NonConforme
+
+#[test]
+déclaration champ d'application TestDuréeAbsente:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestDuréeAbsente:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : la durée manque ; la fin et la conformité sont indéterminées.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu vrai
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-01-01|
+  définition cas.durée_de_la_prolongation égal à Absent
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-12-31|
+  assertion cas.date_de_fin_de_la_prolongation = Absent
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestDébutAbsent:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestDébutAbsent:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : le début manque ; la fin et la conformité sont indéterminées.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu vrai
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Absent
+  définition cas.durée_de_la_prolongation égal à Présent contenu 6 mois
+  définition cas.terme_de_l_action_concernée égal à Présent contenu |2020-12-31|
+  assertion cas.date_de_fin_de_la_prolongation = Absent
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestTermeAbsent:
+  cas champ d'application ProlongationDeL_AideÀL_InsertionProfessionnelleL5134_23_1
+
+champ d'application TestTermeAbsent:
+  # LEGIARTI000031087284, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : le terme manque ; la fin reste calculable, la conformité est à qualifier.
+  définition cas.salarié_âgé_de_cinquante_ans_et_plus_avec_difficultés_particulières égal à Présent contenu vrai
+  définition cas.personne_reconnue_travailleur_handicapé égal à Présent contenu faux
+  définition cas.action_de_formation_en_cours_au_titre_de_l_aide égal à Présent contenu faux
+  définition cas.date_de_début_de_la_prolongation égal à Présent contenu |2020-01-01|
+  définition cas.durée_de_la_prolongation égal à Présent contenu 6 mois
+  définition cas.terme_de_l_action_concernée égal à Absent
+  assertion cas.date_de_fin_de_la_prolongation = Présent contenu |2020-07-01|
+  assertion cas.respect_du_terme_de_l_action = R5134_23_1ConformitéÀQualifier
+```

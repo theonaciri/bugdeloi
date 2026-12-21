@@ -1,0 +1,257 @@
+#### Article L1251-28|LEGIARTI000031087473
+
+La rupture anticipée du contrat de mission qui intervient à l'initiative du salarié ouvre droit pour l'entreprise de travail temporaire à des dommages et intérêts correspondant au préjudice subi. Ces dispositions ne s'appliquent pas lorsque le salarié justifie de la conclusion d'un contrat de travail à durée indéterminée. Sauf accord des parties, le salarié est alors tenu de respecter un préavis dont la durée est calculée à raison d'un jour par semaine, compte tenu : 1° De la durée totale du contrat incluant, le cas échéant, son ou ses deux renouvellements, lorsque celui-ci comporte un terme précis ; 2° De la durée accomplie lorsque le contrat ne comporte pas un terme précis. Dans les deux cas, la durée totale du préavis ne peut être inférieure à un jour ni supérieure à deux semaines.
+
+Interface `PréavisRuptureMissionL1251_28@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+```catala
+déclaration énumération PréavisRuptureMissionL1251_28ArrondiDesSemaines:
+  -- SemainesComplètes
+  -- SemainesEntaméesComptées
+
+déclaration énumération PréavisRuptureMissionL1251_28PréavisConvenu:
+  -- PréavisConvenuDeJours contenu entier
+  -- PréavisConvenuInconnu
+
+déclaration énumération PréavisRuptureMissionL1251_28Préavis:
+  -- PréavisDeJours contenu entier
+  -- AucunPréavis
+  -- PréavisÀQualifier
+
+déclaration champ d'application PréavisRuptureMissionL1251_28:
+  entrée date_d_application contenu date
+  entrée salarié_justifie_de_la_conclusion_d_un_CDI contenu booléen
+  entrée contrat_comporte_un_terme_précis contenu booléen
+  entrée durée_totale_du_contrat_ou_durée_accomplie_en_semaines contenu décimal
+  entrée accord_des_parties_sur_le_préavis contenu booléen
+  entrée préavis_convenu contenu PréavisRuptureMissionL1251_28PréavisConvenu
+  entrée appréciation_arrondi_des_semaines contenu optionnel de PréavisRuptureMissionL1251_28ArrondiDesSemaines
+  interne semaines_complètes contenu entier
+  interne semaines_entamées contenu entier
+  interne préavis_semaines_complètes contenu entier
+  interne préavis_semaines_entamées contenu entier
+  interne préavis_sans_accord contenu PréavisRuptureMissionL1251_28Préavis
+  résultat préavis_dû contenu PréavisRuptureMissionL1251_28Préavis
+  résultat droit_à_dommages_et_intérêts_ouvert contenu booléen
+
+champ d'application PréavisRuptureMissionL1251_28:
+  # LEGIARTI000031087473, version applicable du 2015-08-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L1251-28, première et deuxième phrases : les dommages et intérêts sont ouverts à l’entreprise de travail temporaire, sauf CDI justifié par le salarié.
+  définition droit_à_dommages_et_intérêts_ouvert égal à non salarié_justifie_de_la_conclusion_d_un_CDI
+
+  # Article L1251-28, troisième phrase : « à raison d'un jour par semaine », la durée reçue est exprimée en semaines.
+  définition semaines_complètes égal à entier de durée_totale_du_contrat_ou_durée_accomplie_en_semaines
+
+  définition semaines_entamées égal à
+    si durée_totale_du_contrat_ou_durée_accomplie_en_semaines = décimal de semaines_complètes alors semaines_complètes
+    # Article L1251-28, troisième phrase : une semaine entamée compte pour une semaine entière.
+    sinon semaines_complètes + 1
+
+  définition préavis_semaines_complètes égal à
+    # Article L1251-28, quatrième phrase : « ne peut être inférieure à un jour ».
+    si semaines_complètes < 1 alors 1
+    # Article L1251-28, quatrième phrase : « ni supérieure à deux semaines » (14 jours).
+    sinon si semaines_complètes > 14 alors 14
+    sinon semaines_complètes
+
+  définition préavis_semaines_entamées égal à
+    # Article L1251-28, quatrième phrase : « ne peut être inférieure à un jour ».
+    si semaines_entamées < 1 alors 1
+    # Article L1251-28, quatrième phrase : « ni supérieure à deux semaines » (14 jours).
+    sinon si semaines_entamées > 14 alors 14
+    sinon semaines_entamées
+
+  # Article L1251-28, troisième et quatrième phrases : sans accord, le préavis se déduit des semaines, selon la lecture d’une semaine incomplète.
+  définition préavis_sans_accord égal à
+    selon appréciation_arrondi_des_semaines sous forme
+    -- Présent contenu lecture_des_semaines :
+      (selon lecture_des_semaines sous forme
+      -- SemainesComplètes : PréavisDeJours contenu préavis_semaines_complètes
+      -- SemainesEntaméesComptées : PréavisDeJours contenu préavis_semaines_entamées)
+    -- Absent :
+      (si préavis_semaines_complètes = préavis_semaines_entamées
+      alors PréavisDeJours contenu préavis_semaines_complètes
+      sinon PréavisÀQualifier)
+
+  # Article L1251-28, deuxième phrase : aucun préavis n’est dû si le salarié justifie d’un CDI.
+  # Article L1251-28, troisième phrase : « Sauf accord des parties », l’accord fixe alors le préavis.
+  définition préavis_dû égal à
+    si salarié_justifie_de_la_conclusion_d_un_CDI alors AucunPréavis
+    sinon si accord_des_parties_sur_le_préavis alors
+      (selon préavis_convenu sous forme
+      -- PréavisConvenuDeJours contenu nombre_de_jours_convenus : PréavisDeJours contenu nombre_de_jours_convenus
+      -- PréavisConvenuInconnu : PréavisÀQualifier)
+    sinon préavis_sans_accord
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28CasDeBase:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28CasDeBase:
+  # LEGIARTI000031087473, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 semaines = 3 jours.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 3,0
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 3
+  assertion cas.droit_à_dommages_et_intérêts_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28SalariéCdi:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28SalariéCdi:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : le salarié justifie d’un CDI, ce qui écarte les dispositions.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à vrai
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 3,0
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = AucunPréavis
+  assertion cas.droit_à_dommages_et_intérêts_ouvert = faux
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28AccordDeJours:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28AccordDeJours:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : accord des parties sur un préavis de 5 jours.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 3,0
+  définition cas.accord_des_parties_sur_le_préavis égal à vrai
+  définition cas.préavis_convenu égal à PréavisConvenuDeJours contenu 5
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 5
+  assertion cas.droit_à_dommages_et_intérêts_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28AccordSansDurée:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28AccordSansDurée:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : accord constaté, mais durée convenue inconnue.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 3,0
+  définition cas.accord_des_parties_sur_le_préavis égal à vrai
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisÀQualifier
+  assertion cas.droit_à_dommages_et_intérêts_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28SemainesComplètes:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28SemainesComplètes:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : 2,5 semaines, la semaine entamée n’est pas comptée.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 2,5
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Présent contenu SemainesComplètes
+  assertion cas.préavis_dû = PréavisDeJours contenu 2
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28SemainesEntamées:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28SemainesEntamées:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : 2,5 semaines, la semaine entamée compte.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 2,5
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Présent contenu SemainesEntaméesComptées
+  assertion cas.préavis_dû = PréavisDeJours contenu 3
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28LectureAbsenteDivergente:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28LectureAbsenteDivergente:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : 2,5 semaines, sans lecture choisie ; 2 jours ou 3 jours.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 2,5
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisÀQualifier
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28LectureAbsenteConvergente:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28LectureAbsenteConvergente:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : 3 semaines exactes, les deux lectures donnent 3 jours.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 3,0
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 3
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28BorneInférieure:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28BorneInférieure:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : 0,2 semaine, le préavis est ramené à 1 jour.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 0,2
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 1
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28BorneSupérieure:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28BorneSupérieure:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : 14,5 semaines, les deux lectures sont ramenées à 14 jours.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 14,5
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 14
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28SansTermePrécis:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28SansTermePrécis:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : sans terme précis, la durée accomplie reçue est de 4 semaines.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à faux
+  définition cas.contrat_comporte_un_terme_précis égal à faux
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 4,0
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 4
+```
