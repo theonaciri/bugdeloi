@@ -1,0 +1,180 @@
+#### Article L4733-3|LEGIARTI000032376298
+
+Lorsque l'agent de contrôle de l'inspection du travail mentionné à l'article L. 8112-1 constate que, par l'affectation à un ou plusieurs travaux réglementés prévus à l'article L. 4153-9, un jeune travailleur âgé de moins de dix-huit ans est placé dans une situation l'exposant à un danger grave et imminent pour sa vie ou sa santé, il procède à son retrait immédiat.
+
+Interface `TravL47333RetraitTravauxRéglementés@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'affectation à des travaux réglementés, l'âge du jeune travailleur, l'appréciation du danger grave et imminent et le constat de l'agent de contrôle ; la sortie indique si le retrait immédiat est requis, hors champ ou à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravL47333ConstatAgent:
+  -- TravL47333ConstatÉtabli
+  -- TravL47333ConstatNonÉtabli
+  -- TravL47333ConstatInconnu
+
+déclaration énumération TravL47333IssueRetrait:
+  -- TravL47333RetraitImmédiatRequis
+  -- TravL47333HorsChamp
+  -- TravL47333RetraitÀQualifier
+
+déclaration champ d'application TravL47333RetraitTravauxRéglementés:
+  entrée date_d_application contenu date
+  entrée affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 contenu optionnel de booléen
+  entrée jeune_travailleur_âgé_de_moins_de_dix_huit_ans contenu optionnel de booléen
+  entrée appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé contenu optionnel de booléen
+  entrée constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 contenu TravL47333ConstatAgent
+  résultat issue_du_retrait_immédiat contenu TravL47333IssueRetrait
+  interne une_condition_de_champ_est_fausse contenu booléen
+  interne une_condition_de_champ_est_inconnue contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravL47333RetraitTravauxRéglementés:
+  # LEGIARTI000032376298, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4733-3 : la condition de champ réunit l'affectation à des travaux réglementés, l'âge de moins de dix-huit ans et l'appréciation du danger grave et imminent.
+  définition une_condition_de_champ_est_fausse égal à
+    (affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 = Présent contenu faux) ou
+    (jeune_travailleur_âgé_de_moins_de_dix_huit_ans = Présent contenu faux) ou
+    (appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé = Présent contenu faux)
+
+  # Article L4733-3 : l'état d'une condition de champ est inconnu lorsque l'entrée correspondante est Absent.
+  définition une_condition_de_champ_est_inconnue égal à
+    (affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 = Absent) ou
+    (jeune_travailleur_âgé_de_moins_de_dix_huit_ans = Absent) ou
+    (appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé = Absent)
+
+  # Article L4733-3 : « Lorsque l'agent de contrôle … constate que … il procède à son retrait immédiat. »
+  # Les préconditions sont testées avant l'issue : une condition fausse ou un constat non établi donne HorsChamp, puis l'inconnu donne ÀQualifier.
+  définition issue_du_retrait_immédiat égal à
+    si (une_condition_de_champ_est_fausse ou constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 = TravL47333ConstatNonÉtabli) alors TravL47333HorsChamp
+    sinon si (une_condition_de_champ_est_inconnue ou constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 = TravL47333ConstatInconnu) alors TravL47333RetraitÀQualifier
+    sinon TravL47333RetraitImmédiatRequis
+
+#[test]
+déclaration champ d'application TestTravL47333RetraitImmédiatRequis:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333RetraitImmédiatRequis:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont réunies et le constat est établi → RetraitImmédiatRequis.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333RetraitImmédiatRequis
+
+#[test]
+déclaration champ d'application TestTravL47333AffectationFausse:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333AffectationFausse:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'affectation est établie fausse → HorsChamp.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu faux
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47333JeuneTravailleurMajeur:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333JeuneTravailleurMajeur:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge de moins de dix-huit ans est établi faux → HorsChamp.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47333DangerNonÉtabli:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333DangerNonÉtabli:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'exposition à un danger grave et imminent est établie fausse → HorsChamp.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu faux
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47333ConstatNonÉtabli:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333ConstatNonÉtabli:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le constat de l'agent n'est pas établi → HorsChamp.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatNonÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47333AffectationInconnue:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333AffectationInconnue:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'affectation est inconnue → RetraitÀQualifier.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Absent
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333RetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47333ÂgeInconnu:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333ÂgeInconnu:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge est inconnu → RetraitÀQualifier.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Absent
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333RetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47333AppréciationInconnue:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333AppréciationInconnue:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation du danger n'est pas établie → RetraitÀQualifier.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Absent
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatÉtabli
+  assertion cas.issue_du_retrait_immédiat = TravL47333RetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47333ConstatInconnu:
+  cas champ d'application TravL47333RetraitTravauxRéglementés
+
+champ d'application TestTravL47333ConstatInconnu:
+  # LEGIARTI000032376298, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le constat de l'agent est inconnu → RetraitÀQualifier.
+  définition cas.affectation_à_un_ou_plusieurs_travaux_réglementés_prévus_à_l_article_L_4153_9 égal à Présent contenu vrai
+  définition cas.jeune_travailleur_âgé_de_moins_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.appréciation_situation_exposant_le_jeune_à_un_danger_grave_et_imminent_pour_sa_vie_ou_sa_santé égal à Présent contenu vrai
+  définition cas.constat_par_l_agent_de_contrôle_mentionné_à_l_article_L_8112_1 égal à TravL47333ConstatInconnu
+  assertion cas.issue_du_retrait_immédiat = TravL47333RetraitÀQualifier
+```
