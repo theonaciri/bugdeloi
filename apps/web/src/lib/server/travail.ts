@@ -236,7 +236,12 @@ function texteTache(
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». Une exception du texte va dans « sauf ».',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
     '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}].',
-    '  Condition de l’article non remplie : le résultat est « faux » (ou 0 €). « hors_champ » vaut seulement quand l’article ne parle pas de la situation.',
+    '- ÉTATS d’un résultat, à examiner dans cet ordre :',
+    '  1. hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
+    '  2. donnée manquante : un fait nécessaire est inconnu, et le résultat changerait selon sa valeur ;',
+    '  3. à qualifier : tous les faits sont connus, mais le texte admet deux lectures ;',
+    '  4. la réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ ».',
+    '  Écris les règles dans cet ordre de priorité. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant ici.',
     '',
     'RÈGLES : appuie-toi sur ce texte seul, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
@@ -280,6 +285,7 @@ function texteConfrontation(premiere: FicheForm): string {
     '2. Note chaque cas où le résultat change, ou où une condition du texte manque chez l’un des deux.',
     '3. Rappelle deposer_travail avec le même bail et ton formulaire COMPLET, amélioré avec ce que l’autre a mieux vu et que le texte confirme.',
     '   Ajoute dans le formulaire la liste "contradictions" : une phrase par cas où les deux lectures donnent un résultat différent, ou [] s’il n’y en a aucun.',
+    'Dans chaque phrase, écris « lecture 1 » pour la fiche ci-dessus et « lecture 2 » pour la tienne, jamais « moi » ou « l’autre ».',
     'Une contradiction n’est pas une faute : un troisième agent tranchera. Ne la cache pas.',
   ].join('\n')
 }
