@@ -1,0 +1,86 @@
+#### Article L1423-1-1|LEGIARTI000032326516
+
+Sous réserve des dispositions relatives à la section de l'encadrement définies à l'article L. 1423-1-2, les affaires sont réparties entre les sections du conseil des prud'hommes au regard du champ d'application de la convention ou de l'accord collectif de travail dont le salarié partie au litige relève et d'un tableau de répartition, dans des conditions définies par décret.
+
+Interface `TravL142311RepartitionDesAffaires@v1`. Version applicable à compter du 2018-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, la qualité du salarié au regard de la section de l'encadrement et les deux informations de répartition ; la sortie nomme la section compétente, sans présumer de section par défaut.
+
+```catala
+déclaration énumération TravL142311SectionCompétente:
+  -- TravL142311SectionDeLEncadrement
+  -- TravL142311SectionSelonTableau
+  -- TravL142311SectionInformationManquante
+
+déclaration champ d'application TravL142311RepartitionDesAffaires:
+  entrée date_d_application contenu date
+  entrée salarié_relève_de_la_section_de_l_encadrement contenu booléen
+  entrée convention_ou_accord_collectif_identifie_la_section contenu booléen
+  entrée tableau_de_répartition_identifie_la_section contenu booléen
+  résultat section_compétente contenu TravL142311SectionCompétente
+
+champ d'application TravL142311RepartitionDesAffaires:
+  # LEGIARTI000032326516, version applicable du 2018-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-01|
+
+  # Article L1423-1-1, alinéa 1 : « Sous réserve des dispositions relatives à la section de l'encadrement définies à l'article L. 1423-1-2 », cette section prime sur la répartition ordinaire.
+  définition section_compétente sous condition salarié_relève_de_la_section_de_l_encadrement conséquence égal à TravL142311SectionDeLEncadrement
+
+  # Article L1423-1-1, alinéa 1 : répartition au regard du champ d'application de la convention ou de l'accord collectif dont le salarié partie au litige relève et d'un tableau de répartition.
+  définition section_compétente sous condition non salarié_relève_de_la_section_de_l_encadrement et convention_ou_accord_collectif_identifie_la_section et tableau_de_répartition_identifie_la_section conséquence égal à TravL142311SectionSelonTableau
+
+  # Article L1423-1-1, alinéa 1 : si l'une des deux informations manque, aucune section n'est choisie par défaut.
+  définition section_compétente sous condition non salarié_relève_de_la_section_de_l_encadrement et (non convention_ou_accord_collectif_identifie_la_section ou non tableau_de_répartition_identifie_la_section) conséquence égal à TravL142311SectionInformationManquante
+
+#[test]
+déclaration champ d'application TestTravL142311Encadrement:
+  affaire champ d'application TravL142311RepartitionDesAffaires
+
+champ d'application TestTravL142311Encadrement:
+  # LEGIARTI000032326516, date de début de la version : le cas s'applique dès le premier jour.
+  définition affaire.date_d_application égal à |2018-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la section de l'encadrement prime même si convention et tableau identifient une section.
+  définition affaire.salarié_relève_de_la_section_de_l_encadrement égal à vrai
+  définition affaire.convention_ou_accord_collectif_identifie_la_section égal à vrai
+  définition affaire.tableau_de_répartition_identifie_la_section égal à vrai
+  assertion affaire.section_compétente = TravL142311SectionDeLEncadrement
+
+#[test]
+déclaration champ d'application TestTravL142311SelonTableau:
+  affaire champ d'application TravL142311RepartitionDesAffaires
+
+champ d'application TestTravL142311SelonTableau:
+  # LEGIARTI000032326516, date de début de la version : le cas s'applique dès le premier jour.
+  définition affaire.date_d_application égal à |2018-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors encadrement, convention et tableau concordent.
+  définition affaire.salarié_relève_de_la_section_de_l_encadrement égal à faux
+  définition affaire.convention_ou_accord_collectif_identifie_la_section égal à vrai
+  définition affaire.tableau_de_répartition_identifie_la_section égal à vrai
+  assertion affaire.section_compétente = TravL142311SectionSelonTableau
+
+#[test]
+déclaration champ d'application TestTravL142311ConventionManquante:
+  affaire champ d'application TravL142311RepartitionDesAffaires
+
+champ d'application TestTravL142311ConventionManquante:
+  # LEGIARTI000032326516, date de début de la version : le cas s'applique dès le premier jour.
+  définition affaire.date_d_application égal à |2018-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le tableau seul ne suffit pas à choisir une section.
+  définition affaire.salarié_relève_de_la_section_de_l_encadrement égal à faux
+  définition affaire.convention_ou_accord_collectif_identifie_la_section égal à faux
+  définition affaire.tableau_de_répartition_identifie_la_section égal à vrai
+  assertion affaire.section_compétente = TravL142311SectionInformationManquante
+
+#[test]
+déclaration champ d'application TestTravL142311TableauManquant:
+  affaire champ d'application TravL142311RepartitionDesAffaires
+
+champ d'application TestTravL142311TableauManquant:
+  # LEGIARTI000032326516, date de début de la version : le cas s'applique dès le premier jour.
+  définition affaire.date_d_application égal à |2018-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la convention seule ne suffit pas à choisir une section.
+  définition affaire.salarié_relève_de_la_section_de_l_encadrement égal à faux
+  définition affaire.convention_ou_accord_collectif_identifie_la_section égal à vrai
+  définition affaire.tableau_de_répartition_identifie_la_section égal à faux
+  assertion affaire.section_compétente = TravL142311SectionInformationManquante
+```
