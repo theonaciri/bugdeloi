@@ -1,0 +1,90 @@
+#### Article L341-37|LEGIARTI000032395415
+
+Le fait pour le prêteur ou le bailleur de ne pas respecter l'une des obligations prévues aux articles L. 313-24 et L. 313-25 et au deuxième alinéa de l'article L. 313-38 est puni d'une amende de 150 000 euros.
+
+Interface `ConsoL34137ManquementObligationsPreteurBailleur@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualité de l’auteur (prêteur, bailleur ou autre personne) et l’existence d’un manquement aux obligations prévues aux articles L. 313-24 et L. 313-25 et au deuxième alinéa de l’article L. 313-38 ; la sortie vaut `ConsoL34137AmendeEncourue` avec 150 000 € pour un prêteur ou un bailleur en manquement, `ConsoL34137AucuneAmende` pour un prêteur ou un bailleur sans manquement établi, et `ConsoL34137HorsChamp` pour toute autre personne.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL34137Qualite:
+  -- ConsoL34137Preteur
+  -- ConsoL34137Bailleur
+  -- ConsoL34137AutrePersonne
+
+déclaration énumération ConsoL34137Issue:
+  -- ConsoL34137AmendeEncourue contenu argent
+  -- ConsoL34137AucuneAmende
+  -- ConsoL34137HorsChamp
+
+déclaration champ d'application ConsoL34137ManquementObligationsPreteurBailleur:
+  entrée date_d_application contenu date
+  entrée qualite contenu ConsoL34137Qualite
+  entrée manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38 contenu booléen
+  résultat issue contenu ConsoL34137Issue
+
+# Corps : l'assertion de date en premier, puis les règles.
+champ d'application ConsoL34137ManquementObligationsPreteurBailleur:
+  # LEGIARTI000032395415, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-37, alinéa unique : une personne autre que le prêteur ou le bailleur est hors du champ de la sanction.
+  définition issue sous condition qualite = ConsoL34137AutrePersonne conséquence égal à ConsoL34137HorsChamp
+
+  # Article L341-37, alinéa unique : le fait pour le prêteur ou le bailleur de ne pas respecter l'une des obligations prévues aux articles L. 313-24 et L. 313-25 et au deuxième alinéa de l'article L. 313-38 est puni d'une amende de 150 000 euros.
+  définition issue sous condition (qualite = ConsoL34137Preteur ou qualite = ConsoL34137Bailleur) et manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38 conséquence égal à ConsoL34137AmendeEncourue contenu 150 000 €
+
+  # Article L341-37, alinéa unique : pour un prêteur ou un bailleur sans manquement établi, aucune amende n'est encourue.
+  définition issue sous condition (qualite = ConsoL34137Preteur ou qualite = ConsoL34137Bailleur) et (non manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38) conséquence égal à ConsoL34137AucuneAmende
+
+#[test]
+déclaration champ d'application TestConsoL34137PreteurAvecManquement:
+  cas champ d'application ConsoL34137ManquementObligationsPreteurBailleur
+
+champ d'application TestConsoL34137PreteurAvecManquement:
+  # LEGIARTI000032395415, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prêteur ayant manqué à une obligation, 150 000 € d'amende attendue.
+  définition cas.qualite égal à ConsoL34137Preteur
+  définition cas.manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38 égal à vrai
+  # Article L341-37, alinéa unique : amende de 150 000 euros.
+  assertion cas.issue = ConsoL34137AmendeEncourue contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL34137BailleurAvecManquement:
+  cas champ d'application ConsoL34137ManquementObligationsPreteurBailleur
+
+champ d'application TestConsoL34137BailleurAvecManquement:
+  # LEGIARTI000032395415, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; bailleur ayant manqué à une obligation, 150 000 € d'amende attendue.
+  définition cas.qualite égal à ConsoL34137Bailleur
+  définition cas.manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38 égal à vrai
+  # Article L341-37, alinéa unique : amende de 150 000 euros.
+  assertion cas.issue = ConsoL34137AmendeEncourue contenu 150 000 €
+
+#[test]
+déclaration champ d'application TestConsoL34137PreteurSansManquement:
+  cas champ d'application ConsoL34137ManquementObligationsPreteurBailleur
+
+champ d'application TestConsoL34137PreteurSansManquement:
+  # LEGIARTI000032395415, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prêteur sans manquement établi, aucune amende.
+  définition cas.qualite égal à ConsoL34137Preteur
+  définition cas.manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38 égal à faux
+  assertion cas.issue = ConsoL34137AucuneAmende
+
+#[test]
+déclaration champ d'application TestConsoL34137AutrePersonne:
+  cas champ d'application ConsoL34137ManquementObligationsPreteurBailleur
+
+champ d'application TestConsoL34137AutrePersonne:
+  # LEGIARTI000032395415, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; personne autre que le prêteur ou le bailleur, hors champ même en présence d'un manquement.
+  définition cas.qualite égal à ConsoL34137AutrePersonne
+  définition cas.manquement_a_l_une_des_obligations_prevues_aux_articles_l313_24_l313_25_ou_au_deuxieme_alinea_de_l313_38 égal à vrai
+  assertion cas.issue = ConsoL34137HorsChamp
+```

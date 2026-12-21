@@ -1,0 +1,175 @@
+#### Article L341-41|LEGIARTI000032395699
+
+Le fait pour le bailleur de faire souscrire par le preneur ou de recevoir de sa part l'acceptation de l'offre sans que celle-ci comporte de date ou dans le cas où elle comporte une date fausse de nature à faire croire qu'elle a été donnée après l'expiration du délai de dix jours prescrit à l'article L. 313-58 pour un contrat de location-vente ou de location assortie d'une promesse de vente, est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL34141AmendeOffreSansDateOuDateFausseBailleur@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL34141EtatDateOffre:
+  -- ConsoL34141OffreSansDate
+  -- ConsoL34141OffreAvecDateFausseApresExpirationDuDelaiDeDixJours
+  -- ConsoL34141OffreAvecDateNonFausse
+  -- ConsoL34141EtatDeLaDateInconnu
+
+déclaration énumération ConsoL34141Issue:
+  -- ConsoL34141AmendeEncourue contenu argent
+  -- ConsoL34141AucuneAmende
+  -- ConsoL34141AmendeAQualifier
+  -- ConsoL34141HorsChamp
+
+déclaration champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur:
+  entrée date_d_application contenu date
+  entrée est_bailleur contenu booléen
+  entrée contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente contenu booléen
+  entrée offre_faite_souscrire_par_le_preneur contenu booléen
+  entrée acceptation_de_l_offre_recue_du_preneur contenu booléen
+  entrée etat_de_la_date_de_l_offre contenu ConsoL34141EtatDateOffre
+  résultat issue contenu ConsoL34141Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur:
+  # LEGIARTI000032395699, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-41, alinéa unique : hors du champ lorsque le débiteur n'est pas le bailleur ou que le contrat n'est pas une location-vente ou une location assortie d'une promesse de vente.
+  définition issue sous condition non est_bailleur ou non contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente conséquence égal à ConsoL34141HorsChamp
+
+  # Article L341-41, alinéa unique : sans souscription ni acceptation de l'offre, aucune amende n'est encourue.
+  définition issue sous condition est_bailleur et contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente et non offre_faite_souscrire_par_le_preneur et non acceptation_de_l_offre_recue_du_preneur conséquence égal à ConsoL34141AucuneAmende
+
+  # Article L341-41, alinéa unique : l'offre sans date est punie de 300 000 €.
+  définition issue sous condition est_bailleur et contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente et (offre_faite_souscrire_par_le_preneur ou acceptation_de_l_offre_recue_du_preneur) et etat_de_la_date_de_l_offre = ConsoL34141OffreSansDate conséquence égal à ConsoL34141AmendeEncourue contenu 300 000 €
+
+  # Article L341-41, alinéa unique : l'offre dont la date fausse laisse croire qu'elle a été donnée après l'expiration du délai de dix jours est punie de 300 000 €.
+  définition issue sous condition est_bailleur et contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente et (offre_faite_souscrire_par_le_preneur ou acceptation_de_l_offre_recue_du_preneur) et etat_de_la_date_de_l_offre = ConsoL34141OffreAvecDateFausseApresExpirationDuDelaiDeDixJours conséquence égal à ConsoL34141AmendeEncourue contenu 300 000 €
+
+  # Article L341-41, alinéa unique : une date qui n'est pas fausse n'appelle aucune amende.
+  définition issue sous condition est_bailleur et contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente et (offre_faite_souscrire_par_le_preneur ou acceptation_de_l_offre_recue_du_preneur) et etat_de_la_date_de_l_offre = ConsoL34141OffreAvecDateNonFausse conséquence égal à ConsoL34141AucuneAmende
+
+  # Article L341-41, alinéa unique : l'état inconnu de la date ne permet pas de conclure.
+  définition issue sous condition est_bailleur et contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente et (offre_faite_souscrire_par_le_preneur ou acceptation_de_l_offre_recue_du_preneur) et etat_de_la_date_de_l_offre = ConsoL34141EtatDeLaDateInconnu conséquence égal à ConsoL34141AmendeAQualifier
+
+#[test]
+déclaration champ d'application TestAmendeOffreSansDate:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestAmendeOffreSansDate:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; offre sans date, amende de 300 000 €.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à vrai
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreSansDate
+  # Article L341-41, alinéa unique : amende de 300 000 € pour une offre sans date.
+  assertion cas.issue = ConsoL34141AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestAmendeDateFausse:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestAmendeDateFausse:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date fausse après l'expiration du délai, amende de 300 000 €.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à vrai
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreAvecDateFausseApresExpirationDuDelaiDeDixJours
+  # Article L341-41, alinéa unique : amende de 300 000 € pour une date fausse de nature à tromper sur le délai.
+  assertion cas.issue = ConsoL34141AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestAucuneAmendeDateNonFausse:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestAucuneAmendeDateNonFausse:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date régulière, aucune amende.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à vrai
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreAvecDateNonFausse
+  assertion cas.issue = ConsoL34141AucuneAmende
+
+#[test]
+déclaration champ d'application TestAmendeAQualifier:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestAmendeAQualifier:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de la date inconnu.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à vrai
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141EtatDeLaDateInconnu
+  assertion cas.issue = ConsoL34141AmendeAQualifier
+
+#[test]
+déclaration champ d'application TestHorsChampBailleur:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestHorsChampBailleur:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne autre que le bailleur.
+  définition cas.est_bailleur égal à faux
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à vrai
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreSansDate
+  assertion cas.issue = ConsoL34141HorsChamp
+
+#[test]
+déclaration champ d'application TestHorsChampContrat:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestHorsChampContrat:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat hors du type visé.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.offre_faite_souscrire_par_le_preneur égal à vrai
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreSansDate
+  assertion cas.issue = ConsoL34141HorsChamp
+
+#[test]
+déclaration champ d'application TestAucuneAmendeSansActe:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestAucuneAmendeSansActe:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni souscription ni acceptation, malgré une offre sans date.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à faux
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à faux
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreSansDate
+  assertion cas.issue = ConsoL34141AucuneAmende
+
+#[test]
+déclaration champ d'application TestAmendeAcceptationRecue:
+  cas champ d'application ConsoL34141AmendeOffreSansDateOuDateFausseBailleur
+
+champ d'application TestAmendeAcceptationRecue:
+  # LEGIARTI000032395699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acceptation reçue du preneur, offre sans date.
+  définition cas.est_bailleur égal à vrai
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.offre_faite_souscrire_par_le_preneur égal à faux
+  définition cas.acceptation_de_l_offre_recue_du_preneur égal à vrai
+  définition cas.etat_de_la_date_de_l_offre égal à ConsoL34141OffreSansDate
+  # Article L341-41, alinéa unique : amende de 300 000 € pour une offre sans date.
+  assertion cas.issue = ConsoL34141AmendeEncourue contenu 300 000 €
+```
