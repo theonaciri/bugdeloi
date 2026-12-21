@@ -1,0 +1,168 @@
+#### Article R8211-4|LEGIARTI000031355886
+
+La peine complémentaire de diffusion prend effet à compter de la date de la mise en ligne de la décision pénale sur la partie dédiée du site internet du ministère chargé du travail, pour la durée fixée par cette décision. Lorsqu'au cours du délai de diffusion fixé par la juridiction qui a ordonné l'exécution provisoire en application des articles 471 et 512 du code de procédure pénale, les termes du dispositif de la décision diffusée sont confirmés ou modifiés par les juridictions supérieures, les services du ministre chargé du travail procèdent sans délai, pour la durée de diffusion de la décision fixée par la juridiction du fond, à la mise à jour de la partie dédiée du site internet relative : 1° A la mention sur la partie dédiée du site d'un recours en appel ou en cassation ; 2° A la confirmation ou à la modification par la juridiction supérieure des termes du dispositif de la décision ; 3° A la cessation de la diffusion de la décision de condamnation sur la partie dédiée du site internet, lorsque la modification du jugement ou de l'arrêt par la juridiction supérieure implique le retrait des données. Pour l'application des dispositions du présent article, le greffe de la juridiction concernée transmet sans délai aux services du ministre chargé du travail les nouvelles données nécessaires.
+
+Interface `DiffusionDécisionPénaleR8211_4@v1`. Version applicable à compter du 2015-10-24, sans date de fin connue.
+
+L'appelant fournit la date de mise en ligne de la décision pénale, la durée de diffusion fixée par la décision et, le cas échéant, l'ordre de retrait des données avec sa date. La sortie `FinLe` porte la date de fin de diffusion établie ; `FinDonnéeInconnue` signale qu'une donnée nécessaire manque. Les mises à jour du site et la transmission par le greffe sont des obligations procédurales décrites au classement, sans valeur à calculer ici.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération FinDeDiffusionR8211_4:
+  -- FinLe contenu date
+  -- FinDonnéeInconnue
+
+déclaration champ d'application DiffusionDécisionPénaleR8211_4:
+  entrée date_d_application contenu date
+  entrée date_de_mise_en_ligne_de_la_décision_pénale contenu optionnel de date
+  entrée durée_de_diffusion_fixée_par_la_décision contenu optionnel de durée
+  entrée retrait_des_données_ordonné contenu optionnel de booléen
+  entrée date_du_retrait_des_données contenu optionnel de date
+  résultat date_de_fin_de_diffusion contenu FinDeDiffusionR8211_4
+  interne date_de_fin_de_base contenu optionnel de date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DiffusionDécisionPénaleR8211_4:
+  # LEGIARTI000031355886, version applicable du 2015-10-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-24|
+
+  # Article R8211-4, première phrase : la diffusion part de la mise en ligne et dure ce que fixe la décision.
+  définition date_de_fin_de_base égal à
+    selon date_de_mise_en_ligne_de_la_décision_pénale sous forme
+    -- Présent contenu date_mise_en_ligne : (
+      selon durée_de_diffusion_fixée_par_la_décision sous forme
+      -- Présent contenu durée_fixée : Présent contenu (Date.ajout_arrondi_inférieur de date_mise_en_ligne, durée_fixée)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R8211-4, première phrase et 3° : un retrait ordonné et daté écourte la diffusion ;
+  # une donnée manquante (retrait sans date, ordre non reçu, mise en ligne ou durée inconnue) rend la fin inconnue.
+  définition date_de_fin_de_diffusion égal à
+    selon date_de_fin_de_base sous forme
+    -- Présent contenu fin_de_base : (
+      selon retrait_des_données_ordonné sous forme
+      -- Présent contenu retrait_ordonné : (
+        si retrait_ordonné alors
+          (selon date_du_retrait_des_données sous forme
+          -- Présent contenu date_de_retrait : FinLe contenu (si fin_de_base <= date_de_retrait alors fin_de_base sinon date_de_retrait)
+          -- Absent : FinDonnéeInconnue)
+        sinon FinLe contenu fin_de_base)
+      # Absent signifie « non reçu » : un retrait éventuel reste possible, la fin n'est pas établie.
+      -- Absent : FinDonnéeInconnue)
+    -- Absent : FinDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestDiffusionSansRetrait:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionSansRetrait:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : mise en ligne le 2015-01-10, durée de 2 ans ; 2015-01-10 + 2 ans = 2017-01-10.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-10|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 2 an
+  # Retrait non ordonné : la fin est celle de la première phrase.
+  définition cas.retrait_des_données_ordonné égal à Présent contenu faux
+  définition cas.date_du_retrait_des_données égal à Absent
+  assertion cas.date_de_fin_de_diffusion = FinLe contenu |2017-01-10|
+
+#[test]
+déclaration champ d'application TestDiffusionRetraitAnticipé:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionRetraitAnticipé:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : fin de base 2017-01-10 ; retrait ordonné le 2016-06-01, antérieur, donc retenu.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-10|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 2 an
+  # Retrait ordonné et daté.
+  définition cas.retrait_des_données_ordonné égal à Présent contenu vrai
+  définition cas.date_du_retrait_des_données égal à Présent contenu |2016-06-01|
+  assertion cas.date_de_fin_de_diffusion = FinLe contenu |2016-06-01|
+
+#[test]
+déclaration champ d'application TestDiffusionRetraitPostérieur:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionRetraitPostérieur:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : retrait ordonné le 2018-03-01, postérieur à la fin de base 2017-01-10 ; la fin de base l'emporte.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-10|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 2 an
+  # Retrait ordonné et daté après la fin de base.
+  définition cas.retrait_des_données_ordonné égal à Présent contenu vrai
+  définition cas.date_du_retrait_des_données égal à Présent contenu |2018-03-01|
+  assertion cas.date_de_fin_de_diffusion = FinLe contenu |2017-01-10|
+
+#[test]
+déclaration champ d'application TestDiffusionRetraitSansDate:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionRetraitSansDate:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : retrait ordonné mais non daté ; la date de fin ne peut pas être établie.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-10|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 2 an
+  définition cas.retrait_des_données_ordonné égal à Présent contenu vrai
+  définition cas.date_du_retrait_des_données égal à Absent
+  assertion cas.date_de_fin_de_diffusion = FinDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestDiffusionMiseEnLigneAbsente:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionMiseEnLigneAbsente:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : mise en ligne non reçue ; même avec un retrait daté, la plus petite date n'est pas établie.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Absent
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 2 an
+  définition cas.retrait_des_données_ordonné égal à Présent contenu vrai
+  définition cas.date_du_retrait_des_données égal à Présent contenu |2016-06-01|
+  assertion cas.date_de_fin_de_diffusion = FinDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestDiffusionDuréeAbsente:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionDuréeAbsente:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : durée de diffusion non reçue ; la fin n'est pas établie.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-10|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Absent
+  définition cas.retrait_des_données_ordonné égal à Présent contenu faux
+  définition cas.date_du_retrait_des_données égal à Absent
+  assertion cas.date_de_fin_de_diffusion = FinDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestDiffusionRetraitNonReçu:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionRetraitNonReçu:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : l'ordre de retrait n'est pas reçu ; un retrait éventuel restant possible, la fin n'est pas établie.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-10|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 2 an
+  définition cas.retrait_des_données_ordonné égal à Absent
+  définition cas.date_du_retrait_des_données égal à Absent
+  assertion cas.date_de_fin_de_diffusion = FinDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestDiffusionFinDeMois:
+  cas champ d'application DiffusionDécisionPénaleR8211_4
+
+champ d'application TestDiffusionFinDeMois:
+  # LEGIARTI000031355886, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : 2015-01-31 plus un mois = 2015-02-28, dernier jour de février 2015.
+  définition cas.date_de_mise_en_ligne_de_la_décision_pénale égal à Présent contenu |2015-01-31|
+  définition cas.durée_de_diffusion_fixée_par_la_décision égal à Présent contenu 1 mois
+  définition cas.retrait_des_données_ordonné égal à Présent contenu faux
+  définition cas.date_du_retrait_des_données égal à Absent
+  assertion cas.date_de_fin_de_diffusion = FinLe contenu |2015-02-28|
+```
