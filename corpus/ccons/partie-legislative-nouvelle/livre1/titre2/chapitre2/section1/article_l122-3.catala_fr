@@ -1,0 +1,105 @@
+#### Article L122-3|LEGIARTI000032227218
+
+Pour les produits bénéficiant d'une appellation d'origine ou d'une indication géographique protégée, la comparaison n'est autorisée qu'entre des produits bénéficiant chacun de la même appellation ou de la même indication.
+
+Interface `ConsoL122_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et deux produits, chacun avec ou sans appellation ou indication identifiée par un code entier ; la sortie indique si leur comparaison est autorisée, interdite, ou hors champ.
+
+```catala
+déclaration énumération ConsoL122_3AppellationOuIndication:
+  -- ConsoL122_3AucuneAppellationOuIndication
+  -- ConsoL122_3AppellationOuIndicationIdentifiée contenu entier
+
+déclaration structure ConsoL122_3Produit:
+  donnée appellation_ou_indication contenu ConsoL122_3AppellationOuIndication
+
+déclaration énumération ConsoL122_3Issue:
+  -- ConsoL122_3ComparaisonAutorisée
+  -- ConsoL122_3ComparaisonInterdite
+  -- ConsoL122_3HorsChamp
+
+déclaration champ d'application ConsoL122_3:
+  entrée date_d_application contenu date
+  entrée produit_comparé_1 contenu ConsoL122_3Produit
+  entrée produit_comparé_2 contenu ConsoL122_3Produit
+  résultat issue contenu ConsoL122_3Issue
+
+champ d'application ConsoL122_3:
+  # LEGIARTI000032227218, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L122-3, alinéa unique : la comparaison n'est autorisée qu'entre des produits bénéficiant chacun de la même appellation ou de la même indication.
+  définition issue égal à
+    selon produit_comparé_1.appellation_ou_indication sous forme
+    -- ConsoL122_3AucuneAppellationOuIndication :
+      (selon produit_comparé_2.appellation_ou_indication sous forme
+        -- ConsoL122_3AucuneAppellationOuIndication : ConsoL122_3HorsChamp
+        -- ConsoL122_3AppellationOuIndicationIdentifiée contenu code_2 : ConsoL122_3ComparaisonInterdite)
+    -- ConsoL122_3AppellationOuIndicationIdentifiée contenu code_1 :
+      (selon produit_comparé_2.appellation_ou_indication sous forme
+        -- ConsoL122_3AucuneAppellationOuIndication : ConsoL122_3ComparaisonInterdite
+        -- ConsoL122_3AppellationOuIndicationIdentifiée contenu code_2 :
+          si code_1 = code_2 alors ConsoL122_3ComparaisonAutorisée
+          sinon ConsoL122_3ComparaisonInterdite)
+
+#[test]
+déclaration champ d'application TestConsoL122_3HorsChamp:
+  cas champ d'application ConsoL122_3
+
+champ d'application TestConsoL122_3HorsChamp:
+  # LEGIARTI000032227218, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : deux produits sans appellation ni indication, absents du texte ; hors champ.
+  définition cas.produit_comparé_1 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AucuneAppellationOuIndication }
+  définition cas.produit_comparé_2 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AucuneAppellationOuIndication }
+  assertion cas.issue = ConsoL122_3HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL122_3MemeAppellation:
+  cas champ d'application ConsoL122_3
+
+champ d'application TestConsoL122_3MemeAppellation:
+  # LEGIARTI000032227218, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : deux produits portant le même code 17, absent du texte ; comparaison autorisée.
+  définition cas.produit_comparé_1 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AppellationOuIndicationIdentifiée contenu 17 }
+  définition cas.produit_comparé_2 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AppellationOuIndicationIdentifiée contenu 17 }
+  assertion cas.issue = ConsoL122_3ComparaisonAutorisée
+
+#[test]
+déclaration champ d'application TestConsoL122_3AppellationsDifférentes:
+  cas champ d'application ConsoL122_3
+
+champ d'application TestConsoL122_3AppellationsDifférentes:
+  # LEGIARTI000032227218, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : codes 17 et 42 choisis pour le test, absents du texte ; appellations différentes, comparaison interdite.
+  définition cas.produit_comparé_1 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AppellationOuIndicationIdentifiée contenu 17 }
+  définition cas.produit_comparé_2 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AppellationOuIndicationIdentifiée contenu 42 }
+  assertion cas.issue = ConsoL122_3ComparaisonInterdite
+
+#[test]
+déclaration champ d'application TestConsoL122_3UneSeuleAppellationPremierProduit:
+  cas champ d'application ConsoL122_3
+
+champ d'application TestConsoL122_3UneSeuleAppellationPremierProduit:
+  # LEGIARTI000032227218, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : code 0 face à l'absence d'appellation, valeurs absentes du texte ; un seul produit est couvert, comparaison interdite.
+  définition cas.produit_comparé_1 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AppellationOuIndicationIdentifiée contenu 0 }
+  définition cas.produit_comparé_2 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AucuneAppellationOuIndication }
+  assertion cas.issue = ConsoL122_3ComparaisonInterdite
+
+#[test]
+déclaration champ d'application TestConsoL122_3UneSeuleAppellationSecondProduit:
+  cas champ d'application ConsoL122_3
+
+champ d'application TestConsoL122_3UneSeuleAppellationSecondProduit:
+  # LEGIARTI000032227218, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : absence d'appellation face au code 0, valeurs absentes du texte ; un seul produit est couvert, comparaison interdite.
+  définition cas.produit_comparé_1 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AucuneAppellationOuIndication }
+  définition cas.produit_comparé_2 égal à ConsoL122_3Produit { -- appellation_ou_indication: ConsoL122_3AppellationOuIndicationIdentifiée contenu 0 }
+  assertion cas.issue = ConsoL122_3ComparaisonInterdite
+```
