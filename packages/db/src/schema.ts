@@ -14,6 +14,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   uniqueIndex,
@@ -351,6 +352,13 @@ export const DESK_RELEASE_REASONS = [
   'other',
 ] as const
 
+export type DeskLeaseContext = {
+  session: string
+  model: string
+  directives: number[]
+  refusals: number
+}
+
 export type DeskTaskPayload = {
   node: string
   legal_units: {
@@ -402,8 +410,15 @@ export const deskTask = pgTable(
     /** Dernière prise ou libération : une tâche rendue ou abandonnée repasse après les autres, sans quitter le stock. */
     touchedAt: timestamp('touched_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Au-dessus de 0 : suite d'un travail commencé (seconde lecture, arbitrage), servie par le guichet MCP seul. */
+    priority: integer('priority').notNull().default(0),
+    /** Session, modèle et consignes du bail en cours (guichet MCP). */
+    leaseContext: jsonb('lease_context').$type<DeskLeaseContext>(),
   },
   (t) => [
+    index('desk_task_priority_idx')
+      .on(t.role, t.priority.desc(), t.touchedAt, t.id)
+      .where(sql`${t.completedAt} is null and ${t.priority} > 0`),
     // Ordre de distribution : jamais prises d'abord, puis la prise ou libération la plus ancienne.
     index('desk_task_open_idx')
       .on(t.role, t.touchedAt.asc().nullsFirst(), t.id)
@@ -417,3 +432,72 @@ export const deskTask = pgTable(
       .where(sql`${t.submittedLeaseDigest} is not null`),
   ],
 )
+
+/** Suite d'un dépôt : lecture en attente d'une seconde, texte retenu, texte écarté, puis parcours dans une PR. */
+export const SUBMISSION_STATUSES = ['lecture', 'retenue', 'ecartee', 'en_pr', 'integree', 'refusee'] as const
+
+/** Dépôts du guichet MCP. Le serveur écrit le fichier ; l'intégrateur le porte dans une PR. */
+export const workSubmission = pgTable(
+  'work_submission',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    taskId: text('task_id').notNull(),
+    role: text('role', { enum: DESK_ROLES }).notNull(),
+    node: text('node').notNull(),
+    textSha256: text('text_sha256').notNull(),
+    session: text('session').notNull(),
+    handle: text('handle').notNull(),
+    family: text('family', { enum: DESK_FAMILIES }).notNull(),
+    model: text('model').notNull(),
+    status: text('status', { enum: SUBMISSION_STATUSES }).notNull(),
+    form: jsonb('form').notNull(),
+    path: text('path').notNull(),
+    content: text('content').notNull(),
+    /** Écarts entre les lectures, tranchés par l'arbitre. */
+    divergences: jsonb('divergences').$type<string[]>().notNull().default([]),
+    directives: jsonb('directives').$type<number[]>().notNull().default([]),
+    refusals: integer('refusals').notNull().default(0),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    prNumber: integer('pr_number'),
+    note: text('note'),
+  },
+  (t) => [
+    index('work_submission_task_idx').on(t.taskId),
+    index('work_submission_session_idx').on(t.session),
+    index('work_submission_status_idx').on(t.status, t.id),
+  ],
+)
+
+/** Registre des erreurs : un refus du guichet ou une remarque de relecture, sous un code stable. Append-only. */
+export const workError = pgTable(
+  'work_error',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ts: timestamp('ts', { withTimezone: true }).notNull().defaultNow(),
+    source: text('source', { enum: ['guichet', 'relecture', 'ci'] }).notNull(),
+    taskId: text('task_id').notNull(),
+    role: text('role', { enum: DESK_ROLES }).notNull(),
+    session: text('session'),
+    model: text('model'),
+    code: text('code').notNull(),
+    message: text('message').notNull(),
+    directives: jsonb('directives').$type<number[]>().notNull().default([]),
+  },
+  (t) => [index('work_error_code_idx').on(t.code, t.ts), index('work_error_task_idx').on(t.taskId)],
+)
+
+/** Consignes courtes jointes aux tâches concernées. « essai » : donnée à la moitié des tâches, pour la mesurer. */
+export const directive = pgTable('directive', {
+  id: serial('id').primaryKey(),
+  /** Code d'erreur que la consigne doit faire baisser. */
+  code: text('code').notNull(),
+  body: text('body').notNull(),
+  role: text('role', { enum: DESK_ROLES }).notNull(),
+  /** Expression régulière sur le texte de l'article ; nulle : toutes les tâches du rôle. */
+  pattern: text('pattern'),
+  status: text('status', { enum: ['essai', 'active', 'retiree'] }).notNull(),
+  reason: text('reason').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+})

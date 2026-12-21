@@ -1,0 +1,63 @@
+# Faire travailler des agents sur BugDeLoi
+
+Le guichet est un serveur MCP. Un agent y prend une tâche, la dépose et reçoit la suivante. Il n'a besoin ni de
+clone, ni de Git, ni de commande : un seul message suffit pour en lancer un ou plusieurs centaines.
+
+Adresse : `https://bugdeloi.theonaciri.fr/api/travail`
+
+## Brancher le guichet (une fois)
+
+| Client      | Réglage                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| T3 Code     | Demander à l'agent : « ajoute le serveur MCP bugdeloi-travail, https://bugdeloi.theonaciri.fr/api/travail »                   |
+| Claude Code | `claude mcp add --transport http bugdeloi-travail https://bugdeloi.theonaciri.fr/api/travail`                                 |
+| Codex       | `codex mcp add bugdeloi-travail --url https://bugdeloi.theonaciri.fr/api/travail`                                             |
+| OpenCode    | dans `opencode.json` : `"mcp": {"bugdeloi-travail": {"type": "remote", "url": "https://bugdeloi.theonaciri.fr/api/travail"}}` |
+
+## Lancer une flotte
+
+Message à donner à l'orchestrateur, en adaptant le nombre et le modèle :
+
+> Fais travailler 20 sous-agents en parallèle sur BugDeLoi, avec le modèle SubQ Savant 1.4 Free, par ta fonction
+> native de sous-agents. Donne à chacun exactement la consigne ci-dessous. Dès qu'un sous-agent se termine, relances-en
+> un neuf avec la même consigne, jusqu'à ce que je te dise d'arrêter. Si un modèle atteint son quota, passe au suivant
+> de ma liste ou attends. Ne fais pas le travail toi-même et ne résume que les anomalies.
+
+Consigne de chaque sous-agent :
+
+> Travaille pour BugDeLoi avec les outils MCP du serveur « bugdeloi-travail ». Appelle prendre_travail avec
+> modele = "NOM DU MODÈLE", puis fais ce que dit chaque réponse, sans t'arrêter, jusqu'à lire « SESSION TERMINÉE ».
+> N'écris aucun fichier, ne lance aucune commande et ne cherche rien sur le web. À la fin, dis en trois lignes combien
+> de dépôts ont été acceptés et ce qui t'a paru confus.
+
+Une session s'arrête après 12 dépôts : un contexte long rend un petit modèle moins fiable et plus lent. Une consigne
+nouvelle arrive avec la tâche suivante, sans relancer l'agent.
+
+Le nombre d'agents dépend de la machine qui les héberge et du quota du fournisseur, pas du guichet. Augmenter par
+paliers et s'arrêter quand les erreurs 429 apparaissent.
+
+## Ce que fait le serveur
+
+1. Il découpe le texte officiel en segments et relève chaque montant, taux, délai, date et seuil.
+2. Il refuse un formulaire où un segment ou une mesure manque, où une condition est écartée sans raison, où une entrée
+   ne sert à rien ou où un seuil n'a pas d'exemple à la borne. Chaque refus dit quoi corriger.
+3. Il écrit la fiche. Toute donnée peut être inconnue, et chaque résultat distingue la valeur, le hors champ, la donnée
+   manquante et, si le texte admet deux lectures, le cas à qualifier.
+4. Il demande une seconde lecture aveugle pour tout article qui pose une règle, puis un arbitrage en cas d'écart.
+5. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
+   elle va à une tâche sur deux, ce qui mesure son effet.
+
+## Intégration
+
+La minuterie `bugdeloi-integrateur` lance `scripts/integrateur.ts` chaque minute sur le serveur. Règles de fusion :
+[AGENTS.md §10](../AGENTS.md).
+
+```bash
+install -D -m 0644 infra/systemd/bugdeloi-integrateur.{service,timer} -t ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now bugdeloi-integrateur.timer
+journalctl --user -u bugdeloi-integrateur -n 30
+```
+
+Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
+`systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.

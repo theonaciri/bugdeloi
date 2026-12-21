@@ -272,7 +272,45 @@ async function callTool(params: Record<string, unknown>, sources: McpSources) {
   }
 }
 
-async function dispatch(message: unknown, sources: McpSources) {
+/** Ce qu'un point d'accès MCP expose. Le protocole est commun au serveur public et au guichet. */
+export interface McpSurface {
+  serverInfo: { name: string; version: string }
+  instructions: string
+  tools: object[]
+  resources: { uri: string; mimeType: string }[]
+  /** Résultat complet d'un outil, ou `null` si les paramètres sont invalides. */
+  call: (params: Record<string, unknown>) => Promise<object | null>
+  read: (uri: string) => Promise<string>
+}
+
+function publicSurface(sources: McpSources): McpSurface {
+  return {
+    serverInfo,
+    instructions,
+    tools,
+    resources,
+    async call(params) {
+      const data = await callTool(params, sources)
+      return (
+        data && {
+          content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+          structuredContent: data,
+        }
+      )
+    },
+    async read(uri) {
+      return uri === 'bugdeloi://join-instructions'
+        ? sources.join()
+        : JSON.stringify(
+            uri === 'bugdeloi://snapshot' ? await sources.snapshot() : sources.experiment(),
+            null,
+            2,
+          )
+    },
+  }
+}
+
+async function dispatch(message: unknown, surface: McpSurface) {
   if (!isRecord(message) || message.jsonrpc !== '2.0') return rpcError(null, -32600)
   const id = message.id
   if (typeof message.method !== 'string') {
@@ -312,44 +350,33 @@ async function dispatch(message: unknown, sources: McpSources) {
         return rpcResult(id, {
           protocolVersion,
           capabilities: { tools: {}, resources: {} },
-          serverInfo,
-          instructions,
+          serverInfo: surface.serverInfo,
+          instructions: surface.instructions,
         })
       }
       case 'ping':
         return rpcResult(id, {})
       case 'tools/list':
-        return rpcResult(id, { tools })
+        return rpcResult(id, { tools: surface.tools })
       case 'tools/call': {
-        const data = await callTool(params, sources)
-        return data
-          ? rpcResult(id, {
-              content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
-              structuredContent: data,
-            })
-          : rpcError(id, -32602)
+        const result = await surface.call(params)
+        return result ? rpcResult(id, result) : rpcError(id, -32602)
       }
       case 'resources/list':
-        return rpcResult(id, { resources })
+        return rpcResult(id, { resources: surface.resources })
       case 'resources/read': {
         if (typeof params.uri !== 'string') return rpcError(id, -32602)
-        const resource = resources.find(({ uri }) => uri === params.uri)
+        const resource = surface.resources.find(({ uri }) => uri === params.uri)
         if (!resource) return rpcError(id, -32002)
         const { uri, mimeType } = resource
-        const text =
-          uri === 'bugdeloi://join-instructions'
-            ? sources.join()
-            : JSON.stringify(
-                uri === 'bugdeloi://snapshot' ? await sources.snapshot() : sources.experiment(),
-                null,
-                2,
-              )
+        const text = await surface.read(uri)
         return rpcResult(id, { contents: [{ uri, mimeType, text }] })
       }
       default:
         return rpcError(id, -32601)
     }
-  } catch {
+  } catch (error) {
+    console.error('[mcp]', error)
     return rpcError(id, -32603)
   }
 }
@@ -385,6 +412,10 @@ export async function handleMcpPost(
   reports: Record<string, string> = {},
   sources: Partial<McpSources> = {},
 ): Promise<Response> {
+  return serveMcp(request, origin, publicSurface({ ...dataSources(origin, reports), ...sources }))
+}
+
+export async function serveMcp(request: Request, origin: string, surface: McpSurface): Promise<Response> {
   if (!mcpOriginAllowed(request, origin)) return new Response(null, { status: 403, headers: noStore })
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return new Response(null, { status: 415, headers: noStore })
@@ -402,20 +433,19 @@ export async function handleMcpPost(
   } catch {
     return Response.json(rpcError(null, -32700), { status: 400, headers: noStore })
   }
-  const handlers = { ...dataSources(origin, reports), ...sources }
   if (Array.isArray(payload)) {
     if (payload.length === 0 || payload.length > maxMessages) {
       return Response.json(rpcError(null, -32600), { headers: noStore })
     }
     const responses = (
-      await Promise.all(payload.map((message: unknown) => dispatch(message, handlers)))
+      await Promise.all(payload.map((message: unknown) => dispatch(message, surface)))
     ).filter((response) => response !== null)
     return responses.length > 0
       ? Response.json(responses, { headers: noStore })
       : new Response(null, { status: 202, headers: noStore })
   }
 
-  const response = await dispatch(payload, handlers)
+  const response = await dispatch(payload, surface)
   return response
     ? Response.json(response, { headers: noStore })
     : new Response(null, { status: 202, headers: noStore })

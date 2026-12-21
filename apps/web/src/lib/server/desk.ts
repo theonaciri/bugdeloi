@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
-import { type Db, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
-import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import {
+  type Db,
+  type DeskLeaseContext,
+  deskTask,
+  event,
+  legalArticle,
+  legalText,
+  workSubmission,
+} from '@bugdeloi/db'
+import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import {
   currentDeskTask,
   neededDeskTask,
@@ -21,6 +29,8 @@ type Assignment = {
   handle: string
   role: TaskRow['role']
   family: NonNullable<TaskRow['leaseFamily']>
+  /** Guichet MCP : bail plus long sans battement, et accès aux secondes lectures et arbitrages. */
+  context?: DeskLeaseContext
 }
 type BatchAssignment = {
   handle: string
@@ -40,14 +50,17 @@ const time = sql`statement_timestamp()`
 const RETRY_PAUSE = sql`interval '15 minutes'`
 const heartbeatExpiry = sql`${time} + interval '20 minutes'`
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+/** Bail du guichet MCP : un agent sans tâche de fond ne peut pas envoyer de battement. */
+const mcpExpiry = sql`${time} + interval '45 minutes'`
+
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
  * Journal public (append-only) : chaque réservation et chaque libération devient un événement.
  * C'est la seule mémoire du parcours d'une tâche : la ligne `desk_task` ne garde que le dernier bail.
  * Le battement (`/desk/beat`) n'est pas journalisé.
  */
-async function logDeskEvent(
+export async function logDeskEvent(
   tx: Tx,
   type: 'desk.claimed' | 'desk.released',
   taskId: string,
@@ -57,7 +70,7 @@ async function logDeskEvent(
   await tx.insert(event).values({ type, actor: `github:${handle}`, subject: taskId, payload })
 }
 
-async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<ClaimedTask | null> {
+export async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<ClaimedTask | null> {
   const claimed = await reserveInTx(tx, assignment)
   if (claimed) {
     const unit = claimed.task.legal_units[0]
@@ -71,38 +84,68 @@ async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<ClaimedTask
   return claimed
 }
 
-async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promise<ClaimedTask | null> {
-  const [available] = await tx
+/** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
+async function urgentTask(tx: Tx, role: TaskRow['role'], session: string) {
+  const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
     .where(
       and(
         eq(deskTask.role, role),
-        currentDeskTask,
-        neededDeskTask,
+        gt(deskTask.priority, 0),
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
-        // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
-        // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
-        or(
-          isNull(deskTask.releaseReason),
-          isNull(deskTask.touchedAt),
-          isNull(deskTask.leaseHandle),
-          ne(deskTask.leaseHandle, handle.toLowerCase()),
-          lte(deskTask.touchedAt, sql`${time} - ${RETRY_PAUSE}`),
-        ),
+        currentDeskTask,
+        sql`not exists (select 1 from ${workSubmission}
+          where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
       ),
     )
-    .orderBy(...returnedTaskOrder)
+    .orderBy(desc(deskTask.priority), asc(deskTask.touchedAt), asc(deskTask.id))
     .limit(1)
     .for('update', { skipLocked: true })
+  return row
+}
+
+async function reserveInTx(
+  tx: Tx,
+  { handle, role, family, context }: Assignment,
+): Promise<ClaimedTask | null> {
+  const urgent = context ? await urgentTask(tx, role, context.session) : undefined
+  const [available] = urgent
+    ? [urgent]
+    : await tx
+        .select({ id: deskTask.id })
+        .from(deskTask)
+        .where(
+          and(
+            eq(deskTask.role, role),
+            eq(deskTask.priority, 0),
+            currentDeskTask,
+            neededDeskTask,
+            isNull(deskTask.completedAt),
+            or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
+            // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
+            // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
+            or(
+              isNull(deskTask.releaseReason),
+              isNull(deskTask.touchedAt),
+              isNull(deskTask.leaseHandle),
+              ne(deskTask.leaseHandle, handle.toLowerCase()),
+              lte(deskTask.touchedAt, sql`${time} - ${RETRY_PAUSE}`),
+            ),
+          ),
+        )
+        .orderBy(...returnedTaskOrder)
+        .limit(1)
+        .for('update', { skipLocked: true })
   const lease = randomUUID()
   const reservation = {
     leaseDigest: sha256Hex(lease),
     leaseHandle: handle.toLowerCase(),
     leaseFamily: family,
     leaseStartedAt: time,
-    leaseExpiresAt: heartbeatExpiry,
+    leaseExpiresAt: context ? mcpExpiry : heartbeatExpiry,
+    leaseContext: context ?? null,
     touchedAt: time,
     releaseReason: null,
   }

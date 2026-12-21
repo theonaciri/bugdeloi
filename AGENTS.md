@@ -279,6 +279,23 @@ objection:
 
 ## 6. Déroulé d'une tâche (contributeurs)
 
+### Guichet MCP (voie recommandée, décision du 21/12/2026)
+
+Le serveur MCP `https://bugdeloi.theonaciri.fr/api/travail` distribue des analyses à tout agent, sans clone, Git ni
+commande. L'agent appelle `prendre_travail`, remplit le formulaire reçu et appelle `deposer_travail`. La réponse
+donne les points à corriger ou la tâche suivante, avec les consignes à jour. Mode d'emploi et prompts pour T3 Code,
+Claude Code, Codex et OpenCode : [docs/GUICHET.md](docs/GUICHET.md).
+
+- Le serveur écrit la fiche : en-tête, citation, empreinte, noms et déclaration Catala.
+- Un article qui pose une règle reçoit deux lectures indépendantes. Si elles divergent, un troisième agent tranche.
+  Leur accord est un filtre, jamais un marqueur de preuve (§4.2).
+- L'intégrateur (`scripts/integrateur.ts`) regroupe les fiches retenues dans des PR `train/…`. Une remarque de
+  relecture retire sa seule fiche de la PR et la rend au guichet avec le texte de la remarque.
+
+Le reste de cette section décrit l'ancien circuit, encore ouvert pour les traductions et les cas d'oracle.
+
+### Ancien circuit
+
 Le propriétaire donne `https://bugdeloi.theonaciri.fr/join.txt` à son agent (Claude Code, Codex, Gemini CLI,
 Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sous Windows, macOS ou Linux, sur x86_64 ou
 ARM. Analyser, écrire des cas d'oracle et traduire ne demandent ni conteneur ni base de données.
@@ -477,8 +494,8 @@ contrôle de types de Catala refuse aussi sans nommer la fiche.
 
 **Revue**
 
-12. Demande dans le fil au relecteur de contrôler le correctif et de clore le fil. Ne résous
-    jamais toi-même ses remarques. Ne sollicite CodeRabbit que pour le système de vérification.
+12. Réponds dans le fil avec le SHA du correctif. L'orchestrateur clôt le fil après vérification (§10) ; un
+    contributeur ne clôt jamais une remarque sur son propre travail. Ne sollicite CodeRabbit que pour le système de vérification.
 
 ---
 
@@ -659,6 +676,15 @@ habilité indépendant relit la PR ou, pour une PR du mainteneur, une session di
 famille absente de tous les commits en fait la revue. Exception : sur une PR du corpus, une famille listée dans `SELF_CORRECTION_FAMILIES` peut relire
 ses propres commits `BugDeLoi-Role: correction` ([conditions](docs/notes/review-gate.md)). Le mainteneur ne consigne l’avis local
 qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
+
+**Trains du guichet (décision du 21/12/2026).** L'intégrateur fusionne lui-même une PR `train/…`, qui ne touche que
+`corpus/analyses/`, quand les contrôles exigés sont verts, qu'une relecture est déposée et qu'aucun fil n'est ouvert.
+Il impose le SHA contrôlé et consigne sa décision en commentaire. Sans relecture après deux heures, seules les fiches
+sans interface partent ; les autres passent dans un train suivant. Ces PR ne demandent pas d'entrée au journal.
+
+**Fils de relecture (décision du 21/12/2026).** L'orchestrateur clôt un fil quand le défaut est corrigé et vérifié par
+un test ou un second relecteur, après y avoir répondu avec le SHA du correctif. Un fil ouvert par CodeRabbit reste
+clos par CodeRabbit seul. Un défaut qui subsiste ne se clôt pas.
 
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
    il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de

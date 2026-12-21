@@ -1,0 +1,250 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import {
+  createSql,
+  deskTask,
+  directive,
+  event,
+  legalArticle,
+  legalSection,
+  legalText,
+  schema,
+  workError,
+  workSubmission,
+} from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
+import { eq, like } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import { claimTask } from './desk.ts'
+import { DEPOTS_PAR_SESSION, lireIdentite, prendreTravail, REFUS_MAX, recoitEssai } from './travail.ts'
+import { travailSurface } from './travail-mcp.ts'
+
+test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
+  const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })
+  expect(id).toMatchObject({ pseudo: 'anonymous', famille: 'openai', modele: 'gpt-6-luna' })
+  expect(lireIdentite({}).famille).toBe('local-autre')
+  expect(lireIdentite({ session: id.session }).session).toBe(id.session)
+})
+
+test('une consigne à l’essai va à environ une tâche sur deux, toujours les mêmes', () => {
+  const ids = Array.from({ length: 1000 }, (_, i) => `analyst-LEGIARTI${i}`)
+  const servies = ids.filter((id) => recoitEssai(7, id))
+  expect(servies.length).toBeGreaterThan(420)
+  expect(servies.length).toBeLessThan(580)
+  expect(ids.filter((id) => recoitEssai(7, id))).toEqual(servies)
+})
+
+const reachable = await testDatabaseReachable()
+describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
+  const client = createSql(TEST_DATABASE_URL, { connection: { default_transaction_read_only: true } })
+  const db = drizzle(client, { schema })
+  const ecrire = <T>(f: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<T>) =>
+    db.transaction(f, { accessMode: 'read write' })
+  // Un seul article en base : chaque agent reçoit donc la même tâche, à la bonne étape.
+  const id = 'LEGIARTI999100000001'
+  const taskId = `analyst-${id}`
+  const section = 'LEGISCTA999100000000'
+  const html = '<p>La demande est présentée dans un délai de deux mois. Le service en accuse réception.</p>'
+  const text = normalizeLegalText(html)
+
+  const nettoyer = () =>
+    ecrire(async (tx) => {
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(workError).where(eq(workError.taskId, taskId))
+      await tx.delete(event).where(eq(event.subject, taskId))
+      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
+      await tx.delete(directive).where(like(directive.reason, 'test %'))
+      await tx.delete(legalArticle).where(eq(legalArticle.id, id))
+      await tx.delete(legalSection).where(eq(legalSection.id, section))
+      await tx.delete(legalText).where(eq(legalText.id, CODES.CT.id))
+    })
+  beforeAll(async () => {
+    await nettoyer()
+    await ecrire(async (tx) => {
+      await tx.insert(legalText).values({ id: CODES.CT.id, title: CODES.CT.title, shortTitle: 'CT' })
+      await tx.insert(legalSection).values({
+        id: section,
+        textId: CODES.CT.id,
+        parentId: null,
+        path: `${CODES.CT.id}.${section}`,
+        depth: 1,
+        position: 0,
+        title: 'Livre I : Essai',
+      })
+      await tx.insert(legalArticle).values({
+        id,
+        textId: CODES.CT.id,
+        sectionId: section,
+        num: 'L1-1',
+        etat: 'VIGUEUR',
+        type: 'AUTONOME',
+        dateDebut: '2020-01-01',
+        contentHtml: html,
+        contentText: text,
+        textSha256: sha256Hex(text),
+      })
+      await tx.insert(directive).values([
+        {
+          code: 'BORNE_SANS_EXEMPLE',
+          body: 'Pense à la borne.',
+          role: 'analyst',
+          pattern: 'délai',
+          status: 'active',
+          reason: 'test délai',
+        },
+        {
+          code: 'X',
+          body: 'Jamais servie.',
+          role: 'analyst',
+          pattern: 'taxe',
+          status: 'active',
+          reason: 'test taxe',
+        },
+        {
+          code: 'X',
+          body: 'Retirée.',
+          role: 'analyst',
+          pattern: null,
+          status: 'retiree',
+          reason: 'test retirée',
+        },
+      ])
+    })
+  })
+  afterAll(async () => {
+    await nettoyer()
+    await client.end()
+  })
+
+  const surface = travailSurface(() => db)
+  const appeler = async (name: string, args: Record<string, unknown>) => {
+    const r = (await surface.call({ name, arguments: args })) as { content: { text: string }[] }
+    const t = r.content[0]?.text ?? ''
+    return { t, bail: /^BAIL : (\S+)$/m.exec(t)?.[1] ?? '', session: /^SESSION : (\S+)$/m.exec(t)?.[1] ?? '' }
+  }
+  const form = (accuse: 'hors_perimetre' | 'calculable' = 'hors_perimetre') => ({
+    segments: [
+      { id: 'A1.1', classe: 'calculable', raison: 'Fixe le délai de présentation.' },
+      { id: 'A1.2', classe: accuse, raison: 'Formalité du service, sans effet sur le droit.' },
+    ],
+    mesures: [{ id: 'M1', usage: 'delai', explication: 'Durée maximale pour demander.' }],
+    entrees: [
+      { nom: 'origine', type: 'fait_date', sens: 'Fait qui ouvre le délai.' },
+      { nom: 'demande', type: 'fait_date', sens: 'Présentation de la demande.' },
+    ],
+    resultats: [{ nom: 'dans le délai', type: 'booléen', sens: 'La demande respecte le délai.' }],
+    regles: [
+      {
+        segments: ['A1.1', 'A1.2'],
+        si: 'demande est au plus tard deux mois après origine',
+        alors: 'dans le délai est vrai',
+      },
+    ],
+    exemples: [
+      { cas: 'courant', donnees: 'origine 1er mars, demande 2 mars', resultat: 'vrai' },
+      { cas: 'limite', mesures: ['M1'], donnees: 'origine 1er mars, demande 1er mai', resultat: 'vrai' },
+      { cas: 'inconnu', donnees: 'date de demande inconnue', resultat: 'donnée manquante' },
+      { cas: 'hors_champ', donnees: 'aucune demande à présenter', resultat: 'hors champ' },
+    ],
+  })
+
+  test('refus précis, seconde lecture aveugle, arbitrage, puis fiche retenue', async () => {
+    const un = await appeler('prendre_travail', { modele: 'modele-a' })
+    expect(un.t).toContain('[A1.1] La demande est présentée')
+    expect(un.t).toContain('Pense à la borne.')
+    expect(un.t).not.toContain('Jamais servie.')
+    expect(un.t).not.toContain('Retirée.')
+
+    const refus = await appeler('deposer_travail', { bail: un.bail, formulaire: { ...form(), mesures: [] } })
+    expect(refus.t).toContain('À CORRIGER')
+    expect(refus.t).toContain('M1 « deux mois »')
+    const erreurs = await db.select().from(workError).where(eq(workError.taskId, taskId))
+    expect(erreurs.map((e) => e.code)).toContain('MESURE_OUBLIEE')
+    expect(erreurs[0]?.directives).toHaveLength(1)
+
+    // Le premier lecteur ne reçoit pas la seconde lecture de son propre article.
+    const depose = await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+    expect(depose.t).toContain('ACCEPTÉ')
+    expect(depose.t).toContain('Aucune tâche libre')
+    expect((await appeler('deposer_travail', { bail: un.bail, formulaire: form() })).t).toContain(
+      'Ce bail est clos',
+    )
+    // L'ancien guichet ne reçoit pas non plus un article à moitié lu.
+    expect(await claimTask(db, { handle: 'ancien', role: 'analyst', family: 'openai' })).toBeNull()
+
+    const deux = await appeler('prendre_travail', { modele: 'modele-b' })
+    expect(deux.t).not.toContain('ARBITRAGE')
+    expect(deux.t).not.toContain('modele-a')
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: form('calculable') })
+
+    const trois = await appeler('prendre_travail', { modele: 'modele-c' })
+    expect(trois.t).toContain('ARBITRAGE')
+    expect(trois.t).toContain('A1.2 : lecture 1 « hors_perimetre »')
+    await appeler('deposer_travail', { bail: trois.bail, formulaire: form() })
+
+    const depots = await db
+      .select()
+      .from(workSubmission)
+      .where(eq(workSubmission.taskId, taskId))
+      .orderBy(workSubmission.id)
+    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
+    expect(depots[2]?.divergences).toHaveLength(1)
+    expect(depots[2]?.path).toBe(`corpus/analyses/${id}.md`)
+    expect(depots[2]?.content).toContain('`TravL1_1@v1`')
+    const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    expect(tache?.completedAt).not.toBeNull()
+    expect(tache?.priority).toBe(0)
+  })
+
+  test('deux lectures concordantes suffisent ; trop de refus rendent la tâche ; une session pleine passe le relais', async () => {
+    await ecrire(async (tx) => {
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
+    })
+    for (const modele of ['a', 'b']) {
+      const { bail } = await appeler('prendre_travail', { modele })
+      await appeler('deposer_travail', { bail, formulaire: form() })
+    }
+    const depots = await db
+      .select()
+      .from(workSubmission)
+      .where(eq(workSubmission.taskId, taskId))
+      .orderBy(workSubmission.id)
+    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'retenue'])
+
+    await ecrire(async (tx) => {
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
+    })
+    const { bail } = await appeler('prendre_travail', { modele: 'faible', pseudo: 'flotte' })
+    let dernier = ''
+    for (let i = 0; i < REFUS_MAX; i++)
+      dernier = (await appeler('deposer_travail', { bail, formulaire: {} })).t
+    expect(dernier).toContain('Tâche rendue.')
+    const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    expect(tache).toMatchObject({ completedAt: null, leaseDigest: null, releaseReason: 'other' })
+    // Un autre pseudo la reprend aussitôt.
+    expect((await appeler('prendre_travail', { modele: 'fort', pseudo: 'autre' })).bail).not.toBe('')
+
+    const plein = lireIdentite({ modele: 'x' })
+    const modele = {
+      taskId,
+      role: 'analyst' as const,
+      node: id,
+      textSha256: 'x',
+      session: plein.session,
+      handle: 'a',
+      family: 'openai' as const,
+      model: 'x',
+      status: 'ecartee' as const,
+      form: {},
+      path: 'x',
+      content: 'x',
+      startedAt: new Date(),
+    }
+    await ecrire((tx) =>
+      tx.insert(workSubmission).values(Array.from({ length: DEPOTS_PAR_SESSION }, () => modele)),
+    )
+    expect((await prendreTravail(db, plein)).etat).toBe('relais')
+  })
+})
