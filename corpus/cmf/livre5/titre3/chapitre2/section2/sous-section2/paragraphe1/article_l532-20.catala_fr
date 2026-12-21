@@ -1,0 +1,143 @@
+#### Article L532-20|LEGIARTI000032786404
+
+Les personnes mentionnées à l'article L. 532-18-1 transmettent à l'Autorité des marchés financiers, à sa demande et à des fins statistiques, des rapports périodiques sur les activités de leur succursale. L'Autorité des marchés financiers peut exiger des succursales mentionnées à l'article L. 532-18-1 qu'elles lui transmettent les informations nécessaires pour lui permettre de vérifier qu'elles se conforment aux dispositions qui leur sont applicables sur le territoire de la France métropolitaine, de la Guadeloupe, de la Guyane, de la Martinique, de La Réunion, de Mayotte et de Saint-Martin, pour les cas prévus à l'article L. 532-18-2. Les obligations ainsi imposées à ces succursales ne peuvent être plus strictes que celles qui sont applicables aux prestataires de services d'investissement mentionnés à l'article L. 531-1.
+
+Interface `CmfL532_20@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+Pour une succursale visée par l’article, l’appelant indique si l’AMF a demandé des rapports périodiques à des fins statistiques : `rapports_statistiques_requis` reprend cette demande lorsqu’elle est connue, et reste `Absent` hors du champ de la succursale ou si la demande n’est pas connue. `limite_d_equivalence_respectee` compare, lorsqu’une obligation est imposée, le régime applicable à la succursale à celui des prestataires de services d’investissement de l’article L. 531-1.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application CmfL532_20:
+  entrée date_d_application contenu date
+  entrée succursale_concernee_par_l_article contenu booléen
+  entrée amf_demande_rapports_periodiques_a_des_fins_statistiques contenu optionnel de booléen
+  entrée obligation_imposee_a_la_succursale contenu booléen
+  entrée appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 contenu optionnel de booléen
+  résultat rapports_statistiques_requis contenu optionnel de booléen
+  résultat limite_d_equivalence_respectee contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL532_20:
+  # LEGIARTI000032786404, version applicable du 2018-01-03 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # Article L532-20, premier alinéa : pour une succursale dans le champ, le résultat reprend la demande statistique de l'AMF.
+  définition rapports_statistiques_requis sous condition succursale_concernee_par_l_article conséquence égal à amf_demande_rapports_periodiques_a_des_fins_statistiques
+
+  # Article L532-20, premier alinéa : hors du champ de la succursale, aucune conclusion n'est tirée.
+  définition rapports_statistiques_requis sous condition non succursale_concernee_par_l_article conséquence égal à Absent
+
+  # Article L532-20, troisième alinéa : sans obligation imposée, la comparaison de régime ne s'exerce pas.
+  définition limite_d_equivalence_respectee sous condition non obligation_imposee_a_la_succursale conséquence égal à Absent
+
+  # Article L532-20, troisième alinéa : obligation imposée et plus stricte que celles des prestataires de L. 531-1, la limite n'est pas respectée.
+  définition limite_d_equivalence_respectee sous condition obligation_imposee_a_la_succursale et (appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 = Présent contenu vrai) conséquence égal à Présent contenu faux
+
+  # Article L532-20, troisième alinéa : obligation imposée mais non plus stricte, la limite est respectée.
+  définition limite_d_equivalence_respectee sous condition obligation_imposee_a_la_succursale et (appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 = Présent contenu faux) conséquence égal à Présent contenu vrai
+
+  # Article L532-20, troisième alinéa : qualification absente, aucune conclusion.
+  définition limite_d_equivalence_respectee sous condition obligation_imposee_a_la_succursale et (appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 = Absent) conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestCmfL532_20DemandeStatistique:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20DemandeStatistique:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande statistique présente et obligation plus stricte que celle des prestataires de L. 531-1.
+  définition cas.succursale_concernee_par_l_article égal à vrai
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Présent contenu vrai
+  définition cas.obligation_imposee_a_la_succursale égal à vrai
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Présent contenu vrai
+  assertion cas.rapports_statistiques_requis = Présent contenu vrai
+  assertion cas.limite_d_equivalence_respectee = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCmfL532_20HorsChamp:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20HorsChamp:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : la succursale n'est pas concernée par l'article, malgré une demande statistique présente.
+  définition cas.succursale_concernee_par_l_article égal à faux
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Présent contenu vrai
+  définition cas.obligation_imposee_a_la_succursale égal à faux
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Absent
+  assertion cas.rapports_statistiques_requis = Absent
+  assertion cas.limite_d_equivalence_respectee = Absent
+
+#[test]
+déclaration champ d'application TestCmfL532_20SeuleDemandeDeControle:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20SeuleDemandeDeControle:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : seule une demande de contrôle est établie, sans demande statistique, et l'obligation comparée est plus stricte.
+  définition cas.succursale_concernee_par_l_article égal à vrai
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Présent contenu faux
+  définition cas.obligation_imposee_a_la_succursale égal à vrai
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Présent contenu vrai
+  assertion cas.rapports_statistiques_requis = Présent contenu faux
+  assertion cas.limite_d_equivalence_respectee = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCmfL532_20DemandeInconnue:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20DemandeInconnue:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : la demande statistique n'est pas connue.
+  définition cas.succursale_concernee_par_l_article égal à vrai
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Absent
+  définition cas.obligation_imposee_a_la_succursale égal à faux
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Absent
+  assertion cas.rapports_statistiques_requis = Absent
+
+#[test]
+déclaration champ d'application TestCmfL532_20SansObligation:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20SansObligation:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : aucune obligation n'est imposée, même si une qualification plus stricte est fournie.
+  définition cas.succursale_concernee_par_l_article égal à vrai
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Présent contenu vrai
+  définition cas.obligation_imposee_a_la_succursale égal à faux
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Présent contenu vrai
+  assertion cas.limite_d_equivalence_respectee = Absent
+
+#[test]
+déclaration champ d'application TestCmfL532_20ObligationNonPlusStricte:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20ObligationNonPlusStricte:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : obligation imposée mais non plus stricte que celle des prestataires de L. 531-1.
+  définition cas.succursale_concernee_par_l_article égal à vrai
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Présent contenu vrai
+  définition cas.obligation_imposee_a_la_succursale égal à vrai
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Présent contenu faux
+  assertion cas.limite_d_equivalence_respectee = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestCmfL532_20QualificationManquante:
+  cas champ d'application CmfL532_20
+
+champ d'application TestCmfL532_20QualificationManquante:
+  # LEGIARTI000032786404, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : obligation imposée sans qualification disponible.
+  définition cas.succursale_concernee_par_l_article égal à vrai
+  définition cas.amf_demande_rapports_periodiques_a_des_fins_statistiques égal à Présent contenu vrai
+  définition cas.obligation_imposee_a_la_succursale égal à vrai
+  définition cas.appreciation_obligations_plus_strictes_que_celles_des_prestataires_L531_1 égal à Absent
+  assertion cas.limite_d_equivalence_respectee = Absent
+```
