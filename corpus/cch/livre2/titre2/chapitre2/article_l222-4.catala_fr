@@ -1,0 +1,323 @@
+#### Article L222-4|LEGIARTI000032042882
+
+Nonobstant toute stipulation contraire, les clauses de résolution de plein droit concernant les obligations de versement mises à la charge du maître de l'ouvrage par le contrat ne produisent effet qu'un mois après mise en demeure restée infructueuse. Un délai peut être demandé pendant le mois ainsi imparti, conformément à l'article 1343-5 du code civil. Les effets des clauses de résolution de plein droit sont suspendus pendant le cours des délais ainsi octroyés en vertu de l'article 1343-5 du code civil. Ces clauses sont réputées n'avoir jamais joué si le débiteur se libère dans les conditions déterminées par le juge.
+
+Interface `CchL222_4@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'état de la mise en demeure, le caractère intégral ou non du paiement, la date d'évaluation, la lecture retenue pour le décompte du mois, ainsi que les faits relatifs à la demande de délai, à l'octroi d'un délai par le juge et à la libération du débiteur. La sortie qualifie l'effet des clauses de résolution de plein droit : hors champ, inconnu, non encore effectif, pouvant produire effet, suspendu, réputé n'avoir jamais joué ou à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération MiseEnDemeure:
+  -- MiseEnDemeureLe contenu date
+  -- PasDeMiseEnDemeure
+  -- DateMiseEnDemeureInconnue
+
+déclaration énumération DateÉvaluation:
+  -- DateÉvaluéeLe contenu date
+  -- DateÉvaluationInconnue
+
+déclaration énumération LectureDélai:
+  -- LectureMoisCalendaire
+  -- LectureTrenteJours
+
+déclaration énumération EffetRésolution:
+  -- RésolutionPasEncoreEffective
+  -- RésolutionPeutProduireEffet
+  -- RésolutionSuspendue
+  -- RésolutionRéputéeNonJouée
+  -- RésolutionÀQualifier
+  -- RésolutionInconnue
+  -- RésolutionHorsChamp
+
+déclaration champ d'application CchL222_4:
+  entrée date_d_application contenu date
+  entrée mise_en_demeure contenu MiseEnDemeure
+  entrée paiement_intégral_intervenu contenu optionnel de booléen
+  entrée date_d_évaluation contenu DateÉvaluation
+  entrée appréciation_lecture_délai contenu optionnel de LectureDélai
+  entrée demande_délai_pendante contenu optionnel de booléen
+  entrée délai_octroyé_par_juge contenu optionnel de booléen
+  entrée libération_selon_conditions_du_juge contenu optionnel de booléen
+  résultat effet_de_la_résolution contenu EffetRésolution
+  interne date_de_mise_en_demeure contenu date
+  interne date_d_évaluation_retenue contenu date
+  interne limite_calendaire contenu date
+  interne limite_trente_jours contenu date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CchL222_4:
+  # LEGIARTI000032042882, version applicable du 2016-10-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+
+  # Article L222-4, phrase 1 : la date de mise en demeure est portée par la variante MiseEnDemeureLe.
+  définition date_de_mise_en_demeure égal à
+    selon mise_en_demeure sous forme
+    -- MiseEnDemeureLe contenu d : d
+    # LEGIARTI000032042882 : valeur sentinelle, écartée avant toute comparaison de dates.
+    -- n'importe quel : |1900-01-01|
+
+  # Article L222-4, phrase 1 : la date d’évaluation est portée par la variante DateÉvaluéeLe.
+  définition date_d_évaluation_retenue égal à
+    selon date_d_évaluation sous forme
+    -- DateÉvaluéeLe contenu e : e
+    # LEGIARTI000032042882 : valeur sentinelle, écartée avant toute comparaison de dates.
+    -- DateÉvaluationInconnue : |1900-01-01|
+
+  # LEGIARTI000032042882, ambiguïté 1, lecture A : « un mois » est un mois calendaire.
+  définition limite_calendaire égal à Date.ajout_arrondi_inférieur de date_de_mise_en_demeure, 1 mois
+
+  # LEGIARTI000032042882, ambiguïté 1, lecture B : « un mois » est un délai de trente jours.
+  définition limite_trente_jours égal à Date.ajout_arrondi_inférieur de date_de_mise_en_demeure, 30 jour
+
+  # Article L222-4 : les effets se qualifient par priorité, du plus décisif au plus préalable.
+  définition effet_de_la_résolution égal à
+    # Phrase 1 : seul un paiement intégral écarte l’article ; un paiement partiel (Absent) n’est pas tranché par le texte.
+    si paiement_intégral_intervenu = Présent contenu vrai alors RésolutionHorsChamp
+    # Phrase 1 : pas de mise en demeure, l’article ne s’applique pas.
+    sinon si mise_en_demeure = PasDeMiseEnDemeure alors RésolutionHorsChamp
+    # Phrase 1 : la date de la mise en demeure manque ; aucune conséquence n’en est tirée.
+    sinon si mise_en_demeure = DateMiseEnDemeureInconnue alors RésolutionInconnue
+    # Phrase 1 : la date d’évaluation manque ; aucune conséquence n’en est tirée.
+    sinon si date_d_évaluation = DateÉvaluationInconnue alors RésolutionInconnue
+    # Phrase 4 : le débiteur se libère dans les conditions déterminées par le juge.
+    sinon si libération_selon_conditions_du_juge = Présent contenu vrai alors RésolutionRéputéeNonJouée
+    # Phrase 4 : fait non renseigné, sans valoir « pas d’effet » ni « effet ».
+    sinon si libération_selon_conditions_du_juge = Absent alors RésolutionInconnue
+    # Phrase 3 : les effets sont suspendus pendant le cours du délai octroyé par le juge.
+    sinon si délai_octroyé_par_juge = Présent contenu vrai alors RésolutionSuspendue
+    # Phrase 3 : fait non renseigné.
+    sinon si délai_octroyé_par_juge = Absent alors RésolutionInconnue
+    # Phrase 2 : une demande est pendante ; le texte ne lui attache aucun effet suspensif (renvoi à l’article 1343-5 non formalisé).
+    sinon si demande_délai_pendante = Présent contenu vrai alors RésolutionÀQualifier
+    # Phrase 2 : fait non renseigné.
+    sinon si demande_délai_pendante = Absent alors RésolutionInconnue
+    # Phrase 1 : décompte du mois selon la lecture retenue.
+    sinon (selon appréciation_lecture_délai sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        -- LectureMoisCalendaire : si date_d_évaluation_retenue < limite_calendaire alors RésolutionPasEncoreEffective sinon RésolutionPeutProduireEffet
+        -- LectureTrenteJours : si date_d_évaluation_retenue < limite_trente_jours alors RésolutionPasEncoreEffective sinon RésolutionPeutProduireEffet)
+      # LEGIARTI000032042882, ambiguïté 1 : deux lectures admises, le texte ne désigne pas la bonne.
+      -- Absent : si date_d_évaluation_retenue < limite_calendaire et date_d_évaluation_retenue < limite_trente_jours alors RésolutionPasEncoreEffective sinon si date_d_évaluation_retenue >= limite_calendaire et date_d_évaluation_retenue >= limite_trente_jours alors RésolutionPeutProduireEffet sinon RésolutionÀQualifier)
+
+#[test]
+déclaration champ d'application TestCchL222_4Calendaire:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4Calendaire:
+  # LEGIARTI000032042882, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; mise en demeure le 2020-01-15, mois calendaire échu le 2020-02-15, évaluation ce jour-là.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-15|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionPeutProduireEffet
+
+#[test]
+déclaration champ d'application TestCchL222_4AvantTerme:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4AvantTerme:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : évaluation le 2020-02-14, la veille du terme du mois calendaire.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-14|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionPasEncoreEffective
+
+#[test]
+déclaration champ d'application TestCchL222_4TrenteJours:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4TrenteJours:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : mise en demeure le 2020-01-15, trente jours échus le 2020-02-14, évaluation ce jour-là.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-14|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureTrenteJours
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionPeutProduireEffet
+
+#[test]
+déclaration champ d'application TestCchL222_4LectureIndéterminée:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4LectureIndéterminée:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : mise en demeure le 2020-01-31 ; lecture A : 2020-02-29, lecture B : 2020-03-01 ; évaluation le 2020-02-29, les lectures divergent.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-31|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_délai égal à Absent
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionÀQualifier
+
+#[test]
+déclaration champ d'application TestCchL222_4Suspendue:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4Suspendue:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : délai octroyé par le juge, les effets sont suspendus malgré le mois écoulé.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu vrai
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionSuspendue
+
+#[test]
+déclaration champ d'application TestCchL222_4RéputéeNonJouée:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4RéputéeNonJouée:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : libération selon les conditions du juge, prioritaire sur le délai suspendu.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu vrai
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu vrai
+  assertion cas.effet_de_la_résolution = RésolutionRéputéeNonJouée
+
+#[test]
+déclaration champ d'application TestCchL222_4PasDeMiseEnDemeure:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4PasDeMiseEnDemeure:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : aucune mise en demeure, l’article ne s’applique pas.
+  définition cas.mise_en_demeure égal à PasDeMiseEnDemeure
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionHorsChamp
+
+#[test]
+déclaration champ d'application TestCchL222_4PaiementIntégral:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4PaiementIntégral:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : paiement intégral intervenu, la mise en demeure n’est pas restée infructueuse.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu vrai
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionHorsChamp
+
+#[test]
+déclaration champ d'application TestCchL222_4DateMiseEnDemeureInconnue:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4DateMiseEnDemeureInconnue:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : date de mise en demeure manquante, aucune conséquence n’en est tirée.
+  définition cas.mise_en_demeure égal à DateMiseEnDemeureInconnue
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionInconnue
+
+#[test]
+déclaration champ d'application TestCchL222_4DateÉvaluationInconnue:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4DateÉvaluationInconnue:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : date d’évaluation manquante, aucune conséquence n’en est tirée.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluationInconnue
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionInconnue
+
+#[test]
+déclaration champ d'application TestCchL222_4DélaiAbsent:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4DélaiAbsent:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : fait relatif au délai non renseigné, sans valoir « pas d’effet » ni « effet ».
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Absent
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionInconnue
+
+#[test]
+déclaration champ d'application TestCchL222_4DemandePendante:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4DemandePendante:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : demande de délai pendante, le texte ne fixe pas son effet (renvoi à l’article 1343-5).
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu vrai
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionÀQualifier
+
+#[test]
+déclaration champ d'application TestCchL222_4PaiementPartiel:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4PaiementPartiel:
+  # LEGIARTI000032042882, date de début de la version.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : paiement partiel (Absent), lecture non tranchée par le texte ; le mois calendaire est échu.
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Absent
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionPeutProduireEffet
+```

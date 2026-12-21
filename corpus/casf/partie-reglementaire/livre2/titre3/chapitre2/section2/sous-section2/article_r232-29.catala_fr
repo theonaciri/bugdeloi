@@ -1,0 +1,222 @@
+#### Article R232-29|LEGIARTI000032138679
+
+Lorsque l'allocation est attribuée en application du troisième alinéa de l'article L. 232-12 et du cinquième alinéa de l'article L. 232-14, le montant forfaitaire attribué est, respectivement, égal, à domicile, à 50 % du montant du plafond mentionné à l'article L. 232-3-1 correspondant au degré de perte d'autonomie le plus important, et, en établissement, à 50 % du tarif afférent à la dépendance de l'établissement considéré applicable aux résidents classés dans les groupes iso-ressources 1 et 2. Cette avance s'impute sur les montants de l'allocation personnalisée d'autonomie versée ultérieurement.
+
+Interface `CssR232_29@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L'appelant fournit le mode d'attribution, le plafond mentionné à l'article L. 232-3-1, le tarif afférent à la dépendance et, en établissement, le classement éventuel du résident en GIR 1 ou 2 ainsi que la lecture retenue pour les GIR 3 à 6. La sortie est le montant forfaitaire de l'avance — calculé, hors champ, à qualifier ou inconnu — sans calcul du solde versé ultérieurement.
+
+```catala
+déclaration énumération ModeAttributionAvance:
+  -- AttribuéeAuDomicile
+  -- AttribuéeEnEtablissement
+  -- AutreAttribution
+
+déclaration énumération LectureGir36:
+  -- TarifGir12Seul
+  -- TarifÉtendu
+
+déclaration énumération MontantAvance:
+  -- MontantAvanceCalculé contenu argent
+  -- MontantAvanceHorsChamp
+  -- MontantAvanceÀQualifier
+  -- MontantAvanceInconnu
+
+déclaration champ d'application CssR232_29:
+  entrée date_d_application contenu date
+  entrée mode_attribution contenu ModeAttributionAvance
+  entrée plafond_l232_3_1 contenu optionnel de argent
+  entrée tarif_dependance_gir_1_2 contenu optionnel de argent
+  entrée résident_gir_1_2 contenu optionnel de booléen
+  entrée lecture_gir_3_6 contenu optionnel de LectureGir36
+  résultat montant_forfaitaire contenu MontantAvance
+  interne montant_domicile contenu MontantAvance
+  interne montant_tarif_dependance contenu MontantAvance
+  interne montant_etablissement_hors_gir_1_2 contenu MontantAvance
+  interne montant_etablissement contenu MontantAvance
+
+champ d'application CssR232_29:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  définition montant_domicile égal à
+    selon plafond_l232_3_1 sous forme
+    # LEGIARTI000032138679, alinéa 1 : à domicile, montant égal à 50 % du montant du plafond mentionné à l'article L. 232-3-1 correspondant au degré de perte d'autonomie le plus important.
+    -- Présent contenu plafond : MontantAvanceCalculé contenu (plafond * 50 %)
+    -- Absent : MontantAvanceInconnu
+
+  définition montant_tarif_dependance égal à
+    selon tarif_dependance_gir_1_2 sous forme
+    # LEGIARTI000032138679, alinéa 1 : en établissement, montant égal à 50 % du tarif afférent à la dépendance de l'établissement considéré applicable aux résidents classés dans les groupes iso-ressources 1 et 2.
+    -- Présent contenu tarif : MontantAvanceCalculé contenu (tarif * 50 %)
+    -- Absent : MontantAvanceInconnu
+
+  # TODO juridique : l'article ne fixe pas le montant applicable à un résident classé hors GIR 1 et 2 ; sans lecture fournie, la sortie est MontantAvanceÀQualifier et n'est jamais assimilée à un montant nul.
+  définition montant_etablissement_hors_gir_1_2 égal à
+    selon lecture_gir_3_6 sous forme
+    # LEGIARTI000032138679, alinéa 1 : seul le tarif applicable aux résidents classés en GIR 1 et 2 est mentionné ; TarifGir12Seul donne un montant hors champ, TarifÉtendu applique le même tarif.
+    -- Présent contenu lecture_retenue : si lecture_retenue = TarifGir12Seul alors MontantAvanceHorsChamp sinon montant_tarif_dependance
+    -- Absent : MontantAvanceÀQualifier
+
+  définition montant_etablissement égal à
+    selon résident_gir_1_2 sous forme
+    -- Présent contenu est_gir_1_2 : si est_gir_1_2 alors montant_tarif_dependance sinon montant_etablissement_hors_gir_1_2
+    -- Absent : MontantAvanceInconnu
+
+  # LEGIARTI000032138679, alinéa 1 : le montant forfaitaire n'est fixé que pour une allocation attribuée en application du troisième alinéa de l'article L. 232-12 et du cinquième alinéa de l'article L. 232-14, à domicile ou en établissement ; toute autre attribution est hors champ.
+  définition montant_forfaitaire égal à
+    selon mode_attribution sous forme
+    -- AttribuéeAuDomicile : montant_domicile
+    -- AttribuéeEnEtablissement : montant_etablissement
+    -- AutreAttribution : MontantAvanceHorsChamp
+
+#[test]
+déclaration champ d'application TestCssR232_29DomicileAvecPlafond:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29DomicileAvecPlafond:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 % de 1 200 € = 600 €, sans condition de GIR à domicile.
+  définition cas.mode_attribution égal à AttribuéeAuDomicile
+  définition cas.plafond_l232_3_1 égal à Présent contenu 1 200 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Absent
+  définition cas.lecture_gir_3_6 égal à Absent
+  assertion cas.montant_forfaitaire = MontantAvanceCalculé contenu 600 €
+
+#[test]
+déclaration champ d'application TestCssR232_29DomicileSansPlafond:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29DomicileSansPlafond:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond absent à domicile, donc montant inconnu malgré le tarif fourni.
+  définition cas.mode_attribution égal à AttribuéeAuDomicile
+  définition cas.plafond_l232_3_1 égal à Absent
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Présent contenu vrai
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifÉtendu
+  assertion cas.montant_forfaitaire = MontantAvanceInconnu
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementGir12AvecTarif:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementGir12AvecTarif:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 % de 900 € = 450 € pour un résident classé en GIR 1 ou 2.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Présent contenu vrai
+  définition cas.lecture_gir_3_6 égal à Absent
+  assertion cas.montant_forfaitaire = MontantAvanceCalculé contenu 450 €
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementGir12SansTarif:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementGir12SansTarif:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif absent pour un résident classé en GIR 1 ou 2, donc montant inconnu.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Absent
+  définition cas.résident_gir_1_2 égal à Présent contenu vrai
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifGir12Seul
+  assertion cas.montant_forfaitaire = MontantAvanceInconnu
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementGirInconnu:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementGirInconnu:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; classement GIR absent en établissement, donc montant inconnu.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Absent
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifÉtendu
+  assertion cas.montant_forfaitaire = MontantAvanceInconnu
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementHorsGir12TarifGir12Seul:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementHorsGir12TarifGir12Seul:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résident hors GIR 1 et 2 avec la lecture TarifGir12Seul, donc montant hors champ.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Présent contenu faux
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifGir12Seul
+  assertion cas.montant_forfaitaire = MontantAvanceHorsChamp
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementHorsGir12TarifEtenduAvecTarif:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementHorsGir12TarifEtenduAvecTarif:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 % de 900 € = 450 € avec la lecture TarifÉtendu pour un résident hors GIR 1 et 2.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Présent contenu faux
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifÉtendu
+  assertion cas.montant_forfaitaire = MontantAvanceCalculé contenu 450 €
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementHorsGir12TarifEtenduSansTarif:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementHorsGir12TarifEtenduSansTarif:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture TarifÉtendu mais tarif absent pour un résident hors GIR 1 et 2, donc montant inconnu.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Absent
+  définition cas.résident_gir_1_2 égal à Présent contenu faux
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifÉtendu
+  assertion cas.montant_forfaitaire = MontantAvanceInconnu
+
+#[test]
+déclaration champ d'application TestCssR232_29EtablissementHorsGir12LectureAbsente:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29EtablissementHorsGir12LectureAbsente:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résident hors GIR 1 et 2 sans lecture fournie, donc montant à qualifier.
+  définition cas.mode_attribution égal à AttribuéeEnEtablissement
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Présent contenu faux
+  définition cas.lecture_gir_3_6 égal à Absent
+  assertion cas.montant_forfaitaire = MontantAvanceÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR232_29AutreAttribution:
+  cas champ d'application CssR232_29
+
+champ d'application TestCssR232_29AutreAttribution:
+  # LEGIARTI000032138679, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre attribution que celles visées à domicile ou en établissement, donc montant hors champ.
+  définition cas.mode_attribution égal à AutreAttribution
+  définition cas.plafond_l232_3_1 égal à Présent contenu 2 000 €
+  définition cas.tarif_dependance_gir_1_2 égal à Présent contenu 900 €
+  définition cas.résident_gir_1_2 égal à Présent contenu vrai
+  définition cas.lecture_gir_3_6 égal à Présent contenu TarifÉtendu
+  assertion cas.montant_forfaitaire = MontantAvanceHorsChamp
+```
