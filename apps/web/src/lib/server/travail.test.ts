@@ -184,6 +184,12 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     ],
   })
 
+  const vider = () =>
+    ecrire(async (tx) => {
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(workError).where(eq(workError.taskId, taskId))
+      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
+    })
   const statuts = async () =>
     (
       await db
@@ -309,6 +315,27 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
     expect(tache?.completedAt).not.toBeNull()
     expect(tache?.priority).toBe(0)
+  })
+
+  test('une fiche refusée deux fois attend un modèle fort', async () => {
+    await vider()
+    const { bail } = await appeler('prendre_travail', { modele: 'a' })
+    await appeler('deposer_travail', { bail, formulaire: form() })
+    const refuser = () =>
+      ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'refusee', note: 'Cas faux : demande le 1er mai.' })
+          .where(eq(workSubmission.taskId, taskId)),
+      )
+    await refuser()
+    const petit = await appeler('prendre_travail', { modele: 'petit' })
+    expect(petit.t).toContain('CORRECTION')
+    await appeler('deposer_travail', { bail: petit.bail, formulaire: form() })
+    await refuser()
+    expect((await appeler('prendre_travail', { modele: 'petit-2' })).bail).toBe('')
+    expect((await appeler('prendre_travail', { modele: 'gpt-6.2-sol' })).t).toContain('Cas faux')
+    await vider()
   })
 
   test('deux lectures concordantes suffisent ; trop de refus rendent la tâche ; une session pleine passe le relais', async () => {

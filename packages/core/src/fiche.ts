@@ -542,6 +542,19 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         'RESULTAT_SANS_REGLE',
         `Le résultat « ${c.nom} » n'est donné par aucun « alors » : nomme-le dans la règle qui le fixe.`,
       )
+  for (const c of form.entrees.filter((e) => estListe(e.type))) {
+    const etat = `${nomVariable(c.nom)}_est_complète`
+    const explicite = form.entrees.find((e) => nomVariable(e.nom) === etat)
+    if (form.resultats.some((r) => nomVariable(r.nom) === etat))
+      refuse('NOM_DOUBLE', `« ${etat} » est réservé à l'état de la liste « ${c.nom} » : renomme ce résultat.`)
+    if (explicite && lireType(explicite.type, connus)?.base !== 'booléen')
+      refuse('TYPE_INVALIDE', `« ${etat} » dit si la liste est complète : son type est booléen.`)
+    if (!contient(regles, etat))
+      refuse(
+        'LISTE_SANS_ETAT',
+        `Liste « ${c.nom} » : écris ce que devient le résultat quand « ${etat} » n'est pas vrai. Un total ou un maximum exact est alors une donnée manquante ; ce que les éléments reçus suffisent à établir reste certain.`,
+      )
+  }
   if (
     form.segments.some((s) => s.classe === 'appreciation') &&
     !form.entrees.some((c) => /^appr[ée]ciation/i.test(c.nom))
@@ -675,6 +688,10 @@ export function rendre(
       '### Entrées',
       '',
       ...form.entrees.map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      ...listesRecues(form).map(
+        (nom) =>
+          `- \`${nom}_est_complète\` : la liste contient tous les éléments concernés, sans doublon. Sinon, un résultat qui dépend de l'ensemble de la liste est une donnée manquante.`,
+      ),
       '',
       '### Résultats',
       '',
@@ -752,6 +769,16 @@ export function rendre(
   }
   out.push('## Provenance', '', options.provenance, '')
   return { path: `corpus/analyses/${source.legiarti}.md`, content: out.join('\n'), interface: id }
+}
+
+const estListe = (type: string) => /^(?:optionnel(?:le)?\s+(?:de\s+)?)?liste\b/i.test(type.trim())
+/** Listes reçues dont le serveur déclare l'état « complète ». Un champ explicite du même nom est réutilisé. */
+function listesRecues(form: FicheForm): string[] {
+  const explicites = new Set(form.entrees.map((c) => nomVariable(c.nom)))
+  return form.entrees
+    .filter((c) => estListe(c.type))
+    .map((c) => nomVariable(c.nom))
+    .filter((nom) => !explicites.has(`${nom}_est_complète`))
 }
 
 /** Déclaration Catala : noms préfixés, inconnu et hors champ ajoutés à chaque champ. */
@@ -835,6 +862,8 @@ export function declaration(scope: string, form: FicheForm): string[] {
     const nom = nomVariable(c.nom)
     if (nom !== 'date_d_application') out.push(`  entrée ${nom} contenu ${recu(c.type)}`)
   }
+  // Une liste reçue peut être partielle : sans cet état, un maximum ou une somme se tromperait en silence.
+  for (const nom of listesRecues(form)) out.push(`  entrée ${nom}_est_complète contenu optionnel de booléen`)
   form.ambiguites.forEach((_, i) => {
     out.push(`  entrée appréciation_lecture_${i + 1} contenu optionnel de ${scope}Lecture${i + 1}`)
   })

@@ -46,6 +46,10 @@
 
 ## Journal des décisions
 
+- 21/12/2026 · Anthropic · Refonte du guichet, décidée par le mainteneur. PR fusionnées : #1075 (b79e7aa6) et #1077 (0a896056), article 1641 au texte LEGI du 16/12 ; #1076 (0de7ee04), conseils de la CI ; #1078 (3146be90), tâches rendues redistribuées et article modifié mis de côté sans bloquer la promotion ; #1079 (b26e7b89), guichet MCP et trains de PR ; #1082 (bd2f460d), critique avant la PR et traductions ; #1084 (8b925ea6), traductions ouvertes à toutes les sessions. Les niveaux du site étaient figés depuis le 16/12 : N2 est passé de 1 720 à 2 779 articles à la reprise.
+
+- 21/12/2026 · Anthropic · Mesure de qualité des fiches avec interface, rédigées par SubQ Savant 1.4 Free. Acceptées par la relecture dès leur passage en PR : 4 sur 26 avant l'étape de critique (#1080, #1081, #1083), 3 sur 15 après (#1085, #1086). Le gain est faible. Au moins cinq des sept refus de #1086 portent d'abord sur des états que l'interface générée ne pouvait pas exprimer, corrigés par #1084. À mesurer de nouveau sur des fiches rédigées après cette PR.
+
 - 14/12/2026 · OpenAI · PR #676, cache local. Les contrôles globaux utilisent les chemins et contenus capturés pour la clé. La clé est écrite après succès uniquement. Régression couverte lors d’une modification temporaire suivie du retour au contenu initial. N4 et les fiches demandées restent rejoués.
 
 - 14/12/2026 · OpenAI · PR #676, retour de revue. Les fiches illisibles sont signalées avant les appels LEGI. Le test CLI couvre un lot entièrement refusé et un lot mixte où seule la fiche lisible est envoyée.

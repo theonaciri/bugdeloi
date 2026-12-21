@@ -180,6 +180,41 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(content).toContain('-- AideÀQualifier')
 })
 
+test('une liste reçue dit si elle est complète', () => {
+  const form = lireFormulaire({
+    ...juste,
+    entrees: [
+      ...juste.entrees,
+      { nom: 'durées', type: 'liste entier', sens: 'Durée dans chaque régime, en mois.' },
+    ],
+  })
+  const refus = (f: unknown) => controler(lireFormulaire(f), segments, mesures).map((e) => e.code)
+  const liste = { nom: 'durées', type: 'liste entier', sens: 'Durée dans chaque régime, en mois.' }
+  const regle = {
+    segments: ['A1.1'],
+    si: 'le total de durées dépasse 12 et durées_est_complète est vrai',
+    alors: 'recevable est vrai',
+  }
+  const complet = { ...juste, entrees: [...juste.entrees, liste], regles: [...juste.regles, regle] }
+  expect(refus(complet)).toEqual([])
+  expect(
+    refus({ ...complet, regles: [...juste.regles, { ...regle, si: 'le total de durées dépasse 12' }] }),
+  ).toEqual(['LISTE_SANS_ETAT'])
+  // Un champ explicite du même nom est réutilisé ; un résultat du même nom est refusé.
+  const etat = { nom: 'durées_est_complète', type: 'booléen', sens: 'La liste contient tous les régimes.' }
+  const explicite = { ...complet, entrees: [...complet.entrees, etat] }
+  expect(refus(explicite)).toEqual([])
+  expect(
+    rendre(source, lireFormulaire(explicite), options).content.match(/entrée durées_est_complète/g),
+  ).toHaveLength(1)
+  expect(refus({ ...complet, resultats: [...juste.resultats, etat] })).toContain('NOM_DOUBLE')
+  const { path, content } = rendre(source, form, options)
+  expect(content).toContain('entrée durées_est_complète contenu optionnel de booléen')
+  expect(
+    sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
+})
+
 test('la comparaison signale classe, usage et ambiguïté divergents', () => {
   const a = lireFormulaire(juste)
   expect(comparer(a, a)).toEqual([])

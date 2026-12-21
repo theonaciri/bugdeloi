@@ -249,6 +249,7 @@ function texteTache(
     '  fait_date = un événement daté : il gère seul quatre états, à traiter tous dans les règles : accompli à une date ; non accompli ; accompli, date inconnue ; on ignore s’il a eu lieu.',
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
+    '  Pour chaque liste X, le serveur ajoute « X_est_complète ». Écris une règle pour le cas où ce n’est pas vrai : un total ou un maximum exact est alors une donnée manquante, mais ce qui est déjà certain le reste (120 € reçus suffisent à dépasser un plafond de 100 €).',
     '- enumerations : nom et variantes [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
@@ -286,7 +287,8 @@ function texteTache(
       'CORRECTION : une fiche existe déjà, et la relecture lui reproche ceci (à vérifier contre le texte) :',
       correction.remarque,
       '',
-      'Pars du formulaire ci-dessous. Corrige ce que la remarque montre, vérifie le reste, et rends le formulaire complet.',
+      'Pars du formulaire ci-dessous et rends-le complet. Corrige ce que la remarque montre, et rien d’autre.',
+      'N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte : quand l’article se tait, le résultat est « à qualifier ». Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.',
       JSON.stringify(correction.form),
     )
   }
@@ -328,6 +330,8 @@ const GRILLE = [
   'Un choix reçu en entrée est-il vérifié contre les options que le texte permet ?',
   'Les données de deux personnes, organismes ou contrats sont-elles mélangées ?',
   'Un article cité, un ancien code ou un régime transitoire est-il supposé connu ?',
+  'La fiche ajoute-t-elle un choix, une convention d’arrondi, un partage ou une règle que ce texte ne dit pas ? Retire-les : le résultat est alors « à qualifier ».',
+  'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
 
 function texteCritique(candidate: FicheForm): string {
@@ -341,7 +345,7 @@ function texteCritique(candidate: FicheForm): string {
     '- aucun défaut trouvé : le formulaire est {"critiques": []}, rien d’autre ;',
     '- au moins un défaut : le formulaire contient "critiques" ET toute la fiche corrigée.',
     'Détail :',
-    '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé les neuf questions. Une préférence de style n’est pas un défaut.',
+    '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé toutes les questions. Une préférence de style n’est pas un défaut.',
     '- si "critiques" n’est pas vide : tout le formulaire de la fiche, corrigé, avec un exemple par défaut trouvé.',
     '',
     `FICHE À CRITIQUER : ${JSON.stringify(candidate)}`,
@@ -819,7 +823,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         {
           code: 'CRITIQUE_ABSENTE',
           message:
-            'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après les neuf questions.',
+            'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après toutes les questions.',
         },
       ])
     if (candidate && critiques?.length === 0) {

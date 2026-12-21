@@ -281,18 +281,21 @@ objection:
 
 ### Guichet MCP (voie recommandée, décision du 21/12/2026)
 
-Le serveur MCP `https://bugdeloi.theonaciri.fr/api/travail` distribue des analyses à tout agent, sans clone, Git ni
+Le serveur MCP `https://bugdeloi.theonaciri.fr/api/travail` distribue des analyses et des traductions à tout agent, sans clone, Git ni
 commande. L'agent appelle `prendre_travail`, remplit le formulaire reçu et appelle `deposer_travail`. La réponse
 donne les points à corriger ou la tâche suivante, avec les consignes à jour. Mode d'emploi et prompts pour T3 Code,
 Claude Code, Codex et OpenCode : [docs/GUICHET.md](docs/GUICHET.md).
 
 - Le serveur écrit la fiche : en-tête, citation, empreinte, noms et déclaration Catala.
 - Un article qui pose une règle reçoit deux lectures indépendantes. Si elles divergent, un troisième agent tranche.
-  Leur accord est un filtre, jamais un marqueur de preuve (§4.2).
+  Un critique cherche ensuite des contre-exemples. Leur accord est un filtre, jamais un marqueur de preuve (§4.2).
+- Une traduction est assemblée et compilée par le serveur, puis essayée par les tests d'un second agent qui n'a pas vu
+  le code. Ces tests ne remplacent pas un oracle N3 (§4.3).
+- Une fiche ou une traduction refusée deux fois par la relecture n'est plus proposée qu'à un modèle fort.
 - L'intégrateur (`scripts/integrateur.ts`) regroupe les fiches retenues dans des PR `train/…`. Une remarque de
   relecture retire sa seule fiche de la PR et la rend au guichet avec le texte de la remarque.
 
-Le reste de cette section décrit l'ancien circuit, encore ouvert pour les traductions et les cas d'oracle.
+Le reste de cette section décrit l'ancien circuit, encore ouvert pour les cas d'oracle.
 
 ### Ancien circuit
 
