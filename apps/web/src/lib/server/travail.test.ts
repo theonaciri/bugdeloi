@@ -16,8 +16,10 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, like } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask } from './desk.ts'
+import { frozenInterfaces } from './interfaces.ts'
 import { DEPOTS_PAR_SESSION, lireIdentite, prendreTravail, REFUS_MAX, recoitEssai } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
+import { contratDe } from './travail-traduction.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
@@ -243,16 +245,33 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(trois.t).toContain('ARBITRAGE')
     expect(trois.t).toContain('A1.2 : lecture 1 « hors_perimetre »')
     await appeler('deposer_travail', { bail: trois.bail, formulaire: form() })
+    expect(await statuts()).toEqual(['ecartee', 'ecartee', 'a_critiquer'])
+
+    // Le premier critique trouve un défaut et corrige ; le second n'en trouve plus.
+    const quatre = await appeler('prendre_travail', { modele: 'modele-d' })
+    expect(quatre.t).toContain('FICHE À CRITIQUER')
+    expect((await appeler('deposer_travail', { bail: quatre.bail, formulaire: form() })).t).toContain(
+      '"critiques"',
+    )
+    const critiques = [
+      { segment: 'A1.1', cas: 'demande à une date inconnue', fiche: 'faux', texte: 'inconnu' },
+    ]
+    await appeler('deposer_travail', { bail: quatre.bail, formulaire: { ...form(), critiques } })
+    const cinq = await appeler('prendre_travail', { modele: 'modele-e' })
+    expect(cinq.t).toContain('FICHE À CRITIQUER')
+    await appeler('deposer_travail', { bail: cinq.bail, formulaire: { critiques: [] } })
 
     const depots = await db
       .select()
       .from(workSubmission)
       .where(eq(workSubmission.taskId, taskId))
       .orderBy(workSubmission.id)
-    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
-    expect(depots[2]?.divergences).toHaveLength(1)
-    expect(depots[2]?.path).toBe(`corpus/analyses/${id}.md`)
-    expect(depots[2]?.content).toContain('`TravL1_1@v1`')
+    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'ecartee', 'ecartee', 'retenue'])
+    const finale = depots.at(-1)
+    expect(finale?.divergences).toHaveLength(2)
+    expect(finale?.model).toBe('modele-d')
+    expect(finale?.path).toBe(`corpus/analyses/${id}.md`)
+    expect(finale?.content).toContain('`TravL1_1@v1`')
     const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
     expect(tache?.completedAt).not.toBeNull()
     expect(tache?.priority).toBe(0)
@@ -276,12 +295,14 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       )
     expect(await statuts()).toEqual(['lecture'])
     await appeler('deposer_travail', { bail: second.bail, formulaire: { ...form(), contradictions: [] } })
+    const critique = await appeler('prendre_travail', { modele: 'c' })
+    await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
     const depots = await db
       .select()
       .from(workSubmission)
       .where(eq(workSubmission.taskId, taskId))
       .orderBy(workSubmission.id)
-    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'retenue'])
+    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
 
     await ecrire(async (tx) => {
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
@@ -317,5 +338,124 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       tx.insert(workSubmission).values(Array.from({ length: DEPOTS_PAR_SESSION }, () => modele)),
     )
     expect((await prendreTravail(db, plein)).etat).toBe('relais')
+  })
+
+  test('traduction : compilation, tests aveugles, désaccord arbitré, puis fichier retenu', async () => {
+    // Interface réelle : la tâche suit une fiche fusionnée, avec sa déclaration.
+    const spec = [...frozenInterfaces().values()].find((s) => {
+      const c = contratDe(s.legiarti)
+      return (
+        c &&
+        c.declaration.resultats.length === 1 &&
+        c.declaration.entrees.every((e) => e.type.startsWith('optionnel') || e.nom === 'date_d_application')
+      )
+    })
+    const contrat = spec && contratDe(spec.legiarti)
+    if (!spec || !contrat) throw new Error('Aucune interface simple')
+    // Service de compilation simulé : la réponse suivante décide.
+    let echec = ''
+    const service = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: () =>
+        Response.json({ exitCode: echec ? 1 : 0, stdout: echec, stderr: '', durationMs: 1, timedOut: false }),
+    })
+    const avant = process.env.BUGDELOI_SANDBOX_URL
+    process.env.BUGDELOI_SANDBOX_URL = `http://127.0.0.1:${service.port}`
+    const tache = `translate-${spec.legiarti}-v1`
+    const texteLoi = 'Le droit est ouvert.'
+    const resultat = contrat.declaration.resultats[0]?.nom ?? ''
+    const tests = ['un', 'deux', 'trois', 'quatre'].map((nom) => ({
+      nom,
+      sens: 'Cas calculé depuis le texte.',
+      entrees: {},
+      resultats: { [resultat]: 'Absent' },
+    }))
+    const code = {
+      regles: [
+        {
+          segments: ['A1'],
+          sens: 'Le droit est ouvert dans tous les cas.',
+          code: `définition ${resultat} égal à Absent`,
+        },
+      ],
+      tests,
+    }
+    try {
+      await ecrire(async (tx) => {
+        await tx.insert(legalArticle).values({
+          id: spec.legiarti,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L9-9',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentHtml: `<p>${texteLoi}</p>`,
+          contentText: texteLoi,
+          textSha256: sha256Hex(texteLoi),
+        })
+        await tx.insert(deskTask).values({
+          id: tache,
+          role: 'translate',
+          payload: {
+            node: spec.legiarti,
+            legal_units: [
+              {
+                legiarti: spec.legiarti,
+                date_debut: '2020-01-01',
+                date_fin: null,
+                text: texteLoi,
+                text_sha256: sha256Hex(texteLoi),
+                source_url: '',
+              },
+            ],
+            interface: spec.interface,
+            context_pack: { objective: '', code_title: '', article_number: 'L9-9' },
+            blind_to: [],
+            allowed_paths: ['ct/article_l9-9.catala_fr'],
+          },
+        })
+      })
+      const role = 'traduire'
+      const un = await appeler('prendre_travail', { modele: 'a', role })
+      expect(un.t).toContain('INTERFACE FIGÉE')
+      echec = 'article.catala_fr:12.4-59 Assertion failed: Absent ≠ Présent contenu vrai\n 2 / 3 tests passed'
+      const refus = await appeler('deposer_travail', { bail: un.bail, formulaire: code })
+      expect(refus.t).toContain('Absent ≠ Présent contenu vrai')
+      expect(refus.t).toContain('ligne 12 :')
+      echec = ''
+      await appeler('deposer_travail', { bail: un.bail, formulaire: code })
+
+      const deux = await appeler('prendre_travail', { modele: 'b', role })
+      expect(deux.t).toContain('tu ne le vois pas')
+      expect(deux.t).not.toContain(`définition ${resultat} égal à Absent`)
+      echec = 'Assertion failed: désaccord'
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: { tests } })
+
+      const trois = await appeler('prendre_travail', { modele: 'c', role })
+      expect(trois.t).toContain('Assertion failed: désaccord')
+      echec = ''
+      await appeler('deposer_travail', { bail: trois.bail, formulaire: code })
+      const depots = await db
+        .select()
+        .from(workSubmission)
+        .where(eq(workSubmission.taskId, tache))
+        .orderBy(workSubmission.id)
+      expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
+      expect(depots[2]?.path).toBe('corpus/ct/article_l9-9.catala_fr')
+      expect(depots[2]?.content).toContain(`#### Article L9-9|${spec.legiarti}`)
+    } finally {
+      process.env.BUGDELOI_SANDBOX_URL = avant
+      if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL
+      await service.stop(true)
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, tache))
+        await tx.delete(workError).where(eq(workError.taskId, tache))
+        await tx.delete(event).where(eq(event.subject, tache))
+        await tx.delete(deskTask).where(eq(deskTask.id, tache))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, spec.legiarti))
+      })
+    }
   })
 })

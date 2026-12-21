@@ -1,0 +1,361 @@
+/**
+ * Traduction Catala par formulaire. L'agent écrit les règles et les tests ; ce module assemble le fichier : titre,
+ * texte officiel, interface recopiée de la fiche, borne de version, citations et champs de test. Une citation ou
+ * une déclaration inexacte devient impossible. Le sens des règles reste jugé par la compilation, par les tests
+ * d'un second agent qui n'a pas vu le code, puis par la relecture.
+ */
+import { type Erreur, type Mesure, nomType, nomVariable, type Segment } from './fiche.ts'
+
+export interface Declaration {
+  /** Bloc de déclaration figé par la fiche, sans son champ d'application. */
+  types: string
+  scope: string
+  entrees: { nom: string; type: string }[]
+  resultats: { nom: string; type: string }[]
+  /** Lignes d'origine du champ d'application : elles sont recopiées telles quelles. */
+  champ: string[]
+}
+
+export interface TestForm {
+  nom: string
+  sens: string
+  mesures: string[]
+  entrees: Record<string, string>
+  resultats: Record<string, string>
+}
+export interface TraductionForm {
+  internes: { nom: string; type: string }[]
+  regles: { segments: string[]; sens: string; code: string }[]
+  tests: TestForm[]
+}
+
+/** Lit le bloc ```catala d'une fiche. `null` si la fiche n'en déclare pas exactement un champ d'application. */
+export function lireDeclaration(bloc: string): Declaration | null {
+  const lignes = bloc.replace(/\r/g, '').split('\n')
+  const debut = lignes.findIndex((l) => /^déclaration\s+champ d'application\s+/.test(l))
+  if (debut < 0) return null
+  const scope = /^déclaration\s+champ d'application\s+([\p{L}\p{N}_']+)\s*:/u.exec(lignes[debut] ?? '')?.[1]
+  if (!scope) return null
+  let fin = debut + 1
+  while (fin < lignes.length && !/^\S/.test(lignes[fin] ?? '')) fin++
+  if (lignes.slice(fin).some((l) => /^déclaration\s+champ d'application/.test(l))) return null
+  const champ = lignes.slice(debut, fin)
+  while (champ.at(-1)?.trim() === '') champ.pop()
+  const lire = (mot: string) =>
+    champ.flatMap((l) => {
+      const m = new RegExp(`^\\s+${mot}\\s+(\\S+)\\s+contenu\\s+([^#]+)`, 'u').exec(l)
+      return m?.[1] && m[2] ? [{ nom: m[1], type: m[2].trim() }] : []
+    })
+  return {
+    types: [...lignes.slice(0, debut), ...lignes.slice(fin)].join('\n').trim(),
+    scope,
+    entrees: lire('entrée'),
+    resultats: lire('résultat'),
+    champ,
+  }
+}
+
+// ─── Lecture du formulaire ──────────────────────────────────────────────────────────────────────
+
+const objet = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
+const liste = (v: unknown): unknown[] =>
+  Array.isArray(v) ? v.slice(0, 200) : v === undefined || v === null ? [] : [v]
+const mot = (v: unknown): string =>
+  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+    ? String(v)
+        .replace(/[`<>\\]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 600)
+    : ''
+/** Le code garde ses retours à la ligne et ses comparaisons. */
+const code = (v: unknown): string =>
+  (Array.isArray(v) ? v.map(String).join('\n') : typeof v === 'string' ? v : '')
+    .replace(/\r/g, '')
+    .replace(/^\s*```\w*\s*$/gm, '')
+    .replace(/\t/g, '  ')
+    .replace(/^\n+|\s+$/g, '')
+    .slice(0, 20_000)
+/** Valeur Catala : `true`, un nombre ou une chaîne deviennent leur écriture française. */
+function valeur(v: unknown): string {
+  if (v === true) return 'vrai'
+  if (v === false) return 'faux'
+  if (v === null || v === undefined) return 'Absent'
+  if (typeof v === 'number') return String(v).replace('.', ',')
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 4000) : ''
+}
+const table = (v: unknown): Record<string, string> =>
+  Object.fromEntries(Object.entries(objet(v)).map(([k, x]) => [k.trim(), valeur(x)]))
+
+export function lireTraduction(input: unknown): TraductionForm {
+  let raw = input
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw)
+    } catch {
+      raw = {}
+    }
+  }
+  const o = objet(raw)
+  return {
+    internes: liste(o.internes).map((v) => ({ nom: mot(objet(v).nom), type: mot(objet(v).type) })),
+    regles: liste(o.regles).map((v) => {
+      const r = objet(v)
+      return {
+        segments: liste(r.segments ?? r.segment)
+          .map(mot)
+          .filter(Boolean),
+        sens: mot(r.sens),
+        code: code(r.code),
+      }
+    }),
+    tests: liste(o.tests).map((v) => {
+      const t = objet(v)
+      return {
+        nom: mot(t.nom),
+        sens: mot(t.sens),
+        mesures: liste(t.mesures).map(mot).filter(Boolean),
+        entrees: table(t.entrees),
+        resultats: table(t.resultats),
+      }
+    }),
+  }
+}
+
+// ─── Contrôle ───────────────────────────────────────────────────────────────────────────────────
+
+const INTERDIT: [RegExp, string][] = [
+  [/^\s*#\[/m, 'un attribut « #[…] »'],
+  [/^\s*>/m, 'une directive « > »'],
+  [
+    /^\s*déclaration\b/m,
+    'une « déclaration » (l’interface est déjà déclarée ; mets une variable de calcul dans internes)',
+  ],
+  [/^\s*champ d'application\b/m, 'une ligne « champ d’application » (le serveur l’ajoute)'],
+  [/\bexterne\b/i, 'le mot « externe »'],
+  [/```/, 'une balise de bloc'],
+  [/https?:\/\/|www\./i, 'un lien'],
+  [
+    /^\s*assertion\b/m,
+    'une « assertion » : le texte n’en pose pas, et la borne de version est ajoutée par le serveur',
+  ],
+]
+const DEBUT = /^\s*(?:#.*\n\s*)*(?:étiquette\s+\S+\s+)?(?:exception\s+(?:\S+\s+)?)?(?:définition|règle)\s/
+const VALEUR_INTERDITE = /```|#|https?:|^\s*$/
+
+function controlerTests(
+  tests: TestForm[],
+  d: Declaration,
+  minimum: number,
+  refuse: (code: string, message: string) => void,
+) {
+  if (tests.length < minimum) refuse('TESTS_INSUFFISANTS', `Donne au moins ${minimum} tests différents.`)
+  const entrees = new Map(d.entrees.map((e) => [e.nom, e]))
+  const resultats = new Set(d.resultats.map((r) => r.nom))
+  const noms = new Set<string>()
+  for (const [i, t] of tests.entries()) {
+    const ou = `Test ${i + 1} « ${t.nom || 'sans nom'} »`
+    const nom = nomType(t.nom)
+    if (!nom) refuse('TEST_SANS_NOM', `${ou} : donne un nom court qui dit la situation.`)
+    if (noms.has(nom)) refuse('TEST_DOUBLE', `${ou} : ce nom est déjà pris.`)
+    noms.add(nom)
+    if (t.sens.length < 10)
+      refuse('TEST_SANS_SENS', `${ou} : explique le cas et pourquoi ce résultat est attendu.`)
+    for (const [k, v] of Object.entries(t.entrees)) {
+      if (!entrees.has(k))
+        refuse(
+          'ENTREE_INCONNUE',
+          `${ou} : « ${k} » n'est pas une entrée. Entrées : ${[...entrees.keys()].join(', ')}.`,
+        )
+      else if (VALEUR_INTERDITE.test(v))
+        refuse('VALEUR_INVALIDE', `${ou} : valeur de « ${k} » vide ou interdite.`)
+    }
+    for (const e of d.entrees)
+      if (e.nom !== 'date_d_application' && !(e.nom in t.entrees) && !e.type.startsWith('optionnel'))
+        refuse('ENTREE_MANQUANTE', `${ou} : donne une valeur à « ${e.nom} » (${e.type}).`)
+    if (Object.keys(t.resultats).length === 0)
+      refuse('TEST_SANS_RESULTAT', `${ou} : donne au moins un résultat attendu.`)
+    for (const [k, v] of Object.entries(t.resultats)) {
+      if (!resultats.has(k))
+        refuse(
+          'RESULTAT_INCONNU',
+          `${ou} : « ${k} » n'est pas un résultat. Résultats : ${[...resultats].join(', ')}.`,
+        )
+      else if (VALEUR_INTERDITE.test(v))
+        refuse('VALEUR_INVALIDE', `${ou} : valeur attendue de « ${k} » vide ou interdite.`)
+    }
+  }
+  for (const r of resultats)
+    if (!tests.some((t) => r in t.resultats)) refuse('RESULTAT_NON_TESTE', `Aucun test ne contrôle « ${r} ».`)
+}
+
+/** Contrôles avant compilation. `aveugle` : le second agent ne rend que des tests. */
+export function controlerTraduction(
+  form: TraductionForm,
+  d: Declaration,
+  segments: Segment[],
+  mesures: Mesure[],
+  aveugle = false,
+): Erreur[] {
+  const erreurs: Erreur[] = []
+  const refuse = (c: string, message: string) => erreurs.push({ code: c, message })
+  controlerTests(form.tests, d, aveugle ? 4 : 3, refuse)
+  if (aveugle) return erreurs
+
+  const connus = new Set(segments.map((s) => s.id))
+  const internes = new Set<string>()
+  for (const v of form.internes) {
+    const nom = nomVariable(v.nom)
+    if (!nom || nom !== v.nom)
+      refuse('NOM_INVALIDE', `Variable interne « ${v.nom} » : écris « ${nom || 'un_nom'} ».`)
+    if (internes.has(nom) || d.entrees.some((e) => e.nom === nom) || d.resultats.some((r) => r.nom === nom))
+      refuse('NOM_DOUBLE', `Variable interne « ${nom} » : ce nom existe déjà.`)
+    if (!v.type || /[\n:#]/.test(v.type))
+      refuse('TYPE_INVALIDE', `Variable interne « ${nom} » : type vide ou invalide.`)
+    internes.add(nom)
+  }
+  const toutCode = form.regles.map((r) => r.code).join('\n')
+  for (const [i, r] of form.regles.entries()) {
+    const ou = `Règle ${i + 1}`
+    if (r.segments.length === 0 || r.segments.some((s) => !connus.has(s)))
+      refuse(
+        'SEGMENT_INCONNU',
+        `${ou} : cite les segments du texte qu'elle applique (${[...connus].join(', ')}).`,
+      )
+    if (r.sens.length < 15) refuse('SENS_VIDE', `${ou} : dis en une phrase ce que le texte impose ici.`)
+    for (const [re, quoi] of INTERDIT) if (re.test(r.code)) refuse('CODE_INTERDIT', `${ou} : retire ${quoi}.`)
+    if (!DEBUT.test(r.code))
+      refuse('CODE_INVALIDE', `${ou} : le code commence par « définition … égal à … » ou « règle … ».`)
+  }
+  const definit = (nom: string) =>
+    new RegExp(
+      `(?:définition|règle)\\s+${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_'])`,
+      'u',
+    ).test(toutCode)
+  for (const r of d.resultats)
+    if (!definit(r.nom)) refuse('RESULTAT_SANS_REGLE', `Aucune règle ne définit le résultat « ${r.nom} ».`)
+  for (const nom of internes)
+    if (nom && !definit(nom))
+      refuse('INTERNE_SANS_REGLE', `La variable interne « ${nom} » n'est jamais définie.`)
+  const cites = new Set(form.regles.flatMap((r) => r.segments))
+  const testees = new Set(form.tests.flatMap((t) => t.mesures))
+  for (const m of mesures)
+    if (m.borne && cites.has(m.segment) && !testees.has(m.id))
+      refuse(
+        'BORNE_SANS_TEST',
+        `${m.id} « ${m.texte} » : ajoute un test exactement à cette borne, un juste avant et un juste après, avec mesures ["${m.id}"].`,
+      )
+  return erreurs
+}
+
+// ─── Assemblage ─────────────────────────────────────────────────────────────────────────────────
+
+const commentaire = (t: string) => t.replace(/#/g, '').replace(/\s+/g, ' ').trim()
+
+/** Cite l'article au-dessus de chaque ligne chiffrée : aucune constante ne reste sans source (AGENTS.md §1.2). */
+function citer(lignes: string[], citation: string): string[] {
+  const out: string[] = []
+  let depuis = 99
+  for (const ligne of lignes) {
+    const nu = ligne.replace(/#.*/, '')
+    if (/\d/.test(nu) && depuis > 2) {
+      out.push(`${/^\s*/.exec(ligne)?.[0] ?? ''}# ${citation}`)
+      depuis = 0
+    }
+    out.push(ligne)
+    depuis = /^\s*# Article /.test(ligne) ? 0 : depuis + 1
+  }
+  return out
+}
+
+function blocTest(t: TestForm, d: Declaration, dateDebut: string, article: string, marque: string): string[] {
+  const nom = `Test${d.scope}${marque}${nomType(t.nom)}`
+  const entrees = d.entrees.map((e) => {
+    const v = t.entrees[e.nom] ?? (e.nom === 'date_d_application' ? `|${dateDebut}|` : 'Absent')
+    return `  définition cas.${e.nom} égal à ${v}`
+  })
+  return [
+    '#[test]',
+    `déclaration champ d'application ${nom}:`,
+    `  cas champ d'application ${d.scope}`,
+    '',
+    `champ d'application ${nom}:`,
+    `  # Cas d'essai synthétique (${article}) : ${commentaire(t.sens)}`,
+    ...entrees,
+    ...Object.entries(t.resultats).map(([k, v]) => `  assertion (cas.${k} = (${v}))`),
+    '',
+  ]
+}
+
+export interface Assemblage {
+  num: string
+  legiarti: string
+  text: string
+  dateDebut: string
+  dateFin: string | null
+  /** `Nom@vN` de la fiche. */
+  interface: string
+}
+
+/** `aveugles` : tests du second agent, ajoutés à part pour que leur origine reste lisible. */
+export function assembler(
+  a: Assemblage,
+  d: Declaration,
+  form: Pick<TraductionForm, 'internes' | 'regles' | 'tests'>,
+  aveugles: TestForm[] = [],
+): string {
+  const article = `Article ${a.num}`
+  const fin = a.dateFin && !a.dateFin.startsWith('2999') ? a.dateFin : null
+  const champ = [
+    ...d.champ,
+    ...form.internes.map(
+      (v) => `  interne ${nomVariable(v.nom)} contenu ${v.type.replace(/^contenu\s+/, '')}`,
+    ),
+  ]
+  const regles = form.regles.flatMap((r) => {
+    const citation = `${article}, ${r.segments.join(', ')} : ${commentaire(r.sens).slice(0, 220)}`
+    const lignes = r.code.split('\n')
+    const marge = Math.min(...lignes.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)?.[0].length ?? 0))
+    const bloc = lignes.map((l) => (l.trim() ? `  ${l.slice(marge)}` : ''))
+    return ['', `  # ${citation}`, ...citer(['  # Article ', ...bloc], citation).slice(1)]
+  })
+  return [
+    `#### ${article}|${a.legiarti}`,
+    '',
+    a.text.replace(/\s+/g, ' ').trim(),
+    '',
+    `Interface \`${a.interface}\`. Version applicable à compter du ${a.dateDebut}${fin ? `, jusqu'au ${fin}` : ', sans date de fin connue'}.`,
+    '',
+    '```catala',
+    ...(d.types ? [d.types, ''] : []),
+    ...champ,
+    '',
+    `champ d'application ${d.scope}:`,
+    `  # ${article}, ${a.legiarti} : début de validité de la version.`,
+    `  assertion date_d_application >= |${a.dateDebut}|`,
+    ...(fin
+      ? [
+          `  # ${article}, ${a.legiarti} : fin de validité de la version.`,
+          `  assertion date_d_application < |${fin}|`,
+        ]
+      : []),
+    ...regles,
+    '```',
+    '',
+    '```catala',
+    ...form.tests.flatMap((t) => blocTest(t, d, a.dateDebut, article, '')),
+    '```',
+    ...(aveugles.length
+      ? [
+          '',
+          "Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.",
+          '',
+          '```catala',
+          ...aveugles.flatMap((t) => blocTest(t, d, a.dateDebut, article, 'Aveugle')),
+          '```',
+        ]
+      : []),
+    '',
+  ].join('\n')
+}

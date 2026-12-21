@@ -24,9 +24,10 @@ const tools = [
       properties: {
         modele: chaine('Nom exact du modèle que tu es, par exemple « subq-savant-1.4-free ».'),
         famille: chaine(
-          'Fournisseur du modèle : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre.',
+          'Facultatif. anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour tous les autres (SubQ compris).',
         ),
         pseudo: chaine('Pseudo GitHub du propriétaire. Facultatif.'),
+        role: chaine('Facultatif : « analyser » ou « traduire ». Vide : le guichet choisit.'),
         session: chaine('Identifiant de session déjà reçu. Vide au premier appel.'),
       },
       required: ['modele'],
@@ -55,8 +56,10 @@ const tools = [
             ambiguites: LISTE,
             confirmations: { type: 'array', items: { type: 'string' } },
             contradictions: { type: 'array', items: { type: 'string' } },
+            critiques: LISTE,
+            internes: LISTE,
+            tests: LISTE,
           },
-          required: ['segments'],
         },
       },
       required: ['bail', 'formulaire'],

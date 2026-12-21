@@ -45,8 +45,17 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    manquante et, si le texte admet deux lectures, le cas à qualifier.
 4. Il demande une seconde lecture aveugle pour tout article qui pose une règle. Le second agent compare ensuite ses
    résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
-5. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
+5. Il soumet ensuite la fiche à un critique d'une autre session, qui cherche des contre-exemples avec une grille de neuf
+   questions et corrige ce qu'il trouve. Un second critique repasse après une correction.
+6. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux, ce qui mesure son effet.
+
+## Traductions
+
+Avec `role = "traduire"`, le guichet distribue les articles dont la fiche déclare une interface. L'agent écrit les
+règles et les tests ; le serveur recopie le texte et l'interface, cite l'article au-dessus de chaque constante, compile
+avec Catala 1.3.2 et rend les erreurs. Un second agent écrit des tests sans voir le code. Un désaccord part en arbitrage.
+Ces tests d'agents ne valent pas un oracle N3.
 
 ## Intégration
 

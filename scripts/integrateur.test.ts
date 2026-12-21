@@ -45,11 +45,14 @@ test('ne fusionne jamais sans contrôle vert, sans relecture ou avec un fil ouve
 test('retrouve les fiches citées par la CI, par chemin ou par identifiant', () => {
   const sortie = `[N1 ECHEC] ${a} : empreinte fausse.\n[À RELIRE] ${b} : indice\n[N2 MIGRATION] x (LEGIARTI000000000002) : retrait`
   expect([...fichesEnErreur(sortie, [a, b]).keys()]).toEqual([a, b])
+  const code = 'corpus/css/livre1/article_1.catala_fr'
+  expect(fichesEnErreur('[N1 DOUBLON] x redéfini dans css/livre1/article_1.catala_fr.', [code]).size).toBe(1)
+  expect(decider({ ...train, fichiers: [code], attendus: [code] }, 1).action).toBe('fusionner')
   expect(fichesEnErreur(`[À RELIRE] ${b} : indice`, [a, b]).size).toBe(0)
 })
 
 test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
-  const message = messageCommit([{ taskId: 'analyst-1', family: 'deepseek', model: 'm' }])
+  const message = messageCommit([{ taskId: 'analyst-1', family: 'deepseek', model: 'm', role: 'analyst' }])
   expect(message).toContain('BugDeLoi-Task: analyst-1')
   expect(message).toContain('BugDeLoi-Family: deepseek')
 })

@@ -44,23 +44,26 @@ export const TNC_CODE_PATTERNS: Record<keyof typeof CODES, RegExp> = {
  * - réduit tous les blancs à une espace, supprime les blancs de bord
  */
 export function normalizeLegalText(input: string): string {
-  return input
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;|&#160;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/[‘’ʼ]/g, "'")
-    .replace(/[“”«»]/g, '"')
-    .replace(/[‐-―−]/g, '-')
-    .replace(/[    ]/g, ' ')
-    .normalize('NFC')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return (
+    input
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n')
+      // Une balise commence par une lettre, « / », « ! » ou « ? » : « < 25 % » est du texte, y compris décodé.
+      .replace(/<[a-z/!?][^>]*>/gi, '')
+      .replace(/&nbsp;|&#160;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/[‘’ʼ]/g, "'")
+      .replace(/[“”«»]/g, '"')
+      .replace(/[‐-―−]/g, '-')
+      .replace(/[    ]/g, ' ')
+      .normalize('NFC')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }
 
 /** node:crypto fonctionne sous Bun et sous Node (build SvelteKit). */
