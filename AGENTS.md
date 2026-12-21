@@ -291,7 +291,7 @@ Claude Code, Codex et OpenCode : [docs/GUICHET.md](docs/GUICHET.md).
   Un critique cherche ensuite des contre-exemples. Leur accord est un filtre, jamais un marqueur de preuve (§4.2).
 - Une traduction est assemblée et compilée par le serveur, puis essayée par les tests d'un second agent qui n'a pas vu
   le code. Ces tests ne remplacent pas un oracle N3 (§4.3).
-- Une fiche refusée deux fois par la relecture n'est plus proposée qu'à un modèle fort.
+- Une fiche ou une traduction refusée deux fois par la relecture n'est plus proposée qu'à un modèle fort.
 - L'intégrateur (`scripts/integrateur.ts`) regroupe les fiches retenues dans des PR `train/…`. Une remarque de
   relecture retire sa seule fiche de la PR et la rend au guichet avec le texte de la remarque.
 

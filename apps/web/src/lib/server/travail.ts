@@ -249,7 +249,7 @@ function texteTache(
     '  fait_date = un événement daté : il gère seul quatre états, à traiter tous dans les règles : accompli à une date ; non accompli ; accompli, date inconnue ; on ignore s’il a eu lieu.',
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
-    '  Pour chaque liste, le serveur ajoute « …_est_complète » : si elle n’est pas vraie, un maximum, une somme ou un « aucun » est une donnée manquante.',
+    '  Pour chaque liste X, le serveur ajoute « X_est_complète ». Écris une règle pour le cas où ce n’est pas vrai : un total ou un maximum exact est alors une donnée manquante, mais ce qui est déjà certain le reste (120 € reçus suffisent à dépasser un plafond de 100 €).',
     '- enumerations : nom et variantes [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',

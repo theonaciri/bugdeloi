@@ -47,7 +47,7 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
 5. Il soumet ensuite la fiche à un critique d'une autre session, qui cherche des contre-exemples avec une grille de
    questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse après une correction.
-6. Il réserve aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4) les fiches que la relecture a
+6. Il réserve aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4) les fiches et les traductions que la relecture a
    refusées deux fois. Un ou deux de ces agents dans une flotte suffisent.
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux, ce qui mesure son effet.

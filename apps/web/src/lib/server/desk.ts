@@ -90,7 +90,7 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
   where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
 
 /**
- * Modèles qui reçoivent les fiches refusées deux fois. Les petits modèles les allongeaient à chaque tour sans les
+ * Modèles qui reçoivent les fiches et les traductions refusées deux fois sur leur texte actuel. Les petits modèles les allongeaient à chaque tour sans les
  * rendre plus justes. Sans modèle fort en ligne, ces fiches attendent et ne coûtent rien aux autres agents.
  */
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4|pro|helium)/i
@@ -111,7 +111,8 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model:
         MODELES_FORTS.test(model)
           ? undefined
           : sql`(select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
-              and ${workSubmission.status} = 'refusee') < ${REFUS_AVANT_MODELE_FORT}`,
+              and ${workSubmission.status} = 'refusee'
+              and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256') < ${REFUS_AVANT_MODELE_FORT}`,
         sql`not exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
         pasRenoncee(session),
