@@ -31,6 +31,7 @@ import {
 } from '@bugdeloi/core/fiche'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
+  accorder,
   controlerTraduction,
   lireTraduction,
   type TestForm,
@@ -57,6 +58,7 @@ import {
   erreurDe,
   fauteDuTesteur,
   fichier,
+  nomDejaPris,
   texteTraduction,
 } from './travail-traduction.ts'
 
@@ -112,9 +114,11 @@ const ROLES: Record<string, Role> = {
   translate: 'translate',
 }
 
-/** Travail demandé d'abord, l'autre ensuite. Les traductions restent sur demande tant que leur essai dure. */
-export function ordreDesRoles({ role }: Pick<Identite, 'role'>): Role[] {
-  return role === 'translate' ? ['translate', 'analyst'] : ['analyst', 'translate']
+/** Une session garde le même travail : son contexte lui sert. Sans demande, une sur deux traduit, l'autre analyse. */
+export function ordreDesRoles(identite: Pick<Identite, 'role' | 'session'>): Role[] {
+  const traduit = Number.parseInt(sha256Hex(identite.session).slice(0, 2), 16) % 2 === 0
+  const premier = identite.role ?? (traduit ? 'translate' : 'analyst')
+  return premier === 'translate' ? ['translate', 'analyst'] : ['analyst', 'translate']
 }
 
 function familleDuModele(modele: string): Famille {
@@ -332,7 +336,10 @@ function texteCritique(candidate: FicheForm): string {
     'Cherche des cas concrets où elle conclut autrement que le texte. Pose-toi ces questions, une par une :',
     ...GRILLE.map((q, i) => `${i + 1}. ${q}`),
     '',
-    'RÉPONDS avec deposer_travail et un formulaire qui contient :',
+    'RÉPONDS avec deposer_travail. Deux cas seulement :',
+    '- aucun défaut trouvé : le formulaire est {"critiques": []}, rien d’autre ;',
+    '- au moins un défaut : le formulaire contient "critiques" ET toute la fiche corrigée.',
+    'Détail :',
     '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé les neuf questions. Une préférence de style n’est pas un défaut.',
     '- si "critiques" n’est pas vide : tout le formulaire de la fiche, corrigé, avec un exemple par défaut trouvé.',
     '',
@@ -480,8 +487,9 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         const claim = await claimOneInTx(tx, { handle: pseudo, role: travail, family: famille, context })
         if (!claim) break
         const { id, node } = claim.task
-        if (travail === 'translate' && !contratDe(node)) {
-          // Fiche ancienne, sans déclaration Catala : à reprendre en v2 avant toute traduction.
+        const interface_ = travail === 'translate' ? contratDe(node) : null
+        if (travail === 'translate' && (!interface_ || nomDejaPris(interface_.declaration))) {
+          // Fiche ancienne, sans déclaration Catala ou aux noms déjà pris : à reprendre en v2 avant de traduire.
           await tx
             .update(deskTask)
             .set({ ...libre, priority: -1, releaseReason: 'interface_too_weak' })
@@ -490,7 +498,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         }
         const source = await lireArticle(tx, node)
         const choisies = await consignesPour(tx, travail, id, source.text)
-        const contrat = travail === 'translate' ? contratDe(node)?.empreinte : undefined
+        const contrat = interface_?.empreinte
         const avec = {
           ...context,
           directives: choisies.map((c) => c.id),
@@ -950,7 +958,7 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
 
   const [code, tests] = deja
   const aveugle = Boolean(code) && !tests && !correction
-  const form = lireTraduction(formulaire)
+  const form = accorder(lireTraduction(formulaire), contrat.declaration)
   const segments = decouper(source.html)
   const gardee = correction?.form as unknown as TraductionGardee | undefined
   const attendus = gardee

@@ -19,7 +19,7 @@ import {
   type TraductionForm,
 } from '@bugdeloi/core/traduction'
 import { runViaSandboxService } from '@bugdeloi/runner/client'
-import { frozenInterfaces, resolveCorpusRoot } from './interfaces.ts'
+import { frozenInterfaces, resolveCorpusRoot, walkCatalaFiles } from './interfaces.ts'
 
 export interface Contrat {
   /** `Nom@vN`. */
@@ -29,6 +29,23 @@ export interface Contrat {
   analyse: string
   /** Empreinte de la fiche entière : une convention d'unité peut changer sans que les types changent. */
   empreinte: string
+}
+
+const NOM_DECLARE = /^\s*déclaration\s+(?:structure|énumération|champ d'application)\s+([^\s:]+)/gm
+let nomsDeclares: Set<string> | null = null
+
+/** Un type de cette interface existe déjà dans le corpus : la fiche doit d'abord changer de noms, en v2. */
+export function nomDejaPris(d: Declaration): string | null {
+  if (!nomsDeclares) {
+    nomsDeclares = new Set()
+    const racine = resolveCorpusRoot()
+    for (const fichier_ of racine ? walkCatalaFiles(racine) : [])
+      for (const m of readFileSync(join(racine ?? '', fichier_), 'utf8').matchAll(NOM_DECLARE))
+        if (m[1]) nomsDeclares.add(m[1])
+  }
+  for (const m of [d.types, ...d.champ].join('\n').matchAll(NOM_DECLARE))
+    if (m[1] && nomsDeclares.has(m[1])) return m[1]
+  return null
 }
 
 /** Interface figée et analyse de l'article. `null` si la fiche ne porte pas de déclaration Catala lisible. */
@@ -88,21 +105,36 @@ const TAILLE_MAX = 300 * 1024
 
 const REPERE = /article\.catala_fr:(\d+)/g
 
-/** Garde les messages utiles et montre la ligne visée : un petit modèle corrige alors sans deviner. */
+/**
+ * Garde les messages utiles et montre la ligne visée : un petit modèle corrige alors sans deviner. Une seule faute
+ * en déclenche souvent vingt dans les tests : les messages identiques sont regroupés, la première ligne fautive
+ * d'abord.
+ */
 export function resumer(sortie: string, source: string): string {
   const lignes = source.split('\n')
-  const vues = new Set<number>()
-  const utiles = sortie
-    .split('\n')
-    .filter((l) => !/^\s*\$ |[┏┓┗┛]|^\s*┃|passed \(|^\s*$/.test(l))
-    .map((l) => l.replace(/\/opt\/\S+/g, ''))
-  const reperes = [...sortie.matchAll(REPERE)].flatMap((m) => {
-    const n = Number(m[1])
-    if (vues.has(n) || vues.size >= 6) return []
-    vues.add(n)
-    return [`ligne ${n} : ${lignes[n - 1]?.trim() ?? ''}`]
-  })
-  return [...utiles.join('\n').slice(0, 2600).split('\n'), ...reperes].join('\n')
+  const autres: string[] = []
+  const messages = new Map<string, { ligne: number; fois: number }>()
+  for (const brute of sortie.split('\n')) {
+    if (/^\s*\$ |[┏┓┗┛]|^\s*┃|passed \(|^\s*$/.test(brute)) continue
+    const l = brute.replace(/\/opt\/\S+/g, '').trim()
+    const m = /^article\.catala_fr:(\d+)[\d.-]*\s+(.+)$/.exec(l)
+    if (!m?.[1] || !m[2]) {
+      autres.push(l)
+      continue
+    }
+    const ligne = Number(m[1])
+    const vu = messages.get(m[2])
+    if (vu) messages.set(m[2], { ...vu, ligne: Math.min(vu.ligne, ligne), fois: vu.fois + 1 })
+    else messages.set(m[2], { ligne, fois: 1 })
+  }
+  const tries = [...messages]
+    .sort(([, x], [, y]) => x.ligne - y.ligne)
+    .slice(0, 8)
+    .map(
+      ([texte, { ligne, fois }]) =>
+        `article.catala_fr:${ligne} ${texte.slice(0, 400)}${fois > 1 ? ` (${fois} fois)` : ''}\n    ligne ${ligne} : ${lignes[ligne - 1]?.trim() ?? ''}`,
+    )
+  return [...autres.slice(0, 12), ...tries].join('\n').slice(0, 3200)
 }
 
 /**
@@ -116,7 +148,7 @@ export function fauteDuTesteur(c: Extract<Compilation, { ok: false }>, source: s
   if (lignes.length === 0 || lignes.some((n) => n < debut)) return null
   const messages = c.diagnostic
     .split('\n')
-    .filter((l) => /article\.catala_fr:|[Ee]rror|expected|unexpected/.test(l) && !/^ligne \d/.test(l))
+    .filter((l) => /article\.catala_fr:|[Ee]rror|expected|unexpected/.test(l) && !/^\s*ligne \d/.test(l))
   const source_ = source.split('\n')
   const vues = [...new Set(lignes)].slice(0, 6).map((n) => `ligne ${n} : ${source_[n - 1]?.trim() ?? ''}`)
   return {
@@ -185,11 +217,21 @@ const SYNTAXE = `CATALA EN BREF
   selon revenu sous forme
   -- Présent contenu r : r < 1 500 €
   -- Absent : faux
+- « Constructor name is ambiguous » : deux énumérations ont cette variante, écris NomDeLÉnumération.Variante, dans le code comme dans les tests.
 - Mets entre parenthèses un « selon » ou un « si » placé dans une autre expression. Un motif ne s'imbrique pas.
 - si … alors … sinon … ; et, ou, non ; = < > <= >= ; + - * /.
 - Date plus un délai : Date.ajout_arrondi_inférieur de début, 2 mois   (aussi 15 jour, 1 an). Compare des dates, jamais des jours à des mois.
 - Listes : nombre de liste ; existe x parmi liste tel que x.champ > 0 € ; pour tout x parmi liste on a condition ; Argent.somme de (transforme chaque x parmi liste en x.montant).
-- entier vers décimal : décimal de n. Montant × taux : 1 000 € * 0,25.
+- Un entier et un décimal ne se mélangent pas : 7 / 2 vaut 3,5 ; décimal de n convertit ; entier de 3,5 vaut 3 (partie entière). Majorité sans division : 2 * voix > membres.
+- Montant × taux : 20,09 € * 0,10 vaut 2,01 €, arrondi au centime. Pour vérifier un plafond en %, compare sans arrondi : 10,0 * décimal de montant <= décimal de base.
+- Bibliothèque, sans rien importer (les éléments d'une liste se comptent à partir de 1) :
+  Liste.premier_élément de l, Liste.dernier_élément de l, Liste.nième_élément de l, 2 : rendent Présent contenu x, ou Absent s'il n'existe pas. Liste.inverse de l.
+  liste de x parmi l tel que x > 4 : filtre. Entier.max de a, b.
+  Argent.max de a, b ; Argent.plafond de montant, maximum ; Argent.plancher de montant, minimum ; Argent.positif de (a - b) ; Argent.arrondi_par_défaut de m, Argent.arrondi_par_excès de m (à l'euro).
+  Décimal.troncature de d ; Décimal.arrondi_par_excès de d.
+  Date.accès_année de d ; Date.dernier_jour_du_mois de d ; Date.soustraction_arrondi_inférieur de d, 1 mois ; Date.est_assez_âgé_arrondi_inférieur de naissance, 18 an, jour. Nombre de jours : entier de ((fin - début) / 1 jour).
+- Une durée négative s'écrit avec une soustraction de date. Il n'existe pas de calendrier des jours ouvrés : reçois la date ou la liste des jours en entrée.
+- Pas de fonction dans une règle : mets le calcul dans une variable interne, une par étape.
 - Commentaire : # texte. Aucune chaîne de caractères n'existe.`
 
 const EXEMPLE_CODE = `{

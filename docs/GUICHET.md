@@ -52,7 +52,8 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
 
 ## Traductions
 
-Avec `role = "traduire"`, le guichet distribue les articles dont la fiche déclare une interface. L'agent écrit les
+Une session sur deux reçoit des traductions ; `role = "traduire"` ou `role = "analyser"` impose le choix. Le guichet distribue
+les articles dont la fiche déclare une interface. L'agent écrit les
 règles et les tests ; le serveur recopie le texte et l'interface, cite l'article au-dessus de chaque constante, compile
 avec Catala 1.3.2 et rend les erreurs. Un second agent écrit des tests sans voir le code. Un désaccord part en arbitrage.
 Ces tests d'agents ne valent pas un oracle N3.

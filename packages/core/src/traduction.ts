@@ -96,6 +96,26 @@ function valeur(v: unknown): string {
 const table = (v: unknown): Record<string, string> =>
   Object.fromEntries(Object.entries(objet(v)).map(([k, x]) => [k.trim(), valeur(x)]))
 
+const sansAccent = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/** Rend aux tests les noms exacts de l'interface : un accent oublié n'est pas une erreur de droit. */
+export function accorder(form: TraductionForm, d: Declaration): TraductionForm {
+  const exact = (noms: { nom: string }[]) => {
+    const table_ = new Map(noms.map(({ nom }) => [sansAccent(nom), nom]))
+    return (valeurs: Record<string, string>) =>
+      Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [table_.get(sansAccent(k)) ?? k, v]))
+  }
+  const [entrees, resultats] = [exact(d.entrees), exact(d.resultats)]
+  return {
+    ...form,
+    tests: form.tests.map((t) => ({ ...t, entrees: entrees(t.entrees), resultats: resultats(t.resultats) })),
+  }
+}
+
 export function lireTraduction(input: unknown): TraductionForm {
   let raw = input
   if (typeof raw === 'string') {
@@ -273,6 +293,8 @@ export function controlerTraduction(
 
 // ─── Assemblage ─────────────────────────────────────────────────────────────────────────────────
 
+/** Coupe entre deux mots : un commentaire ne finit pas au milieu d'une phrase sans le dire. */
+const abreger = (t: string) => (t.length <= 260 ? t : `${t.slice(0, 256).replace(/\s+\S*$/, '')} …`)
 const commentaire = (t: string) => t.replace(/#/g, '').replace(/\s+/g, ' ').trim()
 
 /** Cite l'article au-dessus de chaque ligne chiffrée : aucune constante ne reste sans source (AGENTS.md §1.2). */
@@ -352,7 +374,7 @@ export function assembler(
     ),
   ]
   const regles = form.regles.flatMap((r) => {
-    const citation = `${article}, ${r.segments.join(', ')} : ${commentaire(r.sens).slice(0, 220)}`
+    const citation = `${article}, ${r.segments.join(', ')} : ${abreger(commentaire(r.sens))}`
     const lignes = r.code.split('\n')
     const marge = Math.min(...lignes.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)?.[0].length ?? 0))
     const bloc = lignes.map((l) => (l.trim() ? `  ${l.slice(marge)}` : ''))
