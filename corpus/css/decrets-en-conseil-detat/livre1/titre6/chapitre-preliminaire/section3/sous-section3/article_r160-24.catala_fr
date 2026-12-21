@@ -1,0 +1,110 @@
+#### Article R160-24|LEGIARTI000031797337
+
+Les frais mentionnés à l'article L. 160-8 ne comprennent, en ce qui concerne les cures thermales, que les frais de surveillance médicale desdites cures et les frais de traitement dans les établissements thermaux.
+
+Interface `CureThermaleR160_24@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant décrit une dépense liée à une cure thermale par sa catégorie ; la fiche dit si elle fait partie des frais pris en charge au titre de L. 160-8 (`FraisPrisEnCharge`), sinon `FraisNonPrisEnCharge`, et `PriseEnChargeInconnue` si la catégorie n’est pas établie. Une ligne = une dépense.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CureThermaleR160_24CatégorieDeFrais:
+  -- FraisSurveillanceMédicaleDeLaCure
+  -- FraisTraitementEnÉtablissementThermal
+  -- FraisHébergement
+  -- FraisTransport
+  -- FraisAutre
+  -- CatégorieInconnue
+
+déclaration énumération CureThermaleR160_24PriseEnCharge:
+  -- FraisPrisEnCharge
+  -- FraisNonPrisEnCharge
+  -- PriseEnChargeInconnue
+
+déclaration champ d'application CureThermaleR160_24:
+  entrée date_d_application contenu date
+  entrée catégorie_de_frais contenu CureThermaleR160_24CatégorieDeFrais
+  résultat prise_en_charge contenu CureThermaleR160_24PriseEnCharge
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CureThermaleR160_24:
+  # LEGIARTI000031797337, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+  # Article R160-24 : « Les frais mentionnés à l'article L. 160-8 ne comprennent, en ce qui concerne les cures thermales,
+  # que les frais de surveillance médicale desdites cures et les frais de traitement dans les établissements thermaux. »
+  # « Ne ... que » ferme la liste : toute autre catégorie de dépense n'est pas prise en charge.
+  définition prise_en_charge égal à
+    selon catégorie_de_frais sous forme
+    -- FraisSurveillanceMédicaleDeLaCure : FraisPrisEnCharge
+    -- FraisTraitementEnÉtablissementThermal : FraisPrisEnCharge
+    -- FraisHébergement : FraisNonPrisEnCharge
+    -- FraisTransport : FraisNonPrisEnCharge
+    -- FraisAutre : FraisNonPrisEnCharge
+    -- CatégorieInconnue : PriseEnChargeInconnue
+
+#[test]
+déclaration champ d'application TestCureThermaleSurveillanceMédicale:
+  cas champ d'application CureThermaleR160_24
+
+champ d'application TestCureThermaleSurveillanceMédicale:
+  # LEGIARTI000031797337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie choisie pour le test ; la surveillance médicale est prise en charge.
+  définition cas.catégorie_de_frais égal à FraisSurveillanceMédicaleDeLaCure
+  assertion cas.prise_en_charge = FraisPrisEnCharge
+
+#[test]
+déclaration champ d'application TestCureThermaleTraitementEnÉtablissementThermal:
+  cas champ d'application CureThermaleR160_24
+
+champ d'application TestCureThermaleTraitementEnÉtablissementThermal:
+  # LEGIARTI000031797337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie choisie pour le test ; le traitement en établissement thermal est pris en charge.
+  définition cas.catégorie_de_frais égal à FraisTraitementEnÉtablissementThermal
+  assertion cas.prise_en_charge = FraisPrisEnCharge
+
+#[test]
+déclaration champ d'application TestCureThermaleHébergement:
+  cas champ d'application CureThermaleR160_24
+
+champ d'application TestCureThermaleHébergement:
+  # LEGIARTI000031797337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie choisie pour le test ; l'hébergement n'est pas pris en charge.
+  définition cas.catégorie_de_frais égal à FraisHébergement
+  assertion cas.prise_en_charge = FraisNonPrisEnCharge
+
+#[test]
+déclaration champ d'application TestCureThermaleTransport:
+  cas champ d'application CureThermaleR160_24
+
+champ d'application TestCureThermaleTransport:
+  # LEGIARTI000031797337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie choisie pour le test ; le transport n'est pas pris en charge.
+  définition cas.catégorie_de_frais égal à FraisTransport
+  assertion cas.prise_en_charge = FraisNonPrisEnCharge
+
+#[test]
+déclaration champ d'application TestCureThermaleAutreDépense:
+  cas champ d'application CureThermaleR160_24
+
+champ d'application TestCureThermaleAutreDépense:
+  # LEGIARTI000031797337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie choisie pour le test ; la liste étant exhaustive, une autre dépense n'est pas prise en charge.
+  définition cas.catégorie_de_frais égal à FraisAutre
+  assertion cas.prise_en_charge = FraisNonPrisEnCharge
+
+#[test]
+déclaration champ d'application TestCureThermaleCatégorieInconnue:
+  cas champ d'application CureThermaleR160_24
+
+champ d'application TestCureThermaleCatégorieInconnue:
+  # LEGIARTI000031797337, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie choisie pour le test ; la catégorie n'étant pas établie, la prise en charge est inconnue.
+  définition cas.catégorie_de_frais égal à CatégorieInconnue
+  assertion cas.prise_en_charge = PriseEnChargeInconnue
+```

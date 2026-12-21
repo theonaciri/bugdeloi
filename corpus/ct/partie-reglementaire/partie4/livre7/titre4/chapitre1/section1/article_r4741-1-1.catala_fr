@@ -1,0 +1,184 @@
+#### Article R4741-1-1|LEGIARTI000031818112
+
+Le fait de ne pas remplir ou actualiser la fiche de suivi des expositions d'un travailleur mentionné au 2° du V de l'article L. 4161-1, dans les conditions prévues par l'article D. 4161-1-1, est puni de l'amende prévue pour les contraventions de la cinquième classe. L'amende est appliquée autant de fois qu'il y a de travailleurs concernés par l'infraction. La récidive est réprimée conformément aux articles 132-11 et 132-15 du code pénal.
+
+Interface `TravR4741_1_1FicheSuiviExpositions@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravR4741_1_1ClasseContravention:
+  -- CinquièmeClasse
+  -- AucuneContravention
+  -- ClasseContraventionHorsChamp
+  -- ClasseContraventionÀQualifier
+
+déclaration énumération TravR4741_1_1IssueInfraction:
+  -- InfractionConstatée
+  -- AucuneInfraction
+  -- InfractionHorsChamp
+  -- InfractionÀQualifier
+
+déclaration champ d'application TravR4741_1_1FicheSuiviExpositions:
+  entrée date_d_application contenu date
+  entrée travailleur_mentionné_2_V_L4161_1 contenu booléen
+  entrée fiche_non_remplie_ou_non_actualisée contenu booléen
+  entrée conditions_D4161_1_1_réunies contenu optionnel de booléen
+  entrée nombre_travailleurs_concernés contenu entier
+  entrée récidive contenu booléen
+  résultat issue_infraction contenu TravR4741_1_1IssueInfraction
+  résultat classe_contravention contenu TravR4741_1_1ClasseContravention
+  résultat nombre_amendes contenu optionnel de entier
+  résultat récidive_réprimée_selon_132_11_132_15 contenu optionnel de booléen
+
+champ d'application TravR4741_1_1FicheSuiviExpositions:
+  # LEGIARTI000031818112, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # LEGIARTI000031818112, alinéa unique, première phrase : l'article ne vise que le travailleur mentionné au 2° du V de l'article L. 4161-1.
+  définition issue_infraction sous condition non travailleur_mentionné_2_V_L4161_1 conséquence égal à InfractionHorsChamp
+
+  # LEGIARTI000031818112, alinéa unique, première phrase : les conditions de l'article D. 4161-1-1 sont extérieures ; leur absence laisse la qualification ouverte.
+  définition issue_infraction sous condition travailleur_mentionné_2_V_L4161_1 et (conditions_D4161_1_1_réunies = Absent) conséquence égal à InfractionÀQualifier
+
+  # LEGIARTI000031818112, alinéa unique, première phrase : lorsque les conditions de l'article D. 4161-1-1 ne sont pas réunies, aucune infraction n'est retenue.
+  définition issue_infraction sous condition travailleur_mentionné_2_V_L4161_1 et (conditions_D4161_1_1_réunies = Présent contenu faux) conséquence égal à AucuneInfraction
+
+  # LEGIARTI000031818112, alinéa unique, première phrase : le manquement à la fiche de suivi est puni quand les conditions extérieures sont réunies.
+  définition issue_infraction sous condition travailleur_mentionné_2_V_L4161_1 et (conditions_D4161_1_1_réunies = Présent contenu vrai) et fiche_non_remplie_ou_non_actualisée conséquence égal à InfractionConstatée
+
+  # LEGIARTI000031818112, alinéa unique, première phrase : sans manquement, aucune infraction n'est constituée.
+  définition issue_infraction sous condition travailleur_mentionné_2_V_L4161_1 et (conditions_D4161_1_1_réunies = Présent contenu vrai) et non fiche_non_remplie_ou_non_actualisée conséquence égal à AucuneInfraction
+
+  # LEGIARTI000031818112, alinéa unique, première phrase : la cinquième classe qualifie l'infraction constatée.
+  définition classe_contravention égal à
+    selon issue_infraction sous forme
+    -- InfractionConstatée : CinquièmeClasse
+    -- AucuneInfraction : AucuneContravention
+    -- InfractionHorsChamp : ClasseContraventionHorsChamp
+    -- InfractionÀQualifier : ClasseContraventionÀQualifier
+
+  # LEGIARTI000031818112, alinéa unique, deuxième phrase : l'amende est appliquée autant de fois qu'il y a de travailleurs concernés par l'infraction.
+  définition nombre_amendes égal à
+    selon issue_infraction sous forme
+    -- InfractionConstatée : Présent contenu nombre_travailleurs_concernés
+    # LEGIARTI000031818112, alinéa unique, deuxième phrase : aucune amende quand aucune infraction n'est retenue.
+    -- AucuneInfraction : Présent contenu 0
+    -- InfractionHorsChamp : Absent
+    -- InfractionÀQualifier : Absent
+
+  # LEGIARTI000031818112, alinéa unique, troisième phrase : la récidive est réprimée selon les articles 132-11 et 132-15 du code pénal, sans calcul de peine.
+  définition récidive_réprimée_selon_132_11_132_15 égal à
+    selon issue_infraction sous forme
+    -- InfractionConstatée : Présent contenu récidive
+    # LEGIARTI000031818112, alinéa unique, troisième phrase : sans infraction, aucune récidive n'est réprimée.
+    -- AucuneInfraction : Présent contenu faux
+    -- InfractionHorsChamp : Absent
+    -- InfractionÀQualifier : Absent
+
+#[test]
+déclaration champ d'application TestTravR4741_1_1InfractionAvecRecidive:
+  cas champ d'application TravR4741_1_1FicheSuiviExpositions
+
+champ d'application TestTravR4741_1_1InfractionAvecRecidive:
+  # LEGIARTI000031818112, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois travailleurs, une infraction, une récidive.
+  définition cas.travailleur_mentionné_2_V_L4161_1 égal à vrai
+  définition cas.fiche_non_remplie_ou_non_actualisée égal à vrai
+  définition cas.conditions_D4161_1_1_réunies égal à Présent contenu vrai
+  définition cas.nombre_travailleurs_concernés égal à 3
+  définition cas.récidive égal à vrai
+  assertion cas.issue_infraction = InfractionConstatée
+  assertion cas.classe_contravention = CinquièmeClasse
+  assertion cas.nombre_amendes = Présent contenu 3
+  assertion cas.récidive_réprimée_selon_132_11_132_15 = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestTravR4741_1_1InfractionSansRecidive:
+  cas champ d'application TravR4741_1_1FicheSuiviExpositions
+
+champ d'application TestTravR4741_1_1InfractionSansRecidive:
+  # LEGIARTI000031818112, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un travailleur, une infraction, aucune récidive.
+  définition cas.travailleur_mentionné_2_V_L4161_1 égal à vrai
+  définition cas.fiche_non_remplie_ou_non_actualisée égal à vrai
+  définition cas.conditions_D4161_1_1_réunies égal à Présent contenu vrai
+  définition cas.nombre_travailleurs_concernés égal à 1
+  définition cas.récidive égal à faux
+  assertion cas.issue_infraction = InfractionConstatée
+  assertion cas.classe_contravention = CinquièmeClasse
+  assertion cas.nombre_amendes = Présent contenu 1
+  assertion cas.récidive_réprimée_selon_132_11_132_15 = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR4741_1_1ConditionsNonReunies:
+  cas champ d'application TravR4741_1_1FicheSuiviExpositions
+
+champ d'application TestTravR4741_1_1ConditionsNonReunies:
+  # LEGIARTI000031818112, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions extérieures ne sont pas réunies.
+  définition cas.travailleur_mentionné_2_V_L4161_1 égal à vrai
+  définition cas.fiche_non_remplie_ou_non_actualisée égal à vrai
+  définition cas.conditions_D4161_1_1_réunies égal à Présent contenu faux
+  définition cas.nombre_travailleurs_concernés égal à 2
+  définition cas.récidive égal à vrai
+  assertion cas.issue_infraction = AucuneInfraction
+  assertion cas.classe_contravention = AucuneContravention
+  assertion cas.nombre_amendes = Présent contenu 0
+  assertion cas.récidive_réprimée_selon_132_11_132_15 = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR4741_1_1FicheRemplie:
+  cas champ d'application TravR4741_1_1FicheSuiviExpositions
+
+champ d'application TestTravR4741_1_1FicheRemplie:
+  # LEGIARTI000031818112, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la fiche est remplie et actualisée.
+  définition cas.travailleur_mentionné_2_V_L4161_1 égal à vrai
+  définition cas.fiche_non_remplie_ou_non_actualisée égal à faux
+  définition cas.conditions_D4161_1_1_réunies égal à Présent contenu vrai
+  définition cas.nombre_travailleurs_concernés égal à 2
+  définition cas.récidive égal à vrai
+  assertion cas.issue_infraction = AucuneInfraction
+  assertion cas.classe_contravention = AucuneContravention
+  assertion cas.nombre_amendes = Présent contenu 0
+  assertion cas.récidive_réprimée_selon_132_11_132_15 = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR4741_1_1ConditionsAbsentes:
+  cas champ d'application TravR4741_1_1FicheSuiviExpositions
+
+champ d'application TestTravR4741_1_1ConditionsAbsentes:
+  # LEGIARTI000031818112, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions extérieures sont inconnues.
+  définition cas.travailleur_mentionné_2_V_L4161_1 égal à vrai
+  définition cas.fiche_non_remplie_ou_non_actualisée égal à vrai
+  définition cas.conditions_D4161_1_1_réunies égal à Absent
+  définition cas.nombre_travailleurs_concernés égal à 4
+  définition cas.récidive égal à vrai
+  assertion cas.issue_infraction = InfractionÀQualifier
+  assertion cas.classe_contravention = ClasseContraventionÀQualifier
+  assertion cas.nombre_amendes = Absent
+  assertion cas.récidive_réprimée_selon_132_11_132_15 = Absent
+
+#[test]
+déclaration champ d'application TestTravR4741_1_1HorsChamp:
+  cas champ d'application TravR4741_1_1FicheSuiviExpositions
+
+champ d'application TestTravR4741_1_1HorsChamp:
+  # LEGIARTI000031818112, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le travailleur n'est pas mentionné au 2° du V de l'article L. 4161-1.
+  définition cas.travailleur_mentionné_2_V_L4161_1 égal à faux
+  définition cas.fiche_non_remplie_ou_non_actualisée égal à vrai
+  définition cas.conditions_D4161_1_1_réunies égal à Présent contenu vrai
+  définition cas.nombre_travailleurs_concernés égal à 5
+  définition cas.récidive égal à vrai
+  assertion cas.issue_infraction = InfractionHorsChamp
+  assertion cas.classe_contravention = ClasseContraventionHorsChamp
+  assertion cas.nombre_amendes = Absent
+  assertion cas.récidive_réprimée_selon_132_11_132_15 = Absent
+```

@@ -1,0 +1,103 @@
+#### Article L161-15-1|LEGIARTI000031686742
+
+Une personne ne peut perdre le bénéfice de la prise en charge des frais de santé en cas de maladie et maternité que si elle cesse de remplir la condition de résidence mentionnée à l'article L. 160-1 ou si elle est présumée absente dans les conditions prévues par l'article 112 du code civil.
+
+Interface `PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la condition de résidence de l'article L. 160-1 et, lorsqu'elle a été appréciée, la présomption d'absence de l'article 112 du code civil. La sortie indique si la perte de la prise en charge est possible, si la prise en charge est conservée et l'état correspondant ; une absence non appréciée laisse la perte indéterminée (`Absent`, `ÀQualifier`).
+
+```catala
+déclaration énumération ÉtatDeLaPriseEnChargeL161_15_1:
+  -- PriseEnChargeConservée
+  -- PriseEnChargePerdue
+  -- ÀQualifier
+
+déclaration champ d'application PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1:
+  entrée date_d_application contenu date
+  entrée condition_de_résidence_remplie contenu booléen
+  entrée appréciation_absence_présumée_article_112_code_civil contenu optionnel de booléen
+  résultat perte_du_bénéfice_possible contenu optionnel de booléen
+  résultat prise_en_charge_conservée contenu optionnel de booléen
+  résultat état_de_la_prise_en_charge contenu ÉtatDeLaPriseEnChargeL161_15_1
+
+champ d'application PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1:
+  # LEGIARTI000031686742, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article L161-15-1 : « ne peut perdre le bénéfice … que si elle cesse de remplir la condition de résidence mentionnée à l'article L. 160-1 ».
+  définition perte_du_bénéfice_possible sous condition non condition_de_résidence_remplie conséquence égal à Présent contenu vrai
+
+  # CSS, article L161-15-1 : « ou si elle est présumée absente dans les conditions prévues par l'article 112 du code civil » ; la présomption est appréciée par le juge, elle n'est pas calculée ici.
+  définition perte_du_bénéfice_possible sous condition condition_de_résidence_remplie conséquence égal à
+    selon appréciation_absence_présumée_article_112_code_civil sous forme
+    -- Présent contenu absence : Présent contenu absence
+    -- Absent : Absent
+
+  # CSS, article L161-15-1 : la prise en charge est conservée exactement quand la perte n'est pas possible ; une absence non appréciée laisse la question ouverte.
+  définition prise_en_charge_conservée égal à
+    selon perte_du_bénéfice_possible sous forme
+    -- Présent contenu perte : Présent contenu (non perte)
+    -- Absent : Absent
+
+  # CSS, article L161-15-1 : l'état est qualifié selon que la perte est certaine, exclue ou indéterminée.
+  définition état_de_la_prise_en_charge égal à
+    selon perte_du_bénéfice_possible sous forme
+    -- Présent contenu perte : (si perte alors PriseEnChargePerdue sinon PriseEnChargeConservée)
+    -- Absent : ÀQualifier
+
+#[test]
+déclaration champ d'application TestPerteDeLaPriseEnChargeConserveeL161_15_1:
+  bénéficiaire champ d'application PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1
+
+champ d'application TestPerteDeLaPriseEnChargeConserveeL161_15_1:
+  # LEGIARTI000031686742, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence remplie et absence écartée ; la perte est exclue.
+  définition bénéficiaire.condition_de_résidence_remplie égal à vrai
+  définition bénéficiaire.appréciation_absence_présumée_article_112_code_civil égal à Présent contenu faux
+  assertion bénéficiaire.perte_du_bénéfice_possible = Présent contenu faux
+  assertion bénéficiaire.prise_en_charge_conservée = Présent contenu vrai
+  assertion bénéficiaire.état_de_la_prise_en_charge = PriseEnChargeConservée
+
+#[test]
+déclaration champ d'application TestPerteDeLaPriseEnChargeResidenceL161_15_1:
+  bénéficiaire champ d'application PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1
+
+champ d'application TestPerteDeLaPriseEnChargeResidenceL161_15_1:
+  # LEGIARTI000031686742, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la condition de résidence n'est plus remplie ; l'absence n'est pas appréciée et reste sans effet.
+  définition bénéficiaire.condition_de_résidence_remplie égal à faux
+  définition bénéficiaire.appréciation_absence_présumée_article_112_code_civil égal à Absent
+  assertion bénéficiaire.perte_du_bénéfice_possible = Présent contenu vrai
+  assertion bénéficiaire.prise_en_charge_conservée = Présent contenu faux
+  assertion bénéficiaire.état_de_la_prise_en_charge = PriseEnChargePerdue
+
+#[test]
+déclaration champ d'application TestPerteDeLaPriseEnChargeAbsenceL161_15_1:
+  bénéficiaire champ d'application PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1
+
+champ d'application TestPerteDeLaPriseEnChargeAbsenceL161_15_1:
+  # LEGIARTI000031686742, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence remplie, mais personne présumée absente au sens de l'article 112 du code civil.
+  définition bénéficiaire.condition_de_résidence_remplie égal à vrai
+  définition bénéficiaire.appréciation_absence_présumée_article_112_code_civil égal à Présent contenu vrai
+  assertion bénéficiaire.perte_du_bénéfice_possible = Présent contenu vrai
+  assertion bénéficiaire.prise_en_charge_conservée = Présent contenu faux
+  assertion bénéficiaire.état_de_la_prise_en_charge = PriseEnChargePerdue
+
+#[test]
+déclaration champ d'application TestPerteDeLaPriseEnChargeAQualifierL161_15_1:
+  bénéficiaire champ d'application PerteDeLaPriseEnChargeDesFraisDeSantéL161_15_1
+
+champ d'application TestPerteDeLaPriseEnChargeAQualifierL161_15_1:
+  # LEGIARTI000031686742, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence remplie et absence non appréciée ; la perte reste indéterminée.
+  définition bénéficiaire.condition_de_résidence_remplie égal à vrai
+  définition bénéficiaire.appréciation_absence_présumée_article_112_code_civil égal à Absent
+  assertion bénéficiaire.perte_du_bénéfice_possible = Absent
+  assertion bénéficiaire.prise_en_charge_conservée = Absent
+  assertion bénéficiaire.état_de_la_prise_en_charge = ÀQualifier
+```

@@ -1,0 +1,122 @@
+#### Article R302-18-1|LEGIARTI000031821439
+
+Ne constituent pas des dépenses réelles de fonctionnement d'une commune mentionnées aux articles L. 302-7 et L. 302-9-1 du présent code les dépenses correspondant à des productions immobilisées, à des charges transférées en section d'investissement, aux prélèvements alimentant les fonds de péréquation correspondant à des atténuations de produits ou au prélèvement mentionné aux articles précités.
+
+Interface `CchR302_18_1DépensesRéellesFonctionnement@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de commune de la collectivité et la nature de la dépense ; la sortie qualifie la dépense au regard des dépenses réelles de fonctionnement mentionnées aux articles L. 302-7 et L. 302-9-1 du code de la construction et de l'habitation.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CchR302_18_1CatégorieDépense:
+  -- ProductionImmobilisée
+  -- ChargeTransféréeEnSectionInvestissement
+  -- PrélèvementAlimentantFondsPéréquationAtténuationProduits
+  -- PrélèvementMentionnéL302_7_L302_9_1
+  -- AutreDépense
+
+déclaration énumération CchR302_18_1QualificationDépense:
+  -- DépenseRéelleExclue
+  -- DépenseNonQualifiéeParCetArticle
+  -- QualificationHorsChamp
+
+déclaration champ d'application CchR302_18_1DépensesRéellesFonctionnement:
+  entrée date_d_application contenu date
+  entrée collectivité_est_commune contenu booléen
+  entrée catégorie_dépense contenu CchR302_18_1CatégorieDépense
+  résultat qualification_dépense contenu CchR302_18_1QualificationDépense
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CchR302_18_1DépensesRéellesFonctionnement:
+  # LEGIARTI000031821439, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R302-18-1 : l'article ne vise que les dépenses d'une commune ; hors de là, il ne qualifie rien.
+  définition qualification_dépense sous condition non collectivité_est_commune conséquence égal à QualificationHorsChamp
+
+  # Article R302-18-1, alinéa unique : les dépenses des quatre catégories citées ne constituent pas des dépenses réelles de fonctionnement ; une dépense d'une autre nature n'est pas qualifiée par cet article.
+  définition qualification_dépense sous condition collectivité_est_commune conséquence égal à
+    selon catégorie_dépense sous forme
+    # CCH, article R302-18-1, alinéa unique : « productions immobilisées ».
+    -- ProductionImmobilisée : DépenseRéelleExclue
+    # CCH, article R302-18-1, alinéa unique : « charges transférées en section d'investissement ».
+    -- ChargeTransféréeEnSectionInvestissement : DépenseRéelleExclue
+    # CCH, article R302-18-1, alinéa unique : « prélèvements alimentant les fonds de péréquation correspondant à des atténuations de produits ».
+    -- PrélèvementAlimentantFondsPéréquationAtténuationProduits : DépenseRéelleExclue
+    # CCH, article R302-18-1, alinéa unique : « prélèvement mentionné aux articles précités ».
+    -- PrélèvementMentionnéL302_7_L302_9_1 : DépenseRéelleExclue
+    # CCH, article R302-18-1, alinéa unique : catégorie résiduelle, dépense d'une autre nature.
+    -- AutreDépense : DépenseNonQualifiéeParCetArticle
+
+#[test]
+déclaration champ d'application TestCchR302_18_1HorsChamp:
+  cas champ d'application CchR302_18_1DépensesRéellesFonctionnement
+
+champ d'application TestCchR302_18_1HorsChamp:
+  # LEGIARTI000031821439, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la collectivité n'est pas une commune, l'article ne s'applique pas.
+  définition cas.collectivité_est_commune égal à faux
+  définition cas.catégorie_dépense égal à ProductionImmobilisée
+  assertion cas.qualification_dépense = QualificationHorsChamp
+
+#[test]
+déclaration champ d'application TestCchR302_18_1ProductionImmobilisée:
+  cas champ d'application CchR302_18_1DépensesRéellesFonctionnement
+
+champ d'application TestCchR302_18_1ProductionImmobilisée:
+  # LEGIARTI000031821439, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; production immobilisée, exclue des dépenses réelles de fonctionnement.
+  définition cas.collectivité_est_commune égal à vrai
+  définition cas.catégorie_dépense égal à ProductionImmobilisée
+  assertion cas.qualification_dépense = DépenseRéelleExclue
+
+#[test]
+déclaration champ d'application TestCchR302_18_1ChargeTransféréeEnSectionInvestissement:
+  cas champ d'application CchR302_18_1DépensesRéellesFonctionnement
+
+champ d'application TestCchR302_18_1ChargeTransféréeEnSectionInvestissement:
+  # LEGIARTI000031821439, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charge transférée en section d'investissement, exclue des dépenses réelles de fonctionnement.
+  définition cas.collectivité_est_commune égal à vrai
+  définition cas.catégorie_dépense égal à ChargeTransféréeEnSectionInvestissement
+  assertion cas.qualification_dépense = DépenseRéelleExclue
+
+#[test]
+déclaration champ d'application TestCchR302_18_1FondsDePéréquation:
+  cas champ d'application CchR302_18_1DépensesRéellesFonctionnement
+
+champ d'application TestCchR302_18_1FondsDePéréquation:
+  # LEGIARTI000031821439, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prélèvement alimentant un fonds de péréquation, exclu des dépenses réelles de fonctionnement.
+  définition cas.collectivité_est_commune égal à vrai
+  définition cas.catégorie_dépense égal à PrélèvementAlimentantFondsPéréquationAtténuationProduits
+  assertion cas.qualification_dépense = DépenseRéelleExclue
+
+#[test]
+déclaration champ d'application TestCchR302_18_1PrélèvementL302_7_L302_9_1:
+  cas champ d'application CchR302_18_1DépensesRéellesFonctionnement
+
+champ d'application TestCchR302_18_1PrélèvementL302_7_L302_9_1:
+  # LEGIARTI000031821439, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prélèvement mentionné aux articles L. 302-7 et L. 302-9-1, exclu des dépenses réelles de fonctionnement.
+  définition cas.collectivité_est_commune égal à vrai
+  définition cas.catégorie_dépense égal à PrélèvementMentionnéL302_7_L302_9_1
+  assertion cas.qualification_dépense = DépenseRéelleExclue
+
+#[test]
+déclaration champ d'application TestCchR302_18_1AutreDépense:
+  cas champ d'application CchR302_18_1DépensesRéellesFonctionnement
+
+champ d'application TestCchR302_18_1AutreDépense:
+  # LEGIARTI000031821439, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépense d'une autre nature, non qualifiée par l'article.
+  définition cas.collectivité_est_commune égal à vrai
+  définition cas.catégorie_dépense égal à AutreDépense
+  assertion cas.qualification_dépense = DépenseNonQualifiéeParCetArticle
+```

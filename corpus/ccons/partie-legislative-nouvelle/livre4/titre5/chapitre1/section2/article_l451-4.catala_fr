@@ -1,0 +1,112 @@
+#### Article L451-4|LEGIARTI000032225311
+
+La violation des interdictions prévues à l'article L. 413-2 est punie d'une peine d'emprisonnement de deux ans et d'une amende de 300 000 euros si la substance alimentaire falsifiée ou corrompue est nuisible à la santé humaine ou animale.
+
+Interface `ConsoL451_4PeineSubstanceNuisible@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualification de la poursuite au titre de l'article L. 413-2 et, lorsqu'elle est connue, l'appréciation de nuisibilité de la substance falsifiée ou corrompue ; la sortie donne l'issue de la peine et, si elle est encourue, l'emprisonnement et l'amende.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL451_4Issue:
+  -- ConsoL451_4PeineEncourue
+  -- ConsoL451_4HorsChamp
+  -- ConsoL451_4AQualifierNuisibilite
+
+déclaration champ d'application ConsoL451_4PeineSubstanceNuisible:
+  entrée date_d_application contenu date
+  entrée violation_des_interdictions_prévues_à_l_article_L413_2 contenu booléen
+  entrée appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale contenu optionnel de booléen
+  résultat issue_peine contenu ConsoL451_4Issue
+  résultat emprisonnement_encouru contenu optionnel de durée
+  résultat amende_encourue contenu optionnel de argent
+  interne issue_selon_appreciation contenu ConsoL451_4Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL451_4PeineSubstanceNuisible:
+  # LEGIARTI000032225311, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032225311, alinéa unique : « si la substance alimentaire falsifiée ou corrompue est nuisible à la santé humaine ou animale » ; l'appréciation optionnelle porte les trois états.
+  définition issue_selon_appreciation égal à
+    selon appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale sous forme
+    -- Présent contenu nuisible : si nuisible alors ConsoL451_4PeineEncourue sinon ConsoL451_4HorsChamp
+    -- Absent : ConsoL451_4AQualifierNuisibilite
+
+  # LEGIARTI000032225311, alinéa unique : la peine aggravée suppose la violation des interdictions de l'article L. 413-2 ; hors de ce champ, aucune peine n'est encourue au titre de cet article.
+  définition issue_peine égal à
+    si non violation_des_interdictions_prévues_à_l_article_L413_2 alors ConsoL451_4HorsChamp
+    sinon issue_selon_appreciation
+
+  # LEGIARTI000032225311, alinéa unique : « une peine d'emprisonnement de deux ans ».
+  définition emprisonnement_encouru égal à
+    selon issue_peine sous forme
+    # LEGIARTI000032225311, alinéa unique : deux ans d'emprisonnement lorsque la substance est nuisible.
+    -- ConsoL451_4PeineEncourue : Présent contenu 2 an
+    -- ConsoL451_4HorsChamp : Absent
+    -- ConsoL451_4AQualifierNuisibilite : Absent
+
+  # LEGIARTI000032225311, alinéa unique : « une amende de 300 000 euros ».
+  définition amende_encourue égal à
+    selon issue_peine sous forme
+    # LEGIARTI000032225311, alinéa unique : 300 000 euros d'amende lorsque la substance est nuisible.
+    -- ConsoL451_4PeineEncourue : Présent contenu 300 000 €
+    -- ConsoL451_4HorsChamp : Absent
+    -- ConsoL451_4AQualifierNuisibilite : Absent
+
+#[test]
+déclaration champ d'application TestConsoL451_4PeineEncourue:
+  cas champ d'application ConsoL451_4PeineSubstanceNuisible
+
+champ d'application TestConsoL451_4PeineEncourue:
+  # LEGIARTI000032225311, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; violation établie et substance nuisible, donc deux ans et 300 000 €.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_2 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Présent contenu vrai
+  assertion cas.issue_peine = ConsoL451_4PeineEncourue
+  assertion cas.emprisonnement_encouru = Présent contenu 2 an
+  assertion cas.amende_encourue = Présent contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL451_4ViolationNonEtablie:
+  cas champ d'application ConsoL451_4PeineSubstanceNuisible
+
+champ d'application TestConsoL451_4ViolationNonEtablie:
+  # LEGIARTI000032225311, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; violation non établie et nuisibilité inconnue, le défaut connu est testé avant l'inconnue.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_2 égal à faux
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Absent
+  assertion cas.issue_peine = ConsoL451_4HorsChamp
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL451_4NuisibiliteEcartee:
+  cas champ d'application ConsoL451_4PeineSubstanceNuisible
+
+champ d'application TestConsoL451_4NuisibiliteEcartee:
+  # LEGIARTI000032225311, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; violation établie mais substance jugée non nuisible.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_2 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Présent contenu faux
+  assertion cas.issue_peine = ConsoL451_4HorsChamp
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL451_4NuisibiliteNonQualifiee:
+  cas champ d'application ConsoL451_4PeineSubstanceNuisible
+
+champ d'application TestConsoL451_4NuisibiliteNonQualifiee:
+  # LEGIARTI000032225311, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; violation établie mais nuisibilité non qualifiée.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_2 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Absent
+  assertion cas.issue_peine = ConsoL451_4AQualifierNuisibilite
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+```

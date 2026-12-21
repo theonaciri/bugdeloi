@@ -1,0 +1,148 @@
+#### Article L721-7|LEGIARTI000032224544
+
+En cas de saisie immobilière, lorsque la vente forcée a été ordonnée, le report de la date d'adjudication ne peut résulter que d'une décision du juge chargé de la saisie immobilière, saisi à cette fin par la commission, pour causes graves et dûment justifiées.
+
+Interface `ReportDateAdjudicationL721_7@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, les faits de saisie immobilière et de vente forcée ordonnée, l’origine du report (décision du juge chargé de la saisie immobilière, saisine de ce juge par la commission) et l’appréciation reçue des causes graves et dûment justifiées. La sortie qualifie le report de la date d’adjudication : autorisé, non autorisé, hors champ, ou à qualifier lorsque l’appréciation fait défaut.
+
+```catala
+déclaration énumération ConsoL721_7ReportDateAdjudication:
+  -- ConsoL721_7ReportAutorisé
+  -- ConsoL721_7ReportNonAutorisé
+  -- ConsoL721_7ReportHorsChamp
+  -- ConsoL721_7ReportÀQualifier
+
+déclaration champ d'application ReportDateAdjudicationL721_7:
+  entrée date_d_application contenu date
+  entrée saisie_immobilière_en_cours contenu booléen
+  entrée vente_forcée_ordonnée contenu booléen
+  entrée décision_du_juge_chargé_de_la_saisie_immobilière contenu booléen
+  entrée juge_saisi_à_cette_fin_par_la_commission contenu booléen
+  entrée appréciation_causes_graves_et_dûment_justifiées contenu optionnel de booléen
+  résultat qualification_du_report_de_la_date_d_adjudication contenu ConsoL721_7ReportDateAdjudication
+
+champ d'application ReportDateAdjudicationL721_7:
+  # LEGIARTI000032224544, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L721-7 : « En cas de saisie immobilière, lorsque la vente forcée a été ordonnée » ; hors de ces conditions, le texte ne règle pas le report.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition non (saisie_immobilière_en_cours et vente_forcée_ordonnée) conséquence égal à ConsoL721_7ReportHorsChamp
+
+  # Article L721-7 : « le report de la date d'adjudication ne peut résulter que d'une décision du juge chargé de la saisie immobilière, saisi à cette fin par la commission ».
+  définition qualification_du_report_de_la_date_d_adjudication sous condition (saisie_immobilière_en_cours et vente_forcée_ordonnée et non (décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission)) conséquence égal à ConsoL721_7ReportNonAutorisé
+
+  # Article L721-7 : « pour causes graves et dûment justifiées » ; l'appréciation n'est pas rendue, la qualification reste à faire.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition (saisie_immobilière_en_cours et vente_forcée_ordonnée et décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission et (appréciation_causes_graves_et_dûment_justifiées = Absent)) conséquence égal à ConsoL721_7ReportÀQualifier
+
+  # Article L721-7 : « pour causes graves et dûment justifiées » ; l'appréciation retient ces causes.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition (saisie_immobilière_en_cours et vente_forcée_ordonnée et décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission et (appréciation_causes_graves_et_dûment_justifiées = Présent contenu vrai)) conséquence égal à ConsoL721_7ReportAutorisé
+
+  # Article L721-7 : « pour causes graves et dûment justifiées » ; l'appréciation ne retient pas ces causes.
+  définition qualification_du_report_de_la_date_d_adjudication sous condition (saisie_immobilière_en_cours et vente_forcée_ordonnée et décision_du_juge_chargé_de_la_saisie_immobilière et juge_saisi_à_cette_fin_par_la_commission et (appréciation_causes_graves_et_dûment_justifiées = Présent contenu faux)) conséquence égal à ConsoL721_7ReportNonAutorisé
+
+#[test]
+déclaration champ d'application TestL721_7ReportAutorisé:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7ReportAutorisé:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de champ et d'origine réunies, causes retenues, d'où le report autorisé.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportAutorisé
+
+#[test]
+déclaration champ d'application TestL721_7HorsChampSansSaisie:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7HorsChampSansSaisie:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de saisie immobilière en cours, d'où le hors-champ.
+  définition cas.saisie_immobilière_en_cours égal à faux
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportHorsChamp
+
+#[test]
+déclaration champ d'application TestL721_7HorsChampSansVenteForcée:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7HorsChampSansVenteForcée:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la vente forcée n'a pas été ordonnée, d'où le hors-champ.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à faux
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportHorsChamp
+
+#[test]
+déclaration champ d'application TestL721_7NonAutoriséSansDécision:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7NonAutoriséSansDécision:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision du juge, d'où le report non autorisé malgré des causes retenues.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à faux
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportNonAutorisé
+
+#[test]
+déclaration champ d'application TestL721_7NonAutoriséSansSaisine:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7NonAutoriséSansSaisine:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le juge n'a pas été saisi par la commission, d'où le report non autorisé.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à faux
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu vrai
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportNonAutorisé
+
+#[test]
+déclaration champ d'application TestL721_7ÀQualifier:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7ÀQualifier:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions réunies mais appréciation des causes absente, d'où la qualification à faire.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Absent
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportÀQualifier
+
+#[test]
+déclaration champ d'application TestL721_7NonAutoriséCausesNonRetenues:
+  cas champ d'application ReportDateAdjudicationL721_7
+
+champ d'application TestL721_7NonAutoriséCausesNonRetenues:
+  # LEGIARTI000032224544, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation écarte les causes graves et dûment justifiées, d'où le report non autorisé.
+  définition cas.saisie_immobilière_en_cours égal à vrai
+  définition cas.vente_forcée_ordonnée égal à vrai
+  définition cas.décision_du_juge_chargé_de_la_saisie_immobilière égal à vrai
+  définition cas.juge_saisi_à_cette_fin_par_la_commission égal à vrai
+  définition cas.appréciation_causes_graves_et_dûment_justifiées égal à Présent contenu faux
+  assertion cas.qualification_du_report_de_la_date_d_adjudication = ConsoL721_7ReportNonAutorisé
+```

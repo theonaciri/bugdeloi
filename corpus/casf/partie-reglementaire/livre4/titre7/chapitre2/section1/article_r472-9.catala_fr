@@ -1,0 +1,119 @@
+#### Article R472-9|LEGIARTI000031797857
+
+La part de rémunération du mandataire judiciaire à la protection des majeurs qui relève du budget de l'Etat est mise en paiement par le préfet du département qui a délivré l'agrément. Dans le cas où le mandataire judiciaire est agréé dans plusieurs départements, elle est mise en paiement par le préfet du département qui a délivré en premier l'agrément.
+
+Interface `MandataireJudiciaire472_9@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’application et la liste des agréments départementaux ; la sortie désigne le département payeur, l’absence d’agrément, ou une simultanéité à qualifier.
+
+```catala
+déclaration structure AgrémentDépartemental472_9:
+  donnée code_du_département contenu entier
+  donnée date_de_délivrance_de_l_agrément contenu date
+
+déclaration énumération MandataireJudiciaire472_9Payeur:
+  -- DépartementPayeur contenu entier
+  -- DépartementPayeurÀQualifier
+  -- AucunAgrément
+
+déclaration champ d'application MandataireJudiciaire472_9:
+  entrée date_d_application contenu date
+  entrée agréments_départementaux contenu liste de AgrémentDépartemental472_9
+  résultat département_qui_met_en_paiement contenu MandataireJudiciaire472_9Payeur
+  interne agrément_le_plus_ancien contenu optionnel de AgrémentDépartemental472_9
+  interne nombre_d_agréments_à_la_date_la_plus_ancienne contenu entier
+
+champ d'application MandataireJudiciaire472_9:
+  # LEGIARTI000031797857, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R472-9, deuxième phrase : « en premier » désigne l’agrément de date de délivrance la plus ancienne.
+  définition agrément_le_plus_ancien égal à
+    combine tout a parmi agréments_départementaux
+    dans le_plus_ancien initialement Absent
+    avec (
+      selon le_plus_ancien sous forme
+      -- Absent : Présent contenu a
+      -- Présent contenu ancien :
+        si a.date_de_délivrance_de_l_agrément < ancien.date_de_délivrance_de_l_agrément
+        alors Présent contenu a
+        sinon le_plus_ancien
+    )
+
+  # Article R472-9, deuxième phrase : compter les agréments qui portent la date la plus ancienne.
+  définition nombre_d_agréments_à_la_date_la_plus_ancienne égal à
+    selon agrément_le_plus_ancien sous forme
+    # Article R472-9, première phrase : sans agrément, aucun département.
+    -- Absent : 0
+    -- Présent contenu ancien :
+      nombre de (
+        liste de a parmi agréments_départementaux tel que
+          a.date_de_délivrance_de_l_agrément = ancien.date_de_délivrance_de_l_agrément
+      )
+
+  # Article R472-9, première et deuxième phrases : le département qui a délivré l’agrément,
+  # ou le plus ancien agrément ; une date la plus ancienne partagée reste à qualifier.
+  définition département_qui_met_en_paiement égal à
+    selon agrément_le_plus_ancien sous forme
+    # Article R472-9, première phrase : aucun agrément.
+    -- Absent : AucunAgrément
+    # Article R472-9, deuxième phrase : un seul agrément à la date la plus ancienne.
+    -- Présent contenu ancien :
+      si nombre_d_agréments_à_la_date_la_plus_ancienne = 1
+      alors DépartementPayeur contenu ancien.code_du_département
+      sinon DépartementPayeurÀQualifier
+
+#[test]
+déclaration champ d'application TestMandataireJudiciaire472_9AucunAgrément:
+  cas champ d'application MandataireJudiciaire472_9
+
+champ d'application TestMandataireJudiciaire472_9AucunAgrément:
+  # LEGIARTI000031797857, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : liste vide, aucun département n’a délivré d’agrément.
+  définition cas.agréments_départementaux égal à []
+  assertion cas.département_qui_met_en_paiement = AucunAgrément
+
+#[test]
+déclaration champ d'application TestMandataireJudiciaire472_9UnSeulAgrément:
+  cas champ d'application MandataireJudiciaire472_9
+
+champ d'application TestMandataireJudiciaire472_9UnSeulAgrément:
+  # LEGIARTI000031797857, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : un seul agrément, délivré dans le 75.
+  définition cas.agréments_départementaux égal à [
+    AgrémentDépartemental472_9 { -- code_du_département: 75 -- date_de_délivrance_de_l_agrément: |2016-02-01| }
+  ]
+  assertion cas.département_qui_met_en_paiement = DépartementPayeur contenu 75
+
+#[test]
+déclaration champ d'application TestMandataireJudiciaire472_9PlusAncienUnique:
+  cas champ d'application MandataireJudiciaire472_9
+
+champ d'application TestMandataireJudiciaire472_9PlusAncienUnique:
+  # LEGIARTI000031797857, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : l’agrément du 69 porte la date la plus ancienne, malgré sa position médiane.
+  définition cas.agréments_départementaux égal à [
+    AgrémentDépartemental472_9 { -- code_du_département: 75 -- date_de_délivrance_de_l_agrément: |2020-01-01| };
+    AgrémentDépartemental472_9 { -- code_du_département: 69 -- date_de_délivrance_de_l_agrément: |2018-01-01| };
+    AgrémentDépartemental472_9 { -- code_du_département: 13 -- date_de_délivrance_de_l_agrément: |2019-01-01| }
+  ]
+  assertion cas.département_qui_met_en_paiement = DépartementPayeur contenu 69
+
+#[test]
+déclaration champ d'application TestMandataireJudiciaire472_9DatePartagée:
+  cas champ d'application MandataireJudiciaire472_9
+
+champ d'application TestMandataireJudiciaire472_9DatePartagée:
+  # LEGIARTI000031797857, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : les agréments 75 et 69 partagent la date la plus ancienne.
+  définition cas.agréments_départementaux égal à [
+    AgrémentDépartemental472_9 { -- code_du_département: 75 -- date_de_délivrance_de_l_agrément: |2018-01-01| };
+    AgrémentDépartemental472_9 { -- code_du_département: 13 -- date_de_délivrance_de_l_agrément: |2019-01-01| };
+    AgrémentDépartemental472_9 { -- code_du_département: 69 -- date_de_délivrance_de_l_agrément: |2018-01-01| }
+  ]
+  assertion cas.département_qui_met_en_paiement = DépartementPayeurÀQualifier
+```

@@ -1,0 +1,160 @@
+#### Article R232-12|LEGIARTI000032138534
+
+En application du sixième alinéa de l'article L. 232-6, sauf refus exprès du bénéficiaire, l'allocation personnalisée d'autonomie est affectée à la rémunération d'un service prestataire d'aide à domicile, pour : 1° Les personnes nécessitant une surveillance régulière du fait de la détérioration de leur état physique ou intellectuel ou en raison de leur insuffisance d'entourage familial ou social ; 2° Les personnes classées dans les groupes 1 et 2 de la grille nationale prévue à l'article L. 232-2.
+
+Interface `CasfR232_12@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualité de bénéficiaire de l’APA, le refus exprès éventuel, l’appréciation de la surveillance régulière et le classement dans la grille nationale ; la sortie indique si l’APA est affectée au service prestataire, si le bénéficiaire a refusé, ou si la personne est hors champ.
+
+```catala
+déclaration énumération ClassementGrilleNationaleR232_12:
+  -- Groupe1
+  -- Groupe2
+  -- AutreGroupe
+
+déclaration énumération IssueAffectationApaR232_12:
+  -- AffectationAuServicePrestataire
+  -- RefusExprèsDuBénéficiaire
+  -- HorsChamp
+
+déclaration champ d'application CasfR232_12:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_de_l_apa contenu booléen
+  entrée refus_exprès_du_bénéficiaire contenu booléen
+  entrée appréciation_personne_nécessitant_une_surveillance_régulière contenu booléen
+  entrée classement_dans_la_grille_nationale_L_232_2 contenu ClassementGrilleNationaleR232_12
+  résultat issue_affectation contenu IssueAffectationApaR232_12
+
+champ d'application CasfR232_12:
+  # LEGIARTI000032138534, version applicable du 2016-03-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # Article R232-12, alinéa unique, chapeau : en application du sixième alinéa de
+  # l'article L. 232-6, l'allocation personnalisée d'autonomie est affectée à la
+  # rémunération d'un service prestataire d'aide à domicile pour les personnes
+  # relevant du 1° (surveillance régulière) ou du 2° (groupes 1 et 2).
+  étiquette affectation
+  définition issue_affectation sous condition
+    bénéficiaire_de_l_apa et
+    (appréciation_personne_nécessitant_une_surveillance_régulière ou
+     classement_dans_la_grille_nationale_L_232_2 = Groupe1 ou
+     classement_dans_la_grille_nationale_L_232_2 = Groupe2)
+    conséquence égal à AffectationAuServicePrestataire
+
+  # Article R232-12, alinéa unique, chapeau : « sauf refus exprès du bénéficiaire ».
+  exception affectation
+  définition issue_affectation sous condition
+    bénéficiaire_de_l_apa et
+    (appréciation_personne_nécessitant_une_surveillance_régulière ou
+     classement_dans_la_grille_nationale_L_232_2 = Groupe1 ou
+     classement_dans_la_grille_nationale_L_232_2 = Groupe2) et
+    refus_exprès_du_bénéficiaire
+    conséquence égal à RefusExprèsDuBénéficiaire
+
+  # Article R232-12, alinéa unique, chapeau : hors du champ de l'obligation, la
+  # personne n'est pas bénéficiaire de l'APA ou ne relève d'aucune des deux catégories.
+  définition issue_affectation sous condition
+    non (bénéficiaire_de_l_apa et
+      (appréciation_personne_nécessitant_une_surveillance_régulière ou
+       classement_dans_la_grille_nationale_L_232_2 = Groupe1 ou
+       classement_dans_la_grille_nationale_L_232_2 = Groupe2))
+    conséquence égal à HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR232_12SurveillanceRégulière:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12SurveillanceRégulière:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire APA, sans refus, relevant du 1°.
+  définition cas.bénéficiaire_de_l_apa égal à vrai
+  définition cas.refus_exprès_du_bénéficiaire égal à faux
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à vrai
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à AutreGroupe
+  assertion cas.issue_affectation = AffectationAuServicePrestataire
+
+#[test]
+déclaration champ d'application TestCasfR232_12NonBénéficiaire:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12NonBénéficiaire:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; non bénéficiaire de l'APA, malgré le 2°.
+  définition cas.bénéficiaire_de_l_apa égal à faux
+  définition cas.refus_exprès_du_bénéficiaire égal à faux
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à vrai
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à Groupe1
+  assertion cas.issue_affectation = HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR232_12RefusExprès:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12RefusExprès:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire APA dans le champ qui refuse expressément.
+  définition cas.bénéficiaire_de_l_apa égal à vrai
+  définition cas.refus_exprès_du_bénéficiaire égal à vrai
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à vrai
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à Groupe1
+  assertion cas.issue_affectation = RefusExprèsDuBénéficiaire
+
+#[test]
+déclaration champ d'application TestCasfR232_12Groupe1:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12Groupe1:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de surveillance régulière mais classé groupe 1.
+  définition cas.bénéficiaire_de_l_apa égal à vrai
+  définition cas.refus_exprès_du_bénéficiaire égal à faux
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à faux
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à Groupe1
+  assertion cas.issue_affectation = AffectationAuServicePrestataire
+
+#[test]
+déclaration champ d'application TestCasfR232_12Groupe2:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12Groupe2:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de surveillance régulière mais classé groupe 2.
+  définition cas.bénéficiaire_de_l_apa égal à vrai
+  définition cas.refus_exprès_du_bénéficiaire égal à faux
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à faux
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à Groupe2
+  assertion cas.issue_affectation = AffectationAuServicePrestataire
+
+#[test]
+déclaration champ d'application TestCasfR232_12AutreGroupe:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12AutreGroupe:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le classement AutreGroupe ne suffit pas au titre du 2°.
+  définition cas.bénéficiaire_de_l_apa égal à vrai
+  définition cas.refus_exprès_du_bénéficiaire égal à faux
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à faux
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à AutreGroupe
+  assertion cas.issue_affectation = HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR232_12RefusHorsCatégories:
+  cas champ d'application CasfR232_12
+
+champ d'application TestCasfR232_12RefusHorsCatégories:
+  # LEGIARTI000032138534, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un refus exprès sans relever d'une catégorie ne fait pas entrer dans le champ.
+  définition cas.bénéficiaire_de_l_apa égal à vrai
+  définition cas.refus_exprès_du_bénéficiaire égal à vrai
+  définition cas.appréciation_personne_nécessitant_une_surveillance_régulière égal à faux
+  définition cas.classement_dans_la_grille_nationale_L_232_2 égal à AutreGroupe
+  assertion cas.issue_affectation = HorsChamp
+```

@@ -1,0 +1,184 @@
+#### Article R761-16|LEGIARTI000031828904
+
+La participation de l'assuré aux tarifs servant de base au calcul des prestations prévues à l'article R. 761-18 est fixée ainsi qu'il suit : 1° 30 % pour les frais d'honoraires des praticiens et 40 % pour les frais d'honoraires des auxiliaires médicaux ; 2° 35 % pour tous les autres frais prévus au 1° de l'article L. 160-8, à l'exception des frais d'hospitalisation. Pour les frais d'hospitalisation, la participation de l'assuré est fixée dans les conditions prévues à l'article L. 160-13.
+
+Interface `CssR76116TauxDeParticipationDeLAssuré@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération CssR76116CatégorieDeFrais:
+  -- CssR76116HonorairesDePraticiens
+  -- CssR76116HonorairesDAuxiliairesMédicaux
+  -- CssR76116AutresFraisPrévusAu1DegreDeL_160_8HorsFraisDHospitalisation
+  -- CssR76116FraisDHospitalisation
+  -- CssR76116FraisHorsDuChampDeL_Article
+  -- CssR76116CatégorieDeFraisInconnue
+
+déclaration énumération CssR76116TauxDeParticipation:
+  -- CssR76116TauxTrentePourCent
+  -- CssR76116TauxQuarantePourCent
+  -- CssR76116TauxTrenteCinqPourCent
+  -- CssR76116TauxDesFraisDHospitalisationSelonL_160_13
+  -- CssR76116TauxHorsChamp
+  -- CssR76116TauxDonnéeInconnue
+
+déclaration champ d'application CssR76116TauxDeParticipationDeLAssuré:
+  entrée date_d_application contenu date
+  entrée catégorie_de_frais_concernés contenu CssR76116CatégorieDeFrais
+  entrée taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 contenu optionnel de décimal
+  entrée tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 contenu optionnel de argent
+  résultat taux_de_participation_applicable contenu CssR76116TauxDeParticipation
+  résultat montant_de_la_participation_de_l_assuré contenu optionnel de argent
+  interne taux_numerique_applicable contenu optionnel de décimal
+
+champ d'application CssR76116TauxDeParticipationDeLAssuré:
+  # LEGIARTI000031828904, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R. 761-16, 1° : 30 % pour les frais d'honoraires des praticiens.
+  définition taux_de_participation_applicable égal à
+    selon catégorie_de_frais_concernés sous forme
+    -- CssR76116HonorairesDePraticiens : CssR76116TauxTrentePourCent
+    -- CssR76116HonorairesDAuxiliairesMédicaux : CssR76116TauxQuarantePourCent
+    -- CssR76116AutresFraisPrévusAu1DegreDeL_160_8HorsFraisDHospitalisation : CssR76116TauxTrenteCinqPourCent
+    # Article R. 761-16, dernier alinéa : renvoi à l'article L. 160-13 pour les frais d'hospitalisation.
+    -- CssR76116FraisDHospitalisation :
+      (selon taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 sous forme
+       -- Présent contenu taux_hospitalisation : CssR76116TauxDesFraisDHospitalisationSelonL_160_13
+       -- Absent : CssR76116TauxDonnéeInconnue)
+    -- CssR76116FraisHorsDuChampDeL_Article : CssR76116TauxHorsChamp
+    -- CssR76116CatégorieDeFraisInconnue : CssR76116TauxDonnéeInconnue
+
+  définition taux_numerique_applicable égal à
+    selon catégorie_de_frais_concernés sous forme
+    # Article R. 761-16, 1° : 30 % pour les frais d'honoraires des praticiens.
+    -- CssR76116HonorairesDePraticiens : Présent contenu 0,30
+    # Article R. 761-16, 1° : 40 % pour les frais d'honoraires des auxiliaires médicaux.
+    -- CssR76116HonorairesDAuxiliairesMédicaux : Présent contenu 0,40
+    # Article R. 761-16, 2° : 35 % pour les autres frais du 1° de L. 160-8 hors hospitalisation.
+    -- CssR76116AutresFraisPrévusAu1DegreDeL_160_8HorsFraisDHospitalisation : Présent contenu 0,35
+    # Article R. 761-16, dernier alinéa : taux renvoyé à L. 160-13 pour l'hospitalisation.
+    -- CssR76116FraisDHospitalisation : taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13
+    -- CssR76116FraisHorsDuChampDeL_Article : Absent
+    -- CssR76116CatégorieDeFraisInconnue : Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal.
+  définition montant_de_la_participation_de_l_assuré égal à
+    selon tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 sous forme
+    -- Absent : Absent
+    -- Présent contenu tarifs :
+      (selon taux_numerique_applicable sous forme
+       -- Absent : Absent
+       -- Présent contenu taux : Présent contenu (tarifs * taux))
+
+#[test]
+déclaration champ d'application TestCssR76116Praticiens:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116Praticiens:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € * 0,30 = 30,00 €.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116HonorairesDePraticiens
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxTrentePourCent
+  assertion cas.montant_de_la_participation_de_l_assuré = Présent contenu 30,00 €
+
+#[test]
+déclaration champ d'application TestCssR76116Auxiliaires:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116Auxiliaires:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € * 0,40 = 40,00 €.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116HonorairesDAuxiliairesMédicaux
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxQuarantePourCent
+  assertion cas.montant_de_la_participation_de_l_assuré = Présent contenu 40,00 €
+
+#[test]
+déclaration champ d'application TestCssR76116AutresFrais:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116AutresFrais:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € * 0,35 = 35,00 €.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116AutresFraisPrévusAu1DegreDeL_160_8HorsFraisDHospitalisation
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxTrenteCinqPourCent
+  assertion cas.montant_de_la_participation_de_l_assuré = Présent contenu 35,00 €
+
+#[test]
+déclaration champ d'application TestCssR76116HospitalisationAvecTaux:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116HospitalisationAvecTaux:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € * 0,20 = 20,00 €.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116FraisDHospitalisation
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Présent contenu 0,20
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxDesFraisDHospitalisationSelonL_160_13
+  assertion cas.montant_de_la_participation_de_l_assuré = Présent contenu 20,00 €
+
+#[test]
+déclaration champ d'application TestCssR76116HospitalisationSansTaux:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116HospitalisationSansTaux:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : le taux renvoyé à L. 160-13 n'est pas reçu ; le taux applicable est inconnu et le montant ne peut pas être calculé.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116FraisDHospitalisation
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxDonnéeInconnue
+  assertion cas.montant_de_la_participation_de_l_assuré = Absent
+
+#[test]
+déclaration champ d'application TestCssR76116HorsChamp:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116HorsChamp:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : frais hors du champ de l'article, avec une assiette reçue.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116FraisHorsDuChampDeL_Article
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxHorsChamp
+  assertion cas.montant_de_la_participation_de_l_assuré = Absent
+
+#[test]
+déclaration champ d'application TestCssR76116Inconnue:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116Inconnue:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie inconnue, avec une assiette reçue.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116CatégorieDeFraisInconnue
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Présent contenu 100,00 €
+  assertion cas.taux_de_participation_applicable = CssR76116TauxDonnéeInconnue
+  assertion cas.montant_de_la_participation_de_l_assuré = Absent
+
+#[test]
+déclaration champ d'application TestCssR76116TarifsAbsents:
+  cas champ d'application CssR76116TauxDeParticipationDeLAssuré
+
+champ d'application TestCssR76116TarifsAbsents:
+  # LEGIARTI000031828904, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'assiette n'est pas reçue ; le taux reste connu mais le montant ne peut pas être calculé.
+  définition cas.catégorie_de_frais_concernés égal à CssR76116HonorairesDePraticiens
+  définition cas.taux_de_participation_aux_frais_d_hospitalisation_fixé_dans_les_conditions_prévues_à_l_article_L_160_13 égal à Absent
+  définition cas.tarifs_servant_de_base_au_calcul_des_prestations_prévues_à_l_article_R_761_18 égal à Absent
+  assertion cas.taux_de_participation_applicable = CssR76116TauxTrentePourCent
+  assertion cas.montant_de_la_participation_de_l_assuré = Absent
+```

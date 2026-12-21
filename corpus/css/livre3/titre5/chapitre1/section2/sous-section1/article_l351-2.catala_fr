@@ -1,0 +1,167 @@
+#### Article L351-2|LEGIARTI000031686263
+
+Les périodes d'assurance ne peuvent être retenues, pour la détermination du droit à pension ou rente que si elles ont donné lieu au versement d'un minimum de cotisations au titre de l'année civile au cours de laquelle ces périodes d'assurance ont été acquises, déterminé par décret. En cas de force majeure ou d'impossibilité manifeste pour l'assuré d'apporter la preuve du versement de cotisations, celle-ci peut l'être à l'aide de documents probants ou de présomptions concordantes. Lorsque la possibilité d'effectuer un versement de cotisations est ouverte en application de dispositions réglementaires au-delà du délai d'exigibilité mentionné à l'article L. 244-3 et à défaut de production de documents prouvant l'activité rémunérée, ce versement ne peut avoir pour effet d'augmenter la durée d'assurance de plus de quatre trimestres. L'assuré qui pendant tout ou partie d'un congé formation n'a reçu aucune rémunération de son employeur est réputé, par dérogation au premier alinéa, avoir subi, au titre de cette période, des retenues égales à celles qu'il a effectivement subies au titre de la période immédiatement antérieure de même durée pendant laquelle il a perçu la rémunération prévue par son contrat de travail.
+
+Interface `PeriodesAssuranceRetraiteL351_2@v1`. Version applicable à compter du 2015-12-23, sans date de fin connue.
+
+```catala
+déclaration énumération L351_2Période:
+  -- PériodeRetenue
+  -- PériodeNonRetenue
+  -- PériodeRetenueSurPreuve
+  -- PériodeDonnéeManquante
+
+déclaration champ d'application PeriodesAssuranceRetraiteL351_2:
+  entrée date_d_application contenu date
+  entrée cotisations_versées_au_titre_de_l_année contenu optionnel de argent
+  entrée minimum_de_cotisations_fixé_par_décret contenu optionnel de argent
+  entrée appréciation_force_majeure_ou_impossibilité_manifeste contenu optionnel de booléen
+  entrée preuve_par_documents_probants_ou_présomptions_concordantes contenu optionnel de booléen
+  entrée versement_ouvert_après_le_délai_de_L244_3 contenu booléen
+  entrée documents_prouvant_l_activité_rémunérée_produits contenu booléen
+  entrée trimestres_correspondant_au_versement contenu optionnel de entier
+  entrée congé_formation_sans_rémunération contenu booléen
+  entrée retenues_de_la_période_antérieure_de_même_durée contenu optionnel de argent
+  résultat période_d_assurance_retenue contenu L351_2Période
+  résultat augmentation_de_la_durée_d_assurance_plafonnée contenu optionnel de entier
+  résultat retenues_présumées_pendant_le_congé_formation contenu optionnel de argent
+
+champ d'application PeriodesAssuranceRetraiteL351_2:
+  # LEGIARTI000031686263, version applicable du 2015-12-23 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-23|
+
+  # CSS, article L351-2, premier alinéa : la période n’est retenue que si les cotisations versées au titre de l’année atteignent le minimum fixé par décret.
+  définition période_d_assurance_retenue égal à
+    selon minimum_de_cotisations_fixé_par_décret sous forme
+    -- Absent : PériodeDonnéeManquante
+    -- Présent contenu minimum_requis :
+      (selon cotisations_versées_au_titre_de_l_année sous forme
+       -- Absent : PériodeDonnéeManquante
+       -- Présent contenu cotisations_versées :
+         (si cotisations_versées >= minimum_requis alors PériodeRetenue
+          sinon
+            # CSS, article L351-2, deuxième alinéa : en cas de force majeure ou d’impossibilité manifeste, la preuve peut être apportée par documents probants ou présomptions concordantes.
+            (selon appréciation_force_majeure_ou_impossibilité_manifeste sous forme
+             -- Absent : PériodeDonnéeManquante
+             -- Présent contenu appréciation :
+               (si appréciation alors
+                 (selon preuve_par_documents_probants_ou_présomptions_concordantes sous forme
+                  -- Absent : PériodeDonnéeManquante
+                  -- Présent contenu preuve_établie :
+                    (si preuve_établie alors PériodeRetenueSurPreuve sinon PériodeNonRetenue))
+                sinon PériodeNonRetenue))))
+
+  # CSS, article L351-2, troisième alinéa : un versement ouvert au-delà du délai de L. 244-3, sans document prouvant l’activité rémunérée, ne peut augmenter la durée d’assurance de plus de quatre trimestres.
+  définition augmentation_de_la_durée_d_assurance_plafonnée égal à
+    selon trimestres_correspondant_au_versement sous forme
+    -- Absent : Absent
+    -- Présent contenu nombre_de_trimestres :
+      (si versement_ouvert_après_le_délai_de_L244_3 et (non documents_prouvant_l_activité_rémunérée_produits) alors
+        # CSS, article L351-2, troisième alinéa : plafond de quatre trimestres.
+        (si nombre_de_trimestres < 4 alors Présent contenu 4 sinon Présent contenu nombre_de_trimestres)
+      sinon Présent contenu nombre_de_trimestres)
+
+  # CSS, article L351-2, quatrième alinéa : par dérogation au premier alinéa, le congé formation sans rémunération ouvre droit aux retenues subies pendant la période antérieure de même durée.
+  définition retenues_présumées_pendant_le_congé_formation égal à
+    si congé_formation_sans_rémunération alors retenues_de_la_période_antérieure_de_même_durée sinon Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAssuranceRetraiteL351_2Retenue:
+  cas champ d'application PeriodesAssuranceRetraiteL351_2
+
+champ d'application TestPeriodesAssuranceRetraiteL351_2Retenue:
+  # LEGIARTI000031686263, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations de 1 200 € pour un minimum de 1 000 €.
+  définition cas.cotisations_versées_au_titre_de_l_année égal à Présent contenu 1 200 €
+  définition cas.minimum_de_cotisations_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_force_majeure_ou_impossibilité_manifeste égal à Absent
+  définition cas.preuve_par_documents_probants_ou_présomptions_concordantes égal à Absent
+  définition cas.versement_ouvert_après_le_délai_de_L244_3 égal à faux
+  définition cas.documents_prouvant_l_activité_rémunérée_produits égal à faux
+  définition cas.trimestres_correspondant_au_versement égal à Présent contenu 2
+  définition cas.congé_formation_sans_rémunération égal à faux
+  définition cas.retenues_de_la_période_antérieure_de_même_durée égal à Absent
+  assertion cas.période_d_assurance_retenue = PériodeRetenue
+  assertion cas.augmentation_de_la_durée_d_assurance_plafonnée = Présent contenu 2
+  assertion cas.retenues_présumées_pendant_le_congé_formation = Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAssuranceRetraiteL351_2Preuve:
+  cas champ d'application PeriodesAssuranceRetraiteL351_2
+
+champ d'application TestPeriodesAssuranceRetraiteL351_2Preuve:
+  # LEGIARTI000031686263, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations insuffisantes mais force majeure établie et preuve concordante.
+  définition cas.cotisations_versées_au_titre_de_l_année égal à Présent contenu 500 €
+  définition cas.minimum_de_cotisations_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_force_majeure_ou_impossibilité_manifeste égal à Présent contenu vrai
+  définition cas.preuve_par_documents_probants_ou_présomptions_concordantes égal à Présent contenu vrai
+  définition cas.versement_ouvert_après_le_délai_de_L244_3 égal à faux
+  définition cas.documents_prouvant_l_activité_rémunérée_produits égal à faux
+  définition cas.trimestres_correspondant_au_versement égal à Absent
+  définition cas.congé_formation_sans_rémunération égal à faux
+  définition cas.retenues_de_la_période_antérieure_de_même_durée égal à Absent
+  assertion cas.période_d_assurance_retenue = PériodeRetenueSurPreuve
+  assertion cas.augmentation_de_la_durée_d_assurance_plafonnée = Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAssuranceRetraiteL351_2NonRetenue:
+  cas champ d'application PeriodesAssuranceRetraiteL351_2
+
+champ d'application TestPeriodesAssuranceRetraiteL351_2NonRetenue:
+  # LEGIARTI000031686263, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations insuffisantes et force majeure établie fausse.
+  définition cas.cotisations_versées_au_titre_de_l_année égal à Présent contenu 500 €
+  définition cas.minimum_de_cotisations_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_force_majeure_ou_impossibilité_manifeste égal à Présent contenu faux
+  définition cas.preuve_par_documents_probants_ou_présomptions_concordantes égal à Présent contenu vrai
+  définition cas.versement_ouvert_après_le_délai_de_L244_3 égal à faux
+  définition cas.documents_prouvant_l_activité_rémunérée_produits égal à faux
+  définition cas.trimestres_correspondant_au_versement égal à Absent
+  définition cas.congé_formation_sans_rémunération égal à faux
+  définition cas.retenues_de_la_période_antérieure_de_même_durée égal à Absent
+  assertion cas.période_d_assurance_retenue = PériodeNonRetenue
+
+#[test]
+déclaration champ d'application TestPeriodesAssuranceRetraiteL351_2DonneeManquante:
+  cas champ d'application PeriodesAssuranceRetraiteL351_2
+
+champ d'application TestPeriodesAssuranceRetraiteL351_2DonneeManquante:
+  # LEGIARTI000031686263, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le minimum n’est pas reçu.
+  définition cas.cotisations_versées_au_titre_de_l_année égal à Présent contenu 500 €
+  définition cas.minimum_de_cotisations_fixé_par_décret égal à Absent
+  définition cas.appréciation_force_majeure_ou_impossibilité_manifeste égal à Présent contenu vrai
+  définition cas.preuve_par_documents_probants_ou_présomptions_concordantes égal à Présent contenu vrai
+  définition cas.versement_ouvert_après_le_délai_de_L244_3 égal à faux
+  définition cas.documents_prouvant_l_activité_rémunérée_produits égal à faux
+  définition cas.trimestres_correspondant_au_versement égal à Absent
+  définition cas.congé_formation_sans_rémunération égal à faux
+  définition cas.retenues_de_la_période_antérieure_de_même_durée égal à Absent
+  assertion cas.période_d_assurance_retenue = PériodeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestPeriodesAssuranceRetraiteL351_2PlafondEtCongé:
+  cas champ d'application PeriodesAssuranceRetraiteL351_2
+
+champ d'application TestPeriodesAssuranceRetraiteL351_2PlafondEtCongé:
+  # LEGIARTI000031686263, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; versement tardif de 2 trimestres sans document, porté à 4, et congé formation sans rémunération.
+  définition cas.cotisations_versées_au_titre_de_l_année égal à Présent contenu 1 200 €
+  définition cas.minimum_de_cotisations_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_force_majeure_ou_impossibilité_manifeste égal à Absent
+  définition cas.preuve_par_documents_probants_ou_présomptions_concordantes égal à Absent
+  définition cas.versement_ouvert_après_le_délai_de_L244_3 égal à vrai
+  définition cas.documents_prouvant_l_activité_rémunérée_produits égal à faux
+  définition cas.trimestres_correspondant_au_versement égal à Présent contenu 2
+  définition cas.congé_formation_sans_rémunération égal à vrai
+  définition cas.retenues_de_la_période_antérieure_de_même_durée égal à Présent contenu 150 €
+  assertion cas.période_d_assurance_retenue = PériodeRetenue
+  assertion cas.augmentation_de_la_durée_d_assurance_plafonnée = Présent contenu 4
+  assertion cas.retenues_présumées_pendant_le_congé_formation = Présent contenu 150 €
+```

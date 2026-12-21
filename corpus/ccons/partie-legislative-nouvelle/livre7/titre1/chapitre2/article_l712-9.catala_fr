@@ -1,0 +1,85 @@
+#### Article L712-9|LEGIARTI000032224567
+
+A tout moment de la procédure, si la situation du débiteur l'exige, la commission l'invite à solliciter une mesure d'aide ou d'action sociale qui peut comprendre un programme d'éducation budgétaire, et notamment une mesure d'accompagnement social personnalisé, dans les conditions prévues par le livre II du code de l'action sociale et des familles.
+
+Interface `InvitationAideOuActionSocialeL712_9@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL712_9Invitation:
+  -- ConsoL712_9InvitationÀSolliciterUneMesure
+  -- ConsoL712_9AucuneInvitationRequise
+  -- ConsoL712_9InvitationHorsChamp
+  -- ConsoL712_9InvitationÀQualifier
+
+déclaration champ d'application InvitationAideOuActionSocialeL712_9:
+  entrée date_d_application contenu date
+  entrée procédure_de_surendettement_en_cours contenu booléen
+  entrée appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale contenu optionnel de booléen
+  résultat qualification_de_l_invitation contenu ConsoL712_9Invitation
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application InvitationAideOuActionSocialeL712_9:
+  # LEGIARTI000032224567, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L712-9, alinéa unique : « A tout moment de la procédure » ; hors de la procédure, l'article ne s'applique pas.
+  définition qualification_de_l_invitation sous condition non procédure_de_surendettement_en_cours conséquence égal à ConsoL712_9InvitationHorsChamp
+
+  # Article L712-9, alinéa unique : « si la situation du débiteur l'exige » ; l'appréciation n'est pas encore connue.
+  définition qualification_de_l_invitation sous condition procédure_de_surendettement_en_cours et (appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale = Absent) conséquence égal à ConsoL712_9InvitationÀQualifier
+
+  # Article L712-9, alinéa unique : « si la situation du débiteur l'exige » ; la situation n'exige pas de mesure.
+  définition qualification_de_l_invitation sous condition procédure_de_surendettement_en_cours et (appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale = Présent contenu faux) conséquence égal à ConsoL712_9AucuneInvitationRequise
+
+  # Article L712-9, alinéa unique : « la commission l'invite à solliciter une mesure d'aide ou d'action sociale ».
+  définition qualification_de_l_invitation sous condition procédure_de_surendettement_en_cours et (appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale = Présent contenu vrai) conséquence égal à ConsoL712_9InvitationÀSolliciterUneMesure
+
+#[test]
+déclaration champ d'application TestInvitationMesureSollicitée:
+  cas champ d'application InvitationAideOuActionSocialeL712_9
+
+champ d'application TestInvitationMesureSollicitée:
+  # LEGIARTI000032224567, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la procédure est en cours et la situation exige une mesure.
+  définition cas.procédure_de_surendettement_en_cours égal à vrai
+  définition cas.appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale égal à Présent contenu vrai
+  assertion cas.qualification_de_l_invitation = ConsoL712_9InvitationÀSolliciterUneMesure
+
+#[test]
+déclaration champ d'application TestAucuneInvitationRequise:
+  cas champ d'application InvitationAideOuActionSocialeL712_9
+
+champ d'application TestAucuneInvitationRequise:
+  # LEGIARTI000032224567, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la situation n'exige pas de mesure.
+  définition cas.procédure_de_surendettement_en_cours égal à vrai
+  définition cas.appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale égal à Présent contenu faux
+  assertion cas.qualification_de_l_invitation = ConsoL712_9AucuneInvitationRequise
+
+#[test]
+déclaration champ d'application TestInvitationÀQualifier:
+  cas champ d'application InvitationAideOuActionSocialeL712_9
+
+champ d'application TestInvitationÀQualifier:
+  # LEGIARTI000032224567, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation de la situation n'est pas encore reçue.
+  définition cas.procédure_de_surendettement_en_cours égal à vrai
+  définition cas.appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale égal à Absent
+  assertion cas.qualification_de_l_invitation = ConsoL712_9InvitationÀQualifier
+
+#[test]
+déclaration champ d'application TestInvitationHorsChamp:
+  cas champ d'application InvitationAideOuActionSocialeL712_9
+
+champ d'application TestInvitationHorsChamp:
+  # LEGIARTI000032224567, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune procédure de surendettement n'est en cours.
+  définition cas.procédure_de_surendettement_en_cours égal à faux
+  définition cas.appréciation_situation_du_débiteur_exige_une_mesure_d_aide_ou_d_action_sociale égal à Présent contenu vrai
+  assertion cas.qualification_de_l_invitation = ConsoL712_9InvitationHorsChamp
+```

@@ -1,0 +1,91 @@
+#### Article R314-150|LEGIARTI000032151376
+
+Pour la fixation de la dotation globale de financement des centres d'hébergement et de réinsertion sociale mentionnés à l'article L. 345-1 et des centres d'accueil pour demandeurs d'asile mentionnés à l'article L. 348-1, le préfet de la région d'implantation tient compte des publics accueillis et des conditions de leur prise en charge, telles qu'ils résultent notamment des stipulations des conventions mentionnées aux articles L. 345-3, L. 348-4 et L. 349-4. Cette dotation globale de financement est calculée en appliquant les indicateurs nationaux de référence fixés dans les conditions prévues au premier alinéa de l'article R. 314-33-1, lorsque les établissements ou services n'ont pas justifié des raisons conduisant à s'en écarter.
+
+Interface `CasfR314_150@v1`. Version applicable à compter du 2016-03-05, sans date de fin connue.
+
+L'appelant fournit la date d'application, son appréciation sur les raisons justifiant de s'écarter des indicateurs nationaux de référence et, le cas échéant, la dotation calculée selon ces indicateurs ; la sortie indique la méthode retenue pour fixer la dotation globale de financement.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CasfR314_150Issue:
+  -- CasfR314_150IndicateursNationauxAppliqués contenu argent
+  -- CasfR314_150DotationÀFixerSurRaisonsJustifiées
+  -- CasfR314_150IndicateursInconnus
+  -- CasfR314_150ÀQualifier
+
+déclaration champ d'application CasfR314_150:
+  entrée date_d_application contenu date
+  entrée appréciation_raisons_conduisant_à_s_écarter_des_indicateurs_justifiées contenu optionnel de booléen
+  entrée dotation_calculée_selon_les_indicateurs_nationaux_de_référence contenu optionnel de argent
+  interne résultat_des_indicateurs contenu CasfR314_150Issue
+  résultat méthode_de_fixation_de_la_dotation_globale contenu CasfR314_150Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CasfR314_150:
+  # LEGIARTI000032151376, version applicable du 2016-03-05 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-05|
+
+  # LEGIARTI000032151376, premier alinéa, seconde phrase : quand les raisons de s'écarter des
+  # indicateurs ne sont pas justifiées, la dotation est calculée en appliquant les indicateurs
+  # nationaux de référence ; un montant inconnu se propage, sans zéro par défaut.
+  définition résultat_des_indicateurs égal à
+    selon dotation_calculée_selon_les_indicateurs_nationaux_de_référence sous forme
+    -- Présent contenu dotation_calculée : CasfR314_150IndicateursNationauxAppliqués contenu dotation_calculée
+    -- Absent : CasfR314_150IndicateursInconnus
+
+  # LEGIARTI000032151376, premier alinéa : l'appréciation absente laisse la méthode à qualifier ;
+  # des raisons justifiées de s'écarter des indicateurs laissent la dotation à fixer par le droit.
+  définition méthode_de_fixation_de_la_dotation_globale égal à
+    selon appréciation_raisons_conduisant_à_s_écarter_des_indicateurs_justifiées sous forme
+    -- Absent : CasfR314_150ÀQualifier
+    -- Présent contenu raisons_justifiées : si raisons_justifiées alors CasfR314_150DotationÀFixerSurRaisonsJustifiées sinon résultat_des_indicateurs
+
+#[test]
+déclaration champ d'application TestCasfR314_150AppreciationAbsente:
+  cas champ d'application CasfR314_150
+
+champ d'application TestCasfR314_150AppreciationAbsente:
+  # LEGIARTI000032151376, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-05|
+  # Cas d'essai synthétique : l'appréciation n'est pas fournie ; la dotation reçue n'est pas retenue.
+  définition cas.appréciation_raisons_conduisant_à_s_écarter_des_indicateurs_justifiées égal à Absent
+  définition cas.dotation_calculée_selon_les_indicateurs_nationaux_de_référence égal à Présent contenu 3 000 €
+  assertion cas.méthode_de_fixation_de_la_dotation_globale = CasfR314_150ÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR314_150RaisonsJustifiees:
+  cas champ d'application CasfR314_150
+
+champ d'application TestCasfR314_150RaisonsJustifiees:
+  # LEGIARTI000032151376, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-05|
+  # Cas d'essai synthétique : les raisons de s'écarter sont justifiées ; le montant reçu n'est pas retenu.
+  définition cas.appréciation_raisons_conduisant_à_s_écarter_des_indicateurs_justifiées égal à Présent contenu vrai
+  définition cas.dotation_calculée_selon_les_indicateurs_nationaux_de_référence égal à Présent contenu 2 000 €
+  assertion cas.méthode_de_fixation_de_la_dotation_globale = CasfR314_150DotationÀFixerSurRaisonsJustifiées
+
+#[test]
+déclaration champ d'application TestCasfR314_150IndicateursAppliques:
+  cas champ d'application CasfR314_150
+
+champ d'application TestCasfR314_150IndicateursAppliques:
+  # LEGIARTI000032151376, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-05|
+  # Cas d'essai synthétique : raisons non justifiées ; les indicateurs donnent 1 000 €.
+  définition cas.appréciation_raisons_conduisant_à_s_écarter_des_indicateurs_justifiées égal à Présent contenu faux
+  définition cas.dotation_calculée_selon_les_indicateurs_nationaux_de_référence égal à Présent contenu 1 000 €
+  assertion cas.méthode_de_fixation_de_la_dotation_globale = CasfR314_150IndicateursNationauxAppliqués contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestCasfR314_150IndicateursInconnus:
+  cas champ d'application CasfR314_150
+
+champ d'application TestCasfR314_150IndicateursInconnus:
+  # LEGIARTI000032151376, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-05|
+  # Cas d'essai synthétique : raisons non justifiées et aucun montant reçu ; l'inconnue se propage.
+  définition cas.appréciation_raisons_conduisant_à_s_écarter_des_indicateurs_justifiées égal à Présent contenu faux
+  définition cas.dotation_calculée_selon_les_indicateurs_nationaux_de_référence égal à Absent
+  assertion cas.méthode_de_fixation_de_la_dotation_globale = CasfR314_150IndicateursInconnus
+```

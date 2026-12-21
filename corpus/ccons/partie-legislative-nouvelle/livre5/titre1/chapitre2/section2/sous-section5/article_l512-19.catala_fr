@@ -1,0 +1,206 @@
+#### Article L512-19|LEGIARTI000032225085
+
+Les agents habilités peuvent coopérer, dans l'exercice de leurs missions, avec les autorités compétentes des pays membres de l'Organisation de coopération et de développement économiques (OCDE), en vue de prévenir ou de faire cesser des pratiques commerciales transfrontières illicites. Cette coopération consiste en l'établissement de contacts, d'échanges d'informations non couvertes par les dispositions de l'article 11 du code de procédure pénale ou celles relatives au secret professionnel, et en l'orientation des plaintes des consommateurs dans des pays tiers.
+
+Interface `ConsoL512_19@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date de la version, les trois faits de la première phrase (exercice des missions, compétence de l'autorité, objet de la coopération) et la limite propre aux échanges d'informations ; les sorties disent si la coopération et l'échange d'informations sont ouverts, non ouverts par cet article, hors champ ou à qualifier.
+
+```catala
+déclaration énumération ConsoL512_19EtatFait:
+  -- ConsoL512_19FaitEtabli
+  -- ConsoL512_19FaitNonEtabli
+  -- ConsoL512_19FaitInconnu
+
+déclaration énumération ConsoL512_19IssueCooperation:
+  -- ConsoL512_19CooperationOuverte
+  -- ConsoL512_19CooperationNonOuverteParCetArticle
+  -- ConsoL512_19CooperationHorsChamp
+  -- ConsoL512_19CooperationAQualifier
+
+déclaration énumération ConsoL512_19IssueEchangeInformation:
+  -- ConsoL512_19EchangeInformationOuvert
+  -- ConsoL512_19EchangeInformationNonOuvertParCetArticle
+  -- ConsoL512_19EchangeInformationHorsChamp
+  -- ConsoL512_19EchangeInformationAQualifier
+
+déclaration champ d'application ConsoL512_19:
+  entrée date_d_application contenu date
+  entrée agents_agissent_dans_l_exercice_de_leurs_missions contenu ConsoL512_19EtatFait
+  entrée autorite_competente_d_un_pays_membre_de_l_OCDE contenu ConsoL512_19EtatFait
+  entrée objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites contenu ConsoL512_19EtatFait
+  entrée information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel contenu ConsoL512_19EtatFait
+  résultat cooperation_possible contenu ConsoL512_19IssueCooperation
+  résultat echange_information_possible contenu ConsoL512_19IssueEchangeInformation
+
+champ d'application ConsoL512_19:
+  # LEGIARTI000032225085, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-19, première phrase : les agents habilités peuvent coopérer, dans l’exercice de leurs missions, avec les autorités compétentes des pays membres de l’OCDE, en vue de prévenir ou de faire cesser des pratiques commerciales transfrontières illicites ; hors de ces missions, la coopération est hors champ, et un fait inconnu la laisse à qualifier.
+  définition cooperation_possible égal à
+    si agents_agissent_dans_l_exercice_de_leurs_missions = ConsoL512_19FaitNonEtabli alors ConsoL512_19CooperationHorsChamp
+    sinon si agents_agissent_dans_l_exercice_de_leurs_missions = ConsoL512_19FaitInconnu alors ConsoL512_19CooperationAQualifier
+    sinon si autorite_competente_d_un_pays_membre_de_l_OCDE = ConsoL512_19FaitNonEtabli ou objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites = ConsoL512_19FaitNonEtabli alors ConsoL512_19CooperationNonOuverteParCetArticle
+    sinon si autorite_competente_d_un_pays_membre_de_l_OCDE = ConsoL512_19FaitInconnu ou objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites = ConsoL512_19FaitInconnu alors ConsoL512_19CooperationAQualifier
+    sinon ConsoL512_19CooperationOuverte
+
+  # Article L512-19, seconde phrase : l’échange d’informations est ouvert si la coopération l’est et que l’information n’est pas couverte par l’article 11 du code de procédure pénale ou le secret professionnel ; une information couverte ou une coopération non ouverte le ferme, la mission non établie le met hors champ, un fait inconnu le laisse à qualifier.
+  définition echange_information_possible égal à
+    si agents_agissent_dans_l_exercice_de_leurs_missions = ConsoL512_19FaitNonEtabli alors ConsoL512_19EchangeInformationHorsChamp
+    sinon si agents_agissent_dans_l_exercice_de_leurs_missions = ConsoL512_19FaitInconnu alors ConsoL512_19EchangeInformationAQualifier
+    sinon si information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel = ConsoL512_19FaitEtabli alors ConsoL512_19EchangeInformationNonOuvertParCetArticle
+    sinon si cooperation_possible = ConsoL512_19CooperationNonOuverteParCetArticle alors ConsoL512_19EchangeInformationNonOuvertParCetArticle
+    sinon si cooperation_possible = ConsoL512_19CooperationAQualifier ou information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel = ConsoL512_19FaitInconnu alors ConsoL512_19EchangeInformationAQualifier
+    sinon ConsoL512_19EchangeInformationOuvert
+
+#[test]
+déclaration champ d'application TestConsoL512_19CooperationOuverte:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19CooperationOuverte:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; tous les faits sont établis et l’information n’est pas couverte, la coopération et l’échange sont ouverts.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationOuverte
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationOuvert
+
+#[test]
+déclaration champ d'application TestConsoL512_19AutoriteNonCompetente:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19AutoriteNonCompetente:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’autorité n’est pas compétente, la coopération et l’échange ne sont pas ouverts par cet article.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitNonEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationNonOuverteParCetArticle
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationNonOuvertParCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL512_19ObjetNonVise:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19ObjetNonVise:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’objet n’est pas de prévenir ou faire cesser des pratiques commerciales transfrontalières illicites.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitNonEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationNonOuverteParCetArticle
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationNonOuvertParCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL512_19HorsChamp:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19HorsChamp:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les agents n’agissent pas dans l’exercice de leurs missions.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitNonEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationHorsChamp
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_19InformationCouverte:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19InformationCouverte:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’information est couverte par l’article 11 du code de procédure pénale ou le secret professionnel, l’échange n’est pas ouvert.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationOuverte
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationNonOuvertParCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL512_19AgentsInconnus:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19AgentsInconnus:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si les agents agissent dans l’exercice de leurs missions.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitInconnu
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationAQualifier
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_19AutoriteInconnue:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19AutoriteInconnue:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si l’autorité est compétente d’un pays membre de l’OCDE.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitInconnu
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationAQualifier
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_19ObjetInconnu:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19ObjetInconnu:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si l’objet est de prévenir ou faire cesser des pratiques commerciales transfrontalières illicites.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitInconnu
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitNonEtabli
+  assertion cas.cooperation_possible = ConsoL512_19CooperationAQualifier
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_19InformationInconnue:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19InformationInconnue:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si l’information est couverte par l’article 11 du code de procédure pénale ou le secret professionnel, la coopération reste ouverte.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitInconnu
+  assertion cas.cooperation_possible = ConsoL512_19CooperationOuverte
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_19AutoriteNonCompetenteInformationInconnue:
+  cas champ d'application ConsoL512_19
+
+champ d'application TestConsoL512_19AutoriteNonCompetenteInformationInconnue:
+  # LEGIARTI000032225085, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’autorité n’est pas compétente et l’on ignore si l’information est couverte : la coopération étant fermée, l’échange l’est aussi sans attendre l’inconnue.
+  définition cas.agents_agissent_dans_l_exercice_de_leurs_missions égal à ConsoL512_19FaitEtabli
+  définition cas.autorite_competente_d_un_pays_membre_de_l_OCDE égal à ConsoL512_19FaitNonEtabli
+  définition cas.objet_prevenir_ou_faire_cesser_des_pratiques_commerciales_transfrontalieres_illicites égal à ConsoL512_19FaitEtabli
+  définition cas.information_echangee_est_couverte_par_l_article_11_du_code_de_procedure_penale_ou_par_le_secret_professionnel égal à ConsoL512_19FaitInconnu
+  assertion cas.cooperation_possible = ConsoL512_19CooperationNonOuverteParCetArticle
+  assertion cas.echange_information_possible = ConsoL512_19EchangeInformationNonOuvertParCetArticle
+```

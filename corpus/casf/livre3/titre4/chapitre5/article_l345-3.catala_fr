@@ -1,0 +1,131 @@
+#### Article L345-3|LEGIARTI000031687939
+
+Le bénéfice de l'aide sociale ne peut être accordé ou maintenu aux personnes ou familles accueillies dans un centre d'hébergement et de réinsertion que si une convention a été conclue à cette fin entre le centre et l'Etat ou si un contrat pluriannuel d'objectifs et de moyens a été conclu entre la personne morale gestionnaire et l'Etat dans des conditions définies par décret.
+
+Interface `BénéficeAideSocialeCHRSL345_3@v1`. Version applicable à compter du 2017-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération BénéficeAideSocialeCHRSL345_3_Aide:
+  -- AideAttribuable
+  -- AideNonAttribuable
+  -- AideNonApplicable
+  -- AideIndéterminée
+
+déclaration champ d'application BénéficeAideSocialeCHRSL345_3:
+  entrée date_d_application contenu date
+  entrée accueilli_dans_un_centre_d_hébergement_et_de_réinsertion contenu optionnel de booléen
+  entrée convention_conclue_entre_le_centre_et_l_État contenu optionnel de booléen
+  entrée contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État contenu optionnel de booléen
+  résultat aide_sociale_attribuable contenu BénéficeAideSocialeCHRSL345_3_Aide
+  interne accueil_ecarte contenu booléen
+  interne accueil_etabli contenu booléen
+  interne un_document_conclu contenu booléen
+  interne aucun_document_conclu contenu booléen
+
+champ d'application BénéficeAideSocialeCHRSL345_3:
+  # LEGIARTI000031687939, version applicable du 2017-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2017-01-01|
+
+  # Article L345-3, alinéa unique : la condition de champ est l’accueil en centre d’hébergement et de réinsertion.
+  définition accueil_ecarte égal à
+    (accueilli_dans_un_centre_d_hébergement_et_de_réinsertion = Présent contenu faux)
+
+  # Article L345-3, alinéa unique : l’accueil est établi lorsque la réponse est positive.
+  définition accueil_etabli égal à
+    (accueilli_dans_un_centre_d_hébergement_et_de_réinsertion = Présent contenu vrai)
+
+  # Article L345-3, alinéa unique : « une convention … ou … un contrat pluriannuel ».
+  définition un_document_conclu égal à
+    ((convention_conclue_entre_le_centre_et_l_État = Présent contenu vrai) ou
+     (contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État = Présent contenu vrai))
+
+  # Article L345-3, alinéa unique : les deux documents sont définitivement écartés.
+  définition aucun_document_conclu égal à
+    ((convention_conclue_entre_le_centre_et_l_État = Présent contenu faux) et
+     (contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État = Présent contenu faux))
+
+  # Article L345-3, alinéa unique : hors accueil, l’aide n’est pas applicable ; si l’un des documents est conclu, elle est attribuable ; si les deux sont écartés, elle ne l’est pas ; sinon la donnée manque.
+  définition aide_sociale_attribuable égal à
+    si accueil_ecarte alors AideNonApplicable
+    sinon si accueil_etabli et un_document_conclu alors AideAttribuable
+    sinon si accueil_etabli et aucun_document_conclu alors AideNonAttribuable
+    sinon AideIndéterminée
+
+#[test]
+déclaration champ d'application TestL345_3_Convention:
+  cas champ d'application BénéficeAideSocialeCHRSL345_3
+
+champ d'application TestL345_3_Convention:
+  # LEGIARTI000031687939, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : accueilli, convention conclue, contrat non conclu ; l’un des deux documents suffit, donc AideAttribuable.
+  définition cas.accueilli_dans_un_centre_d_hébergement_et_de_réinsertion égal à Présent contenu vrai
+  définition cas.convention_conclue_entre_le_centre_et_l_État égal à Présent contenu vrai
+  définition cas.contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État égal à Présent contenu faux
+  assertion cas.aide_sociale_attribuable = AideAttribuable
+
+#[test]
+déclaration champ d'application TestL345_3_Contrat:
+  cas champ d'application BénéficeAideSocialeCHRSL345_3
+
+champ d'application TestL345_3_Contrat:
+  # LEGIARTI000031687939, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : accueilli, convention non conclue, contrat conclu ; l’autre branche suffit, donc AideAttribuable.
+  définition cas.accueilli_dans_un_centre_d_hébergement_et_de_réinsertion égal à Présent contenu vrai
+  définition cas.convention_conclue_entre_le_centre_et_l_État égal à Présent contenu faux
+  définition cas.contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État égal à Présent contenu vrai
+  assertion cas.aide_sociale_attribuable = AideAttribuable
+
+#[test]
+déclaration champ d'application TestL345_3_NonApplicable:
+  cas champ d'application BénéficeAideSocialeCHRSL345_3
+
+champ d'application TestL345_3_NonApplicable:
+  # LEGIARTI000031687939, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : non accueilli, documents conclu, l’accueil hors champ prime, donc AideNonApplicable.
+  définition cas.accueilli_dans_un_centre_d_hébergement_et_de_réinsertion égal à Présent contenu faux
+  définition cas.convention_conclue_entre_le_centre_et_l_État égal à Présent contenu vrai
+  définition cas.contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État égal à Présent contenu vrai
+  assertion cas.aide_sociale_attribuable = AideNonApplicable
+
+#[test]
+déclaration champ d'application TestL345_3_NonAttribuable:
+  cas champ d'application BénéficeAideSocialeCHRSL345_3
+
+champ d'application TestL345_3_NonAttribuable:
+  # LEGIARTI000031687939, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : accueilli, les deux documents sont définitivement non conclu, donc AideNonAttribuable.
+  définition cas.accueilli_dans_un_centre_d_hébergement_et_de_réinsertion égal à Présent contenu vrai
+  définition cas.convention_conclue_entre_le_centre_et_l_État égal à Présent contenu faux
+  définition cas.contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État égal à Présent contenu faux
+  assertion cas.aide_sociale_attribuable = AideNonAttribuable
+
+#[test]
+déclaration champ d'application TestL345_3_AccueilIndetermine:
+  cas champ d'application BénéficeAideSocialeCHRSL345_3
+
+champ d'application TestL345_3_AccueilIndetermine:
+  # LEGIARTI000031687939, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : accueil inconnu, convention conclue, contrat non conclu ; l’accueil manque, donc AideIndéterminée.
+  définition cas.accueilli_dans_un_centre_d_hébergement_et_de_réinsertion égal à Absent
+  définition cas.convention_conclue_entre_le_centre_et_l_État égal à Présent contenu vrai
+  définition cas.contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État égal à Présent contenu faux
+  assertion cas.aide_sociale_attribuable = AideIndéterminée
+
+#[test]
+déclaration champ d'application TestL345_3_DocumentIndetermine:
+  cas champ d'application BénéficeAideSocialeCHRSL345_3
+
+champ d'application TestL345_3_DocumentIndetermine:
+  # LEGIARTI000031687939, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : accueilli, convention inconnue, contrat non conclu ; une donnée manque sans exclusion établie, donc AideIndéterminée.
+  définition cas.accueilli_dans_un_centre_d_hébergement_et_de_réinsertion égal à Présent contenu vrai
+  définition cas.convention_conclue_entre_le_centre_et_l_État égal à Absent
+  définition cas.contrat_pluriannuel_d_objectifs_et_de_moyens_conclu_entre_la_personne_morale_gestionnaire_et_l_État égal à Présent contenu faux
+  assertion cas.aide_sociale_attribuable = AideIndéterminée
+```

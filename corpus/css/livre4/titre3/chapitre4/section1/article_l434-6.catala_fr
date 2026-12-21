@@ -1,0 +1,158 @@
+#### Article L434-6|LEGIARTI000031688397
+
+Les rentes allouées par application du présent livre se cumulent avec les pensions d'invalidité ou de retraite auxquelles peuvent avoir droit les intéressés en vertu de leur statut particulier et pour la constitution desquelles ils ont été appelés à subir une retenue sur leur traitement ou salaire. Toutefois, ce cumul est limité dans le cas où la pension d'invalidité serait allouée en raison d'infirmités ou de maladies résultant de l'accident qui a donné lieu à l'attribution de la rente, à une fraction du salaire perçu, au moment de l'accident ou de la dernière liquidation ou révision de la rente, par le travailleur valide de la catégorie à laquelle appartenait la victime. Ce salaire est affecté du coefficient mentionné à l'article L. 434-17. En aucun cas, l'ensemble des indemnités allouées en application du présent article ne peut être inférieur au montant de la rente qui aurait été servie en vertu de l'article L. 434-2.
+
+Interface `CumulRentesPensionsL434_6@v1`. Version applicable à compter du 2015-12-23, sans date de fin connue.
+
+L’appelant fournit, pour une victime, la rente d’accident du travail du présent livre, la pension d’invalidité ou de retraite de son statut particulier (et, pour une invalidité, son lien éventuel avec l’accident), la fraction de salaire et le coefficient de l’article L. 434-17, ainsi que la rente plancher de l’article L. 434-2. La sortie rend le plafond de cumul éventuel, le cumul après plafonnement et le montant total garanti, qui ne peut être inférieur à la rente de l’article L. 434-2 ; la condition de retenue subie pour constituer la pension est réputée remplie et n’est pas modélisée.
+
+```catala
+déclaration énumération CumulRentesPensionsL434_6_Montant:
+  -- MontantConnu contenu argent
+  -- MontantNonApplicable
+  -- MontantIndéterminé
+
+déclaration champ d'application CumulRentesPensionsL434_6:
+  entrée date_d_application contenu date
+  entrée rente_allouée contenu argent
+  entrée pension_invalidité_ou_de_retraite contenu argent
+  entrée pension_est_une_pension_d_invalidité contenu booléen
+  entrée pension_invalidité_allouée_en_raison_de_l_accident contenu optionnel de booléen
+  entrée fraction_du_salaire_applicable contenu décimal
+  entrée salaire_perçu_par_le_travailleur_valide_de_la_catégorie contenu argent
+  entrée coefficient_de_L_434_17 contenu décimal
+  entrée montant_de_la_rente_selon_L_434_2 contenu argent
+  résultat plafond_du_cumul contenu CumulRentesPensionsL434_6_Montant
+  résultat cumul_après_plafonnement contenu CumulRentesPensionsL434_6_Montant
+  résultat montant_total_garanti contenu CumulRentesPensionsL434_6_Montant
+  interne cumul_brut contenu argent
+
+champ d'application CumulRentesPensionsL434_6:
+  # LEGIARTI000031688397, version applicable du 2015-12-23 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-23|
+
+  # CSS, article L434-6, premier alinéa, première phrase : les rentes allouées par application du présent livre se cumulent avec les pensions d'invalidité ou de retraite du statut particulier.
+  définition cumul_brut égal à rente_allouée +€ pension_invalidité_ou_de_retraite
+
+  # CSS, article L434-6, premier alinéa, deuxième phrase : le cumul n'est limité que si la pension d'invalidité est allouée en raison de l'accident ; le plafond vaut alors la fraction du salaire de référence affectée du coefficient de l'article L. 434-17.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime chaque produit d'argent par un décimal, l'écart entre deux placements d'arrondi reste inférieur à 1 €.
+  définition plafond_du_cumul égal à
+    si non pension_est_une_pension_d_invalidité alors MontantNonApplicable
+    sinon si pension_invalidité_allouée_en_raison_de_l_accident = Absent alors MontantIndéterminé
+    sinon si pension_invalidité_allouée_en_raison_de_l_accident = Présent contenu faux alors MontantNonApplicable
+    sinon MontantConnu contenu ((salaire_perçu_par_le_travailleur_valide_de_la_catégorie * fraction_du_salaire_applicable) * coefficient_de_L_434_17)
+
+  # CSS, article L434-6, premier alinéa, deuxième phrase : le cumul est limité au plafond, ou reste la somme des deux prestations quand aucun plafond ne s'applique.
+  définition cumul_après_plafonnement égal à
+    selon plafond_du_cumul sous forme
+    -- MontantConnu contenu plafond : MontantConnu contenu (si cumul_brut <= plafond alors cumul_brut sinon plafond)
+    -- MontantNonApplicable : MontantConnu contenu cumul_brut
+    -- MontantIndéterminé : MontantIndéterminé
+
+  # CSS, article L434-6, premier alinéa, dernière phrase : l'ensemble des indemnités ne peut être inférieur au montant de la rente servie en vertu de l'article L. 434-2.
+  définition montant_total_garanti égal à
+    selon cumul_après_plafonnement sous forme
+    -- MontantConnu contenu cumul : MontantConnu contenu (si cumul >= montant_de_la_rente_selon_L_434_2 alors cumul sinon montant_de_la_rente_selon_L_434_2)
+    -- MontantNonApplicable : MontantIndéterminé
+    -- MontantIndéterminé : MontantIndéterminé
+
+#[test]
+déclaration champ d'application TestCumulPlafonne:
+  cas champ d'application CumulRentesPensionsL434_6
+
+champ d'application TestCumulPlafonne:
+  # LEGIARTI000031688397, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond (2 000 € × 0,5) × 1,2 = 1 200 €, cumul 500 € + 1 000 € = 1 500 €, plafonné à 1 200 €, au moins 700 €.
+  définition cas.rente_allouée égal à 500 €
+  définition cas.pension_invalidité_ou_de_retraite égal à 1 000 €
+  définition cas.pension_est_une_pension_d_invalidité égal à vrai
+  définition cas.pension_invalidité_allouée_en_raison_de_l_accident égal à Présent contenu vrai
+  définition cas.fraction_du_salaire_applicable égal à 0,5
+  définition cas.salaire_perçu_par_le_travailleur_valide_de_la_catégorie égal à 2 000 €
+  définition cas.coefficient_de_L_434_17 égal à 1,2
+  définition cas.montant_de_la_rente_selon_L_434_2 égal à 700 €
+  assertion cas.plafond_du_cumul = MontantConnu contenu 1 200 €
+  assertion cas.cumul_après_plafonnement = MontantConnu contenu 1 200 €
+  assertion cas.montant_total_garanti = MontantConnu contenu 1 200 €
+
+#[test]
+déclaration champ d'application TestRetraite:
+  cas champ d'application CumulRentesPensionsL434_6
+
+champ d'application TestRetraite:
+  # LEGIARTI000031688397, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : une pension de retraite écarte le plafond ; cumul 500 € + 1 000 € = 1 500 €, au moins 700 €.
+  définition cas.rente_allouée égal à 500 €
+  définition cas.pension_invalidité_ou_de_retraite égal à 1 000 €
+  définition cas.pension_est_une_pension_d_invalidité égal à faux
+  définition cas.pension_invalidité_allouée_en_raison_de_l_accident égal à Présent contenu vrai
+  définition cas.fraction_du_salaire_applicable égal à 0,5
+  définition cas.salaire_perçu_par_le_travailleur_valide_de_la_catégorie égal à 2 000 €
+  définition cas.coefficient_de_L_434_17 égal à 1,2
+  définition cas.montant_de_la_rente_selon_L_434_2 égal à 700 €
+  assertion cas.plafond_du_cumul = MontantNonApplicable
+  assertion cas.cumul_après_plafonnement = MontantConnu contenu 1 500 €
+  assertion cas.montant_total_garanti = MontantConnu contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestInvaliditéSansLien:
+  cas champ d'application CumulRentesPensionsL434_6
+
+champ d'application TestInvaliditéSansLien:
+  # LEGIARTI000031688397, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : une invalidité étrangère à l'accident écarte le plafond ; cumul 500 € + 1 000 € = 1 500 €, au moins 700 €.
+  définition cas.rente_allouée égal à 500 €
+  définition cas.pension_invalidité_ou_de_retraite égal à 1 000 €
+  définition cas.pension_est_une_pension_d_invalidité égal à vrai
+  définition cas.pension_invalidité_allouée_en_raison_de_l_accident égal à Présent contenu faux
+  définition cas.fraction_du_salaire_applicable égal à 0,5
+  définition cas.salaire_perçu_par_le_travailleur_valide_de_la_catégorie égal à 2 000 €
+  définition cas.coefficient_de_L_434_17 égal à 1,2
+  définition cas.montant_de_la_rente_selon_L_434_2 égal à 700 €
+  assertion cas.plafond_du_cumul = MontantNonApplicable
+  assertion cas.cumul_après_plafonnement = MontantConnu contenu 1 500 €
+  assertion cas.montant_total_garanti = MontantConnu contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestLienInconnu:
+  cas champ d'application CumulRentesPensionsL434_6
+
+champ d'application TestLienInconnu:
+  # LEGIARTI000031688397, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : lien entre l'invalidité et l'accident inconnu ; les trois sorties restent indéterminées.
+  définition cas.rente_allouée égal à 500 €
+  définition cas.pension_invalidité_ou_de_retraite égal à 1 000 €
+  définition cas.pension_est_une_pension_d_invalidité égal à vrai
+  définition cas.pension_invalidité_allouée_en_raison_de_l_accident égal à Absent
+  définition cas.fraction_du_salaire_applicable égal à 0,5
+  définition cas.salaire_perçu_par_le_travailleur_valide_de_la_catégorie égal à 2 000 €
+  définition cas.coefficient_de_L_434_17 égal à 1,2
+  définition cas.montant_de_la_rente_selon_L_434_2 égal à 700 €
+  assertion cas.plafond_du_cumul = MontantIndéterminé
+  assertion cas.cumul_après_plafonnement = MontantIndéterminé
+  assertion cas.montant_total_garanti = MontantIndéterminé
+
+#[test]
+déclaration champ d'application TestPlancherL434_2:
+  cas champ d'application CumulRentesPensionsL434_6
+
+champ d'application TestPlancherL434_2:
+  # LEGIARTI000031688397, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : la rente de l'article L. 434-2 dépasse le cumul plafonné ; cumul 1 200 € mais total garanti 2 000 €.
+  définition cas.rente_allouée égal à 500 €
+  définition cas.pension_invalidité_ou_de_retraite égal à 1 000 €
+  définition cas.pension_est_une_pension_d_invalidité égal à vrai
+  définition cas.pension_invalidité_allouée_en_raison_de_l_accident égal à Présent contenu vrai
+  définition cas.fraction_du_salaire_applicable égal à 0,5
+  définition cas.salaire_perçu_par_le_travailleur_valide_de_la_catégorie égal à 2 000 €
+  définition cas.coefficient_de_L_434_17 égal à 1,2
+  définition cas.montant_de_la_rente_selon_L_434_2 égal à 2 000 €
+  assertion cas.plafond_du_cumul = MontantConnu contenu 1 200 €
+  assertion cas.cumul_après_plafonnement = MontantConnu contenu 1 200 €
+  assertion cas.montant_total_garanti = MontantConnu contenu 2 000 €
+```

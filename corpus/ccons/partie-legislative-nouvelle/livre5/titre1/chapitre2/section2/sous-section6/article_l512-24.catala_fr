@@ -1,0 +1,129 @@
+#### Article L512-24|LEGIARTI000032225071
+
+Dans le cadre de la recherche et de la constatation des infractions, les échantillons dont la non-conformité à la réglementation n'a pas été établie sont remboursés à leur valeur le jour du prélèvement toutes taxes comprises.
+
+Interface `ConsoL512_24@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant indique si le prélèvement relève du cadre de la recherche et de la constatation des infractions, le statut de la non-conformité et, lorsqu’elle est connue, la valeur des échantillons au jour du prélèvement toutes taxes comprises. La sortie distingue le hors-champ, l’absence de remboursement dû, le remboursement dû avec ou sans montant connu, et le statut inconnu ; une valeur absente ne vaut jamais 0 €.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL512_24StatutDeLaNonConformité:
+  -- ConsoL512_24NonConformitéÉtablie
+  -- ConsoL512_24NonConformitéNonÉtablie
+  -- ConsoL512_24StatutDeLaNonConformitéInconnu
+
+déclaration énumération ConsoL512_24Remboursement:
+  -- ConsoL512_24RemboursementDûPour contenu argent
+  -- ConsoL512_24RemboursementDûMontantInconnu
+  -- ConsoL512_24AucunRemboursementDû
+  -- ConsoL512_24RemboursementHorsChamp
+  -- ConsoL512_24RemboursementStatutInconnu
+
+déclaration champ d'application ConsoL512_24:
+  entrée date_d_application contenu date
+  entrée cadre_recherche_et_constatation_des_infractions contenu booléen
+  entrée statut_de_la_non_conformité_à_la_réglementation contenu ConsoL512_24StatutDeLaNonConformité
+  entrée valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises contenu optionnel de argent
+  résultat remboursement contenu ConsoL512_24Remboursement
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL512_24:
+  # LEGIARTI000032225071, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032225071, alinéa unique : hors du cadre de la recherche et de la constatation des infractions, l’article ne règle pas les prélèvements.
+  définition remboursement sous condition non cadre_recherche_et_constatation_des_infractions conséquence égal à ConsoL512_24RemboursementHorsChamp
+
+  # LEGIARTI000032225071, alinéa unique : lorsque la non-conformité est établie, les échantillons ne sont pas remboursés.
+  définition remboursement sous condition cadre_recherche_et_constatation_des_infractions et (statut_de_la_non_conformité_à_la_réglementation = ConsoL512_24NonConformitéÉtablie) conséquence égal à ConsoL512_24AucunRemboursementDû
+
+  # LEGIARTI000032225071, alinéa unique : lorsque la non-conformité n’est pas établie, le remboursement est dû à la valeur au jour du prélèvement, toutes taxes comprises.
+  définition remboursement sous condition cadre_recherche_et_constatation_des_infractions et (statut_de_la_non_conformité_à_la_réglementation = ConsoL512_24NonConformitéNonÉtablie) conséquence égal à
+    selon valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises sous forme
+    -- Présent contenu v : ConsoL512_24RemboursementDûPour contenu v
+    -- Absent : ConsoL512_24RemboursementDûMontantInconnu
+
+  # LEGIARTI000032225071, alinéa unique : le statut de la non-conformité étant inconnu, on ne sait pas si le remboursement est dû.
+  définition remboursement sous condition cadre_recherche_et_constatation_des_infractions et (statut_de_la_non_conformité_à_la_réglementation = ConsoL512_24StatutDeLaNonConformitéInconnu) conséquence égal à ConsoL512_24RemboursementStatutInconnu
+
+#[test]
+déclaration champ d'application TestConsoL512_24HorsChamp:
+  cas champ d'application ConsoL512_24
+
+champ d'application TestConsoL512_24HorsChamp:
+  # LEGIARTI000032225071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L512-24 : le cadre de la recherche et de la constatation des infractions conditionne l’application.
+  # Cas d’essai synthétique : cadre hors champ, statut établi et valeur fournie, absents du texte ; le hors-champ l’emporte.
+  définition cas.cadre_recherche_et_constatation_des_infractions égal à faux
+  définition cas.statut_de_la_non_conformité_à_la_réglementation égal à ConsoL512_24NonConformitéÉtablie
+  # Article L512-24 : le remboursement dû est la valeur au jour du prélèvement, toutes taxes comprises.
+  # Cas d’essai synthétique : 100,00 € choisi pour le test, absent du texte.
+  définition cas.valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises égal à Présent contenu 100,00 €
+  assertion cas.remboursement = ConsoL512_24RemboursementHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_24NonConformiteEtablie:
+  cas champ d'application ConsoL512_24
+
+champ d'application TestConsoL512_24NonConformiteEtablie:
+  # LEGIARTI000032225071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L512-24 : la non-conformité établie écarte le remboursement.
+  # Cas d’essai synthétique : cadre dans le champ et non-conformité établie, absents du texte.
+  définition cas.cadre_recherche_et_constatation_des_infractions égal à vrai
+  définition cas.statut_de_la_non_conformité_à_la_réglementation égal à ConsoL512_24NonConformitéÉtablie
+  # Article L512-24 : la valeur n’est pas remboursée lorsque la non-conformité est établie.
+  # Cas d’essai synthétique : 200,00 € choisi pour le test, absent du texte.
+  définition cas.valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises égal à Présent contenu 200,00 €
+  assertion cas.remboursement = ConsoL512_24AucunRemboursementDû
+
+#[test]
+déclaration champ d'application TestConsoL512_24RemboursementMontantConnu:
+  cas champ d'application ConsoL512_24
+
+champ d'application TestConsoL512_24RemboursementMontantConnu:
+  # LEGIARTI000032225071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L512-24 : la non-conformité non établie ouvre le remboursement.
+  # Cas d’essai synthétique : cadre dans le champ et non-conformité non établie, absents du texte.
+  définition cas.cadre_recherche_et_constatation_des_infractions égal à vrai
+  définition cas.statut_de_la_non_conformité_à_la_réglementation égal à ConsoL512_24NonConformitéNonÉtablie
+  # Article L512-24 : le montant dû est la valeur au jour du prélèvement, toutes taxes comprises.
+  # Cas d’essai synthétique : 120,50 € choisi pour le test, absent du texte.
+  définition cas.valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises égal à Présent contenu 120,50 €
+  assertion cas.remboursement = ConsoL512_24RemboursementDûPour contenu 120,50 €
+
+#[test]
+déclaration champ d'application TestConsoL512_24RemboursementMontantInconnu:
+  cas champ d'application ConsoL512_24
+
+champ d'application TestConsoL512_24RemboursementMontantInconnu:
+  # LEGIARTI000032225071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L512-24 : la non-conformité non établie ouvre le remboursement.
+  # Cas d’essai synthétique : cadre dans le champ et non-conformité non établie, absents du texte.
+  définition cas.cadre_recherche_et_constatation_des_infractions égal à vrai
+  définition cas.statut_de_la_non_conformité_à_la_réglementation égal à ConsoL512_24NonConformitéNonÉtablie
+  # Article L512-24 : une valeur non fournie laisse le montant dû inconnu, sans le remplacer par 0 €.
+  # Cas d’essai synthétique : valeur absente, absente du texte.
+  définition cas.valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises égal à Absent
+  assertion cas.remboursement = ConsoL512_24RemboursementDûMontantInconnu
+
+#[test]
+déclaration champ d'application TestConsoL512_24StatutInconnu:
+  cas champ d'application ConsoL512_24
+
+champ d'application TestConsoL512_24StatutInconnu:
+  # LEGIARTI000032225071, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L512-24 : le statut inconnu ne permet pas de savoir si le remboursement est dû.
+  # Cas d’essai synthétique : statut inconnu et valeur fournie, absents du texte.
+  définition cas.cadre_recherche_et_constatation_des_infractions égal à vrai
+  définition cas.statut_de_la_non_conformité_à_la_réglementation égal à ConsoL512_24StatutDeLaNonConformitéInconnu
+  # Article L512-24 : la valeur au jour du prélèvement ne tranche pas le statut inconnu.
+  # Cas d’essai synthétique : 50,00 € choisi pour le test, absent du texte.
+  définition cas.valeur_des_échantillons_au_jour_du_prélèvement_toutes_taxes_comprises égal à Présent contenu 50,00 €
+  assertion cas.remboursement = ConsoL512_24RemboursementStatutInconnu
+```

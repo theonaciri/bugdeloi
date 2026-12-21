@@ -1,0 +1,210 @@
+#### Article L811-2|LEGIARTI000032224259
+
+L'agrément ne peut être accordé qu'aux associations indépendantes de toutes formes d'activités professionnelles. Toutefois, les associations émanant de sociétés coopératives de consommation, régies par la loi du 7 mai 1917 modifiée ayant pour objet l'organisation du crédit aux sociétés coopératives de consommation, peuvent être agréées si elles satisfont par ailleurs aux conditions qui sont fixées en application de L. 811-1.
+
+Interface `ConsoL811_2ConditionsAgrementAssociation@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoL811_2IndependanceAssociation:
+  -- ConsoL811_2AssociationIndependanteDeToutesFormesDActivitesProfessionnelles
+  -- ConsoL811_2AssociationNonIndependante
+  -- ConsoL811_2IndependanceInconnue
+
+déclaration énumération ConsoL811_2EmanationCooperative:
+  -- ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  -- ConsoL811_2AssociationNEmanantPasDUneSocieteCooperativeDeConsommation
+  -- ConsoL811_2EmanationCooperativeInconnue
+
+déclaration énumération ConsoL811_2IssueConditionIndependance:
+  -- ConsoL811_2ConditionDIndependanceRemplie
+  -- ConsoL811_2ExceptionCooperativeRemplie
+  -- ConsoL811_2ConditionDIndependanceNonRemplie
+  -- ConsoL811_2ConditionDIndependanceÀQualifier
+
+déclaration champ d'application ConsoL811_2ConditionsAgrementAssociation:
+  entrée date_d_application contenu date
+  entrée independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles contenu ConsoL811_2IndependanceAssociation
+  entrée association_emanant_d_une_societe_cooperative_de_consommation contenu ConsoL811_2EmanationCooperative
+  entrée satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 contenu optionnel de booléen
+  interne conditions_l811_1_connues contenu booléen
+  interne conditions_l811_1_remplies contenu booléen
+  interne exception_cooperative_etablie contenu booléen
+  interne exception_cooperative_impossible contenu booléen
+  résultat issue_de_la_condition_d_independance contenu ConsoL811_2IssueConditionIndependance
+
+champ d'application ConsoL811_2ConditionsAgrementAssociation:
+  # LEGIARTI000032224259, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L811-2, premier alinéa, deuxième phrase : les conditions fixées en application de L. 811-1 sont externes ; Absent signifie qu’elles ne sont pas connues.
+  définition conditions_l811_1_connues égal à
+    selon satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 sous forme
+    -- Présent contenu valeur_des_conditions : vrai
+    -- Absent : faux
+
+  # Article L811-2, premier alinéa, deuxième phrase : « si elles satisfont par ailleurs aux conditions » ; Absent ne vaut pas faux, il sert seulement à refuser l’exception.
+  définition conditions_l811_1_remplies égal à
+    selon satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 sous forme
+    -- Présent contenu valeur_des_conditions : valeur_des_conditions
+    -- Absent : faux
+
+  # Article L811-2, premier alinéa, deuxième phrase : l’exception suppose une association émanant d’une société coopérative de consommation et des conditions L. 811-1 remplies.
+  définition exception_cooperative_etablie égal à (association_emanant_d_une_societe_cooperative_de_consommation = ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation) et conditions_l811_1_remplies
+
+  # Article L811-2, premier alinéa, deuxième phrase : l’exception ne joue pas la réciproque ; une association non coopérative, ou des conditions connues non remplies, l’écartent.
+  # Une inconnue ne bloque que si elle peut changer l’issue.
+  définition exception_cooperative_impossible égal à (association_emanant_d_une_societe_cooperative_de_consommation = ConsoL811_2AssociationNEmanantPasDUneSocieteCooperativeDeConsommation) ou (conditions_l811_1_connues et non conditions_l811_1_remplies)
+
+  # Article L811-2, premier alinéa : condition de base d’indépendance, puis exception coopérative.
+  définition issue_de_la_condition_d_independance égal à
+    si (independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles = ConsoL811_2AssociationIndependanteDeToutesFormesDActivitesProfessionnelles) alors ConsoL811_2ConditionDIndependanceRemplie
+    # Article L811-2, premier alinéa, deuxième phrase : l’exception coopérative est remplie si l’émanation coopérative et les conditions L. 811-1 sont établies.
+    sinon si exception_cooperative_etablie alors ConsoL811_2ExceptionCooperativeRemplie
+    # Article L811-2, premier alinéa : une association non indépendante échoue si l’exception est impossible.
+    sinon si (independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles = ConsoL811_2AssociationNonIndependante) et exception_cooperative_impossible alors ConsoL811_2ConditionDIndependanceNonRemplie
+    # Il reste une indépendance inconnue, ou une exception ni établie ni écartée : une donnée nécessaire manque.
+    sinon ConsoL811_2ConditionDIndependanceÀQualifier
+
+#[test]
+déclaration champ d'application TestL811_2Independante:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2Independante:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; indépendante, la condition de base est remplie.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationIndependanteDeToutesFormesDActivitesProfessionnelles
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2EmanationCooperativeInconnue
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Absent
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceRemplie
+
+#[test]
+déclaration champ d'application TestL811_2IndependanteAvecExceptionPossible:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2IndependanteAvecExceptionPossible:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’indépendance prime sur l’exception.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationIndependanteDeToutesFormesDActivitesProfessionnelles
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu vrai
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceRemplie
+
+#[test]
+déclaration champ d'application TestL811_2ExceptionCooperative:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2ExceptionCooperative:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; non indépendante mais émanant d’une coopérative et conditions L. 811-1 remplies.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationNonIndependante
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu vrai
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ExceptionCooperativeRemplie
+
+#[test]
+déclaration champ d'application TestL811_2ConditionsCooperativeNonRemplies:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2ConditionsCooperativeNonRemplies:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions L. 811-1 sont connues fausses.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationNonIndependante
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu faux
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceNonRemplie
+
+#[test]
+déclaration champ d'application TestL811_2ConditionsCooperativeInconnues:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2ConditionsCooperativeInconnues:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’exception ne peut être ni établie ni écartée.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationNonIndependante
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Absent
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceÀQualifier
+
+#[test]
+déclaration champ d'application TestL811_2AssociationNonCooperative:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2AssociationNonCooperative:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’exception ne joue pas la réciproque.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationNonIndependante
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationNEmanantPasDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu vrai
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceNonRemplie
+
+#[test]
+déclaration champ d'application TestL811_2EmanationCooperativeInconnue:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2EmanationCooperativeInconnue:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’émanation coopérative manque.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationNonIndependante
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2EmanationCooperativeInconnue
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu vrai
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceÀQualifier
+
+#[test]
+déclaration champ d'application TestL811_2ExceptionCooperativeMalgreIndependanceInconnue:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2ExceptionCooperativeMalgreIndependanceInconnue:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’exception établie satisfait la condition malgré l’indépendance inconnue.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2IndependanceInconnue
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu vrai
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ExceptionCooperativeRemplie
+
+#[test]
+déclaration champ d'application TestL811_2IndependanceInconnueEtConditionsNonRemplies:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2IndependanceInconnueEtConditionsNonRemplies:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’indépendance inconnue demeure à qualifier.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2IndependanceInconnue
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationEmanantDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu faux
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceÀQualifier
+
+#[test]
+déclaration champ d'application TestL811_2IndependanceInconnueAssociationNonCooperative:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2IndependanceInconnueAssociationNonCooperative:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ni l’indépendance ni l’exception ne sont établies.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2IndependanceInconnue
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2AssociationNEmanantPasDUneSocieteCooperativeDeConsommation
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu vrai
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceÀQualifier
+
+#[test]
+déclaration champ d'application TestL811_2ConditionsNonRempliesEmanationInconnue:
+  cas champ d'application ConsoL811_2ConditionsAgrementAssociation
+
+champ d'application TestL811_2ConditionsNonRempliesEmanationInconnue:
+  # LEGIARTI000032224259, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; des conditions connues fausses écartent l’exception malgré l’émanation inconnue.
+  définition cas.independance_de_l_association_a_l_egard_de_toutes_formes_d_activites_professionnelles égal à ConsoL811_2AssociationNonIndependante
+  définition cas.association_emanant_d_une_societe_cooperative_de_consommation égal à ConsoL811_2EmanationCooperativeInconnue
+  définition cas.satisfaction_des_conditions_fixees_en_application_de_l_article_L811_1 égal à Présent contenu faux
+  assertion cas.issue_de_la_condition_d_independance = ConsoL811_2ConditionDIndependanceNonRemplie
+```

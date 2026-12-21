@@ -1,0 +1,92 @@
+#### Article R1263-17|LEGIARTI000031875317
+
+En cas d'absence de régularisation effective de la situation par l'employeur, le maître d'ouvrage ou le donneur d'ordre, s'il ne dénonce pas le contrat de prestation de service, est tenu solidairement avec celui-ci au paiement des rémunérations et indemnités dues à chaque salarié détaché ainsi que, lorsque ce salarié relève d'un régime français de sécurité sociale, des cotisations et contributions sociales afférentes dues aux organismes chargés de leur recouvrement.
+
+Interface `TravR1263_17@v1`. Version applicable à compter du 2016-01-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, la régularisation effective appréciée, la dénonciation du contrat et la qualité du salarié détaché ; les deux sorties indiquent si la solidarité est due pour les rémunérations et indemnités, d'une part, et pour les cotisations et contributions sociales afférentes, d'autre part. Aucun montant n'est calculé : les sommes dues restent extérieures à cette fiche.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application TravR1263_17:
+  entrée date_d_application contenu date
+  entrée appréciation_régularisation_effective_de_la_situation_par_l_employeur contenu booléen
+  entrée dénonciation_du_contrat_de_prestation_de_service_par_le_maître_d_ouvrage_ou_le_donneur_d_ordre contenu booléen
+  entrée salarié_détaché_relève_d_un_régime_français_de_sécurité_sociale contenu booléen
+  résultat solidarité_pour_les_rémunérations_et_indemnités_dues_à_chaque_salarié_détaché contenu booléen
+  résultat solidarité_pour_les_cotisations_et_contributions_sociales_afférentes contenu booléen
+  interne solidarité_écartée contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR1263_17:
+  # LEGIARTI000031875317, version applicable du 2016-01-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-21|
+
+  # Article R1263-17, alinéa unique : la solidarité est écartée par une régularisation effective ou par la dénonciation du contrat de prestation de service.
+  définition solidarité_écartée égal à
+    appréciation_régularisation_effective_de_la_situation_par_l_employeur ou dénonciation_du_contrat_de_prestation_de_service_par_le_maître_d_ouvrage_ou_le_donneur_d_ordre
+
+  # Article R1263-17, alinéa unique : à défaut de régularisation effective et de dénonciation, la solidarité pour les rémunérations et indemnités dues à chaque salarié détaché est due.
+  définition solidarité_pour_les_rémunérations_et_indemnités_dues_à_chaque_salarié_détaché égal à
+    non solidarité_écartée
+
+  # Article R1263-17, alinéa unique : la solidarité pour les cotisations et contributions sociales afférentes n'est due que si le salarié détaché relève d'un régime français de sécurité sociale.
+  définition solidarité_pour_les_cotisations_et_contributions_sociales_afférentes égal à
+    (non solidarité_écartée) et salarié_détaché_relève_d_un_régime_français_de_sécurité_sociale
+
+#[test]
+déclaration champ d'application TestTravR1263_17SolidariteDue:
+  cas champ d'application TravR1263_17
+
+champ d'application TestTravR1263_17SolidariteDue:
+  # LEGIARTI000031875317, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune régularisation effective, contrat non dénoncé, salarié relevant d'un régime français : les deux solidarités sont dues.
+  définition cas.appréciation_régularisation_effective_de_la_situation_par_l_employeur égal à faux
+  définition cas.dénonciation_du_contrat_de_prestation_de_service_par_le_maître_d_ouvrage_ou_le_donneur_d_ordre égal à faux
+  définition cas.salarié_détaché_relève_d_un_régime_français_de_sécurité_sociale égal à vrai
+  assertion cas.solidarité_pour_les_rémunérations_et_indemnités_dues_à_chaque_salarié_détaché = vrai
+  assertion cas.solidarité_pour_les_cotisations_et_contributions_sociales_afférentes = vrai
+
+#[test]
+déclaration champ d'application TestTravR1263_17RegularisationEffective:
+  cas champ d'application TravR1263_17
+
+champ d'application TestTravR1263_17RegularisationEffective:
+  # LEGIARTI000031875317, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la régularisation effective écarte seule la solidarité.
+  définition cas.appréciation_régularisation_effective_de_la_situation_par_l_employeur égal à vrai
+  définition cas.dénonciation_du_contrat_de_prestation_de_service_par_le_maître_d_ouvrage_ou_le_donneur_d_ordre égal à faux
+  définition cas.salarié_détaché_relève_d_un_régime_français_de_sécurité_sociale égal à vrai
+  assertion cas.solidarité_pour_les_rémunérations_et_indemnités_dues_à_chaque_salarié_détaché = faux
+  assertion cas.solidarité_pour_les_cotisations_et_contributions_sociales_afférentes = faux
+
+#[test]
+déclaration champ d'application TestTravR1263_17Denonciation:
+  cas champ d'application TravR1263_17
+
+champ d'application TestTravR1263_17Denonciation:
+  # LEGIARTI000031875317, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la dénonciation du contrat écarte seule la solidarité.
+  définition cas.appréciation_régularisation_effective_de_la_situation_par_l_employeur égal à faux
+  définition cas.dénonciation_du_contrat_de_prestation_de_service_par_le_maître_d_ouvrage_ou_le_donneur_d_ordre égal à vrai
+  définition cas.salarié_détaché_relève_d_un_régime_français_de_sécurité_sociale égal à vrai
+  assertion cas.solidarité_pour_les_rémunérations_et_indemnités_dues_à_chaque_salarié_détaché = faux
+  assertion cas.solidarité_pour_les_cotisations_et_contributions_sociales_afférentes = faux
+
+#[test]
+déclaration champ d'application TestTravR1263_17SalarieSansRegimeFrancais:
+  cas champ d'application TravR1263_17
+
+champ d'application TestTravR1263_17SalarieSansRegimeFrancais:
+  # LEGIARTI000031875317, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans régime français de sécurité sociale, seule la solidarité pour les rémunérations et indemnités est due.
+  définition cas.appréciation_régularisation_effective_de_la_situation_par_l_employeur égal à faux
+  définition cas.dénonciation_du_contrat_de_prestation_de_service_par_le_maître_d_ouvrage_ou_le_donneur_d_ordre égal à faux
+  définition cas.salarié_détaché_relève_d_un_régime_français_de_sécurité_sociale égal à faux
+  assertion cas.solidarité_pour_les_rémunérations_et_indemnités_dues_à_chaque_salarié_détaché = vrai
+  assertion cas.solidarité_pour_les_cotisations_et_contributions_sociales_afférentes = faux
+```
