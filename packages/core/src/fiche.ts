@@ -640,8 +640,14 @@ const phrase = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`)
 export function rendre(
   source: ArticleSource,
   form: FicheForm,
-  options: { pris: (nom: string) => boolean; provenance: string },
+  options: {
+    pris: (nom: string) => boolean
+    provenance: string
+    /** Fiche qui en remplace une autre : version à écrire et défaut corrigé. */
+    revision?: { version: number; motif: string }
+  },
 ): FicheRendue {
+  const version = options.revision?.version ?? 1
   const segments = decouper(source.html)
   const mesures = relever(segments)
   const actif = form.segments.some((s) => s.classe !== 'hors_perimetre')
@@ -671,6 +677,13 @@ export function rendre(
   )
   if (source.nota) out.push('### Note LEGI (hors empreinte)', '', normalizeLegalText(source.nota), '')
 
+  if (options.revision)
+    out.push(
+      `## Motif de la v${version}`,
+      '',
+      `Cette fiche remplace la v${version - 1}, qui reste intacte. Changement par rapport à la v${version - 1} : ${phrase(texteDe(options.revision.motif))}`,
+      '',
+    )
   let id: string | null = null
   out.push('## Interface proposée', '')
   if (!actif) {
@@ -680,7 +693,7 @@ export function rendre(
     )
   } else {
     const scope = nomInterface(source, options.pris)
-    id = `${scope}@v1`
+    id = `${scope}@v${version}`
     out.push(`\`${id}\``, '', '```catala', ...declaration(scope, form), '```', '')
     out.push(
       "Toute entrée peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu, le fait accompli à une date inconnue et le fait dont on ignore s'il a eu lieu (`FaitNonRenseigné`). Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`) et le cas que le texte ne tranche pas (`ÀQualifier`).",
@@ -768,7 +781,11 @@ export function rendre(
     }
   }
   out.push('## Provenance', '', options.provenance, '')
-  return { path: `corpus/analyses/${source.legiarti}.md`, content: out.join('\n'), interface: id }
+  return {
+    path: `corpus/analyses/${source.legiarti}${version > 1 ? `.v${version}` : ''}.md`,
+    content: out.join('\n'),
+    interface: id,
+  }
 }
 
 const estListe = (type: string) => /^(?:optionnel(?:le)?\s+(?:de\s+)?)?liste\b/i.test(type.trim())

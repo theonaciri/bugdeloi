@@ -317,6 +317,58 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(tache?.priority).toBe(0)
   })
 
+  test('une révision reçoit le défaut, écrit la v2 et passe directement devant un critique', async () => {
+    await vider()
+    const [article] = await db.select().from(legalArticle).where(eq(legalArticle.id, id))
+    const revisionId = `${taskId}-v2`
+    try {
+      await ecrire((tx) =>
+        tx.insert(deskTask).values({
+          id: revisionId,
+          role: 'analyst',
+          priority: 30,
+          payload: {
+            node: id,
+            legal_units: [
+              {
+                legiarti: id,
+                date_debut: '2020-01-01',
+                date_fin: null,
+                text,
+                text_sha256: article?.textSha256 ?? '',
+                source_url: '',
+              },
+            ],
+            interface: null,
+            context_pack: { objective: '', code_title: '', article_number: 'L1-1' },
+            blind_to: [],
+            allowed_paths: [`analyses/${id}.v2.md`],
+            revision: { version: 2, motif: 'La v1 confondait date inconnue et date erronée.' },
+          },
+        }),
+      )
+      const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      expect(un.t).toContain('RÉVISION')
+      expect(un.t).toContain('date inconnue et date erronée')
+      await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      expect(deux.t).toContain('FICHE À CRITIQUER')
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: { critiques: [] } })
+      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
+      const finale = depots.find((d) => d.status === 'retenue')
+      expect(finale?.path).toBe(`corpus/analyses/${id}.v2.md`)
+      expect(finale?.content).toContain('@v2`')
+      expect(finale?.content).toContain('## Motif de la v2')
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
+        await tx.delete(event).where(eq(event.subject, revisionId))
+        await tx.delete(deskTask).where(eq(deskTask.id, revisionId))
+      })
+      await vider()
+    }
+  })
+
   test('une fiche refusée deux fois attend un modèle fort', async () => {
     await vider()
     const { bail } = await appeler('prendre_travail', { modele: 'a' })

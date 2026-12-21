@@ -59,6 +59,17 @@ export function nomDejaPris(d: Declaration): string | null {
   return declarationsDe([d.types, ...d.champ].join('\n')).find((cle) => prises.has(cle)) ?? null
 }
 
+/** Dernière fiche fusionnée de l'article, en entier, et sa version. */
+export function ficheFusionnee(legiarti: string): { version: number; texte: string } | null {
+  const spec = frozenInterfaces().get(legiarti)
+  const racine = resolveCorpusRoot()
+  if (!spec?.analysisFile || !racine) return null
+  const chemin = join(racine, spec.analysisFile.replace(/^corpus\//, ''))
+  if (!existsSync(chemin)) return null
+  const version = Number(/\.v(\d+)\.md$/.exec(chemin)?.[1] ?? 1)
+  return { version, texte: readFileSync(chemin, 'utf8').replace(/\r/g, '') }
+}
+
 /** Interface figée et analyse de l'article. `null` si la fiche ne porte pas de déclaration Catala lisible. */
 export function contratDe(legiarti: string): Contrat | null {
   const spec = frozenInterfaces().get(legiarti)
