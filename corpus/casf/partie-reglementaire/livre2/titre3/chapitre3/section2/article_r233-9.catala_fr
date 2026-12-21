@@ -1,0 +1,300 @@
+#### Article R233-9|LEGIARTI000032140537
+
+Les actions de prévention mentionnées aux 2°, 3°, 4° et 6° de l'article L. 233-1 sont les actions individuelles ou collectives destinées aux personnes de 60 ans et plus, visant à les informer, à les sensibiliser ou à modifier des comportements individuels, en vue d'éviter, de limiter ou de retarder la perte d'autonomie. Elles peuvent également viser à identifier les personnes destinataires de ces actions.
+
+Interface `CasfR233_9ActionPrevention@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L'appelant fournit le rattachement de l'action à l'article L. 233-1 (2°, 3°, 4° et 6°), la lecture retenue de « destinées aux personnes de 60 ans et plus », les faits d'âge correspondants et les objectifs déclarés. La qualification indique si l'action peut être retenue comme action de prévention au sens de l'article R. 233-9, ou si une donnée manque, si le champ est hors champ, ou si la lecture ou les objectifs doivent être précisés ; la finalité d'éviter, de limiter ou de retarder la perte d'autonomie relève de la déclaration de l'appelant et n'est pas vérifiée par le calcul.
+
+```catala
+déclaration énumération ObjectifAction:
+  -- ObjectifInformer
+  -- ObjectifSensibiliser
+  -- ObjectifModifierComportements
+  -- ObjectifIdentifierDestinataires
+  -- ObjectifAutre
+
+déclaration énumération QualificationAction:
+  -- ActionPrévention
+  -- PasActionPrévention
+  -- QualificationÀPréciser
+  -- QualificationDonnéeInconnue
+  -- QualificationHorsChamp
+  -- QualificationVersionNonCouverte
+
+déclaration énumération LectureAge:
+  -- LectureChaqueDestinataire
+  -- LecturePublicVise
+
+déclaration champ d'application CasfR233_9ActionPrevention:
+  entrée date_d_application contenu date
+  entrée relevant_de_l233_1_2_3_4_6 contenu optionnel de booléen
+  entrée appreciation_lecture_age contenu optionnel de LectureAge
+  entrée tous_destinataires_60_ans_et_plus contenu optionnel de booléen
+  entrée public_vise_60_ans_et_plus contenu optionnel de booléen
+  entrée objectifs contenu optionnel de liste de ObjectifAction
+  résultat qualification contenu QualificationAction
+  interne age_retenu contenu optionnel de booléen
+  interne age_divergent contenu booléen
+  interne contient_objectif_reconnu contenu booléen
+  interne objectifs_present_vide contenu booléen
+  interne objectifs_present_non_vide contenu booléen
+
+champ d'application CasfR233_9ActionPrevention:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # LEGIARTI000032140537, alinéa unique : « destinées aux personnes de 60 ans et plus » ; selon la lecture choisie, le fait d'âge retenu est celui des destinataires ou celui du public visé, et, sans lecture choisie, il faut deux faits concordants.
+  définition age_retenu égal à
+    selon appreciation_lecture_age sous forme
+    -- Présent contenu lecture_age : (selon lecture_age sous forme
+      -- LectureChaqueDestinataire : tous_destinataires_60_ans_et_plus
+      -- LecturePublicVise : public_vise_60_ans_et_plus)
+    -- Absent : (si tous_destinataires_60_ans_et_plus = public_vise_60_ans_et_plus alors tous_destinataires_60_ans_et_plus sinon Absent)
+
+  # LEGIARTI000032140537, alinéa unique : sans lecture choisie, deux faits d'âge présents mais divergents ne permettent pas de retenir de valeur d'âge.
+  définition age_divergent égal à (appreciation_lecture_age = Absent) et ((tous_destinataires_60_ans_et_plus = Présent contenu vrai et public_vise_60_ans_et_plus = Présent contenu faux) ou (tous_destinataires_60_ans_et_plus = Présent contenu faux et public_vise_60_ans_et_plus = Présent contenu vrai))
+
+  # LEGIARTI000032140537, alinéa unique : « visant à les informer, à les sensibiliser ou à modifier des comportements individuels » et « viser à identifier les personnes destinataires ».
+  définition contient_objectif_reconnu égal à
+    selon objectifs sous forme
+    -- Présent contenu liste_objectifs : (existe objectif parmi liste_objectifs tel que (objectif = ObjectifInformer ou objectif = ObjectifSensibiliser ou objectif = ObjectifModifierComportements ou objectif = ObjectifIdentifierDestinataires))
+    -- Absent : faux
+
+  définition objectifs_present_vide égal à
+    selon objectifs sous forme
+    # LEGIARTI000032140537, alinéa unique : une liste d'objectifs vide ne contient aucun objectif décrit par le texte.
+    -- Présent contenu liste_objectifs : (nombre de liste_objectifs) = 0
+    -- Absent : faux
+
+  définition objectifs_present_non_vide égal à
+    selon objectifs sous forme
+    # LEGIARTI000032140537, alinéa unique : une liste d'objectifs non vide contient au moins un objectif déclaré pour l'action.
+    -- Présent contenu liste_objectifs : (nombre de liste_objectifs) > 0
+    -- Absent : faux
+
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : avant cette date, cette version ne s'applique pas.
+  définition qualification sous condition date_d_application < |2016-03-01| conséquence égal à QualificationVersionNonCouverte
+
+  # LEGIARTI000032140537, alinéa unique : seules les actions mentionnées aux 2°, 3°, 4° et 6° de l'article L. 233-1 sont qualifiées ici ; une action qui n'en relève pas est hors champ.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu faux conséquence égal à QualificationHorsChamp
+
+  # LEGIARTI000032140537, alinéa unique : le rattachement aux 2°, 3°, 4° et 6° de l'article L. 233-1 est inconnu.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Absent conséquence égal à QualificationDonnéeInconnue
+
+  # LEGIARTI000032140537, alinéa unique : sans lecture choisie, des faits d'âge divergents doivent être précisés.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et age_divergent conséquence égal à QualificationÀPréciser
+
+  # LEGIARTI000032140537, alinéa unique : la valeur d'âge retenue selon la lecture est absente.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et non age_divergent et age_retenu = Absent conséquence égal à QualificationDonnéeInconnue
+
+  # LEGIARTI000032140537, alinéa unique : les actions sont « destinées aux personnes de 60 ans et plus ».
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et age_retenu = Présent contenu faux conséquence égal à PasActionPrévention
+
+  # LEGIARTI000032140537, alinéa unique : les objectifs déclarés de l'action sont absents.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et age_retenu = Présent contenu vrai et objectifs = Absent conséquence égal à QualificationDonnéeInconnue
+
+  # LEGIARTI000032140537, alinéa unique : aucun objectif déclaré ne satisfait « visant à » décrit par le texte.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et age_retenu = Présent contenu vrai et objectifs_present_vide conséquence égal à PasActionPrévention
+
+  # LEGIARTI000032140537, alinéa unique : « visant à les informer, à les sensibiliser ou à modifier des comportements individuels » et « viser à identifier les personnes destinataires ».
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et age_retenu = Présent contenu vrai et contient_objectif_reconnu conséquence égal à ActionPrévention
+
+  # LEGIARTI000032140537, alinéa unique : les objectifs déclarés ne contiennent aucun des objectifs décrits par le texte.
+  définition qualification sous condition date_d_application >= |2016-03-01| et relevant_de_l233_1_2_3_4_6 = Présent contenu vrai et age_retenu = Présent contenu vrai et objectifs_present_non_vide et non contient_objectif_reconnu conséquence égal à QualificationÀPréciser
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionApplicableLectureChaque:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionApplicableLectureChaque:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de chaque destinataire, tous = vrai et public = faux, objectif informer : action de prévention.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = ActionPrévention
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionApplicableLecturePublic:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionApplicableLecturePublic:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du public visé, public = vrai et tous = faux, objectif sensibiliser : action de prévention.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LecturePublicVise
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu faux
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.objectifs égal à Présent contenu [ObjectifSensibiliser]
+  assertion cas.qualification = ActionPrévention
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionApplicableSansLecture:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionApplicableSansLecture:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture non choisie, tous et public concordent à vrai, objectifs modifier les comportements et autre : action de prévention.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Absent
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.objectifs égal à Présent contenu [ObjectifModifierComportements; ObjectifAutre]
+  assertion cas.qualification = ActionPrévention
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionApplicableIdentifier:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionApplicableIdentifier:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de chaque destinataire, tous = vrai et public = faux, objectif identifier les destinataires : action de prévention.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifIdentifierDestinataires]
+  assertion cas.qualification = ActionPrévention
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionHorsChamp:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionHorsChamp:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement à L. 233-1 = faux, autres conditions remplies : hors champ.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu faux
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = QualificationHorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionDonneeInconnueRelevant:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionDonneeInconnueRelevant:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement à L. 233-1 absent, autres conditions remplies : donnée inconnue.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Absent
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = QualificationDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionAPreciserAgeDivergent:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionAPreciserAgeDivergent:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture non choisie, tous = vrai et public = faux, objectif informer : à préciser.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Absent
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = QualificationÀPréciser
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionDonneeInconnueAgeChoisi:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionDonneeInconnueAgeChoisi:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de chaque destinataire, tous absent et public = vrai, objectif informer : donnée inconnue.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Absent
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = QualificationDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionDonneeInconnueAgeUnFait:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionDonneeInconnueAgeUnFait:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture non choisie, tous = vrai et public absent, objectif informer : donnée inconnue.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Absent
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Absent
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = QualificationDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionPasAgeFaux:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionPasAgeFaux:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du public visé, public = faux et tous = vrai, objectif informer : pas une action de prévention.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LecturePublicVise
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifInformer]
+  assertion cas.qualification = PasActionPrévention
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionDonneeInconnueObjectifs:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionDonneeInconnueObjectifs:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de chaque destinataire, tous = vrai et public = faux, objectifs absents : donnée inconnue.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Absent
+  assertion cas.qualification = QualificationDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionPasObjectifsVides:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionPasObjectifsVides:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du public visé, public = vrai et tous = faux, objectifs présents mais vides : pas une action de prévention.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LecturePublicVise
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu faux
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.objectifs égal à Présent contenu []
+  assertion cas.qualification = PasActionPrévention
+
+#[test]
+déclaration champ d'application TestCasfR233_9ActionPreventionAPreciserObjectifAutre:
+  cas champ d'application CasfR233_9ActionPrevention
+
+champ d'application TestCasfR233_9ActionPreventionAPreciserObjectifAutre:
+  # LEGIARTI000032140537, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de chaque destinataire, tous = vrai et public = faux, seul objectif autre : à préciser.
+  définition cas.relevant_de_l233_1_2_3_4_6 égal à Présent contenu vrai
+  définition cas.appreciation_lecture_age égal à Présent contenu LectureChaqueDestinataire
+  définition cas.tous_destinataires_60_ans_et_plus égal à Présent contenu vrai
+  définition cas.public_vise_60_ans_et_plus égal à Présent contenu faux
+  définition cas.objectifs égal à Présent contenu [ObjectifAutre]
+  assertion cas.qualification = QualificationÀPréciser
+```

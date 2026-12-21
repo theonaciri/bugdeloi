@@ -1,0 +1,144 @@
+#### Article D233-11|LEGIARTI000032140543
+
+I.-Les aides individuelles mentionnées au 1° de l'article L. 233-1 sont accordées aux bénéficiaires de l'allocation mentionnée à l'article L. 232-3, dans les conditions prévues à l'article R. 232-7 et prises en charge financièrement dans les conditions prévues aux articles L. 232-4, R. 232-5 et R. 232-11, dans la limite, le cas échéant, de plafonds fixés par les financeurs, lorsque les plafonds de l'allocation définis à l'article R. 232-10 ne permettent pas de les financer. II.-En Ile-de-France, pour l'application des règles relatives à la participation du bénéficiaire mentionnées au I et au III de l'article R. 232-11, le revenu mensuel du bénéficiaire, et le cas échéant de celui de son conjoint, de son concubin ou de la personne avec laquelle il a été conclu un pacte civil de solidarité, est diminué de 14 %
+
+Interface `CssD233_11Revenu@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L'appelant fournit le lieu de résidence, le revenu du bénéficiaire et, le cas échéant, celui de son conjoint, concubin ou partenaire de pacte civil de solidarité, chacun pouvant être non reçu selon l'interface. La sortie est le revenu retenu, somme des revenus reçus diminuée de 14 % en Île-de-France, ou `RevenuRetenuInconnu` lorsqu'un revenu nécessaire ou le lieu n'est pas reçu.
+
+```catala
+déclaration énumération RevenuBeneficiaire:
+  -- RevenuBeneficiaireConnu contenu argent
+  -- RevenuBeneficiaireInconnu
+
+déclaration énumération SituationConjoint:
+  -- ConjointRevenuConnu contenu argent
+  -- ConjointRevenuInconnu
+  -- ConjointNonApplicable
+
+déclaration énumération RevenuRetenu:
+  -- RevenuRetenuCalcule contenu argent
+  -- RevenuRetenuInconnu
+
+déclaration champ d'application CssD233_11Revenu:
+  entrée date_d_application contenu date
+  entrée en_ile_de_france contenu optionnel de booléen
+  entrée revenu_beneficiaire contenu RevenuBeneficiaire
+  entrée situation_conjoint contenu SituationConjoint
+  résultat revenu_retenu contenu RevenuRetenu
+  interne montant_beneficiaire contenu optionnel de argent
+  interne total_revenus contenu optionnel de argent
+  interne facteur_reduction contenu optionnel de décimal
+
+champ d'application CssD233_11Revenu:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  définition montant_beneficiaire égal à
+    selon revenu_beneficiaire sous forme
+    -- RevenuBeneficiaireConnu contenu montant : Présent contenu montant
+    -- RevenuBeneficiaireInconnu : Absent
+
+  définition total_revenus égal à
+    selon montant_beneficiaire sous forme
+    -- Présent contenu montant_beneficiaire_connu :
+      (selon situation_conjoint sous forme
+        -- ConjointRevenuConnu contenu montant_conjoint : Présent contenu (montant_beneficiaire_connu + montant_conjoint)
+        -- ConjointRevenuInconnu : Absent
+        -- ConjointNonApplicable : Présent contenu montant_beneficiaire_connu)
+    -- Absent : Absent
+
+  définition facteur_reduction égal à
+    selon en_ile_de_france sous forme
+    -- Présent contenu est_en_ile_de_france :
+      # LEGIARTI000032140543, II : en Ile-de-France, le revenu est diminué de 14 % ; hors Ile-de-France, le II ne s'applique pas.
+      Présent contenu (si est_en_ile_de_france alors 1,0 - 14% sinon 1,0)
+    -- Absent : Absent
+
+  # TODO juridique : arrondi du revenu réduit non précisé par le texte ; Catala arrondit au centime le produit d'un argent par un décimal.
+  définition revenu_retenu égal à
+    selon total_revenus sous forme
+    -- Présent contenu total_revenu :
+      (selon facteur_reduction sous forme
+        -- Présent contenu facteur : RevenuRetenuCalcule contenu (total_revenu * facteur)
+        -- Absent : RevenuRetenuInconnu)
+    -- Absent : RevenuRetenuInconnu
+
+#[test]
+déclaration champ d'application TestCssD233_11RevenuIleDeFrance:
+  cas champ d'application CssD233_11Revenu
+
+champ d'application TestCssD233_11RevenuIleDeFrance:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; (2 000 € + 1 000 €) diminués de 14 % = 2 580 €.
+  définition cas.revenu_beneficiaire égal à RevenuBeneficiaireConnu contenu 2 000 €
+  définition cas.situation_conjoint égal à ConjointRevenuConnu contenu 1 000 €
+  définition cas.en_ile_de_france égal à Présent contenu vrai
+  assertion cas.revenu_retenu = RevenuRetenuCalcule contenu 2 580 €
+
+#[test]
+déclaration champ d'application TestCssD233_11RevenuHorsIleDeFrance:
+  cas champ d'application CssD233_11Revenu
+
+champ d'application TestCssD233_11RevenuHorsIleDeFrance:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors Ile-de-France, 2 000 € + 1 000 € = 3 000 € sans réduction.
+  définition cas.revenu_beneficiaire égal à RevenuBeneficiaireConnu contenu 2 000 €
+  définition cas.situation_conjoint égal à ConjointRevenuConnu contenu 1 000 €
+  définition cas.en_ile_de_france égal à Présent contenu faux
+  assertion cas.revenu_retenu = RevenuRetenuCalcule contenu 3 000 €
+
+#[test]
+déclaration champ d'application TestCssD233_11RevenuSansConjoint:
+  cas champ d'application CssD233_11Revenu
+
+champ d'application TestCssD233_11RevenuSansConjoint:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € diminués de 14 % = 1 720 €.
+  définition cas.revenu_beneficiaire égal à RevenuBeneficiaireConnu contenu 2 000 €
+  définition cas.situation_conjoint égal à ConjointNonApplicable
+  définition cas.en_ile_de_france égal à Présent contenu vrai
+  assertion cas.revenu_retenu = RevenuRetenuCalcule contenu 1 720 €
+
+#[test]
+déclaration champ d'application TestCssD233_11RevenuBeneficiaireInconnu:
+  cas champ d'application CssD233_11Revenu
+
+champ d'application TestCssD233_11RevenuBeneficiaireInconnu:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du bénéficiaire non reçu, donc revenu retenu inconnu.
+  définition cas.revenu_beneficiaire égal à RevenuBeneficiaireInconnu
+  définition cas.situation_conjoint égal à ConjointRevenuConnu contenu 1 000 €
+  définition cas.en_ile_de_france égal à Présent contenu vrai
+  assertion cas.revenu_retenu = RevenuRetenuInconnu
+
+#[test]
+déclaration champ d'application TestCssD233_11RevenuConjointInconnu:
+  cas champ d'application CssD233_11Revenu
+
+champ d'application TestCssD233_11RevenuConjointInconnu:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du conjoint non reçu, donc revenu retenu inconnu.
+  définition cas.revenu_beneficiaire égal à RevenuBeneficiaireConnu contenu 2 000 €
+  définition cas.situation_conjoint égal à ConjointRevenuInconnu
+  définition cas.en_ile_de_france égal à Présent contenu vrai
+  assertion cas.revenu_retenu = RevenuRetenuInconnu
+
+#[test]
+déclaration champ d'application TestCssD233_11RevenuLieuInconnu:
+  cas champ d'application CssD233_11Revenu
+
+champ d'application TestCssD233_11RevenuLieuInconnu:
+  # LEGIARTI000032140543, version applicable du 2016-03-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de résidence non reçu, donc revenu retenu inconnu.
+  définition cas.revenu_beneficiaire égal à RevenuBeneficiaireConnu contenu 2 000 €
+  définition cas.situation_conjoint égal à ConjointNonApplicable
+  définition cas.en_ile_de_france égal à Absent
+  assertion cas.revenu_retenu = RevenuRetenuInconnu
+```
