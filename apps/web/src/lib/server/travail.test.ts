@@ -195,7 +195,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       )
     await change(`${text} Ajout.`)
     expect((await appeler('deposer_travail', { bail: avant.bail, formulaire: form() })).t).toContain(
-      'texte officiel a changé',
+      'a changé pendant ton travail',
     )
     expect(await statuts()).toEqual([])
     await change(text)

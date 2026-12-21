@@ -4,7 +4,15 @@
  * une déclaration inexacte devient impossible. Le sens des règles reste jugé par la compilation, par les tests
  * d'un second agent qui n'a pas vu le code, puis par la relecture.
  */
-import { type Erreur, type Mesure, nomType, nomVariable, type Segment } from './fiche.ts'
+import {
+  type Erreur,
+  type Mesure,
+  nombres,
+  nomType,
+  nomVariable,
+  type Segment,
+  valeurChiffree,
+} from './fiche.ts'
 
 export interface Declaration {
   /** Bloc de déclaration figé par la fiche, sans son champ d'application. */
@@ -239,13 +247,27 @@ export function controlerTraduction(
     if (nom && !definit(nom))
       refuse('INTERNE_SANS_REGLE', `La variable interne « ${nom} » n'est jamais définie.`)
   const cites = new Set(form.regles.flatMap((r) => r.segments))
-  const testees = new Set(form.tests.flatMap((t) => t.mesures))
-  for (const m of mesures)
-    if (m.borne && cites.has(m.segment) && !testees.has(m.id))
+  for (const m of mesures) {
+    if (!m.borne || !cites.has(m.segment)) continue
+    const essais = form.tests.filter((t) => t.mesures.includes(m.id))
+    if (essais.length < 2) {
       refuse(
         'BORNE_SANS_TEST',
-        `${m.id} « ${m.texte} » : ajoute un test exactement à cette borne, un juste avant et un juste après, avec mesures ["${m.id}"].`,
+        `${m.id} « ${m.texte} » : il faut au moins deux tests avec mesures ["${m.id}"], l'un exactement à cette borne, l'autre juste à côté.`,
       )
+      continue
+    }
+    // Un taux s'écrit 25 % ou 0,25 en Catala : les deux valent.
+    const brute = nombres(valeurChiffree(m.texte) ?? '')[0]
+    if (!brute) continue
+    const attendues = new Set([brute, String(Number(brute.replace(',', '.')) / 100).replace('.', ',')])
+    const lues = essais.flatMap((t) => Object.values(t.entrees).flatMap(nombres))
+    if (/€|euro/i.test(m.texte) && !lues.some((n) => attendues.has(n)))
+      refuse(
+        'BORNE_INEXACTE',
+        `${m.id} « ${m.texte} » : un des tests doit donner exactement cette valeur en entrée. Si elle ne se compare à aucune entrée directe, choisis une entrée qui conduit à cette borne et écris le calcul dans « sens ».`,
+      )
+  }
   return erreurs
 }
 

@@ -719,19 +719,23 @@ function corpsPr(
     family: string
     content: string
     divergences: string[]
+    reviewRound: number
   }[],
   calculables: number,
 ): string {
   const ligne = (d: (typeof depots)[number]) => {
     const titre = /^# Article (.+)$/m.exec(d.content)?.[1] ?? d.node
-    const lecture = d.divergences.length
-      ? `arbitrée (${d.divergences.length} écart(s))`
-      : 'lectures concordantes'
+    const lecture =
+      d.reviewRound >= 3
+        ? '**non confirmée** : le dernier critique a encore corrigé'
+        : d.divergences.length
+          ? `confirmée après ${d.divergences.length} point(s) discuté(s)`
+          : 'confirmée'
     return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : 'hors périmètre'} | ${lecture} | ${d.model} |`
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
-Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes.
+Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes, puis un critique chargé de trouver des contre-exemples.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 

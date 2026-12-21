@@ -69,7 +69,7 @@ export const DEPOTS_PAR_SESSION = 12
 export const REFUS_MAX = 6
 const PRIORITE = { seconde: 10, arbitrage: 20, critique: 25 } as const
 /** Passages de critique avant la PR, si chacun trouve encore un défaut. */
-const TOURS_DE_CRITIQUE = 2
+export const TOURS_DE_CRITIQUE = 3
 
 type Famille = (typeof DESK_FAMILIES)[number]
 type Role = 'analyst' | 'translate'
@@ -490,7 +490,12 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         }
         const source = await lireArticle(tx, node)
         const choisies = await consignesPour(tx, travail, id, source.text)
-        const avec = { ...context, directives: choisies.map((c) => c.id) }
+        const contrat = travail === 'translate' ? contratDe(node)?.empreinte : undefined
+        const avec = {
+          ...context,
+          directives: choisies.map((c) => c.id),
+          ...(contrat ? { contrat } : {}),
+        }
         await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, id))
         return remettre(tx, travail, id, claim.lease, session, source, avec)
       }
@@ -706,7 +711,7 @@ const depotDe = (row: Ligne, identite: Identite, source: ArticleSource, bail: st
   startedAt: row.leaseStartedAt ?? new Date(),
   leaseDigest: sha256Hex(bail),
 })
-type NouveauDepot = ReturnType<typeof depotDe>
+type NouveauDepot = ReturnType<typeof depotDe> & { reviewRound?: number }
 
 /** Étape faite : la suite est servie en priorité à un autre agent. */
 async function attendre(tx: Tx, depot: NouveauDepot, priority: number) {
@@ -828,7 +833,8 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         ...critiques,
       ])
       return tour >= TOURS_DE_CRITIQUE
-        ? retenir(tx, row, identite, suivant)
+        ? // Dernier passage : la fiche part quand même, signalée dans la PR comme non confirmée.
+          retenir(tx, row, identite, { ...suivant, reviewRound: tour })
         : soumettreAuCritique(tx, row, identite, suivant, tour)
     }
     if (await aCorriger(tx, row.id, source.sha256))
@@ -925,6 +931,22 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
   const contrat = contratDe(source.legiarti)
   const path = row.payload.allowed_paths[0]
   if (!contrat || !path) return { etat: 'bail_clos' }
+  // L'agent a travaillé sur une autre version de la fiche : son formulaire ne vaut plus pour celle-ci.
+  if (row.leaseContext?.contrat !== contrat.empreinte)
+    return database.transaction(async (tx) => {
+      const ouvert = await ouvrirDepot(tx, bail)
+      if ('etat' in ouvert) return ouvert
+      await tx
+        .update(workSubmission)
+        .set({ status: 'ecartee', note: 'La fiche d’analyse a changé.' })
+        .where(and(eq(workSubmission.taskId, row.id), eq(workSubmission.status, 'lecture')))
+      await tx
+        .update(deskTask)
+        .set({ ...libre, priority: 0, releaseReason: 'text_mismatch' })
+        .where(eq(deskTask.id, row.id))
+      await journal(tx, ouvert.row, 'text_mismatch')
+      return { etat: 'texte_change', identite }
+    }, readWrite)
 
   const [code, tests] = deja
   const aveugle = Boolean(code) && !tests && !correction
@@ -956,7 +978,13 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     const resultat = await compiler(content)
     if (resultat.ok)
       return ecrire((tx, frais) =>
-        retenir(tx, frais, identite, contenu({ ...programme, aveugles: form.tests }, content)),
+        retenir(tx, frais, identite, {
+          ...contenu({ ...programme, aveugles: form.tests }, content),
+          // Le code reste attribué à son auteur ; la session du testeur est comptée pour son relais.
+          handle: code.handle,
+          family: code.family,
+          model: code.model,
+        }),
       )
     const faute = fauteDuTesteur(resultat, content)
     if (faute) return ecrire((tx, frais) => refuser(tx, frais, identite, [faute]))

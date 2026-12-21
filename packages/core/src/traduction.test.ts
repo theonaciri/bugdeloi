@@ -99,6 +99,8 @@ test('refuse un résultat non défini, une borne non testée et du code hors de 
         regles: [...juste.regles, { segments: ['A1'], sens: 'Une règle quelconque.', code }],
       }),
     ).toContain('CODE_INTERDIT')
+  const loin = juste.tests.map((t) => ({ ...t, entrees: { ...t.entrees, revenu: 'Présent contenu 25 €' } }))
+  expect(codes({ ...juste, tests: loin })).toContain('BORNE_INEXACTE')
   const sans = juste.tests.map((t) => ({ ...t, entrees: {} }))
   expect(codes({ ...juste, tests: sans })).toContain('ENTREE_MANQUANTE')
   for (const vide of [null, {}, 'x', []]) expect(codes(vide)).toContain('TESTS_INSUFFISANTS')

@@ -368,8 +368,13 @@ export function nomInterface(
 
 // ─── Contrôle ───────────────────────────────────────────────────────────────────────────────────
 
+/** Valeur d'un montant ou d'un taux écrit en chiffres dans une mesure ; `undefined` pour une durée ou un mot. */
+export function valeurChiffree(mesure: string): string | undefined {
+  return /(\d[\d .]*(?:,\d+)?)\s*(?:€|euros?|%|pour cent)/iu.exec(mesure)?.[1]?.trim()
+}
+
 /** Nombres d'un texte, sans séparateur de milliers ni décimales nulles : « 1 500,00 € » donne « 1500 ». */
-function nombres(texte: string): string[] {
+export function nombres(texte: string): string[] {
   return (texte.match(/\d{1,3}(?:[ .\u00a0\u202f]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[,.]\d+)?/g) ?? []).map((n) =>
     n
       .replace(/[ .\u00a0\u202f](?=\d{3}(?!\d))/g, '')
@@ -576,7 +581,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       continue
     }
     // Un montant ou un taux en chiffres se retrouve tel quel dans l'exemple. Un délai se vérifie avec des dates.
-    const chiffre = /(\d[\d .]*(?:,\d+)?)\s*(?:€|euros?|%|pour cent)/iu.exec(m.texte)?.[1]?.trim()
+    const chiffre = valeurChiffree(m.texte)
     if (chiffre && !essais.some((e) => nombres(e.donnees).includes(nombres(chiffre)[0] ?? '')))
       refuse(
         'BORNE_INEXACTE',

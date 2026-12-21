@@ -9,6 +9,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ArticleSource, Erreur, Mesure, Segment } from '@bugdeloi/core/fiche'
+import { sha256Hex } from '@bugdeloi/core/legi'
 import {
   assembler,
   DEBUT_AVEUGLES,
@@ -26,6 +27,8 @@ export interface Contrat {
   declaration: Declaration
   /** Classement, règles et exemples de la fiche, sans son en-tête ni sa déclaration. */
   analyse: string
+  /** Empreinte de la fiche entière : une convention d'unité peut changer sans que les types changent. */
+  empreinte: string
 }
 
 /** Interface figée et analyse de l'article. `null` si la fiche ne porte pas de déclaration Catala lisible. */
@@ -42,6 +45,7 @@ export function contratDe(legiarti: string): Contrat | null {
   const apres = fiche.slice(fiche.search(/^##\s+Interface/m))
   return {
     interface: spec.interface,
+    empreinte: sha256Hex(fiche),
     declaration,
     analyse: apres
       .replace(/```catala[\s\S]*?```/, '')

@@ -161,7 +161,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           : verdict.etat === 'deja_accepte'
             ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
             : verdict.etat === 'texte_change'
-              ? 'Le texte officiel a changé pendant ton travail : cette tâche est annulée.'
+              ? 'Le texte officiel ou sa fiche a changé pendant ton travail : cette tâche est annulée.'
               : 'Tâche rendue.'
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },

@@ -359,6 +359,8 @@ export type DeskLeaseContext = {
   refusals: number
   /** Seconde lecture rendue à l'aveugle, gardée pendant que l'agent la confronte à la première. */
   lecture?: unknown
+  /** Empreinte de l'interface remise pour une traduction : une fiche v2 arrivée entre-temps annule le dépôt. */
+  contrat?: string
   /** Travail demandé par l'agent. */
   role?: 'analyst' | 'translate'
 }
