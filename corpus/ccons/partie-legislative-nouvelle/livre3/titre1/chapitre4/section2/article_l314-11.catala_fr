@@ -1,0 +1,137 @@
+#### Article L314-11|LEGIARTI000032303331
+
+Lorsqu'une opération de crédit destinée à regrouper des crédits antérieurs comprend un ou des crédits mentionnés à l'article L. 313-1 dont la part relative ne dépasse pas un seuil fixé par décret en Conseil d'Etat, le nouveau contrat de crédit est soumis au chapitre II. Lorsque cette part relative dépasse ce seuil, le nouveau contrat de crédit est soumis au chapitre III du présent titre.
+
+Interface `ConsoL314_11@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date de la situation, les deux conditions de champ, la part relative des crédits mentionnés à l'article L. 313-1 et le seuil fixé par décret en Conseil d'État, ces deux dernières en `optionnel de décimal` : leur absence propage un état non connu, sans valeur par défaut. La sortie `régime_applicable` indique si le nouveau contrat relève du chapitre II, du chapitre III, ou reste indéterminé.
+
+```catala
+déclaration énumération RégimeApplicableL314_11:
+  -- SoumisAuChapitreIIL314_11
+  -- SoumisAuChapitreIIIL314_11
+  -- SeuilNonConnuL314_11
+  -- PartRelativeNonConnueL314_11
+  -- HorsChamp
+
+déclaration champ d'application ConsoL314_11:
+  entrée date_d_application contenu date
+  entrée opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs contenu booléen
+  entrée comprend_un_ou_des_crédits_mentionnés_à_L313_1 contenu booléen
+  entrée part_relative_des_crédits_mentionnés_à_L313_1 contenu optionnel de décimal
+  entrée seuil_fixé_par_décret_en_Conseil_d_Etat contenu optionnel de décimal
+  résultat régime_applicable contenu RégimeApplicableL314_11
+
+champ d'application ConsoL314_11:
+  # LEGIARTI000032303331, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # Article L314-11, alinéa unique, première et deuxième phrases : le régime dépend de la part relative
+  # des crédits mentionnés à L. 313-1 comparée au seuil décrété ; l'égalité relève du chapitre II
+  # (« ne dépasse pas »), seul le dépassement strict relève du chapitre III.
+  définition régime_applicable égal à
+    si non opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs
+      ou non comprend_un_ou_des_crédits_mentionnés_à_L313_1 alors HorsChamp
+    sinon (selon seuil_fixé_par_décret_en_Conseil_d_Etat sous forme
+      -- Absent : SeuilNonConnuL314_11
+      -- Présent contenu seuil : (selon part_relative_des_crédits_mentionnés_à_L313_1 sous forme
+        -- Absent : PartRelativeNonConnueL314_11
+        -- Présent contenu part : si part <= seuil alors SoumisAuChapitreIIL314_11 sinon SoumisAuChapitreIIIL314_11))
+
+#[test]
+déclaration champ d'application TestConsoL314_11ChapitreII:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11ChapitreII:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,40 ≤ 0,50 donc chapitre II.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à vrai
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à vrai
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Présent contenu 0,40
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Présent contenu 0,50
+  assertion cas.régime_applicable = SoumisAuChapitreIIL314_11
+
+#[test]
+déclaration champ d'application TestConsoL314_11ChapitreIII:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11ChapitreIII:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,60 > 0,50 donc chapitre III.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à vrai
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à vrai
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Présent contenu 0,60
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Présent contenu 0,50
+  assertion cas.régime_applicable = SoumisAuChapitreIIIL314_11
+
+#[test]
+déclaration champ d'application TestConsoL314_11EgaliteSeuil:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11EgaliteSeuil:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,50 = 0,50, l'égalité ne dépasse pas le seuil et relève du chapitre II.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à vrai
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à vrai
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Présent contenu 0,50
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Présent contenu 0,50
+  assertion cas.régime_applicable = SoumisAuChapitreIIL314_11
+
+#[test]
+déclaration champ d'application TestConsoL314_11SeuilAbsent:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11SeuilAbsent:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil inconnu, aucune conclusion possible.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à vrai
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à vrai
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Présent contenu 0,40
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Absent
+  assertion cas.régime_applicable = SeuilNonConnuL314_11
+
+#[test]
+déclaration champ d'application TestConsoL314_11PartRelativeAbsente:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11PartRelativeAbsente:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part relative inconnue, aucune conclusion possible.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à vrai
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à vrai
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Absent
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Présent contenu 0,50
+  assertion cas.régime_applicable = PartRelativeNonConnueL314_11
+
+#[test]
+déclaration champ d'application TestConsoL314_11HorsChampOperation:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11HorsChampOperation:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opération ne regroupe pas des crédits antérieurs, elle est hors champ même avec un seuil et une part connus.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à faux
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à vrai
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Présent contenu 0,40
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Présent contenu 0,50
+  assertion cas.régime_applicable = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL314_11HorsChampCredits:
+  cas champ d'application ConsoL314_11
+
+champ d'application TestConsoL314_11HorsChampCredits:
+  # LEGIARTI000032303331, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun crédit mentionné à L. 313-1, l'opération est hors champ.
+  définition cas.opération_de_crédit_destinée_à_regrouper_des_crédits_antérieurs égal à vrai
+  définition cas.comprend_un_ou_des_crédits_mentionnés_à_L313_1 égal à faux
+  définition cas.part_relative_des_crédits_mentionnés_à_L313_1 égal à Présent contenu 0,40
+  définition cas.seuil_fixé_par_décret_en_Conseil_d_Etat égal à Présent contenu 0,50
+  assertion cas.régime_applicable = HorsChamp
+```
