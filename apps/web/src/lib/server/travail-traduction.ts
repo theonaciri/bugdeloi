@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import type { ArticleSource, Erreur, Mesure, Segment } from '@bugdeloi/core/fiche'
 import {
   assembler,
+  DEBUT_AVEUGLES,
   type Declaration,
   lireDeclaration,
   type TestForm,
@@ -78,6 +79,11 @@ async function placeLibre<T>(f: () => Promise<T>): Promise<T> {
 export type Compilation =
   { ok: true } | { ok: false; genre: 'COMPILATION' | 'TEST_ECHOUE'; diagnostic: string }
 
+/** Le service refuse au-delà de 384 Kio : mieux vaut le dire à l'agent que l'inviter à renvoyer le même fichier. */
+const TAILLE_MAX = 300 * 1024
+
+const REPERE = /article\.catala_fr:(\d+)/g
+
 /** Garde les messages utiles et montre la ligne visée : un petit modèle corrige alors sans deviner. */
 export function resumer(sortie: string, source: string): string {
   const lignes = source.split('\n')
@@ -86,7 +92,7 @@ export function resumer(sortie: string, source: string): string {
     .split('\n')
     .filter((l) => !/^\s*\$ |[┏┓┗┛]|^\s*┃|passed \(|^\s*$/.test(l))
     .map((l) => l.replace(/\/opt\/\S+/g, ''))
-  const reperes = [...sortie.matchAll(/article\.catala_fr:(\d+)/g)].flatMap((m) => {
+  const reperes = [...sortie.matchAll(REPERE)].flatMap((m) => {
     const n = Number(m[1])
     if (vues.has(n) || vues.size >= 6) return []
     vues.add(n)
@@ -95,17 +101,44 @@ export function resumer(sortie: string, source: string): string {
   return [...utiles.join('\n').slice(0, 2600).split('\n'), ...reperes].join('\n')
 }
 
+/**
+ * Faute de syntaxe ou de type commise dans les tests aveugles eux-mêmes : leur auteur la corrige. Le message ne
+ * montre que ses propres lignes, jamais le programme. `null` : le programme est en cause, un arbitre tranchera.
+ */
+export function fauteDuTesteur(c: Extract<Compilation, { ok: false }>, source: string): Erreur | null {
+  if (c.genre !== 'COMPILATION') return null
+  const debut = source.slice(0, source.indexOf(DEBUT_AVEUGLES)).split('\n').length
+  const lignes = [...c.diagnostic.matchAll(REPERE)].map((m) => Number(m[1]))
+  if (lignes.length === 0 || lignes.some((n) => n < debut)) return null
+  const messages = c.diagnostic
+    .split('\n')
+    .filter((l) => /article\.catala_fr:|[Ee]rror|expected|unexpected/.test(l) && !/^ligne \d/.test(l))
+  const source_ = source.split('\n')
+  const vues = [...new Set(lignes)].slice(0, 6).map((n) => `ligne ${n} : ${source_[n - 1]?.trim() ?? ''}`)
+  return {
+    code: 'COMPILATION',
+    message: `Catala refuse l'écriture d'un de tes tests :\n${[...messages, ...vues].join('\n').slice(0, 1800)}`,
+  }
+}
+
 export async function compiler(content: string): Promise<Compilation> {
+  if (Buffer.byteLength(content) > TAILLE_MAX)
+    return {
+      ok: false,
+      genre: 'COMPILATION',
+      diagnostic: 'Le fichier dépasse 300 Kio : raccourcis le code et garde seulement les tests utiles.',
+    }
   const r = await placeLibre(() =>
     runViaSandboxService(SANDBOX(), { files: { [ENTREE]: content }, entryFile: ENTREE }),
   )
   if (r.exitCode === 0) return { ok: true }
   if (r.timedOut) return { ok: false, genre: 'COMPILATION', diagnostic: 'Le programme dépasse 10 secondes.' }
   const sortie = `${r.stdout}\n${r.stderr}`
+  // Un conflit de règles ou un cas non couvert est un échec de test, pas une faute d'écriture.
+  const execute = /scope (?!compilation)\S+ failed|Assertion failed/.test(sortie)
   return {
     ok: false,
-    genre:
-      /Assertion failed/.test(sortie) && !/compilation failed/.test(sortie) ? 'TEST_ECHOUE' : 'COMPILATION',
+    genre: execute && !/compilation failed/.test(sortie) ? 'TEST_ECHOUE' : 'COMPILATION',
     diagnostic: resumer(sortie, content),
   }
 }
@@ -244,14 +277,14 @@ export function texteTraduction(
       `Programme : ${JSON.stringify(etape.code)}`,
       `Tests du second agent : ${JSON.stringify(etape.tests)}`,
       `Désaccord :\n${etape.echecs}`,
-      'Pour chaque désaccord, relis le texte et décide qui a raison : corrige la règle, ou corrige le test. Rends un formulaire complet qui garde tous les tests justes des deux agents.',
+      'Pour chaque désaccord, relis le texte et décide qui a raison : corrige la règle, ou corrige le test. Rends un formulaire complet avec les tests des deux agents, sous les mêmes noms.',
     )
   if (etape.genre === 'corriger')
     fin.push(
       '',
       'CORRECTION : la relecture reproche ceci à la traduction (à vérifier contre le texte) :',
       etape.remarque,
-      'Pars du formulaire ci-dessous, corrige-le, ajoute un test qui montre le défaut, et rends-le complet.',
+      'Pars du formulaire ci-dessous, corrige-le, ajoute un test qui montre le défaut, et rends-le complet. Garde chaque test sous son nom, y compris ceux de la liste « aveugles », à remettre dans « tests ».',
       JSON.stringify(etape.code),
     )
   return [...tete, ...demande, ...fin].filter((l, i, t) => l !== '' || t[i - 1] !== '').join('\n')

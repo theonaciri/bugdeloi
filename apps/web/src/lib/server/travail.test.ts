@@ -253,6 +253,9 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect((await appeler('deposer_travail', { bail: quatre.bail, formulaire: form() })).t).toContain(
       '"critiques"',
     )
+    expect(
+      (await appeler('deposer_travail', { bail: quatre.bail, formulaire: { ...form(), critiques: [{}] } })).t,
+    ).toContain('"critiques"')
     const critiques = [
       { segment: 'A1.1', cas: 'demande à une date inconnue', fiche: 'faux', texte: 'inconnu' },
     ]
@@ -431,12 +434,19 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(deux.t).toContain('tu ne le vois pas')
       expect(deux.t).not.toContain(`définition ${resultat} égal à Absent`)
       echec = 'Assertion failed: désaccord'
-      await appeler('deposer_travail', { bail: deux.bail, formulaire: { tests } })
+      await appeler('deposer_travail', {
+        bail: deux.bail,
+        formulaire: { tests: [...tests, { ...tests[0], nom: 'cas aveugle' }] },
+      })
 
       const trois = await appeler('prendre_travail', { modele: 'c', role })
       expect(trois.t).toContain('Assertion failed: désaccord')
       echec = ''
-      await appeler('deposer_travail', { bail: trois.bail, formulaire: code })
+      // L'arbitre ne peut pas faire disparaître un test du second agent.
+      const perdu = await appeler('deposer_travail', { bail: trois.bail, formulaire: code })
+      expect(perdu.t).toContain('Le test « cas aveugle »')
+      const complet = { ...code, tests: [...tests, { ...tests[0], nom: 'cas aveugle' }] }
+      await appeler('deposer_travail', { bail: trois.bail, formulaire: complet })
       const depots = await db
         .select()
         .from(workSubmission)

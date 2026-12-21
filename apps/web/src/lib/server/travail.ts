@@ -30,7 +30,13 @@ import {
   USAGES,
 } from '@bugdeloi/core/fiche'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
-import { controlerTraduction, lireTraduction, type TraductionForm } from '@bugdeloi/core/traduction'
+import {
+  controlerTraduction,
+  lireTraduction,
+  type TestForm,
+  type TraductionForm,
+  testsPerdus,
+} from '@bugdeloi/core/traduction'
 import {
   type Db,
   DESK_FAMILIES,
@@ -45,7 +51,14 @@ import { and, asc, count, desc, eq, gt, inArray, isNotNull, ne, sql } from 'driz
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
 import { notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
-import { compiler, contratDe, erreurDe, fichier, texteTraduction } from './travail-traduction.ts'
+import {
+  compiler,
+  contratDe,
+  erreurDe,
+  fauteDuTesteur,
+  fichier,
+  texteTraduction,
+} from './travail-traduction.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -331,7 +344,7 @@ function texteCritique(candidate: FicheForm): string {
 function lireCritiques(formulaire: unknown): string[] | null {
   const brut = (formulaire as { critiques?: unknown } | null)?.critiques
   if (!Array.isArray(brut)) return null
-  return brut
+  const lues = brut
     .map((c) => {
       const o = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>
       const champ = (k: string) =>
@@ -350,6 +363,8 @@ function lireCritiques(formulaire: unknown): string[] | null {
     .filter((c) => c.length > 20)
     .map((c) => `Critique : ${c.slice(0, 700)}`)
     .slice(0, 12)
+  // Une liste non vide mais illisible n'est pas une approbation.
+  return brut.length > 0 && lues.length === 0 ? null : lues
 }
 
 // ─── Prendre et déposer ─────────────────────────────────────────────────────────────────────────
@@ -407,7 +422,19 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
   return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
 }
 
+let reexaminees = false
+/** À chaque version en ligne, les traductions écartées faute de déclaration sont réexaminées : une fiche v2 a pu arriver. */
+async function reexaminer(database: Db) {
+  if (reexaminees) return
+  reexaminees = true
+  await database.transaction(
+    (tx) => tx.update(deskTask).set({ priority: 0 }).where(eq(deskTask.priority, -1)),
+    readWrite,
+  )
+}
+
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
+  await reexaminer(database)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -543,6 +570,7 @@ export type Verdict =
   | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
   | { etat: 'texte_change'; identite: Identite }
+  | { etat: 'en_cours' }
   | { etat: 'bail_clos' }
 
 async function bailCourant(tx: Tx, bail: string) {
@@ -861,11 +889,27 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
   }, readWrite)
 }
 
+/** Dépôts en cours de compilation, par bail : un appel répété n'occupe pas une seconde place. */
+const enCours = new Set<string>()
+
+async function deposerTraduction(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+  if (enCours.has(bail)) return { etat: 'en_cours' }
+  enCours.add(bail)
+  try {
+    return await controlerEtDeposer(database, bail, formulaire)
+  } finally {
+    enCours.delete(bail)
+  }
+}
+
+/** Formulaire d'une traduction gardé en base, avec les tests du second agent quand il a déjà travaillé. */
+type TraductionGardee = TraductionForm & { aveugles?: TestForm[] }
+
 /**
  * Traduction ou tests aveugles. La préparation et la compilation se font hors transaction ; l'écriture revérifie
  * ensuite le bail et le texte. L'étape ne peut pas changer entre-temps : seul le porteur du bail la fait avancer.
  */
-async function deposerTraduction(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+async function controlerEtDeposer(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
   const preparation = await database.transaction(async (tx) => {
     const ouvert = await ouvrirDepot(tx, bail)
     if ('etat' in ouvert) return ouvert
@@ -873,7 +917,7 @@ async function deposerTraduction(database: Db, bail: string, formulaire: unknown
     return {
       ...ouvert,
       deja: await lectures(tx, row.id, source.sha256),
-      correction: Boolean(await aCorriger(tx, row.id, source.sha256)),
+      correction: await aCorriger(tx, row.id, source.sha256),
     }
   }, readWrite)
   if ('etat' in preparation) return preparation
@@ -886,7 +930,16 @@ async function deposerTraduction(database: Db, bail: string, formulaire: unknown
   const aveugle = Boolean(code) && !tests && !correction
   const form = lireTraduction(formulaire)
   const segments = decouper(source.html)
-  const erreurs = controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle)
+  const gardee = correction?.form as unknown as TraductionGardee | undefined
+  const attendus = gardee
+    ? [...gardee.tests, ...(gardee.aveugles ?? [])]
+    : code && tests
+      ? [...(code.form as TraductionForm).tests, ...(tests.form as TraductionForm).tests]
+      : []
+  const erreurs = [
+    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle),
+    ...testsPerdus(form, attendus),
+  ]
   const ecrire = (f: (tx: Tx, frais: Ligne) => Promise<Verdict>) =>
     database.transaction(async (tx) => {
       const ouvert = await ouvrirDepot(tx, bail)
@@ -894,17 +947,19 @@ async function deposerTraduction(database: Db, bail: string, formulaire: unknown
     }, readWrite)
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
 
-  const contenu = (f: TraductionForm, content: string, divergences: string[] = []) =>
+  const contenu = (f: TraductionGardee, content: string, divergences: string[] = []) =>
     depotDe(row, identite, source, bail, { form: f, path: `corpus/${path}`, content, divergences })
 
   if (aveugle && code) {
     const programme = code.form as TraductionForm
     const content = fichier(source, contrat, programme, form.tests)
     const resultat = await compiler(content)
-    if (resultat.ok) return ecrire((tx, frais) => retenir(tx, frais, identite, contenu(programme, content)))
-    // Erreur de type dans les tests eux-mêmes : c'est à leur auteur de la corriger, pas à un arbitre.
-    if (resultat.genre === 'COMPILATION')
-      return ecrire((tx, frais) => refuser(tx, frais, identite, [erreurDe(resultat)]))
+    if (resultat.ok)
+      return ecrire((tx, frais) =>
+        retenir(tx, frais, identite, contenu({ ...programme, aveugles: form.tests }, content)),
+      )
+    const faute = fauteDuTesteur(resultat, content)
+    if (faute) return ecrire((tx, frais) => refuser(tx, frais, identite, [faute]))
     return ecrire(async (tx) => {
       await attendre(tx, contenu(form, content, [resultat.diagnostic]), PRIORITE.arbitrage)
       return { etat: 'accepte', suite: 'arbitrage', identite }

@@ -288,6 +288,21 @@ function blocTest(t: TestForm, d: Declaration, dateDebut: string, article: strin
   ]
 }
 
+/** Phrase qui ouvre les tests du second agent dans le fichier. */
+export const DEBUT_AVEUGLES =
+  "Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface."
+
+/** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
+export function testsPerdus(form: TraductionForm, attendus: TestForm[]): Erreur[] {
+  const presents = new Set(form.tests.map((t) => nomType(t.nom)))
+  return attendus
+    .filter((t) => !presents.has(nomType(t.nom)))
+    .map((t) => ({
+      code: 'TEST_PERDU',
+      message: `Le test « ${t.nom} » (${t.sens}) a disparu. Remets-le sous le même nom ; si son résultat attendu est faux, corrige-le et explique pourquoi dans « sens ».`,
+    }))
+}
+
 export interface Assemblage {
   num: string
   legiarti: string
@@ -306,6 +321,7 @@ export function assembler(
   aveugles: TestForm[] = [],
 ): string {
   const article = `Article ${a.num}`
+  const datee = d.entrees.some((e) => e.nom === 'date_d_application')
   const fin = a.dateFin && !a.dateFin.startsWith('2999') ? a.dateFin : null
   const champ = [
     ...d.champ,
@@ -332,9 +348,14 @@ export function assembler(
     ...champ,
     '',
     `champ d'application ${d.scope}:`,
-    `  # ${article}, ${a.legiarti} : début de validité de la version.`,
-    `  assertion date_d_application >= |${a.dateDebut}|`,
-    ...(fin
+    // Quelques interfaces anciennes n'ont pas cette entrée : la borne n'y est pas exprimable.
+    ...(datee
+      ? [
+          `  # ${article}, ${a.legiarti} : début de validité de la version.`,
+          `  assertion date_d_application >= |${a.dateDebut}|`,
+        ]
+      : []),
+    ...(fin && datee
       ? [
           `  # ${article}, ${a.legiarti} : fin de validité de la version.`,
           `  assertion date_d_application < |${fin}|`,
@@ -349,7 +370,7 @@ export function assembler(
     ...(aveugles.length
       ? [
           '',
-          "Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.",
+          DEBUT_AVEUGLES,
           '',
           '```catala',
           ...aveugles.flatMap((t) => blocTest(t, d, a.dateDebut, article, 'Aveugle')),

@@ -141,6 +141,11 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           'Ce bail est clos ou inconnu : la tâche a été déposée, rendue ou reprise. Appelle prendre_travail.',
           true,
         )
+      if (verdict.etat === 'en_cours')
+        return texte(
+          'Ton dépôt précédent est encore en compilation. Attends sa réponse, puis continue.',
+          true,
+        )
       if (verdict.etat === 'confronter') return texte(verdict.texte)
       if (verdict.etat === 'refuse') {
         const points = verdict.erreurs.slice(0, 25).map((e, i) => `${i + 1}. ${e.message}`)
