@@ -1,0 +1,114 @@
+#### Article R314-8|LEGIARTI000032807618
+
+Lorsqu'il s'agit d'une opération d'escompte, le taux de période s'entend du rapport qui s'établit entre les intérêts et frais divers dus par l'emprunteur au titre de l'escompte et le montant de l'effet escompté. La période est égale au nombre de jours de calendrier, de la date de négociation exclue jusqu'à la date réelle d'échéance de l'effet incluse ; cette période ne peut être retenue pour une durée inférieure à dix jours.
+
+Interface `ConsoR314_8@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+Pour une opération d'escompte, l'appelant fournit les dates de négociation et d'échéance réelle de l'effet, ainsi que les intérêts et frais divers dus au titre de l'escompte et le montant de l'effet escompté. La sortie donne le nombre de jours courus, la période retenue (plancher de dix jours) et le taux de période.
+
+```catala
+déclaration champ d'application ConsoR314_8:
+  entrée date_d_application contenu date
+  entrée date_de_négociation contenu date
+  entrée date_réelle_d_échéance_de_l_effet contenu date
+  entrée intérêts_et_frais_divers_dus_au_titre_de_l_escompte contenu argent
+  entrée montant_de_l_effet_escompté contenu argent
+  résultat nombre_de_jours_de_calendrier_courus contenu entier
+  résultat période_retenue_en_jours contenu entier
+  résultat taux_de_période contenu décimal
+
+champ d'application ConsoR314_8:
+  # LEGIARTI000032807618, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # Cohérence des entrées : la période court de la date de négociation exclue à la date réelle d'échéance incluse, donc la négociation précède ou égale l'échéance.
+  assertion date_de_négociation <= date_réelle_d_échéance_de_l_effet
+  # LEGIARTI000032807618, article R314-8 : « La période est égale au nombre de jours de calendrier, de la date de négociation exclue jusqu'à la date réelle d'échéance de l'effet incluse ».
+  définition nombre_de_jours_de_calendrier_courus égal à
+    entier de ((date_réelle_d_échéance_de_l_effet - date_de_négociation) / 1 jour)
+  # LEGIARTI000032807618, article R314-8 : « cette période ne peut être retenue pour une durée inférieure à dix jours ».
+  définition période_retenue_en_jours égal à si nombre_de_jours_de_calendrier_courus < 10 alors 10 sinon nombre_de_jours_de_calendrier_courus
+  # LEGIARTI000032807618, article R314-8 : « le taux de période s'entend du rapport qui s'établit entre les intérêts et frais divers dus par l'emprunteur au titre de l'escompte et le montant de l'effet escompté ».
+  # TODO juridique : le texte ne fixe pas d'arrondi du taux de période ; le rapport est rendu sans arrondi explicite.
+  définition taux_de_période égal à
+    intérêts_et_frais_divers_dus_au_titre_de_l_escompte / montant_de_l_effet_escompté
+
+#[test]
+déclaration champ d'application TestConsoR314_8PériodeCourue:
+  cas champ d'application ConsoR314_8
+
+champ d'application TestConsoR314_8PériodeCourue:
+  # LEGIARTI000032807618, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2 au 31 janvier inclus = 30 jours, 10 € / 1 000 € = 0,01.
+  définition cas.date_de_négociation égal à |2016-01-01|
+  définition cas.date_réelle_d_échéance_de_l_effet égal à |2016-01-31|
+  définition cas.intérêts_et_frais_divers_dus_au_titre_de_l_escompte égal à 10 €
+  définition cas.montant_de_l_effet_escompté égal à 1 000 €
+  assertion cas.nombre_de_jours_de_calendrier_courus = 30
+  assertion cas.période_retenue_en_jours = 30
+  assertion cas.taux_de_période = 0,01
+
+#[test]
+déclaration champ d'application TestConsoR314_8PériodePlancher:
+  cas champ d'application ConsoR314_8
+
+champ d'application TestConsoR314_8PériodePlancher:
+  # LEGIARTI000032807618, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2 au 5 mars inclus = 4 jours, ramenés au plancher de 10 jours, 25 € / 500 € = 0,05.
+  définition cas.date_de_négociation égal à |2016-03-01|
+  définition cas.date_réelle_d_échéance_de_l_effet égal à |2016-03-05|
+  définition cas.intérêts_et_frais_divers_dus_au_titre_de_l_escompte égal à 25 €
+  définition cas.montant_de_l_effet_escompté égal à 500 €
+  assertion cas.nombre_de_jours_de_calendrier_courus = 4
+  assertion cas.période_retenue_en_jours = 10
+  assertion cas.taux_de_période = 0,05
+
+#[test]
+déclaration champ d'application TestConsoR314_8DixJoursExacts:
+  cas champ d'application ConsoR314_8
+
+champ d'application TestConsoR314_8DixJoursExacts:
+  # LEGIARTI000032807618, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2 au 11 mars inclus = 10 jours, plancher atteint sans être dépassé, 15 € / 250 € = 0,06.
+  définition cas.date_de_négociation égal à |2016-03-01|
+  définition cas.date_réelle_d_échéance_de_l_effet égal à |2016-03-11|
+  définition cas.intérêts_et_frais_divers_dus_au_titre_de_l_escompte égal à 15 €
+  définition cas.montant_de_l_effet_escompté égal à 250 €
+  assertion cas.nombre_de_jours_de_calendrier_courus = 10
+  assertion cas.période_retenue_en_jours = 10
+  assertion cas.taux_de_période = 0,06
+
+#[test]
+déclaration champ d'application TestConsoR314_8DateIdentique:
+  cas champ d'application ConsoR314_8
+
+champ d'application TestConsoR314_8DateIdentique:
+  # LEGIARTI000032807618, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'égalité des bornes est admise, 0 jour ramené à 10, 0 € / 200 € = 0,0.
+  définition cas.date_de_négociation égal à |2016-04-01|
+  définition cas.date_réelle_d_échéance_de_l_effet égal à |2016-04-01|
+  définition cas.intérêts_et_frais_divers_dus_au_titre_de_l_escompte égal à 0 €
+  définition cas.montant_de_l_effet_escompté égal à 200 €
+  assertion cas.nombre_de_jours_de_calendrier_courus = 0
+  assertion cas.période_retenue_en_jours = 10
+  assertion cas.taux_de_période = 0,0
+
+#[test]
+déclaration champ d'application TestConsoR314_8AnnéeBissextile:
+  cas champ d'application ConsoR314_8
+
+champ d'application TestConsoR314_8AnnéeBissextile:
+  # LEGIARTI000032807618, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2 février au 1er mars 2016 inclus = 29 jours (année bissextile), 290 € / 1 000 € = 0,29.
+  définition cas.date_de_négociation égal à |2016-02-01|
+  définition cas.date_réelle_d_échéance_de_l_effet égal à |2016-03-01|
+  définition cas.intérêts_et_frais_divers_dus_au_titre_de_l_escompte égal à 290 €
+  définition cas.montant_de_l_effet_escompté égal à 1 000 €
+  assertion cas.nombre_de_jours_de_calendrier_courus = 29
+  assertion cas.période_retenue_en_jours = 29
+  assertion cas.taux_de_période = 0,29
+```
