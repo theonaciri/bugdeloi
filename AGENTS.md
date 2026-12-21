@@ -63,9 +63,9 @@ journaux. Toute modification du guidage attend l’approbation de CodeRabbit.
 
 - Après une correction, lance bun run lint depuis la racine et applique le formatage Biome aux seuls fichiers modifiés.
 
-- Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse. Cite Interface `Nom@vN` dans la prose hors des blocs Catala.
+- Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse. Cite Interface `Nom@vN` dans la prose hors des blocs Catala. Avant le dépôt, actualise main et refais ce contrôle contre la fiche déjà fusionnée et intacte. Dépose toute fiche nouvelle ou modifiée dans une PR séparée, à fusionner avant la traduction.
 
-- Avant le dépôt, actualise main et cherche le LEGIARTI et les noms de types dans tout le corpus. Signale les collisions au guichet.
+- Avant le dépôt, actualise main et cherche dans toutes les traductions du corpus le LEGIARTI en titre d’article (une simple citation n’est pas un doublon) et le nom de chaque structure, énumération et champ d’application déclaré. Signale les collisions au guichet.
 
 ## 2. Glossaire
 
