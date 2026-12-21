@@ -6,7 +6,7 @@
  * 3. si le code échoue à ces tests, un troisième agent reçoit le tout et tranche d'après le texte.
  * La compilation se fait hors transaction : elle dure quelques secondes et ne doit tenir aucun verrou.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ArticleSource, Erreur, Mesure, Segment } from '@bugdeloi/core/fiche'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -29,6 +29,34 @@ export interface Contrat {
   analyse: string
   /** Empreinte de la fiche entière : une convention d'unité peut changer sans que les types changent. */
   empreinte: string
+}
+
+/** Mêmes clés que l'anti-doublon de check-corpus-pr.ts : catégorie et nom, blocs Catala seulement, hors tests. */
+function declarationsDe(code: string): string[] {
+  return [
+    ...code.matchAll(/^\s*déclaration\s+(structure|énumération|champ d'application)\s+([^\s:]+)\s*:/gm),
+  ].flatMap((m) => (m[2] && !m[2].startsWith('Test') ? [`${m[1]} ${m[2]}`] : []))
+}
+
+let declarees: Set<string> | null = null
+/** Déclarations de tout le corpus, interfaces partagées comprises. À appeler avant d'ouvrir une transaction. */
+export function chargerDeclarations(): Set<string> {
+  if (declarees) return declarees
+  declarees = new Set()
+  const racine = resolveCorpusRoot()
+  if (!racine) return declarees
+  for (const rel of readdirSync(racine, { recursive: true, encoding: 'utf8' })) {
+    if (!rel.endsWith('.catala_fr')) continue
+    for (const bloc of readFileSync(join(racine, rel), 'utf8').matchAll(/```catala\n([\s\S]*?)```/g))
+      for (const cle of declarationsDe(bloc[1] ?? '')) declarees.add(cle)
+  }
+  return declarees
+}
+
+/** Un type de cette interface existe déjà dans le corpus : la fiche doit d'abord changer de noms, en v2. */
+export function nomDejaPris(d: Declaration): string | null {
+  const prises = chargerDeclarations()
+  return declarationsDe([d.types, ...d.champ].join('\n')).find((cle) => prises.has(cle)) ?? null
 }
 
 /** Interface figée et analyse de l'article. `null` si la fiche ne porte pas de déclaration Catala lisible. */
@@ -81,28 +109,52 @@ async function placeLibre<T>(f: () => Promise<T>): Promise<T> {
 }
 
 export type Compilation =
-  { ok: true } | { ok: false; genre: 'COMPILATION' | 'TEST_ECHOUE'; diagnostic: string }
+  | { ok: true }
+  | {
+      ok: false
+      genre: 'COMPILATION' | 'TEST_ECHOUE'
+      /** Résumé pour l'agent. */
+      diagnostic: string
+      /** Toutes les lignes que Catala met en cause, lues dans la sortie complète : elles décident du destinataire. */
+      lignes: number[]
+    }
 
 /** Le service refuse au-delà de 384 Kio : mieux vaut le dire à l'agent que l'inviter à renvoyer le même fichier. */
 const TAILLE_MAX = 300 * 1024
 
 const REPERE = /article\.catala_fr:(\d+)/g
 
-/** Garde les messages utiles et montre la ligne visée : un petit modèle corrige alors sans deviner. */
+/**
+ * Garde les messages utiles et montre la ligne visée : un petit modèle corrige alors sans deviner. Une seule faute
+ * en déclenche souvent vingt dans les tests : les messages identiques sont regroupés, la première ligne fautive
+ * d'abord.
+ */
 export function resumer(sortie: string, source: string): string {
   const lignes = source.split('\n')
-  const vues = new Set<number>()
-  const utiles = sortie
-    .split('\n')
-    .filter((l) => !/^\s*\$ |[┏┓┗┛]|^\s*┃|passed \(|^\s*$/.test(l))
-    .map((l) => l.replace(/\/opt\/\S+/g, ''))
-  const reperes = [...sortie.matchAll(REPERE)].flatMap((m) => {
-    const n = Number(m[1])
-    if (vues.has(n) || vues.size >= 6) return []
-    vues.add(n)
-    return [`ligne ${n} : ${lignes[n - 1]?.trim() ?? ''}`]
-  })
-  return [...utiles.join('\n').slice(0, 2600).split('\n'), ...reperes].join('\n')
+  const autres: string[] = []
+  const messages = new Map<string, { ligne: number; fois: number }>()
+  for (const brute of sortie.split('\n')) {
+    if (/^\s*\$ |[┏┓┗┛]|^\s*┃|passed \(|^\s*$/.test(brute)) continue
+    const l = brute.replace(/\/opt\/\S+/g, '').trim()
+    const m = /^article\.catala_fr:(\d+)[\d.-]*\s+(.+)$/.exec(l)
+    if (!m?.[1] || !m[2]) {
+      autres.push(l)
+      continue
+    }
+    const ligne = Number(m[1])
+    const vu = messages.get(m[2])
+    if (vu) messages.set(m[2], { ...vu, ligne: Math.min(vu.ligne, ligne), fois: vu.fois + 1 })
+    else messages.set(m[2], { ligne, fois: 1 })
+  }
+  const tries = [...messages]
+    .sort(([, x], [, y]) => x.ligne - y.ligne)
+    .slice(0, 8)
+    .map(
+      ([texte, { ligne, fois }]) =>
+        `article.catala_fr:${ligne} ${texte.slice(0, 400)}${fois > 1 ? ` (${fois} fois)` : ''}\n    ligne ${ligne} : ${lignes[ligne - 1]?.trim() ?? ''}`,
+    )
+  // Le contexte est borné à part : il ne chasse jamais la première faute localisée.
+  return [autres.join('\n').slice(0, 700), ...tries].filter(Boolean).join('\n').slice(0, 4400)
 }
 
 /**
@@ -112,11 +164,11 @@ export function resumer(sortie: string, source: string): string {
 export function fauteDuTesteur(c: Extract<Compilation, { ok: false }>, source: string): Erreur | null {
   if (c.genre !== 'COMPILATION') return null
   const debut = source.slice(0, source.indexOf(DEBUT_AVEUGLES)).split('\n').length
-  const lignes = [...c.diagnostic.matchAll(REPERE)].map((m) => Number(m[1]))
+  const { lignes } = c
   if (lignes.length === 0 || lignes.some((n) => n < debut)) return null
   const messages = c.diagnostic
     .split('\n')
-    .filter((l) => /article\.catala_fr:|[Ee]rror|expected|unexpected/.test(l) && !/^ligne \d/.test(l))
+    .filter((l) => /article\.catala_fr:|[Ee]rror|expected|unexpected/.test(l) && !/^\s*ligne \d/.test(l))
   const source_ = source.split('\n')
   const vues = [...new Set(lignes)].slice(0, 6).map((n) => `ligne ${n} : ${source_[n - 1]?.trim() ?? ''}`)
   return {
@@ -131,12 +183,14 @@ export async function compiler(content: string): Promise<Compilation> {
       ok: false,
       genre: 'COMPILATION',
       diagnostic: 'Le fichier dépasse 300 Kio : raccourcis le code et garde seulement les tests utiles.',
+      lignes: [],
     }
   const r = await placeLibre(() =>
     runViaSandboxService(SANDBOX(), { files: { [ENTREE]: content }, entryFile: ENTREE }),
   )
   if (r.exitCode === 0) return { ok: true }
-  if (r.timedOut) return { ok: false, genre: 'COMPILATION', diagnostic: 'Le programme dépasse 10 secondes.' }
+  if (r.timedOut)
+    return { ok: false, genre: 'COMPILATION', diagnostic: 'Le programme dépasse 10 secondes.', lignes: [] }
   const sortie = `${r.stdout}\n${r.stderr}`
   // Un conflit de règles ou un cas non couvert est un échec de test, pas une faute d'écriture.
   const execute = /scope (?!compilation)\S+ failed|Assertion failed/.test(sortie)
@@ -144,6 +198,7 @@ export async function compiler(content: string): Promise<Compilation> {
     ok: false,
     genre: execute && !/compilation failed/.test(sortie) ? 'TEST_ECHOUE' : 'COMPILATION',
     diagnostic: resumer(sortie, content),
+    lignes: [...sortie.matchAll(REPERE)].map((m) => Number(m[1])),
   }
 }
 
@@ -185,11 +240,21 @@ const SYNTAXE = `CATALA EN BREF
   selon revenu sous forme
   -- Présent contenu r : r < 1 500 €
   -- Absent : faux
+- « Constructor name is ambiguous » : deux énumérations ont cette variante, écris NomDeLÉnumération.Variante, dans le code comme dans les tests.
 - Mets entre parenthèses un « selon » ou un « si » placé dans une autre expression. Un motif ne s'imbrique pas.
 - si … alors … sinon … ; et, ou, non ; = < > <= >= ; + - * /.
 - Date plus un délai : Date.ajout_arrondi_inférieur de début, 2 mois   (aussi 15 jour, 1 an). Compare des dates, jamais des jours à des mois.
 - Listes : nombre de liste ; existe x parmi liste tel que x.champ > 0 € ; pour tout x parmi liste on a condition ; Argent.somme de (transforme chaque x parmi liste en x.montant).
-- entier vers décimal : décimal de n. Montant × taux : 1 000 € * 0,25.
+- Un entier et un décimal ne se mélangent pas : 7 / 2 vaut 3,5 ; décimal de n convertit ; entier de 3,5 vaut 3 (partie entière). Majorité sans division : 2 * voix > membres.
+- Montant × taux : 20,09 € * 0,10 vaut 2,01 €, arrondi au centime. Pour vérifier un plafond en %, compare sans arrondi : 10,0 * décimal de montant <= décimal de base.
+- Bibliothèque, sans rien importer (les éléments d'une liste se comptent à partir de 1) :
+  Liste.premier_élément de l, Liste.dernier_élément de l, Liste.nième_élément de l, 2 : rendent Présent contenu x, ou Absent s'il n'existe pas. Liste.inverse de l.
+  liste de x parmi l tel que x > 4 : filtre. Entier.max de a, b.
+  Argent.max de a, b ; Argent.plafond de montant, maximum ; Argent.plancher de montant, minimum ; Argent.positif de (a - b) ; Argent.arrondi_par_défaut de m, Argent.arrondi_par_excès de m (à l'euro).
+  Décimal.troncature de d ; Décimal.arrondi_par_excès de d.
+  Date.accès_année de d ; Date.dernier_jour_du_mois de d ; Date.soustraction_arrondi_inférieur de d, 1 mois ; Date.est_assez_âgé_arrondi_inférieur de naissance, 18 an, jour. Nombre de jours : entier de ((fin - début) / 1 jour).
+- Une durée négative s'écrit avec une soustraction de date. Il n'existe pas de calendrier des jours ouvrés : reçois la date ou la liste des jours en entrée.
+- Pas de fonction dans une règle : mets le calcul dans une variable interne, une par étape.
 - Commentaire : # texte. Aucune chaîne de caractères n'existe.`
 
 const EXEMPLE_CODE = `{

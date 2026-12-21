@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { decouper, relever } from './fiche.ts'
-import { assembler, controlerTraduction, lireDeclaration, lireTraduction } from './traduction.ts'
+import { accorder, assembler, controlerTraduction, lireDeclaration, lireTraduction } from './traduction.ts'
 
 const bloc = `déclaration énumération CgiA1Issue:
   -- MontantDéterminé contenu argent
@@ -104,6 +104,24 @@ test('refuse un résultat non défini, une borne non testée et du code hors de 
   const sans = juste.tests.map((t) => ({ ...t, entrees: {} }))
   expect(codes({ ...juste, tests: sans })).toContain('ENTREE_MANQUANTE')
   for (const vide of [null, {}, 'x', []]) expect(codes(vide)).toContain('TESTS_INSUFFISANTS')
+})
+
+test('rend aux tests les noms exacts de l’interface', () => {
+  const [un] = juste.tests
+  const lu = accorder(
+    lireTraduction({ tests: [{ ...un, entrees: { Revenu: '1 €' }, resultats: { AIDE: 'x' } }] }),
+    d,
+  )
+  expect(lu.tests[0]?.entrees).toEqual({ revenu: '1 €' })
+  expect(lu.tests[0]?.resultats).toEqual({ aide: 'x' })
+  // Deux écritures du même nom : aucune valeur n'est choisie en silence, le contrôle refuse l'alias.
+  const doubles: Record<string, string>[] = [
+    { revenu: '1 €', Revenu: '2 €' },
+    { Revenu: '2 €', revenu: '1 €' },
+    { REVENU: '1 €', Revenu: '2 €' },
+  ]
+  for (const entrees of doubles)
+    expect(accorder(lireTraduction({ tests: [{ ...un, entrees }] }), d).tests[0]?.entrees).toEqual(entrees)
 })
 
 test('le second agent ne rend que des tests', () => {

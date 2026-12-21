@@ -150,6 +150,14 @@ test('écrit une fiche hors périmètre sans interface ni mot qui ouvrirait une 
 test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier » à chaque résultat', () => {
   const form = {
     ...juste,
+    regles: [
+      ...juste.regles,
+      {
+        segments: ['A1.1'],
+        si: 'appréciation_lecture_1 est « jour exclu »',
+        alors: 'recevable est faux le dernier jour',
+      },
+    ],
     ambiguites: [
       {
         segment: 'A1.1',
@@ -162,7 +170,9 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     ],
   }
   expect(codes(form)).toEqual([])
+  expect(codes({ ...form, regles: juste.regles })).toEqual(['LECTURE_SANS_EFFET'])
   const { path, content } = rendre(source, lireFormulaire(form), options)
+  expect(content).toContain('-- FaitNonRenseigné')
   expect(
     sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
   ).toEqual([])

@@ -597,6 +597,12 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   for (const a of form.ambiguites) {
     if (!texteSegment.has(a.segment))
       refuse('SEGMENT_INCONNU', `Ambiguïté : segment « ${a.segment} » inconnu.`)
+    const numero = form.ambiguites.indexOf(a) + 1
+    if (!regles.some((r) => new RegExp(`lecture[ _]${numero}(?!\\d)`, 'i').test(r)))
+      refuse(
+        'LECTURE_SANS_EFFET',
+        `Ambiguïté ${numero} : aucune règle ne dit ce que devient le résultat selon la lecture choisie. Écris une règle par lecture (« si appréciation_lecture_${numero} est … »), et une règle « à qualifier » quand aucune n'est choisie.`,
+      )
     const issues = new Set(a.lectures.map((l) => cle(l.resultat)).filter(Boolean))
     if (a.lectures.length < 2 || a.lectures.some((l) => !l.lecture || !l.exemple) || issues.size < 2)
       refuse(
@@ -664,8 +670,7 @@ export function rendre(
     id = `${scope}@v1`
     out.push(`\`${id}\``, '', '```catala', ...declaration(scope, form), '```', '')
     out.push(
-      "Toute entrée peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu et le fait accompli à une date inconnue. Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`)" +
-        (form.ambiguites.length ? ' et le cas que le texte ne tranche pas (`ÀQualifier`).' : '.'),
+      "Toute entrée peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu, le fait accompli à une date inconnue et le fait dont on ignore s'il a eu lieu (`FaitNonRenseigné`). Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`) et le cas que le texte ne tranche pas (`ÀQualifier`).",
       '',
       '### Entrées',
       '',
@@ -789,6 +794,7 @@ export function declaration(scope: string, form: FicheForm): string[] {
       ['FaitLe', ' contenu date'],
       ['FaitNonAccompli', ''],
       ['FaitÀDateInconnue', ''],
+      ['FaitNonRenseigné', ''],
     ] as const)
       out.push(`  -- ${variante(nom, 'FaitDaté')}${suite}`)
     out.push('')
@@ -812,7 +818,7 @@ export function declaration(scope: string, form: FicheForm): string[] {
     out.push(`  -- ${r.court}Déterminé contenu ${contenu(r.type).texte}`)
     out.push(`  -- ${r.court}HorsChamp`)
     out.push(`  -- ${r.court}DonnéeManquante`)
-    if (form.ambiguites.length) out.push(`  -- ${r.court}ÀQualifier`)
+    out.push(`  -- ${r.court}ÀQualifier`)
     out.push('')
   }
   if (form.ambiguites.length) {
