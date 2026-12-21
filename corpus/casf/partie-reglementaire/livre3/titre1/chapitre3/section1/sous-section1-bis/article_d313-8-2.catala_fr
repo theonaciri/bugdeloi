@@ -1,0 +1,129 @@
+#### Article D313-8-2|LEGIARTI000032723086
+
+Les opérations de regroupement d'établissements ou de services sociaux et médico-sociaux qui ne requièrent aucun financement public ne sont pas soumises à autorisation si elles n'entraînent ni extension ni transformation. Dans ce cas, elles sont portées à la connaissance des autorités ayant délivré l'autorisation des établissements ou services regroupés et donnent lieu à une actualisation des données figurant dans l'arrêté d'autorisation.
+
+Interface `CasfD313_8_2@v1`. Version applicable à compter du 2016-06-18, sans date de fin connue.
+
+L'appelant indique si le regroupement requiert un financement public, s'il entraîne une extension ou une transformation, et si les deux obligations de la phrase 2 (information des autorités et actualisation des données de l'arrêté) sont remplies. La sortie vaut `RegroupementNonSoumisEtObligationsRespectées` ou `RegroupementNonSoumisEtObligationsNonRespectées` pour un regroupement non soumis, et `RégimeNonRégléParCetArticle` hors de cette exemption, sans conclure pour autant à une obligation d'autorisation.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CasfD313_8_2IssueRegroupement:
+  -- RegroupementNonSoumisEtObligationsRespectées
+  -- RegroupementNonSoumisEtObligationsNonRespectées
+  -- RégimeNonRégléParCetArticle
+
+déclaration champ d'application CasfD313_8_2:
+  entrée date_d_application contenu date
+  entrée regroupement_requiert_financement_public contenu booléen
+  entrée regroupement_entraîne_extension contenu booléen
+  entrée regroupement_entraîne_transformation contenu booléen
+  entrée regroupement_porté_à_connaissance_des_autorités contenu booléen
+  entrée données_arrêté_actualisées contenu booléen
+  résultat issue_regroupement contenu CasfD313_8_2IssueRegroupement
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CasfD313_8_2:
+  # LEGIARTI000032723086, version applicable du 2016-06-18 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-06-18|
+
+  # Article D313-8-2, phrase 1 : le regroupement sans financement public et sans extension ni transformation n'est pas soumis à autorisation.
+  # Article D313-8-2, phrase 2 : dans ce cas, il est porté à la connaissance des autorités et les données de l'arrêté sont actualisées.
+  définition issue_regroupement sous condition non regroupement_requiert_financement_public et non regroupement_entraîne_extension et non regroupement_entraîne_transformation et regroupement_porté_à_connaissance_des_autorités et données_arrêté_actualisées conséquence égal à RegroupementNonSoumisEtObligationsRespectées
+
+  # Article D313-8-2, phrase 2 : dans le même cas, l'une au moins des deux obligations n'est pas respectée.
+  définition issue_regroupement sous condition non regroupement_requiert_financement_public et non regroupement_entraîne_extension et non regroupement_entraîne_transformation et (non regroupement_porté_à_connaissance_des_autorités ou non données_arrêté_actualisées) conséquence égal à RegroupementNonSoumisEtObligationsNonRespectées
+
+  # Article D313-8-2, phrase 1 : hors de cette exemption, l'article ne règle pas le régime du regroupement.
+  définition issue_regroupement sous condition regroupement_requiert_financement_public ou regroupement_entraîne_extension ou regroupement_entraîne_transformation conséquence égal à RégimeNonRégléParCetArticle
+
+#[test]
+déclaration champ d'application TestRegroupementNonSoumisObligationsRespectées:
+  cas champ d'application CasfD313_8_2
+
+champ d'application TestRegroupementNonSoumisObligationsRespectées:
+  # LEGIARTI000032723086, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; financement public non requis, ni extension ni transformation, obligations de la phrase 2 respectées.
+  définition cas.regroupement_requiert_financement_public égal à faux
+  définition cas.regroupement_entraîne_extension égal à faux
+  définition cas.regroupement_entraîne_transformation égal à faux
+  définition cas.regroupement_porté_à_connaissance_des_autorités égal à vrai
+  définition cas.données_arrêté_actualisées égal à vrai
+  assertion cas.issue_regroupement = RegroupementNonSoumisEtObligationsRespectées
+
+#[test]
+déclaration champ d'application TestRegroupementNonSoumisObligationsNonRespectées:
+  cas champ d'application CasfD313_8_2
+
+champ d'application TestRegroupementNonSoumisObligationsNonRespectées:
+  # LEGIARTI000032723086, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le regroupement non soumis n'est pas porté à la connaissance des autorités.
+  définition cas.regroupement_requiert_financement_public égal à faux
+  définition cas.regroupement_entraîne_extension égal à faux
+  définition cas.regroupement_entraîne_transformation égal à faux
+  définition cas.regroupement_porté_à_connaissance_des_autorités égal à faux
+  définition cas.données_arrêté_actualisées égal à vrai
+  assertion cas.issue_regroupement = RegroupementNonSoumisEtObligationsNonRespectées
+
+#[test]
+déclaration champ d'application TestRegroupementNonSoumisDonnéesNonActualisées:
+  cas champ d'application CasfD313_8_2
+
+champ d'application TestRegroupementNonSoumisDonnéesNonActualisées:
+  # LEGIARTI000032723086, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les données de l'arrêté ne sont pas actualisées.
+  définition cas.regroupement_requiert_financement_public égal à faux
+  définition cas.regroupement_entraîne_extension égal à faux
+  définition cas.regroupement_entraîne_transformation égal à faux
+  définition cas.regroupement_porté_à_connaissance_des_autorités égal à vrai
+  définition cas.données_arrêté_actualisées égal à faux
+  assertion cas.issue_regroupement = RegroupementNonSoumisEtObligationsNonRespectées
+
+#[test]
+déclaration champ d'application TestFinancementPublicRequis:
+  cas champ d'application CasfD313_8_2
+
+champ d'application TestFinancementPublicRequis:
+  # LEGIARTI000032723086, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un financement public est requis, l'exemption ne s'applique pas.
+  définition cas.regroupement_requiert_financement_public égal à vrai
+  définition cas.regroupement_entraîne_extension égal à faux
+  définition cas.regroupement_entraîne_transformation égal à faux
+  définition cas.regroupement_porté_à_connaissance_des_autorités égal à vrai
+  définition cas.données_arrêté_actualisées égal à vrai
+  assertion cas.issue_regroupement = RégimeNonRégléParCetArticle
+
+#[test]
+déclaration champ d'application TestExtension:
+  cas champ d'application CasfD313_8_2
+
+champ d'application TestExtension:
+  # LEGIARTI000032723086, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le regroupement entraîne une extension, l'exemption ne s'applique pas.
+  définition cas.regroupement_requiert_financement_public égal à faux
+  définition cas.regroupement_entraîne_extension égal à vrai
+  définition cas.regroupement_entraîne_transformation égal à faux
+  définition cas.regroupement_porté_à_connaissance_des_autorités égal à vrai
+  définition cas.données_arrêté_actualisées égal à vrai
+  assertion cas.issue_regroupement = RégimeNonRégléParCetArticle
+
+#[test]
+déclaration champ d'application TestTransformation:
+  cas champ d'application CasfD313_8_2
+
+champ d'application TestTransformation:
+  # LEGIARTI000032723086, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le regroupement entraîne une transformation, l'exemption ne s'applique pas.
+  définition cas.regroupement_requiert_financement_public égal à faux
+  définition cas.regroupement_entraîne_extension égal à faux
+  définition cas.regroupement_entraîne_transformation égal à vrai
+  définition cas.regroupement_porté_à_connaissance_des_autorités égal à vrai
+  définition cas.données_arrêté_actualisées égal à vrai
+  assertion cas.issue_regroupement = RégimeNonRégléParCetArticle
+```

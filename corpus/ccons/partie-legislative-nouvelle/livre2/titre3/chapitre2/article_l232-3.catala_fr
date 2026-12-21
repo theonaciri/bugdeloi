@@ -1,0 +1,113 @@
+#### Article L232-3|LEGIARTI000032226433
+
+Nonobstant toute stipulation contraire, le consommateur ne peut être privé de la protection que lui assurent les dispositions prises par un Etat membre de l'Union européenne en application de la directive 2011/83/UE du Parlement européen et du Conseil du 25 octobre 2011 relative aux droits des consommateurs, modifiant la directive 93/13/CEE du Conseil et la directive 1999/44/CE du Parlement européen et du Conseil et abrogeant la directive 85/577/CEE du Conseil et la directive 97/7/CE du Parlement européen et du Conseil, lorsque le contrat conclu à distance ou hors établissement présente un lien étroit avec le territoire de cet Etat.
+
+Interface `ConsoL232_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et qualifie en fait, pour chaque condition, si elle est établie vraie, établie fausse, ou non établie (`Absent`) ; la sortie distingue la protection assurée, le hors-champ et le cas à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL232_3Protection:
+  -- ConsoL232_3ProtectionAssurée
+  -- ConsoL232_3ProtectionHorsChamp
+  -- ConsoL232_3ProtectionÀQualifier
+
+déclaration champ d'application ConsoL232_3:
+  entrée date_d_application contenu date
+  entrée contrat_conclu_à_distance_ou_hors_établissement contenu optionnel de booléen
+  entrée contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre contenu optionnel de booléen
+  résultat protection_contre_la_privation contenu ConsoL232_3Protection
+  interne condition_de_conclusion_écartée contenu booléen
+  interne condition_de_lien_étroit_écartée contenu booléen
+  interne les_deux_conditions_remplies contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL232_3:
+  # LEGIARTI000032226433, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032226433, alinéa unique : « lorsque le contrat conclu à distance ou hors établissement … ».
+  # La condition n’est écartée que si le fait est établi faux ; un fait non établi ne l’écarte pas.
+  définition condition_de_conclusion_écartée égal à
+    selon contrat_conclu_à_distance_ou_hors_établissement sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # LEGIARTI000032226433, alinéa unique : « … présente un lien étroit avec le territoire de cet Etat. ».
+  # Le lien est qualifié en fait par l’appelant ; la présomption de l’article L. 231-1 n’est pas recalculée ici.
+  définition condition_de_lien_étroit_écartée égal à
+    selon contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # LEGIARTI000032226433, alinéa unique : les deux conditions cumulatives doivent être établies vraies.
+  définition les_deux_conditions_remplies égal à (contrat_conclu_à_distance_ou_hors_établissement = Présent contenu vrai) et (contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre = Présent contenu vrai)
+
+  # LEGIARTI000032226433, alinéa unique : « le consommateur ne peut être privé de la protection … ».
+  # « Nonobstant toute stipulation contraire » n’ajoute pas de condition : une clause contraire n’écarte pas la protection.
+  définition protection_contre_la_privation égal à
+    si condition_de_conclusion_écartée ou condition_de_lien_étroit_écartée alors ConsoL232_3ProtectionHorsChamp
+    sinon si les_deux_conditions_remplies alors ConsoL232_3ProtectionAssurée
+    sinon ConsoL232_3ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL232_3ProtectionAssurée:
+  cas champ d'application ConsoL232_3
+
+champ d'application TestConsoL232_3ProtectionAssurée:
+  # LEGIARTI000032226433, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions établies vraies donnent la protection assurée.
+  définition cas.contrat_conclu_à_distance_ou_hors_établissement égal à Présent contenu vrai
+  définition cas.contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre égal à Présent contenu vrai
+  assertion cas.protection_contre_la_privation = ConsoL232_3ProtectionAssurée
+
+#[test]
+déclaration champ d'application TestConsoL232_3ProtectionHorsChampConclusion:
+  cas champ d'application ConsoL232_3
+
+champ d'application TestConsoL232_3ProtectionHorsChampConclusion:
+  # LEGIARTI000032226433, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conclusion hors établissement établie fausse, lien étroit établi vrai : hors champ.
+  définition cas.contrat_conclu_à_distance_ou_hors_établissement égal à Présent contenu faux
+  définition cas.contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre égal à Présent contenu vrai
+  assertion cas.protection_contre_la_privation = ConsoL232_3ProtectionHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL232_3ProtectionHorsChampLien:
+  cas champ d'application ConsoL232_3
+
+champ d'application TestConsoL232_3ProtectionHorsChampLien:
+  # LEGIARTI000032226433, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conclusion à distance établie vraie, lien étroit établi faux : hors champ.
+  définition cas.contrat_conclu_à_distance_ou_hors_établissement égal à Présent contenu vrai
+  définition cas.contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre égal à Présent contenu faux
+  assertion cas.protection_contre_la_privation = ConsoL232_3ProtectionHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL232_3ProtectionÀQualifier:
+  cas champ d'application ConsoL232_3
+
+champ d'application TestConsoL232_3ProtectionÀQualifier:
+  # LEGIARTI000032226433, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lien étroit établi vrai mais conclusion non établie : à qualifier.
+  définition cas.contrat_conclu_à_distance_ou_hors_établissement égal à Absent
+  définition cas.contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre égal à Présent contenu vrai
+  assertion cas.protection_contre_la_privation = ConsoL232_3ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL232_3ProtectionÀQualifierDeuxAbsents:
+  cas champ d'application ConsoL232_3
+
+champ d'application TestConsoL232_3ProtectionÀQualifierDeuxAbsents:
+  # LEGIARTI000032226433, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune condition établie, aucune écartée : à qualifier.
+  définition cas.contrat_conclu_à_distance_ou_hors_établissement égal à Absent
+  définition cas.contrat_présente_un_lien_étroit_avec_le_territoire_d_un_état_membre égal à Absent
+  assertion cas.protection_contre_la_privation = ConsoL232_3ProtectionÀQualifier
+```

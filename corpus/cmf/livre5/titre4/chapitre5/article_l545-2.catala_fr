@@ -1,0 +1,184 @@
+#### Article L545-2|LEGIARTI000032786740
+
+Tout agent lié agit en vertu d'un mandat donné par un prestataire de services d'investissement unique. Le prestataire de services d'investissement demeure pleinement et inconditionnellement responsable vis-à-vis des tiers des actes effectués en son nom et pour son compte par ses agents liés ainsi que des omissions de ces derniers. Tout agent lié informe les clients, notamment les clients potentiels, de son statut et de l'identité de son mandant lorsqu'il entre en contact avec eux.
+
+Interface `CmfL545_2MandatUniqueEtInformation@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+L’appelant fournit la date d’application, le statut d’agent lié, le nombre de prestataires mandants, la réalisation d’un acte ou d’une omission pour leur compte, le contact avec un client et la communication du statut et de l’identité du mandant ; les sorties classent le mandat, la responsabilité du prestataire et l’information du client.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération StatutMandatUniqueCmfL545_2:
+  -- CmfL545_2MandatHorsChamp
+  -- CmfL545_2MandatUniqueConforme
+  -- CmfL545_2MandatAbsentOuMultiple
+
+déclaration énumération ResponsabilitePrestataireCmfL545_2:
+  -- CmfL545_2ResponsabiliteHorsChamp
+  -- CmfL545_2ResponsabiliteEngagée
+  -- CmfL545_2ResponsabiliteNonEngagée
+
+déclaration énumération StatutInformationClientCmfL545_2:
+  -- CmfL545_2InformationHorsChamp
+  -- CmfL545_2InformationConforme
+  -- CmfL545_2InformationNonConforme
+
+déclaration champ d'application CmfL545_2MandatUniqueEtInformation:
+  entrée date_d_application contenu date
+  entrée est_agent_lié contenu booléen
+  entrée nombre_de_mandants_prestataires_de_services_d_investissement contenu entier
+  entrée acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire contenu booléen
+  entrée entré_en_contact_avec_un_client_ou_un_client_potentiel contenu booléen
+  entrée statut_d_agent_lié_et_identité_du_mandant_communiqués contenu booléen
+  résultat statut_mandat_unique_cmf_l545_2 contenu StatutMandatUniqueCmfL545_2
+  résultat responsabilite_du_prestataire_pour_acte_ou_omission contenu ResponsabilitePrestataireCmfL545_2
+  résultat statut_information_client_cmf_l545_2 contenu StatutInformationClientCmfL545_2
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL545_2MandatUniqueEtInformation:
+  # LEGIARTI000032786740, version applicable du 2018-01-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # LEGIARTI000032786740, première phrase : « Tout agent lié agit en vertu d'un mandat donné par un prestataire de services d'investissement unique. »
+  définition statut_mandat_unique_cmf_l545_2 égal à
+    si non est_agent_lié alors CmfL545_2MandatHorsChamp
+    # LEGIARTI000032786740, première phrase : le mandat est donné par un prestataire unique (nombre = 1).
+    sinon si nombre_de_mandants_prestataires_de_services_d_investissement = 1 alors CmfL545_2MandatUniqueConforme
+    # LEGIARTI000032786740, première phrase : aucun prestataire mandant ou plusieurs, le mandat n'est pas unique.
+    sinon CmfL545_2MandatAbsentOuMultiple
+
+  # LEGIARTI000032786740, deuxième phrase : « Le prestataire de services d'investissement demeure pleinement et inconditionnellement responsable vis-à-vis des tiers des actes effectués en son nom et pour son compte par ses agents liés ainsi que des omissions de ces derniers. »
+  définition responsabilite_du_prestataire_pour_acte_ou_omission égal à
+    si non est_agent_lié alors CmfL545_2ResponsabiliteHorsChamp
+    # LEGIARTI000032786740, deuxième phrase : l'acte ou l'omission est effectué au nom et pour le compte du prestataire.
+    sinon si acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire alors CmfL545_2ResponsabiliteEngagée
+    # LEGIARTI000032786740, deuxième phrase : hors ce cadre, la responsabilité n'est pas engagée par cet article.
+    sinon CmfL545_2ResponsabiliteNonEngagée
+
+  # LEGIARTI000032786740, troisième phrase : « Tout agent lié informe les clients, notamment les clients potentiels, de son statut et de l'identité de son mandant lorsqu'il entre en contact avec eux. »
+  définition statut_information_client_cmf_l545_2 égal à
+    si (non est_agent_lié) ou (non entré_en_contact_avec_un_client_ou_un_client_potentiel) alors CmfL545_2InformationHorsChamp
+    # LEGIARTI000032786740, troisième phrase : en cas de contact, le statut et l'identité du mandant sont communiqués.
+    sinon si statut_d_agent_lié_et_identité_du_mandant_communiqués alors CmfL545_2InformationConforme
+    # LEGIARTI000032786740, troisième phrase : en cas de contact sans cette information, elle n'est pas conforme.
+    sinon CmfL545_2InformationNonConforme
+
+#[test]
+déclaration champ d'application TestCmfL545_2CasApplicable:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2CasApplicable:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent lié, mandat unique, acte accompli pour le compte du prestataire, client informé.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 1
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à vrai
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à vrai
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à vrai
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatUniqueConforme
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteEngagée
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationConforme
+
+#[test]
+déclaration champ d'application TestCmfL545_2PasAgentLié:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2PasAgentLié:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le statut d'agent lié est écarté, toutes les sorties sont hors champ.
+  définition cas.est_agent_lié égal à faux
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 1
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à vrai
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à vrai
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à vrai
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatHorsChamp
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteHorsChamp
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationHorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL545_2MandatAbsent:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2MandatAbsent:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; zéro prestataire mandant, aucun acte pour son compte, aucun contact.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 0
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à faux
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à faux
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à faux
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatAbsentOuMultiple
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteNonEngagée
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationHorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL545_2MandatMultiple:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2MandatMultiple:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux prestataires mandants, le mandat n'est pas unique.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 2
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à faux
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à faux
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à faux
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatAbsentOuMultiple
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteNonEngagée
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationHorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL545_2ActeHorsCadre:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2ActeHorsCadre:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'acte n'est pas accompli au nom et pour le compte du prestataire.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 1
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à faux
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à faux
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à faux
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatUniqueConforme
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteNonEngagée
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationHorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL545_2SansContact:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2SansContact:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun contact avec un client, l'obligation d'information est hors champ.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 1
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à vrai
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à faux
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à faux
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatUniqueConforme
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteEngagée
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationHorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL545_2InformationNonCommuniquée:
+  cas champ d'application CmfL545_2MandatUniqueEtInformation
+
+champ d'application TestCmfL545_2InformationNonCommuniquée:
+  # LEGIARTI000032786740, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contact avec un client sans communication du statut ni de l'identité du mandant.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.nombre_de_mandants_prestataires_de_services_d_investissement égal à 1
+  définition cas.acte_ou_omission_effectué_au_nom_et_pour_le_compte_du_prestataire égal à vrai
+  définition cas.entré_en_contact_avec_un_client_ou_un_client_potentiel égal à vrai
+  définition cas.statut_d_agent_lié_et_identité_du_mandant_communiqués égal à faux
+  assertion cas.statut_mandat_unique_cmf_l545_2 = CmfL545_2MandatUniqueConforme
+  assertion cas.responsabilite_du_prestataire_pour_acte_ou_omission = CmfL545_2ResponsabiliteEngagée
+  assertion cas.statut_information_client_cmf_l545_2 = CmfL545_2InformationNonConforme
+```

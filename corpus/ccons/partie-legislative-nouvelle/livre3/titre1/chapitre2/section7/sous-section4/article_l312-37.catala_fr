@@ -1,0 +1,127 @@
+#### Article L312-37|LEGIARTI000032226110
+
+Lorsque la souscription d'une assurance a été exigée par le prêteur et que l'emprunteur a souscrit une assurance auprès de l'assureur de son choix, celui-ci informe le prêteur du non-paiement par l'emprunteur de sa prime d'assurance.
+
+Interface `ConsoL312_37InformationNonPaiementPrime@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL312_37ÉtatPrime:
+  -- ConsoL312_37PrimePayée
+  -- ConsoL312_37PrimeImpayée
+  -- ConsoL312_37ÉtatPaiementInconnu
+
+déclaration énumération ConsoL312_37Issue:
+  -- ConsoL312_37HorsChamp
+  -- ConsoL312_37SansObjet
+  -- ConsoL312_37Respectée
+  -- ConsoL312_37NonRespectée
+  -- ConsoL312_37ÀQualifier
+
+déclaration champ d'application ConsoL312_37InformationNonPaiementPrime:
+  entrée date_d_application contenu date
+  entrée assurance_exigée_par_le_prêteur contenu booléen
+  entrée assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur contenu booléen
+  entrée état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur contenu ConsoL312_37ÉtatPrime
+  entrée assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime contenu booléen
+  résultat issue contenu ConsoL312_37Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL312_37InformationNonPaiementPrime:
+  # LEGIARTI000032226110, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # LEGIARTI000032226110, alinéa unique : hors champ si l'assurance n'a pas été exigée par le prêteur ou n'a pas été souscrite auprès de l'assureur choisi par l'emprunteur.
+  définition issue sous condition non (assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur) conséquence égal à ConsoL312_37HorsChamp
+  # LEGIARTI000032226110, alinéa unique : l'information n'est pas due quand la prime est payée.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur = ConsoL312_37PrimePayée) conséquence égal à ConsoL312_37SansObjet
+  # LEGIARTI000032226110, alinéa unique : l'état de paiement inconnu ne permet pas de qualifier l'information.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur = ConsoL312_37ÉtatPaiementInconnu) conséquence égal à ConsoL312_37ÀQualifier
+  # LEGIARTI000032226110, alinéa unique : la prime est impayée et l'assureur a informé le prêteur.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur = ConsoL312_37PrimeImpayée) et assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime conséquence égal à ConsoL312_37Respectée
+  # LEGIARTI000032226110, alinéa unique : la prime est impayée et l'assureur n'a pas informé le prêteur.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur = ConsoL312_37PrimeImpayée) et non (assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime) conséquence égal à ConsoL312_37NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_37InformationNonPaiementPrimeRespectee:
+  cas champ d'application ConsoL312_37InformationNonPaiementPrime
+
+champ d'application TestConsoL312_37InformationNonPaiementPrimeRespectee:
+  # LEGIARTI000032226110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; assurance exigée et souscrite auprès de l'assureur choisi, prime impayée, assureur informé → Respectée.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur égal à ConsoL312_37PrimeImpayée
+  définition cas.assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime égal à vrai
+  assertion cas.issue = ConsoL312_37Respectée
+
+#[test]
+déclaration champ d'application TestConsoL312_37InformationNonPaiementPrimeNonRespectee:
+  cas champ d'application ConsoL312_37InformationNonPaiementPrime
+
+champ d'application TestConsoL312_37InformationNonPaiementPrimeNonRespectee:
+  # LEGIARTI000032226110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; assurance exigée et souscrite auprès de l'assureur choisi, prime impayée, assureur non informé → NonRespectée.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur égal à ConsoL312_37PrimeImpayée
+  définition cas.assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime égal à faux
+  assertion cas.issue = ConsoL312_37NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_37InformationNonPaiementPrimeHorsChampAssuranceNonExigee:
+  cas champ d'application ConsoL312_37InformationNonPaiementPrime
+
+champ d'application TestConsoL312_37InformationNonPaiementPrimeHorsChampAssuranceNonExigee:
+  # LEGIARTI000032226110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; assurance non exigée par le prêteur → HorsChamp.
+  définition cas.assurance_exigée_par_le_prêteur égal à faux
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur égal à ConsoL312_37PrimeImpayée
+  définition cas.assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime égal à vrai
+  assertion cas.issue = ConsoL312_37HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_37InformationNonPaiementPrimeHorsChampAssureurNonChoisi:
+  cas champ d'application ConsoL312_37InformationNonPaiementPrime
+
+champ d'application TestConsoL312_37InformationNonPaiementPrimeHorsChampAssureurNonChoisi:
+  # LEGIARTI000032226110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; assurance non souscrite auprès de l'assureur choisi → HorsChamp.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à faux
+  définition cas.état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur égal à ConsoL312_37PrimeImpayée
+  définition cas.assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime égal à vrai
+  assertion cas.issue = ConsoL312_37HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_37InformationNonPaiementPrimeSansObjet:
+  cas champ d'application ConsoL312_37InformationNonPaiementPrime
+
+champ d'application TestConsoL312_37InformationNonPaiementPrimeSansObjet:
+  # LEGIARTI000032226110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prime payée, l'information n'est pas due → SansObjet.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur égal à ConsoL312_37PrimePayée
+  définition cas.assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime égal à faux
+  assertion cas.issue = ConsoL312_37SansObjet
+
+#[test]
+déclaration champ d'application TestConsoL312_37InformationNonPaiementPrimeAQualifier:
+  cas champ d'application ConsoL312_37InformationNonPaiementPrime
+
+champ d'application TestConsoL312_37InformationNonPaiementPrimeAQualifier:
+  # LEGIARTI000032226110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; état de paiement inconnu → ÀQualifier.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.état_de_paiement_de_la_prime_d_assurance_par_l_emprunteur égal à ConsoL312_37ÉtatPaiementInconnu
+  définition cas.assureur_a_informé_le_prêteur_du_non_paiement_de_la_prime égal à vrai
+  assertion cas.issue = ConsoL312_37ÀQualifier
+```

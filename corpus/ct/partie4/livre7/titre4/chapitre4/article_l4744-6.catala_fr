@@ -1,0 +1,121 @@
+#### Article L4744-6|LEGIARTI000032376312
+
+Le fait pour les travailleurs indépendants, ainsi que pour les employeurs lorsqu'ils exercent eux-mêmes une activité sur un chantier de bâtiment ou de génie civil, de ne pas mettre en oeuvre les obligations qui leur incombent, des dispositions législatives et réglementaires du chapitre V du titre III du livre V de la présente partie, est puni d'une amende de 4 500 euros.
+
+Interface `TravL47446AmendeChantierBâtiment@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+La personne est examinée à une date d'application : sa qualité décide du champ de l'article, et le manquement aux obligations qui lui incombent au titre du chapitre V du titre III du livre V de la présente partie, externe à cet article, est reçu en entrée. Lorsque la personne est visée et le manquement établi, la sortie porte l'amende de 4 500 euros ; sinon elle distingue l'absence de manquement, le hors-champ et l'à-qualifier.
+
+```catala
+# Déclaration : seulement les types et le champ d'application, aucune règle.
+déclaration énumération TravL47446CatégoriePersonne:
+  -- TravL47446TravailleurIndépendant
+  -- TravL47446EmployeurExerçantLuiMêmeUneActivitéSurUnChantierDeBâtimentOuDeGénieCivil
+  -- TravL47446AutrePersonne
+  -- TravL47446QualitéInconnue
+
+déclaration énumération TravL47446Issue:
+  -- TravL47446AmendeDe4500Euros contenu argent
+  -- TravL47446AucuneAmendeAuTitreDeCetArticle
+  -- TravL47446HorsChamp
+  -- TravL47446AmendeÀQualifier
+
+déclaration champ d'application TravL47446AmendeChantierBâtiment:
+  entrée date_d_application contenu date
+  entrée qualité_de_la_personne contenu TravL47446CatégoriePersonne
+  entrée appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V contenu optionnel de booléen
+  résultat issue_de_l_amende contenu TravL47446Issue
+  interne issue_pour_personne_visée contenu TravL47446Issue
+
+# Corps : l'assertion de date d'abord, puis les règles.
+champ d'application TravL47446AmendeChantierBâtiment:
+  # LEGIARTI000032376312, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4744-6 : pour une personne visée, le manquement aux obligations qui lui incombent est puni d'une amende, son absence écarte l'amende, et un manquement non renseigné reste à qualifier.
+  définition issue_pour_personne_visée égal à
+    selon appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V sous forme
+    # Article L4744-6 : le manquement établi est puni d'une amende de 4 500 euros ; à défaut, aucune amende au titre de cet article.
+    -- Présent contenu manquement : (si manquement alors (TravL47446AmendeDe4500Euros contenu 4 500 €) sinon TravL47446AucuneAmendeAuTitreDeCetArticle)
+    -- Absent : TravL47446AmendeÀQualifier
+
+  # Article L4744-6 : seuls les travailleurs indépendants et les employeurs exerçant eux-mêmes une activité sur un chantier de bâtiment ou de génie civil sont visés ; toute autre personne est hors champ, et une qualité inconnue ne permet pas de conclure.
+  définition issue_de_l_amende égal à
+    selon qualité_de_la_personne sous forme
+    -- TravL47446TravailleurIndépendant : issue_pour_personne_visée
+    -- TravL47446EmployeurExerçantLuiMêmeUneActivitéSurUnChantierDeBâtimentOuDeGénieCivil : issue_pour_personne_visée
+    -- TravL47446AutrePersonne : TravL47446HorsChamp
+    -- TravL47446QualitéInconnue : TravL47446AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47446AmendeTravailleurIndépendantManquementÉtabli:
+  personne champ d'application TravL47446AmendeChantierBâtiment
+
+champ d'application TestTravL47446AmendeTravailleurIndépendantManquementÉtabli:
+  # LEGIARTI000032376312, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur indépendant, manquement établi.
+  définition personne.qualité_de_la_personne égal à TravL47446TravailleurIndépendant
+  définition personne.appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V égal à Présent contenu vrai
+  assertion personne.issue_de_l_amende = TravL47446AmendeDe4500Euros contenu 4 500 €
+
+#[test]
+déclaration champ d'application TestTravL47446AmendeEmployeurChantierManquementÉtabli:
+  personne champ d'application TravL47446AmendeChantierBâtiment
+
+champ d'application TestTravL47446AmendeEmployeurChantierManquementÉtabli:
+  # LEGIARTI000032376312, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur exerçant lui-même une activité sur un chantier, manquement établi.
+  définition personne.qualité_de_la_personne égal à TravL47446EmployeurExerçantLuiMêmeUneActivitéSurUnChantierDeBâtimentOuDeGénieCivil
+  définition personne.appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V égal à Présent contenu vrai
+  assertion personne.issue_de_l_amende = TravL47446AmendeDe4500Euros contenu 4 500 €
+
+#[test]
+déclaration champ d'application TestTravL47446AmendeTravailleurIndépendantSansManquement:
+  personne champ d'application TravL47446AmendeChantierBâtiment
+
+champ d'application TestTravL47446AmendeTravailleurIndépendantSansManquement:
+  # LEGIARTI000032376312, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur indépendant, aucun manquement établi.
+  définition personne.qualité_de_la_personne égal à TravL47446TravailleurIndépendant
+  définition personne.appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V égal à Présent contenu faux
+  assertion personne.issue_de_l_amende = TravL47446AucuneAmendeAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestTravL47446AmendeTravailleurIndépendantManquementInconnu:
+  personne champ d'application TravL47446AmendeChantierBâtiment
+
+champ d'application TestTravL47446AmendeTravailleurIndépendantManquementInconnu:
+  # LEGIARTI000032376312, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur indépendant, manquement non renseigné.
+  définition personne.qualité_de_la_personne égal à TravL47446TravailleurIndépendant
+  définition personne.appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V égal à Absent
+  assertion personne.issue_de_l_amende = TravL47446AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47446AmendeAutrePersonne:
+  personne champ d'application TravL47446AmendeChantierBâtiment
+
+champ d'application TestTravL47446AmendeAutrePersonne:
+  # LEGIARTI000032376312, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne d'une autre catégorie que celles visées, même avec un manquement établi.
+  définition personne.qualité_de_la_personne égal à TravL47446AutrePersonne
+  définition personne.appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V égal à Présent contenu vrai
+  assertion personne.issue_de_l_amende = TravL47446HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47446AmendeQualitéInconnue:
+  personne champ d'application TravL47446AmendeChantierBâtiment
+
+champ d'application TestTravL47446AmendeQualitéInconnue:
+  # LEGIARTI000032376312, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité de la personne inconnue.
+  définition personne.qualité_de_la_personne égal à TravL47446QualitéInconnue
+  définition personne.appréciation_méconnaissance_des_obligations_qui_lui_incombent_des_dispositions_législatives_et_réglementaires_du_chapitre_V_du_titre_III_du_livre_V égal à Absent
+  assertion personne.issue_de_l_amende = TravL47446AmendeÀQualifier
+```

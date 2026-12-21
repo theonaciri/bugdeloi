@@ -1,0 +1,106 @@
+#### Article L122-5|LEGIARTI000032227214
+
+L'annonceur pour le compte duquel la publicité comparative est diffusée doit être en mesure de prouver dans un bref délai l'exactitude matérielle des énonciations, indications et présentations contenues dans la publicité.
+
+Interface `ConsoL122_5@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique si la publicité comparative est diffusée pour le compte d'un annonceur, si celui-ci est en mesure d'en prouver l'exactitude matérielle et, le cas échéant, sa lecture du caractère bref du délai de preuve ; la date d'application est reçue. La sortie dit si l'obligation est respectée, non respectée, à qualifier ou hors champ.
+
+```catala
+déclaration énumération ConsoL122_5Issue:
+  -- ConsoL122_5ObligationRespectée
+  -- ConsoL122_5ObligationNonRespectée
+  -- ConsoL122_5ÀQualifier
+  -- ConsoL122_5HorsChamp
+
+déclaration champ d'application ConsoL122_5:
+  entrée date_d_application contenu date
+  entrée publicité_comparative_diffusée_pour_le_compte_d_un_annonceur contenu booléen
+  entrée annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations contenu booléen
+  entrée appréciation_caractère_bref_du_délai_de_preuve contenu optionnel de booléen
+  résultat issue contenu ConsoL122_5Issue
+
+champ d'application ConsoL122_5:
+  # LEGIARTI000032227214, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L122-5, alinéa unique : la règle ne vise que l'annonceur pour le compte duquel une publicité comparative est diffusée ; hors de ce champ, aucune obligation.
+  définition issue sous condition non publicité_comparative_diffusée_pour_le_compte_d_un_annonceur conséquence égal à ConsoL122_5HorsChamp
+
+  # Article L122-5, alinéa unique : « doit être en mesure de prouver » ; le défaut de preuve est acquis avant l'appréciation du délai.
+  définition issue sous condition publicité_comparative_diffusée_pour_le_compte_d_un_annonceur et non annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations conséquence égal à ConsoL122_5ObligationNonRespectée
+
+  # Article L122-5, alinéa unique : le délai de preuve n'est pas bref.
+  définition issue sous condition publicité_comparative_diffusée_pour_le_compte_d_un_annonceur et annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations et (appréciation_caractère_bref_du_délai_de_preuve = Présent contenu faux) conséquence égal à ConsoL122_5ObligationNonRespectée
+
+  # Article L122-5, alinéa unique : l'annonceur peut prouver dans un bref délai.
+  définition issue sous condition publicité_comparative_diffusée_pour_le_compte_d_un_annonceur et annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations et (appréciation_caractère_bref_du_délai_de_preuve = Présent contenu vrai) conséquence égal à ConsoL122_5ObligationRespectée
+
+  # Article L122-5, alinéa unique : « bref délai » est un standard non chiffré ; sans lecture choisie, l'issue reste à qualifier.
+  définition issue sous condition publicité_comparative_diffusée_pour_le_compte_d_un_annonceur et annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations et (appréciation_caractère_bref_du_délai_de_preuve = Absent) conséquence égal à ConsoL122_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL122_5ObligationRespectée:
+  cas champ d'application ConsoL122_5
+
+champ d'application TestConsoL122_5ObligationRespectée:
+  # LEGIARTI000032227214, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'annonceur peut prouver et le délai est bref.
+  définition cas.publicité_comparative_diffusée_pour_le_compte_d_un_annonceur égal à vrai
+  définition cas.annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations égal à vrai
+  définition cas.appréciation_caractère_bref_du_délai_de_preuve égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_5ObligationRespectée
+
+#[test]
+déclaration champ d'application TestConsoL122_5HorsChamp:
+  cas champ d'application ConsoL122_5
+
+champ d'application TestConsoL122_5HorsChamp:
+  # LEGIARTI000032227214, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune publicité comparative pour le compte de l'annonceur.
+  définition cas.publicité_comparative_diffusée_pour_le_compte_d_un_annonceur égal à faux
+  définition cas.annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations égal à vrai
+  définition cas.appréciation_caractère_bref_du_délai_de_preuve égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_5HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL122_5ObligationNonRespectéeDéfautDePreuve:
+  cas champ d'application ConsoL122_5
+
+champ d'application TestConsoL122_5ObligationNonRespectéeDéfautDePreuve:
+  # LEGIARTI000032227214, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'annonceur ne peut pas prouver, même sans lecture du délai.
+  définition cas.publicité_comparative_diffusée_pour_le_compte_d_un_annonceur égal à vrai
+  définition cas.annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations égal à faux
+  définition cas.appréciation_caractère_bref_du_délai_de_preuve égal à Absent
+  assertion cas.issue = ConsoL122_5ObligationNonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL122_5ObligationNonRespectéeDélaiNonBref:
+  cas champ d'application ConsoL122_5
+
+champ d'application TestConsoL122_5ObligationNonRespectéeDélaiNonBref:
+  # LEGIARTI000032227214, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'annonceur peut prouver, mais le délai n'est pas bref.
+  définition cas.publicité_comparative_diffusée_pour_le_compte_d_un_annonceur égal à vrai
+  définition cas.annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations égal à vrai
+  définition cas.appréciation_caractère_bref_du_délai_de_preuve égal à Présent contenu faux
+  assertion cas.issue = ConsoL122_5ObligationNonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL122_5ÀQualifier:
+  cas champ d'application ConsoL122_5
+
+champ d'application TestConsoL122_5ÀQualifier:
+  # LEGIARTI000032227214, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le caractère bref du délai n'est pas apprécié.
+  définition cas.publicité_comparative_diffusée_pour_le_compte_d_un_annonceur égal à vrai
+  définition cas.annonceur_en_mesure_de_prouver_l_exactitude_matérielle_des_énonciations_indications_et_présentations égal à vrai
+  définition cas.appréciation_caractère_bref_du_délai_de_preuve égal à Absent
+  assertion cas.issue = ConsoL122_5ÀQualifier
+```

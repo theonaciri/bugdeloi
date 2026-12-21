@@ -1,0 +1,92 @@
+#### Article D313-29|LEGIARTI000032807584
+
+L'indemnité prévue à l'article L. 313-60 en cas de défaillance du preneur dans l'exécution de contrats de location-vente ou de location assortis d'une promesse de vente ne peut excéder 2 % de la part des versements correspondant à la valeur en capital du bien à effectuer jusqu'à la date prévue du transfert de propriété.
+
+Interface `ConsoD313_29@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’existence d’une défaillance du preneur, la part en capital des versements à effectuer jusqu’à la date prévue du transfert de propriété et l’indemnité envisagée. Le plafond n’est calculé qu’en cas de défaillance ; le respect du plafond n’est renseigné que si l’indemnité envisagée est fournie.
+
+```catala
+déclaration champ d'application ConsoD313_29:
+  entrée date_d_application contenu date
+  entrée défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente contenu booléen
+  entrée part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété contenu argent
+  entrée indemnité_envisagée contenu optionnel de argent
+  résultat plafond_de_l_indemnité contenu optionnel de argent
+  résultat indemnité_respecte_le_plafond contenu optionnel de booléen
+
+champ d'application ConsoD313_29:
+  # LEGIARTI000032807584, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article D313-29 : en cas de défaillance du preneur, l’indemnité est plafonnée ; hors défaillance, aucun plafond n’est calculé.
+  définition plafond_de_l_indemnité égal à
+    si défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente alors
+      # LEGIARTI000032807584, alinéa 1 : l’indemnité ne peut excéder 2 % de la part des versements correspondant à la valeur en capital du bien.
+      # Article D313-29 : le taux de 2 % s’applique à la part des versements à effectuer jusqu’à la date prévue du transfert de propriété.
+      # TODO juridique : le texte ne fixe pas d’arrondi ; arrondi au centime retenu par défaut.
+      Présent contenu (part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété * 2%)
+    sinon Absent
+
+  # Article D313-29 : l’égalité est admise, le texte disposant que l’indemnité « ne peut excéder » le plafond.
+  définition indemnité_respecte_le_plafond égal à
+    si défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente alors
+      selon indemnité_envisagée sous forme
+      # LEGIARTI000032807584, alinéa 1 : comparaison de l’indemnité envisagée au plafond de 2 %.
+      -- Présent contenu indemnité : Présent contenu (indemnité <= (part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété * 2%))
+      -- Absent : Absent
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestConsoD313_29_application:
+  cas champ d'application ConsoD313_29
+
+champ d'application TestConsoD313_29_application:
+  # LEGIARTI000032807584, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 % de 10 000 € = 200 €.
+  définition cas.défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente égal à vrai
+  définition cas.part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété égal à 10 000 €
+  définition cas.indemnité_envisagée égal à Présent contenu 200 €
+  assertion cas.plafond_de_l_indemnité = Présent contenu 200 €
+  assertion cas.indemnité_respecte_le_plafond = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoD313_29_indemnité_supérieure:
+  cas champ d'application ConsoD313_29
+
+champ d'application TestConsoD313_29_indemnité_supérieure:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 250 € dépasse 2 % de 10 000 €.
+  définition cas.défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente égal à vrai
+  définition cas.part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété égal à 10 000 €
+  définition cas.indemnité_envisagée égal à Présent contenu 250 €
+  assertion cas.plafond_de_l_indemnité = Présent contenu 200 €
+  assertion cas.indemnité_respecte_le_plafond = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConsoD313_29_indemnité_absente:
+  cas champ d'application ConsoD313_29
+
+champ d'application TestConsoD313_29_indemnité_absente:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la défaillance est constatée mais l’indemnité envisagée n’est pas fournie.
+  définition cas.défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente égal à vrai
+  définition cas.part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété égal à 10 000 €
+  définition cas.indemnité_envisagée égal à Absent
+  assertion cas.plafond_de_l_indemnité = Présent contenu 200 €
+  assertion cas.indemnité_respecte_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoD313_29_hors_défaillance:
+  cas champ d'application ConsoD313_29
+
+champ d'application TestConsoD313_29_hors_défaillance:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seule la défaillance est écartée ; aucune indemnité n’est calculée.
+  définition cas.défaillance_du_preneur_dans_l_exécution_du_contrat_de_location_vente_ou_de_location_assorti_d_une_promesse_de_vente égal à faux
+  définition cas.part_des_versements_correspondant_à_la_valeur_en_capital_du_bien_à_effectuer_jusqu_à_la_date_prévue_du_transfert_de_propriété égal à 10 000 €
+  définition cas.indemnité_envisagée égal à Présent contenu 150 €
+  assertion cas.plafond_de_l_indemnité = Absent
+  assertion cas.indemnité_respecte_le_plafond = Absent
+```

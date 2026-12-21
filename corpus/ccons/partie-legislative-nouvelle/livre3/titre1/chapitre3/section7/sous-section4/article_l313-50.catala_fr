@@ -1,0 +1,197 @@
+#### Article L313-50|LEGIARTI000032309855
+
+En cas de défaillance de l'emprunteur et lorsque le prêteur n'exige pas le remboursement immédiat du capital restant dû, il peut majorer, dans des limites fixées par décret, le taux d'intérêt que l'emprunteur aura à payer jusqu'à ce qu'il ait repris le cours normal des échéances contractuelles.
+
+Interface `ConsoL313_50@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la défaillance de l’emprunteur, l’exigence éventuelle de remboursement immédiat du capital restant dû, la limite de majoration fixée par décret (optionnelle) et l’état de reprise des échéances contractuelles. La sortie indique si la majoration est possible avec ou sans limite connue, si l’acte est futur et reste à qualifier, ou si l’article ne s’applique pas, et reprend la limite applicable.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L313_50RepriseCoursNormal:
+  -- L313_50RepriseLe contenu date
+  -- L313_50NonReprise
+  -- L313_50DateRepriseInconnue
+
+déclaration énumération L313_50Issue:
+  -- L313_50MajorationPossibleLimiteInconnue
+  -- L313_50MajorationPossibleAvecLimite
+  -- L313_50AQualifier
+  -- L313_50HorsChamp
+
+déclaration champ d'application ConsoL313_50:
+  entrée date_d_application contenu date
+  entrée defaillance_emprunteur contenu booléen
+  entrée preteur_exige_remboursement_immediat_du_capital_restant_du contenu booléen
+  entrée limite_de_majoration_fixee_par_decret contenu optionnel de décimal
+  entrée reprise_cours_normal_echeances contenu L313_50RepriseCoursNormal
+  résultat issue contenu L313_50Issue
+  résultat limite_applicable contenu optionnel de décimal
+  interne reprise_future contenu booléen
+  interne majoration_selon_limite contenu L313_50Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL313_50:
+  # LEGIARTI000032309855, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L313-50 : « jusqu'à ce qu'il ait repris le cours normal des échéances contractuelles » ; une reprise datée après la version est un acte futur.
+  définition reprise_future égal à
+    selon reprise_cours_normal_echeances sous forme
+    -- L313_50RepriseLe contenu date_de_reprise : date_de_reprise > date_d_application
+    -- L313_50NonReprise : faux
+    -- L313_50DateRepriseInconnue : faux
+
+  # Article L313-50 : « dans des limites fixées par décret » ; sans décret fourni, aucune valeur par défaut ni zéro.
+  définition majoration_selon_limite égal à
+    selon limite_de_majoration_fixee_par_decret sous forme
+    -- Présent contenu valeur_limite : L313_50MajorationPossibleAvecLimite
+    -- Absent : L313_50MajorationPossibleLimiteInconnue
+
+  # Article L313-50 : « En cas de défaillance de l'emprunteur et lorsque le prêteur n'exige pas le remboursement immédiat du capital restant dû » ; hors de ces conditions, aucune majoration.
+  définition issue sous condition
+    non defaillance_emprunteur ou preteur_exige_remboursement_immediat_du_capital_restant_du
+    conséquence égal à L313_50HorsChamp
+
+  # Article L313-50 : la reprise des échéances étant postérieure à la version, l'acte est futur et reste à qualifier.
+  définition issue sous condition
+    defaillance_emprunteur et non preteur_exige_remboursement_immediat_du_capital_restant_du
+    et reprise_future
+    conséquence égal à L313_50AQualifier
+
+  # Article L313-50 : dans le champ, le prêteur « peut majorer » dans la limite décrétale ; la faculté n'est pas une obligation.
+  définition issue sous condition
+    defaillance_emprunteur et non preteur_exige_remboursement_immediat_du_capital_restant_du
+    et non reprise_future
+    conséquence égal à majoration_selon_limite
+
+  # Article L313-50 : hors du champ, aucune limite n'est applicable.
+  définition limite_applicable sous condition
+    non defaillance_emprunteur ou preteur_exige_remboursement_immediat_du_capital_restant_du
+    conséquence égal à Absent
+
+  # Article L313-50 : dans le champ, la limite décrétale est reprise telle quelle, même quand l'acte est futur.
+  définition limite_applicable sous condition
+    defaillance_emprunteur et non preteur_exige_remboursement_immediat_du_capital_restant_du
+    conséquence égal à limite_de_majoration_fixee_par_decret
+
+#[test]
+déclaration champ d'application TestConsoL313_50HorsChampSansDefaillance:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50HorsChampSansDefaillance:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans défaillance, l'article ne s'applique pas.
+  définition cas.defaillance_emprunteur égal à faux
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Présent contenu 0,10
+  définition cas.reprise_cours_normal_echeances égal à L313_50NonReprise
+  assertion cas.issue = L313_50HorsChamp
+  assertion cas.limite_applicable = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_50HorsChampRemboursementImmediat:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50HorsChampRemboursementImmediat:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le prêteur exige le remboursement immédiat, l'article ne s'applique pas.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à vrai
+  définition cas.limite_de_majoration_fixee_par_decret égal à Présent contenu 0,10
+  définition cas.reprise_cours_normal_echeances égal à L313_50NonReprise
+  assertion cas.issue = L313_50HorsChamp
+  assertion cas.limite_applicable = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_50MajorationAvecLimite:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50MajorationAvecLimite:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la limite décrétale fournie est reprise.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Présent contenu 0,10
+  définition cas.reprise_cours_normal_echeances égal à L313_50NonReprise
+  assertion cas.issue = L313_50MajorationPossibleAvecLimite
+  assertion cas.limite_applicable = Présent contenu 0,10
+
+#[test]
+déclaration champ d'application TestConsoL313_50MajorationLimiteInconnue:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50MajorationLimiteInconnue:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans décret fourni, aucune valeur par défaut.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Absent
+  définition cas.reprise_cours_normal_echeances égal à L313_50NonReprise
+  assertion cas.issue = L313_50MajorationPossibleLimiteInconnue
+  assertion cas.limite_applicable = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_50DateRepriseInconnue:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50DateRepriseInconnue:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une date de reprise inconnue ne modifie pas la majoration possible.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Présent contenu 0,10
+  définition cas.reprise_cours_normal_echeances égal à L313_50DateRepriseInconnue
+  assertion cas.issue = L313_50MajorationPossibleAvecLimite
+  assertion cas.limite_applicable = Présent contenu 0,10
+
+#[test]
+déclaration champ d'application TestConsoL313_50RepriseEgale:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50RepriseEgale:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une reprise à la date d'application n'est pas postérieure, la majoration reste possible.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Présent contenu 0,10
+  définition cas.reprise_cours_normal_echeances égal à L313_50RepriseLe contenu |2016-07-01|
+  assertion cas.issue = L313_50MajorationPossibleAvecLimite
+  assertion cas.limite_applicable = Présent contenu 0,10
+
+#[test]
+déclaration champ d'application TestConsoL313_50RepriseFuture:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50RepriseFuture:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reprise un jour après la version, acte futur à qualifier, la limite fournie est conservée.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Présent contenu 0,10
+  définition cas.reprise_cours_normal_echeances égal à L313_50RepriseLe contenu |2016-07-02|
+  assertion cas.issue = L313_50AQualifier
+  assertion cas.limite_applicable = Présent contenu 0,10
+
+#[test]
+déclaration champ d'application TestConsoL313_50RepriseFutureSansLimite:
+  cas champ d'application ConsoL313_50
+
+champ d'application TestConsoL313_50RepriseFutureSansLimite:
+  # LEGIARTI000032309855, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte futur sans décret, l'acte reste à qualifier et aucune limite n'est connue.
+  définition cas.defaillance_emprunteur égal à vrai
+  définition cas.preteur_exige_remboursement_immediat_du_capital_restant_du égal à faux
+  définition cas.limite_de_majoration_fixee_par_decret égal à Absent
+  définition cas.reprise_cours_normal_echeances égal à L313_50RepriseLe contenu |2016-07-02|
+  assertion cas.issue = L313_50AQualifier
+  assertion cas.limite_applicable = Absent
+```

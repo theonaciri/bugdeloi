@@ -1,0 +1,281 @@
+#### Article L541-2|LEGIARTI000032786696
+
+Les conseillers en investissements financiers personnes physiques, ainsi que les personnes physiques ayant le pouvoir de gérer ou d'administrer les personnes morales habilitées en tant que conseillers en investissements financiers répondent à des conditions d'âge et d'honorabilité fixées par décret, ainsi que des conditions de compétence professionnelle fixées par le règlement général de l'Autorité des marchés financiers. Les conseillers en investissements financiers doivent résider habituellement ou être établis en France.
+
+Interface `CmfL541_2ConditionsConseiller@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+Le champ d'application décrit une personne qui exerce comme conseiller en investissements financiers personne physique, ou qui a le pouvoir de gérer ou d'administrer une personne morale habilitée dans cette qualité. Il rend un statut : hors champ si aucune de ces qualités n'est remplie, non conforme si une condition connue échoue, à qualifier si une condition manque, conforme sinon. La résidence en France s'apprécie sans ambiguïté pour un conseiller personne physique ; pour un gestionnaire de personne morale habilitée, l'appréciation de lecture reçue départage les deux lectures du texte.
+
+```catala
+déclaration énumération StatutConditionsCmfL541_2:
+  -- CmfL541_2HorsChamp
+  -- CmfL541_2Conforme
+  -- CmfL541_2NonConforme
+  -- CmfL541_2ÀQualifier
+
+déclaration champ d'application CmfL541_2ConditionsConseiller:
+  entrée date_d_application contenu date
+  entrée est_conseiller_en_investissements_financiers_personne_physique contenu booléen
+  entrée a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif contenu booléen
+  entrée conditions_age_et_honorabilite_respectées contenu optionnel de booléen
+  entrée conditions_compétence_professionnelle_respectées contenu optionnel de booléen
+  entrée réside_habituellement_ou_est_établi_en_france contenu booléen
+  entrée appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif contenu optionnel de booléen
+  résultat statut_conditions_cmf_l541_2 contenu StatutConditionsCmfL541_2
+  interne est_dans_le_champ contenu booléen
+  interne condition_age_ou_honorabilite_échoue contenu booléen
+  interne condition_compétence_échoue contenu booléen
+  interne age_ou_honorabilite_inconnue contenu booléen
+  interne competence_inconnue contenu booléen
+  interne une_condition_échoue contenu booléen
+  interne une_condition_est_inconnue contenu booléen
+  interne residence_est_requise contenu optionnel de booléen
+  interne residence_échoue contenu booléen
+  interne residence_indéterminée contenu booléen
+
+champ d'application CmfL541_2ConditionsConseiller:
+  # LEGIARTI000032786696, version applicable du 2018-01-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # Article L541-2, première phrase : conseillers en investissements financiers personnes physiques, ainsi que personnes physiques ayant le pouvoir de gérer ou d'administrer les personnes morales habilitées en tant que conseillers en investissements financiers.
+  définition est_dans_le_champ égal à
+    est_conseiller_en_investissements_financiers_personne_physique ou a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif
+
+  # Article L541-2, première phrase : conditions d'âge et d'honorabilité fixées par décret ; une valeur inconnue ne vaut pas condition satisfaite.
+  définition condition_age_ou_honorabilite_échoue égal à
+    selon conditions_age_et_honorabilite_respectées sous forme
+    -- Présent contenu valeur : non valeur
+    -- Absent : faux
+
+  # Article L541-2, première phrase : conditions de compétence professionnelle fixées par le règlement général de l'Autorité des marchés financiers.
+  définition condition_compétence_échoue égal à
+    selon conditions_compétence_professionnelle_respectées sous forme
+    -- Présent contenu valeur : non valeur
+    -- Absent : faux
+
+  # Article L541-2, première phrase : l'absence de valeur connue pour l'âge ou l'honorabilité laisse la condition à qualifier.
+  définition age_ou_honorabilite_inconnue égal à
+    selon conditions_age_et_honorabilite_respectées sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai
+
+  # Article L541-2, première phrase : l'absence de valeur connue pour la compétence professionnelle laisse la condition à qualifier.
+  définition competence_inconnue égal à
+    selon conditions_compétence_professionnelle_respectées sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai
+
+  # Article L541-2, première phrase : une condition connue comme non satisfaite suffit à rendre la personne non conforme.
+  définition une_condition_échoue égal à
+    condition_age_ou_honorabilite_échoue ou condition_compétence_échoue
+
+  # Article L541-2, première phrase : à défaut d'échec connu, une condition inconnue conduit à qualifier.
+  définition une_condition_est_inconnue égal à
+    age_ou_honorabilite_inconnue ou competence_inconnue
+
+  # Article L541-2, seconde phrase : la résidence en France s'applique sans ambiguïté au conseiller personne physique ; pour un gestionnaire de personne morale habilitée, l'appréciation reçue départage les lectures, et Absent laisse la question ouverte.
+  définition residence_est_requise égal à
+    si est_conseiller_en_investissements_financiers_personne_physique alors Présent contenu vrai
+    sinon si a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif alors
+      appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif
+    sinon Présent contenu faux
+
+  # Article L541-2, seconde phrase : résider habituellement ou être établi en France est exigé lorsque la condition de résidence s'applique.
+  définition residence_échoue égal à
+    selon residence_est_requise sous forme
+    -- Présent contenu requise : requise et non réside_habituellement_ou_est_établi_en_france
+    -- Absent : faux
+
+  # Article L541-2, seconde phrase : quand les deux lectures divergent, seule l'absence de résidence en France fait pencher vers la non-conformité ; si la personne réside en France, les deux lectures sont satisfaites.
+  définition residence_indéterminée égal à
+    selon residence_est_requise sous forme
+    -- Présent contenu requise : faux
+    -- Absent : non réside_habituellement_ou_est_établi_en_france
+
+  # Article L541-2, ensemble du texte : hors champ si aucune qualité de la première phrase n'est remplie ; non conforme si une condition connue échoue ; à qualifier si une condition manque ; conforme si tout est connu et satisfait.
+  définition statut_conditions_cmf_l541_2 égal à
+    si non est_dans_le_champ alors CmfL541_2HorsChamp
+    sinon si une_condition_échoue ou residence_échoue alors CmfL541_2NonConforme
+    sinon si une_condition_est_inconnue ou residence_indéterminée alors CmfL541_2ÀQualifier
+    sinon CmfL541_2Conforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2Conforme:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2Conforme:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conseiller personne physique, conditions connues et satisfaites, résidant en France, d'où CmfL541_2Conforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2Conforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2HorsChamp:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2HorsChamp:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni conseiller personne physique ni gestionnaire de personne morale habilitée, d'où CmfL541_2HorsChamp.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à faux
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2HorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL541_2NonConformeAge:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2NonConformeAge:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions d'âge et d'honorabilité connues comme non satisfaites, d'où CmfL541_2NonConforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu faux
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2NonConforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2NonConformeCompetence:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2NonConformeCompetence:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compétence professionnelle connue comme non satisfaite, d'où CmfL541_2NonConforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu faux
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2NonConforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2NonConformeResidence:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2NonConformeResidence:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conseiller personne physique ne résidant pas et n'étant pas établi en France, d'où CmfL541_2NonConforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à faux
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2NonConforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2AQualifierAgeInconnu:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2AQualifierAgeInconnu:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; âge et honorabilité inconnus, aucune condition connue n'échoue, d'où CmfL541_2ÀQualifier.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Absent
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestCmfL541_2AQualifierCompetenceInconnue:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2AQualifierCompetenceInconnue:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compétence professionnelle inconnue, aucune condition connue n'échoue, d'où CmfL541_2ÀQualifier.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Absent
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestCmfL541_2AQualifierResidenceAmbigue:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2AQualifierResidenceAmbigue:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gestionnaire seul, sans résidence en France et sans appréciation de lecture, les deux lectures divergent, d'où CmfL541_2ÀQualifier.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à faux
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à vrai
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à faux
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestCmfL541_2ConformeGestionnaireResidenceNonEtendue:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2ConformeGestionnaireResidenceNonEtendue:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture retenue : la résidence ne vise pas les gestionnaires de personne morale, d'où CmfL541_2Conforme malgré l'absence de résidence en France.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à faux
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à vrai
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à faux
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Présent contenu faux
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2Conforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2NonConformeGestionnaireResidenceEtendue:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2NonConformeGestionnaireResidenceEtendue:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture retenue : la résidence vise aussi les gestionnaires, et la personne ne réside pas en France, d'où CmfL541_2NonConforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à faux
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à vrai
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à faux
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Présent contenu vrai
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2NonConforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2ConformeGestionnaireResidantEnFrance:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2ConformeGestionnaireResidantEnFrance:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gestionnaire seul résidant en France, les deux lectures sont satisfaites même sans appréciation, d'où CmfL541_2Conforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à faux
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à vrai
+  définition cas.conditions_age_et_honorabilite_respectées égal à Présent contenu vrai
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu vrai
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2Conforme
+
+#[test]
+déclaration champ d'application TestCmfL541_2NonConformeEchecConnuPrimeSurInconnu:
+  cas champ d'application CmfL541_2ConditionsConseiller
+
+champ d'application TestCmfL541_2NonConformeEchecConnuPrimeSurInconnu:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compétence connue comme non satisfaite malgré un âge inconnu, l'échec connu l'emporte, d'où CmfL541_2NonConforme.
+  définition cas.date_d_application égal à |2018-01-03|
+  définition cas.est_conseiller_en_investissements_financiers_personne_physique égal à vrai
+  définition cas.a_pouvoir_de_gérer_ou_d_administrer_une_personne_morale_habilitée_cif égal à faux
+  définition cas.conditions_age_et_honorabilite_respectées égal à Absent
+  définition cas.conditions_compétence_professionnelle_respectées égal à Présent contenu faux
+  définition cas.réside_habituellement_ou_est_établi_en_france égal à vrai
+  définition cas.appréciation_lecture_résidence_étendue_aux_gestionnaires_de_personne_morale_cif égal à Absent
+  assertion cas.statut_conditions_cmf_l541_2 = CmfL541_2NonConforme
+```

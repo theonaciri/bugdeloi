@@ -1,0 +1,187 @@
+#### Article L312-7|LEGIARTI000032226194
+
+Lorsqu'un prêteur propose habituellement des contrats de crédit assortis d'une proposition d'assurance ayant pour objet la garantie de remboursement du crédit, toute publicité mentionnée au premier alinéa de l'article L. 312-6 diffusée pour son compte sur ces contrats mentionne le coût de l'assurance, à l'aide de l'exemple représentatif mentionné au même alinéa. Ce coût est exprimé : 1° A l'exclusion de tout autre taux, en taux annuel effectif de l'assurance, qui permette la comparaison par l'emprunteur de ce taux avec le taux annuel effectif global du crédit ; 2° En montant total dû en euros par l'emprunteur au titre de l'assurance sur la durée totale du prêt ; 3° En euros par mois. Il est précisé si ce montant s'ajoute ou non à l'échéance de remboursement du crédit.
+
+Interface `ConsoL312_7@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, les deux conditions de champ et l’état des cinq mentions exigées. La sortie vaut `Absent` hors champ ; dans le champ, elle est conforme si les cinq mentions sont présentes, non conforme si l’une manque, et à qualifier si une mention est inconnue ou sans objet.
+
+```catala
+déclaration énumération EtatMentionL312_7:
+  -- MentionL312_7Presente
+  -- MentionL312_7Manquante
+  -- MentionL312_7Inconnue
+  -- MentionL312_7SansObjet
+
+déclaration énumération IssuePubliciteL312_7:
+  -- IssuePubliciteL312_7Conforme
+  -- IssuePubliciteL312_7NonConforme
+  -- IssuePubliciteL312_7AQualifier
+
+déclaration champ d'application ConsoL312_7:
+  entrée date_d_application contenu date
+  entrée preteur_propose_habituellement_contrats_assurance_remboursement contenu booléen
+  entrée publicite_l312_6_premier_alinea_diffusee_pour_son_compte contenu booléen
+  entrée etat_mention_cout_assurance_exemple_representatif contenu EtatMentionL312_7
+  entrée etat_mention_taea_exclusif contenu EtatMentionL312_7
+  entrée etat_mention_montant_total_euros_duree_pret contenu EtatMentionL312_7
+  entrée etat_mention_montant_euros_par_mois contenu EtatMentionL312_7
+  entrée etat_precision_ajout_echeance_ou_non contenu EtatMentionL312_7
+  résultat issue_publicite_assurance contenu optionnel de IssuePubliciteL312_7
+  interne mentions_obligatoires contenu liste de EtatMentionL312_7
+  interne mention_manquante contenu booléen
+  interne mention_a_qualifier contenu booléen
+
+champ d'application ConsoL312_7:
+  # LEGIARTI000032226194, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032226194, alinéa 2 et 1° à 3° : le coût est exprimé au moyen de cinq mentions obligatoires.
+  définition mentions_obligatoires égal à [
+    etat_mention_cout_assurance_exemple_representatif;
+    etat_mention_taea_exclusif;
+    etat_mention_montant_total_euros_duree_pret;
+    etat_mention_montant_euros_par_mois;
+    etat_precision_ajout_echeance_ou_non
+  ]
+
+  # LEGIARTI000032226194, alinéa 2 et 1° à 3° : une mention absente suffit à établir la non-conformité.
+  définition mention_manquante égal à
+    existe mention parmi mentions_obligatoires tel que
+      mention = MentionL312_7Manquante
+
+  # LEGIARTI000032226194, alinéa 2 et 1° à 3° : une mention inconnue ou sans objet laisse l’issue à qualifier.
+  définition mention_a_qualifier égal à
+    existe mention parmi mentions_obligatoires tel que
+      (mention = MentionL312_7Inconnue ou mention = MentionL312_7SansObjet)
+
+  # LEGIARTI000032226194, alinéa 1 : hors des deux conditions de champ, l’article ne s’applique pas.
+  définition issue_publicite_assurance sous condition
+    non (preteur_propose_habituellement_contrats_assurance_remboursement et publicite_l312_6_premier_alinea_diffusee_pour_son_compte)
+    conséquence égal à Absent
+
+  # LEGIARTI000032226194, alinéa 1 : dans le champ, les cinq mentions présentes rendent la publicité conforme.
+  définition issue_publicite_assurance sous condition
+    preteur_propose_habituellement_contrats_assurance_remboursement
+    et publicite_l312_6_premier_alinea_diffusee_pour_son_compte
+    et non mention_manquante
+    et non mention_a_qualifier
+    conséquence égal à Présent contenu IssuePubliciteL312_7Conforme
+
+  # LEGIARTI000032226194, alinéa 2 et 1° à 3° : une mention manquante rend la publicité non conforme, même si une autre reste à qualifier.
+  définition issue_publicite_assurance sous condition
+    preteur_propose_habituellement_contrats_assurance_remboursement
+    et publicite_l312_6_premier_alinea_diffusee_pour_son_compte
+    et mention_manquante
+    conséquence égal à Présent contenu IssuePubliciteL312_7NonConforme
+
+  # LEGIARTI000032226194, alinéa 2 et 1° à 3° : sans mention manquante, une mention inconnue ou sans objet reste à qualifier.
+  définition issue_publicite_assurance sous condition
+    preteur_propose_habituellement_contrats_assurance_remboursement
+    et publicite_l312_6_premier_alinea_diffusee_pour_son_compte
+    et non mention_manquante
+    et mention_a_qualifier
+    conséquence égal à Présent contenu IssuePubliciteL312_7AQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_7Conforme:
+  cas champ d'application ConsoL312_7
+
+champ d'application TestConsoL312_7Conforme:
+  # LEGIARTI000032226194, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions sont remplies et les cinq mentions sont présentes, d’où IssuePubliciteL312_7Conforme.
+  définition cas.preteur_propose_habituellement_contrats_assurance_remboursement égal à vrai
+  définition cas.publicite_l312_6_premier_alinea_diffusee_pour_son_compte égal à vrai
+  définition cas.etat_mention_cout_assurance_exemple_representatif égal à MentionL312_7Presente
+  définition cas.etat_mention_taea_exclusif égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_total_euros_duree_pret égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_euros_par_mois égal à MentionL312_7Presente
+  définition cas.etat_precision_ajout_echeance_ou_non égal à MentionL312_7Presente
+  assertion cas.issue_publicite_assurance = Présent contenu IssuePubliciteL312_7Conforme
+
+#[test]
+déclaration champ d'application TestConsoL312_7PreteurHorsChamp:
+  cas champ d'application ConsoL312_7
+
+champ d'application TestConsoL312_7PreteurHorsChamp:
+  # LEGIARTI000032226194, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le prêteur ne propose pas habituellement ces contrats, d’où Absent.
+  définition cas.preteur_propose_habituellement_contrats_assurance_remboursement égal à faux
+  définition cas.publicite_l312_6_premier_alinea_diffusee_pour_son_compte égal à vrai
+  définition cas.etat_mention_cout_assurance_exemple_representatif égal à MentionL312_7Presente
+  définition cas.etat_mention_taea_exclusif égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_total_euros_duree_pret égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_euros_par_mois égal à MentionL312_7Presente
+  définition cas.etat_precision_ajout_echeance_ou_non égal à MentionL312_7Presente
+  assertion cas.issue_publicite_assurance = Absent
+
+#[test]
+déclaration champ d'application TestConsoL312_7PubliciteHorsChamp:
+  cas champ d'application ConsoL312_7
+
+champ d'application TestConsoL312_7PubliciteHorsChamp:
+  # LEGIARTI000032226194, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la publicité n’est pas diffusée pour son compte, d’où Absent.
+  définition cas.preteur_propose_habituellement_contrats_assurance_remboursement égal à vrai
+  définition cas.publicite_l312_6_premier_alinea_diffusee_pour_son_compte égal à faux
+  définition cas.etat_mention_cout_assurance_exemple_representatif égal à MentionL312_7Presente
+  définition cas.etat_mention_taea_exclusif égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_total_euros_duree_pret égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_euros_par_mois égal à MentionL312_7Presente
+  définition cas.etat_precision_ajout_echeance_ou_non égal à MentionL312_7Presente
+  assertion cas.issue_publicite_assurance = Absent
+
+#[test]
+déclaration champ d'application TestConsoL312_7MentionManquante:
+  cas champ d'application ConsoL312_7
+
+champ d'application TestConsoL312_7MentionManquante:
+  # LEGIARTI000032226194, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manque, d’où IssuePubliciteL312_7NonConforme.
+  définition cas.preteur_propose_habituellement_contrats_assurance_remboursement égal à vrai
+  définition cas.publicite_l312_6_premier_alinea_diffusee_pour_son_compte égal à vrai
+  définition cas.etat_mention_cout_assurance_exemple_representatif égal à MentionL312_7Manquante
+  définition cas.etat_mention_taea_exclusif égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_total_euros_duree_pret égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_euros_par_mois égal à MentionL312_7Presente
+  définition cas.etat_precision_ajout_echeance_ou_non égal à MentionL312_7Presente
+  assertion cas.issue_publicite_assurance = Présent contenu IssuePubliciteL312_7NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_7MentionInconnue:
+  cas champ d'application ConsoL312_7
+
+champ d'application TestConsoL312_7MentionInconnue:
+  # LEGIARTI000032226194, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention est inconnue, d’où IssuePubliciteL312_7AQualifier.
+  définition cas.preteur_propose_habituellement_contrats_assurance_remboursement égal à vrai
+  définition cas.publicite_l312_6_premier_alinea_diffusee_pour_son_compte égal à vrai
+  définition cas.etat_mention_cout_assurance_exemple_representatif égal à MentionL312_7Presente
+  définition cas.etat_mention_taea_exclusif égal à MentionL312_7Inconnue
+  définition cas.etat_mention_montant_total_euros_duree_pret égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_euros_par_mois égal à MentionL312_7Presente
+  définition cas.etat_precision_ajout_echeance_ou_non égal à MentionL312_7Presente
+  assertion cas.issue_publicite_assurance = Présent contenu IssuePubliciteL312_7AQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_7MentionSansObjet:
+  cas champ d'application ConsoL312_7
+
+champ d'application TestConsoL312_7MentionSansObjet:
+  # LEGIARTI000032226194, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention est sans objet, d’où IssuePubliciteL312_7AQualifier.
+  définition cas.preteur_propose_habituellement_contrats_assurance_remboursement égal à vrai
+  définition cas.publicite_l312_6_premier_alinea_diffusee_pour_son_compte égal à vrai
+  définition cas.etat_mention_cout_assurance_exemple_representatif égal à MentionL312_7Presente
+  définition cas.etat_mention_taea_exclusif égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_total_euros_duree_pret égal à MentionL312_7Presente
+  définition cas.etat_mention_montant_euros_par_mois égal à MentionL312_7Presente
+  définition cas.etat_precision_ajout_echeance_ou_non égal à MentionL312_7SansObjet
+  assertion cas.issue_publicite_assurance = Présent contenu IssuePubliciteL312_7AQualifier
+```

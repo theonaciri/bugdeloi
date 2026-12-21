@@ -1,0 +1,121 @@
+#### Article R313-27|LEGIARTI000032807578
+
+Pour les avances prévues aux articles R. 317-1 et suivants du code de la construction et de l'habitation, il est appliqué un intérêt qui ne peut excéder le plus élevé des taux d'intérêts maximaux des prêts conventionnés garantis par l'Etat en application de l'article R. 312-3-1 du code de la construction et de l'habitation applicable au moment de l'offre d'avance.
+
+Interface `ConsoR313_27@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique si l'avance relève des articles R. 317-1 et suivants du code de la construction et de l'habitation, le taux maximal des prêts conventionnés garantis par l'État au moment de l'offre d'avance (barème externe : `Absent` signifie taux inconnu ou non reçu, jamais un taux nul) et le taux effectivement appliqué à l'avance. Les deux sorties restent `Absent` lorsque l'avance est hors champ ou lorsque le taux de référence manque.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConsoR313_27:
+  entrée date_d_application contenu date
+  entrée avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation contenu booléen
+  entrée taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance contenu optionnel de décimal
+  entrée taux_d_intérêt_appliqué_à_l_avance contenu optionnel de décimal
+  résultat taux_maximal_applicable_à_l_avance contenu optionnel de décimal
+  résultat taux_appliqué_respecte_le_maximum contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR313_27:
+  # LEGIARTI000032807578, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R313-27 : pour les avances prévues aux articles R. 317-1 et suivants du CCH, le taux maximal est le plus élevé des taux maximaux des prêts conventionnés garantis par l'État, barème externe reçu en entrée.
+  définition taux_maximal_applicable_à_l_avance égal à
+    si avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation alors
+      taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance
+    # Article R313-27 : hors du champ des avances des articles R. 317-1 et suivants, aucune règle ne s'applique.
+    sinon Absent
+
+  # Article R313-27 : « l'intérêt … ne peut excéder » ce maximum ; l'égalité est donc admise. Absent si le taux appliqué ou le taux de référence manque.
+  définition taux_appliqué_respecte_le_maximum égal à
+    selon taux_d_intérêt_appliqué_à_l_avance sous forme
+    -- Présent contenu taux_appliqué :
+      (selon taux_maximal_applicable_à_l_avance sous forme
+      -- Présent contenu taux_maximal : Présent contenu (taux_appliqué <= taux_maximal)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_27DansLeChamp:
+  cas champ d'application ConsoR313_27
+
+champ d'application TestConsoR313_27DansLeChamp:
+  # LEGIARTI000032807578, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avance dans le champ, taux de référence 5,0, taux appliqué 4,5.
+  définition cas.avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation égal à vrai
+  définition cas.taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance égal à Présent contenu 5,0
+  définition cas.taux_d_intérêt_appliqué_à_l_avance égal à Présent contenu 4,5
+  assertion cas.taux_maximal_applicable_à_l_avance = Présent contenu 5,0
+  assertion cas.taux_appliqué_respecte_le_maximum = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_27ÉgalitéAdmise:
+  cas champ d'application ConsoR313_27
+
+champ d'application TestConsoR313_27ÉgalitéAdmise:
+  # LEGIARTI000032807578, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux appliqué égal au maximum, « ne peut excéder » admet l'égalité.
+  définition cas.avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation égal à vrai
+  définition cas.taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance égal à Présent contenu 5,0
+  définition cas.taux_d_intérêt_appliqué_à_l_avance égal à Présent contenu 5,0
+  assertion cas.taux_appliqué_respecte_le_maximum = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_27TauxDépassé:
+  cas champ d'application ConsoR313_27
+
+champ d'application TestConsoR313_27TauxDépassé:
+  # LEGIARTI000032807578, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux appliqué supérieur au maximum.
+  définition cas.avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation égal à vrai
+  définition cas.taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance égal à Présent contenu 5,0
+  définition cas.taux_d_intérêt_appliqué_à_l_avance égal à Présent contenu 5,5
+  assertion cas.taux_appliqué_respecte_le_maximum = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestConsoR313_27HorsChamp:
+  cas champ d'application ConsoR313_27
+
+champ d'application TestConsoR313_27HorsChamp:
+  # LEGIARTI000032807578, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avance hors du champ des articles R. 317-1 et suivants.
+  définition cas.avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation égal à faux
+  définition cas.taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance égal à Présent contenu 5,0
+  définition cas.taux_d_intérêt_appliqué_à_l_avance égal à Présent contenu 4,5
+  assertion cas.taux_maximal_applicable_à_l_avance = Absent
+  assertion cas.taux_appliqué_respecte_le_maximum = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_27TauxDeRéférenceInconnu:
+  cas champ d'application ConsoR313_27
+
+champ d'application TestConsoR313_27TauxDeRéférenceInconnu:
+  # LEGIARTI000032807578, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; barème externe non reçu, ce qui n'est pas un taux nul.
+  définition cas.avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation égal à vrai
+  définition cas.taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance égal à Absent
+  définition cas.taux_d_intérêt_appliqué_à_l_avance égal à Présent contenu 4,5
+  assertion cas.taux_maximal_applicable_à_l_avance = Absent
+  assertion cas.taux_appliqué_respecte_le_maximum = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_27TauxAppliquéNonFourni:
+  cas champ d'application ConsoR313_27
+
+champ d'application TestConsoR313_27TauxAppliquéNonFourni:
+  # LEGIARTI000032807578, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le maximum reste calculable même si le taux appliqué manque.
+  définition cas.avance_prévue_aux_articles_R317_1_et_suivants_du_code_de_la_construction_et_de_l_habitation égal à vrai
+  définition cas.taux_maximal_le_plus_élevé_des_prêts_conventionnés_garantis_par_l_État_applicable_au_moment_de_l_offre_d_avance égal à Présent contenu 5,0
+  définition cas.taux_d_intérêt_appliqué_à_l_avance égal à Absent
+  assertion cas.taux_maximal_applicable_à_l_avance = Présent contenu 5,0
+  assertion cas.taux_appliqué_respecte_le_maximum = Absent
+```

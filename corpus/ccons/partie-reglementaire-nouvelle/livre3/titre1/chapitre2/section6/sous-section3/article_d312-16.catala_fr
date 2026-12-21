@@ -1,0 +1,80 @@
+#### Article D312-16|LEGIARTI000032807446
+
+Lorsque le prêteur exige le remboursement immédiat du capital restant dû en application de l'article L. 312-39, il peut demander une indemnité égale à 8 % du capital restant dû à la date de la défaillance.
+
+Interface `ConsoD312_16@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoD312_16Indemnité:
+  -- ConsoD312_16IndemnitéPouvantÊtreDemandée contenu argent
+  -- ConsoD312_16SansObjet
+  -- ConsoD312_16CapitalInconnu
+
+déclaration champ d'application ConsoD312_16:
+  entrée date_d_application contenu date
+  entrée remboursement_immédiat_du_capital_restant_dû_exigé_en_application_de_l_article_L312_39 contenu booléen
+  entrée capital_restant_dû_à_la_date_de_la_défaillance contenu optionnel de argent
+  résultat indemnité contenu ConsoD312_16Indemnité
+
+champ d'application ConsoD312_16:
+  # LEGIARTI000032807446, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article D312-16 : lorsque le prêteur exige le remboursement immédiat, il peut demander une indemnité.
+  définition indemnité égal à
+    si remboursement_immédiat_du_capital_restant_dû_exigé_en_application_de_l_article_L312_39 alors
+      selon capital_restant_dû_à_la_date_de_la_défaillance sous forme
+      -- Absent : ConsoD312_16CapitalInconnu
+      # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+      # Article D312-16 : 8 % du capital restant dû à la date de la défaillance.
+      -- Présent contenu capital : ConsoD312_16IndemnitéPouvantÊtreDemandée contenu (capital * 8%)
+    sinon ConsoD312_16SansObjet
+
+#[test]
+déclaration champ d'application TestConsoD312_16CapitalConnu:
+  cas champ d'application ConsoD312_16
+
+champ d'application TestConsoD312_16CapitalConnu:
+  # LEGIARTI000032807446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € × 8 % = 800 €.
+  définition cas.remboursement_immédiat_du_capital_restant_dû_exigé_en_application_de_l_article_L312_39 égal à vrai
+  définition cas.capital_restant_dû_à_la_date_de_la_défaillance égal à Présent contenu 10 000 €
+  assertion cas.indemnité = ConsoD312_16IndemnitéPouvantÊtreDemandée contenu 800 €
+
+#[test]
+déclaration champ d'application TestConsoD312_16SansObjetAvecCapital:
+  cas champ d'application ConsoD312_16
+
+champ d'application TestConsoD312_16SansObjetAvecCapital:
+  # LEGIARTI000032807446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le remboursement immédiat n'est pas exigé, le capital connu ne produit pas d'indemnité.
+  définition cas.remboursement_immédiat_du_capital_restant_dû_exigé_en_application_de_l_article_L312_39 égal à faux
+  définition cas.capital_restant_dû_à_la_date_de_la_défaillance égal à Présent contenu 10 000 €
+  assertion cas.indemnité = ConsoD312_16SansObjet
+
+#[test]
+déclaration champ d'application TestConsoD312_16SansObjetSansCapital:
+  cas champ d'application ConsoD312_16
+
+champ d'application TestConsoD312_16SansObjetSansCapital:
+  # LEGIARTI000032807446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le capital est absent pour vérifier qu'il n'est pas lu quand l'article ne s'applique pas.
+  définition cas.remboursement_immédiat_du_capital_restant_dû_exigé_en_application_de_l_article_L312_39 égal à faux
+  définition cas.capital_restant_dû_à_la_date_de_la_défaillance égal à Absent
+  assertion cas.indemnité = ConsoD312_16SansObjet
+
+#[test]
+déclaration champ d'application TestConsoD312_16CapitalInconnu:
+  cas champ d'application ConsoD312_16
+
+champ d'application TestConsoD312_16CapitalInconnu:
+  # LEGIARTI000032807446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le remboursement immédiat est exigé mais le capital restant dû est inconnu.
+  définition cas.remboursement_immédiat_du_capital_restant_dû_exigé_en_application_de_l_article_L312_39 égal à vrai
+  définition cas.capital_restant_dû_à_la_date_de_la_défaillance égal à Absent
+  assertion cas.indemnité = ConsoD312_16CapitalInconnu
+```

@@ -1,0 +1,189 @@
+#### Article L122-1|LEGIARTI000032227222
+
+Toute publicité qui met en comparaison des biens ou services en identifiant, implicitement ou explicitement, un concurrent ou des biens ou services offerts par un concurrent n'est licite que si : 1° Elle n'est pas trompeuse ou de nature à induire en erreur ; 2° Elle porte sur des biens ou services répondant aux mêmes besoins ou ayant le même objectif ; 3° Elle compare objectivement une ou plusieurs caractéristiques essentielles, pertinentes, vérifiables et représentatives de ces biens ou services, dont le prix peut faire partie.
+
+Interface `ConsoL122_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, un booléen qui indique si la publicité met en comparaison des biens ou services en identifiant un concurrent ou ses biens ou services, et, pour chacune des trois conditions cumulatives de licéité, une appréciation facultative (`Absent` = qualification non choisie). La sortie dit si la publicité est licite, illicite, à qualifier, ou hors du champ de l'article.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL122_1Issue:
+  -- ConsoL122_1PublicitéLicite
+  -- ConsoL122_1PublicitéIllicite
+  -- ConsoL122_1ÀQualifier
+  -- ConsoL122_1HorsChamp
+
+déclaration champ d'application ConsoL122_1:
+  entrée date_d_application contenu date
+  entrée publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services contenu booléen
+  entrée appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur contenu optionnel de booléen
+  entrée appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif contenu optionnel de booléen
+  entrée appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives contenu optionnel de booléen
+  résultat issue contenu ConsoL122_1Issue
+  interne dans_le_périmètre contenu booléen
+  interne une_appréciation_est_fausse contenu booléen
+  interne une_appréciation_est_absente contenu booléen
+  interne les_trois_appréciations_sont_positives contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL122_1:
+  # LEGIARTI000032227222, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L122-1, premier alinéa : la règle ne vise que la publicité comparative identifiant un concurrent ou ses biens ou services.
+  définition dans_le_périmètre égal à publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services
+
+  # Article L122-1, premier alinéa, 1° à 3° : les trois conditions sont cumulatives, une appréciation reçue fausse suffit à rendre la publicité illicite.
+  définition une_appréciation_est_fausse égal à
+    (appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur = Présent contenu faux)
+    ou (appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif = Présent contenu faux)
+    ou (appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives = Présent contenu faux)
+
+  # Article L122-1, premier alinéa : une appréciation non choisie laisse la qualification ouverte.
+  définition une_appréciation_est_absente égal à
+    (appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur = Absent)
+    ou (appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif = Absent)
+    ou (appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives = Absent)
+
+  # Article L122-1, premier alinéa : les trois conditions sont réunies quand aucune n'est fausse ni non choisie.
+  définition les_trois_appréciations_sont_positives égal à non une_appréciation_est_fausse et non une_appréciation_est_absente
+
+  # Article L122-1, premier alinéa : hors du champ comparatif identifiant un concurrent, la règle ne s'applique pas.
+  définition issue sous condition non dans_le_périmètre conséquence égal à ConsoL122_1HorsChamp
+
+  # Article L122-1, premier alinéa, 1° à 3° : un défaut connu l'emporte sur une appréciation manquante.
+  définition issue sous condition dans_le_périmètre et une_appréciation_est_fausse conséquence égal à ConsoL122_1PublicitéIllicite
+
+  # Article L122-1, premier alinéa : aucune condition fausse, mais au moins une appréciation non choisie.
+  définition issue sous condition dans_le_périmètre et non une_appréciation_est_fausse et une_appréciation_est_absente conséquence égal à ConsoL122_1ÀQualifier
+
+  # Article L122-1, premier alinéa : les trois conditions cumulatives sont remplies.
+  définition issue sous condition dans_le_périmètre et les_trois_appréciations_sont_positives conséquence égal à ConsoL122_1PublicitéLicite
+
+#[test]
+déclaration champ d'application TestConsoL122_1Licite:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1Licite:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publicité comparative entrant dans le champ et trois conditions reçues vraies, issue attendue licite.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu vrai
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu vrai
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1PublicitéLicite
+
+#[test]
+déclaration champ d'application TestConsoL122_1HorsChamp:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1HorsChamp:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : publicité qui n'identifie pas de concurrent ; même avec trois appréciations vraies, elle est hors du champ de l'article.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à faux
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu vrai
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu vrai
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL122_1IllicitePremiereCondition:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1IllicitePremiereCondition:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule la première condition est reçue fausse ; les trois conditions étant cumulatives, la publicité est illicite.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu faux
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu vrai
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1PublicitéIllicite
+
+#[test]
+déclaration champ d'application TestConsoL122_1IlliciteDeuxiemeCondition:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1IlliciteDeuxiemeCondition:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule la deuxième condition est reçue fausse ; les trois conditions étant cumulatives, la publicité est illicite.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu vrai
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu faux
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1PublicitéIllicite
+
+#[test]
+déclaration champ d'application TestConsoL122_1IlliciteTroisiemeCondition:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1IlliciteTroisiemeCondition:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : seule la troisième condition est reçue fausse ; les trois conditions étant cumulatives, la publicité est illicite.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu vrai
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu vrai
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu faux
+  assertion cas.issue = ConsoL122_1PublicitéIllicite
+
+#[test]
+déclaration champ d'application TestConsoL122_1IlliciteMalgreUneAbsence:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1IlliciteMalgreUneAbsence:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : première condition fausse et deuxième non choisie ; un défaut connu l'emporte sur l'appréciation manquante.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu faux
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Absent
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1PublicitéIllicite
+
+#[test]
+déclaration champ d'application TestConsoL122_1AQualifierPremiereConditionAbsente:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1AQualifierPremiereConditionAbsente:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune condition fausse, mais la première n'est pas choisie ; la qualification reste ouverte.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Absent
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu vrai
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL122_1AQualifierDeuxiemeConditionAbsente:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1AQualifierDeuxiemeConditionAbsente:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune condition fausse, mais la deuxième n'est pas choisie ; la qualification reste ouverte.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu vrai
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Absent
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Présent contenu vrai
+  assertion cas.issue = ConsoL122_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL122_1AQualifierTroisiemeConditionAbsente:
+  cas champ d'application ConsoL122_1
+
+champ d'application TestConsoL122_1AQualifierTroisiemeConditionAbsente:
+  # LEGIARTI000032227222, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune condition fausse, mais la troisième n'est pas choisie ; la qualification reste ouverte.
+  définition cas.publicité_met_en_comparaison_en_identifiant_implicitement_ou_explicitement_un_concurrent_ou_ses_biens_ou_services égal à vrai
+  définition cas.appréciation_publicité_non_trompeuse_et_non_de_nature_à_induire_en_erreur égal à Présent contenu vrai
+  définition cas.appréciation_biens_ou_services_répondant_aux_mêmes_besoins_ou_ayant_le_même_objectif égal à Présent contenu vrai
+  définition cas.appréciation_comparaison_objective_de_caractéristiques_essentielles_pertinentes_vérifiables_et_représentatives égal à Absent
+  assertion cas.issue = ConsoL122_1ÀQualifier
+```

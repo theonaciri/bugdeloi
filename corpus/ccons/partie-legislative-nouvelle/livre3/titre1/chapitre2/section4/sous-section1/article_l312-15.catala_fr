@@ -1,0 +1,121 @@
+#### Article L312-15|LEGIARTI000032226172
+
+Lorsque la conclusion d'une opération mentionnée à l'article L. 312-1 donne droit, ou peut donner droit, à titre gratuit, immédiatement ou à terme, à une prime en nature de produits ou biens, la valeur de cette prime ne peut être supérieure à un seuil fixé par arrêté du ministre chargé de l'économie.
+
+Interface `ConsoL312_15@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique si l'opération relève de l'article L. 312-1, si une prime en nature est octroyée ou possible, sa valeur et le seuil éventuel fixé par arrêté du ministre chargé de l'économie ; `issue_prime` en déduit si la prime reste dans la limite, la dépasse, si le seuil est inconnu ou si l'opération est hors champ.
+
+```catala
+déclaration énumération IssuePrimeL312_15:
+  -- PrimeL312_15DansLaLimite
+  -- PrimeL312_15SuperieureAuSeuil
+  -- PrimeL312_15SeuilInconnu
+  -- PrimeL312_15HorsChamp
+
+déclaration champ d'application ConsoL312_15:
+  entrée date_d_application contenu date
+  entrée operation_l312_1 contenu booléen
+  entrée prime_en_nature_octroyee_ou_possible contenu booléen
+  entrée valeur_prime_en_nature contenu argent
+  entrée seuil_arrete_ministre_economie contenu optionnel de argent
+  résultat issue_prime contenu IssuePrimeL312_15
+
+champ d'application ConsoL312_15:
+  # LEGIARTI000032226172, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-15 : hors du champ de l'article L. 312-1 ou en l'absence de prime en nature, la règle ne s'applique pas.
+  définition issue_prime sous condition non operation_l312_1 ou non prime_en_nature_octroyee_ou_possible conséquence égal à PrimeL312_15HorsChamp
+
+  # Article L312-15 : dans le champ, le seuil est fixé par arrêté du ministre chargé de l'économie ; s'il n'est pas connu, l'issue ne peut être décidée.
+  # Article L312-15 : la valeur de la prime ne peut être supérieure au seuil ; l'égalité est admise.
+  définition issue_prime sous condition operation_l312_1 et prime_en_nature_octroyee_ou_possible conséquence égal à
+    selon seuil_arrete_ministre_economie sous forme
+    -- Absent : PrimeL312_15SeuilInconnu
+    -- Présent contenu seuil : si valeur_prime_en_nature > seuil alors PrimeL312_15SuperieureAuSeuil sinon PrimeL312_15DansLaLimite
+
+#[test]
+déclaration champ d'application TestConsoL312_15HorsChampOperation:
+  cas champ d'application ConsoL312_15
+
+champ d'application TestConsoL312_15HorsChampOperation:
+  # LEGIARTI000032226172, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération hors L. 312-1, donc hors champ.
+  définition cas.operation_l312_1 égal à faux
+  définition cas.prime_en_nature_octroyee_ou_possible égal à vrai
+  définition cas.valeur_prime_en_nature égal à 100,00 €
+  définition cas.seuil_arrete_ministre_economie égal à Présent contenu 50,00 €
+  assertion cas.issue_prime = PrimeL312_15HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_15HorsChampPrime:
+  cas champ d'application ConsoL312_15
+
+champ d'application TestConsoL312_15HorsChampPrime:
+  # LEGIARTI000032226172, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune prime en nature, donc hors champ.
+  définition cas.operation_l312_1 égal à vrai
+  définition cas.prime_en_nature_octroyee_ou_possible égal à faux
+  définition cas.valeur_prime_en_nature égal à 100,00 €
+  définition cas.seuil_arrete_ministre_economie égal à Présent contenu 50,00 €
+  assertion cas.issue_prime = PrimeL312_15HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_15SeuilInconnu:
+  cas champ d'application ConsoL312_15
+
+champ d'application TestConsoL312_15SeuilInconnu:
+  # LEGIARTI000032226172, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil non connu, donc issue indéterminée.
+  définition cas.operation_l312_1 égal à vrai
+  définition cas.prime_en_nature_octroyee_ou_possible égal à vrai
+  définition cas.valeur_prime_en_nature égal à 100,00 €
+  définition cas.seuil_arrete_ministre_economie égal à Absent
+  assertion cas.issue_prime = PrimeL312_15SeuilInconnu
+
+#[test]
+déclaration champ d'application TestConsoL312_15SuperieureAuSeuil:
+  cas champ d'application ConsoL312_15
+
+champ d'application TestConsoL312_15SuperieureAuSeuil:
+  # LEGIARTI000032226172, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50,01 € dépasse 50,00 €.
+  définition cas.operation_l312_1 égal à vrai
+  définition cas.prime_en_nature_octroyee_ou_possible égal à vrai
+  définition cas.valeur_prime_en_nature égal à 50,01 €
+  définition cas.seuil_arrete_ministre_economie égal à Présent contenu 50,00 €
+  assertion cas.issue_prime = PrimeL312_15SuperieureAuSeuil
+
+#[test]
+déclaration champ d'application TestConsoL312_15DansLaLimite:
+  cas champ d'application ConsoL312_15
+
+champ d'application TestConsoL312_15DansLaLimite:
+  # LEGIARTI000032226172, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 49,99 € reste sous 50,00 €.
+  définition cas.operation_l312_1 égal à vrai
+  définition cas.prime_en_nature_octroyee_ou_possible égal à vrai
+  définition cas.valeur_prime_en_nature égal à 49,99 €
+  définition cas.seuil_arrete_ministre_economie égal à Présent contenu 50,00 €
+  assertion cas.issue_prime = PrimeL312_15DansLaLimite
+
+#[test]
+déclaration champ d'application TestConsoL312_15EgaliteAdmise:
+  cas champ d'application ConsoL312_15
+
+champ d'application TestConsoL312_15EgaliteAdmise:
+  # LEGIARTI000032226172, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50,00 € est égal au seuil, donc admis.
+  définition cas.operation_l312_1 égal à vrai
+  définition cas.prime_en_nature_octroyee_ou_possible égal à vrai
+  définition cas.valeur_prime_en_nature égal à 50,00 €
+  définition cas.seuil_arrete_ministre_economie égal à Présent contenu 50,00 €
+  assertion cas.issue_prime = PrimeL312_15DansLaLimite
+```

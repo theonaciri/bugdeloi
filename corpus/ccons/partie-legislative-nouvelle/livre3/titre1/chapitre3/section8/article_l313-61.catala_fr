@@ -1,0 +1,176 @@
+#### Article L313-61|LEGIARTI000032310692
+
+Aucune indemnité ni aucun coût autres que ceux qui sont mentionnés à l'article L. 313-60 ne peuvent être mis à la charge du preneur. Toutefois, le bailleur peut réclamer au preneur, en cas de défaillance de celui-ci, le remboursement sur justification des frais taxables qui lui ont été occasionnés par cette défaillance, à l'exclusion de tout remboursement forfaitaire de frais de recouvrement.
+
+Interface `ConsoL313_61@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la catégorie de coût et les états de la défaillance et de la justification ; la sortie indique si la somme peut être mise à la charge du preneur au titre de cet article.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL313_61CategorieDeCout:
+  -- ConsoL313_61CoutMentionneALArticleL313_60
+  -- ConsoL313_61FraisTaxablesCausesParDefaillance
+  -- ConsoL313_61RemboursementForfaitaireFraisDeRecouvrement
+  -- ConsoL313_61AutreIndemniteOuCout
+
+déclaration énumération ConsoL313_61EtatDeLaDefaillance:
+  -- ConsoL313_61DefaillanceConstatee
+  -- ConsoL313_61DefaillanceNonConstatee
+  -- ConsoL313_61DefaillanceInconnue
+
+déclaration énumération ConsoL313_61EtatDeLaJustification:
+  -- ConsoL313_61JustificationProduite
+  -- ConsoL313_61JustificationNonProduite
+  -- ConsoL313_61JustificationInconnue
+
+déclaration énumération ConsoL313_61Issue:
+  -- ConsoL313_61CoutOuIndemniteAutorise
+  -- ConsoL313_61CoutOuIndemniteInterdit
+  -- ConsoL313_61ÀQualifier
+
+déclaration champ d'application ConsoL313_61:
+  entrée date_d_application contenu date
+  entrée categorie_de_cout contenu ConsoL313_61CategorieDeCout
+  entrée etat_de_la_defaillance contenu ConsoL313_61EtatDeLaDefaillance
+  entrée etat_de_la_justification contenu ConsoL313_61EtatDeLaJustification
+  résultat issue contenu ConsoL313_61Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL313_61:
+  # LEGIARTI000032310692, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L313-61, alinéa unique : aucune indemnité ni aucun coût autres que ceux mentionnés à
+  # l'article L. 313-60 ; exception des frais taxables sur justification en cas de défaillance, à
+  # l'exclusion du remboursement forfaitaire de frais de recouvrement.
+  définition issue égal à
+    selon categorie_de_cout sous forme
+    -- ConsoL313_61CoutMentionneALArticleL313_60 : ConsoL313_61CoutOuIndemniteAutorise
+    -- ConsoL313_61RemboursementForfaitaireFraisDeRecouvrement : ConsoL313_61CoutOuIndemniteInterdit
+    -- ConsoL313_61AutreIndemniteOuCout : ConsoL313_61CoutOuIndemniteInterdit
+    -- ConsoL313_61FraisTaxablesCausesParDefaillance : si (etat_de_la_defaillance = ConsoL313_61DefaillanceNonConstatee ou etat_de_la_justification = ConsoL313_61JustificationNonProduite) alors
+        ConsoL313_61CoutOuIndemniteInterdit
+      sinon si (etat_de_la_defaillance = ConsoL313_61DefaillanceConstatee et etat_de_la_justification = ConsoL313_61JustificationProduite) alors
+        ConsoL313_61CoutOuIndemniteAutorise
+      sinon ConsoL313_61ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL313_61FraisAutorises:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61FraisAutorises:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais taxables,
+  # défaillance constatée et justification produite autorisent la somme.
+  définition essai.categorie_de_cout égal à ConsoL313_61FraisTaxablesCausesParDefaillance
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceConstatee
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationProduite
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteAutorise
+
+#[test]
+déclaration champ d'application TestConsoL313_61FraisDefaillanceNonConstatee:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61FraisDefaillanceNonConstatee:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la défaillance n'est pas constatée, l'exception ne joue pas.
+  définition essai.categorie_de_cout égal à ConsoL313_61FraisTaxablesCausesParDefaillance
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceNonConstatee
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationInconnue
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteInterdit
+
+#[test]
+déclaration champ d'application TestConsoL313_61FraisJustificationNonProduite:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61FraisJustificationNonProduite:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la justification n'est pas produite, l'exception ne joue pas.
+  définition essai.categorie_de_cout égal à ConsoL313_61FraisTaxablesCausesParDefaillance
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceConstatee
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationNonProduite
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteInterdit
+
+#[test]
+déclaration champ d'application TestConsoL313_61FraisDefaillanceInconnueJustificationProduite:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61FraisDefaillanceInconnueJustificationProduite:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la défaillance est inconnue, l'issue dépendante reste à qualifier.
+  définition essai.categorie_de_cout égal à ConsoL313_61FraisTaxablesCausesParDefaillance
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceInconnue
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationProduite
+  assertion essai.issue = ConsoL313_61ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL313_61FraisDefaillanceConstateeJustificationInconnue:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61FraisDefaillanceConstateeJustificationInconnue:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la justification est inconnue, l'issue dépendante reste à qualifier.
+  définition essai.categorie_de_cout égal à ConsoL313_61FraisTaxablesCausesParDefaillance
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceConstatee
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationInconnue
+  assertion essai.issue = ConsoL313_61ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL313_61FraisDefaillanceInconnueJustificationNonProduite:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61FraisDefaillanceInconnueJustificationNonProduite:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : un défaut connu, ici l'absence de justification, est testé avant l'inconnue.
+  définition essai.categorie_de_cout égal à ConsoL313_61FraisTaxablesCausesParDefaillance
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceInconnue
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationNonProduite
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteInterdit
+
+#[test]
+déclaration champ d'application TestConsoL313_61CoutMentionne:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61CoutMentionne:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : coût mentionné à l'article L. 313-60 ; ses conditions propres ne sont pas reproduites.
+  définition essai.categorie_de_cout égal à ConsoL313_61CoutMentionneALArticleL313_60
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceInconnue
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationInconnue
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteAutorise
+
+#[test]
+déclaration champ d'application TestConsoL313_61RemboursementForfaitaire:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61RemboursementForfaitaire:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : même en cas de défaillance constatée et de justification produite,
+  # le remboursement forfaitaire de frais de recouvrement est exclu.
+  définition essai.categorie_de_cout égal à ConsoL313_61RemboursementForfaitaireFraisDeRecouvrement
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceConstatee
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationProduite
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteInterdit
+
+#[test]
+déclaration champ d'application TestConsoL313_61AutreIndemnite:
+  essai champ d'application ConsoL313_61
+
+champ d'application TestConsoL313_61AutreIndemnite:
+  # LEGIARTI000032310692, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : autre indemnité ou coût, non mentionné à l'article L. 313-60.
+  définition essai.categorie_de_cout égal à ConsoL313_61AutreIndemniteOuCout
+  définition essai.etat_de_la_defaillance égal à ConsoL313_61DefaillanceInconnue
+  définition essai.etat_de_la_justification égal à ConsoL313_61JustificationInconnue
+  assertion essai.issue = ConsoL313_61CoutOuIndemniteInterdit
+```
