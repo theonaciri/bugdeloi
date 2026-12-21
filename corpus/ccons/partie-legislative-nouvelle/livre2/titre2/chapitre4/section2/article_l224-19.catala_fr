@@ -1,0 +1,83 @@
+#### Article L224-19|LEGIARTI000032226692
+
+La durée des contrats mentionnés à l'article L. 224-17 ne peut excéder cinq ans.
+
+Interface `DureeContratGplConsoL224_19@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique si le contrat est mentionné à l'article L. 224-17 et fournit sa durée en mois calendaires, ou `Absent` lorsqu'elle n'est pas connue ; la sortie classe le contrat comme conforme au plafond de cinq ans, excessif, de durée inconnue ou hors du champ de l'article. Cinq ans valent soixante mois calendaires, sans conversion en jours : la borne de soixante mois est incluse et une durée supérieure est excessive.
+
+```catala
+déclaration énumération IssueDureeContratConsoL224_19:
+  -- IssueDureeContratConsoL224_19DuréeConforme
+  -- IssueDureeContratConsoL224_19DuréeExcessive
+  -- IssueDureeContratConsoL224_19DuréeInconnue
+  -- IssueDureeContratConsoL224_19HorsChamp
+
+déclaration champ d'application DureeContratGplConsoL224_19:
+  entrée date_d_application contenu date
+  entrée contrat_mentionne_l224_17 contenu booléen
+  entrée duree_contrat_en_mois contenu optionnel de entier
+  résultat issue_duree_contrat contenu IssueDureeContratConsoL224_19
+
+champ d'application DureeContratGplConsoL224_19:
+  # LEGIARTI000032226692, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L224-19 : la durée des contrats mentionnés à l'article L. 224-17 ne peut excéder cinq ans ; la condition de champ est examinée en premier.
+  définition issue_duree_contrat sous condition non contrat_mentionne_l224_17 conséquence égal à IssueDureeContratConsoL224_19HorsChamp
+
+  # Article L224-19 : dans le champ, une durée non fournie laisse la sortie inconnue ; une durée fournie est comparée au plafond.
+  définition issue_duree_contrat sous condition contrat_mentionne_l224_17 conséquence égal à
+    selon duree_contrat_en_mois sous forme
+    -- Absent : IssueDureeContratConsoL224_19DuréeInconnue
+    # Article L224-19 : « ne peut excéder cinq ans », soit soixante mois calendaires ; la borne de soixante mois est incluse.
+    -- Présent contenu nombre_de_mois : si nombre_de_mois <= 60 alors IssueDureeContratConsoL224_19DuréeConforme sinon IssueDureeContratConsoL224_19DuréeExcessive
+
+#[test]
+déclaration champ d'application TestDureeContratGplConsoL224_19HorsChamp:
+  cas champ d'application DureeContratGplConsoL224_19
+
+champ d'application TestDureeContratGplConsoL224_19HorsChamp:
+  # LEGIARTI000032226692, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la condition de champ prime sur une durée de douze mois.
+  définition cas.contrat_mentionne_l224_17 égal à faux
+  définition cas.duree_contrat_en_mois égal à Présent contenu 12
+  assertion cas.issue_duree_contrat = IssueDureeContratConsoL224_19HorsChamp
+
+#[test]
+déclaration champ d'application TestDureeContratGplConsoL224_19DureeInconnue:
+  cas champ d'application DureeContratGplConsoL224_19
+
+champ d'application TestDureeContratGplConsoL224_19DureeInconnue:
+  # LEGIARTI000032226692, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée non fournie.
+  définition cas.contrat_mentionne_l224_17 égal à vrai
+  définition cas.duree_contrat_en_mois égal à Absent
+  assertion cas.issue_duree_contrat = IssueDureeContratConsoL224_19DuréeInconnue
+
+#[test]
+déclaration champ d'application TestDureeContratGplConsoL224_19DureeConforme:
+  cas champ d'application DureeContratGplConsoL224_19
+
+champ d'application TestDureeContratGplConsoL224_19DureeConforme:
+  # LEGIARTI000032226692, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soixante mois, borne incluse, restent conformes.
+  définition cas.contrat_mentionne_l224_17 égal à vrai
+  définition cas.duree_contrat_en_mois égal à Présent contenu 60
+  assertion cas.issue_duree_contrat = IssueDureeContratConsoL224_19DuréeConforme
+
+#[test]
+déclaration champ d'application TestDureeContratGplConsoL224_19DureeExcessive:
+  cas champ d'application DureeContratGplConsoL224_19
+
+champ d'application TestDureeContratGplConsoL224_19DureeExcessive:
+  # LEGIARTI000032226692, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soixante et un mois dépassent le plafond.
+  définition cas.contrat_mentionne_l224_17 égal à vrai
+  définition cas.duree_contrat_en_mois égal à Présent contenu 61
+  assertion cas.issue_duree_contrat = IssueDureeContratConsoL224_19DuréeExcessive
+```
