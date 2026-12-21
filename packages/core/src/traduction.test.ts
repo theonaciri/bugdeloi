@@ -115,11 +115,12 @@ test('rend aux tests les noms exacts de l’interface', () => {
   expect(lu.tests[0]?.entrees).toEqual({ revenu: '1 €' })
   expect(lu.tests[0]?.resultats).toEqual({ aide: 'x' })
   // Deux écritures du même nom : aucune valeur n'est choisie en silence, le contrôle refuse l'alias.
-  for (const entrees of [
+  const doubles: Record<string, string>[] = [
     { revenu: '1 €', Revenu: '2 €' },
     { Revenu: '2 €', revenu: '1 €' },
     { REVENU: '1 €', Revenu: '2 €' },
-  ])
+  ]
+  for (const entrees of doubles)
     expect(accorder(lireTraduction({ tests: [{ ...un, entrees }] }), d).tests[0]?.entrees).toEqual(entrees)
 })
 
