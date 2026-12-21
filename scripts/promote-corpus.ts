@@ -56,7 +56,7 @@ for (const file of new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: work
   const [, id, version] = /(LEGIARTI\d{12})\.v(\d+)\.md$/.exec(file) ?? []
   if (id) sheetVersions.set(id, Math.max(sheetVersions.get(id) ?? 1, Number(version)))
 }
-const latestSheetSha = (legiarti: string) => sheetSha(legiarti, sheetVersions.get(legiarti) ?? 1)
+const latestSheet = (legiarti: string) => sheetVersions.get(legiarti) ?? 1
 
 const parsed: ParsedFile[] = []
 const aside: SetAside[] = []
@@ -112,7 +112,8 @@ filesLoop: for (const file of files) {
   for (const key of symbols) seenSymbols.set(key, file)
   for (const legiarti of headings) {
     seenLegiarti.set(legiarti, file)
-    const cited = Number(/`\p{Lu}[\p{L}\p{N}_']*@v(\d+)`/u.exec(prose)?.[1] ?? 1)
+    // Même lecture que check-corpus-pr.ts : la version citée est celle de la phrase « Interface `Nom@vN` ».
+    const cited = Number(/Interface `[^`]+@v(\d+)`/.exec(prose)?.[1] ?? 1)
     parsed.push({ file, legiarti, prose, hasCatalaCode, sheetSha256: sheetSha(legiarti, cited) })
   }
 }
@@ -185,7 +186,10 @@ try {
     for (const err of oracleRes.errors) {
       console.error(`[N3 ECHEC] ${err}`)
     }
-    process.exit(1)
+    // Un oracle peut échouer à cause d'un article mis de côté : les niveaux N1 et N2 avancent quand même.
+    if (aside.length === 0 || checkOnly) process.exit(1)
+    console.warn('[N3] Aucun nouveau niveau N3 pour ce passage.')
+    oracleRes.eligibleN3 = []
   }
 
   const n4Res = runN4Checks(workdir)
@@ -213,7 +217,10 @@ try {
   // n'accorde de nouveau niveau à aucun des articles qu'il couvre.
   const asideIds = new Set(aside.map((a) => a.legiarti).filter((id) => id !== null))
   const staleOracles = new Set(
-    oracleRes.eligibleN3.filter((e) => asideIds.has(e.legiarti)).flatMap((e) => e.oracleFiles),
+    [...new Set(oracleRes.eligibleN3.flatMap((e) => e.oracleFiles))].filter((file) => {
+      const yaml = asideIds.size > 0 ? readFileSync(join(workdir, file), 'utf8') : ''
+      return [...asideIds].some((id) => yaml.includes(id))
+    }),
   )
   const staleManifests = new Set(
     n4Res.eligibleN4.filter((e) => asideIds.has(e.legiarti)).map((e) => e.manifestId),
@@ -304,7 +311,8 @@ try {
           verified_at: now.toISOString(),
         },
       }
-      delete evidence.outdated
+      // Un niveau N3 ou N4 conservé sans preuve refaite sur le nouveau texte garde la mention.
+      if (nextLevel === 'N2' || n3Info || n4Info) delete evidence.outdated
       if (n3Info) {
         evidence.oracles = {
           files: n3Info.oracleFiles,
@@ -432,7 +440,7 @@ try {
       .from(legalArticle)
       .where(and(inArray(legalArticle.id, analysisIds), articleInForce()))
       // N1 exige l'empreinte LEGI courante : celle de la dernière version de la fiche.
-      .then((rows) => rows.filter((row) => latestSheetSha(row.id) === row.textSha256))
+      .then((rows) => rows.filter((row) => sheetSha(row.id, latestSheet(row.id)) === row.textSha256))
     const nowN1 = new Date()
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi:promote-corpus'))`)
@@ -462,7 +470,7 @@ try {
         const evidence = {
           ...prevEvidence,
           analysis: {
-            file: `corpus/analyses/${row.id}.md`,
+            file: `corpus/analyses/${row.id}${latestSheet(row.id) > 1 ? `.v${latestSheet(row.id)}` : ''}.md`,
             verified_at: nowN1.toISOString(),
           },
         }
