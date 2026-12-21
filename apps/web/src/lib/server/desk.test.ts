@@ -499,6 +499,31 @@ test.skipIf(!reachable)('réservation par tranches, sans plafond de baux actifs 
     expect(await claimTasks(database, input, { chunk: 2 })).toHaveLength(5)
     expect(await claimTasks(database, input, { chunk: 2 })).toHaveLength(0)
     expect(await claimTasks(database, { ...input, handle: `${handle}-b` }, { chunk: 2 })).toHaveLength(0)
+
+    // Tâches rendues par le seul pseudo de la flotte : en pause, puis redonnées, la plus ancienne d'abord.
+    const releasedAgo = (id: string, minutes: number) =>
+      database.transaction(
+        (tx) =>
+          tx
+            .update(deskTask)
+            .set({
+              leaseDigest: null,
+              leaseExpiresAt: null,
+              releaseReason: 'other',
+              touchedAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
+            })
+            .where(eq(deskTask.id, id)),
+        { accessMode: 'read write' },
+      )
+    await releasedAgo(ids[0] as string, 1)
+    await releasedAgo(ids[1] as string, 30)
+    await releasedAgo(ids[2] as string, 60)
+    expect((await claimTasks(database, input)).map(({ task }) => task.id)).toEqual([
+      ids[2] as string,
+      ids[1] as string,
+    ])
+    const other = await claimTasks(database, { ...input, handle: `${handle}-b` })
+    expect(other.map(({ task }) => task.id)).toEqual([ids[0] as string])
   } finally {
     try {
       await database.transaction(

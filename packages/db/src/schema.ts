@@ -399,10 +399,15 @@ export const deskTask = pgTable(
     releaseReason: text('release_reason', { enum: DESK_RELEASE_REASONS }),
     /** Empreinte du dernier bail rendu « submitted » : un dépôt rejoué sous ce jeton est confirmé, pas refusé. */
     submittedLeaseDigest: text('submitted_lease_digest'),
+    /** Dernière prise ou libération : une tâche rendue ou abandonnée repasse après les autres, sans quitter le stock. */
+    touchedAt: timestamp('touched_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
   },
   (t) => [
-    index('desk_task_open_idx').on(t.role, t.id).where(sql`${t.completedAt} is null`),
+    // Ordre de distribution : jamais prises d'abord, puis la prise ou libération la plus ancienne.
+    index('desk_task_open_idx')
+      .on(t.role, t.touchedAt.asc().nullsFirst(), t.id)
+      .where(sql`${t.completedAt} is null`),
     // Filtre anti-doublon par article dans `newDeskTaskFilter` (sans cet index, l'anti-join sur
     // `payload->>'node'` dégénère en Nested Loop + Seq Scan sur `desk_task` et dépasse le timeout).
     index('desk_task_role_node_idx').on(t.role, sql`(${t.payload}->>'node')`),
