@@ -218,7 +218,8 @@ try {
   const asideIds = new Set(aside.map((a) => a.legiarti).filter((id) => id !== null))
   const staleOracles = new Set(
     [...new Set(oracleRes.eligibleN3.flatMap((e) => e.oracleFiles))].filter((file) => {
-      const yaml = asideIds.size > 0 ? readFileSync(join(workdir, file), 'utf8') : ''
+      // `oracleFiles` part de la racine du dépôt (« corpus/oracles/… »).
+      const yaml = asideIds.size > 0 ? readFileSync(file, 'utf8') : ''
       return [...asideIds].some((id) => yaml.includes(id))
     }),
   )
@@ -311,8 +312,11 @@ try {
           verified_at: now.toISOString(),
         },
       }
-      // Un niveau N3 ou N4 conservé sans preuve refaite sur le nouveau texte garde la mention.
-      if (nextLevel === 'N2' || n3Info || n4Info) delete evidence.outdated
+      // N2 et N3 viennent d'être rejoués. N4 lit des rapports antérieurs : la mention reste tant que son dossier
+      // n'est pas plus récent que l'écart.
+      const noted = (evidence.outdated as { noted_at?: string } | undefined)?.noted_at
+      const n4Redone = n4Info && noted && n4Info.redteamOpenedAt > noted.slice(0, 10)
+      if (nextLevel === 'N2' || (nextLevel === 'N3' && n3Info) || n4Redone) delete evidence.outdated
       if (n3Info) {
         evidence.oracles = {
           files: n3Info.oracleFiles,
