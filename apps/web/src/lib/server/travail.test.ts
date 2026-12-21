@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { DEBUT_AVEUGLES } from '@bugdeloi/core/traduction'
 import {
   createSql,
   deskTask,
@@ -19,7 +20,7 @@ import { claimTask } from './desk.ts'
 import { frozenInterfaces } from './interfaces.ts'
 import { DEPOTS_PAR_SESSION, lireIdentite, prendreTravail, REFUS_MAX, recoitEssai } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
-import { contratDe, nomDejaPris, resumer } from './travail-traduction.ts'
+import { contratDe, fauteDuTesteur, nomDejaPris, resumer } from './travail-traduction.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
@@ -54,6 +55,19 @@ test('le diagnostic regroupe les messages en cascade et montre d’abord la prem
   expect(lu.filter((l) => l.includes('subscope'))).toEqual([
     'article.catala_fr:20 No definition found for subscope cas (3 fois)',
   ])
+})
+
+test('un long contexte ne chasse pas la première faute, et le routage lit la sortie complète', () => {
+  const contexte = Array.from({ length: 8 }, () => 'x'.repeat(450))
+  const lu = resumer([...contexte, 'article.catala_fr:2.1-4 Unknown identifier'].join('\n'), 'un\ndeux')
+  expect(lu).toContain('article.catala_fr:2 Unknown identifier')
+  expect(lu).toContain('ligne 2 : deux')
+  const source = `programme\n${DEBUT_AVEUGLES}\ntest\ntest`
+  const echec = (lignes: number[]) =>
+    ({ ok: false, genre: 'COMPILATION', diagnostic: 'article.catala_fr:4 Syntax error', lignes }) as const
+  expect(fauteDuTesteur(echec([4]), source)?.code).toBe('COMPILATION')
+  // Une seule faute dans le programme, absente du résumé, suffit à ne pas accuser le testeur.
+  expect(fauteDuTesteur(echec([4, 1]), source)).toBeNull()
 })
 
 const reachable = await testDatabaseReachable()

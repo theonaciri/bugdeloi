@@ -48,7 +48,7 @@ import {
   workError,
   workSubmission,
 } from '@bugdeloi/db'
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm'
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
 import { notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
@@ -246,13 +246,14 @@ function texteTache(
       ? '- Si aucun segment ne permet de décider ou de calculer quoi que ce soit, segments et mesures suffisent : laisse les autres listes vides, exemples compris.'
       : '',
     '- entrees et resultats : nom, type, sens. Types : booléen, argent, entier, décimal, date, durée, fait_date, « liste TYPE », ou un type que tu déclares.',
-    '  fait_date = un événement daté : il gère seul « accompli le… », « non accompli » et « date inconnue ».',
+    '  fait_date = un événement daté : il gère seul quatre états, à traiter tous dans les règles : accompli à une date ; non accompli ; accompli, date inconnue ; on ignore s’il a eu lieu.',
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
     '- enumerations : nom et variantes [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
-    '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». Une exception du texte va dans « sauf ».',
+    '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
+    '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
-    '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}].',
+    '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}]. Écris ensuite une règle par lecture : « si appréciation_lecture_1 est … », et une règle « à qualifier » si aucune n’est choisie.',
     '- ÉTATS d’un résultat, à examiner dans cet ordre :',
     '  1. hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
     '  2. donnée manquante : un fait nécessaire est inconnu, et le résultat changerait selon sa valeur ;',
@@ -429,19 +430,43 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
   return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
 }
 
-let reexaminees = false
-/** À chaque version en ligne, les traductions écartées faute de déclaration sont réexaminées : une fiche v2 a pu arriver. */
-async function reexaminer(database: Db) {
-  if (reexaminees) return
-  reexaminees = true
-  await database.transaction(
-    (tx) => tx.update(deskTask).set({ priority: 0 }).where(eq(deskTask.priority, -1)),
-    readWrite,
-  )
+let examen: Promise<void> | null = null
+/**
+ * Une fois par version en ligne, hors de toute prise : met de côté les traductions dont la fiche ne déclare rien ou
+ * reprend un nom du corpus, et remet en circulation celles qu'une fiche v2 a débloquées.
+ */
+function examinerTraductions(database: Db): Promise<void> {
+  examen ??= (async () => {
+    const ouvertes = await database
+      .select({
+        id: deskTask.id,
+        node: sql<string>`${deskTask.payload}->>'node'`,
+        priority: deskTask.priority,
+      })
+      .from(deskTask)
+      .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt), lte(deskTask.priority, 0)))
+    const bloquees = new Set(ouvertes.filter((t) => !traduisible(t.node)).map((t) => t.id))
+    const ecarter = ouvertes.filter((t) => t.priority === 0 && bloquees.has(t.id)).map((t) => t.id)
+    const rendre_ = ouvertes.filter((t) => t.priority < 0 && !bloquees.has(t.id)).map((t) => t.id)
+    await database.transaction(async (tx) => {
+      if (ecarter.length) await tx.update(deskTask).set({ priority: -1 }).where(inArray(deskTask.id, ecarter))
+      if (rendre_.length) await tx.update(deskTask).set({ priority: 0 }).where(inArray(deskTask.id, rendre_))
+    }, readWrite)
+  })().catch((error) => {
+    // Le prochain appel réessaie ; la prise contrôle de toute façon chaque fiche.
+    examen = null
+    console.error('[guichet MCP] examen des traductions', error)
+  })
+  return examen
+}
+
+function traduisible(legiarti: string): boolean {
+  const contrat = contratDe(legiarti)
+  return Boolean(contrat && !nomDejaPris(contrat.declaration))
 }
 
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
-  await reexaminer(database)
+  await examinerTraductions(database)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -487,8 +512,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         const claim = await claimOneInTx(tx, { handle: pseudo, role: travail, family: famille, context })
         if (!claim) break
         const { id, node } = claim.task
-        const interface_ = travail === 'translate' ? contratDe(node) : null
-        if (travail === 'translate' && (!interface_ || nomDejaPris(interface_.declaration))) {
+        if (travail === 'translate' && !traduisible(node)) {
           // Fiche ancienne, sans déclaration Catala ou aux noms déjà pris : à reprendre en v2 avant de traduire.
           await tx
             .update(deskTask)
@@ -498,7 +522,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         }
         const source = await lireArticle(tx, node)
         const choisies = await consignesPour(tx, travail, id, source.text)
-        const contrat = interface_?.empreinte
+        const contrat = travail === 'translate' ? contratDe(node)?.empreinte : undefined
         const avec = {
           ...context,
           directives: choisies.map((c) => c.id),

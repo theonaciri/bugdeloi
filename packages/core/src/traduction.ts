@@ -105,9 +105,20 @@ const sansAccent = (t: string) =>
 /** Rend aux tests les noms exacts de l'interface : un accent oublié n'est pas une erreur de droit. */
 export function accorder(form: TraductionForm, d: Declaration): TraductionForm {
   const exact = (noms: { nom: string }[]) => {
-    const table_ = new Map(noms.map(({ nom }) => [sansAccent(nom), nom]))
+    const connus = new Set(noms.map((n) => n.nom))
+    const parForme = Map.groupBy(connus, sansAccent)
     return (valeurs: Record<string, string>) =>
-      Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [table_.get(sansAccent(k)) ?? k, v]))
+      Object.fromEntries(
+        Object.entries(valeurs).map(([k, v]) => {
+          const candidats = parForme.get(sansAccent(k)) ?? []
+          const [seul] = candidats
+          // Un nom exact reste tel quel. Un alias n'est rétabli que s'il est univoque et ne remplace aucune valeur :
+          // sinon il garde son nom, et le contrôle le refuse.
+          const sur = seul && !connus.has(k) && candidats.length === 1 && !(seul in valeurs)
+          const doublon = Object.keys(valeurs).filter((x) => sansAccent(x) === sansAccent(k)).length > 1
+          return [sur && !doublon ? seul : k, v]
+        }),
+      )
   }
   const [entrees, resultats] = [exact(d.entrees), exact(d.resultats)]
   return {

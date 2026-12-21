@@ -6,7 +6,7 @@
  * 3. si le code échoue à ces tests, un troisième agent reçoit le tout et tranche d'après le texte.
  * La compilation se fait hors transaction : elle dure quelques secondes et ne doit tenir aucun verrou.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ArticleSource, Erreur, Mesure, Segment } from '@bugdeloi/core/fiche'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -19,7 +19,7 @@ import {
   type TraductionForm,
 } from '@bugdeloi/core/traduction'
 import { runViaSandboxService } from '@bugdeloi/runner/client'
-import { frozenInterfaces, resolveCorpusRoot, walkCatalaFiles } from './interfaces.ts'
+import { frozenInterfaces, resolveCorpusRoot } from './interfaces.ts'
 
 export interface Contrat {
   /** `Nom@vN`. */
@@ -31,21 +31,32 @@ export interface Contrat {
   empreinte: string
 }
 
-const NOM_DECLARE = /^\s*déclaration\s+(?:structure|énumération|champ d'application)\s+([^\s:]+)/gm
-let nomsDeclares: Set<string> | null = null
+/** Mêmes clés que l'anti-doublon de check-corpus-pr.ts : catégorie et nom, blocs Catala seulement, hors tests. */
+function declarationsDe(code: string): string[] {
+  return [
+    ...code.matchAll(/^\s*déclaration\s+(structure|énumération|champ d'application)\s+([^\s:]+)\s*:/gm),
+  ].flatMap((m) => (m[2] && !m[2].startsWith('Test') ? [`${m[1]} ${m[2]}`] : []))
+}
+
+let declarees: Set<string> | null = null
+/** Déclarations de tout le corpus, interfaces partagées comprises. À appeler avant d'ouvrir une transaction. */
+export function chargerDeclarations(): Set<string> {
+  if (declarees) return declarees
+  declarees = new Set()
+  const racine = resolveCorpusRoot()
+  if (!racine) return declarees
+  for (const rel of readdirSync(racine, { recursive: true, encoding: 'utf8' })) {
+    if (!rel.endsWith('.catala_fr')) continue
+    for (const bloc of readFileSync(join(racine, rel), 'utf8').matchAll(/```catala\n([\s\S]*?)```/g))
+      for (const cle of declarationsDe(bloc[1] ?? '')) declarees.add(cle)
+  }
+  return declarees
+}
 
 /** Un type de cette interface existe déjà dans le corpus : la fiche doit d'abord changer de noms, en v2. */
 export function nomDejaPris(d: Declaration): string | null {
-  if (!nomsDeclares) {
-    nomsDeclares = new Set()
-    const racine = resolveCorpusRoot()
-    for (const fichier_ of racine ? walkCatalaFiles(racine) : [])
-      for (const m of readFileSync(join(racine ?? '', fichier_), 'utf8').matchAll(NOM_DECLARE))
-        if (m[1]) nomsDeclares.add(m[1])
-  }
-  for (const m of [d.types, ...d.champ].join('\n').matchAll(NOM_DECLARE))
-    if (m[1] && nomsDeclares.has(m[1])) return m[1]
-  return null
+  const prises = chargerDeclarations()
+  return declarationsDe([d.types, ...d.champ].join('\n')).find((cle) => prises.has(cle)) ?? null
 }
 
 /** Interface figée et analyse de l'article. `null` si la fiche ne porte pas de déclaration Catala lisible. */
@@ -98,7 +109,15 @@ async function placeLibre<T>(f: () => Promise<T>): Promise<T> {
 }
 
 export type Compilation =
-  { ok: true } | { ok: false; genre: 'COMPILATION' | 'TEST_ECHOUE'; diagnostic: string }
+  | { ok: true }
+  | {
+      ok: false
+      genre: 'COMPILATION' | 'TEST_ECHOUE'
+      /** Résumé pour l'agent. */
+      diagnostic: string
+      /** Toutes les lignes que Catala met en cause, lues dans la sortie complète : elles décident du destinataire. */
+      lignes: number[]
+    }
 
 /** Le service refuse au-delà de 384 Kio : mieux vaut le dire à l'agent que l'inviter à renvoyer le même fichier. */
 const TAILLE_MAX = 300 * 1024
@@ -134,7 +153,8 @@ export function resumer(sortie: string, source: string): string {
       ([texte, { ligne, fois }]) =>
         `article.catala_fr:${ligne} ${texte.slice(0, 400)}${fois > 1 ? ` (${fois} fois)` : ''}\n    ligne ${ligne} : ${lignes[ligne - 1]?.trim() ?? ''}`,
     )
-  return [...autres.slice(0, 12), ...tries].join('\n').slice(0, 3200)
+  // Le contexte est borné à part : il ne chasse jamais la première faute localisée.
+  return [autres.join('\n').slice(0, 700), ...tries].filter(Boolean).join('\n').slice(0, 4400)
 }
 
 /**
@@ -144,7 +164,7 @@ export function resumer(sortie: string, source: string): string {
 export function fauteDuTesteur(c: Extract<Compilation, { ok: false }>, source: string): Erreur | null {
   if (c.genre !== 'COMPILATION') return null
   const debut = source.slice(0, source.indexOf(DEBUT_AVEUGLES)).split('\n').length
-  const lignes = [...c.diagnostic.matchAll(REPERE)].map((m) => Number(m[1]))
+  const { lignes } = c
   if (lignes.length === 0 || lignes.some((n) => n < debut)) return null
   const messages = c.diagnostic
     .split('\n')
@@ -163,12 +183,14 @@ export async function compiler(content: string): Promise<Compilation> {
       ok: false,
       genre: 'COMPILATION',
       diagnostic: 'Le fichier dépasse 300 Kio : raccourcis le code et garde seulement les tests utiles.',
+      lignes: [],
     }
   const r = await placeLibre(() =>
     runViaSandboxService(SANDBOX(), { files: { [ENTREE]: content }, entryFile: ENTREE }),
   )
   if (r.exitCode === 0) return { ok: true }
-  if (r.timedOut) return { ok: false, genre: 'COMPILATION', diagnostic: 'Le programme dépasse 10 secondes.' }
+  if (r.timedOut)
+    return { ok: false, genre: 'COMPILATION', diagnostic: 'Le programme dépasse 10 secondes.', lignes: [] }
   const sortie = `${r.stdout}\n${r.stderr}`
   // Un conflit de règles ou un cas non couvert est un échec de test, pas une faute d'écriture.
   const execute = /scope (?!compilation)\S+ failed|Assertion failed/.test(sortie)
@@ -176,6 +198,7 @@ export async function compiler(content: string): Promise<Compilation> {
     ok: false,
     genre: execute && !/compilation failed/.test(sortie) ? 'TEST_ECHOUE' : 'COMPILATION',
     diagnostic: resumer(sortie, content),
+    lignes: [...sortie.matchAll(REPERE)].map((m) => Number(m[1])),
   }
 }
 
