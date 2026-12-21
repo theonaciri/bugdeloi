@@ -174,6 +174,29 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const apres = await appeler('rendre_travail', { bail: trois.bail, motif: 'texte trop long' })
     expect(apres.t).toContain('Aucune tâche libre')
     expect((await appeler('prendre_travail', { modele: 'd' })).t).toContain('ARBITRAGE')
+    // LEGI change un mot pendant un bail : le dépôt fait sur l'ancien texte est annulé.
+    const neuf = await appeler('prendre_travail', { modele: 'e' })
+    expect(neuf.bail).toBe('')
+    const [bail] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    expect(bail?.leaseContext?.model).toBe('d')
+    await ecrire(async (tx) => {
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
+    })
+    const avant = await appeler('prendre_travail', { modele: 'f' })
+    const change = (t: string) =>
+      ecrire((tx) =>
+        tx
+          .update(legalArticle)
+          .set({ contentText: t, textSha256: sha256Hex(t) })
+          .where(eq(legalArticle.id, id)),
+      )
+    await change(`${text} Ajout.`)
+    expect((await appeler('deposer_travail', { bail: avant.bail, formulaire: form() })).t).toContain(
+      'texte officiel a changé',
+    )
+    expect(await statuts()).toEqual([])
+    await change(text)
     await ecrire(async (tx) => {
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
       await tx.delete(workError).where(eq(workError.taskId, taskId))

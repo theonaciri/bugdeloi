@@ -684,7 +684,8 @@ sans interface partent ; les autres passent dans un train suivant. Ces PR ne dem
 
 **Fils de relecture (décision du 21/12/2026).** L'orchestrateur clôt un fil quand le défaut est corrigé et vérifié par
 un test ou un second relecteur, après y avoir répondu avec le SHA du correctif. Un fil ouvert par CodeRabbit reste
-clos par CodeRabbit seul. Un défaut qui subsiste ne se clôt pas.
+clos par CodeRabbit seul. Un défaut qui subsiste ne se clôt pas. Une fiche retirée d'un train avec sa remarque n'est
+plus un défaut de cette PR : l'intégrateur clôt le fil, et la remarque suit la fiche jusqu'à sa correction.
 
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
    il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de

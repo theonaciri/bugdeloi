@@ -21,8 +21,8 @@ const train: Train = {
 test('un train vert et relu fusionne ; une remarque ne retient que sa fiche', () => {
   expect(decider(train, 1)).toEqual({ action: 'fusionner' })
   const remarques = [
-    { thread: 't1', path: a, body: 'Cas faux.' },
-    { thread: 't2', path: a, body: 'Autre cas.' },
+    { thread: 't1', path: a, body: 'Cas faux.', robot: false },
+    { thread: 't2', path: a, body: 'Autre cas.', robot: false },
   ]
   expect(decider({ ...train, remarques }, 1)).toEqual({ action: 'retirer', paths: [a] })
   // Même pendant la CI : la fiche repart sans attendre.
@@ -37,7 +37,7 @@ test('ne fusionne jamais sans contrôle vert, sans relecture ou avec un fil ouve
   }
   expect(decider({ ...train, relectures: [] }, 10, 100).action).toBe('attendre')
   expect(decider({ ...train, relectures: [] }, 100, 100).action).toBe('delester')
-  const ailleurs = [{ thread: 't', path: 'README.md', body: 'x' }]
+  const ailleurs = [{ thread: 't', path: 'README.md', body: 'x', robot: false }]
   expect(decider({ ...train, remarques: ailleurs }, 1).action).toBe('examiner')
 })
 
@@ -56,8 +56,10 @@ test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
 test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
   // La base a déjà rendu la fiche, la PR la contient encore.
   expect(decider({ ...train, attendus: [b] }, 1)).toEqual({ action: 'retirer', paths: [a] })
-  const remarques = [{ thread: 't', path: a, body: 'Cas faux.' }]
+  const remarques = [{ thread: 't', path: a, body: 'Cas faux.', robot: false }]
   expect(decider({ ...train, fichiers: [b], attendus: [b], remarques }, 1)).toEqual({ action: 'clore' })
+  const robot = remarques.map((r) => ({ ...r, robot: true }))
+  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques: robot }, 1).action).toBe('attendre')
 })
 
 test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analyses', () => {

@@ -8,6 +8,7 @@ import {
   prendreTravail,
   type Remise,
   rendreTravail,
+  type Verdict,
 } from './travail.ts'
 
 const chaine = (description: string) => ({ type: 'string', description })
@@ -119,10 +120,19 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
         return texte(reponse)
       }
       if (name !== 'deposer_travail' && name !== 'rendre_travail') return null
-      const verdict =
-        name === 'deposer_travail'
-          ? await deposerTravail(database(), bail, args.formulaire)
-          : await rendreTravail(database(), bail, typeof args.motif === 'string' ? args.motif : '')
+      let verdict: Verdict
+      try {
+        verdict =
+          name === 'deposer_travail'
+            ? await deposerTravail(database(), bail, args.formulaire)
+            : await rendreTravail(database(), bail, typeof args.motif === 'string' ? args.motif : '')
+      } catch (error) {
+        console.error('[guichet MCP] dépôt', error)
+        return texte(
+          'Le guichet est chargé, rien n’est perdu. Renvoie le même appel, à l’identique, dans quelques secondes.',
+          true,
+        )
+      }
       if (verdict.etat === 'bail_clos')
         return texte(
           'Ce bail est clos ou inconnu : la tâche a été déposée, rendue ou reprise. Appelle prendre_travail.',
@@ -142,7 +152,9 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           ? 'ACCEPTÉ.'
           : verdict.etat === 'deja_accepte'
             ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
-            : 'Tâche rendue.'
+            : verdict.etat === 'texte_change'
+              ? 'Le texte officiel a changé pendant ton travail : cette tâche est annulée.'
+              : 'Tâche rendue.'
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },
   }

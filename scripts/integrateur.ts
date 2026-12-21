@@ -48,7 +48,7 @@ export interface Train {
   bloque: boolean
   /** GitHub n'a pas tout renvoyé (pagination) : aucune décision n'est sûre. */
   tronque: boolean
-  remarques: { thread: string; path: string; body: string }[]
+  remarques: { thread: string; path: string; body: string; robot: boolean }[]
   fichiers: string[]
   /** Fiches que la base rattache à ce train. Les autres fichiers de la PR sont à retirer. */
   attendus: string[]
@@ -76,6 +76,8 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
     return { action: 'retirer', paths: [...new Set([...enCause, ...orphelines])] }
   if (train.remarques.some((r) => !FICHE.test(r.path)))
     return { action: 'examiner', raison: 'une remarque ne vise aucune fiche du train' }
+  // Seul CodeRabbit clôt ses propres fils (AGENTS.md §10).
+  if (train.remarques.some((r) => r.robot)) return { action: 'attendre', raison: 'fil de CodeRabbit à clore' }
   if (train.remarques.length > 0) return { action: 'clore' }
   if (train.bloque) return { action: 'examiner', raison: 'une revue demande des changements' }
   const etats = EXIGES.map((name) => train.checks[name] ?? 'pending')
@@ -182,7 +184,7 @@ type NoeudPr = {
     id: string
     isResolved: boolean
     path: string
-    comments: { nodes: { body: string }[] }
+    comments: { nodes: { body: string; author: { login: string } | null }[] }
   }>
 }
 
@@ -191,7 +193,7 @@ const CHAMPS = `number state headRefOid headRefName baseRefName isCrossRepositor
     ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path}}
   reviews(first:100){totalCount nodes{body state authorAssociation commit{oid}}}
-  reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body}}}}`
+  reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
 function lirePr(branche: string): NoeudPr | undefined {
@@ -265,7 +267,12 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
     tronque: pages.some((p) => p.totalCount > p.nodes.length),
     remarques: pr.reviewThreads.nodes
       .filter((t) => !t.isResolved)
-      .map((t) => ({ thread: t.id, path: t.path, body: t.comments.nodes[0]?.body ?? '' })),
+      .map((t) => ({
+        thread: t.id,
+        path: t.path,
+        body: t.comments.nodes[0]?.body ?? '',
+        robot: /^coderabbit/i.test(t.comments.nodes[0]?.author?.login ?? ''),
+      })),
     fichiers: pr.files.nodes.map((f) => f.path),
     attendus,
   }

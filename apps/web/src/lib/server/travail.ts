@@ -344,6 +344,7 @@ export type Verdict =
   | { etat: 'confronter'; texte: string }
   | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
+  | { etat: 'texte_change'; identite: Identite }
   | { etat: 'bail_clos' }
 
 async function bailCourant(tx: Tx, bail: string) {
@@ -390,7 +391,7 @@ function identiteDuBail(row: Ligne): Identite {
     session: row.leaseContext?.session ?? randomUUID(),
   }
 }
-const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other') =>
+const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other' | 'text_mismatch') =>
   logDeskEvent(tx, 'desk.released', row.id, row.leaseHandle ?? 'anonymous', {
     role: row.role,
     family: row.leaseFamily,
@@ -417,6 +418,15 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
     }
     const identite = identiteDuBail(row)
     const source = await lireArticle(tx, row.payload.node)
+    // LEGI a changé le texte pendant le bail : la réponse porte sur l'ancien, elle ne vaut plus rien.
+    if (row.payload.legal_units[0]?.text_sha256 !== source.sha256) {
+      await tx
+        .update(deskTask)
+        .set({ ...libre, priority: 0, releaseReason: 'text_mismatch' })
+        .where(eq(deskTask.id, row.id))
+      await journal(tx, row, 'text_mismatch')
+      return { etat: 'texte_change', identite }
+    }
     const segments = decouper(source.html)
     const form = lireFormulaire(formulaire)
     const erreurs = controler(form, segments, relever(segments))
