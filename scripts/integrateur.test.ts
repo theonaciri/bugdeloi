@@ -15,6 +15,7 @@ const train: Train = {
   tronque: false,
   remarques: [],
   fichiers: [a, b],
+  alteres: [],
   attendus: [a, b],
 }
 
@@ -69,5 +70,6 @@ test('une fiche attendue mais absente de la PR empêche la fusion et repart en a
 test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analyses', () => {
   expect(decider({ ...train, tronque: true }, 1).action).toBe('examiner')
   expect(decider({ ...train, bloque: true }, 1).action).toBe('examiner')
+  expect(decider({ ...train, alteres: [a] }, 1).action).toBe('examiner')
   expect(decider({ ...train, fichiers: [a, b, 'package.json'] }, 1).action).toBe('examiner')
 })

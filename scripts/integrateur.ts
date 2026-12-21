@@ -50,6 +50,8 @@ export interface Train {
   tronque: boolean
   remarques: { thread: string; path: string; body: string; robot: boolean }[]
   fichiers: string[]
+  /** Fichiers modifiés, supprimés ou au contenu différent de la base : le train n'ajoute que ses fiches. */
+  alteres: string[]
   /** Fiches que la base rattache à ce train. Les autres fichiers de la PR sont à retirer. */
   attendus: string[]
 }
@@ -70,6 +72,8 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
   const attendus = new Set(train.attendus)
   if (train.fichiers.some((f) => !FICHE.test(f)))
     return { action: 'examiner', raison: 'la PR touche un fichier hors de corpus/analyses' }
+  if (train.alteres.length > 0)
+    return { action: 'examiner', raison: `contenu changé hors du guichet : ${train.alteres.join(', ')}` }
   // Fiches mises en cause, et fiches déjà rendues en base dont le retrait n'a pas atteint GitHub.
   const enCause = train.remarques.map((r) => r.path).filter((p) => attendus.has(p))
   const orphelines = train.fichiers.filter((f) => !attendus.has(f))
@@ -182,7 +186,7 @@ type NoeudPr = {
       }
     }[]
   }
-  files: Page<{ path: string }>
+  files: Page<{ path: string; changeType: string }>
   reviews: Page<{
     body: string
     state: string
@@ -201,7 +205,7 @@ type NoeudPr = {
 const CHAMPS = `number state headRefOid headRefName baseRefName isCrossRepository createdAt
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
-  files(first:100){totalCount nodes{path}}
+  files(first:100){totalCount nodes{path changeType}}
   reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
@@ -288,6 +292,7 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
         robot: /^coderabbit/i.test(t.comments.nodes[0]?.author?.login ?? ''),
       })),
     fichiers: pr.files.nodes.map((f) => f.path),
+    alteres: pr.files.nodes.filter((f) => f.changeType !== 'ADDED').map((f) => f.path),
     attendus,
   }
 }
@@ -401,11 +406,22 @@ function relecturesValables(train: Train): string[] {
 
 /** État complet d'un train : PR relue sur GitHub, fiches attendues en base, relectures encore valables. */
 async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
+  const depots = await depotsDuTrain(branche)
   const train = lireTrain(
     pr,
-    (await depotsDuTrain(branche)).map((d) => d.path),
+    depots.map((d) => d.path),
   )
-  return { ...train, relectures: relecturesValables(train) }
+  commande(['git', 'fetch', '--quiet', 'origin', train.head], DEPOT, true)
+  const changes = depots.filter((d) => {
+    if (!train.fichiers.includes(d.path)) return false
+    const lu = commande(['git', 'show', `${train.head}:${d.path}`], DEPOT, true)
+    return !lu.ok || lu.sortie !== d.content.trim()
+  })
+  return {
+    ...train,
+    relectures: relecturesValables(train),
+    alteres: [...new Set([...train.alteres, ...changes.map((d) => d.path)])],
+  }
 }
 
 /** Fiches réellement fusionnées : intégrées. Les autres, absentes de la PR, repartent en attente. */
@@ -430,10 +446,22 @@ async function consignerFusion(branche: string, numero: number, fichiers: string
 
 /** Fusionne si l'état relu à l'instant donne encore `attendue`. Rien ne s'intercale entre la lecture et la fusion. */
 async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
+  const avant = lirePr(branche)
+  if (avant?.state !== 'OPEN') return
+  // Contrôles lents d'abord (base, Git), puis une dernière lecture de GitHub juste avant la fusion. `gh` refuse en
+  // plus une PR que la protection de main bloque : fil ouvert ou contrôle manquant.
+  const train = await etatDuTrain(branche, avant)
   const pr = lirePr(branche)
-  if (pr?.state !== 'OPEN') return
-  const train = await etatDuTrain(branche, pr)
-  const decision = decider(train, Date.now())
+  if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head) return
+  const frais = lireTrain(pr, train.attendus)
+  const decision = decider(
+    {
+      ...frais,
+      relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
+      alteres: train.alteres,
+    },
+    Date.now(),
+  )
   if (decision.action !== attendue)
     return log(
       `train #${train.number} : état changé avant la fusion (${decision.action}), revu au prochain passage`,
