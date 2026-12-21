@@ -1,0 +1,330 @@
+#### Article R5213-51|LEGIARTI000031976531
+
+Dans le mois qui suit la date de notification de la décision, l'employeur soumis à l'obligation d'emploi peut opter pour la modulation de la contribution annuelle prévue à l'article L. 5212-9. Faute d'avoir notifié son option pour la modulation, dans ce délai d'un mois, l'employeur est censé avoir opté, pour toute la durée de la décision, pour le versement de l'aide à l'emploi. Dans le cas où, pendant la durée de la décision, l'employeur ayant opté pour la modulation ne serait plus assujetti à l'obligation d'emploi ou remplirait cette obligation, l'aide à l'emploi se substituerait, à sa demande, à la modulation de la contribution.
+
+Interface `TravR5213_51@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date de notification de la décision, la date de notification de l'option ou l'absence d'option, l'appréciation du délai d'un mois, les faits pendant la durée de la décision, la cessation ou le respect de l'obligation d'emploi et la demande de substitution. Les entrées optionnelles absentes signifient un fait inconnu ou non reçu, jamais une valeur fausse ; les sorties indiquent si l'option est dans le délai, le régime réputé et si la substitution est possible.
+
+```catala
+déclaration énumération DateNotificationDécision:
+  -- NotifiéeLe contenu date
+  -- NonNotifiée
+  -- DateNotificationInconnue
+
+déclaration énumération OptionEmployeur:
+  -- ModulationNotifiéeLe contenu date
+  -- AucuneOptionNotifiée
+  -- OptionInconnue
+
+déclaration énumération LectureDélai:
+  -- LectureMoisCalendaire
+  -- LectureTrenteJours
+
+déclaration énumération RégimeAide:
+  -- ModulationRetenue
+  -- AideEmploiRéputée
+  -- RégimeÀQualifier
+  -- RégimeInconnu
+
+déclaration champ d'application TravR5213_51:
+  entrée date_d_application contenu date
+  entrée date_notification contenu DateNotificationDécision
+  entrée option_employeur contenu OptionEmployeur
+  entrée pendant_durée_décision contenu optionnel de booléen
+  entrée appréciation_lecture_délai contenu optionnel de LectureDélai
+  entrée cessation_ou_respect_obligation_emploi contenu optionnel de booléen
+  entrée demande_substitution contenu optionnel de booléen
+  résultat option_dans_le_délai contenu optionnel de booléen
+  résultat régime_réputé contenu RégimeAide
+  résultat substitution_possible contenu optionnel de booléen
+  interne date_notification_effective contenu optionnel de date
+  interne date_option_effective contenu optionnel de date
+  interne dans_délai_selon_calendaire contenu optionnel de booléen
+  interne dans_délai_selon_trente_jours contenu optionnel de booléen
+  interne lectures_divergentes contenu optionnel de booléen
+
+champ d'application TravR5213_51:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000031976531, alinéa 1 : date de notification de la décision, point de départ du délai d'option.
+  définition date_notification_effective égal à
+    selon date_notification sous forme
+    -- NotifiéeLe contenu jour_notification : Présent contenu jour_notification
+    -- NonNotifiée : Absent
+    -- DateNotificationInconnue : Absent
+
+  # LEGIARTI000031976531, alinéas 1 et 2 : date de notification de l'option pour la modulation.
+  définition date_option_effective égal à
+    selon option_employeur sous forme
+    -- ModulationNotifiéeLe contenu jour_option : Présent contenu jour_option
+    -- AucuneOptionNotifiée : Absent
+    -- OptionInconnue : Absent
+
+  # LEGIARTI000031976531, alinéa 1 : l'option peut être notifiée dans le mois qui suit la notification.
+  définition dans_délai_selon_calendaire égal à
+    selon date_notification_effective sous forme
+    -- Présent contenu jour_notification : (selon date_option_effective sous forme
+      # LEGIARTI000031976531, alinéa 1 : lecture mois calendaire de « dans le mois qui suit » : 1 mois, borne incluse.
+      -- Présent contenu jour_option : Présent contenu (jour_option >= jour_notification et jour_option <= (Date.ajout_arrondi_inférieur de jour_notification, 1 mois))
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000031976531, alinéa 1 : l'option peut être notifiée dans le mois qui suit la notification.
+  définition dans_délai_selon_trente_jours égal à
+    selon date_notification_effective sous forme
+    -- Présent contenu jour_notification : (selon date_option_effective sous forme
+      # LEGIARTI000031976531, alinéa 1 : lecture trente jours du délai d'un mois retenue par l'appréciation fournie : 30 jour, borne incluse.
+      -- Présent contenu jour_option : Présent contenu (jour_option >= jour_notification et jour_option <= (Date.ajout_arrondi_inférieur de jour_notification, 30 jour))
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000031976531, alinéas 1 et 2 : divergence éventuelle des deux lectures du délai d'un mois.
+  définition lectures_divergentes égal à
+    selon dans_délai_selon_calendaire sous forme
+    -- Présent contenu valeur_calendaire : (selon dans_délai_selon_trente_jours sous forme
+      -- Présent contenu valeur_trente_jours : Présent contenu ((valeur_calendaire et non valeur_trente_jours) ou (non valeur_calendaire et valeur_trente_jours))
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # LEGIARTI000031976531, alinéa 1 : option notifiée dans le délai ; alinéa 2 : faute d'option notifiée dans le délai.
+  définition option_dans_le_délai égal à
+    si (appréciation_lecture_délai = Présent contenu LectureMoisCalendaire et dans_délai_selon_calendaire = Présent contenu vrai) alors Présent contenu vrai
+    sinon si (appréciation_lecture_délai = Présent contenu LectureMoisCalendaire et dans_délai_selon_calendaire = Présent contenu faux) alors Présent contenu faux
+    sinon si (appréciation_lecture_délai = Présent contenu LectureTrenteJours et dans_délai_selon_trente_jours = Présent contenu vrai) alors Présent contenu vrai
+    sinon si (appréciation_lecture_délai = Présent contenu LectureTrenteJours et dans_délai_selon_trente_jours = Présent contenu faux) alors Présent contenu faux
+    sinon si (appréciation_lecture_délai = Absent et dans_délai_selon_calendaire = Présent contenu vrai et dans_délai_selon_trente_jours = Présent contenu vrai) alors Présent contenu vrai
+    sinon si (appréciation_lecture_délai = Absent et dans_délai_selon_calendaire = Présent contenu faux et dans_délai_selon_trente_jours = Présent contenu faux) alors Présent contenu faux
+    sinon si (option_employeur = AucuneOptionNotifiée et non (date_notification_effective = Absent)) alors Présent contenu faux
+    sinon Absent
+
+  # LEGIARTI000031976531, alinéa 2 : modulation retenue si option dans le délai, aide à l'emploi réputée faute d'option dans le délai.
+  définition régime_réputé égal à
+    si option_dans_le_délai = Présent contenu vrai alors ModulationRetenue
+    sinon si option_dans_le_délai = Présent contenu faux alors AideEmploiRéputée
+    sinon si lectures_divergentes = Présent contenu vrai alors RégimeÀQualifier
+    sinon RégimeInconnu
+
+  # LEGIARTI000031976531, alinéa 3 : pendant la durée de la décision, l'aide se substitue à la modulation à la demande de l'employeur ayant opté pour la modulation, s'il n'est plus assujetti ou remplit l'obligation d'emploi.
+  définition substitution_possible égal à
+    si (régime_réputé = AideEmploiRéputée ou pendant_durée_décision = Présent contenu faux ou cessation_ou_respect_obligation_emploi = Présent contenu faux ou demande_substitution = Présent contenu faux) alors Présent contenu faux
+    sinon si (régime_réputé = ModulationRetenue et pendant_durée_décision = Présent contenu vrai et cessation_ou_respect_obligation_emploi = Présent contenu vrai et demande_substitution = Présent contenu vrai) alors Présent contenu vrai
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTravR5213_51ModulationCalendaire:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51ModulationCalendaire:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-10 et option le 2020-01-20, délai calendaire respecté, substitution demandée avec cessation pendant la durée.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-01-20|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu vrai
+  assertion cas.régime_réputé = ModulationRetenue
+  assertion cas.substitution_possible = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestTravR5213_51LecturesDivergentes:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51LecturesDivergentes:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-31 et option le 2020-03-01, lectures divergentes sans appréciation fournie.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-31|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-03-01|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Absent
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Absent
+  assertion cas.régime_réputé = RégimeÀQualifier
+  assertion cas.substitution_possible = Absent
+
+#[test]
+déclaration champ d'application TestTravR5213_51LectureTrenteJours:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51LectureTrenteJours:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-31 et option le 2020-03-01, lecture trente jours retenue, fait pendant la durée faux seul.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-31|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-03-01|
+  définition cas.pendant_durée_décision égal à Présent contenu faux
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureTrenteJours
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu vrai
+  assertion cas.régime_réputé = ModulationRetenue
+  assertion cas.substitution_possible = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR5213_51LectureCalendaireTardive:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51LectureCalendaireTardive:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-31 et option le 2020-03-01, lecture mois calendaire retenue, option hors délai.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-31|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-03-01|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu faux
+  assertion cas.régime_réputé = AideEmploiRéputée
+  assertion cas.substitution_possible = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR5213_51AucuneOption:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51AucuneOption:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-10, aucune option notifiée, fait pendant la durée absent ; aide réputée.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à AucuneOptionNotifiée
+  définition cas.pendant_durée_décision égal à Absent
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu faux
+  assertion cas.régime_réputé = AideEmploiRéputée
+  assertion cas.substitution_possible = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR5213_51DateNotificationInconnue:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51DateNotificationInconnue:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de notification inconnue et option datée le 2020-01-20 ; régime inconnu.
+  définition cas.date_notification égal à DateNotificationInconnue
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-01-20|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Absent
+  assertion cas.régime_réputé = RégimeInconnu
+  assertion cas.substitution_possible = Absent
+
+#[test]
+déclaration champ d'application TestTravR5213_51NonNotifieeOptionInconnue:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51NonNotifieeOptionInconnue:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non notifiée, option inconnue, faits optionnels absents ; régime inconnu.
+  définition cas.date_notification égal à NonNotifiée
+  définition cas.option_employeur égal à OptionInconnue
+  définition cas.pendant_durée_décision égal à Absent
+  définition cas.appréciation_lecture_délai égal à Absent
+  définition cas.cessation_ou_respect_obligation_emploi égal à Absent
+  définition cas.demande_substitution égal à Absent
+  assertion cas.option_dans_le_délai = Absent
+  assertion cas.régime_réputé = RégimeInconnu
+  assertion cas.substitution_possible = Absent
+
+#[test]
+déclaration champ d'application TestTravR5213_51SansLectureVrai:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51SansLectureVrai:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-10 et option le 2020-01-20, lectures concordantes sans appréciation, cessation fausse seule.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-01-20|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Absent
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu faux
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu vrai
+  assertion cas.régime_réputé = ModulationRetenue
+  assertion cas.substitution_possible = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR5213_51DemandeFausse:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51DemandeFausse:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-10 et option le 2020-01-20 dans le délai calendaire, demande de substitution fausse seule.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-01-20|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu faux
+  assertion cas.option_dans_le_délai = Présent contenu vrai
+  assertion cas.régime_réputé = ModulationRetenue
+  assertion cas.substitution_possible = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR5213_51DemandeAbsente:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51DemandeAbsente:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-10 et option le 2020-01-20 dans le délai calendaire, demande de substitution absente seule ; substitution inconnue.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-01-20|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Absent
+  assertion cas.option_dans_le_délai = Présent contenu vrai
+  assertion cas.régime_réputé = ModulationRetenue
+  assertion cas.substitution_possible = Absent
+
+#[test]
+déclaration champ d'application TestTravR5213_51TardiveSansLecture:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51TardiveSansLecture:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-10 et option le 2020-03-01, tardive dans les deux lectures sans appréciation fournie.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-03-01|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Absent
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu faux
+  assertion cas.régime_réputé = AideEmploiRéputée
+  assertion cas.substitution_possible = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestTravR5213_51OptionAvantNotification:
+  cas champ d'application TravR5213_51
+
+champ d'application TestTravR5213_51OptionAvantNotification:
+  # LEGIARTI000031976531, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option le 2020-01-09 avant notification le 2020-01-10 ; option hors délai.
+  définition cas.date_notification égal à NotifiéeLe contenu |2020-01-10|
+  définition cas.option_employeur égal à ModulationNotifiéeLe contenu |2020-01-09|
+  définition cas.pendant_durée_décision égal à Présent contenu vrai
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.cessation_ou_respect_obligation_emploi égal à Présent contenu vrai
+  définition cas.demande_substitution égal à Présent contenu vrai
+  assertion cas.option_dans_le_délai = Présent contenu faux
+  assertion cas.régime_réputé = AideEmploiRéputée
+  assertion cas.substitution_possible = Présent contenu faux
+```

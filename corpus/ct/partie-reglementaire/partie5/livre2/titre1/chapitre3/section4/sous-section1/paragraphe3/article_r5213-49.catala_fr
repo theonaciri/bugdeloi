@@ -1,0 +1,212 @@
+#### Article R5213-49|LEGIARTI000031976528
+
+Un arrêté conjoint des ministres chargés de l'emploi et des personnes handicapées fixe le montant de l'aide à l'emploi, ainsi qu'un montant majoré. Ce montant majoré est applicable lorsque le montant annuel des charges pérennes induites par le handicap est supérieur ou égal à 50 % du produit résultant du calcul déterminé en application des alinéas 3 ou 4 de l'article R. 5213-45.
+
+Interface `MajorationAideEmploiHandicap@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit si l’aide est accordée, la lecture du produit de référence, les charges pérennes et les montants de base et majoré fixés hors de cet article ; le champ retient le produit selon la lecture et détermine si la majoration est due.
+
+```catala
+déclaration énumération ConditionMajoration:
+  -- MajorationDue
+  -- MajorationNonDue
+  -- DonnéesManquantes
+  -- HorsChampAide
+  -- LectureÀQualifier
+
+déclaration énumération LectureProduit:
+  -- ProduitAlinéa3
+  -- ProduitAlinéa4
+
+déclaration champ d'application MajorationAideEmploiHandicap:
+  entrée date_d_application contenu date
+  entrée aide_accordee contenu optionnel de booléen
+  entrée lecture_produit contenu optionnel de LectureProduit
+  entrée appreciation_charges_perennes contenu optionnel de argent
+  entrée produit_alinéa_3 contenu optionnel de argent
+  entrée produit_alinéa_4 contenu optionnel de argent
+  entrée montant_aide_base contenu optionnel de argent
+  entrée montant_aide_majore contenu optionnel de argent
+  résultat condition_majoration contenu ConditionMajoration
+  résultat montant_applicable contenu optionnel de argent
+  interne produit_retenu contenu optionnel de argent
+  interne charges_atteignent_seuil contenu booléen
+
+champ d'application MajorationAideEmploiHandicap:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000031976528, alinéa unique : produit résultant du calcul déterminé en application des alinéas 3 ou 4 de l'article R. 5213-45.
+  définition produit_retenu égal à
+    selon lecture_produit sous forme
+    -- Présent contenu lecture : (selon lecture sous forme
+      -- ProduitAlinéa3 : produit_alinéa_3
+      -- ProduitAlinéa4 : produit_alinéa_4)
+    -- Absent : Absent
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit le produit au centime.
+  # LEGIARTI000031976528, alinéa unique : montant majoré applicable lorsque les charges pérennes atteignent le seuil ci-dessous.
+  définition charges_atteignent_seuil égal à
+    selon appreciation_charges_perennes sous forme
+    -- Présent contenu charges : (selon produit_retenu sous forme
+      # LEGIARTI000031976528, alinéa unique : supérieur ou égal à 50 %.
+      -- Présent contenu produit : charges >= produit * 50 %
+      -- Absent : faux)
+    -- Absent : faux
+
+  # Hors champ : l’aide n’est pas accordée ou le fait de l’accord est absent.
+  définition condition_majoration sous condition non (aide_accordee = Présent contenu vrai) conséquence égal à HorsChampAide
+
+  # TODO juridique : si la lecture est absente et qu’une donnée manque aussi, le texte ne tranche pas entre LectureÀQualifier et DonnéesManquantes ; retenu LectureÀQualifier, car la lecture conditionne le produit de référence.
+  définition condition_majoration sous condition aide_accordee = Présent contenu vrai et lecture_produit = Absent conséquence égal à LectureÀQualifier
+
+  # Lecture choisie mais charge ou produit retenu absent.
+  définition condition_majoration sous condition aide_accordee = Présent contenu vrai et non (lecture_produit = Absent) et (appreciation_charges_perennes = Absent ou produit_retenu = Absent) conséquence égal à DonnéesManquantes
+
+  # Toutes les données requises sont présentes et le seuil est atteint.
+  définition condition_majoration sous condition aide_accordee = Présent contenu vrai et non (lecture_produit = Absent) et non (appreciation_charges_perennes = Absent) et non (produit_retenu = Absent) et charges_atteignent_seuil conséquence égal à MajorationDue
+
+  # Toutes les données requises sont présentes et le seuil n’est pas atteint.
+  définition condition_majoration sous condition aide_accordee = Présent contenu vrai et non (lecture_produit = Absent) et non (appreciation_charges_perennes = Absent) et non (produit_retenu = Absent) et non charges_atteignent_seuil conséquence égal à MajorationNonDue
+
+  # Hors champ : aucun montant applicable au titre de cet article.
+  définition montant_applicable sous condition non (aide_accordee = Présent contenu vrai) conséquence égal à Absent
+
+  # Lecture du produit non qualifiée : aucun montant applicable.
+  définition montant_applicable sous condition aide_accordee = Présent contenu vrai et lecture_produit = Absent conséquence égal à Absent
+
+  # Données manquantes : aucun montant applicable.
+  définition montant_applicable sous condition aide_accordee = Présent contenu vrai et non (lecture_produit = Absent) et (appreciation_charges_perennes = Absent ou produit_retenu = Absent) conséquence égal à Absent
+
+  # Majoration due : le montant majoré fourni par l’appelant s’applique.
+  définition montant_applicable sous condition aide_accordee = Présent contenu vrai et non (lecture_produit = Absent) et non (appreciation_charges_perennes = Absent) et non (produit_retenu = Absent) et charges_atteignent_seuil conséquence égal à montant_aide_majore
+
+  # Majoration non due : le montant de base fourni par l’appelant s’applique.
+  définition montant_applicable sous condition aide_accordee = Présent contenu vrai et non (lecture_produit = Absent) et non (appreciation_charges_perennes = Absent) et non (produit_retenu = Absent) et non charges_atteignent_seuil conséquence égal à montant_aide_base
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapMajorationDue3:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapMajorationDue3:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; charges égales à 50 % du produit de l’alinéa 3, borne incluse.
+  définition cas.aide_accordee égal à Présent contenu vrai
+  définition cas.lecture_produit égal à Présent contenu ProduitAlinéa3
+  définition cas.appreciation_charges_perennes égal à Présent contenu 5 000 €
+  définition cas.produit_alinéa_3 égal à Présent contenu 10 000 €
+  définition cas.produit_alinéa_4 égal à Présent contenu 20 000 €
+  définition cas.montant_aide_base égal à Présent contenu 1 000 €
+  définition cas.montant_aide_majore égal à Présent contenu 1 500 €
+  assertion cas.condition_majoration = MajorationDue
+  assertion cas.montant_applicable = Présent contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapMajorationDue4:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapMajorationDue4:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; charges supérieures à 50 % du produit de l’alinéa 4.
+  définition cas.aide_accordee égal à Présent contenu vrai
+  définition cas.lecture_produit égal à Présent contenu ProduitAlinéa4
+  définition cas.appreciation_charges_perennes égal à Présent contenu 6 000 €
+  définition cas.produit_alinéa_3 égal à Présent contenu 100 000 €
+  définition cas.produit_alinéa_4 égal à Présent contenu 10 000 €
+  définition cas.montant_aide_base égal à Présent contenu 1 200 €
+  définition cas.montant_aide_majore égal à Présent contenu 1 800 €
+  assertion cas.condition_majoration = MajorationDue
+  assertion cas.montant_applicable = Présent contenu 1 800 €
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapMajorationNonDue:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapMajorationNonDue:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; charges inférieures à 50 % du produit de l’alinéa 3.
+  définition cas.aide_accordee égal à Présent contenu vrai
+  définition cas.lecture_produit égal à Présent contenu ProduitAlinéa3
+  définition cas.appreciation_charges_perennes égal à Présent contenu 4 000 €
+  définition cas.produit_alinéa_3 égal à Présent contenu 10 000 €
+  définition cas.produit_alinéa_4 égal à Présent contenu 1 000 €
+  définition cas.montant_aide_base égal à Présent contenu 1 000 €
+  définition cas.montant_aide_majore égal à Présent contenu 1 500 €
+  assertion cas.condition_majoration = MajorationNonDue
+  assertion cas.montant_applicable = Présent contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapLectureAQualifier:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapLectureAQualifier:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aide accordée, charges et produits renseignés, lecture absente.
+  définition cas.aide_accordee égal à Présent contenu vrai
+  définition cas.lecture_produit égal à Absent
+  définition cas.appreciation_charges_perennes égal à Présent contenu 5 000 €
+  définition cas.produit_alinéa_3 égal à Présent contenu 10 000 €
+  définition cas.produit_alinéa_4 égal à Présent contenu 20 000 €
+  définition cas.montant_aide_base égal à Présent contenu 1 000 €
+  définition cas.montant_aide_majore égal à Présent contenu 1 500 €
+  assertion cas.condition_majoration = LectureÀQualifier
+  assertion cas.montant_applicable = Absent
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapDonneesManquantes:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapDonneesManquantes:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de l’alinéa 4 choisie mais produit de l’alinéa 4 absent.
+  définition cas.aide_accordee égal à Présent contenu vrai
+  définition cas.lecture_produit égal à Présent contenu ProduitAlinéa4
+  définition cas.appreciation_charges_perennes égal à Présent contenu 6 000 €
+  définition cas.produit_alinéa_3 égal à Présent contenu 10 000 €
+  définition cas.produit_alinéa_4 égal à Absent
+  définition cas.montant_aide_base égal à Présent contenu 1 200 €
+  définition cas.montant_aide_majore égal à Présent contenu 1 800 €
+  assertion cas.condition_majoration = DonnéesManquantes
+  assertion cas.montant_applicable = Absent
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapHorsChampFaux:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapHorsChampFaux:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aide non accordée malgré des charges atteignant le seuil.
+  définition cas.aide_accordee égal à Présent contenu faux
+  définition cas.lecture_produit égal à Présent contenu ProduitAlinéa3
+  définition cas.appreciation_charges_perennes égal à Présent contenu 6 000 €
+  définition cas.produit_alinéa_3 égal à Présent contenu 10 000 €
+  définition cas.produit_alinéa_4 égal à Présent contenu 20 000 €
+  définition cas.montant_aide_base égal à Présent contenu 1 000 €
+  définition cas.montant_aide_majore égal à Présent contenu 1 500 €
+  assertion cas.condition_majoration = HorsChampAide
+  assertion cas.montant_applicable = Absent
+
+#[test]
+déclaration champ d'application TestMajorationAideEmploiHandicapHorsChampAbsent:
+  cas champ d'application MajorationAideEmploiHandicap
+
+champ d'application TestMajorationAideEmploiHandicapHorsChampAbsent:
+  # LEGIARTI000031976528, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fait de l’accord de l’aide absent.
+  définition cas.aide_accordee égal à Absent
+  définition cas.lecture_produit égal à Absent
+  définition cas.appreciation_charges_perennes égal à Absent
+  définition cas.produit_alinéa_3 égal à Absent
+  définition cas.produit_alinéa_4 égal à Absent
+  définition cas.montant_aide_base égal à Absent
+  définition cas.montant_aide_majore égal à Absent
+  assertion cas.condition_majoration = HorsChampAide
+  assertion cas.montant_applicable = Absent
+```
