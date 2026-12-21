@@ -75,10 +75,10 @@ function baseRef() {
 /** Une analyse dont la fiche existe déjà sur la base ne produirait aucun travail : le guichet peut redonner une
  * tâche rendue avec un motif après la fusion de sa fiche. Seules les analyses sont concernées : une traduction ou un
  * oracle peut légitimement remplacer ou compléter un fichier existant. */
-export function redundantTasks(
-  tasks: Pick<Task, 'id' | 'role' | 'paths'>[],
+export function redundantTasks<T extends Pick<Task, 'id' | 'role' | 'paths'>>(
+  tasks: T[],
   exists: (path: string) => boolean,
-) {
+): T[] {
   return tasks.filter((t) => t.role === 'analyst' && t.paths.length > 0 && t.paths.every(exists))
 }
 function existsOnBase(ref: string) {
@@ -665,14 +665,21 @@ async function main() {
     )
     return
   }
-  if (cmd === 'start') {
-    const count = agent || '30'
-    if (!/^[1-9][0-9]*$/.test(count) || leases().length || !budget().limit)
-      throw Error('Vérifier taille du lot, mémoire et baux en cours.')
-    client('next', count)
-  }
   const b = board()
   if (cmd === 'start') {
+    const count = agent || '30'
+    if (!/^[1-9][0-9]*$/.test(count) || leases().length || !budget().limit) {
+      b.close()
+      throw Error('Vérifier taille du lot, mémoire et baux en cours.')
+    }
+    // Signaler le superviseur avant la première réservation : un take concurrent ne croira pas le clone vide.
+    b.supervisor(settings().refillFree > 0 ? 'réappro' : 'suivi')
+    try {
+      client('next', count)
+    } catch (error) {
+      b.close()
+      throw error
+    }
     const marked = markRedundant(b, baseRef())
     if (marked) console.log(`${marked} analyse(s) déjà fusionnée(s) écartée(s), rendues ensuite au guichet.`)
   }
@@ -710,7 +717,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       let refillAt = 0
       let refillNote = ''
       let exhausted = false
-      let lastMode = ''
+      let lastMode: 'réappro' | 'épuisé' | 'suivi' | '' = ''
       let modeStamp = 0
       let releaseAt = 0
       let fetchedAt = 0
@@ -732,8 +739,9 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       // Signaler la présence du superviseur dès le démarrage : un take lancé dans la seconde qui suit ne doit pas
       // croire le superviseur arrêté pendant le premier fetch ou le premier battement.
       if (cmd !== 'status') {
-        lastMode = settings().refillFree > 0 ? 'réappro' : 'suivi'
-        b.supervisor(lastMode)
+        const initialMode: 'réappro' | 'suivi' = settings().refillFree > 0 ? 'réappro' : 'suivi'
+        lastMode = initialMode
+        b.supervisor(initialMode)
         modeStamp = Date.now()
       }
       for (;;) {
@@ -741,9 +749,12 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         const { refillFree, refillMax } = settings()
         if (cmd !== 'status') {
           // Base à jour au plus toutes les dix minutes : une fiche fusionnée entre-temps rend sa tâche redondante.
+          // Borné à 30 s et sans invite interactive pour ne jamais bloquer les battements.
           if (Date.now() - fetchedAt >= 600000) {
             Bun.spawnSync(['git', 'fetch', '--quiet', base.split('/')[0] ?? 'origin', 'main'], {
               stdio: ['ignore', 'ignore', 'ignore'],
+              env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+              timeout: 30000,
             })
             fetchedAt = Date.now()
           }
@@ -784,8 +795,8 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         if (due) {
           const current = active
           const sent = Date.now()
-          // beat --all envoie des lots de 50 jetons : compter chaque lot dans la cadence locale.
-          const batches = Math.max(1, Math.ceil(current.length / 50))
+          // beat --all envoie tous les baux locaux par lots de 50 jetons : compter chaque lot dans la cadence locale.
+          const batches = Math.max(1, Math.ceil(tasks.length / 50))
           for (let i = 0; i < batches; i++) deskStamps.push(sent)
           const ids = renew()
           const renewed = current.filter((t) => ids.has(t.id))
