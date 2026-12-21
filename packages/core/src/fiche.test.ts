@@ -180,6 +180,21 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(content).toContain('-- AideÀQualifier')
 })
 
+test('une liste reçue dit si elle est complète', () => {
+  const form = lireFormulaire({
+    ...juste,
+    entrees: [
+      ...juste.entrees,
+      { nom: 'durées', type: 'liste entier', sens: 'Durée dans chaque régime, en mois.' },
+    ],
+  })
+  const { path, content } = rendre(source, form, options)
+  expect(content).toContain('entrée durées_est_complète contenu optionnel de booléen')
+  expect(
+    sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
+})
+
 test('la comparaison signale classe, usage et ambiguïté divergents', () => {
   const a = lireFormulaire(juste)
   expect(comparer(a, a)).toEqual([])

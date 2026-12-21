@@ -675,6 +675,10 @@ export function rendre(
       '### Entrées',
       '',
       ...form.entrees.map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      ...listesRecues(form).map(
+        (nom) =>
+          `- \`${nom}_est_complète\` : la liste contient tous les éléments concernés, sans doublon. Sinon, un résultat qui dépend de l'ensemble de la liste est une donnée manquante.`,
+      ),
       '',
       '### Résultats',
       '',
@@ -752,6 +756,12 @@ export function rendre(
   }
   out.push('## Provenance', '', options.provenance, '')
   return { path: `corpus/analyses/${source.legiarti}.md`, content: out.join('\n'), interface: id }
+}
+
+const estListe = (type: string) => /^(?:optionnel(?:le)?\s+(?:de\s+)?)?liste\b/i.test(type.trim())
+/** Entrées de type liste, par leur nom Catala. */
+function listesRecues(form: FicheForm): string[] {
+  return form.entrees.filter((c) => estListe(c.type)).map((c) => nomVariable(c.nom))
 }
 
 /** Déclaration Catala : noms préfixés, inconnu et hors champ ajoutés à chaque champ. */
@@ -835,6 +845,8 @@ export function declaration(scope: string, form: FicheForm): string[] {
     const nom = nomVariable(c.nom)
     if (nom !== 'date_d_application') out.push(`  entrée ${nom} contenu ${recu(c.type)}`)
   }
+  // Une liste reçue peut être partielle : sans cet état, un maximum ou une somme se tromperait en silence.
+  for (const nom of listesRecues(form)) out.push(`  entrée ${nom}_est_complète contenu optionnel de booléen`)
   form.ambiguites.forEach((_, i) => {
     out.push(`  entrée appréciation_lecture_${i + 1} contenu optionnel de ${scope}Lecture${i + 1}`)
   })

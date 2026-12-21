@@ -89,8 +89,15 @@ export async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<Clai
 const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workError}
   where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
 
+/**
+ * Modèles qui reçoivent les fiches refusées deux fois. Les petits modèles les allongeaient à chaque tour sans les
+ * rendre plus justes. Sans modèle fort en ligne, ces fiches attendent et ne coûtent rien aux autres agents.
+ */
+const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4|pro|helium)/i
+const REFUS_AVANT_MODELE_FORT = 2
+
 /** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
-async function urgentTask(tx: Tx, role: TaskRow['role'], session: string) {
+async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model: string) {
   const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
@@ -101,6 +108,10 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string) {
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         currentDeskTask,
+        MODELES_FORTS.test(model)
+          ? undefined
+          : sql`(select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
+              and ${workSubmission.status} = 'refusee') < ${REFUS_AVANT_MODELE_FORT}`,
         sql`not exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
         pasRenoncee(session),
@@ -116,7 +127,7 @@ async function reserveInTx(
   tx: Tx,
   { handle, role, family, context }: Assignment,
 ): Promise<ClaimedTask | null> {
-  const urgent = context ? await urgentTask(tx, role, context.session) : undefined
+  const urgent = context ? await urgentTask(tx, role, context.session, context.model) : undefined
   const [available] = urgent
     ? [urgent]
     : await tx
