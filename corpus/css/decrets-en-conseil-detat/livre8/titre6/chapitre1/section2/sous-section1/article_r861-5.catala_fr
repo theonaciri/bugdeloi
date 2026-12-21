@@ -1,0 +1,114 @@
+#### Article R861-5|LEGIARTI000031694499
+
+Les avantages en nature procurés par un logement occupé soit par son propriétaire ne bénéficiant pas d'aide personnelle au logement, soit, à titre gratuit, par les membres du foyer du demandeur sont évalués mensuellement et de manière forfaitaire : 1° A 12 % du montant forfaitaire prévu à l'article L. 262-2 du code de l'action sociale et des familles fixé pour un allocataire lorsque le foyer se compose d'une personne ; 2° A 14 % du montant forfaitaire prévu à l'article L. 262-2 du code de l'action sociale et des familles fixé pour deux personnes lorsque le foyer se compose de deux personnes ; 3° A 14 % du montant forfaitaire prévu à l'article L. 262-2 du code de l'action sociale et des familles fixé pour trois personnes lorsque le foyer se compose de trois personnes ou plus.
+
+Interface `ÉvaluationAvantageLogement@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Interface figée de la fiche N1.
+déclaration énumération AvantageLogementTailleFoyer:
+  -- UnePersonne
+  -- DeuxPersonnes
+  -- TroisPersonnesOuPlus
+
+déclaration champ d'application ÉvaluationAvantageLogement:
+  entrée date_d_application contenu date
+  entrée occupation_ouvre_droit contenu booléen
+  entrée taille_foyer contenu AvantageLogementTailleFoyer
+  entrée montant_forfaitaire_une_personne contenu argent
+  entrée montant_forfaitaire_deux_personnes contenu argent
+  entrée montant_forfaitaire_trois_personnes contenu argent
+  résultat taux_forfaitaire contenu décimal
+  résultat avantage_logement_forfaitaire contenu optionnel de argent
+
+champ d'application ÉvaluationAvantageLogement:
+  # LEGIARTI000031694499, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  définition taux_forfaitaire égal à
+    selon taille_foyer sous forme
+    # Article R861-5, 1° : 12 % du montant forfaitaire fixé pour un allocataire.
+    -- UnePersonne : 12 %
+    # Article R861-5, 2° : 14 % du montant forfaitaire fixé pour deux personnes.
+    -- DeuxPersonnes : 14 %
+    # Article R861-5, 3° : 14 % du montant forfaitaire fixé pour trois personnes.
+    -- TroisPersonnesOuPlus : 14 %
+
+  # Article R861-5, chapeau : le logement n'ouvre pas droit au forfait.
+  définition avantage_logement_forfaitaire sous condition non occupation_ouvre_droit conséquence égal à Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; le produit d'un argent par un décimal
+  # est arrondi au centime par Catala, l'écart reste sous 1 €.
+  # Article R861-5, 1° : base fixée pour un allocataire.
+  définition avantage_logement_forfaitaire sous condition occupation_ouvre_droit et (taille_foyer = UnePersonne) conséquence égal à
+    Présent contenu (montant_forfaitaire_une_personne * taux_forfaitaire)
+
+  # Article R861-5, 2° : base fixée pour deux personnes.
+  définition avantage_logement_forfaitaire sous condition occupation_ouvre_droit et (taille_foyer = DeuxPersonnes) conséquence égal à
+    Présent contenu (montant_forfaitaire_deux_personnes * taux_forfaitaire)
+
+  # Article R861-5, 3° : base fixée pour trois personnes, y compris au-delà de trois.
+  définition avantage_logement_forfaitaire sous condition occupation_ouvre_droit et (taille_foyer = TroisPersonnesOuPlus) conséquence égal à
+    Présent contenu (montant_forfaitaire_trois_personnes * taux_forfaitaire)
+
+#[test]
+déclaration champ d'application TestAvantageLogementUnePersonne:
+  cas champ d'application ÉvaluationAvantageLogement
+
+champ d'application TestAvantageLogementUnePersonne:
+  # LEGIARTI000031694499, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 500,00 € × 12 % = 60,00 €.
+  définition cas.occupation_ouvre_droit égal à vrai
+  définition cas.taille_foyer égal à UnePersonne
+  définition cas.montant_forfaitaire_une_personne égal à 500,00 €
+  définition cas.montant_forfaitaire_deux_personnes égal à 700,00 €
+  définition cas.montant_forfaitaire_trois_personnes égal à 900,00 €
+  assertion cas.taux_forfaitaire = 12 %
+  assertion cas.avantage_logement_forfaitaire = Présent contenu 60,00 €
+
+#[test]
+déclaration champ d'application TestAvantageLogementDeuxPersonnes:
+  cas champ d'application ÉvaluationAvantageLogement
+
+champ d'application TestAvantageLogementDeuxPersonnes:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 700,00 € × 14 % = 98,00 €.
+  définition cas.occupation_ouvre_droit égal à vrai
+  définition cas.taille_foyer égal à DeuxPersonnes
+  définition cas.montant_forfaitaire_une_personne égal à 500,00 €
+  définition cas.montant_forfaitaire_deux_personnes égal à 700,00 €
+  définition cas.montant_forfaitaire_trois_personnes égal à 900,00 €
+  assertion cas.taux_forfaitaire = 14 %
+  assertion cas.avantage_logement_forfaitaire = Présent contenu 98,00 €
+
+#[test]
+déclaration champ d'application TestAvantageLogementTroisPersonnesOuPlus:
+  cas champ d'application ÉvaluationAvantageLogement
+
+champ d'application TestAvantageLogementTroisPersonnesOuPlus:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 900,00 € × 14 % = 126,00 €.
+  définition cas.occupation_ouvre_droit égal à vrai
+  définition cas.taille_foyer égal à TroisPersonnesOuPlus
+  définition cas.montant_forfaitaire_une_personne égal à 500,00 €
+  définition cas.montant_forfaitaire_deux_personnes égal à 700,00 €
+  définition cas.montant_forfaitaire_trois_personnes égal à 900,00 €
+  assertion cas.taux_forfaitaire = 14 %
+  assertion cas.avantage_logement_forfaitaire = Présent contenu 126,00 €
+
+#[test]
+déclaration champ d'application TestAvantageLogementHorsChamp:
+  cas champ d'application ÉvaluationAvantageLogement
+
+champ d'application TestAvantageLogementHorsChamp:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : l’occupation n’ouvre pas droit au forfait ; la sortie attendue est Absent.
+  définition cas.occupation_ouvre_droit égal à faux
+  définition cas.taille_foyer égal à UnePersonne
+  définition cas.montant_forfaitaire_une_personne égal à 500,00 €
+  définition cas.montant_forfaitaire_deux_personnes égal à 700,00 €
+  définition cas.montant_forfaitaire_trois_personnes égal à 900,00 €
+  assertion cas.taux_forfaitaire = 12 %
+  assertion cas.avantage_logement_forfaitaire = Absent
+```

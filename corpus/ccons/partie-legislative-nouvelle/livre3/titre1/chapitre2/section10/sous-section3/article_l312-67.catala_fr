@@ -1,0 +1,157 @@
+#### Article L312-67|LEGIARTI000032226037
+
+Lorsqu'une carte de crédit est associée au contrat, la mention : " carte de crédit " est spécifiée en caractères lisibles au recto de la carte.
+
+Interface `ConsoL312_67@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+La condition de champ est reçue en entrée ; hors champ, la sortie vaut `ConsoL312_67MentionHorsChamp`. Un défaut de forme connu (mention absente ou différente, caractères non lisibles, mention hors du recto) est constaté avant toute inconnue, qui seule donne `ConsoL312_67MentionÀQualifier`.
+
+```catala
+déclaration énumération ConsoL312_67ÉtatDeLaMention:
+  -- ConsoL312_67MentionExactePrésente
+  -- ConsoL312_67MentionAbsenteOuDifférente
+  -- ConsoL312_67PrésenceInconnue
+
+déclaration énumération ConsoL312_67Issue:
+  -- ConsoL312_67MentionConforme
+  -- ConsoL312_67MentionNonConforme
+  -- ConsoL312_67MentionÀQualifier
+  -- ConsoL312_67MentionHorsChamp
+
+déclaration champ d'application ConsoL312_67:
+  entrée date_d_application contenu date
+  entrée carte_de_crédit_associée_au_contrat contenu booléen
+  entrée état_de_la_mention_carte_de_crédit contenu ConsoL312_67ÉtatDeLaMention
+  entrée mention_spécifiée_en_caractères_lisibles contenu booléen
+  entrée mention_figurant_au_recto_de_la_carte contenu booléen
+  résultat issue contenu ConsoL312_67Issue
+
+champ d'application ConsoL312_67:
+  # LEGIARTI000032226037, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-67 : aucune carte de crédit n'est associée au contrat, l'article ne pose pas d'exigence de mention.
+  définition issue sous condition non carte_de_crédit_associée_au_contrat conséquence égal à ConsoL312_67MentionHorsChamp
+
+  # Article L312-67 : un défaut de forme connu (mention absente ou différente, caractères non lisibles, mention hors du recto) est constaté avant toute inconnue.
+  définition issue sous condition
+    carte_de_crédit_associée_au_contrat et
+    ((état_de_la_mention_carte_de_crédit = ConsoL312_67MentionAbsenteOuDifférente) ou
+     non mention_spécifiée_en_caractères_lisibles ou
+     non mention_figurant_au_recto_de_la_carte)
+    conséquence égal à ConsoL312_67MentionNonConforme
+
+  # Article L312-67 : carte associée au contrat, aucun défaut connu, présence de la mention inconnue.
+  définition issue sous condition
+    carte_de_crédit_associée_au_contrat et
+    (état_de_la_mention_carte_de_crédit = ConsoL312_67PrésenceInconnue) et
+    mention_spécifiée_en_caractères_lisibles et
+    mention_figurant_au_recto_de_la_carte
+    conséquence égal à ConsoL312_67MentionÀQualifier
+
+  # Article L312-67 : carte associée au contrat, mention exacte, spécifiée en caractères lisibles au recto.
+  définition issue sous condition
+    carte_de_crédit_associée_au_contrat et
+    (état_de_la_mention_carte_de_crédit = ConsoL312_67MentionExactePrésente) et
+    mention_spécifiée_en_caractères_lisibles et
+    mention_figurant_au_recto_de_la_carte
+    conséquence égal à ConsoL312_67MentionConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_67Conforme:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67Conforme:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte associée, mention exacte, lisible et au recto.
+  définition cas.carte_de_crédit_associée_au_contrat égal à vrai
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67MentionExactePrésente
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à vrai
+  définition cas.mention_figurant_au_recto_de_la_carte égal à vrai
+  assertion cas.issue = ConsoL312_67MentionConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_67HorsChamp:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67HorsChamp:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune carte de crédit associée au contrat.
+  définition cas.carte_de_crédit_associée_au_contrat égal à faux
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67MentionExactePrésente
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à vrai
+  définition cas.mention_figurant_au_recto_de_la_carte égal à vrai
+  assertion cas.issue = ConsoL312_67MentionHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_67MentionAbsente:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67MentionAbsente:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte associée mais mention absente ou d'un libellé différent.
+  définition cas.carte_de_crédit_associée_au_contrat égal à vrai
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67MentionAbsenteOuDifférente
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à vrai
+  définition cas.mention_figurant_au_recto_de_la_carte égal à vrai
+  assertion cas.issue = ConsoL312_67MentionNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_67NonLisible:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67NonLisible:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention exacte mais caractères non lisibles.
+  définition cas.carte_de_crédit_associée_au_contrat égal à vrai
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67MentionExactePrésente
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à faux
+  définition cas.mention_figurant_au_recto_de_la_carte égal à vrai
+  assertion cas.issue = ConsoL312_67MentionNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_67HorsRecto:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67HorsRecto:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention exacte et lisible mais hors du recto.
+  définition cas.carte_de_crédit_associée_au_contrat égal à vrai
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67MentionExactePrésente
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à vrai
+  définition cas.mention_figurant_au_recto_de_la_carte égal à faux
+  assertion cas.issue = ConsoL312_67MentionNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_67PresenceInconnue:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67PresenceInconnue:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence de la mention inconnue, sans défaut constaté.
+  définition cas.carte_de_crédit_associée_au_contrat égal à vrai
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67PrésenceInconnue
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à vrai
+  définition cas.mention_figurant_au_recto_de_la_carte égal à vrai
+  assertion cas.issue = ConsoL312_67MentionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_67DefautAvantInconnue:
+  cas champ d'application ConsoL312_67
+
+champ d'application TestConsoL312_67DefautAvantInconnue:
+  # LEGIARTI000032226037, version du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence inconnue mais caractères non lisibles, défaut connu prioritaire.
+  définition cas.carte_de_crédit_associée_au_contrat égal à vrai
+  définition cas.état_de_la_mention_carte_de_crédit égal à ConsoL312_67PrésenceInconnue
+  définition cas.mention_spécifiée_en_caractères_lisibles égal à faux
+  définition cas.mention_figurant_au_recto_de_la_carte égal à vrai
+  assertion cas.issue = ConsoL312_67MentionNonConforme
+```

@@ -1,0 +1,184 @@
+#### Article L742-3|LEGIARTI000032224372
+
+Lorsque le juge est saisi aux fins d'ouverture d'une procédure de rétablissement personnel avec liquidation judiciaire, il convoque le débiteur et les créanciers connus à l'audience. Le juge, après avoir entendu le débiteur s'il se présente et apprécié le caractère irrémédiablement compromis de sa situation ainsi que sa bonne foi, rend un jugement prononçant l'ouverture de la procédure.
+
+Interface `ConsoL742_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la saisine du juge, la situation du débiteur à l'audience et les deux appréciations ; la sortie indique si le débiteur et les créanciers connus sont convoqués et l'issue sur l'ouverture.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL742_3SituationDuDebiteurALAudience:
+  -- DebiteurPresentEtEntendu
+  -- DebiteurPresentNonEntendu
+  -- DebiteurNonPresent
+  -- SituationDuDebiteurALAudienceInconnue
+
+déclaration énumération ConsoL742_3IssueSurLOuverture:
+  -- OuverturePrononcable
+  -- OuvertureNonPrononcable
+  -- IssueSurLOuvertureAQualifier
+  -- IssueSurLOuvertureHorsChamp
+
+déclaration champ d'application ConsoL742_3:
+  entrée date_d_application contenu date
+  entrée juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire contenu booléen
+  entrée situation_du_debiteur_a_l_audience contenu ConsoL742_3SituationDuDebiteurALAudience
+  entrée appréciation_caractere_irremediablement_compromis_de_la_situation contenu optionnel de booléen
+  entrée appréciation_bonne_foi_du_debiteur contenu optionnel de booléen
+  résultat convocation_du_debiteur_et_des_creanciers_connus contenu optionnel de booléen
+  résultat issue_sur_l_ouverture contenu ConsoL742_3IssueSurLOuverture
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL742_3:
+  # LEGIARTI000032224372, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L742-3, premier alinéa : le juge saisi convoque le débiteur et les créanciers connus à l'audience.
+  définition convocation_du_debiteur_et_des_creanciers_connus sous condition juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire conséquence égal à Présent contenu vrai
+
+  # Article L742-3, premier alinéa : hors du champ, l'article ne s'applique pas.
+  définition convocation_du_debiteur_et_des_creanciers_connus sous condition non juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire conséquence égal à Absent
+
+  # Article L742-3, premier et second alinéas : issue sur l'ouverture.
+  définition issue_sur_l_ouverture égal à
+    si non juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire alors IssueSurLOuvertureHorsChamp
+    # Article L742-3, second alinéa : le débiteur présent mais non entendu est un défaut de forme connu.
+    sinon si situation_du_debiteur_a_l_audience = DebiteurPresentNonEntendu alors OuvertureNonPrononcable
+    # Article L742-3, second alinéa : la situation du débiteur à l'audience n'est pas connue.
+    sinon si situation_du_debiteur_a_l_audience = SituationDuDebiteurALAudienceInconnue alors IssueSurLOuvertureAQualifier
+    # Article L742-3, second alinéa : une appréciation manque, l'issue ne peut être qualifiée.
+    sinon si (appréciation_caractere_irremediablement_compromis_de_la_situation = Absent ou appréciation_bonne_foi_du_debiteur = Absent) alors IssueSurLOuvertureAQualifier
+    # Article L742-3, second alinéa : une appréciation est négative, l'ouverture n'est pas prononçable.
+    sinon si (appréciation_caractere_irremediablement_compromis_de_la_situation = Présent contenu faux ou appréciation_bonne_foi_du_debiteur = Présent contenu faux) alors OuvertureNonPrononcable
+    # Article L742-3, second alinéa : les deux appréciations sont positives, le juge prononce l'ouverture.
+    sinon OuverturePrononcable
+
+#[test]
+déclaration champ d'application TestConsoL742_3HorsChamp:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3HorsChamp:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à faux
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentEtEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu vrai
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.convocation_du_debiteur_et_des_creanciers_connus = Absent
+  assertion dossier.issue_sur_l_ouverture = IssueSurLOuvertureHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL742_3ConvocationEtOuverture:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3ConvocationEtOuverture:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentEtEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu vrai
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.convocation_du_debiteur_et_des_creanciers_connus = Présent contenu vrai
+  assertion dossier.issue_sur_l_ouverture = OuverturePrononcable
+
+#[test]
+déclaration champ d'application TestConsoL742_3DefautAudition:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3DefautAudition:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentNonEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Absent
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.issue_sur_l_ouverture = OuvertureNonPrononcable
+
+#[test]
+déclaration champ d'application TestConsoL742_3DebiteurAbsent:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3DebiteurAbsent:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurNonPresent
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu vrai
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.issue_sur_l_ouverture = OuverturePrononcable
+
+#[test]
+déclaration champ d'application TestConsoL742_3SituationInconnue:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3SituationInconnue:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à SituationDuDebiteurALAudienceInconnue
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu vrai
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.issue_sur_l_ouverture = IssueSurLOuvertureAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL742_3AppreciationAbsenteIrremediable:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3AppreciationAbsenteIrremediable:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentEtEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Absent
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.issue_sur_l_ouverture = IssueSurLOuvertureAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL742_3AppreciationAbsenteBonneFoi:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3AppreciationAbsenteBonneFoi:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentEtEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu vrai
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Absent
+  assertion dossier.issue_sur_l_ouverture = IssueSurLOuvertureAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL742_3AppreciationNegativeIrremediable:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3AppreciationNegativeIrremediable:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentEtEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu faux
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu vrai
+  assertion dossier.issue_sur_l_ouverture = OuvertureNonPrononcable
+
+#[test]
+déclaration champ d'application TestConsoL742_3AppreciationNegativeBonneFoi:
+  dossier champ d'application ConsoL742_3
+
+champ d'application TestConsoL742_3AppreciationNegativeBonneFoi:
+  # LEGIARTI000032224372, date de début de la version : le cas s'applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition dossier.juge_saisi_aux_fins_d_ouverture_d_une_procedure_de_retablissement_personnel_avec_liquidation_judiciaire égal à vrai
+  définition dossier.situation_du_debiteur_a_l_audience égal à DebiteurPresentEtEntendu
+  définition dossier.appréciation_caractere_irremediablement_compromis_de_la_situation égal à Présent contenu vrai
+  définition dossier.appréciation_bonne_foi_du_debiteur égal à Présent contenu faux
+  assertion dossier.issue_sur_l_ouverture = OuvertureNonPrononcable
+```

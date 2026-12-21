@@ -1,0 +1,175 @@
+#### Article L612-5|LEGIARTI000032224796
+
+Lorsqu'un médiateur public est compétent pour procéder à la médiation d'un litige de consommation, ce litige ne peut donner lieu à d'autres procédures de médiation conventionnelle, au sens du présent titre, sous réserve de l'existence d'une convention, notifiée à la commission d'évaluation et de contrôle de la médiation mentionnée à l'article L. 615-1, qui répartit les litiges entre les médiateurs concernés.
+
+Interface `ConsommationL612_5MédiationConventionnelle@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la compétence d’un médiateur public et les trois attributs optionnels de la convention. La sortie qualifie l’issue de la médiation conventionnelle : hors champ, interdite, permise ou à qualifier.
+
+```catala
+déclaration structure ConsommationL612_5Convention:
+  donnée existe_une_convention contenu optionnel de booléen
+  donnée notifiée_à_la_commission_mentionnée_à_l_article_L615_1 contenu optionnel de booléen
+  donnée répartit_les_litiges_entre_les_médiateurs_concernés contenu optionnel de booléen
+
+déclaration énumération ConsommationL612_5Issue:
+  -- L612_5HorsChamp
+  -- L612_5MédiationConventionnelleInterdite
+  -- L612_5MédiationConventionnellePermise
+  -- L612_5IssueÀQualifier
+
+déclaration champ d'application ConsommationL612_5MédiationConventionnelle:
+  entrée date_d_application contenu date
+  entrée un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation contenu booléen
+  entrée convention contenu ConsommationL612_5Convention
+  interne un_attribut_de_la_convention_est_connu_faux contenu booléen
+  interne un_attribut_de_la_convention_reste_inconnu contenu booléen
+  résultat issue_de_la_médiation_conventionnelle contenu ConsommationL612_5Issue
+
+champ d'application ConsommationL612_5MédiationConventionnelle:
+  # LEGIARTI000032224796, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032224796, alinéa unique : l’exception suppose la réunion des trois attributs ; un attribut connu faux écarte la levée de l’interdiction.
+  définition un_attribut_de_la_convention_est_connu_faux égal à
+    (convention.existe_une_convention = Présent contenu faux) ou
+    (convention.notifiée_à_la_commission_mentionnée_à_l_article_L615_1 = Présent contenu faux) ou
+    (convention.répartit_les_litiges_entre_les_médiateurs_concernés = Présent contenu faux)
+
+  # LEGIARTI000032224796, alinéa unique : Absent signifie que le fait n’est pas connu ; l’issue n’est tranchée que si aucun attribut n’est faux.
+  définition un_attribut_de_la_convention_reste_inconnu égal à
+    (convention.existe_une_convention = Absent) ou
+    (convention.notifiée_à_la_commission_mentionnée_à_l_article_L615_1 = Absent) ou
+    (convention.répartit_les_litiges_entre_les_médiateurs_concernés = Absent)
+
+  # LEGIARTI000032224796, alinéa unique : hors compétence du médiateur public, l’article ne régit pas le litige.
+  définition issue_de_la_médiation_conventionnelle sous condition non (un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation) conséquence égal à L612_5HorsChamp
+
+  # LEGIARTI000032224796, alinéa unique : un attribut connu faux fait obstacle à la convention, même si un autre attribut est inconnu.
+  définition issue_de_la_médiation_conventionnelle sous condition (un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation) et (un_attribut_de_la_convention_est_connu_faux) conséquence égal à L612_5MédiationConventionnelleInterdite
+
+  # LEGIARTI000032224796, alinéa unique : aucun attribut n’est faux, mais l’un des trois n’est pas connu.
+  définition issue_de_la_médiation_conventionnelle sous condition (un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation) et (non (un_attribut_de_la_convention_est_connu_faux)) et (un_attribut_de_la_convention_reste_inconnu) conséquence égal à L612_5IssueÀQualifier
+
+  # LEGIARTI000032224796, alinéa unique : les trois attributs sont connus et vrais, la convention lève l’interdiction.
+  définition issue_de_la_médiation_conventionnelle sous condition (un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation) et (non (un_attribut_de_la_convention_est_connu_faux)) et (non (un_attribut_de_la_convention_reste_inconnu)) conséquence égal à L612_5MédiationConventionnellePermise
+
+#[test]
+déclaration champ d'application TestConsommationL612_5HorsChamp:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5HorsChamp:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la convention serait valable, mais le médiateur public n’est pas compétent.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à faux
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Présent contenu vrai
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Présent contenu vrai
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Présent contenu vrai
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5HorsChamp
+
+#[test]
+déclaration champ d'application TestConsommationL612_5InterditeExistence:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5InterditeExistence:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’existence de la convention est connue fausse, les autres attributs ne changent pas l’issue.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à vrai
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Présent contenu faux
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Présent contenu vrai
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Absent
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5MédiationConventionnelleInterdite
+
+#[test]
+déclaration champ d'application TestConsommationL612_5InterditeNotification:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5InterditeNotification:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la notification est connue fausse, les autres attributs ne changent pas l’issue.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à vrai
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Absent
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Présent contenu faux
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Présent contenu vrai
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5MédiationConventionnelleInterdite
+
+#[test]
+déclaration champ d'application TestConsommationL612_5InterditeRépartition:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5InterditeRépartition:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la répartition est connue fausse, les autres attributs ne changent pas l’issue.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à vrai
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Présent contenu vrai
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Absent
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Présent contenu faux
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5MédiationConventionnelleInterdite
+
+#[test]
+déclaration champ d'application TestConsommationL612_5ÀQualifierToutInconnu:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5ÀQualifierToutInconnu:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun attribut n’est connu, aucun n’est faux.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à vrai
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Absent
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Absent
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Absent
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL612_5ÀQualifierPartiellementInconnu:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5ÀQualifierPartiellementInconnu:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux attributs sont vrais, le troisième est inconnu.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à vrai
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Présent contenu vrai
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Absent
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Présent contenu vrai
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL612_5Permise:
+  cas champ d'application ConsommationL612_5MédiationConventionnelle
+
+champ d'application TestConsommationL612_5Permise:
+  # LEGIARTI000032224796, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois attributs de la convention sont vrais.
+  définition cas.un_médiateur_public_est_compétent_pour_procéder_à_la_médiation_du_litige_de_consommation égal à vrai
+  définition cas.convention égal à
+    ConsommationL612_5Convention {
+      -- existe_une_convention: Présent contenu vrai
+      -- notifiée_à_la_commission_mentionnée_à_l_article_L615_1: Présent contenu vrai
+      -- répartit_les_litiges_entre_les_médiateurs_concernés: Présent contenu vrai
+    }
+  assertion cas.issue_de_la_médiation_conventionnelle = L612_5MédiationConventionnellePermise
+```

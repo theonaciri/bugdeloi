@@ -1,0 +1,102 @@
+#### Article L522-8|LEGIARTI000032224892
+
+Les documents recueillis et établis à l'occasion de la recherche et de la constatation d'un manquement ayant donné lieu à une procédure de sanction administrative sont communicables uniquement à la personne qui en fait l'objet ou à son représentant.
+
+Interface `ConsoL522_8@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, qui sélectionne la version, un indicateur disant si les documents relèvent d'une procédure de sanction administrative, et la qualité du demandeur ; la sortie indique si la communication est autorisée, refusée, à qualifier ou hors du champ de l'article.
+
+```catala
+déclaration énumération ConsoL522_8QualiteDemandeur:
+  -- ConsoL522_8DemandeurPersonneObjet
+  -- ConsoL522_8DemandeurRepresentant
+  -- ConsoL522_8DemandeurTiers
+  -- ConsoL522_8DemandeurQualiteInconnue
+
+déclaration énumération ConsoL522_8IssueCommunication:
+  -- ConsoL522_8CommunicationAutorisee
+  -- ConsoL522_8CommunicationRefusee
+  -- ConsoL522_8CommunicationAQualifier
+  -- ConsoL522_8CommunicationHorsChamp
+
+déclaration champ d'application ConsoL522_8:
+  entrée date_d_application contenu date
+  entrée documents_procedure_sanction_administrative contenu booléen
+  entrée qualite_demandeur contenu ConsoL522_8QualiteDemandeur
+  résultat issue_communication contenu ConsoL522_8IssueCommunication
+
+champ d'application ConsoL522_8:
+  # LEGIARTI000032224892, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032224892, alinéa unique : hors une procédure de sanction administrative, l'article ne s'applique pas.
+  définition issue_communication sous condition non documents_procedure_sanction_administrative conséquence égal à ConsoL522_8CommunicationHorsChamp
+
+  # LEGIARTI000032224892, alinéa unique : les documents sont communicables uniquement à la personne qui en fait l'objet ou à son représentant.
+  définition issue_communication sous condition documents_procedure_sanction_administrative conséquence égal à
+    selon qualite_demandeur sous forme
+    -- ConsoL522_8DemandeurPersonneObjet : ConsoL522_8CommunicationAutorisee
+    -- ConsoL522_8DemandeurRepresentant : ConsoL522_8CommunicationAutorisee
+    -- ConsoL522_8DemandeurTiers : ConsoL522_8CommunicationRefusee
+    -- ConsoL522_8DemandeurQualiteInconnue : ConsoL522_8CommunicationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL522_8PersonneObjet:
+  cas champ d'application ConsoL522_8
+
+champ d'application TestConsoL522_8PersonneObjet:
+  # LEGIARTI000032224892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne qui fait l'objet de la procédure reçoit les documents.
+  définition cas.documents_procedure_sanction_administrative égal à vrai
+  définition cas.qualite_demandeur égal à ConsoL522_8DemandeurPersonneObjet
+  assertion cas.issue_communication = ConsoL522_8CommunicationAutorisee
+
+#[test]
+déclaration champ d'application TestConsoL522_8HorsChamp:
+  cas champ d'application ConsoL522_8
+
+champ d'application TestConsoL522_8HorsChamp:
+  # LEGIARTI000032224892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : documents étrangers à une procédure de sanction administrative ; l'article ne s'applique pas.
+  définition cas.documents_procedure_sanction_administrative égal à faux
+  définition cas.qualite_demandeur égal à ConsoL522_8DemandeurPersonneObjet
+  assertion cas.issue_communication = ConsoL522_8CommunicationHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL522_8Representant:
+  cas champ d'application ConsoL522_8
+
+champ d'application TestConsoL522_8Representant:
+  # LEGIARTI000032224892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : le représentant de la personne visée reçoit les documents.
+  définition cas.documents_procedure_sanction_administrative égal à vrai
+  définition cas.qualite_demandeur égal à ConsoL522_8DemandeurRepresentant
+  assertion cas.issue_communication = ConsoL522_8CommunicationAutorisee
+
+#[test]
+déclaration champ d'application TestConsoL522_8Tiers:
+  cas champ d'application ConsoL522_8
+
+champ d'application TestConsoL522_8Tiers:
+  # LEGIARTI000032224892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : un tiers demandeur n'est ni la personne visée ni son représentant ; la communication est refusée.
+  définition cas.documents_procedure_sanction_administrative égal à vrai
+  définition cas.qualite_demandeur égal à ConsoL522_8DemandeurTiers
+  assertion cas.issue_communication = ConsoL522_8CommunicationRefusee
+
+#[test]
+déclaration champ d'application TestConsoL522_8QualiteInconnue:
+  cas champ d'application ConsoL522_8
+
+champ d'application TestConsoL522_8QualiteInconnue:
+  # LEGIARTI000032224892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la qualité du demandeur n'est pas établie ; la communication reste à qualifier.
+  définition cas.documents_procedure_sanction_administrative égal à vrai
+  définition cas.qualite_demandeur égal à ConsoL522_8DemandeurQualiteInconnue
+  assertion cas.issue_communication = ConsoL522_8CommunicationAQualifier
+```

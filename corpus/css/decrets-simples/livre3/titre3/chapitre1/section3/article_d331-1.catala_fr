@@ -1,0 +1,106 @@
+#### Article D331-1|LEGIARTI000031813554
+
+Les sages-femmes peuvent prescrire des arrêts de travail, conformément à l'article L. 321-1, à une femme enceinte en cas de grossesse non pathologique.
+
+Interface `CssD331_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualité de sage-femme, le fait de grossesse et, le cas échéant, l’appréciation du caractère non pathologique de la grossesse ; la sortie indique si la prescription d’un arrêt de travail est permise, non permise, à qualifier ou hors champ.
+
+```catala
+déclaration énumération CssD331_1IssuePrescription:
+  -- PrescriptionDArrêtDeTravailPermise
+  -- PrescriptionDArrêtDeTravailNonPermise
+  -- PrescriptionDArrêtDeTravailÀQualifier
+  -- PrescriptionDArrêtDeTravailHorsChamp
+
+déclaration champ d'application CssD331_1:
+  entrée date_d_application contenu date
+  entrée qualité_de_sage_femme contenu booléen
+  entrée femme_enceinte contenu booléen
+  entrée appréciation_grossesse_non_pathologique contenu optionnel de booléen
+  résultat issue_prescription_d_arrêt_de_travail contenu CssD331_1IssuePrescription
+
+champ d'application CssD331_1:
+  # LEGIARTI000031813554, version applicable à compter du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article D331-1 : hors de la qualité de sage-femme, la faculté de prescrire est hors champ.
+  définition issue_prescription_d_arrêt_de_travail sous condition non qualité_de_sage_femme conséquence égal à PrescriptionDArrêtDeTravailHorsChamp
+
+  # CSS, article D331-1 : une femme non enceinte n’ouvre pas la faculté de prescrire un arrêt de travail.
+  définition issue_prescription_d_arrêt_de_travail sous condition qualité_de_sage_femme et non femme_enceinte conséquence égal à PrescriptionDArrêtDeTravailNonPermise
+
+  # CSS, article D331-1 : une grossesse pathologique écarte la prescription.
+  définition issue_prescription_d_arrêt_de_travail sous condition qualité_de_sage_femme et femme_enceinte et (appréciation_grossesse_non_pathologique = Présent contenu faux) conséquence égal à PrescriptionDArrêtDeTravailNonPermise
+
+  # CSS, article D331-1 : sans appréciation sur le caractère non pathologique, la grossesse reste à qualifier.
+  définition issue_prescription_d_arrêt_de_travail sous condition qualité_de_sage_femme et femme_enceinte et (appréciation_grossesse_non_pathologique = Absent) conséquence égal à PrescriptionDArrêtDeTravailÀQualifier
+
+  # CSS, article D331-1 : sage-femme, femme enceinte et grossesse non pathologique réunies, la prescription est permise.
+  définition issue_prescription_d_arrêt_de_travail sous condition qualité_de_sage_femme et femme_enceinte et (appréciation_grossesse_non_pathologique = Présent contenu vrai) conséquence égal à PrescriptionDArrêtDeTravailPermise
+
+#[test]
+déclaration champ d'application TestCssD331_1Permise:
+  cas champ d'application CssD331_1
+
+champ d'application TestCssD331_1Permise:
+  # LEGIARTI000031813554, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions sont réunies.
+  définition cas.qualité_de_sage_femme égal à vrai
+  définition cas.femme_enceinte égal à vrai
+  définition cas.appréciation_grossesse_non_pathologique égal à Présent contenu vrai
+  assertion cas.issue_prescription_d_arrêt_de_travail = PrescriptionDArrêtDeTravailPermise
+
+#[test]
+déclaration champ d'application TestCssD331_1HorsChamp:
+  cas champ d'application CssD331_1
+
+champ d'application TestCssD331_1HorsChamp:
+  # LEGIARTI000031813554, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité de sage-femme manque, tout le reste est réuni.
+  définition cas.qualité_de_sage_femme égal à faux
+  définition cas.femme_enceinte égal à vrai
+  définition cas.appréciation_grossesse_non_pathologique égal à Présent contenu vrai
+  assertion cas.issue_prescription_d_arrêt_de_travail = PrescriptionDArrêtDeTravailHorsChamp
+
+#[test]
+déclaration champ d'application TestCssD331_1NonPermiseFemmeNonEnceinte:
+  cas champ d'application CssD331_1
+
+champ d'application TestCssD331_1NonPermiseFemmeNonEnceinte:
+  # LEGIARTI000031813554, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sage-femme, mais femme non enceinte.
+  définition cas.qualité_de_sage_femme égal à vrai
+  définition cas.femme_enceinte égal à faux
+  définition cas.appréciation_grossesse_non_pathologique égal à Présent contenu vrai
+  assertion cas.issue_prescription_d_arrêt_de_travail = PrescriptionDArrêtDeTravailNonPermise
+
+#[test]
+déclaration champ d'application TestCssD331_1NonPermiseGrossessePathologique:
+  cas champ d'application CssD331_1
+
+champ d'application TestCssD331_1NonPermiseGrossessePathologique:
+  # LEGIARTI000031813554, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; grossesse reçue comme pathologique.
+  définition cas.qualité_de_sage_femme égal à vrai
+  définition cas.femme_enceinte égal à vrai
+  définition cas.appréciation_grossesse_non_pathologique égal à Présent contenu faux
+  assertion cas.issue_prescription_d_arrêt_de_travail = PrescriptionDArrêtDeTravailNonPermise
+
+#[test]
+déclaration champ d'application TestCssD331_1AQualifier:
+  cas champ d'application CssD331_1
+
+champ d'application TestCssD331_1AQualifier:
+  # LEGIARTI000031813554, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation du caractère non pathologique non reçue.
+  définition cas.qualité_de_sage_femme égal à vrai
+  définition cas.femme_enceinte égal à vrai
+  définition cas.appréciation_grossesse_non_pathologique égal à Absent
+  assertion cas.issue_prescription_d_arrêt_de_travail = PrescriptionDArrêtDeTravailÀQualifier
+```

@@ -1,0 +1,115 @@
+#### Article L382-21|LEGIARTI000031686543
+
+Les personnes mentionnées au premier alinéa de l'article L. 382-15 bénéficient de la prise en charge de leurs frais de santé dans les conditions prévues au livre Ier. Les membres des congrégations et des collectivités religieuses peuvent, sur leur demande, être admis à bénéficier d'un régime particulier comportant des cotisations et des prestations réduites. Ces prestations sont limitées à la couverture des frais d'hospitalisation et de traitement dans les établissements de soins et de cure publics et privés. L'option pour le régime particulier est valable pour une durée déterminée ; elle est renouvelable. Un décret détermine les modalités d'application des trois derniers alinéas ci-dessus.
+
+Interface `L382_21@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de membre d'une congrégation ou collectivité religieuse, l'existence d'une demande de régime particulier et la nature des frais ; la fiche rend l'admission au régime particulier et la prise en charge d'un frais au titre de ce régime.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L382_21NatureDesFrais:
+  -- L382_21Hospitalisation
+  -- L382_21Traitement
+  -- L382_21AutreFrais
+
+déclaration énumération L382_21PriseEnCharge:
+  -- L382_21Couverte
+  -- L382_21NonCouverte
+  -- L382_21SansObjet
+
+déclaration champ d'application L382_21:
+  entrée date_d_application contenu date
+  entrée membre_d_une_congregation_ou_collectivite_religieuse contenu booléen
+  entrée demande_de_regime_particulier contenu booléen
+  entrée nature_des_frais contenu L382_21NatureDesFrais
+  résultat admission_au_regime_particulier contenu booléen
+  résultat prise_en_charge_au_titre_du_regime_particulier contenu L382_21PriseEnCharge
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application L382_21:
+  # LEGIARTI000031686543, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L382-21, deuxième alinéa : les membres des congrégations et collectivités religieuses peuvent, sur leur demande, être admis au régime particulier.
+  définition admission_au_regime_particulier égal à membre_d_une_congregation_ou_collectivite_religieuse et demande_de_regime_particulier
+
+  # Article L382-21, premier et deuxième alinéas : sans admission, le régime particulier ne s'applique pas ; la prise en charge de droit commun du livre Ier s'applique.
+  définition prise_en_charge_au_titre_du_regime_particulier sous condition non admission_au_regime_particulier conséquence égal à L382_21SansObjet
+
+  # Article L382-21, troisième alinéa : les prestations sont limitées à la couverture des frais d'hospitalisation et de traitement.
+  définition prise_en_charge_au_titre_du_regime_particulier sous condition admission_au_regime_particulier et (nature_des_frais = L382_21Hospitalisation ou nature_des_frais = L382_21Traitement) conséquence égal à L382_21Couverte
+
+  # Article L382-21, troisième alinéa : les autres frais ne sont pas couverts par le régime particulier.
+  définition prise_en_charge_au_titre_du_regime_particulier sous condition admission_au_regime_particulier et nature_des_frais = L382_21AutreFrais conséquence égal à L382_21NonCouverte
+
+#[test]
+déclaration champ d'application TestL382_21Hospitalisation:
+  cas champ d'application L382_21
+
+champ d'application TestL382_21Hospitalisation:
+  # LEGIARTI000031686543, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; membre et demande réunis, frais d'hospitalisation couverts.
+  définition cas.membre_d_une_congregation_ou_collectivite_religieuse égal à vrai
+  définition cas.demande_de_regime_particulier égal à vrai
+  définition cas.nature_des_frais égal à L382_21Hospitalisation
+  assertion cas.admission_au_regime_particulier = vrai
+  assertion cas.prise_en_charge_au_titre_du_regime_particulier = L382_21Couverte
+
+#[test]
+déclaration champ d'application TestL382_21Traitement:
+  cas champ d'application L382_21
+
+champ d'application TestL382_21Traitement:
+  # LEGIARTI000031686543, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les frais de traitement sont couverts comme l'hospitalisation.
+  définition cas.membre_d_une_congregation_ou_collectivite_religieuse égal à vrai
+  définition cas.demande_de_regime_particulier égal à vrai
+  définition cas.nature_des_frais égal à L382_21Traitement
+  assertion cas.admission_au_regime_particulier = vrai
+  assertion cas.prise_en_charge_au_titre_du_regime_particulier = L382_21Couverte
+
+#[test]
+déclaration champ d'application TestL382_21AutreFrais:
+  cas champ d'application L382_21
+
+champ d'application TestL382_21AutreFrais:
+  # LEGIARTI000031686543, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; admis au régime particulier, mais frais hors hospitalisation et traitement.
+  définition cas.membre_d_une_congregation_ou_collectivite_religieuse égal à vrai
+  définition cas.demande_de_regime_particulier égal à vrai
+  définition cas.nature_des_frais égal à L382_21AutreFrais
+  assertion cas.admission_au_regime_particulier = vrai
+  assertion cas.prise_en_charge_au_titre_du_regime_particulier = L382_21NonCouverte
+
+#[test]
+déclaration champ d'application TestL382_21SansMembre:
+  cas champ d'application L382_21
+
+champ d'application TestL382_21SansMembre:
+  # LEGIARTI000031686543, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans la qualité de membre, le régime particulier ne s'applique pas.
+  définition cas.membre_d_une_congregation_ou_collectivite_religieuse égal à faux
+  définition cas.demande_de_regime_particulier égal à vrai
+  définition cas.nature_des_frais égal à L382_21Hospitalisation
+  assertion cas.admission_au_regime_particulier = faux
+  assertion cas.prise_en_charge_au_titre_du_regime_particulier = L382_21SansObjet
+
+#[test]
+déclaration champ d'application TestL382_21SansDemande:
+  cas champ d'application L382_21
+
+champ d'application TestL382_21SansDemande:
+  # LEGIARTI000031686543, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans demande, pas d'admission au régime particulier.
+  définition cas.membre_d_une_congregation_ou_collectivite_religieuse égal à vrai
+  définition cas.demande_de_regime_particulier égal à faux
+  définition cas.nature_des_frais égal à L382_21Hospitalisation
+  assertion cas.admission_au_regime_particulier = faux
+  assertion cas.prise_en_charge_au_titre_du_regime_particulier = L382_21SansObjet
+```

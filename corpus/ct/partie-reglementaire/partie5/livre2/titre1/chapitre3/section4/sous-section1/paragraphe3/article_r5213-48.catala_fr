@@ -1,0 +1,210 @@
+#### Article R5213-48|LEGIARTI000031976523
+
+Lorsqu'une décision de reconnaissance de la lourdeur du handicap est en cours et que le bénéficiaire de l'obligation d'emploi change de poste au sein de l'entreprise ou d'activité non salariée, ou lorsque son handicap ou son environnement de travail évolue, l'employeur ou le bénéficiaire non salarié présente une demande de révision dans les conditions fixées aux articles R. 5213-42 ou R. 5213-44.
+
+Interface `TravR5213_48@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de bénéficiaire de l'obligation d'emploi, l'état de la décision de reconnaissance de la lourdeur du handicap, les trois circonstances de révision et la présentation de la demande. La sortie indique si une révision est due et si l'obligation de présenter la demande est satisfaite, non satisfaite, à qualifier ou sans objet ; les conditions de forme des articles R. 5213-42 et R. 5213-44 ne sont pas reproduites.
+
+```catala
+déclaration énumération TravR5213_48EtatDemandeRevision:
+  -- TravR5213_48DemandePresentee
+  -- TravR5213_48DemandeNonPresentee
+  -- TravR5213_48DemandeInconnue
+
+déclaration énumération TravR5213_48IssueRevision:
+  -- TravR5213_48RevisionDue
+  -- TravR5213_48AucuneRevisionDue
+  -- TravR5213_48HorsChamp
+
+déclaration énumération TravR5213_48IssueObligation:
+  -- TravR5213_48ObligationSatisfaite
+  -- TravR5213_48ObligationNonSatisfaite
+  -- TravR5213_48ObligationSansObjet
+  -- TravR5213_48ObligationÀQualifier
+  -- TravR5213_48ObligationHorsChamp
+
+déclaration champ d'application TravR5213_48:
+  entrée date_d_application contenu date
+  entrée beneficiaire_de_l_obligation_d_emploi contenu booléen
+  entrée decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours contenu booléen
+  entrée changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee contenu booléen
+  entrée evolution_du_handicap contenu booléen
+  entrée evolution_de_l_environnement_de_travail contenu booléen
+  entrée demande_de_revision_presentee contenu TravR5213_48EtatDemandeRevision
+  résultat revision_requise contenu TravR5213_48IssueRevision
+  résultat obligation_de_presenter_la_demande contenu TravR5213_48IssueObligation
+  interne circonstance_de_revision_remplie contenu booléen
+  interne declencheur_de_revision contenu booléen
+
+champ d'application TravR5213_48:
+  # LEGIARTI000031976523, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R5213-48 : au moins une des trois circonstances doit être remplie (changement de poste, évolution du handicap, évolution de l'environnement de travail).
+  définition circonstance_de_revision_remplie égal à
+    changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee ou
+    evolution_du_handicap ou
+    evolution_de_l_environnement_de_travail
+
+  # Article R5213-48 : la révision suppose une décision de reconnaissance de la lourdeur du handicap en cours et une circonstance remplie.
+  définition declencheur_de_revision égal à decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours et circonstance_de_revision_remplie
+
+  # Article R5213-48 : hors de la qualité de bénéficiaire de l'obligation d'emploi, l'article ne s'applique pas.
+  définition revision_requise sous condition non beneficiaire_de_l_obligation_d_emploi conséquence égal à TravR5213_48HorsChamp
+  définition obligation_de_presenter_la_demande sous condition non beneficiaire_de_l_obligation_d_emploi conséquence égal à TravR5213_48ObligationHorsChamp
+
+  # Article R5213-48 : décision en cours et circonstance remplie imposent une révision.
+  définition revision_requise sous condition beneficiaire_de_l_obligation_d_emploi et declencheur_de_revision conséquence égal à TravR5213_48RevisionDue
+
+  # Article R5213-48 : sans décision en cours ou sans circonstance remplie, aucune révision n'est due.
+  définition revision_requise sous condition beneficiaire_de_l_obligation_d_emploi et non declencheur_de_revision conséquence égal à TravR5213_48AucuneRevisionDue
+
+  # Article R5213-48 : aucune révision due, l'obligation est sans objet.
+  définition obligation_de_presenter_la_demande sous condition beneficiaire_de_l_obligation_d_emploi et non declencheur_de_revision conséquence égal à TravR5213_48ObligationSansObjet
+
+  # Article R5213-48 : la demande présentée satisfait l'obligation.
+  définition obligation_de_presenter_la_demande sous condition beneficiaire_de_l_obligation_d_emploi et declencheur_de_revision et demande_de_revision_presentee = TravR5213_48DemandePresentee conséquence égal à TravR5213_48ObligationSatisfaite
+
+  # Article R5213-48 : la demande non présentée laisse l'obligation non satisfaite.
+  définition obligation_de_presenter_la_demande sous condition beneficiaire_de_l_obligation_d_emploi et declencheur_de_revision et demande_de_revision_presentee = TravR5213_48DemandeNonPresentee conséquence égal à TravR5213_48ObligationNonSatisfaite
+
+  # Article R5213-48 : présentation inconnue, l'obligation reste à qualifier.
+  définition obligation_de_presenter_la_demande sous condition beneficiaire_de_l_obligation_d_emploi et declencheur_de_revision et demande_de_revision_presentee = TravR5213_48DemandeInconnue conséquence égal à TravR5213_48ObligationÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR5213_48RevisionDueDemandePresentee:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48RevisionDueDemandePresentee:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision en cours et changement de poste, donc révision due.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à vrai
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandePresentee
+  assertion cas.revision_requise = TravR5213_48RevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationSatisfaite
+
+#[test]
+déclaration champ d'application TestTravR5213_48RevisionDueEvolutionDuHandicap:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48RevisionDueEvolutionDuHandicap:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'évolution du handicap est retenue, donc révision due.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à faux
+  définition cas.evolution_du_handicap égal à vrai
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandePresentee
+  assertion cas.revision_requise = TravR5213_48RevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationSatisfaite
+
+#[test]
+déclaration champ d'application TestTravR5213_48RevisionDueEvolutionDeLEnvironnement:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48RevisionDueEvolutionDeLEnvironnement:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'évolution de l'environnement de travail est retenue, donc révision due.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à faux
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à vrai
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandePresentee
+  assertion cas.revision_requise = TravR5213_48RevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationSatisfaite
+
+#[test]
+déclaration champ d'application TestTravR5213_48AucuneRevisionDecisionNonEnCours:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48AucuneRevisionDecisionNonEnCours:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision n'est pas en cours, donc aucune révision due.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à faux
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à vrai
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandePresentee
+  assertion cas.revision_requise = TravR5213_48AucuneRevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationSansObjet
+
+#[test]
+déclaration champ d'application TestTravR5213_48AucuneRevisionSansCirconstance:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48AucuneRevisionSansCirconstance:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune circonstance n'est remplie, donc aucune révision due.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à faux
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandePresentee
+  assertion cas.revision_requise = TravR5213_48AucuneRevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationSansObjet
+
+#[test]
+déclaration champ d'application TestTravR5213_48HorsChamp:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48HorsChamp:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le demandeur n'est pas bénéficiaire de l'obligation d'emploi, donc hors champ.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à faux
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à vrai
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandePresentee
+  assertion cas.revision_requise = TravR5213_48HorsChamp
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationHorsChamp
+
+#[test]
+déclaration champ d'application TestTravR5213_48RevisionDueDemandeNonPresentee:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48RevisionDueDemandeNonPresentee:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révision due et demande non présentée, donc obligation non satisfaite.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à vrai
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandeNonPresentee
+  assertion cas.revision_requise = TravR5213_48RevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationNonSatisfaite
+
+#[test]
+déclaration champ d'application TestTravR5213_48RevisionDueDemandeInconnue:
+  cas champ d'application TravR5213_48
+
+champ d'application TestTravR5213_48RevisionDueDemandeInconnue:
+  # LEGIARTI000031976523, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révision due et présentation inconnue, donc obligation à qualifier.
+  définition cas.beneficiaire_de_l_obligation_d_emploi égal à vrai
+  définition cas.decision_de_reconnaissance_de_la_lourdeur_du_handicap_en_cours égal à vrai
+  définition cas.changement_de_poste_au_sein_de_l_entreprise_ou_d_activite_non_salariee égal à vrai
+  définition cas.evolution_du_handicap égal à faux
+  définition cas.evolution_de_l_environnement_de_travail égal à faux
+  définition cas.demande_de_revision_presentee égal à TravR5213_48DemandeInconnue
+  assertion cas.revision_requise = TravR5213_48RevisionDue
+  assertion cas.obligation_de_presenter_la_demande = TravR5213_48ObligationÀQualifier
+```
