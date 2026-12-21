@@ -1,0 +1,119 @@
+#### Article R165-3|LEGIARTI000031605160
+
+L'inscription sur la liste est effectuée, pour une durée maximale de dix ans renouvelable par la description générique, ou la description générique renforcée, du produit ou de la prestation. Cette description est constituée par l'énumération de ses principales caractéristiques. Toutefois, l'inscription sur la liste est effectuée pour une durée maximale de cinq ans renouvelable, sous forme de marque ou de nom commercial : -pour les produits qui présentent un caractère innovant ; -ou lorsque l'impact sur les dépenses d'assurance maladie, les impératifs de santé publique ou le contrôle des spécifications techniques minimales nécessite un suivi particulier du produit. A tout moment, l'inscription sous forme d'une description générique ou d'une description générique renforcée peut être substituée à l'inscription d'un ou plusieurs produits sous forme de marque ou de nom commercial par arrêté du ministre chargé de la sécurité sociale et du ministre chargé de la santé après avis de la Commission nationale d'évaluation des dispositifs médicaux et des technologies de santé.
+
+Interface `R165_3DuréeInscriptionListe@v1`. Version applicable à compter du 2015-12-14, sans date de fin connue.
+
+```catala
+déclaration énumération FormeInscription:
+  -- DescriptionGénérique
+  -- DescriptionGénériqueRenforcée
+  -- MarqueOuNomCommercial
+
+déclaration champ d'application R165_3DuréeInscriptionListe:
+  entrée date_d_application contenu date
+  entrée forme_d_inscription contenu FormeInscription
+  entrée appréciation_produit_innovant contenu booléen
+  entrée appréciation_suivi_particulier_nécessaire contenu booléen
+  résultat durée_maximale_d_inscription contenu optionnel de durée
+  résultat inscription_sous_la_forme_demandée_autorisée contenu booléen
+
+champ d'application R165_3DuréeInscriptionListe:
+  # LEGIARTI000031605160, version applicable du 2015-12-14 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-14|
+
+  # Article R165-3, première phrase : dix ans renouvelables pour la description générique ou générique renforcée.
+  définition durée_maximale_d_inscription égal à
+    selon forme_d_inscription sous forme
+    # Article R165-3, première phrase : dix ans pour la description générique.
+    -- DescriptionGénérique : Présent contenu 10 an
+    # Article R165-3, première phrase : dix ans pour la description générique renforcée.
+    -- DescriptionGénériqueRenforcée : Présent contenu 10 an
+    -- MarqueOuNomCommercial :
+      # Article R165-3, troisième phrase : cinq ans sous forme de marque si produit innovant ou suivi particulier nécessaire.
+      si appréciation_produit_innovant ou appréciation_suivi_particulier_nécessaire alors
+        Présent contenu 5 an
+      sinon Absent
+
+  # Article R165-3, première phrase : la description générique ou renforcée est autorisée.
+  définition inscription_sous_la_forme_demandée_autorisée égal à
+    selon forme_d_inscription sous forme
+    -- DescriptionGénérique : vrai
+    -- DescriptionGénériqueRenforcée : vrai
+    # Article R165-3, troisième phrase : la forme marque n'est autorisée que dans les deux cas prévus.
+    -- MarqueOuNomCommercial : appréciation_produit_innovant ou appréciation_suivi_particulier_nécessaire
+
+#[test]
+déclaration champ d'application TestR165_3DuréeDescriptionGénérique:
+  cas champ d'application R165_3DuréeInscriptionListe
+
+champ d'application TestR165_3DuréeDescriptionGénérique:
+  # LEGIARTI000031605160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-14|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; description générique.
+  définition cas.forme_d_inscription égal à DescriptionGénérique
+  définition cas.appréciation_produit_innovant égal à faux
+  définition cas.appréciation_suivi_particulier_nécessaire égal à faux
+  # Article R165-3, première phrase : dix ans pour la description générique.
+  assertion cas.durée_maximale_d_inscription = Présent contenu 10 an
+  assertion cas.inscription_sous_la_forme_demandée_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestR165_3DuréeDescriptionGénériqueRenforcée:
+  cas champ d'application R165_3DuréeInscriptionListe
+
+champ d'application TestR165_3DuréeDescriptionGénériqueRenforcée:
+  # LEGIARTI000031605160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-14|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; description générique renforcée.
+  définition cas.forme_d_inscription égal à DescriptionGénériqueRenforcée
+  définition cas.appréciation_produit_innovant égal à faux
+  définition cas.appréciation_suivi_particulier_nécessaire égal à faux
+  # Article R165-3, première phrase : dix ans pour la description générique renforcée.
+  assertion cas.durée_maximale_d_inscription = Présent contenu 10 an
+  assertion cas.inscription_sous_la_forme_demandée_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestR165_3DuréeMarqueInnovante:
+  cas champ d'application R165_3DuréeInscriptionListe
+
+champ d'application TestR165_3DuréeMarqueInnovante:
+  # LEGIARTI000031605160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-14|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; marque, produit innovant, sans suivi particulier.
+  définition cas.forme_d_inscription égal à MarqueOuNomCommercial
+  définition cas.appréciation_produit_innovant égal à vrai
+  définition cas.appréciation_suivi_particulier_nécessaire égal à faux
+  # Article R165-3, troisième phrase : cinq ans sous forme de marque pour un produit innovant.
+  assertion cas.durée_maximale_d_inscription = Présent contenu 5 an
+  assertion cas.inscription_sous_la_forme_demandée_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestR165_3DuréeMarqueSuiviParticulier:
+  cas champ d'application R165_3DuréeInscriptionListe
+
+champ d'application TestR165_3DuréeMarqueSuiviParticulier:
+  # LEGIARTI000031605160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-14|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; marque, suivi particulier, produit non innovant.
+  définition cas.forme_d_inscription égal à MarqueOuNomCommercial
+  définition cas.appréciation_produit_innovant égal à faux
+  définition cas.appréciation_suivi_particulier_nécessaire égal à vrai
+  # Article R165-3, troisième phrase : cinq ans sous forme de marque en cas de suivi particulier.
+  assertion cas.durée_maximale_d_inscription = Présent contenu 5 an
+  assertion cas.inscription_sous_la_forme_demandée_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestR165_3DuréeMarqueNonAutorisée:
+  cas champ d'application R165_3DuréeInscriptionListe
+
+champ d'application TestR165_3DuréeMarqueNonAutorisée:
+  # LEGIARTI000031605160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-14|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; marque sans innovation ni suivi particulier.
+  définition cas.forme_d_inscription égal à MarqueOuNomCommercial
+  définition cas.appréciation_produit_innovant égal à faux
+  définition cas.appréciation_suivi_particulier_nécessaire égal à faux
+  assertion cas.durée_maximale_d_inscription = Absent
+  assertion cas.inscription_sous_la_forme_demandée_autorisée = faux
+```

@@ -1,0 +1,161 @@
+#### Article L211-17-1|LEGIARTI000031643654
+
+I. - L'acheteur et le vendeur d'instruments financiers mentionnés au I de l'article L. 211-1 sont, dès l'exécution de l'ordre, définitivement engagés, le premier à payer, le second à livrer, à la date mentionnée au III de l'article L. 211-17. Sans préjudice du règlement (UE) n° 236/2012 du Parlement européen et du Conseil, du 14 mars 2012, sur la vente à découvert et certains aspects des contrats d'échange sur risque de crédit, il est interdit à un vendeur d'instruments financiers mentionnés au I de l'article L. 211-1 et admis à la négociation sur un marché réglementé d'émettre un ordre de vente s'il ne dispose pas sur son compte des instruments financiers appelés à être cédés, ou s'il n'a pas pris les mesures nécessaires auprès d'une tierce partie afin de disposer d'assurances raisonnables sur sa capacité à livrer ces instruments financiers, au plus tard à la date prévue pour la livraison consécutive à la négociation. Il peut être dérogé au présent article dans des conditions prévues par décret après avis motivé du collège de l'Autorité des marchés financiers. Le prestataire auquel l'ordre est transmis peut exiger, lors de la réception de l'ordre ou dès son exécution, la constitution dans ses livres, à titre de couverture, d'une provision en espèces en cas d'achat, en instruments financiers objets de la vente en cas de vente. II. - L'Autorité des marchés financiers peut prononcer les sanctions prévues aux II et III de l'article L. 621-15 à l'encontre de toute personne physique ou morale qui exécute une opération ayant pour objet ou pour effet de contrevenir aux dispositions du présent article et du III de l'article L. 211-17.
+
+Interface `OrdresInstrumentsFinanciers@v2`. Version applicable à compter du 2015-12-19, sans date de fin connue.
+
+L’appelant décrit un ordre (achat ou vente), la détention des instruments, l’assurance raisonnable de livraison, l’éventuelle dérogation et la provision demandée par le prestataire ; les sorties indiquent si l’ordre est autorisé et si la provision est constituée.
+
+```catala
+déclaration énumération ÉtatConditionL211_17_1:
+  -- ConditionSatisfaite
+  -- ConditionNonSatisfaite
+  -- ConditionInconnue
+
+déclaration énumération SensDeLOrdre:
+  -- Achat
+  -- Vente
+
+déclaration énumération IssueOrdre:
+  -- OrdreAutorisé
+  -- OrdreInterdit
+  -- OrdreÀQualifier
+
+déclaration énumération IssueProvision:
+  -- ProvisionSansObjet
+  -- ProvisionConstituée
+  -- ProvisionManquante
+
+déclaration champ d'application OrdresInstrumentsFinanciers:
+  entrée date_d_application contenu date
+  entrée sens_de_l_ordre contenu SensDeLOrdre
+  entrée instruments_détenus_sur_le_compte contenu booléen
+  entrée assurances_raisonnables_sur_la_capacité_à_livrer contenu ÉtatConditionL211_17_1
+  entrée dérogation_prévue_par_décret_applicable contenu booléen
+  entrée provision_exigée_par_le_prestataire contenu booléen
+  entrée provision_constituée_dans_les_livres_du_prestataire contenu booléen
+  résultat issue_ordre contenu IssueOrdre
+  résultat issue_provision contenu IssueProvision
+
+champ d'application OrdresInstrumentsFinanciers:
+  # LEGIARTI000031643654, version applicable du 2015-12-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-19|
+
+  # LEGIARTI000031643654, alinéa 1 : « Il peut être dérogé au présent article dans des conditions prévues par décret… » ; l’interdiction ne vise que le vendeur, et la détention des instruments ou l’assurance raisonnable de livraison l’écartent aussi.
+  définition issue_ordre égal à
+    si dérogation_prévue_par_décret_applicable alors OrdreAutorisé
+    sinon si sens_de_l_ordre = Achat alors OrdreAutorisé
+    sinon si instruments_détenus_sur_le_compte alors OrdreAutorisé
+    sinon si assurances_raisonnables_sur_la_capacité_à_livrer = ConditionSatisfaite alors OrdreAutorisé
+    # LEGIARTI000031643654, alinéa 1 : à défaut d’assurance raisonnable, l’ordre de vente est interdit ; si le point n’est pas établi, il est à qualifier.
+    sinon si assurances_raisonnables_sur_la_capacité_à_livrer = ConditionNonSatisfaite alors OrdreInterdit
+    sinon OrdreÀQualifier
+
+  # LEGIARTI000031643654, alinéa 1, dernière phrase : le prestataire « peut exiger […] la constitution dans ses livres, à titre de couverture, d’une provision ».
+  définition issue_provision égal à
+    si non provision_exigée_par_le_prestataire alors ProvisionSansObjet
+    sinon si provision_constituée_dans_les_livres_du_prestataire alors ProvisionConstituée
+    sinon ProvisionManquante
+
+#[test]
+déclaration champ d'application TestOrdreAchat:
+  cas champ d'application OrdresInstrumentsFinanciers
+
+champ d'application TestOrdreAchat:
+  # LEGIARTI000031643654, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un achat est autorisé sans détention ni assurance, et aucune provision n’est exigée.
+  définition cas.sens_de_l_ordre égal à Achat
+  définition cas.instruments_détenus_sur_le_compte égal à faux
+  définition cas.assurances_raisonnables_sur_la_capacité_à_livrer égal à ConditionInconnue
+  définition cas.dérogation_prévue_par_décret_applicable égal à faux
+  définition cas.provision_exigée_par_le_prestataire égal à faux
+  définition cas.provision_constituée_dans_les_livres_du_prestataire égal à faux
+  assertion cas.issue_ordre = OrdreAutorisé
+  assertion cas.issue_provision = ProvisionSansObjet
+
+#[test]
+déclaration champ d'application TestVenteSansDétentionSansAssurance:
+  cas champ d'application OrdresInstrumentsFinanciers
+
+champ d'application TestVenteSansDétentionSansAssurance:
+  # LEGIARTI000031643654, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; vente sans détention ni assurance raisonnable : ordre interdit, provision exigée et constituée.
+  définition cas.sens_de_l_ordre égal à Vente
+  définition cas.instruments_détenus_sur_le_compte égal à faux
+  définition cas.assurances_raisonnables_sur_la_capacité_à_livrer égal à ConditionNonSatisfaite
+  définition cas.dérogation_prévue_par_décret_applicable égal à faux
+  définition cas.provision_exigée_par_le_prestataire égal à vrai
+  définition cas.provision_constituée_dans_les_livres_du_prestataire égal à vrai
+  assertion cas.issue_ordre = OrdreInterdit
+  assertion cas.issue_provision = ProvisionConstituée
+
+#[test]
+déclaration champ d'application TestVenteInstrumentsDétenus:
+  cas champ d'application OrdresInstrumentsFinanciers
+
+champ d'application TestVenteInstrumentsDétenus:
+  # LEGIARTI000031643654, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; instruments détenus : ordre autorisé même sans assurance établie, provision exigée mais non constituée.
+  définition cas.sens_de_l_ordre égal à Vente
+  définition cas.instruments_détenus_sur_le_compte égal à vrai
+  définition cas.assurances_raisonnables_sur_la_capacité_à_livrer égal à ConditionInconnue
+  définition cas.dérogation_prévue_par_décret_applicable égal à faux
+  définition cas.provision_exigée_par_le_prestataire égal à vrai
+  définition cas.provision_constituée_dans_les_livres_du_prestataire égal à faux
+  assertion cas.issue_ordre = OrdreAutorisé
+  assertion cas.issue_provision = ProvisionManquante
+
+#[test]
+déclaration champ d'application TestVenteAssuranceRaisonnable:
+  cas champ d'application OrdresInstrumentsFinanciers
+
+champ d'application TestVenteAssuranceRaisonnable:
+  # LEGIARTI000031643654, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; vente sans détention mais avec assurance raisonnable de livraison : ordre autorisé.
+  définition cas.sens_de_l_ordre égal à Vente
+  définition cas.instruments_détenus_sur_le_compte égal à faux
+  définition cas.assurances_raisonnables_sur_la_capacité_à_livrer égal à ConditionSatisfaite
+  définition cas.dérogation_prévue_par_décret_applicable égal à faux
+  définition cas.provision_exigée_par_le_prestataire égal à faux
+  définition cas.provision_constituée_dans_les_livres_du_prestataire égal à faux
+  assertion cas.issue_ordre = OrdreAutorisé
+  assertion cas.issue_provision = ProvisionSansObjet
+
+#[test]
+déclaration champ d'application TestVenteConditionInconnue:
+  cas champ d'application OrdresInstrumentsFinanciers
+
+champ d'application TestVenteConditionInconnue:
+  # LEGIARTI000031643654, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le point de l’assurance n’est pas établi : ordre à qualifier.
+  définition cas.sens_de_l_ordre égal à Vente
+  définition cas.instruments_détenus_sur_le_compte égal à faux
+  définition cas.assurances_raisonnables_sur_la_capacité_à_livrer égal à ConditionInconnue
+  définition cas.dérogation_prévue_par_décret_applicable égal à faux
+  définition cas.provision_exigée_par_le_prestataire égal à faux
+  définition cas.provision_constituée_dans_les_livres_du_prestataire égal à faux
+  assertion cas.issue_ordre = OrdreÀQualifier
+  assertion cas.issue_provision = ProvisionSansObjet
+
+#[test]
+déclaration champ d'application TestDérogation:
+  cas champ d'application OrdresInstrumentsFinanciers
+
+champ d'application TestDérogation:
+  # LEGIARTI000031643654, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dérogation applicable : ordre autorisé malgré une vente sans détention ni assurance.
+  définition cas.sens_de_l_ordre égal à Vente
+  définition cas.instruments_détenus_sur_le_compte égal à faux
+  définition cas.assurances_raisonnables_sur_la_capacité_à_livrer égal à ConditionNonSatisfaite
+  définition cas.dérogation_prévue_par_décret_applicable égal à vrai
+  définition cas.provision_exigée_par_le_prestataire égal à faux
+  définition cas.provision_constituée_dans_les_livres_du_prestataire égal à faux
+  assertion cas.issue_ordre = OrdreAutorisé
+  assertion cas.issue_provision = ProvisionSansObjet
+```

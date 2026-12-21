@@ -1,0 +1,53 @@
+#### Article D847-2|LEGIARTI000031674369
+
+Les organismes chargés du versement de la prime d'activité sont autorisés à abandonner la mise en recouvrement des indus lorsque leur montant est inférieur à une somme égale à 0,68 % du plafond mentionné à l'article L. 241-3, arrondie à l'euro supérieur.
+
+Interface `IndusPrimeActivité847_2@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’organisme qui verse la prime d’activité fournit la date d’application, le plafond mentionné à l’article L. 241-3 et le montant de l’indu. La sortie calcule le seuil d’abandon et indique si l’indu est strictement inférieur à ce seuil ; le plafond reste une donnée réglementaire reçue en entrée, jamais une constante de la fiche.
+
+```catala
+déclaration champ d'application IndusPrimeActivité847_2:
+  entrée date_d_application contenu date
+  entrée plafond_mentionné_à_L241_3 contenu argent
+  entrée montant_de_l_indu contenu argent
+  résultat seuil_d_abandon contenu argent
+  résultat mise_en_recouvrement_abandonnable contenu booléen
+
+champ d'application IndusPrimeActivité847_2:
+  # LEGIARTI000031674369, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article D847-2 : 0,68 % du plafond mentionné à l'article L. 241-3, arrondi à l'euro supérieur.
+  définition seuil_d_abandon égal à
+    Argent.arrondi_par_excès de (plafond_mentionné_à_L241_3 * 0,0068)
+
+  # Article D847-2 : l'abandon n'est ouvert que si le montant de l'indu est strictement inférieur au seuil.
+  définition mise_en_recouvrement_abandonnable égal à montant_de_l_indu < seuil_d_abandon
+
+#[test]
+déclaration champ d'application TestIndusPrimeActivité847_2Abandonnable:
+  cas champ d'application IndusPrimeActivité847_2
+
+champ d'application TestIndusPrimeActivité847_2Abandonnable:
+  # LEGIARTI000031674369, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 100 € × 0,68 % = 680,68 €, arrondi à 681 €.
+  définition cas.plafond_mentionné_à_L241_3 égal à 100 100 €
+  définition cas.montant_de_l_indu égal à 680,99 €
+  assertion cas.seuil_d_abandon = 681 €
+  assertion cas.mise_en_recouvrement_abandonnable = vrai
+
+#[test]
+déclaration champ d'application TestIndusPrimeActivité847_2AuSeuil:
+  cas champ d'application IndusPrimeActivité847_2
+
+champ d'application TestIndusPrimeActivité847_2AuSeuil:
+  # LEGIARTI000031674369, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un indu égal à 681 € n'est pas strictement inférieur au seuil.
+  définition cas.plafond_mentionné_à_L241_3 égal à 100 100 €
+  définition cas.montant_de_l_indu égal à 681 €
+  assertion cas.seuil_d_abandon = 681 €
+  assertion cas.mise_en_recouvrement_abandonnable = faux
+```

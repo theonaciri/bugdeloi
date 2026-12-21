@@ -1,0 +1,237 @@
+#### Article L5134-25-1|LEGIARTI000031087287
+
+Le contrat de travail, associé à l'attribution d'une aide à l'insertion professionnelle au titre d'un contrat d'accompagnement dans l'emploi, conclu pour une durée déterminée, peut être prolongé dans la limite d'une durée totale de vingt-quatre mois, ou de cinq ans pour les salariés âgés de cinquante ans et plus rencontrant des difficultés particulières qui font obstacle à leur insertion durable dans l'emploi, ainsi que pour les personnes reconnues travailleurs handicapés. A titre dérogatoire, ce contrat de travail peut être prolongé au-delà de la durée maximale prévue, en vue de permettre d'achever une action de formation professionnelle en cours de réalisation à l'échéance du contrat et prévue au titre de l'aide attribuée, sans que cette prolongation puisse excéder le terme de l'action concernée ou, pour les salariés âgés de cinquante-huit ans ou plus, jusqu'à la date à laquelle ils sont autorisés à faire valoir leurs droits à la retraite.
+
+Interface `ProlongationCAEL5134_25_1@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDeLaLimiteDeProlongation:
+  -- LimiteAuTermeDeLaFormation
+  -- LimiteÀLaDateDeRetraite
+
+déclaration énumération SortDeLaProlongationDérogatoire:
+  -- ProlongationPossibleJusquAu contenu date
+  -- ProlongationNonPossible
+  -- ProlongationÀQualifier
+
+déclaration champ d'application ProlongationCAEL5134_25_1:
+  entrée date_d_application contenu date
+  entrée date_de_début_du_contrat contenu date
+  entrée salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion contenu booléen
+  entrée personne_reconnue_travailleur_handicapé contenu booléen
+  entrée âge_du_salarié contenu entier
+  entrée action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide contenu booléen
+  entrée terme_de_l_action_de_formation contenu optionnel de date
+  entrée date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite contenu optionnel de date
+  entrée appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus contenu optionnel de LectureDeLaLimiteDeProlongation
+  résultat durée_totale_maximale contenu durée
+  résultat date_limite_du_contrat contenu date
+  résultat prolongation_dérogatoire contenu SortDeLaProlongationDérogatoire
+  interne limite_au_terme contenu SortDeLaProlongationDérogatoire
+  interne limite_à_la_retraite contenu SortDeLaProlongationDérogatoire
+  interne limite_sans_lecture contenu SortDeLaProlongationDérogatoire
+
+champ d'application ProlongationCAEL5134_25_1:
+  # LEGIARTI000031087287, version applicable du 2015-08-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L5134-25-1, premier alinéa : durée totale maximale.
+  définition durée_totale_maximale égal à
+    si salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion ou personne_reconnue_travailleur_handicapé alors
+      # Article L5134-25-1 : cinq ans pour les salariés de cinquante ans et plus en difficulté particulière ou handicapés.
+      5 an
+    sinon
+      # Article L5134-25-1 : vingt-quatre mois dans les autres cas.
+      24 mois
+
+  # Article L5134-25-1, premier alinéa : date limite du contrat.
+  définition date_limite_du_contrat égal à
+    Date.ajout_arrondi_inférieur de date_de_début_du_contrat, durée_totale_maximale
+
+  # Article L5134-25-1, second alinéa : terme de la formation.
+  définition limite_au_terme égal à
+    selon terme_de_l_action_de_formation sous forme
+    -- Présent contenu terme : ProlongationPossibleJusquAu contenu terme
+    -- Absent : ProlongationÀQualifier
+
+  # Article L5134-25-1, second alinéa : date de retraite.
+  définition limite_à_la_retraite égal à
+    selon date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite sous forme
+    -- Présent contenu retraite : ProlongationPossibleJusquAu contenu retraite
+    -- Absent : ProlongationÀQualifier
+
+  # Article L5134-25-1, second alinéa : sans lecture choisie, il faut que les deux dates convergent.
+  définition limite_sans_lecture égal à
+    si (limite_au_terme = ProlongationÀQualifier) ou (limite_à_la_retraite = ProlongationÀQualifier) alors
+      ProlongationÀQualifier
+    sinon si limite_au_terme = limite_à_la_retraite alors
+      limite_au_terme
+    sinon
+      ProlongationÀQualifier
+
+  # Article L5134-25-1, second alinéa : prolongation dérogatoire destinée à achever une formation.
+  définition prolongation_dérogatoire égal à
+    si non action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide alors
+      ProlongationNonPossible
+    # Article L5134-25-1 : seuil de cinquante-huit ans.
+    sinon si âge_du_salarié < 58 alors
+      limite_au_terme
+    sinon
+      selon appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus sous forme
+      -- Présent contenu lecture : (si lecture = LimiteAuTermeDeLaFormation alors limite_au_terme sinon limite_à_la_retraite)
+      -- Absent : limite_sans_lecture
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1DroitCommun:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1DroitCommun:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 mois après le 2020-02-29 donnent le 2022-02-28.
+  définition cas.date_de_début_du_contrat égal à |2020-02-29|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 40
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à faux
+  définition cas.terme_de_l_action_de_formation égal à Absent
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Absent
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Absent
+  assertion cas.durée_totale_maximale = 24 mois
+  assertion cas.date_limite_du_contrat = |2022-02-28|
+  assertion cas.prolongation_dérogatoire = ProlongationNonPossible
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1CinquanteAns:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1CinquanteAns:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq ans après le 2020-01-15 donnent le 2025-01-15.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à vrai
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 57
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Présent contenu |2021-06-30|
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Absent
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Absent
+  assertion cas.durée_totale_maximale = 5 an
+  assertion cas.date_limite_du_contrat = |2025-01-15|
+  assertion cas.prolongation_dérogatoire = ProlongationPossibleJusquAu contenu |2021-06-30|
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1Handicap:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1Handicap:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq ans après le 2020-01-15 donnent le 2025-01-15.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à vrai
+  définition cas.âge_du_salarié égal à 57
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Absent
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Présent contenu |2030-01-01|
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Absent
+  assertion cas.durée_totale_maximale = 5 an
+  assertion cas.date_limite_du_contrat = |2025-01-15|
+  assertion cas.prolongation_dérogatoire = ProlongationÀQualifier
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1LectureTerme:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1LectureTerme:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 mois après le 2020-01-15 donnent le 2022-01-15.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 58
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Présent contenu |2021-12-31|
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Présent contenu |2030-01-01|
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Présent contenu LimiteAuTermeDeLaFormation
+  assertion cas.durée_totale_maximale = 24 mois
+  assertion cas.date_limite_du_contrat = |2022-01-15|
+  assertion cas.prolongation_dérogatoire = ProlongationPossibleJusquAu contenu |2021-12-31|
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1LectureRetraite:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1LectureRetraite:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 mois après le 2020-01-15 donnent le 2022-01-15.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 58
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Présent contenu |2021-12-31|
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Présent contenu |2030-01-01|
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Présent contenu LimiteÀLaDateDeRetraite
+  assertion cas.durée_totale_maximale = 24 mois
+  assertion cas.date_limite_du_contrat = |2022-01-15|
+  assertion cas.prolongation_dérogatoire = ProlongationPossibleJusquAu contenu |2030-01-01|
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1SansLectureDatesÉgales:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1SansLectureDatesÉgales:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux dates candidates sont égales.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 58
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Présent contenu |2025-05-01|
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Présent contenu |2025-05-01|
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Absent
+  assertion cas.prolongation_dérogatoire = ProlongationPossibleJusquAu contenu |2025-05-01|
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1SansLectureDatesDifférentes:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1SansLectureDatesDifférentes:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux dates candidates diffèrent.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 58
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Présent contenu |2025-05-01|
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Présent contenu |2026-05-01|
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Absent
+  assertion cas.prolongation_dérogatoire = ProlongationÀQualifier
+
+#[test]
+déclaration champ d'application TestProlongationCAEL5134_25_1RetraiteManquante:
+  cas champ d'application ProlongationCAEL5134_25_1
+
+champ d'application TestProlongationCAEL5134_25_1RetraiteManquante:
+  # LEGIARTI000031087287, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de retraite nécessaire manque.
+  définition cas.date_de_début_du_contrat égal à |2020-01-15|
+  définition cas.salarié_âgé_de_cinquante_ans_ou_plus_avec_difficultés_particulières_d_insertion égal à faux
+  définition cas.personne_reconnue_travailleur_handicapé égal à faux
+  définition cas.âge_du_salarié égal à 58
+  définition cas.action_de_formation_en_cours_à_l_échéance_et_prévue_au_titre_de_l_aide égal à vrai
+  définition cas.terme_de_l_action_de_formation égal à Présent contenu |2025-05-01|
+  définition cas.date_à_laquelle_le_salarié_est_autorisé_à_faire_valoir_ses_droits_à_la_retraite égal à Absent
+  définition cas.appréciation_lecture_de_la_limite_pour_les_cinquante_huit_ans_et_plus égal à Présent contenu LimiteÀLaDateDeRetraite
+  assertion cas.prolongation_dérogatoire = ProlongationÀQualifier
+```

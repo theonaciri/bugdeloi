@@ -1,0 +1,254 @@
+#### Article R7331-6|LEGIARTI000031394614
+
+Lorsque plusieurs entrepreneurs salariés d'une même coopérative d'activité et d'emploi exercent ensemble une activité économique autonome, ils concluent préalablement avec la coopérative d'activité et d'emploi une convention précisant notamment la nature de l'activité économique ainsi que les modalités de répartition de la rémunération entre les entrepreneurs salariés. Cette convention précise aussi la répartition de la propriété de la clientèle, du nom commercial commun et de tous éléments matériels et immatériels mis en commun.
+
+Interface `ComplétudeDeLaConventionDActivitéCommune@v2`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, les deux événements datés (conclusion de la convention, début de l'activité commune) et l'état des cinq mentions requises ; les sorties contrôlent la complétude de la convention et le caractère préalable de sa conclusion.
+
+```catala
+déclaration énumération ÉtatDUneMentionR7331_6:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération ÉvénementDatéR7331_6:
+  -- ÉvénementDaté contenu date
+  -- ÉvénementNonSurvenu
+  -- DateInconnue
+
+déclaration énumération ÉtatDeLaConvention:
+  -- ConventionComplète
+  -- ConventionIncomplète
+  -- ConventionÀQualifier
+
+déclaration énumération AntérioritéDeLaConvention:
+  -- ConventionPréalableConforme
+  -- ConventionTardive
+  -- AntérioritéNonApplicable
+  -- AntérioritéÀQualifier
+
+déclaration champ d'application ComplétudeDeLaConventionDActivitéCommune:
+  entrée date_d_application contenu date
+  entrée conclusion_de_la_convention contenu ÉvénementDatéR7331_6
+  entrée début_de_l_activité_commune contenu ÉvénementDatéR7331_6
+  entrée mention_nature_de_l_activité_économique contenu ÉtatDUneMentionR7331_6
+  entrée mention_modalités_de_répartition_de_la_rémunération contenu ÉtatDUneMentionR7331_6
+  entrée mention_répartition_de_la_propriété_de_la_clientèle contenu ÉtatDUneMentionR7331_6
+  entrée mention_répartition_du_nom_commercial_commun contenu ÉtatDUneMentionR7331_6
+  entrée mention_répartition_des_éléments_matériels_et_immatériels contenu ÉtatDUneMentionR7331_6
+  résultat état_de_la_convention contenu ÉtatDeLaConvention
+  résultat antériorité_de_la_convention contenu AntérioritéDeLaConvention
+
+champ d'application ComplétudeDeLaConventionDActivitéCommune:
+  # LEGIARTI000031394614, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R7331-6, premier alinéa : une mention requise manquante rend la convention incomplète.
+  définition état_de_la_convention sous condition
+    mention_nature_de_l_activité_économique = MentionManquante
+    ou mention_modalités_de_répartition_de_la_rémunération = MentionManquante
+    ou mention_répartition_de_la_propriété_de_la_clientèle = MentionManquante
+    ou mention_répartition_du_nom_commercial_commun = MentionManquante
+    ou mention_répartition_des_éléments_matériels_et_immatériels = MentionManquante
+  conséquence égal à ConventionIncomplète
+
+  # Article R7331-6, premier alinéa : sans manque établi, une mention inconnue empêche de conclure à la complétude.
+  définition état_de_la_convention sous condition
+    non (mention_nature_de_l_activité_économique = MentionManquante
+      ou mention_modalités_de_répartition_de_la_rémunération = MentionManquante
+      ou mention_répartition_de_la_propriété_de_la_clientèle = MentionManquante
+      ou mention_répartition_du_nom_commercial_commun = MentionManquante
+      ou mention_répartition_des_éléments_matériels_et_immatériels = MentionManquante)
+    et (mention_nature_de_l_activité_économique = MentionInconnue
+      ou mention_modalités_de_répartition_de_la_rémunération = MentionInconnue
+      ou mention_répartition_de_la_propriété_de_la_clientèle = MentionInconnue
+      ou mention_répartition_du_nom_commercial_commun = MentionInconnue
+      ou mention_répartition_des_éléments_matériels_et_immatériels = MentionInconnue)
+  conséquence égal à ConventionÀQualifier
+
+  # Article R7331-6, premier alinéa : toutes les mentions requises sont présentes.
+  définition état_de_la_convention sous condition
+    mention_nature_de_l_activité_économique = MentionPrésente
+    et mention_modalités_de_répartition_de_la_rémunération = MentionPrésente
+    et mention_répartition_de_la_propriété_de_la_clientèle = MentionPrésente
+    et mention_répartition_du_nom_commercial_commun = MentionPrésente
+    et mention_répartition_des_éléments_matériels_et_immatériels = MentionPrésente
+  conséquence égal à ConventionComplète
+
+  # Article R7331-6, premier alinéa : « concluent préalablement » ; un début non survenu ou inconnu est qualifié avant toute comparaison de dates.
+  # TODO juridique : une signature le jour même du début d'activité est retenue comme conforme à la granularité du jour, l'heure n'étant pas représentée.
+  définition antériorité_de_la_convention égal à
+    selon début_de_l_activité_commune sous forme
+    -- ÉvénementNonSurvenu : AntérioritéNonApplicable
+    -- DateInconnue : AntérioritéÀQualifier
+    -- ÉvénementDaté contenu d_début :
+      (selon conclusion_de_la_convention sous forme
+      -- ÉvénementNonSurvenu : ConventionTardive
+      -- DateInconnue : AntérioritéÀQualifier
+      -- ÉvénementDaté contenu d_conv :
+        si d_conv > d_début alors ConventionTardive sinon ConventionPréalableConforme)
+
+#[test]
+déclaration champ d'application TestConventionDeBase:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestConventionDeBase:
+  # LEGIARTI000031394614, date de début de la version : le cas s'applique dès le premier jour.
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conclue le 2026-02-01, activité commencée le 2026-02-15, cinq mentions présentes.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-01|
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.état_de_la_convention = ConventionComplète
+  assertion convention.antériorité_de_la_convention = ConventionPréalableConforme
+
+#[test]
+déclaration champ d'application TestSignatureLeJourDuDébut:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestSignatureLeJourDuDébut:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : signature le jour même du début d'activité ; à la granularité du jour, elle est préalable.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.antériorité_de_la_convention = ConventionPréalableConforme
+
+#[test]
+déclaration champ d'application TestConventionTardiveDUnJour:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestConventionTardiveDUnJour:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : signature un jour après le début d'activité, la convention n'est plus préalable.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-16|
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.antériorité_de_la_convention = ConventionTardive
+
+#[test]
+déclaration champ d'application TestConventionNonConclue:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestConventionNonConclue:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : activité déjà commencée sans convention conclue.
+  définition convention.conclusion_de_la_convention égal à ÉvénementNonSurvenu
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.antériorité_de_la_convention = ConventionTardive
+
+#[test]
+déclaration champ d'application TestConclusionDateInconnue:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestConclusionDateInconnue:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : date de conclusion inconnue, l'antériorité ne peut être qualifiée.
+  définition convention.conclusion_de_la_convention égal à DateInconnue
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.antériorité_de_la_convention = AntérioritéÀQualifier
+
+#[test]
+déclaration champ d'application TestDébutDateInconnu:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestDébutDateInconnu:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : date de début de l'activité commune inconnue.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-01|
+  définition convention.début_de_l_activité_commune égal à DateInconnue
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.antériorité_de_la_convention = AntérioritéÀQualifier
+
+#[test]
+déclaration champ d'application TestActivitéNonCommencée:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestActivitéNonCommencée:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'activité commune n'a pas encore commencé, l'exigence d'antériorité ne s'applique pas.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-01|
+  définition convention.début_de_l_activité_commune égal à ÉvénementNonSurvenu
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.antériorité_de_la_convention = AntérioritéNonApplicable
+
+#[test]
+déclaration champ d'application TestMentionManquante:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestMentionManquante:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : seule la mention du nom commercial commun manque ; l'antériorité reste calculée indépendamment.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-01|
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionPrésente
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionManquante
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.état_de_la_convention = ConventionIncomplète
+  assertion convention.antériorité_de_la_convention = ConventionPréalableConforme
+
+#[test]
+déclaration champ d'application TestMentionInconnue:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestMentionInconnue:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la nature de l'activité est inconnue, sans aucun manque établi.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-01|
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionInconnue
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionPrésente
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.état_de_la_convention = ConventionÀQualifier
+
+#[test]
+déclaration champ d'application TestMentionManquanteEtInconnue:
+  convention champ d'application ComplétudeDeLaConventionDActivitéCommune
+
+champ d'application TestMentionManquanteEtInconnue:
+  définition convention.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : un manque établi prime sur une mention inconnue.
+  définition convention.conclusion_de_la_convention égal à ÉvénementDaté contenu |2026-02-01|
+  définition convention.début_de_l_activité_commune égal à ÉvénementDaté contenu |2026-02-15|
+  définition convention.mention_nature_de_l_activité_économique égal à MentionManquante
+  définition convention.mention_modalités_de_répartition_de_la_rémunération égal à MentionPrésente
+  définition convention.mention_répartition_de_la_propriété_de_la_clientèle égal à MentionInconnue
+  définition convention.mention_répartition_du_nom_commercial_commun égal à MentionPrésente
+  définition convention.mention_répartition_des_éléments_matériels_et_immatériels égal à MentionPrésente
+  assertion convention.état_de_la_convention = ConventionIncomplète
+```

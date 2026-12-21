@@ -1,0 +1,165 @@
+#### Article L2243-1|LEGIARTI000031086617
+
+Le fait de se soustraire aux obligations prévues à l'article L. 2242-1, relatives à la convocation des parties à la négociation et à l'obligation périodique de négocier, est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros.
+
+Interface `PeineEncouruePourManquementÀLaNégociationObligatoire@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'appréciation et l'état de chacune des deux obligations (convoquer les parties, négocier périodiquement) ; la sortie `peine_encourue` donne la peine encourue et son quantum, indéterminée si un état est inconnu sans manquement établi.
+
+```catala
+déclaration énumération ÉtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération PeineEncourue:
+  -- EmprisonnementEtAmende
+  -- AucunePeine
+  -- PeineInconnue
+
+déclaration structure Peine:
+  donnée nature contenu PeineEncourue
+  donnée emprisonnement contenu optionnel de durée
+  donnée amende contenu optionnel de argent
+
+déclaration champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire:
+  entrée date_d_application contenu date
+  entrée manquement_à_la_convocation_des_parties contenu ÉtatCondition
+  entrée manquement_à_l_obligation_périodique_de_négocier contenu ÉtatCondition
+  résultat peine_encourue contenu Peine
+  interne manquement_établi contenu booléen
+  interne etat_inconnu contenu booléen
+
+champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire:
+  # LEGIARTI000031086617, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L2243-1 : un seul des deux manquements suffit à établir le manquement.
+  définition manquement_établi égal à
+    (manquement_à_la_convocation_des_parties = ConditionRemplie) ou (manquement_à_l_obligation_périodique_de_négocier = ConditionRemplie)
+
+  # Article L2243-1 : l'état d'une obligation est inconnu quand elle n'est ni remplie ni non remplie.
+  définition etat_inconnu égal à
+    (manquement_à_la_convocation_des_parties = ConditionInconnue) ou (manquement_à_l_obligation_périodique_de_négocier = ConditionInconnue)
+
+  # Article L2243-1 : un manquement établi est puni d'un an d'emprisonnement et de 3 750 euros d'amende.
+  définition peine_encourue sous condition manquement_établi conséquence égal à Peine { -- nature: EmprisonnementEtAmende -- emprisonnement: Présent contenu 1 an -- amende: Présent contenu 3 750 € }
+
+  # Article L2243-1 : sans manquement établi, un état inconnu laisse la peine indéterminée.
+  définition peine_encourue sous condition (non manquement_établi) et etat_inconnu conséquence égal à Peine { -- nature: PeineInconnue -- emprisonnement: Absent -- amende: Absent }
+
+  # Article L2243-1 : sans manquement établi ni état inconnu, aucune peine n'est encourue.
+  définition peine_encourue sous condition (non manquement_établi) et (non etat_inconnu) conséquence égal à Peine { -- nature: AucunePeine -- emprisonnement: Présent contenu 0 jour -- amende: Présent contenu 0 € }
+
+#[test]
+déclaration champ d'application TestAucunManquement:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestAucunManquement:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux obligations n'est manquée.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionNonRemplie
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionNonRemplie
+  assertion cas.peine_encourue.nature = AucunePeine
+  assertion cas.peine_encourue.emprisonnement = Présent contenu 0 jour
+  assertion cas.peine_encourue.amende = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestManquementConvocation:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestManquementConvocation:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la convocation des parties manque.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionRemplie
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionNonRemplie
+  assertion cas.peine_encourue.nature = EmprisonnementEtAmende
+  assertion cas.peine_encourue.emprisonnement = Présent contenu 1 an
+  assertion cas.peine_encourue.amende = Présent contenu 3 750 €
+
+#[test]
+déclaration champ d'application TestManquementObligationPeriodique:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestManquementObligationPeriodique:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la négociation périodique manque.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionNonRemplie
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionRemplie
+  assertion cas.peine_encourue.nature = EmprisonnementEtAmende
+  assertion cas.peine_encourue.emprisonnement = Présent contenu 1 an
+  assertion cas.peine_encourue.amende = Présent contenu 3 750 €
+
+#[test]
+déclaration champ d'application TestDeuxManquements:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestDeuxManquements:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux obligations sont manquées.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionRemplie
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionRemplie
+  assertion cas.peine_encourue.nature = EmprisonnementEtAmende
+  assertion cas.peine_encourue.emprisonnement = Présent contenu 1 an
+  assertion cas.peine_encourue.amende = Présent contenu 3 750 €
+
+#[test]
+déclaration champ d'application TestEtatInconnuSansManquement:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestEtatInconnuSansManquement:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la convocation est d'état inconnu et l'autre obligation n'est pas manquée.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionInconnue
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionNonRemplie
+  assertion cas.peine_encourue.nature = PeineInconnue
+  assertion cas.peine_encourue.emprisonnement = Absent
+  assertion cas.peine_encourue.amende = Absent
+
+#[test]
+déclaration champ d'application TestDeuxEtatsInconnus:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestDeuxEtatsInconnus:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux obligations sont d'état inconnu.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionInconnue
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionInconnue
+  assertion cas.peine_encourue.nature = PeineInconnue
+  assertion cas.peine_encourue.emprisonnement = Absent
+  assertion cas.peine_encourue.amende = Absent
+
+#[test]
+déclaration champ d'application TestManquementPrimeSurInconnu:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestManquementPrimeSurInconnu:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la convocation est inconnue mais la négociation périodique manque, le manquement l'emporte.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionInconnue
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionRemplie
+  assertion cas.peine_encourue.nature = EmprisonnementEtAmende
+  assertion cas.peine_encourue.emprisonnement = Présent contenu 1 an
+  assertion cas.peine_encourue.amende = Présent contenu 3 750 €
+
+#[test]
+déclaration champ d'application TestManquementPrimeSurInconnuInverse:
+  cas champ d'application PeineEncouruePourManquementÀLaNégociationObligatoire
+
+champ d'application TestManquementPrimeSurInconnuInverse:
+  # LEGIARTI000031086617, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la négociation périodique est inconnue mais la convocation manque, le manquement l'emporte.
+  définition cas.manquement_à_la_convocation_des_parties égal à ConditionRemplie
+  définition cas.manquement_à_l_obligation_périodique_de_négocier égal à ConditionInconnue
+  assertion cas.peine_encourue.nature = EmprisonnementEtAmende
+  assertion cas.peine_encourue.emprisonnement = Présent contenu 1 an
+  assertion cas.peine_encourue.amende = Présent contenu 3 750 €
+```

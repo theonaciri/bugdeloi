@@ -1,0 +1,239 @@
+#### Article L461-6|LEGIARTI000031086886
+
+En vue, tant de la prévention des maladies professionnelles que d'une meilleure connaissance de la pathologie professionnelle et de l'extension ou de la révision des tableaux, est obligatoire, pour tout docteur en médecine qui peut en connaître l'existence, notamment les médecins du travail, la déclaration de tout symptôme d'imprégnation toxique et de toute maladie, lorsqu'ils ont un caractère professionnel et figurent sur une liste établie par arrêté interministériel, après avis du Conseil d'orientation des conditions de travail. Il doit également déclarer tout symptôme et toute maladie non compris dans cette liste mais qui présentent, à son avis, un caractère professionnel. La déclaration prévue aux deux alinéas précédents est établie et transmise selon des modalités fixées par voie réglementaire.
+
+Interface `DéclarationMaladieProfessionnelleL461_6@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+L'appelant fournit la date d'examen, l'état du médecin, du symptôme ou de la maladie, de la liste, l'appréciation du caractère professionnel et l'état de la déclaration effectuée. La sortie indique si la déclaration est obligatoire et, le cas échéant, si elle a été respectée.
+
+```catala
+déclaration énumération ÉtatFaitL461_6:
+  -- FaitL461_6Rempli
+  -- FaitL461_6NonRempli
+  -- FaitL461_6Inconnu
+
+déclaration énumération IssueL461_6:
+  -- IssueL461_6Oui
+  -- IssueL461_6Non
+  -- IssueL461_6ÀQualifier
+  -- IssueL461_6SansObjet
+
+déclaration champ d'application DéclarationMaladieProfessionnelleL461_6:
+  entrée date_d_application contenu date
+  entrée médecin_concerné contenu ÉtatFaitL461_6
+  entrée symptôme_ou_maladie_constaté contenu ÉtatFaitL461_6
+  entrée figure_sur_la_liste_de_l_arrêté_interministériel contenu ÉtatFaitL461_6
+  entrée appréciation_caractère_professionnel contenu optionnel de booléen
+  entrée déclaration_effectuée contenu ÉtatFaitL461_6
+  interne critères_obligation_oui contenu booléen
+  interne critères_non_obligation contenu booléen
+  résultat déclaration_obligatoire contenu IssueL461_6
+  résultat déclaration_respectée contenu IssueL461_6
+
+champ d'application DéclarationMaladieProfessionnelleL461_6:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : médecin concerné, symptôme ou maladie constaté, et figure sur la liste ou caractère professionnel établi à son avis.
+  définition critères_obligation_oui égal à médecin_concerné = FaitL461_6Rempli et symptôme_ou_maladie_constaté = FaitL461_6Rempli et (figure_sur_la_liste_de_l_arrêté_interministériel = FaitL461_6Rempli ou appréciation_caractère_professionnel = Présent contenu vrai)
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : médecin non concerné, aucun symptôme ou maladie constaté, ou hors liste avec caractère professionnel écarté à son avis.
+  définition critères_non_obligation égal à médecin_concerné = FaitL461_6NonRempli ou symptôme_ou_maladie_constaté = FaitL461_6NonRempli ou (figure_sur_la_liste_de_l_arrêté_interministériel = FaitL461_6NonRempli et appréciation_caractère_professionnel = Présent contenu faux)
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : la déclaration est alors obligatoire.
+  définition déclaration_obligatoire sous condition critères_obligation_oui conséquence égal à IssueL461_6Oui
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : la déclaration n'est alors pas obligatoire.
+  définition déclaration_obligatoire sous condition critères_non_obligation conséquence égal à IssueL461_6Non
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : dans les autres cas, l'obligation n'est pas établie.
+  définition déclaration_obligatoire sous condition (non critères_obligation_oui) et (non critères_non_obligation) conséquence égal à IssueL461_6ÀQualifier
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : déclaration obligatoire et effectuée, donc respectée.
+  définition déclaration_respectée sous condition déclaration_obligatoire = IssueL461_6Oui et déclaration_effectuée = FaitL461_6Rempli conséquence égal à IssueL461_6Oui
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : déclaration obligatoire et non effectuée, donc non respectée.
+  définition déclaration_respectée sous condition déclaration_obligatoire = IssueL461_6Oui et déclaration_effectuée = FaitL461_6NonRempli conséquence égal à IssueL461_6Non
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : déclaration non obligatoire, donc respect sans objet.
+  définition déclaration_respectée sous condition déclaration_obligatoire = IssueL461_6Non conséquence égal à IssueL461_6SansObjet
+
+  # LEGIARTI000031086886, alinéa 1 et alinéa 2 : obligation ou effectuation non établie, donc respect à qualifier.
+  définition déclaration_respectée sous condition déclaration_obligatoire = IssueL461_6ÀQualifier ou (déclaration_obligatoire = IssueL461_6Oui et déclaration_effectuée = FaitL461_6Inconnu) conséquence égal à IssueL461_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestDeclarationListeEffectuee:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationListeEffectuee:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, liste remplie et déclaration effectuée, donc obligation oui et respect oui.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Rempli
+  définition cas.appréciation_caractère_professionnel égal à Absent
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6Oui
+  assertion cas.déclaration_respectée = IssueL461_6Oui
+
+#[test]
+déclaration champ d'application TestDeclarationHorsListeAvisFavorableNonEffectuee:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationHorsListeAvisFavorableNonEffectuee:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, hors liste mais avis favorable et déclaration non effectuée, donc obligation oui et respect non.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6NonRempli
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu vrai
+  définition cas.déclaration_effectuée égal à FaitL461_6NonRempli
+  assertion cas.déclaration_obligatoire = IssueL461_6Oui
+  assertion cas.déclaration_respectée = IssueL461_6Non
+
+#[test]
+déclaration champ d'application TestDeclarationHorsListeAvisAbsent:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationHorsListeAvisAbsent:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, hors liste et avis absent, donc obligation à qualifier et respect à qualifier.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6NonRempli
+  définition cas.appréciation_caractère_professionnel égal à Absent
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6ÀQualifier
+  assertion cas.déclaration_respectée = IssueL461_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestDeclarationMedecinNonConcerne:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationMedecinNonConcerne:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin non concerné, donc obligation non et respect sans objet.
+  définition cas.médecin_concerné égal à FaitL461_6NonRempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Rempli
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu vrai
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6Non
+  assertion cas.déclaration_respectée = IssueL461_6SansObjet
+
+#[test]
+déclaration champ d'application TestDeclarationAucunSymptome:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationAucunSymptome:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun symptôme constaté, donc obligation non et respect sans objet.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6NonRempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Rempli
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu vrai
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6Non
+  assertion cas.déclaration_respectée = IssueL461_6SansObjet
+
+#[test]
+déclaration champ d'application TestDeclarationHorsListeAvisEcarte:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationHorsListeAvisEcarte:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, hors liste et caractère professionnel écarté, donc obligation non et respect sans objet.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6NonRempli
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu faux
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6Non
+  assertion cas.déclaration_respectée = IssueL461_6SansObjet
+
+#[test]
+déclaration champ d'application TestDeclarationMedecinInconnu:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationMedecinInconnu:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin inconnu, symptôme constaté et liste remplie, donc obligation à qualifier et respect à qualifier.
+  définition cas.médecin_concerné égal à FaitL461_6Inconnu
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Rempli
+  définition cas.appréciation_caractère_professionnel égal à Absent
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6ÀQualifier
+  assertion cas.déclaration_respectée = IssueL461_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestDeclarationSymptomeInconnu:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationSymptomeInconnu:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme inconnu, liste remplie et avis favorable, donc obligation à qualifier et respect à qualifier.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Inconnu
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Rempli
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu vrai
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6ÀQualifier
+  assertion cas.déclaration_respectée = IssueL461_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestDeclarationListeInconnueAvisAbsent:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationListeInconnueAvisAbsent:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, liste inconnue et avis absent, donc obligation à qualifier et respect à qualifier.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Inconnu
+  définition cas.appréciation_caractère_professionnel égal à Absent
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6ÀQualifier
+  assertion cas.déclaration_respectée = IssueL461_6ÀQualifier
+
+#[test]
+déclaration champ d'application TestDeclarationListeInconnueAvisFavorable:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationListeInconnueAvisFavorable:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, liste inconnue mais avis favorable et déclaration effectuée, donc obligation oui et respect oui.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Inconnu
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu vrai
+  définition cas.déclaration_effectuée égal à FaitL461_6Rempli
+  assertion cas.déclaration_obligatoire = IssueL461_6Oui
+  assertion cas.déclaration_respectée = IssueL461_6Oui
+
+#[test]
+déclaration champ d'application TestDeclarationEffectueeInconnue:
+  cas champ d'application DéclarationMaladieProfessionnelleL461_6
+
+champ d'application TestDeclarationEffectueeInconnue:
+  # LEGIARTI000031086886, version applicable du 2015-08-19 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; médecin concerné, symptôme constaté, liste remplie et déclaration inconnue, donc obligation oui et respect à qualifier.
+  définition cas.médecin_concerné égal à FaitL461_6Rempli
+  définition cas.symptôme_ou_maladie_constaté égal à FaitL461_6Rempli
+  définition cas.figure_sur_la_liste_de_l_arrêté_interministériel égal à FaitL461_6Rempli
+  définition cas.appréciation_caractère_professionnel égal à Présent contenu vrai
+  définition cas.déclaration_effectuée égal à FaitL461_6Inconnu
+  assertion cas.déclaration_obligatoire = IssueL461_6Oui
+  assertion cas.déclaration_respectée = IssueL461_6ÀQualifier
+```

@@ -1,0 +1,153 @@
+#### Article L232-3-3|LEGIARTI000031716531
+
+En cas de nécessité, le montant du plan d'aide peut être ponctuellement augmenté au-delà du plafond mentionné à l'article L. 232-3-1, jusqu'à un montant fixé par décret, pour faire face à l'hospitalisation d'un proche aidant. Un décret précise les modalités d'application du présent article, notamment les situations pouvant faire l'objet de l'augmentation prévue au premier alinéa ainsi que les conditions dans lesquelles la demande d'aide est formulée et la dépense prise en charge par le département, en particulier en urgence.
+
+Interface `PlafondPlanDAideL232_3_3@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération PlafondDuPlanDAideL232_3_3:
+  -- PlafondOrdinaire contenu argent
+  -- PlafondRelevéPourHospitalisation contenu argent
+  -- PlafondÀQualifier
+  -- PlafondDonnéeInconnue
+
+déclaration champ d'application PlafondPlanDAideL232_3_3:
+  entrée date_d_application contenu date
+  entrée plafond_mentionné_à_L232_3_1 contenu optionnel de argent
+  entrée montant_fixé_par_décret contenu optionnel de argent
+  entrée hospitalisation_d_un_proche_aidant contenu optionnel de booléen
+  entrée appréciation_nécessité contenu optionnel de booléen
+  résultat plafond_applicable contenu PlafondDuPlanDAideL232_3_3
+  interne plafond_ordinaire contenu PlafondDuPlanDAideL232_3_3
+  interne plafond_releve contenu PlafondDuPlanDAideL232_3_3
+  interne plafond_si_hospitalisation contenu PlafondDuPlanDAideL232_3_3
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application PlafondPlanDAideL232_3_3:
+  # LEGIARTI000031716531, version applicable du 2015-12-30 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+
+  # Article L232-3-3, premier alinéa : le plafond de droit commun est celui mentionné à l'article L. 232-3-1.
+  définition plafond_ordinaire égal à
+    selon plafond_mentionné_à_L232_3_1 sous forme
+    -- Présent contenu plafond : PlafondOrdinaire contenu plafond
+    -- Absent : PlafondDonnéeInconnue
+
+  # Article L232-3-3, premier alinéa : en cas de nécessité, le plafond peut être relevé jusqu'au montant fixé par décret.
+  définition plafond_releve égal à
+    selon montant_fixé_par_décret sous forme
+    -- Présent contenu montant : PlafondRelevéPourHospitalisation contenu montant
+    -- Absent : PlafondDonnéeInconnue
+
+  # Article L232-3-3, second alinéa : les situations et modalités d'application relèvent d'un décret, non reproduit ; l'appréciation de la nécessité les résume.
+  # Article L232-3-3, premier alinéa : la nécessité doit être appréciée ; à défaut, le plafond reste à qualifier.
+  définition plafond_si_hospitalisation égal à
+    selon appréciation_nécessité sous forme
+    -- Absent : PlafondÀQualifier
+    -- Présent contenu nécessité : si nécessité alors plafond_releve sinon plafond_ordinaire
+
+  # Article L232-3-3, premier alinéa : sans hospitalisation, le plafond ordinaire s'applique ; l'hospitalisation établie ouvre l'appréciation.
+  définition plafond_applicable égal à
+    selon hospitalisation_d_un_proche_aidant sous forme
+    -- Absent : PlafondDonnéeInconnue
+    -- Présent contenu hospitalisation : si hospitalisation alors plafond_si_hospitalisation sinon plafond_ordinaire
+
+#[test]
+déclaration champ d'application TestPlafondOrdinaireHorsHospitalisation:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondOrdinaireHorsHospitalisation:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'hospitalisation écartée laisse le plafond ordinaire de 1 000 €.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Présent contenu 1 000 €
+  définition cas.montant_fixé_par_décret égal à Présent contenu 2 000 €
+  définition cas.hospitalisation_d_un_proche_aidant égal à Présent contenu faux
+  définition cas.appréciation_nécessité égal à Présent contenu vrai
+  assertion cas.plafond_applicable = PlafondOrdinaire contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestPlafondOrdinaireSansNecessite:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondOrdinaireSansNecessite:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans nécessité appréciée, le plafond ordinaire de 1 000 € s'applique.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Présent contenu 1 000 €
+  définition cas.montant_fixé_par_décret égal à Présent contenu 2 000 €
+  définition cas.hospitalisation_d_un_proche_aidant égal à Présent contenu vrai
+  définition cas.appréciation_nécessité égal à Présent contenu faux
+  assertion cas.plafond_applicable = PlafondOrdinaire contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestPlafondRelevePourHospitalisation:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondRelevePourHospitalisation:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'hospitalisation nécessiteuse retient le montant du décret, 2 000 €.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Présent contenu 1 000 €
+  définition cas.montant_fixé_par_décret égal à Présent contenu 2 000 €
+  définition cas.hospitalisation_d_un_proche_aidant égal à Présent contenu vrai
+  définition cas.appréciation_nécessité égal à Présent contenu vrai
+  assertion cas.plafond_applicable = PlafondRelevéPourHospitalisation contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestPlafondAQualifier:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondAQualifier:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'hospitalisation établie sans appréciation laisse la nécessité à qualifier.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Présent contenu 1 000 €
+  définition cas.montant_fixé_par_décret égal à Présent contenu 2 000 €
+  définition cas.hospitalisation_d_un_proche_aidant égal à Présent contenu vrai
+  définition cas.appréciation_nécessité égal à Absent
+  assertion cas.plafond_applicable = PlafondÀQualifier
+
+#[test]
+déclaration champ d'application TestPlafondDonneeInconnue:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondDonneeInconnue:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'hospitalisation inconnue empêche de conclure.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Présent contenu 1 000 €
+  définition cas.montant_fixé_par_décret égal à Présent contenu 2 000 €
+  définition cas.hospitalisation_d_un_proche_aidant égal à Absent
+  définition cas.appréciation_nécessité égal à Présent contenu vrai
+  assertion cas.plafond_applicable = PlafondDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondReleveDonneeInconnue:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondReleveDonneeInconnue:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le montant du décret manque, le plafond relevé ne peut être chiffré.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Présent contenu 1 000 €
+  définition cas.montant_fixé_par_décret égal à Absent
+  définition cas.hospitalisation_d_un_proche_aidant égal à Présent contenu vrai
+  définition cas.appréciation_nécessité égal à Présent contenu vrai
+  assertion cas.plafond_applicable = PlafondDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestPlafondOrdinaireDonneeInconnue:
+  cas champ d'application PlafondPlanDAideL232_3_3
+
+champ d'application TestPlafondOrdinaireDonneeInconnue:
+  # LEGIARTI000031716531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le plafond de L. 232-3-1 manque, le plafond ordinaire ne peut être chiffré.
+  définition cas.plafond_mentionné_à_L232_3_1 égal à Absent
+  définition cas.montant_fixé_par_décret égal à Présent contenu 2 000 €
+  définition cas.hospitalisation_d_un_proche_aidant égal à Présent contenu faux
+  définition cas.appréciation_nécessité égal à Absent
+  assertion cas.plafond_applicable = PlafondDonnéeInconnue
+```

@@ -1,0 +1,192 @@
+#### Article R8115-6|LEGIARTI000031392078
+
+Les manquements mentionnés à l'article R. 8115-1 sont ceux résultant de la méconnaissance des articles L. 124-8, L. 124-14 et du premier alinéa de l'article L. 124-9 du code de l'éducation. Pour fixer le montant de l'amende applicable aux manquements des articles L. 124-8, L. 124-14 et du premier alinéa de l'article L. 124-9 du code de l'éducation, le directeur régional des entreprises, de la concurrence, de la consommation, du travail et de l'emploi tient compte des éléments du rapport prévu à l'article R. 8115-1, des circonstances de fait, notamment, du caractère réitéré du manquement, de la proportion de stagiaires par rapport à l'effectif tel que défini à l'article R. 124-12 du code de l'éducation, de la situation économique, sociale et financière de l'établissement, ainsi que le cas échéant, de la commission d'autres infractions. Le débiteur de l'amende administrative prévue à l'article L. 124-17 est l'organisme d'accueil du stagiaire.
+
+Interface `AmendeAdministrativeStagiairesR8115_6@v1`. Version applicable à compter du 2015-10-29, sans date de fin connue.
+
+L'appelant fournit les manquements constatés, la réception du rapport d'inspection, l'appréciation du montant par le directeur régional et l'identification de l'organisme d'accueil ; la sortie dit si l'amende administrative est applicable, le montant retenu et le débiteur.
+
+```catala
+déclaration énumération CtR8115_6Manquement:
+  -- ManquementL124_8
+  -- ManquementL124_14
+  -- ManquementL124_9PremierAlinéa
+
+déclaration énumération CtR8115_6Amende:
+  -- AmendeApplicable
+  -- AmendeNonApplicable
+  -- AmendeÀQualifier
+
+déclaration énumération CtR8115_6Débiteur:
+  -- DébiteurOrganismeD_Accueil
+  -- DébiteurÀQualifier
+
+déclaration champ d'application AmendeAdministrativeStagiairesR8115_6:
+  entrée date_d_application contenu date
+  entrée manquements_constatés contenu liste de CtR8115_6Manquement
+  entrée rapport_de_l_inspection_reçu contenu optionnel de booléen
+  entrée appréciation_du_montant_de_l_amende contenu optionnel de argent
+  entrée organisme_d_accueil_identifié contenu optionnel de booléen
+  résultat état_de_l_amende contenu CtR8115_6Amende
+  résultat montant_de_l_amende contenu optionnel de argent
+  résultat débiteur_de_l_amende contenu CtR8115_6Débiteur
+  interne nombre_de_manquements contenu entier
+  interne rapport_reçu contenu booléen
+  interne montant_reçu contenu booléen
+
+champ d'application AmendeAdministrativeStagiairesR8115_6:
+  # LEGIARTI000031392078, version applicable du 2015-10-29 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-10-29|
+
+  # Article R. 8115-6, première phrase : les manquements visés sont ceux résultant de la méconnaissance de L. 124-8, L. 124-14 et du premier alinéa de L. 124-9 du code de l’éducation, reçus dans la liste.
+  définition nombre_de_manquements égal à nombre de manquements_constatés
+
+  # Article R. 8115-6, deuxième phrase : le rapport de l’inspection est reçu quand l’entrée vaut « vrai » ; « Absent » signifie non reçu, jamais faux.
+  définition rapport_reçu égal à (rapport_de_l_inspection_reçu = Présent contenu vrai)
+
+  # Article R. 8115-6, deuxième phrase : le montant est apprécié quand le directeur régional l’a fixé, c’est-à-dire quand l’entrée est présente.
+  définition montant_reçu égal à
+    selon appréciation_du_montant_de_l_amende sous forme
+    -- Présent contenu montant_apprécié : vrai
+    -- Absent : faux
+
+  # Article R. 8115-6, première phrase : sans aucun manquement constaté, l’amende n’est pas applicable.
+  définition état_de_l_amende sous condition nombre_de_manquements = 0 conséquence égal à AmendeNonApplicable
+
+  # Article R. 8115-6, première et deuxième phrases : au moins un manquement, le rapport reçu et le montant apprécié rendent l’amende applicable.
+  définition état_de_l_amende sous condition nombre_de_manquements > 0 et rapport_reçu et montant_reçu conséquence égal à AmendeApplicable
+
+  # Article R. 8115-6, première et deuxième phrases : à défaut de rapport reçu ou de montant apprécié, l’amende reste à qualifier.
+  définition état_de_l_amende sous condition nombre_de_manquements > 0 et (non rapport_reçu ou non montant_reçu) conséquence égal à AmendeÀQualifier
+
+  # Article R. 8115-6, deuxième phrase : dès qu’un manquement est constaté, le montant est l’appréciation du directeur régional, reçue ou non.
+  définition montant_de_l_amende sous condition nombre_de_manquements > 0 conséquence égal à appréciation_du_montant_de_l_amende
+
+  # Article R. 8115-6, deuxième phrase : sans manquement constaté, aucun montant n’est retenu ; « Absent » ne vaut jamais zéro.
+  définition montant_de_l_amende sous condition nombre_de_manquements = 0 conséquence égal à Absent
+
+  # Article R. 8115-6, troisième phrase : le débiteur de l’amende est l’organisme d’accueil du stagiaire lorsqu’il est identifié.
+  définition débiteur_de_l_amende égal à
+    selon organisme_d_accueil_identifié sous forme
+    -- Présent contenu organisme_identifié : si organisme_identifié alors DébiteurOrganismeD_Accueil sinon DébiteurÀQualifier
+    -- Absent : DébiteurÀQualifier
+
+#[test]
+déclaration champ d'application TestAmendeApplicable:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestAmendeApplicable:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un manquement, rapport reçu et montant apprécié rendent l’amende applicable.
+  définition cas.manquements_constatés égal à [ManquementL124_8]
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu vrai
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 1 500 €
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu vrai
+  assertion cas.état_de_l_amende = AmendeApplicable
+  assertion cas.montant_de_l_amende = Présent contenu 1 500 €
+  assertion cas.débiteur_de_l_amende = DébiteurOrganismeD_Accueil
+
+#[test]
+déclaration champ d'application TestSansManquement:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestSansManquement:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : liste vide alors que rapport et montant sont reçus ; l’absence de manquement rend l’amende non applicable et le montant absent.
+  définition cas.manquements_constatés égal à []
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu vrai
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 1 500 €
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu vrai
+  assertion cas.état_de_l_amende = AmendeNonApplicable
+  assertion cas.montant_de_l_amende = Absent
+  assertion cas.débiteur_de_l_amende = DébiteurOrganismeD_Accueil
+
+#[test]
+déclaration champ d'application TestRapportNonReçu:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestRapportNonReçu:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : le rapport est connu comme non reçu ; l’amende reste à qualifier mais le montant apprécié est conservé.
+  définition cas.manquements_constatés égal à [ManquementL124_14]
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu faux
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 800 €
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu vrai
+  assertion cas.état_de_l_amende = AmendeÀQualifier
+  assertion cas.montant_de_l_amende = Présent contenu 800 €
+
+#[test]
+déclaration champ d'application TestRapportAbsent:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestRapportAbsent:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : la réception du rapport n’est pas reçue (Absent), ce qui n’est pas la même chose que « non reçu » ; l’amende reste à qualifier.
+  définition cas.manquements_constatés égal à [ManquementL124_8]
+  définition cas.rapport_de_l_inspection_reçu égal à Absent
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 300 €
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu vrai
+  assertion cas.état_de_l_amende = AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestMontantAbsent:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestMontantAbsent:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : le montant n’est pas apprécié ; l’amende reste à qualifier et le montant est absent, jamais nul.
+  définition cas.manquements_constatés égal à [ManquementL124_9PremierAlinéa]
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu vrai
+  définition cas.appréciation_du_montant_de_l_amende égal à Absent
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu vrai
+  assertion cas.état_de_l_amende = AmendeÀQualifier
+  assertion cas.montant_de_l_amende = Absent
+
+#[test]
+déclaration champ d'application TestOrganismeNonIdentifié:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestOrganismeNonIdentifié:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : l’organisme d’accueil est connu comme non identifié ; le débiteur reste à qualifier.
+  définition cas.manquements_constatés égal à [ManquementL124_8]
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu vrai
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 500 €
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu faux
+  assertion cas.débiteur_de_l_amende = DébiteurÀQualifier
+
+#[test]
+déclaration champ d'application TestOrganismeAbsent:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestOrganismeAbsent:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : l’identification de l’organisme n’est pas reçue ; le débiteur reste à qualifier.
+  définition cas.manquements_constatés égal à [ManquementL124_8]
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu vrai
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 500 €
+  définition cas.organisme_d_accueil_identifié égal à Absent
+  assertion cas.débiteur_de_l_amende = DébiteurÀQualifier
+
+#[test]
+déclaration champ d'application TestTousLesManquements:
+  cas champ d'application AmendeAdministrativeStagiairesR8115_6
+
+champ d'application TestTousLesManquements:
+  # LEGIARTI000031392078, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d’essai synthétique : les trois manquements de l’énumération, rapport reçu et montant apprécié ; l’amende est applicable.
+  définition cas.manquements_constatés égal à [ManquementL124_8; ManquementL124_14; ManquementL124_9PremierAlinéa]
+  définition cas.rapport_de_l_inspection_reçu égal à Présent contenu vrai
+  définition cas.appréciation_du_montant_de_l_amende égal à Présent contenu 2 000 €
+  définition cas.organisme_d_accueil_identifié égal à Présent contenu vrai
+  assertion cas.état_de_l_amende = AmendeApplicable
+  assertion cas.montant_de_l_amende = Présent contenu 2 000 €
+```

@@ -1,0 +1,142 @@
+#### Article L842-1|LEGIARTI000031087527
+
+Toute personne résidant en France de manière stable et effective qui perçoit des revenus tirés d'une activité professionnelle a droit à une prime d'activité, dans les conditions définies au présent titre.
+
+Interface `PrimeActivitéL842_1@v2`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et, pour une personne examinée, l'état connu des deux conditions de l'article L842-1 : résider en France de manière stable et effective et percevoir des revenus d'une activité professionnelle (`Absent` lorsqu'une condition est inconnue). La sortie indique si le droit à la prime d'activité est ouvert, non ouvert, ou indéterminé faute d'information suffisante.
+
+```catala
+déclaration énumération ÉtatDroitL842_1:
+  -- DroitOuvert
+  -- DroitNonOuvert
+  -- DroitIndéterminé
+
+déclaration champ d'application PrimeActivitéL842_1:
+  entrée date_d_application contenu date
+  entrée réside_en_France_de_manière_stable_et_effective contenu optionnel de booléen
+  entrée perçoit_des_revenus_d_activité_professionnelle contenu optionnel de booléen
+  résultat droit_à_la_prime contenu ÉtatDroitL842_1
+
+champ d'application PrimeActivitéL842_1:
+  # LEGIARTI000031087527, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article L842-1 : « Toute personne résidant en France de manière stable et effective qui
+  # perçoit des revenus tirés d'une activité professionnelle a droit à une prime d'activité ».
+  définition droit_à_la_prime sous condition
+    (réside_en_France_de_manière_stable_et_effective = Présent contenu vrai)
+    et (perçoit_des_revenus_d_activité_professionnelle = Présent contenu vrai)
+  conséquence égal à DroitOuvert
+
+  # Article L842-1 et interface PrimeActivitéL842_1@v1 : DroitNonOuvert si l'une des deux conditions vaut faux.
+  définition droit_à_la_prime sous condition
+    (réside_en_France_de_manière_stable_et_effective = Présent contenu faux)
+    ou (perçoit_des_revenus_d_activité_professionnelle = Présent contenu faux)
+  conséquence égal à DroitNonOuvert
+
+  # Article L842-1 et interface PrimeActivitéL842_1@v1 : DroitIndéterminé si aucune condition n'est fausse
+  # et qu'au moins une est inconnue.
+  définition droit_à_la_prime sous condition
+    non ((réside_en_France_de_manière_stable_et_effective = Présent contenu faux)
+      ou (perçoit_des_revenus_d_activité_professionnelle = Présent contenu faux))
+    et non ((réside_en_France_de_manière_stable_et_effective = Présent contenu vrai)
+      et (perçoit_des_revenus_d_activité_professionnelle = Présent contenu vrai))
+  conséquence égal à DroitIndéterminé
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1DroitOuvert:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1DroitOuvert:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions sont remplies.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Présent contenu vrai
+  assertion cas.droit_à_la_prime = DroitOuvert
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1RésidenceFausse:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1RésidenceFausse:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition fausse écarte le droit, l'autre étant remplie.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu faux
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Présent contenu vrai
+  assertion cas.droit_à_la_prime = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1RevenusFaux:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1RevenusFaux:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition fausse écarte le droit, l'autre étant remplie.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Présent contenu faux
+  assertion cas.droit_à_la_prime = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1RésidenceInconnue:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1RésidenceInconnue:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la résidence est inconnue, les revenus sont établis ; le droit est indéterminé.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Absent
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Présent contenu vrai
+  assertion cas.droit_à_la_prime = DroitIndéterminé
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1RevenusInconnus:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1RevenusInconnus:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : les revenus sont inconnus, la résidence est établie ; le droit est indéterminé.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Absent
+  assertion cas.droit_à_la_prime = DroitIndéterminé
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1ConditionsInconnues:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1ConditionsInconnues:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : les deux conditions sont inconnues ; le droit est indéterminé.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Absent
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Absent
+  assertion cas.droit_à_la_prime = DroitIndéterminé
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1RésidenceFaussePrimantSurInconnu:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1RésidenceFaussePrimantSurInconnu:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition fausse prime sur une condition inconnue ; le droit est non ouvert.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu faux
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Absent
+  assertion cas.droit_à_la_prime = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestPrimeActivitéL842_1RevenusFauxPrimantSurInconnu:
+  cas champ d'application PrimeActivitéL842_1
+
+champ d'application TestPrimeActivitéL842_1RevenusFauxPrimantSurInconnu:
+  # LEGIARTI000031087527, version du 2016-01-01 : date de début de validité.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une condition fausse prime sur une condition inconnue ; le droit est non ouvert.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Absent
+  définition cas.perçoit_des_revenus_d_activité_professionnelle égal à Présent contenu faux
+  assertion cas.droit_à_la_prime = DroitNonOuvert
+```

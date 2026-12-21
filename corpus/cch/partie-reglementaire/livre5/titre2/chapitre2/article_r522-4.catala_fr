@@ -1,0 +1,139 @@
+#### Article R522-4|LEGIARTI000031636195
+
+Les opérations, mentionnées à l'article L. 522-1, sont éligibles à des subventions versées par l'Etat ou l'Agence nationale de l'habitat, lorsqu'elles sont destinées prioritairement à la production de logements dans un objectif de mixité sociale ou à la constitution de réserves foncières destinées, pour un pourcentage de 80 % de la surface de plancher, à la production de logements dans un objectif de mixité sociale. Les communes ou les établissements publics de coopération intercommunale compétents en matière de plan local d'urbanisme mènent les procédures de modification du document d'urbanisme concerné, nécessaires à la prise en compte de ces réserves foncières pour l'attribution de subventions dans le cadre des opérations mentionnées à l'article L. 522-1.
+
+Interface `ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention@v2`. Version applicable à compter du 2012-03-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ÉtatConditionR522_4:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration énumération ÉtatDÉligibilitéR522_4:
+  -- ÉligibleÀLaSubvention
+  -- NonÉligibleÀLaSubvention
+  -- ÉligibilitéÀLaSubventionInconnue
+
+déclaration champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention:
+  entrée date_d_application contenu date
+  entrée opération_mentionnée_à_L522_1 contenu ÉtatConditionR522_4
+  entrée destinée_prioritairement_à_la_production_de_logements contenu ÉtatConditionR522_4
+  entrée constitution_de_réserves_foncières contenu ÉtatConditionR522_4
+  entrée pourcentage_de_la_surface_de_plancher_destinée_au_logement contenu décimal
+  entrée procédures_de_modification_du_document_d_urbanisme_menées contenu ÉtatConditionR522_4
+  résultat éligibilité_à_la_subvention contenu ÉtatDÉligibilitéR522_4
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention:
+  # LEGIARTI000031636195, version applicable du 2012-03-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2012-03-01|
+
+  # CCH, article R522-4, premier alinéa : les opérations mentionnées à L. 522-1 sont éligibles.
+  définition éligibilité_à_la_subvention égal à
+    si (opération_mentionnée_à_L522_1 = ConditionNonRemplie) alors
+      NonÉligibleÀLaSubvention
+    sinon si (opération_mentionnée_à_L522_1 = ConditionRemplie) et (destinée_prioritairement_à_la_production_de_logements = ConditionRemplie) alors
+      ÉligibleÀLaSubvention
+    # CCH, article R522-4, premier alinéa : le seuil de 80 % de la surface de plancher
+    # conditionne la branche des réserves foncières.
+    sinon si (opération_mentionnée_à_L522_1 = ConditionRemplie) et (constitution_de_réserves_foncières = ConditionRemplie) et (pourcentage_de_la_surface_de_plancher_destinée_au_logement >= 0,8) et (procédures_de_modification_du_document_d_urbanisme_menées = ConditionRemplie) alors
+      ÉligibleÀLaSubvention
+    # CCH, article R522-4, premier alinéa : sous 80 % de la surface de plancher,
+    # la branche des réserves foncières échoue clairement.
+    sinon si (destinée_prioritairement_à_la_production_de_logements = ConditionNonRemplie) et ((constitution_de_réserves_foncières = ConditionNonRemplie) ou (pourcentage_de_la_surface_de_plancher_destinée_au_logement < 0,8) ou (procédures_de_modification_du_document_d_urbanisme_menées = ConditionNonRemplie)) alors
+      NonÉligibleÀLaSubvention
+    # CCH, article R522-4 : ni éligibilité ni refus établis, l'état inconnu est conservé.
+    sinon ÉligibilitéÀLaSubventionInconnue
+
+#[test]
+déclaration champ d'application TestPremièreBranche:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention
+
+champ d'application TestPremièreBranche:
+  # LEGIARTI000031636195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la première branche suffit à l'éligibilité.
+  définition cas.opération_mentionnée_à_L522_1 égal à ConditionRemplie
+  définition cas.destinée_prioritairement_à_la_production_de_logements égal à ConditionRemplie
+  définition cas.constitution_de_réserves_foncières égal à ConditionNonRemplie
+  définition cas.pourcentage_de_la_surface_de_plancher_destinée_au_logement égal à 0,0
+  définition cas.procédures_de_modification_du_document_d_urbanisme_menées égal à ConditionNonRemplie
+  assertion cas.éligibilité_à_la_subvention = ÉligibleÀLaSubvention
+
+#[test]
+déclaration champ d'application TestSecondeBrancheAuSeuil:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention
+
+champ d'application TestSecondeBrancheAuSeuil:
+  # LEGIARTI000031636195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le seuil de 80 % est atteint.
+  définition cas.opération_mentionnée_à_L522_1 égal à ConditionRemplie
+  définition cas.destinée_prioritairement_à_la_production_de_logements égal à ConditionNonRemplie
+  définition cas.constitution_de_réserves_foncières égal à ConditionRemplie
+  définition cas.pourcentage_de_la_surface_de_plancher_destinée_au_logement égal à 0,8
+  définition cas.procédures_de_modification_du_document_d_urbanisme_menées égal à ConditionRemplie
+  assertion cas.éligibilité_à_la_subvention = ÉligibleÀLaSubvention
+
+#[test]
+déclaration champ d'application TestSecondeBrancheSousLeSeuil:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention
+
+champ d'application TestSecondeBrancheSousLeSeuil:
+  # LEGIARTI000031636195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le seuil de 80 % n'est pas atteint.
+  définition cas.opération_mentionnée_à_L522_1 égal à ConditionRemplie
+  définition cas.destinée_prioritairement_à_la_production_de_logements égal à ConditionNonRemplie
+  définition cas.constitution_de_réserves_foncières égal à ConditionRemplie
+  définition cas.pourcentage_de_la_surface_de_plancher_destinée_au_logement égal à 0,79
+  définition cas.procédures_de_modification_du_document_d_urbanisme_menées égal à ConditionRemplie
+  assertion cas.éligibilité_à_la_subvention = NonÉligibleÀLaSubvention
+
+#[test]
+déclaration champ d'application TestOpérationHorsL5221:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention
+
+champ d'application TestOpérationHorsL5221:
+  # LEGIARTI000031636195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opération ne relève pas de L. 522-1.
+  définition cas.opération_mentionnée_à_L522_1 égal à ConditionNonRemplie
+  définition cas.destinée_prioritairement_à_la_production_de_logements égal à ConditionInconnue
+  définition cas.constitution_de_réserves_foncières égal à ConditionInconnue
+  définition cas.pourcentage_de_la_surface_de_plancher_destinée_au_logement égal à 0,9
+  définition cas.procédures_de_modification_du_document_d_urbanisme_menées égal à ConditionInconnue
+  assertion cas.éligibilité_à_la_subvention = NonÉligibleÀLaSubvention
+
+#[test]
+déclaration champ d'application TestLesDeuxBranchesÉchouent:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention
+
+champ d'application TestLesDeuxBranchesÉchouent:
+  # LEGIARTI000031636195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux branches échouent clairement.
+  définition cas.opération_mentionnée_à_L522_1 égal à ConditionRemplie
+  définition cas.destinée_prioritairement_à_la_production_de_logements égal à ConditionNonRemplie
+  définition cas.constitution_de_réserves_foncières égal à ConditionNonRemplie
+  définition cas.pourcentage_de_la_surface_de_plancher_destinée_au_logement égal à 0,5
+  définition cas.procédures_de_modification_du_document_d_urbanisme_menées égal à ConditionNonRemplie
+  assertion cas.éligibilité_à_la_subvention = NonÉligibleÀLaSubvention
+
+#[test]
+déclaration champ d'application TestInconnueSansÉchecÉtabli:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubvention
+
+champ d'application TestInconnueSansÉchecÉtabli:
+  # LEGIARTI000031636195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun échec n'est établi.
+  définition cas.opération_mentionnée_à_L522_1 égal à ConditionInconnue
+  définition cas.destinée_prioritairement_à_la_production_de_logements égal à ConditionInconnue
+  définition cas.constitution_de_réserves_foncières égal à ConditionInconnue
+  définition cas.pourcentage_de_la_surface_de_plancher_destinée_au_logement égal à 0,9
+  définition cas.procédures_de_modification_du_document_d_urbanisme_menées égal à ConditionInconnue
+  assertion cas.éligibilité_à_la_subvention = ÉligibilitéÀLaSubventionInconnue
+```

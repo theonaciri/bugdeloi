@@ -1,0 +1,153 @@
+#### Article R7331-3|LEGIARTI000031394608
+
+Le contrat d'entrepreneur salarié mentionné au 2° de l'article L. 7331-2 définit les conditions dans lesquelles l'entrepreneur salarié bénéficie, par période de douze mois, d'au moins deux entretiens individuels d'accompagnement faisant l'objet d'un document écrit et signé par l'entrepreneur salarié. Ce document comporte notamment le bilan et les perspectives d'évolution prévisible de son activité économique, les actions individuelles et collectives nécessaires au développement de son activité économique ainsi que les besoins d'accompagnement.
+
+Interface `AccompagnementEntrepreneurSalariéR7331_3@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit le nombre d’entretiens de la période, l’achèvement de cette période et les mentions du document d’accompagnement ; les sorties séparent l’état établi de la donnée manquante (`Absent` signifie « non reçu »).
+
+```catala
+déclaration énumération EntretiensR7331_3Issue:
+  -- EntretiensSuffisants
+  -- EntretiensInsuffisants
+  -- PériodePasEncoreÉchue
+  -- EntretiensDonnéeInconnue
+
+déclaration énumération DocumentR7331_3Issue:
+  -- DocumentComplet
+  -- DocumentIncomplet
+  -- DocumentDonnéeInconnue
+
+déclaration énumération MentionDocumentR7331_3:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration champ d'application AccompagnementEntrepreneurSalariéR7331_3:
+  entrée date_d_application contenu date
+  entrée nombre_d_entretiens_individuels_dans_la_période_de_douze_mois contenu optionnel de entier
+  entrée période_de_douze_mois_complète contenu optionnel de booléen
+  entrée document_écrit_et_signé_par_l_entrepreneur contenu MentionDocumentR7331_3
+  entrée document_comporte_le_bilan_et_les_perspectives_d_évolution contenu MentionDocumentR7331_3
+  entrée document_comporte_les_actions_individuelles_et_collectives contenu MentionDocumentR7331_3
+  entrée document_comporte_les_besoins_d_accompagnement contenu MentionDocumentR7331_3
+  résultat nombre_d_entretiens_suffisant contenu EntretiensR7331_3Issue
+  résultat document_d_accompagnement contenu DocumentR7331_3Issue
+  interne document_est_complet contenu booléen
+  interne document_a_une_mention_manquante contenu booléen
+
+champ d'application AccompagnementEntrepreneurSalariéR7331_3:
+  # LEGIARTI000031394608, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R7331-3, premier alinéa : le minimum est de deux entretiens et la période doit être achevée pour conclure à l’insuffisance.
+  définition nombre_d_entretiens_suffisant égal à
+    selon nombre_d_entretiens_individuels_dans_la_période_de_douze_mois sous forme
+    -- Absent : EntretiensDonnéeInconnue
+    # Article R7331-3, premier alinéa : « au moins deux entretiens individuels d'accompagnement » ; la borne de deux est incluse.
+    -- Présent contenu nombre_entretiens : si nombre_entretiens >= 2 alors EntretiensSuffisants
+      sinon si (période_de_douze_mois_complète = Présent contenu vrai) alors EntretiensInsuffisants
+      sinon si (période_de_douze_mois_complète = Présent contenu faux) alors PériodePasEncoreÉchue
+      sinon EntretiensDonnéeInconnue
+
+  # Article R7331-3, deuxième phrase : le document doit être écrit et signé et comporter les trois contenus exigés.
+  définition document_est_complet égal à
+    (document_écrit_et_signé_par_l_entrepreneur = MentionPrésente) et (document_comporte_le_bilan_et_les_perspectives_d_évolution = MentionPrésente) et (document_comporte_les_actions_individuelles_et_collectives = MentionPrésente) et (document_comporte_les_besoins_d_accompagnement = MentionPrésente)
+
+  # Article R7331-3, deuxième phrase : « comporte notamment » ; une mention établie comme manquante rend le document incomplet.
+  définition document_a_une_mention_manquante égal à
+    (document_écrit_et_signé_par_l_entrepreneur = MentionManquante) ou (document_comporte_le_bilan_et_les_perspectives_d_évolution = MentionManquante) ou (document_comporte_les_actions_individuelles_et_collectives = MentionManquante) ou (document_comporte_les_besoins_d_accompagnement = MentionManquante)
+
+  définition document_d_accompagnement égal à
+    si document_est_complet alors DocumentComplet
+    sinon si document_a_une_mention_manquante alors DocumentIncomplet
+    sinon DocumentDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestEntretiensSuffisants:
+  accompagnement champ d'application AccompagnementEntrepreneurSalariéR7331_3
+
+champ d'application TestEntretiensSuffisants:
+  # LEGIARTI000031394608, date de début de la version : le cas s'applique dès le premier jour.
+  définition accompagnement.date_d_application égal à |2016-01-01|
+  # Article R7331-3, premier alinéa : cas d’essai synthétique avec deux entretiens, borne incluse.
+  définition accompagnement.nombre_d_entretiens_individuels_dans_la_période_de_douze_mois égal à Présent contenu 2
+  définition accompagnement.période_de_douze_mois_complète égal à Absent
+  # Cas d’essai synthétique : document complet, mentions choisies pour le test.
+  définition accompagnement.document_écrit_et_signé_par_l_entrepreneur égal à MentionPrésente
+  définition accompagnement.document_comporte_le_bilan_et_les_perspectives_d_évolution égal à MentionPrésente
+  définition accompagnement.document_comporte_les_actions_individuelles_et_collectives égal à MentionPrésente
+  définition accompagnement.document_comporte_les_besoins_d_accompagnement égal à MentionPrésente
+  assertion accompagnement.nombre_d_entretiens_suffisant = EntretiensSuffisants
+  assertion accompagnement.document_d_accompagnement = DocumentComplet
+
+#[test]
+déclaration champ d'application TestEntretiensInsuffisants:
+  accompagnement champ d'application AccompagnementEntrepreneurSalariéR7331_3
+
+champ d'application TestEntretiensInsuffisants:
+  # LEGIARTI000031394608, date de début de la version : le cas s'applique dès le premier jour.
+  définition accompagnement.date_d_application égal à |2016-01-01|
+  # Article R7331-3, premier alinéa : cas d’essai synthétique avec un entretien, sous la borne de deux, et période achevée.
+  définition accompagnement.nombre_d_entretiens_individuels_dans_la_période_de_douze_mois égal à Présent contenu 1
+  définition accompagnement.période_de_douze_mois_complète égal à Présent contenu vrai
+  # Cas d’essai synthétique : une mention manquante, document incomplet.
+  définition accompagnement.document_écrit_et_signé_par_l_entrepreneur égal à MentionPrésente
+  définition accompagnement.document_comporte_le_bilan_et_les_perspectives_d_évolution égal à MentionManquante
+  définition accompagnement.document_comporte_les_actions_individuelles_et_collectives égal à MentionPrésente
+  définition accompagnement.document_comporte_les_besoins_d_accompagnement égal à MentionPrésente
+  assertion accompagnement.nombre_d_entretiens_suffisant = EntretiensInsuffisants
+  assertion accompagnement.document_d_accompagnement = DocumentIncomplet
+
+#[test]
+déclaration champ d'application TestPeriodePasEncoreEchue:
+  accompagnement champ d'application AccompagnementEntrepreneurSalariéR7331_3
+
+champ d'application TestPeriodePasEncoreEchue:
+  # LEGIARTI000031394608, date de début de la version : le cas s'applique dès le premier jour.
+  définition accompagnement.date_d_application égal à |2016-01-01|
+  # Article R7331-3, premier alinéa : cas d’essai synthétique avec un entretien et une période non achevée.
+  définition accompagnement.nombre_d_entretiens_individuels_dans_la_période_de_douze_mois égal à Présent contenu 1
+  définition accompagnement.période_de_douze_mois_complète égal à Présent contenu faux
+  # Cas d’essai synthétique : signature non reçue, les trois contenus présents ; document indéterminé.
+  définition accompagnement.document_écrit_et_signé_par_l_entrepreneur égal à MentionInconnue
+  définition accompagnement.document_comporte_le_bilan_et_les_perspectives_d_évolution égal à MentionPrésente
+  définition accompagnement.document_comporte_les_actions_individuelles_et_collectives égal à MentionPrésente
+  définition accompagnement.document_comporte_les_besoins_d_accompagnement égal à MentionPrésente
+  assertion accompagnement.nombre_d_entretiens_suffisant = PériodePasEncoreÉchue
+  assertion accompagnement.document_d_accompagnement = DocumentDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestEntretiensDonneeInconnueNombreAbsent:
+  accompagnement champ d'application AccompagnementEntrepreneurSalariéR7331_3
+
+champ d'application TestEntretiensDonneeInconnueNombreAbsent:
+  # LEGIARTI000031394608, date de début de la version : le cas s'applique dès le premier jour.
+  définition accompagnement.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : nombre d’entretiens non reçu.
+  définition accompagnement.nombre_d_entretiens_individuels_dans_la_période_de_douze_mois égal à Absent
+  définition accompagnement.période_de_douze_mois_complète égal à Présent contenu vrai
+  # Cas d’essai synthétique : document complet, mentions choisies pour le test.
+  définition accompagnement.document_écrit_et_signé_par_l_entrepreneur égal à MentionPrésente
+  définition accompagnement.document_comporte_le_bilan_et_les_perspectives_d_évolution égal à MentionPrésente
+  définition accompagnement.document_comporte_les_actions_individuelles_et_collectives égal à MentionPrésente
+  définition accompagnement.document_comporte_les_besoins_d_accompagnement égal à MentionPrésente
+  assertion accompagnement.nombre_d_entretiens_suffisant = EntretiensDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestEntretiensDonneeInconnuePeriodeAbsente:
+  accompagnement champ d'application AccompagnementEntrepreneurSalariéR7331_3
+
+champ d'application TestEntretiensDonneeInconnuePeriodeAbsente:
+  # LEGIARTI000031394608, date de début de la version : le cas s'applique dès le premier jour.
+  définition accompagnement.date_d_application égal à |2016-01-01|
+  # Article R7331-3, premier alinéa : cas d’essai synthétique avec un entretien et une période non reçue.
+  définition accompagnement.nombre_d_entretiens_individuels_dans_la_période_de_douze_mois égal à Présent contenu 1
+  définition accompagnement.période_de_douze_mois_complète égal à Absent
+  # Cas d’essai synthétique : document complet, mentions choisies pour le test.
+  définition accompagnement.document_écrit_et_signé_par_l_entrepreneur égal à MentionPrésente
+  définition accompagnement.document_comporte_le_bilan_et_les_perspectives_d_évolution égal à MentionPrésente
+  définition accompagnement.document_comporte_les_actions_individuelles_et_collectives égal à MentionPrésente
+  définition accompagnement.document_comporte_les_besoins_d_accompagnement égal à MentionPrésente
+  assertion accompagnement.nombre_d_entretiens_suffisant = EntretiensDonnéeInconnue
+```

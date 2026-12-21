@@ -1,0 +1,159 @@
+#### Article R4626-26|LEGIARTI000031571255
+
+Les agents bénéficient d'un examen médical au moins tous les vingt-quatre mois. Des examens médicaux ou, en application du premier alinéa de l'article R. 4623-31, des entretiens infirmiers peuvent être réalisés plus fréquemment, à l'appréciation du médecin du travail.
+
+Interface `ExamenMédicalPériodiqueAgents@v2`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueDateR4626_26:
+  -- DateConnue contenu date
+  -- DateÀQualifier
+
+déclaration énumération ProchainExamenFixe:
+  -- AucunExamenPlusRapprochéFixé
+  -- ExamenPlusRapprochéFixéÀ contenu date
+  -- DateFixéeInconnue
+
+déclaration énumération IssueExamen:
+  -- ExamenRequis
+  -- ExamenNonRequis
+  -- ExamenÀQualifier
+
+déclaration champ d'application ExamenMédicalPériodiqueAgents:
+  entrée date_d_application contenu date
+  entrée date_du_dernier_examen_médical contenu optionnel de date
+  entrée prochain_examen_fixé_par_le_médecin contenu ProchainExamenFixe
+  résultat échéance_au_plus_tard contenu IssueDateR4626_26
+  résultat échéance_effective contenu IssueDateR4626_26
+  résultat issue_examen contenu IssueExamen
+
+champ d'application ExamenMédicalPériodiqueAgents:
+  # LEGIARTI000031571255, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R4626-26, phrase 1 : « Les agents bénéficient d'un examen médical au moins tous les vingt-quatre mois. »
+  définition échéance_au_plus_tard égal à
+    selon date_du_dernier_examen_médical sous forme
+    # Article R4626-26, phrase 1 : « au moins tous les vingt-quatre mois ».
+    -- Présent contenu date_du_dernier_examen : DateConnue contenu (Date.ajout_arrondi_inférieur de date_du_dernier_examen, 24 mois)
+    -- Absent : DateÀQualifier
+
+  # Article R4626-26, phrase 2 : la date fixée par le médecin peut rapprocher l'échéance ; son ignorance la rend indéterminée.
+  définition échéance_effective égal à
+    selon prochain_examen_fixé_par_le_médecin sous forme
+    -- DateFixéeInconnue : DateÀQualifier
+    -- AucunExamenPlusRapprochéFixé :
+      (selon échéance_au_plus_tard sous forme
+      -- DateÀQualifier : DateÀQualifier
+      -- DateConnue contenu échéance_calculée : DateConnue contenu échéance_calculée)
+    -- ExamenPlusRapprochéFixéÀ contenu date_fixée :
+      (selon échéance_au_plus_tard sous forme
+      -- DateÀQualifier : DateÀQualifier
+      -- DateConnue contenu échéance_calculée :
+        DateConnue contenu (si date_fixée <= échéance_calculée alors date_fixée sinon échéance_calculée))
+
+  # Article R4626-26, phrase 1 : le jour de l'échéance clôt la période de vingt-quatre mois, borne incluse.
+  définition issue_examen égal à
+    selon échéance_effective sous forme
+    -- DateÀQualifier : ExamenÀQualifier
+    -- DateConnue contenu échéance_calculée :
+      si date_d_application >= échéance_calculée alors ExamenRequis sinon ExamenNonRequis
+
+#[test]
+déclaration champ d'application TestExamenNonRequis:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestExamenNonRequis:
+  # LEGIARTI000031571255, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : dernier examen au 2015-01-01, aucun examen plus rapproché fixé ; échéance au 2017-01-01.
+  définition cas.date_du_dernier_examen_médical égal à Présent contenu |2015-01-01|
+  définition cas.prochain_examen_fixé_par_le_médecin égal à AucunExamenPlusRapprochéFixé
+  assertion cas.échéance_au_plus_tard = DateConnue contenu |2017-01-01|
+  assertion cas.échéance_effective = DateConnue contenu |2017-01-01|
+  assertion cas.issue_examen = ExamenNonRequis
+
+#[test]
+déclaration champ d'application TestExamenRequisALaBorne:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestExamenRequisALaBorne:
+  # LEGIARTI000031571255, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : dernier examen au 2014-01-01 ; échéance au 2016-01-01, égale à la date d'application.
+  définition cas.date_du_dernier_examen_médical égal à Présent contenu |2014-01-01|
+  définition cas.prochain_examen_fixé_par_le_médecin égal à AucunExamenPlusRapprochéFixé
+  assertion cas.échéance_au_plus_tard = DateConnue contenu |2016-01-01|
+  assertion cas.échéance_effective = DateConnue contenu |2016-01-01|
+  assertion cas.issue_examen = ExamenRequis
+
+#[test]
+déclaration champ d'application TestDateDernierExamenAbsente:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestDateDernierExamenAbsente:
+  # LEGIARTI000031571255, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : dernier examen inconnu ; les trois sorties sont à qualifier.
+  définition cas.date_du_dernier_examen_médical égal à Absent
+  définition cas.prochain_examen_fixé_par_le_médecin égal à AucunExamenPlusRapprochéFixé
+  assertion cas.échéance_au_plus_tard = DateÀQualifier
+  assertion cas.échéance_effective = DateÀQualifier
+  assertion cas.issue_examen = ExamenÀQualifier
+
+#[test]
+déclaration champ d'application TestProchainExamenDateInconnue:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestProchainExamenDateInconnue:
+  # LEGIARTI000031571255, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'échéance maximale reste calculable, mais la date fixée par le médecin est inconnue.
+  définition cas.date_du_dernier_examen_médical égal à Présent contenu |2015-01-01|
+  définition cas.prochain_examen_fixé_par_le_médecin égal à DateFixéeInconnue
+  assertion cas.échéance_au_plus_tard = DateConnue contenu |2017-01-01|
+  assertion cas.échéance_effective = DateÀQualifier
+  assertion cas.issue_examen = ExamenÀQualifier
+
+#[test]
+déclaration champ d'application TestProchainExamenFixePlusTot:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestProchainExamenFixePlusTot:
+  # LEGIARTI000031571255, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : examen fixé au 2016-06-01, avant l'échéance du 2017-01-01 ; l'échéance effective est la plus rapprochée.
+  définition cas.date_du_dernier_examen_médical égal à Présent contenu |2015-01-01|
+  définition cas.prochain_examen_fixé_par_le_médecin égal à ExamenPlusRapprochéFixéÀ contenu |2016-06-01|
+  assertion cas.échéance_au_plus_tard = DateConnue contenu |2017-01-01|
+  assertion cas.échéance_effective = DateConnue contenu |2016-06-01|
+  assertion cas.issue_examen = ExamenNonRequis
+
+#[test]
+déclaration champ d'application TestExamenRequisDateFixe:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestExamenRequisDateFixe:
+  # LEGIARTI000031571255, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : examen fixé au 2016-01-01, date d'application ; l'échéance maximale du 2016-07-01 n'est pas atteinte.
+  définition cas.date_du_dernier_examen_médical égal à Présent contenu |2014-07-01|
+  définition cas.prochain_examen_fixé_par_le_médecin égal à ExamenPlusRapprochéFixéÀ contenu |2016-01-01|
+  assertion cas.échéance_au_plus_tard = DateConnue contenu |2016-07-01|
+  assertion cas.échéance_effective = DateConnue contenu |2016-01-01|
+  assertion cas.issue_examen = ExamenRequis
+
+#[test]
+déclaration champ d'application TestProchainExamenFixePlusTard:
+  cas champ d'application ExamenMédicalPériodiqueAgents
+
+champ d'application TestProchainExamenFixePlusTard:
+  # LEGIARTI000031571255, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : examen fixé au 2018-01-01, après l'échéance du 2017-01-01 ; l'échéance effective reste 2017-01-01.
+  définition cas.date_du_dernier_examen_médical égal à Présent contenu |2015-01-01|
+  définition cas.prochain_examen_fixé_par_le_médecin égal à ExamenPlusRapprochéFixéÀ contenu |2018-01-01|
+  assertion cas.échéance_au_plus_tard = DateConnue contenu |2017-01-01|
+  assertion cas.échéance_effective = DateConnue contenu |2017-01-01|
+  assertion cas.issue_examen = ExamenNonRequis
+```

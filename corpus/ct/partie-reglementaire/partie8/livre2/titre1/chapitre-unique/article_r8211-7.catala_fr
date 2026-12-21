@@ -1,0 +1,127 @@
+#### Article R8211-7|LEGIARTI000031355892
+
+L'autorité responsable indique sur ces pages la possibilité pour la personne condamnée d'exercer ses droits d'accès et de rectification des informations la concernant auprès du ministre chargé du travail (direction générale du travail), en application des articles 39 et 40 de la loi n° 78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, et qu'elle ne dispose pas du droit d'opposition prévu à l'article 38 de ladite loi pendant la durée d'exécution de la peine.
+
+Interface `PagesPublicationPénale@v1`. Version applicable à compter du 2015-10-24, sans date de fin connue.
+
+L'appelant fournit la date d'application et l'état de chacune des deux mentions que les pages de publication doivent porter ; `conformité_des_pages` dit si les pages sont conformes, non conformes, ou si leur conformité reste à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération MentionR8211_7:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération PagesPublicationPénaleConformité:
+  -- PagesConformes
+  -- PagesNonConformes
+  -- ConformitéÀQualifier
+
+déclaration champ d'application PagesPublicationPénale:
+  entrée date_d_application contenu date
+  entrée mention_des_droits_d_accès_et_de_rectification contenu MentionR8211_7
+  entrée mention_de_l_absence_du_droit_d_opposition_pendant_la_peine contenu MentionR8211_7
+  interne droits_manquants contenu booléen
+  interne opposition_manquante contenu booléen
+  interne une_mention_inconnue contenu booléen
+  résultat conformité_des_pages contenu PagesPublicationPénaleConformité
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application PagesPublicationPénale:
+  # LEGIARTI000031355892, version applicable du 2015-10-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-24|
+
+  # Article R8211-7, alinéa unique : la personne condamnée peut exercer ses droits d'accès et de rectification ; la mention est-elle manquante ?
+  définition droits_manquants égal à mention_des_droits_d_accès_et_de_rectification = MentionManquante
+
+  # Article R8211-7, alinéa unique : la personne condamnée ne dispose pas du droit d'opposition pendant la durée de la peine ; la mention est-elle manquante ?
+  définition opposition_manquante égal à mention_de_l_absence_du_droit_d_opposition_pendant_la_peine = MentionManquante
+
+  # Article R8211-7, alinéa unique : l'état d'une mention est inconnu quand il n'est ni présent ni manquant.
+  définition une_mention_inconnue égal à (mention_des_droits_d_accès_et_de_rectification = MentionInconnue) ou (mention_de_l_absence_du_droit_d_opposition_pendant_la_peine = MentionInconnue)
+
+  # Article R8211-7, alinéa unique : une mention manquante rend les pages non conformes, la non-conformité l'emporte.
+  définition conformité_des_pages sous condition droits_manquants ou opposition_manquante
+  conséquence égal à PagesNonConformes
+
+  # Article R8211-7, alinéa unique : aucune mention ne manque, mais une mention est inconnue ; la conformité reste à qualifier.
+  définition conformité_des_pages sous condition non droits_manquants et non opposition_manquante et une_mention_inconnue
+  conséquence égal à ConformitéÀQualifier
+
+  # Article R8211-7, alinéa unique : les deux mentions requises sont présentes ; les pages sont conformes.
+  définition conformité_des_pages sous condition mention_des_droits_d_accès_et_de_rectification = MentionPrésente et mention_de_l_absence_du_droit_d_opposition_pendant_la_peine = MentionPrésente
+  conséquence égal à PagesConformes
+
+#[test]
+déclaration champ d'application TestPagesPublicationPénaleConformes:
+  cas champ d'application PagesPublicationPénale
+
+champ d'application TestPagesPublicationPénaleConformes:
+  # LEGIARTI000031355892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux mentions sont présentes, donc les pages sont conformes.
+  définition cas.mention_des_droits_d_accès_et_de_rectification égal à MentionPrésente
+  définition cas.mention_de_l_absence_du_droit_d_opposition_pendant_la_peine égal à MentionPrésente
+  assertion cas.conformité_des_pages = PagesConformes
+
+#[test]
+déclaration champ d'application TestPagesPublicationPénaleDroitsManquants:
+  cas champ d'application PagesPublicationPénale
+
+champ d'application TestPagesPublicationPénaleDroitsManquants:
+  # LEGIARTI000031355892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention des droits d'accès et de rectification manque, donc les pages sont non conformes.
+  définition cas.mention_des_droits_d_accès_et_de_rectification égal à MentionManquante
+  définition cas.mention_de_l_absence_du_droit_d_opposition_pendant_la_peine égal à MentionPrésente
+  assertion cas.conformité_des_pages = PagesNonConformes
+
+#[test]
+déclaration champ d'application TestPagesPublicationPénaleOppositionManquante:
+  cas champ d'application PagesPublicationPénale
+
+champ d'application TestPagesPublicationPénaleOppositionManquante:
+  # LEGIARTI000031355892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention de l'absence du droit d'opposition manque, donc les pages sont non conformes.
+  définition cas.mention_des_droits_d_accès_et_de_rectification égal à MentionPrésente
+  définition cas.mention_de_l_absence_du_droit_d_opposition_pendant_la_peine égal à MentionManquante
+  assertion cas.conformité_des_pages = PagesNonConformes
+
+#[test]
+déclaration champ d'application TestPagesPublicationPénaleDroitsInconnus:
+  cas champ d'application PagesPublicationPénale
+
+champ d'application TestPagesPublicationPénaleDroitsInconnus:
+  # LEGIARTI000031355892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention ne manque mais l'état de la mention des droits est inconnu, donc la conformité reste à qualifier.
+  définition cas.mention_des_droits_d_accès_et_de_rectification égal à MentionInconnue
+  définition cas.mention_de_l_absence_du_droit_d_opposition_pendant_la_peine égal à MentionPrésente
+  assertion cas.conformité_des_pages = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestPagesPublicationPénaleOppositionInconnue:
+  cas champ d'application PagesPublicationPénale
+
+champ d'application TestPagesPublicationPénaleOppositionInconnue:
+  # LEGIARTI000031355892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention ne manque mais l'état de la mention de l'opposition est inconnu, donc la conformité reste à qualifier.
+  définition cas.mention_des_droits_d_accès_et_de_rectification égal à MentionPrésente
+  définition cas.mention_de_l_absence_du_droit_d_opposition_pendant_la_peine égal à MentionInconnue
+  assertion cas.conformité_des_pages = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestPagesPublicationPénaleManquanteEtInconnue:
+  cas champ d'application PagesPublicationPénale
+
+champ d'application TestPagesPublicationPénaleManquanteEtInconnue:
+  # LEGIARTI000031355892, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manque et l'autre est inconnue, la non-conformité l'emporte.
+  définition cas.mention_des_droits_d_accès_et_de_rectification égal à MentionManquante
+  définition cas.mention_de_l_absence_du_droit_d_opposition_pendant_la_peine égal à MentionInconnue
+  assertion cas.conformité_des_pages = PagesNonConformes
+```

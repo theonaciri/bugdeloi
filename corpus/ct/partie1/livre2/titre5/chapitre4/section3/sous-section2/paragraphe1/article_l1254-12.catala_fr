@@ -1,0 +1,54 @@
+#### Article L1254-12|LEGIARTI000031087497
+
+La durée totale du contrat à durée déterminée ne peut excéder dix-huit mois compte tenu, le cas échéant, du ou des renouvellements dans les conditions prévues à l'article L. 1254-17.
+
+Interface `PortageSalarialCDD1254_12@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+L'appelant fournit la date d'application, la durée initiale du contrat et la durée cumulée des renouvellements ; les durées sont exprimées en mois (convention du corpus), si bien que la durée totale se compare directement au plafond de dix-huit mois. Le nombre et les conditions des renouvellements relèvent de l'article L. 1254-17 : ils ne sont pas recalculés ici, seule leur durée cumulée est reçue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application PortageSalarialCDD1254_12:
+  entrée date_d_application contenu date
+  entrée durée_initiale_du_contrat contenu durée
+  entrée durée_des_renouvellements contenu durée
+  résultat durée_totale_du_contrat contenu durée
+  résultat durée_totale_dans_la_limite_de_dix_huit_mois contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application PortageSalarialCDD1254_12:
+  # LEGIARTI000031087497, version applicable du 2015-08-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L1254-12 : « La durée totale du contrat à durée déterminée ne peut excéder dix-huit mois compte tenu, le cas échéant, du ou des renouvellements ».
+  définition durée_totale_du_contrat égal à durée_initiale_du_contrat + durée_des_renouvellements
+
+  # Article L1254-12 : la durée totale ne peut excéder dix-huit mois ; la borne de dix-huit mois est inclusive.
+  définition durée_totale_dans_la_limite_de_dix_huit_mois égal à durée_totale_du_contrat <= 18 mois
+
+#[test]
+déclaration champ d'application TestPortageSalarialCDD1254_12DansLaLimite:
+  cas champ d'application PortageSalarialCDD1254_12
+
+champ d'application TestPortageSalarialCDD1254_12DansLaLimite:
+  # LEGIARTI000031087497, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 mois + 6 mois = 18 mois, borne incluse.
+  définition cas.durée_initiale_du_contrat égal à 12 mois
+  définition cas.durée_des_renouvellements égal à 6 mois
+  assertion cas.durée_totale_du_contrat = 18 mois
+  assertion cas.durée_totale_dans_la_limite_de_dix_huit_mois = vrai
+
+#[test]
+déclaration champ d'application TestPortageSalarialCDD1254_12AuDela:
+  cas champ d'application PortageSalarialCDD1254_12
+
+champ d'application TestPortageSalarialCDD1254_12AuDela:
+  # LEGIARTI000031087497, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 18 mois + 1 mois = 19 mois, au-delà de la limite.
+  définition cas.durée_initiale_du_contrat égal à 18 mois
+  définition cas.durée_des_renouvellements égal à 1 mois
+  assertion cas.durée_totale_du_contrat = 19 mois
+  assertion cas.durée_totale_dans_la_limite_de_dix_huit_mois = faux
+```

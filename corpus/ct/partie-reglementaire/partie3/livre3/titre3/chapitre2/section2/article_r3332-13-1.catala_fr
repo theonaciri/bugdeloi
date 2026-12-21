@@ -1,0 +1,170 @@
+#### Article R3332-13-1|LEGIARTI000031588636
+
+A défaut de stipulation conventionnelle, les sommes sont affectées à une société d'investissement à capital variable régie par les articles L. 214-7 à L. 214-7-4 et L. 214-24-29 à L. 214-24-33 du code monétaire et financier ou à un fonds d'épargne salariale régi par les articles L. 214-163 à L. 214-166 du même code présentant le profil d'investissement le moins risqué dans le plan d'épargne d'entreprise ou, à défaut, dans le plan d'épargne du groupe. En l'absence de l'un et de l'autre de ces plans, les sommes sont affectées dans le plan d'épargne interentreprises, lorsqu'il a été mis en place.
+
+Interface `AffectationÉpargneSalarialeR3332_13_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'examen, l'existence éventuelle d'une stipulation conventionnelle et l'état de chacun des trois plans d'épargne (existant, absent ou inconnu). La sortie indique où les sommes sont affectées, en suivant la cascade de l'article : stipulation conventionnelle, puis plan d'entreprise, puis plan du groupe, puis plan interentreprises ; elle vaut `Aucune` si aucun plan n'existe et `ÀQualifier` si l'existence du plan examiné est inconnue.
+
+```catala
+déclaration énumération ExistencePlanR3332_13_1:
+  -- PlanR3332_13_1Existe
+  -- PlanR3332_13_1NExistePas
+  -- PlanR3332_13_1Inconnu
+
+déclaration énumération AffectationÉpargneR3332_13_1:
+  -- AffectationR3332_13_1StipulationConventionnelle
+  -- AffectationR3332_13_1PlanEntreprise
+  -- AffectationR3332_13_1PlanGroupe
+  -- AffectationR3332_13_1PlanInterentreprises
+  -- AffectationR3332_13_1Aucune
+  -- AffectationR3332_13_1ÀQualifier
+
+déclaration champ d'application AffectationÉpargneSalarialeR3332_13_1:
+  entrée date_d_application contenu date
+  entrée stipulation_conventionnelle_existe contenu booléen
+  entrée plan_d_épargne_d_entreprise contenu ExistencePlanR3332_13_1
+  entrée plan_d_épargne_du_groupe contenu ExistencePlanR3332_13_1
+  entrée plan_d_épargne_interentreprises contenu ExistencePlanR3332_13_1
+  résultat affectation_des_sommes contenu AffectationÉpargneR3332_13_1
+  interne affectation_selon_les_plans contenu AffectationÉpargneR3332_13_1
+
+champ d'application AffectationÉpargneSalarialeR3332_13_1:
+  # LEGIARTI000031588636, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R3332-13-1, première phrase : « ... dans le plan d'épargne d'entreprise ou, à défaut, dans le plan d'épargne du groupe ».
+  # Article R3332-13-1, seconde phrase : « En l'absence de l'un et de l'autre de ces plans, ... dans le plan d'épargne interentreprises, lorsqu'il a été mis en place ».
+  # Une existence inconnue au rang examiné empêche de conclure : l’interface la qualifie d’ ÀQualifier.
+  définition affectation_selon_les_plans égal à
+    selon plan_d_épargne_d_entreprise sous forme
+    -- PlanR3332_13_1Existe : AffectationR3332_13_1PlanEntreprise
+    -- PlanR3332_13_1Inconnu : AffectationR3332_13_1ÀQualifier
+    -- PlanR3332_13_1NExistePas :
+      (selon plan_d_épargne_du_groupe sous forme
+      -- PlanR3332_13_1Existe : AffectationR3332_13_1PlanGroupe
+      -- PlanR3332_13_1Inconnu : AffectationR3332_13_1ÀQualifier
+      -- PlanR3332_13_1NExistePas :
+        (selon plan_d_épargne_interentreprises sous forme
+        -- PlanR3332_13_1Existe : AffectationR3332_13_1PlanInterentreprises
+        -- PlanR3332_13_1Inconnu : AffectationR3332_13_1ÀQualifier
+        -- PlanR3332_13_1NExistePas : AffectationR3332_13_1Aucune))
+
+  # Article R3332-13-1, première phrase : « A défaut de stipulation conventionnelle, ... ».
+  définition affectation_des_sommes égal à
+    si stipulation_conventionnelle_existe alors
+      AffectationR3332_13_1StipulationConventionnelle
+    sinon affectation_selon_les_plans
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1Stipulation:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1Stipulation:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la stipulation conventionnelle l’emporte même si les trois plans existent.
+  définition cas.stipulation_conventionnelle_existe égal à vrai
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1Existe
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1Existe
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Existe
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1StipulationConventionnelle
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1PlanEntreprise:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1PlanEntreprise:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le plan d’entreprise établi l’emporte sur le plan du groupe et le plan interentreprises.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1Existe
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1Existe
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Existe
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1PlanEntreprise
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1PlanGroupe:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1PlanGroupe:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; à défaut de plan d’entreprise, le plan du groupe l’emporte sur le plan interentreprises.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1Existe
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Existe
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1PlanGroupe
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1PlanInterentreprises:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1PlanInterentreprises:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; en l’absence des deux autres plans, le plan interentreprises recueille les sommes.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Existe
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1PlanInterentreprises
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1AucunPlan:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1AucunPlan:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun plan n’existe, l’article ne prévoit alors aucune affectation.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1NExistePas
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1Aucune
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1InconnuEntreprise:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1InconnuEntreprise:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’existence du plan d’entreprise est inconnue, sa priorité empêche de conclure.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1Inconnu
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1Existe
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Existe
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1InconnuGroupe:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1InconnuGroupe:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans plan d’entreprise, l’existence inconnue du plan du groupe empêche de conclure.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1Inconnu
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Existe
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestAffectationÉpargneSalarialeR3332_13_1InconnuInterentreprises:
+  cas champ d'application AffectationÉpargneSalarialeR3332_13_1
+
+champ d'application TestAffectationÉpargneSalarialeR3332_13_1InconnuInterentreprises:
+  # LEGIARTI000031588636, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux premiers plans sont absents et l’existence du plan interentreprises est inconnue.
+  définition cas.stipulation_conventionnelle_existe égal à faux
+  définition cas.plan_d_épargne_d_entreprise égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_du_groupe égal à PlanR3332_13_1NExistePas
+  définition cas.plan_d_épargne_interentreprises égal à PlanR3332_13_1Inconnu
+  assertion cas.affectation_des_sommes = AffectationR3332_13_1ÀQualifier
+```

@@ -1,0 +1,63 @@
+#### Article R8211-8|LEGIARTI000031355894
+
+L'autorité responsable conserve les décisions transmises par les greffes des juridictions pendant une durée de cinq ans avant de procéder à leur destruction.
+
+Interface `ConservationDécisionsR8211_8@v1`. Version applicable à compter du 2015-10-24, sans date de fin connue.
+
+L'appelant fournit la date d'application et, lorsqu'elle est connue, la date de transmission de la décision pénale par le greffe ; la sortie donne la date de destruction, cinq ans après cette transmission, ou `DestructionDonnéeInconnue` si la décision n'a pas été reçue.
+
+```catala
+déclaration énumération DestructionDécisionsR8211_8:
+  -- DestructionLe contenu date
+  -- DestructionDonnéeInconnue
+
+déclaration champ d'application ConservationDécisionsR8211_8:
+  entrée date_d_application contenu date
+  entrée date_de_transmission_de_la_décision_par_le_greffe contenu optionnel de date
+  résultat date_de_destruction contenu DestructionDécisionsR8211_8
+
+champ d'application ConservationDécisionsR8211_8:
+  # LEGIARTI000031355894, version applicable du 2015-10-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-24|
+  # TODO juridique : le texte ne fixe pas la convention quand l'anniversaire tombe un 29 février
+  # d'une année non bissextile ; on retient le dernier jour du mois, écart d'un jour au plus.
+  définition date_de_destruction égal à
+    selon date_de_transmission_de_la_décision_par_le_greffe sous forme
+    # LEGIARTI000031355894, alinéa unique : cinq ans après la transmission par le greffe.
+    -- Présent contenu date_de_transmission : DestructionLe contenu (Date.ajout_arrondi_inférieur de date_de_transmission, 5 an)
+    -- Absent : DestructionDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestConservationDécisionsR8211_8TransmissionConnue:
+  cas champ d'application ConservationDécisionsR8211_8
+
+champ d'application TestConservationDécisionsR8211_8TransmissionConnue:
+  # LEGIARTI000031355894, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : décision transmise le 2016-03-15 ; 2016-03-15 + 5 ans = 2021-03-15.
+  définition cas.date_de_transmission_de_la_décision_par_le_greffe égal à Présent contenu |2016-03-15|
+  assertion cas.date_de_destruction = DestructionLe contenu |2021-03-15|
+
+#[test]
+déclaration champ d'application TestConservationDécisionsR8211_8DonnéeInconnue:
+  cas champ d'application ConservationDécisionsR8211_8
+
+champ d'application TestConservationDécisionsR8211_8DonnéeInconnue:
+  # LEGIARTI000031355894, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : décision non reçue (Absent) ; aucune date de destruction ne peut être calculée.
+  définition cas.date_de_transmission_de_la_décision_par_le_greffe égal à Absent
+  assertion cas.date_de_destruction = DestructionDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestConservationDécisionsR8211_8AnniversaireNonBissextile:
+  cas champ d'application ConservationDécisionsR8211_8
+
+champ d'application TestConservationDécisionsR8211_8AnniversaireNonBissextile:
+  # LEGIARTI000031355894, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : transmission le 2016-02-29 ; le 2021-02-29 n'existe pas,
+  # la convention retenue ramène au dernier jour du mois, le 2021-02-28.
+  définition cas.date_de_transmission_de_la_décision_par_le_greffe égal à Présent contenu |2016-02-29|
+  assertion cas.date_de_destruction = DestructionLe contenu |2021-02-28|
+```
