@@ -1,0 +1,88 @@
+#### Article L214-10-4|LEGIARTI000032252330
+
+Le dépositaire d'un OPCVM de droit français a son siège social ou est établi en France.
+
+Interface `CmfL214_10_4ImplantationDépositaire@v1`. Version applicable à compter du 2016-03-19, sans date de fin connue.
+
+L'appelant indique la date d'application et, pour le dépositaire, s'il s'agit d'un OPCVM de droit français, s'il a son siège social en France et s'il y est établi ; la sortie distingue le hors-champ, la conformité et la non-conformité à l'exigence d'implantation en France.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CmfL214_10_4ConformitéImplantation:
+  -- ConformeImplantationEnFranceL214_10_4
+  -- NonConformeImplantationHorsFranceL214_10_4
+  -- HorsChampL214_10_4
+
+déclaration champ d'application CmfL214_10_4ImplantationDépositaire:
+  entrée date_d_application contenu date
+  entrée dépositaire_d_un_opcvm_de_droit_français contenu booléen
+  entrée siège_social_en_france contenu booléen
+  entrée établi_en_france contenu booléen
+  résultat conformité_implantation contenu CmfL214_10_4ConformitéImplantation
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL214_10_4ImplantationDépositaire:
+  # LEGIARTI000032252330, version applicable du 2016-03-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-03-19|
+
+  # Article L214-10-4, alinéa unique : l'article ne vise que le dépositaire d'un OPCVM de droit français.
+  définition conformité_implantation sous condition non dépositaire_d_un_opcvm_de_droit_français conséquence égal à HorsChampL214_10_4
+
+  # Article L214-10-4, alinéa unique : « a son siège social ou est établi en France », le « ou » étant inclusif.
+  définition conformité_implantation sous condition dépositaire_d_un_opcvm_de_droit_français et (siège_social_en_france ou établi_en_france) conséquence égal à ConformeImplantationEnFranceL214_10_4
+
+  # Article L214-10-4, alinéa unique : ni siège social ni établissement en France.
+  définition conformité_implantation sous condition dépositaire_d_un_opcvm_de_droit_français et non siège_social_en_france et non établi_en_france conséquence égal à NonConformeImplantationHorsFranceL214_10_4
+
+#[test]
+déclaration champ d'application TestConformeParSiège:
+  cas champ d'application CmfL214_10_4ImplantationDépositaire
+
+champ d'application TestConformeParSiège:
+  # LEGIARTI000032252330, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège en France et établissement hors de France, donc conforme par le siège.
+  définition cas.dépositaire_d_un_opcvm_de_droit_français égal à vrai
+  définition cas.siège_social_en_france égal à vrai
+  définition cas.établi_en_france égal à faux
+  assertion cas.conformité_implantation = ConformeImplantationEnFranceL214_10_4
+
+#[test]
+déclaration champ d'application TestConformeParÉtablissement:
+  cas champ d'application CmfL214_10_4ImplantationDépositaire
+
+champ d'application TestConformeParÉtablissement:
+  # LEGIARTI000032252330, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège hors de France mais établi en France, donc conforme par l'établissement.
+  définition cas.dépositaire_d_un_opcvm_de_droit_français égal à vrai
+  définition cas.siège_social_en_france égal à faux
+  définition cas.établi_en_france égal à vrai
+  assertion cas.conformité_implantation = ConformeImplantationEnFranceL214_10_4
+
+#[test]
+déclaration champ d'application TestNonConforme:
+  cas champ d'application CmfL214_10_4ImplantationDépositaire
+
+champ d'application TestNonConforme:
+  # LEGIARTI000032252330, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni siège social ni établissement en France.
+  définition cas.dépositaire_d_un_opcvm_de_droit_français égal à vrai
+  définition cas.siège_social_en_france égal à faux
+  définition cas.établi_en_france égal à faux
+  assertion cas.conformité_implantation = NonConformeImplantationHorsFranceL214_10_4
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  cas champ d'application CmfL214_10_4ImplantationDépositaire
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000032252330, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépositaire d'un autre OPCVM, même implanté en France, donc hors champ.
+  définition cas.dépositaire_d_un_opcvm_de_droit_français égal à faux
+  définition cas.siège_social_en_france égal à vrai
+  définition cas.établi_en_france égal à vrai
+  assertion cas.conformité_implantation = HorsChampL214_10_4
+```
