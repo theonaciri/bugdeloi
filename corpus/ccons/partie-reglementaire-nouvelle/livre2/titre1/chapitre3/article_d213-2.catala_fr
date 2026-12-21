@@ -1,0 +1,80 @@
+#### Article D213-2|LEGIARTI000032807210
+
+Le délai mentionné à l'article L. 213-1 est fixé à dix ans à compter de la conclusion du contrat lorsque la livraison du bien ou l'exécution de la prestation est immédiate. Dans le cas contraire, le délai court à compter de la conclusion du contrat jusqu'à la date de livraison du bien ou de l'exécution de la prestation et pendant une durée de dix ans à compter de celle-ci.
+
+Interface `ConsoD213_2@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoD213_2SituationDeLivraisonOuExecution:
+  -- LivraisonOuExecutionImmediate
+  -- LivraisonOuExecutionDiffereeLe contenu date
+  -- LivraisonOuExecutionNonIntervenue
+  -- DateDeLivraisonOuExecutionInconnue
+
+déclaration champ d'application ConsoD213_2:
+  entrée date_d_application contenu date
+  entrée date_conclusion_du_contrat contenu date
+  entrée situation_de_livraison_ou_execution contenu ConsoD213_2SituationDeLivraisonOuExecution
+  résultat date_de_fin_du_delai contenu optionnel de date
+
+champ d'application ConsoD213_2:
+  # LEGIARTI000032807210, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # Article D213-2 : dix ans sont comptés en années calendaires, jamais en 3650 jours.
+  définition date_de_fin_du_delai égal à
+    selon situation_de_livraison_ou_execution sous forme
+    # Article D213-2, premier alinéa : dix ans à compter de la conclusion du contrat lorsque la livraison ou l’exécution est immédiate.
+    -- LivraisonOuExecutionImmediate : Présent contenu (Date.ajout_arrondi_inférieur de date_conclusion_du_contrat, 10 an)
+    # Article D213-2, second alinéa : dix ans à compter de la livraison ou de l’exécution ; la période antérieure fait partie du délai.
+    -- LivraisonOuExecutionDiffereeLe contenu date_de_livraison_ou_execution : Présent contenu (Date.ajout_arrondi_inférieur de date_de_livraison_ou_execution, 10 an)
+    -- LivraisonOuExecutionNonIntervenue : Absent
+    -- DateDeLivraisonOuExecutionInconnue : Absent
+
+#[test]
+déclaration champ d'application TestConsoD213_2LivraisonImmediate:
+  cas champ d'application ConsoD213_2
+
+champ d'application TestConsoD213_2LivraisonImmediate:
+  # LEGIARTI000032807210, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2016-03-15 + dix ans = 2026-03-15.
+  définition cas.date_conclusion_du_contrat égal à |2016-03-15|
+  définition cas.situation_de_livraison_ou_execution égal à LivraisonOuExecutionImmediate
+  assertion cas.date_de_fin_du_delai = Présent contenu |2026-03-15|
+
+#[test]
+déclaration champ d'application TestConsoD213_2LivraisonDifferee:
+  cas champ d'application ConsoD213_2
+
+champ d'application TestConsoD213_2LivraisonDifferee:
+  # LEGIARTI000032807210, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2016-05-10 + dix ans = 2026-05-10.
+  définition cas.date_conclusion_du_contrat égal à |2016-03-15|
+  définition cas.situation_de_livraison_ou_execution égal à LivraisonOuExecutionDiffereeLe contenu |2016-05-10|
+  assertion cas.date_de_fin_du_delai = Présent contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestConsoD213_2LivraisonNonIntervenue:
+  cas champ d'application ConsoD213_2
+
+champ d'application TestConsoD213_2LivraisonNonIntervenue:
+  # LEGIARTI000032807210, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune date de livraison connue.
+  définition cas.date_conclusion_du_contrat égal à |2016-03-15|
+  définition cas.situation_de_livraison_ou_execution égal à LivraisonOuExecutionNonIntervenue
+  assertion cas.date_de_fin_du_delai = Absent
+
+#[test]
+déclaration champ d'application TestConsoD213_2DateDeLivraisonInconnue:
+  cas champ d'application ConsoD213_2
+
+champ d'application TestConsoD213_2DateDeLivraisonInconnue:
+  # LEGIARTI000032807210, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de livraison ou d’exécution est inconnue.
+  définition cas.date_conclusion_du_contrat égal à |2016-03-15|
+  définition cas.situation_de_livraison_ou_execution égal à DateDeLivraisonOuExecutionInconnue
+  assertion cas.date_de_fin_du_delai = Absent
+```

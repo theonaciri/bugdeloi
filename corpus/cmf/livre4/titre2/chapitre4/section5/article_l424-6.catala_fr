@@ -1,0 +1,119 @@
+#### Article L424-6|LEGIARTI000032786195
+
+Au sens de la présente section, l'expression : " petite et moyenne entreprises " désigne des sociétés dont la capitalisation boursière moyenne a été inférieure à un montant fixé par décret sur la base des cotations de fin d'année civile au cours des trois dernières années civiles.
+
+Interface `CmfL424_6@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+La qualification ne vise que les sociétés ; une personne morale qui n'est pas une société est hors champ. La capitalisation moyenne triennale et le montant fixé par décret sont reçus en entrée : si l'une des deux valeurs manque, la qualification est à qualifier ; sinon, la société est une PME seulement si sa capitalisation est strictement inférieure au montant.
+
+```catala
+déclaration énumération CmfL424_6Qualification:
+  -- CmfL424_6EstPetiteEtMoyenneEntreprise
+  -- CmfL424_6NEstPasPetiteEtMoyenneEntreprise
+  -- CmfL424_6QualificationÀQualifier
+  -- CmfL424_6QualificationHorsChamp
+
+déclaration champ d'application CmfL424_6:
+  entrée date_d_application contenu date
+  entrée est_une_societe contenu booléen
+  entrée capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles contenu optionnel de argent
+  entrée montant_fixe_par_decret contenu optionnel de argent
+  résultat qualification_petite_et_moyenne_entreprise contenu CmfL424_6Qualification
+
+champ d'application CmfL424_6:
+  # LEGIARTI000032786195, version applicable du 2018-01-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # Article L424-6, alinéa unique : la définition ne vise que les sociétés ; une personne morale qui n'est pas une société est hors champ.
+  définition qualification_petite_et_moyenne_entreprise sous condition non est_une_societe conséquence égal à CmfL424_6QualificationHorsChamp
+
+  # Article L424-6, alinéa unique : capitalisation moyenne triennale comparée au montant fixé par décret ; à défaut, qualification à qualifier.
+  définition qualification_petite_et_moyenne_entreprise sous condition est_une_societe conséquence égal à
+    selon capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles sous forme
+    -- Absent : CmfL424_6QualificationÀQualifier
+    -- Présent contenu capitalisation :
+      (selon montant_fixe_par_decret sous forme
+      -- Absent : CmfL424_6QualificationÀQualifier
+      -- Présent contenu montant :
+        # Article L424-6, alinéa unique : « inférieure » ; une capitalisation égale au montant n'est pas une PME.
+        si capitalisation < montant alors CmfL424_6EstPetiteEtMoyenneEntreprise
+        sinon CmfL424_6NEstPasPetiteEtMoyenneEntreprise)
+
+#[test]
+déclaration champ d'application TestCmfL424_6SousLeMontant:
+  cas champ d'application CmfL424_6
+
+champ d'application TestCmfL424_6SousLeMontant:
+  # LEGIARTI000032786195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 500 € < 2 000 €.
+  définition cas.est_une_societe égal à vrai
+  définition cas.capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles égal à Présent contenu 1 500 €
+  définition cas.montant_fixe_par_decret égal à Présent contenu 2 000 €
+  assertion cas.qualification_petite_et_moyenne_entreprise = CmfL424_6EstPetiteEtMoyenneEntreprise
+
+#[test]
+déclaration champ d'application TestCmfL424_6EgalAuMontant:
+  cas champ d'application CmfL424_6
+
+champ d'application TestCmfL424_6EgalAuMontant:
+  # LEGIARTI000032786195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € = 2 000 €, la condition « inférieure » n'est pas remplie.
+  définition cas.est_une_societe égal à vrai
+  définition cas.capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles égal à Présent contenu 2 000 €
+  définition cas.montant_fixe_par_decret égal à Présent contenu 2 000 €
+  assertion cas.qualification_petite_et_moyenne_entreprise = CmfL424_6NEstPasPetiteEtMoyenneEntreprise
+
+#[test]
+déclaration champ d'application TestCmfL424_6AuDessusDuMontant:
+  cas champ d'application CmfL424_6
+
+champ d'application TestCmfL424_6AuDessusDuMontant:
+  # LEGIARTI000032786195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 500 € > 2 000 €.
+  définition cas.est_une_societe égal à vrai
+  définition cas.capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles égal à Présent contenu 2 500 €
+  définition cas.montant_fixe_par_decret égal à Présent contenu 2 000 €
+  assertion cas.qualification_petite_et_moyenne_entreprise = CmfL424_6NEstPasPetiteEtMoyenneEntreprise
+
+#[test]
+déclaration champ d'application TestCmfL424_6CapitalisationAbsente:
+  cas champ d'application CmfL424_6
+
+champ d'application TestCmfL424_6CapitalisationAbsente:
+  # LEGIARTI000032786195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capitalisation absente, la qualification est à qualifier.
+  définition cas.est_une_societe égal à vrai
+  définition cas.capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles égal à Absent
+  définition cas.montant_fixe_par_decret égal à Présent contenu 2 000 €
+  assertion cas.qualification_petite_et_moyenne_entreprise = CmfL424_6QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestCmfL424_6MontantAbsent:
+  cas champ d'application CmfL424_6
+
+champ d'application TestCmfL424_6MontantAbsent:
+  # LEGIARTI000032786195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant absent, la qualification est à qualifier.
+  définition cas.est_une_societe égal à vrai
+  définition cas.capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles égal à Présent contenu 1 500 €
+  définition cas.montant_fixe_par_decret égal à Absent
+  assertion cas.qualification_petite_et_moyenne_entreprise = CmfL424_6QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestCmfL424_6PersonneMoraleNonSociete:
+  cas champ d'application CmfL424_6
+
+champ d'application TestCmfL424_6PersonneMoraleNonSociete:
+  # LEGIARTI000032786195, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne morale non société, hors champ même sans données de calcul.
+  définition cas.est_une_societe égal à faux
+  définition cas.capitalisation_boursiere_moyenne_des_trois_dernieres_annees_civiles égal à Absent
+  définition cas.montant_fixe_par_decret égal à Absent
+  assertion cas.qualification_petite_et_moyenne_entreprise = CmfL424_6QualificationHorsChamp
+```

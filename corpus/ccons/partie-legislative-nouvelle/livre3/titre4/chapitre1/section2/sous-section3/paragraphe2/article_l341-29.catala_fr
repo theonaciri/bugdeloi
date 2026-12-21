@@ -1,0 +1,144 @@
+#### Article L341-29|LEGIARTI000032303411
+
+Le fait pour le prêteur ou l'intermédiaire de crédit qui fournit un service de conseil prévu à l'article L. 313-13 de ne pas remettre à l'emprunteur une recommandation personnalisée ou de lui remettre une recommandation ne répondant pas aux exigences de l'article L. 313-13 est puni d'une amende de 30 000 euros.
+
+Interface `ConsoL341_29@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+Le prêteur ou l’intermédiaire de crédit fournissant un service de conseil est sanctionné lorsqu’il ne remet pas de recommandation personnalisée ou qu’il en remet une non conforme à l’article L. 313-13 ; la sortie distingue l’infraction, l’absence d’infraction, le cas à qualifier et le hors-champ.
+
+```catala
+déclaration énumération L341_29Qualite:
+  -- L341_29PreteurOuIntermediaireAvecServiceConseil
+  -- L341_29AutreQualite
+
+déclaration énumération L341_29Remise:
+  -- L341_29Remise
+  -- L341_29NonRemise
+  -- L341_29RemiseInconnue
+
+déclaration énumération L341_29Issue:
+  -- L341_29InfractionEtablie
+  -- L341_29AucuneInfraction
+  -- L341_29AQualifier
+  -- L341_29HorsChamp
+
+déclaration champ d'application ConsoL341_29:
+  entrée date_d_application contenu date
+  entrée qualite_personne contenu L341_29Qualite
+  entrée remise_recommandation contenu L341_29Remise
+  entrée appréciation_recommandation_conforme_L313_13 contenu optionnel de booléen
+  résultat issue contenu L341_29Issue
+  résultat amende_euros contenu optionnel de argent
+
+champ d'application ConsoL341_29:
+  # LEGIARTI000032303411, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-29 : l’amende ne vise que le prêteur ou l’intermédiaire de crédit fournissant un service de conseil ; une autre qualité est hors champ.
+  définition issue sous condition (qualite_personne = L341_29AutreQualite) conséquence égal à L341_29HorsChamp
+  définition amende_euros sous condition (qualite_personne = L341_29AutreQualite) conséquence égal à Absent
+
+  # Article L341-29 : la non-remise d’une recommandation personnalisée est punie de 30 000 euros d’amende.
+  définition issue sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29NonRemise) conséquence égal à L341_29InfractionEtablie
+  définition amende_euros sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29NonRemise) conséquence égal à Présent contenu 30 000 €
+
+  # Article L341-29 : l’état de la remise est inconnu ; l’issue reste à qualifier.
+  définition issue sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29RemiseInconnue) conséquence égal à L341_29AQualifier
+  définition amende_euros sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29RemiseInconnue) conséquence égal à Absent
+
+  # Article L341-29 : la conformité de la recommandation à l’article L. 313-13 n’est pas connue ; l’issue reste à qualifier.
+  définition issue sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29Remise) et (appréciation_recommandation_conforme_L313_13 = Absent) conséquence égal à L341_29AQualifier
+  définition amende_euros sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29Remise) et (appréciation_recommandation_conforme_L313_13 = Absent) conséquence égal à Absent
+
+  # Article L341-29 : la recommandation remise ne répond pas aux exigences de l’article L. 313-13 ; amende de 30 000 euros.
+  définition issue sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29Remise) et (appréciation_recommandation_conforme_L313_13 = Présent contenu faux) conséquence égal à L341_29InfractionEtablie
+  définition amende_euros sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29Remise) et (appréciation_recommandation_conforme_L313_13 = Présent contenu faux) conséquence égal à Présent contenu 30 000 €
+
+  # Article L341-29 : la recommandation remise répond aux exigences de l’article L. 313-13 ; aucune amende.
+  définition issue sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29Remise) et (appréciation_recommandation_conforme_L313_13 = Présent contenu vrai) conséquence égal à L341_29AucuneInfraction
+  définition amende_euros sous condition (qualite_personne = L341_29PreteurOuIntermediaireAvecServiceConseil) et (remise_recommandation = L341_29Remise) et (appréciation_recommandation_conforme_L313_13 = Présent contenu vrai) conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestL341_29HorsChamp:
+  dossier champ d'application ConsoL341_29
+
+champ d'application TestL341_29HorsChamp:
+  # LEGIARTI000032303411, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité hors champ l’emporte sur la non-remise et sur l’appréciation défavorable.
+  définition dossier.qualite_personne égal à L341_29AutreQualite
+  définition dossier.remise_recommandation égal à L341_29NonRemise
+  définition dossier.appréciation_recommandation_conforme_L313_13 égal à Présent contenu faux
+  assertion dossier.issue = L341_29HorsChamp
+  assertion dossier.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestL341_29NonRemise:
+  dossier champ d'application ConsoL341_29
+
+champ d'application TestL341_29NonRemise:
+  # LEGIARTI000032303411, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la non-remise l’emporte sur une appréciation favorable.
+  définition dossier.qualite_personne égal à L341_29PreteurOuIntermediaireAvecServiceConseil
+  définition dossier.remise_recommandation égal à L341_29NonRemise
+  définition dossier.appréciation_recommandation_conforme_L313_13 égal à Présent contenu vrai
+  assertion dossier.issue = L341_29InfractionEtablie
+  assertion dossier.amende_euros = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestL341_29RemiseInconnue:
+  dossier champ d'application ConsoL341_29
+
+champ d'application TestL341_29RemiseInconnue:
+  # LEGIARTI000032303411, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état inconnu de la remise l’emporte sur une appréciation défavorable.
+  définition dossier.qualite_personne égal à L341_29PreteurOuIntermediaireAvecServiceConseil
+  définition dossier.remise_recommandation égal à L341_29RemiseInconnue
+  définition dossier.appréciation_recommandation_conforme_L313_13 égal à Présent contenu faux
+  assertion dossier.issue = L341_29AQualifier
+  assertion dossier.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestL341_29AppreciationAbsente:
+  dossier champ d'application ConsoL341_29
+
+champ d'application TestL341_29AppreciationAbsente:
+  # LEGIARTI000032303411, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la conformité n’est pas connue.
+  définition dossier.qualite_personne égal à L341_29PreteurOuIntermediaireAvecServiceConseil
+  définition dossier.remise_recommandation égal à L341_29Remise
+  définition dossier.appréciation_recommandation_conforme_L313_13 égal à Absent
+  assertion dossier.issue = L341_29AQualifier
+  assertion dossier.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestL341_29AppreciationFausse:
+  dossier champ d'application ConsoL341_29
+
+champ d'application TestL341_29AppreciationFausse:
+  # LEGIARTI000032303411, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la recommandation remise n’est pas conforme.
+  définition dossier.qualite_personne égal à L341_29PreteurOuIntermediaireAvecServiceConseil
+  définition dossier.remise_recommandation égal à L341_29Remise
+  définition dossier.appréciation_recommandation_conforme_L313_13 égal à Présent contenu faux
+  assertion dossier.issue = L341_29InfractionEtablie
+  assertion dossier.amende_euros = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestL341_29AppreciationVraie:
+  dossier champ d'application ConsoL341_29
+
+champ d'application TestL341_29AppreciationVraie:
+  # LEGIARTI000032303411, date de début de la version : le cas s’applique dès le premier jour.
+  définition dossier.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la recommandation remise est conforme.
+  définition dossier.qualite_personne égal à L341_29PreteurOuIntermediaireAvecServiceConseil
+  définition dossier.remise_recommandation égal à L341_29Remise
+  définition dossier.appréciation_recommandation_conforme_L313_13 égal à Présent contenu vrai
+  assertion dossier.issue = L341_29AucuneInfraction
+  assertion dossier.amende_euros = Absent
+```

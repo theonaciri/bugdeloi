@@ -1,0 +1,128 @@
+#### Article L4743-3|LEGIARTI000032376308
+
+Est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros le fait de ne pas se conformer aux mesures prises par l'agent de contrôle en application de l'article L. 4733-2 ou de l'article L. 4733-3.
+
+Interface `TravL47433PeinesMéconnaissanceMesures@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’existence éventuelle de mesures prises par l’agent de contrôle en application des articles L. 4733-2 ou L. 4733-3 et la non-conformité éventuelle à ces mesures. La sortie distingue le hors-champ, l’absence de peine au titre de cet article, les peines fixées par le texte et le cas qui reste à qualifier. Les peines prononcées et les règles de concours restent externes.
+
+```catala
+déclaration structure TravL47433Peines:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération TravL47433Issue:
+  -- TravL47433PeinesPrévues contenu TravL47433Peines
+  -- TravL47433AucunePeineAuTitreDeCetArticle
+  -- TravL47433HorsChamp
+  -- TravL47433PeineÀQualifier
+
+déclaration champ d'application TravL47433PeinesMéconnaissanceMesures:
+  entrée date_d_application contenu date
+  entrée mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 contenu optionnel de booléen
+  entrée non_conformité_aux_mesures_prises contenu optionnel de booléen
+  résultat issue_de_la_peine contenu TravL47433Issue
+
+champ d'application TravL47433PeinesMéconnaissanceMesures:
+  # LEGIARTI000032376308, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4743-3 : l’existence des mesures prises est inconnue, la peine reste à qualifier.
+  définition issue_de_la_peine sous condition
+    (mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Absent)
+    conséquence égal à TravL47433PeineÀQualifier
+
+  # Article L4743-3 : la peine ne s’applique qu’aux mesures prises en application des articles L. 4733-2 ou L. 4733-3.
+  définition issue_de_la_peine sous condition
+    (mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu faux)
+    conséquence égal à TravL47433HorsChamp
+
+  # Article L4743-3, alinéa unique : le manquement établi est puni des peines fixées par le texte.
+  définition issue_de_la_peine sous condition
+    (mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu vrai) et
+    (non_conformité_aux_mesures_prises = Présent contenu vrai)
+    conséquence égal à
+      TravL47433PeinesPrévues contenu TravL47433Peines {
+        # Article L4743-3, alinéa unique : « un emprisonnement d'un an ».
+        -- emprisonnement: 1 an
+        # Article L4743-3, alinéa unique : « une amende de 3 750 euros ».
+        -- amende: 3 750 €
+      }
+
+  # Article L4743-3, alinéa unique : aucune non-conformité n’est établie, aucune peine n’est due au titre de cet article.
+  définition issue_de_la_peine sous condition
+    (mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu vrai) et
+    (non_conformité_aux_mesures_prises = Présent contenu faux)
+    conséquence égal à TravL47433AucunePeineAuTitreDeCetArticle
+
+  # Article L4743-3 : l’état de la non-conformité est inconnu, la peine reste à qualifier.
+  définition issue_de_la_peine sous condition
+    (mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 = Présent contenu vrai) et
+    (non_conformité_aux_mesures_prises = Absent)
+    conséquence égal à TravL47433PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47433PeinesPrevues:
+  cas champ d'application TravL47433PeinesMéconnaissanceMesures
+
+champ d'application TestTravL47433PeinesPrevues:
+  # LEGIARTI000032376308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : mesures existantes et non-conformité établie, valeurs absentes du texte.
+  définition cas.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu vrai
+  définition cas.non_conformité_aux_mesures_prises égal à Présent contenu vrai
+  assertion cas.issue_de_la_peine = TravL47433PeinesPrévues contenu TravL47433Peines {
+    # Article L4743-3, alinéa unique : « un emprisonnement d'un an ».
+    -- emprisonnement: 1 an
+    # Article L4743-3, alinéa unique : « une amende de 3 750 euros ».
+    -- amende: 3 750 €
+  }
+
+#[test]
+déclaration champ d'application TestTravL47433HorsChamp:
+  cas champ d'application TravL47433PeinesMéconnaissanceMesures
+
+champ d'application TestTravL47433HorsChamp:
+  # LEGIARTI000032376308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seule l’absence de mesures est testée, la non-conformité reste établie.
+  définition cas.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu faux
+  définition cas.non_conformité_aux_mesures_prises égal à Présent contenu vrai
+  assertion cas.issue_de_la_peine = TravL47433HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47433MesuresInconnues:
+  cas champ d'application TravL47433PeinesMéconnaissanceMesures
+
+champ d'application TestTravL47433MesuresInconnues:
+  # LEGIARTI000032376308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seule l’existence des mesures est inconnue, la non-conformité reste établie.
+  définition cas.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Absent
+  définition cas.non_conformité_aux_mesures_prises égal à Présent contenu vrai
+  assertion cas.issue_de_la_peine = TravL47433PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47433AucunePeine:
+  cas champ d'application TravL47433PeinesMéconnaissanceMesures
+
+champ d'application TestTravL47433AucunePeine:
+  # LEGIARTI000032376308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les mesures existent, mais aucune non-conformité n’est établie.
+  définition cas.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu vrai
+  définition cas.non_conformité_aux_mesures_prises égal à Présent contenu faux
+  assertion cas.issue_de_la_peine = TravL47433AucunePeineAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestTravL47433NonConformiteInconnue:
+  cas champ d'application TravL47433PeinesMéconnaissanceMesures
+
+champ d'application TestTravL47433NonConformiteInconnue:
+  # LEGIARTI000032376308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les mesures existent, mais l’état de la non-conformité est inconnu.
+  définition cas.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4733_2_ou_de_l_article_L_4733_3 égal à Présent contenu vrai
+  définition cas.non_conformité_aux_mesures_prises égal à Absent
+  assertion cas.issue_de_la_peine = TravL47433PeineÀQualifier
+```

@@ -1,0 +1,147 @@
+#### Article L8114-6|LEGIARTI000032375321
+
+Lorsqu'elle a été acceptée par l'auteur de l'infraction, la proposition de transaction est soumise à l'homologation du procureur de la République. L'acte par lequel le procureur de la République homologue la proposition de transaction est interruptif de la prescription de l'action publique. L'action publique est éteinte lorsque l'auteur de l'infraction a exécuté dans les délais impartis l'intégralité des obligations résultant pour lui de l'acceptation de la transaction.
+
+Interface `TravailL8114_6@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'acceptation de la transaction par l'auteur, l'état daté de l'homologation du procureur et l'exécution des obligations. La sortie indique si l'homologation est requise, si elle interrompt la prescription de l'action publique et si l'action publique est éteinte.
+
+```catala
+déclaration énumération TravailL8114_6Homologation:
+  -- TravailL8114_6HomologationLe contenu date
+  -- TravailL8114_6HomologationNonIntervenue
+  -- TravailL8114_6HomologationDateInconnue
+
+déclaration énumération TravailL8114_6ExécutionObligations:
+  -- TravailL8114_6ExécutionIntégraleDansDélais
+  -- TravailL8114_6ExécutionNonIntégraleOuTardive
+  -- TravailL8114_6ExécutionDateInconnue
+
+déclaration énumération TravailL8114_6EffetInterruptifPrescription:
+  -- TravailL8114_6PrescriptionInterrompue
+  -- TravailL8114_6PrescriptionNonInterrompue
+  -- TravailL8114_6PrescriptionÀQualifier
+  -- TravailL8114_6PrescriptionHorsChamp
+
+déclaration énumération TravailL8114_6IssueActionPublique:
+  -- TravailL8114_6ActionPubliqueÉteinte
+  -- TravailL8114_6ActionPubliqueNonÉteinte
+  -- TravailL8114_6ActionPubliqueÀQualifier
+  -- TravailL8114_6ActionPubliqueHorsChamp
+
+déclaration champ d'application TravailL8114_6:
+  entrée date_d_application contenu date
+  entrée transaction_acceptée_par_auteur contenu booléen
+  entrée homologation_procureur contenu TravailL8114_6Homologation
+  entrée exécution_obligations contenu TravailL8114_6ExécutionObligations
+  résultat soumission_homologation_requise contenu booléen
+  résultat homologation_interrompt_prescription contenu TravailL8114_6EffetInterruptifPrescription
+  résultat issue_action_publique contenu TravailL8114_6IssueActionPublique
+
+champ d'application TravailL8114_6:
+  # LEGIARTI000032375321, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L8114-6, première phrase : l'acceptation par l'auteur soumet la proposition à homologation.
+  définition soumission_homologation_requise sous condition transaction_acceptée_par_auteur conséquence égal à vrai
+
+  # Article L8114-6, première phrase : hors acceptation, cet alinéa ne prévoit pas de soumission.
+  définition soumission_homologation_requise sous condition non transaction_acceptée_par_auteur conséquence égal à faux
+
+  # Article L8114-6, deuxième phrase : l'acte d'homologation est interruptif de la prescription de l'action publique.
+  définition homologation_interrompt_prescription sous condition transaction_acceptée_par_auteur conséquence égal à
+    selon homologation_procureur sous forme
+    # Article L8114-6, deuxième phrase : une homologation datée et déjà intervenue au jour d'application interrompt la prescription.
+    -- TravailL8114_6HomologationLe contenu date_homologation : si date_homologation > date_d_application alors TravailL8114_6PrescriptionÀQualifier sinon TravailL8114_6PrescriptionInterrompue
+    # Article L8114-6, deuxième phrase : sans homologation intervenue, la prescription n'est pas interrompue.
+    -- TravailL8114_6HomologationNonIntervenue : TravailL8114_6PrescriptionNonInterrompue
+    # Article L8114-6, deuxième phrase : date inconnue, l'effet interruptif reste à qualifier.
+    -- TravailL8114_6HomologationDateInconnue : TravailL8114_6PrescriptionÀQualifier
+
+  # Article L8114-6, deuxième phrase : sans acceptation, l'effet interruptif est hors champ.
+  définition homologation_interrompt_prescription sous condition non transaction_acceptée_par_auteur conséquence égal à TravailL8114_6PrescriptionHorsChamp
+
+  # Article L8114-6, troisième phrase : l'exécution intégrale dans les délais éteint l'action publique.
+  définition issue_action_publique sous condition transaction_acceptée_par_auteur et (exécution_obligations = TravailL8114_6ExécutionIntégraleDansDélais) conséquence égal à TravailL8114_6ActionPubliqueÉteinte
+
+  # Article L8114-6, troisième phrase : une exécution non intégrale ou tardive ne l'éteint pas.
+  définition issue_action_publique sous condition transaction_acceptée_par_auteur et (exécution_obligations = TravailL8114_6ExécutionNonIntégraleOuTardive) conséquence égal à TravailL8114_6ActionPubliqueNonÉteinte
+
+  # Article L8114-6, troisième phrase : exécution inconnue, l'issue reste à qualifier.
+  définition issue_action_publique sous condition transaction_acceptée_par_auteur et (exécution_obligations = TravailL8114_6ExécutionDateInconnue) conséquence égal à TravailL8114_6ActionPubliqueÀQualifier
+
+  # Article L8114-6, troisième phrase : sans acceptation, l'extinction est hors champ.
+  définition issue_action_publique sous condition non transaction_acceptée_par_auteur conséquence égal à TravailL8114_6ActionPubliqueHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL8114_6DateEgale:
+  cas champ d'application TravailL8114_6
+
+champ d'application TestTravailL8114_6DateEgale:
+  # LEGIARTI000032375321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : transaction acceptée, homologation datée au jour d'application, exécution intégrale.
+  définition cas.transaction_acceptée_par_auteur égal à vrai
+  définition cas.homologation_procureur égal à TravailL8114_6HomologationLe contenu |2016-07-01|
+  définition cas.exécution_obligations égal à TravailL8114_6ExécutionIntégraleDansDélais
+  assertion cas.soumission_homologation_requise = vrai
+  assertion cas.homologation_interrompt_prescription = TravailL8114_6PrescriptionInterrompue
+  assertion cas.issue_action_publique = TravailL8114_6ActionPubliqueÉteinte
+
+#[test]
+déclaration champ d'application TestTravailL8114_6DatePosterieure:
+  cas champ d'application TravailL8114_6
+
+champ d'application TestTravailL8114_6DatePosterieure:
+  # Cas d’essai synthétique : homologation postérieure au jour d'application, exécution tardive.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.transaction_acceptée_par_auteur égal à vrai
+  définition cas.homologation_procureur égal à TravailL8114_6HomologationLe contenu |2016-07-02|
+  définition cas.exécution_obligations égal à TravailL8114_6ExécutionNonIntégraleOuTardive
+  assertion cas.soumission_homologation_requise = vrai
+  assertion cas.homologation_interrompt_prescription = TravailL8114_6PrescriptionÀQualifier
+  assertion cas.issue_action_publique = TravailL8114_6ActionPubliqueNonÉteinte
+
+#[test]
+déclaration champ d'application TestTravailL8114_6Inconnues:
+  cas champ d'application TravailL8114_6
+
+champ d'application TestTravailL8114_6Inconnues:
+  # Cas d’essai synthétique : dates et état d'exécution inconnus.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.transaction_acceptée_par_auteur égal à vrai
+  définition cas.homologation_procureur égal à TravailL8114_6HomologationDateInconnue
+  définition cas.exécution_obligations égal à TravailL8114_6ExécutionDateInconnue
+  assertion cas.soumission_homologation_requise = vrai
+  assertion cas.homologation_interrompt_prescription = TravailL8114_6PrescriptionÀQualifier
+  assertion cas.issue_action_publique = TravailL8114_6ActionPubliqueÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL8114_6NonIntervenue:
+  cas champ d'application TravailL8114_6
+
+champ d'application TestTravailL8114_6NonIntervenue:
+  # Cas d’essai synthétique : homologation non intervenue, exécution intégrale.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.transaction_acceptée_par_auteur égal à vrai
+  définition cas.homologation_procureur égal à TravailL8114_6HomologationNonIntervenue
+  définition cas.exécution_obligations égal à TravailL8114_6ExécutionIntégraleDansDélais
+  assertion cas.soumission_homologation_requise = vrai
+  assertion cas.homologation_interrompt_prescription = TravailL8114_6PrescriptionNonInterrompue
+  # Lecture retenue : l'extinction suit l'acceptation et l'exécution intégrale, non l'homologation.
+  assertion cas.issue_action_publique = TravailL8114_6ActionPubliqueÉteinte
+
+#[test]
+déclaration champ d'application TestTravailL8114_6NonAcceptee:
+  cas champ d'application TravailL8114_6
+
+champ d'application TestTravailL8114_6NonAcceptee:
+  # Cas d’essai synthétique : transaction non acceptée, malgré une homologation et une exécution intégrale.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.transaction_acceptée_par_auteur égal à faux
+  définition cas.homologation_procureur égal à TravailL8114_6HomologationLe contenu |2016-07-01|
+  définition cas.exécution_obligations égal à TravailL8114_6ExécutionIntégraleDansDélais
+  assertion cas.soumission_homologation_requise = faux
+  assertion cas.homologation_interrompt_prescription = TravailL8114_6PrescriptionHorsChamp
+  assertion cas.issue_action_publique = TravailL8114_6ActionPubliqueHorsChamp
+```

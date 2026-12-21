@@ -1,0 +1,303 @@
+#### Article L1441-5|LEGIARTI000032344974
+
+A peine d'irrecevabilité, les contestations relatives à la répartition du nombre des sièges, opérée en application de l'article L. 1441-4, sont formées devant le Conseil d'Etat par une organisation syndicale ou professionnelle dans un délai de quinze jours à compter de sa publication.
+
+Interface `TravL14415ContestationRepartitionSieges@v1`. Version applicable à compter du 2017-02-01, sans date de fin connue.
+
+Cette interface qualifie une contestation relative à la répartition des sièges. L’ambiguïté du point de départ du délai de quinze jours est rendue par `TravL14415IssueÀQualifier` lorsque les deux lectures divergent et qu’aucune appréciation n’est fournie.
+
+```catala
+déclaration énumération TravL14415PublicationDeLaRepartition:
+  -- TravL14415PubliéeLe contenu date
+  -- TravL14415NonPubliée
+  -- TravL14415DateDePublicationInconnue
+
+déclaration énumération TravL14415FormationDeLaContestation:
+  -- TravL14415ContestationForméeLe contenu date
+  -- TravL14415ContestationNonFormée
+  -- TravL14415DateDeContestationInconnue
+
+déclaration énumération TravL14415LecturePointDeDépart:
+  -- TravL14415JourDePublicationInclus
+  -- TravL14415JourDePublicationExclu
+
+déclaration énumération TravL14415Issue:
+  -- TravL14415IssueRecevable
+  -- TravL14415IssueIrrecevable
+  -- TravL14415IssueAucuneContestation
+  -- TravL14415IssueDélaiNonCommencé
+  -- TravL14415IssueHorsChamp
+  -- TravL14415IssueÀQualifier
+  -- TravL14415IssueDonnéeManquante
+
+déclaration champ d'application TravL14415ContestationRepartitionSieges:
+  entrée date_d_application contenu date
+  entrée objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 contenu booléen
+  entrée contestation_formée_par_une_organisation_syndicale_ou_professionnelle contenu booléen
+  entrée contestation_portée_devant_le_conseil_d_état contenu booléen
+  entrée publication_de_la_répartition contenu TravL14415PublicationDeLaRepartition
+  entrée formation_de_la_contestation contenu TravL14415FormationDeLaContestation
+  entrée appréciation_point_de_départ_du_délai contenu optionnel de TravL14415LecturePointDeDépart
+  résultat issue_contestation contenu TravL14415Issue
+
+champ d'application TravL14415ContestationRepartitionSieges:
+  # Article L1441-5, version applicable du 2017-02-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2017-02-01|
+
+  # Article L1441-5 : à peine d’irrecevabilité, la contestation doit entrer dans le champ, être formée par une organisation syndicale ou professionnelle et portée devant le Conseil d’État.
+  définition issue_contestation égal à
+    si non objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 alors TravL14415IssueHorsChamp
+    sinon si (non contestation_formée_par_une_organisation_syndicale_ou_professionnelle) ou (non contestation_portée_devant_le_conseil_d_état) alors TravL14415IssueIrrecevable
+    sinon si publication_de_la_répartition = TravL14415NonPubliée alors TravL14415IssueDélaiNonCommencé
+    sinon si formation_de_la_contestation = TravL14415ContestationNonFormée alors TravL14415IssueAucuneContestation
+    sinon si (publication_de_la_répartition = TravL14415DateDePublicationInconnue) ou (formation_de_la_contestation = TravL14415DateDeContestationInconnue) alors TravL14415IssueDonnéeManquante
+    sinon
+      selon publication_de_la_répartition sous forme
+      -- TravL14415PubliéeLe contenu date_de_publication :
+        (selon formation_de_la_contestation sous forme
+         -- TravL14415ContestationForméeLe contenu date_de_contestation :
+           (si (date_de_publication > date_d_application) ou (date_de_contestation > date_d_application) alors TravL14415IssueÀQualifier
+            sinon si date_de_contestation < date_de_publication alors TravL14415IssueÀQualifier
+            # Article L1441-5 : le jour de publication est inclus ; l’échéance est le quatorzième jour suivant.
+            sinon si appréciation_point_de_départ_du_délai = Présent contenu TravL14415JourDePublicationInclus alors
+              (si date_de_contestation <= (Date.ajout_arrondi_inférieur de date_de_publication, 14 jour) alors TravL14415IssueRecevable sinon TravL14415IssueIrrecevable)
+            # Article L1441-5 : le jour de publication est exclu ; l’échéance est le quinzième jour suivant.
+            sinon si appréciation_point_de_départ_du_délai = Présent contenu TravL14415JourDePublicationExclu alors
+              (si date_de_contestation <= (Date.ajout_arrondi_inférieur de date_de_publication, 15 jour) alors TravL14415IssueRecevable sinon TravL14415IssueIrrecevable)
+            # Article L1441-5 : sans appréciation, les deux lectures sont comparées ; 14 jours pour la lecture inclusive.
+            sinon
+              (si date_de_contestation <= (Date.ajout_arrondi_inférieur de date_de_publication, 14 jour) alors TravL14415IssueRecevable
+               # Article L1441-5 : 15 jours pour la lecture exclusive.
+               sinon si date_de_contestation > (Date.ajout_arrondi_inférieur de date_de_publication, 15 jour) alors TravL14415IssueIrrecevable
+               sinon TravL14415IssueÀQualifier))
+         -- TravL14415ContestationNonFormée : TravL14415IssueAucuneContestation
+         -- TravL14415DateDeContestationInconnue : TravL14415IssueDonnéeManquante)
+      -- TravL14415NonPubliée : TravL14415IssueDélaiNonCommencé
+      -- TravL14415DateDePublicationInconnue : TravL14415IssueDonnéeManquante
+
+#[test]
+déclaration champ d'application TestTravL14415BorneDeVersion:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415BorneDeVersion:
+  # LEGIARTI000032344974, date de début de la version : l’assertion de date est vérifiée au premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : aucune date de fait n’est fournie ; la non-publication prime sur l’absence de contestation.
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415NonPubliée
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationNonFormée
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueDélaiNonCommencé
+
+#[test]
+déclaration champ d'application TestTravL14415CasDeBase:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415CasDeBase:
+  # Cas d’essai synthétique : publication le 2 mars 2026, contestation le 16 mars 2026 ; les deux lectures donnent une contestation recevable.
+  définition cas.date_d_application égal à |2026-03-16|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-16|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueRecevable
+
+#[test]
+déclaration champ d'application TestTravL14415AmbiguiteSansAppreciation:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415AmbiguiteSansAppreciation:
+  # Cas du candidat AMBIGUITE : publication le 2 mars 2026, contestation le 17 mars 2026 ; les deux lectures divergent.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-17|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL14415LectureIncluse:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415LectureIncluse:
+  # Cas d’essai synthétique : avec le jour de publication inclus, l’échéance est le 16 mars 2026 ; la contestation du 17 mars est tardive.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-17|
+  définition cas.appréciation_point_de_départ_du_délai égal à Présent contenu TravL14415JourDePublicationInclus
+  assertion cas.issue_contestation = TravL14415IssueIrrecevable
+
+#[test]
+déclaration champ d'application TestTravL14415LectureExclue:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415LectureExclue:
+  # Cas d’essai synthétique : avec le jour de publication exclu, l’échéance est le 17 mars 2026 ; la contestation du 17 mars est recevable.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-17|
+  définition cas.appréciation_point_de_départ_du_délai égal à Présent contenu TravL14415JourDePublicationExclu
+  assertion cas.issue_contestation = TravL14415IssueRecevable
+
+#[test]
+déclaration champ d'application TestTravL14415ContestationTardive:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415ContestationTardive:
+  # Cas d’essai synthétique : contestation du 18 mars 2026, après l’échéance la plus favorable du 17 mars.
+  définition cas.date_d_application égal à |2026-03-18|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-18|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueIrrecevable
+
+#[test]
+déclaration champ d'application TestTravL14415ContestationAnterieureALaPublication:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415ContestationAnterieureALaPublication:
+  # Cas d’essai synthétique : contestation du 2 mars 2026, antérieure à la publication du 10 mars 2026.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-10|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-02|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL14415DateDeContestationFuture:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415DateDeContestationFuture:
+  # Cas d’essai synthétique : contestation datée du 10 mars 2026, postérieure à la date d’évaluation du 9 mars 2026.
+  définition cas.date_d_application égal à |2026-03-09|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-10|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL14415DateDePublicationFuture:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415DateDePublicationFuture:
+  # Cas d’essai synthétique : publication datée du 2 mars 2026, postérieure à la date d’évaluation du 1er mars 2026.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-03|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL14415AucuneContestationPrioritaire:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415AucuneContestationPrioritaire:
+  # Cas d’essai synthétique : l’absence de contestation est connue, même si la date de publication est inconnue.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415DateDePublicationInconnue
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationNonFormée
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueAucuneContestation
+
+#[test]
+déclaration champ d'application TestTravL14415PublicationInconnue:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415PublicationInconnue:
+  # Cas d’essai synthétique : contestation formée, mais date de publication inconnue.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415DateDePublicationInconnue
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-17|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueDonnéeManquante
+
+#[test]
+déclaration champ d'application TestTravL14415ContestationInconnue:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415ContestationInconnue:
+  # Cas d’essai synthétique : publication connue, mais date de contestation inconnue.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415DateDeContestationInconnue
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueDonnéeManquante
+
+#[test]
+déclaration champ d'application TestTravL14415HorsChamp:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415HorsChamp:
+  # Cas d’essai synthétique : la contestation ne porte pas sur la répartition des sièges.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à faux
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-17|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueHorsChamp
+
+#[test]
+déclaration champ d'application TestTravL14415IrrecevableOrganisation:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415IrrecevableOrganisation:
+  # Cas d’essai synthétique : contestation formée par une autre organisation ; l’irrecevabilité prime sur les dates inconnues.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à faux
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à vrai
+  définition cas.publication_de_la_répartition égal à TravL14415DateDePublicationInconnue
+  définition cas.formation_de_la_contestation égal à TravL14415DateDeContestationInconnue
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueIrrecevable
+
+#[test]
+déclaration champ d'application TestTravL14415IrrecevableCompetence:
+  cas champ d'application TravL14415ContestationRepartitionSieges
+
+champ d'application TestTravL14415IrrecevableCompetence:
+  # Cas d’essai synthétique : contestation portée devant une autre juridiction que le Conseil d’État.
+  définition cas.date_d_application égal à |2026-03-17|
+  définition cas.objet_de_la_contestation_est_la_répartition_du_nombre_des_sièges_en_application_de_l_article_l1441_4 égal à vrai
+  définition cas.contestation_formée_par_une_organisation_syndicale_ou_professionnelle égal à vrai
+  définition cas.contestation_portée_devant_le_conseil_d_état égal à faux
+  définition cas.publication_de_la_répartition égal à TravL14415PubliéeLe contenu |2026-03-02|
+  définition cas.formation_de_la_contestation égal à TravL14415ContestationForméeLe contenu |2026-03-17|
+  définition cas.appréciation_point_de_départ_du_délai égal à Absent
+  assertion cas.issue_contestation = TravL14415IssueIrrecevable
+```

@@ -1,0 +1,137 @@
+#### Article L321-1|LEGIARTI000032786002
+
+Les services d'investissement portent sur les instruments financiers énumérés à l'article L. 211-1 et sur les unités mentionnées à l'article L. 229-7 du code de l'environnement et comprennent les services et activités suivants : 1. La réception et la transmission d'ordres pour le compte de tiers ; 2. L'exécution d'ordres pour le compte de tiers ; 3. La négociation pour compte propre ; 4. La gestion de portefeuille pour le compte de tiers ; 5. Le conseil en investissement ; 6-1. La prise ferme ; 6-2. Le placement garanti ; 7. Le placement non garanti ; 8. L'exploitation d'un système multilatéral de négociation au sens de l'article L. 424-1 ; 9. L'exploitation d'un système organisé de négociation au sens de l'article L. 425-1. Un décret précise la définition de ces services. Les services rendus à l'Etat et à la Banque de France, dans le cadre des politiques de gestion de la monnaie, des taux de change, de la dette publique et des réserves de l'Etat ne sont pas soumis aux dispositions du présent code applicables aux services d'investissement mentionnés au présent article.
+
+Interface `CmfL321_1@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualification du service au regard de la liste des services d'investissement du présent article (optionnelle), le fait que le service est rendu à l'État ou à la Banque de France, et son rattachement (optionnel) au cadre des politiques de gestion de la monnaie, des taux de change, de la dette publique et des réserves de l'État. La sortie indique si les dispositions du présent code applicables aux services d'investissement mentionnés à l'article L. 321-1 sont écartées, ne s'appliquent pas, si le service est hors champ, ou si une appréciation nécessaire manque.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueExclusionL321_1:
+  -- ExclusionEtatBanqueDeFranceApplicableL321_1
+  -- ExclusionEtatBanqueDeFranceNonApplicableL321_1
+  -- ExclusionEtatBanqueDeFranceHorsChampL321_1
+  -- ExclusionEtatBanqueDeFranceÀQualifierL321_1
+
+déclaration champ d'application CmfL321_1:
+  entrée date_d_application contenu date
+  entrée appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article contenu optionnel de booléen
+  entrée service_rendu_à_l_état_ou_à_la_banque_de_france contenu booléen
+  entrée appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état contenu optionnel de booléen
+  résultat exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement contenu IssueExclusionL321_1
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL321_1:
+  # LEGIARTI000032786002, version applicable du 2018-01-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # Article L321-1, dernier alinéa : « Les services rendus à l'Etat et à la Banque de France, dans le cadre des politiques de gestion de la monnaie, des taux de change, de la dette publique et des réserves de l'Etat ne sont pas soumis aux dispositions du présent code applicables aux services d'investissement mentionnés au présent article. »
+  définition exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement égal à
+    si appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article = Absent alors
+      ExclusionEtatBanqueDeFranceÀQualifierL321_1
+    # Article L321-1, chapeau : le service n'entre pas dans les services d'investissement énumérés au présent article.
+    sinon si appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article = Présent contenu faux alors
+      ExclusionEtatBanqueDeFranceHorsChampL321_1
+    # Article L321-1, dernier alinéa : le service n'est pas rendu à l'État ou à la Banque de France ; l'exclusion ne peut pas s'appliquer, même si le cadre des politiques n'est pas renseigné.
+    sinon si non service_rendu_à_l_état_ou_à_la_banque_de_france alors
+      ExclusionEtatBanqueDeFranceNonApplicableL321_1
+    # Article L321-1, dernier alinéa : le rattachement au cadre des politiques n'est pas qualifié.
+    sinon si appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état = Absent alors
+      ExclusionEtatBanqueDeFranceÀQualifierL321_1
+    # Article L321-1, dernier alinéa : service rendu à l'État ou à la Banque de France dans le cadre des politiques visées, il n'est pas soumis aux dispositions du présent code applicables aux services d'investissement.
+    sinon si appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état = Présent contenu vrai alors
+      ExclusionEtatBanqueDeFranceApplicableL321_1
+    sinon ExclusionEtatBanqueDeFranceNonApplicableL321_1
+
+#[test]
+déclaration champ d'application TestExclusionApplicableL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionApplicableL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions de l'exclusion sont réunies.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Présent contenu vrai
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à vrai
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Présent contenu vrai
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceApplicableL321_1
+
+#[test]
+déclaration champ d'application TestExclusionHorsChampL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionHorsChampL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le service n'entre pas dans la liste énumérée, l'exclusion est hors champ.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Présent contenu faux
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à vrai
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Présent contenu vrai
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceHorsChampL321_1
+
+#[test]
+déclaration champ d'application TestExclusionServiceNonRenduL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionServiceNonRenduL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le service n'est pas rendu à l'État ou à la Banque de France, l'exclusion ne s'applique pas.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Présent contenu vrai
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à faux
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Présent contenu vrai
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceNonApplicableL321_1
+
+#[test]
+déclaration champ d'application TestExclusionHorsCadreL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionHorsCadreL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le service n'est pas rattaché au cadre des politiques visées, l'exclusion ne s'applique pas.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Présent contenu vrai
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à vrai
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Présent contenu faux
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceNonApplicableL321_1
+
+#[test]
+déclaration champ d'application TestExclusionListeNonQualifiéeL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionListeNonQualifiéeL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la liste des services d'investissement n'est pas qualifiée.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Absent
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à vrai
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Présent contenu vrai
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceÀQualifierL321_1
+
+#[test]
+déclaration champ d'application TestExclusionCadreNonQualifiéL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionCadreNonQualifiéL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le cadre des politiques n'est pas qualifié alors que le service est rendu à l'État ou à la Banque de France.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Présent contenu vrai
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à vrai
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Absent
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceÀQualifierL321_1
+
+#[test]
+déclaration champ d'application TestExclusionCadreNonRequisL321_1:
+  cas champ d'application CmfL321_1
+
+champ d'application TestExclusionCadreNonRequisL321_1:
+  # LEGIARTI000032786002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le service n'étant pas rendu à l'État ou à la Banque de France, le cadre des politiques, non qualifié, ne peut pas changer l'issue.
+  définition cas.appréciation_service_entre_dans_les_services_d_investissement_énumérés_au_présent_article égal à Présent contenu vrai
+  définition cas.service_rendu_à_l_état_ou_à_la_banque_de_france égal à faux
+  définition cas.appréciation_service_rendu_dans_le_cadre_des_politiques_de_gestion_de_la_monnaie_des_taux_de_change_de_la_dette_publique_et_des_réserves_de_l_état égal à Absent
+  assertion cas.exclusion_des_dispositions_du_code_applicables_aux_services_d_investissement = ExclusionEtatBanqueDeFranceNonApplicableL321_1
+```

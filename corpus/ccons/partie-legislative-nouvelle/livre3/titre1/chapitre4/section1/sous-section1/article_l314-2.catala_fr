@@ -1,0 +1,79 @@
+#### Article L314-2|LEGIARTI000032303347
+
+Pour les contrats de crédit qui prévoient un amortissement échelonné, le taux effectif global doit être calculé en tenant compte des modalités de l'amortissement de la créance.
+
+Interface `ConsoL314_2@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue. L’appelant fournit la date d’application, l’indicateur d’amortissement échelonné et l’appréciation reçue sur le TEG ; la sortie distingue hors-champ, à qualifier, conformité et non-conformité.
+
+```catala
+déclaration énumération L314_2Issue:
+  -- L314_2Conforme
+  -- L314_2NonConforme
+  -- L314_2AQualifier
+  -- L314_2HorsChamp
+
+déclaration champ d'application ConsoL314_2:
+  entrée date_d_application contenu date
+  entrée contrat_credit_amortissement_echelonne contenu booléen
+  entrée appréciation_teg_tient_compte_des_modalites_amortissement contenu optionnel de booléen
+  résultat issue contenu L314_2Issue
+
+champ d'application ConsoL314_2:
+  # LEGIARTI000032303347, version applicable du 2016-10-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+
+  # Article L314-2, alinéa unique : sans amortissement échelonné, l’article ne pose aucune obligation de méthode.
+  définition issue sous condition non contrat_credit_amortissement_echelonne conséquence égal à L314_2HorsChamp
+
+  # Article L314-2, alinéa unique : dans le champ, l’appréciation du TEG est requise mais absente.
+  définition issue sous condition contrat_credit_amortissement_echelonne et (appréciation_teg_tient_compte_des_modalites_amortissement = Absent) conséquence égal à L314_2AQualifier
+
+  # Article L314-2, alinéa unique : dans le champ, le TEG tient compte des modalités de l’amortissement.
+  définition issue sous condition contrat_credit_amortissement_echelonne et (appréciation_teg_tient_compte_des_modalites_amortissement = Présent contenu vrai) conséquence égal à L314_2Conforme
+
+  # Article L314-2, alinéa unique : dans le champ, le TEG ne tient pas compte des modalités de l’amortissement.
+  définition issue sous condition contrat_credit_amortissement_echelonne et (appréciation_teg_tient_compte_des_modalites_amortissement = Présent contenu faux) conséquence égal à L314_2NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL314_2HorsChamp:
+  cas champ d'application ConsoL314_2
+
+champ d'application TestConsoL314_2HorsChamp:
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : contrat sans amortissement échelonné ; la sortie attendue est L314_2HorsChamp.
+  définition cas.contrat_credit_amortissement_echelonne égal à faux
+  définition cas.appréciation_teg_tient_compte_des_modalites_amortissement égal à Absent
+  assertion cas.issue = L314_2HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL314_2AQualifier:
+  cas champ d'application ConsoL314_2
+
+champ d'application TestConsoL314_2AQualifier:
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : contrat à amortissement échelonné et appréciation absente ; la sortie attendue est L314_2AQualifier.
+  définition cas.contrat_credit_amortissement_echelonne égal à vrai
+  définition cas.appréciation_teg_tient_compte_des_modalites_amortissement égal à Absent
+  assertion cas.issue = L314_2AQualifier
+
+#[test]
+déclaration champ d'application TestConsoL314_2Conforme:
+  cas champ d'application ConsoL314_2
+
+champ d'application TestConsoL314_2Conforme:
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : contrat à amortissement échelonné et appréciation favorable ; la sortie attendue est L314_2Conforme.
+  définition cas.contrat_credit_amortissement_echelonne égal à vrai
+  définition cas.appréciation_teg_tient_compte_des_modalites_amortissement égal à Présent contenu vrai
+  assertion cas.issue = L314_2Conforme
+
+#[test]
+déclaration champ d'application TestConsoL314_2NonConforme:
+  cas champ d'application ConsoL314_2
+
+champ d'application TestConsoL314_2NonConforme:
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : contrat à amortissement échelonné et appréciation défavorable ; la sortie attendue est L314_2NonConforme.
+  définition cas.contrat_credit_amortissement_echelonne égal à vrai
+  définition cas.appréciation_teg_tient_compte_des_modalites_amortissement égal à Présent contenu faux
+  assertion cas.issue = L314_2NonConforme
+```

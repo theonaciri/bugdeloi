@@ -1,0 +1,189 @@
+#### Article R315-2|LEGIARTI000032723277
+
+Lorsque la création de l'établissement public est liée à la mise en place d'un nouvel équipement ou à une extension importante au sens de l'article D. 313-2, d'un équipement existant sur le territoire d'une commune dont cet établissement ne relève pas, cette mesure ne peut être prise qu'après avis du conseil municipal de cette commune.
+
+Interface `AvisConseilMunicipalCreationR315_2@v1`. Version applicable à compter du 2016-06-18, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, les deux faits qui déterminent si l’avis est requis, ainsi que les dates de l’avis et de la mesure de création ; la sortie indique si l’avis est requis et qualifie la régularité chronologique de la mesure.
+
+```catala
+déclaration énumération CasfR315_2DateDeLAvis:
+  -- AvisRenduLe contenu date
+  -- AucunAvisRendu
+  -- DateDeLAvisInconnue
+
+déclaration énumération CasfR315_2DateDeLaMesure:
+  -- MesurePriseLe contenu date
+  -- MesureNonEncorePrise
+  -- DateDeLaMesureInconnue
+
+déclaration énumération CasfR315_2Régularité:
+  -- MesurePriseAprèsAvis
+  -- MesurePriseSansAvisPréalable
+  -- AvisNonRequis
+  -- MesurePasEncorePrise
+  -- RégularitéÀQualifier
+
+déclaration champ d'application AvisConseilMunicipalCreationR315_2:
+  entrée date_d_application contenu date
+  entrée création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 contenu booléen
+  entrée équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas contenu booléen
+  entrée date_de_l_avis_du_conseil_municipal contenu CasfR315_2DateDeLAvis
+  entrée date_de_la_mesure_de_création contenu CasfR315_2DateDeLaMesure
+  résultat avis_du_conseil_municipal_requis contenu booléen
+  résultat régularité_de_la_mesure contenu CasfR315_2Régularité
+
+champ d'application AvisConseilMunicipalCreationR315_2:
+  # LEGIARTI000032723277, version applicable du 2016-06-18 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-06-18|
+
+  # Article R315-2, alinéa unique : l’avis n’est requis que si les deux conditions sont réunies.
+  définition avis_du_conseil_municipal_requis égal à
+    création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 et équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas
+
+  # Article R315-2, alinéa unique : « ne peut être prise qu’après avis » impose un avis strictement antérieur.
+  définition régularité_de_la_mesure égal à
+    si non avis_du_conseil_municipal_requis alors AvisNonRequis
+    sinon (
+      selon date_de_la_mesure_de_création sous forme
+        -- MesureNonEncorePrise : MesurePasEncorePrise
+        -- DateDeLaMesureInconnue : RégularitéÀQualifier
+        -- MesurePriseLe contenu date_mesure :
+          (selon date_de_l_avis_du_conseil_municipal sous forme
+            -- AucunAvisRendu : MesurePriseSansAvisPréalable
+            -- DateDeLAvisInconnue : RégularitéÀQualifier
+            -- AvisRenduLe contenu date_avis :
+              (si date_avis < date_mesure alors MesurePriseAprèsAvis
+               sinon (si date_avis = date_mesure alors RégularitéÀQualifier
+                      sinon MesurePriseSansAvisPréalable)))
+    )
+
+#[test]
+déclaration champ d'application TestR315_2AvisNonRequisCreationNonLiee:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2AvisNonRequisCreationNonLiee:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la création n’est pas liée à l’équipement.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à faux
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AucunAvisRendu
+  définition cas.date_de_la_mesure_de_création égal à MesurePriseLe contenu |2016-02-10|
+  assertion cas.avis_du_conseil_municipal_requis = faux
+  assertion cas.régularité_de_la_mesure = AvisNonRequis
+
+#[test]
+déclaration champ d'application TestR315_2AvisNonRequisEquipementHorsCommuneFaux:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2AvisNonRequisEquipementHorsCommuneFaux:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’équipement n’est pas situé sur le territoire d’une commune dont l’établissement ne relève pas.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à faux
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AucunAvisRendu
+  définition cas.date_de_la_mesure_de_création égal à MesureNonEncorePrise
+  assertion cas.avis_du_conseil_municipal_requis = faux
+  assertion cas.régularité_de_la_mesure = AvisNonRequis
+
+#[test]
+déclaration champ d'application TestR315_2MesureNonEncorePrise:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2MesureNonEncorePrise:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’avis est requis mais la mesure n’est pas encore prise.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AucunAvisRendu
+  définition cas.date_de_la_mesure_de_création égal à MesureNonEncorePrise
+  assertion cas.avis_du_conseil_municipal_requis = vrai
+  assertion cas.régularité_de_la_mesure = MesurePasEncorePrise
+
+#[test]
+déclaration champ d'application TestR315_2MesurePriseAprèsAvis:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2MesurePriseAprèsAvis:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’avis du 10 janvier précède la mesure du 10 février.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AvisRenduLe contenu |2016-01-10|
+  définition cas.date_de_la_mesure_de_création égal à MesurePriseLe contenu |2016-02-10|
+  assertion cas.régularité_de_la_mesure = MesurePriseAprèsAvis
+
+#[test]
+déclaration champ d'application TestR315_2MesurePriseSansAvis:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2MesurePriseSansAvis:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun avis n’a été rendu avant la mesure.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AucunAvisRendu
+  définition cas.date_de_la_mesure_de_création égal à MesurePriseLe contenu |2016-02-10|
+  assertion cas.régularité_de_la_mesure = MesurePriseSansAvisPréalable
+
+#[test]
+déclaration champ d'application TestR315_2MesurePriseAvisPostérieur:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2MesurePriseAvisPostérieur:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’avis du 10 mars est postérieur à la mesure du 10 février.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AvisRenduLe contenu |2016-03-10|
+  définition cas.date_de_la_mesure_de_création égal à MesurePriseLe contenu |2016-02-10|
+  assertion cas.régularité_de_la_mesure = MesurePriseSansAvisPréalable
+
+#[test]
+déclaration champ d'application TestR315_2DatesÉgales:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2DatesÉgales:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; deux dates égales ne permettent pas d’établir l’ordre dans la journée.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AvisRenduLe contenu |2016-02-10|
+  définition cas.date_de_la_mesure_de_création égal à MesurePriseLe contenu |2016-02-10|
+  assertion cas.régularité_de_la_mesure = RégularitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR315_2DateDeLAvisInconnue:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2DateDeLAvisInconnue:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de l’avis n’est pas connue.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à DateDeLAvisInconnue
+  définition cas.date_de_la_mesure_de_création égal à MesurePriseLe contenu |2016-02-10|
+  assertion cas.régularité_de_la_mesure = RégularitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR315_2DateDeLaMesureInconnue:
+  cas champ d'application AvisConseilMunicipalCreationR315_2
+
+champ d'application TestR315_2DateDeLaMesureInconnue:
+  # LEGIARTI000032723277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de la mesure n’est pas connue.
+  définition cas.création_liée_à_la_mise_en_place_d_un_nouvel_équipement_ou_à_une_extension_importante_au_sens_de_d313_2 égal à vrai
+  définition cas.équipement_existant_situé_sur_le_territoire_d_une_commune_dont_l_établissement_ne_relève_pas égal à vrai
+  définition cas.date_de_l_avis_du_conseil_municipal égal à AvisRenduLe contenu |2016-01-10|
+  définition cas.date_de_la_mesure_de_création égal à DateDeLaMesureInconnue
+  assertion cas.régularité_de_la_mesure = RégularitéÀQualifier
+```

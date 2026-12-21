@@ -1,0 +1,111 @@
+#### Article R312-11|LEGIARTI000032807430
+
+S'il y a paiement de frais et d'intérêts sans amortissement du capital, le contrat comprend un relevé des périodes et conditions de paiement des intérêts débiteurs et des frais annexes récurrents et non récurrents.
+
+Interface `ConsoR312_11@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit les conditions de paiement (frais, intérêts, amortissement du capital) et la présence du relevé dans le contrat ; la sortie indique l'absence d'obligation de relevé, le relevé compris dans le contrat ou le relevé manquant.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoR312_11ObligationRelevé:
+  -- ConsoR312_11SansObligationDeRelevé
+  -- ConsoR312_11RelevéComprisDansLeContrat
+  -- ConsoR312_11RelevéManquant
+
+déclaration champ d'application ConsoR312_11:
+  entrée date_d_application contenu date
+  entrée paiement_de_frais contenu booléen
+  entrée paiement_d_intérêts contenu booléen
+  entrée amortissement_du_capital contenu booléen
+  entrée contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents contenu booléen
+  résultat issue_du_relevé contenu ConsoR312_11ObligationRelevé
+  interne obligation_de_relevé contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR312_11:
+  # LEGIARTI000032807430, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032807430, alinéa unique : « S'il y a paiement de frais et d'intérêts sans amortissement du capital ».
+  définition obligation_de_relevé égal à paiement_de_frais et paiement_d_intérêts et non amortissement_du_capital
+
+  # LEGIARTI000032807430, alinéa unique : hors de cette condition, le contrat n'a pas à comprendre de relevé.
+  définition issue_du_relevé sous condition non obligation_de_relevé conséquence égal à ConsoR312_11SansObligationDeRelevé
+
+  # LEGIARTI000032807430, alinéa unique : « le contrat comprend un relevé des périodes et conditions de paiement des intérêts débiteurs et des frais annexes récurrents et non récurrents ».
+  définition issue_du_relevé sous condition obligation_de_relevé et contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents conséquence égal à ConsoR312_11RelevéComprisDansLeContrat
+
+  # LEGIARTI000032807430, alinéa unique : la condition est remplie mais le contrat ne comprend pas ce relevé.
+  définition issue_du_relevé sous condition obligation_de_relevé et non contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents conséquence égal à ConsoR312_11RelevéManquant
+
+#[test]
+déclaration champ d'application TestConsoR312_11RelevéCompris:
+  cas champ d'application ConsoR312_11
+
+champ d'application TestConsoR312_11RelevéCompris:
+  # LEGIARTI000032807430, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais et intérêts payés, capital non amorti, relevé présent.
+  définition cas.paiement_de_frais égal à vrai
+  définition cas.paiement_d_intérêts égal à vrai
+  définition cas.amortissement_du_capital égal à faux
+  définition cas.contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents égal à vrai
+  assertion cas.issue_du_relevé = ConsoR312_11RelevéComprisDansLeContrat
+
+#[test]
+déclaration champ d'application TestConsoR312_11RelevéManquant:
+  cas champ d'application ConsoR312_11
+
+champ d'application TestConsoR312_11RelevéManquant:
+  # LEGIARTI000032807430, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais et intérêts payés, capital non amorti, relevé absent.
+  définition cas.paiement_de_frais égal à vrai
+  définition cas.paiement_d_intérêts égal à vrai
+  définition cas.amortissement_du_capital égal à faux
+  définition cas.contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents égal à faux
+  assertion cas.issue_du_relevé = ConsoR312_11RelevéManquant
+
+#[test]
+déclaration champ d'application TestConsoR312_11SansPaiementDesFrais:
+  cas champ d'application ConsoR312_11
+
+champ d'application TestConsoR312_11SansPaiementDesFrais:
+  # LEGIARTI000032807430, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le paiement des frais est mis à faux.
+  définition cas.paiement_de_frais égal à faux
+  définition cas.paiement_d_intérêts égal à vrai
+  définition cas.amortissement_du_capital égal à faux
+  définition cas.contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents égal à vrai
+  assertion cas.issue_du_relevé = ConsoR312_11SansObligationDeRelevé
+
+#[test]
+déclaration champ d'application TestConsoR312_11SansPaiementDIntérêts:
+  cas champ d'application ConsoR312_11
+
+champ d'application TestConsoR312_11SansPaiementDIntérêts:
+  # LEGIARTI000032807430, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le paiement des intérêts est mis à faux.
+  définition cas.paiement_de_frais égal à vrai
+  définition cas.paiement_d_intérêts égal à faux
+  définition cas.amortissement_du_capital égal à faux
+  définition cas.contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents égal à vrai
+  assertion cas.issue_du_relevé = ConsoR312_11SansObligationDeRelevé
+
+#[test]
+déclaration champ d'application TestConsoR312_11AvecAmortissementDuCapital:
+  cas champ d'application ConsoR312_11
+
+champ d'application TestConsoR312_11AvecAmortissementDuCapital:
+  # LEGIARTI000032807430, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul l'amortissement du capital est mis à vrai.
+  définition cas.paiement_de_frais égal à vrai
+  définition cas.paiement_d_intérêts égal à vrai
+  définition cas.amortissement_du_capital égal à vrai
+  définition cas.contrat_comprend_un_relevé_des_périodes_et_conditions_de_paiement_des_intérêts_débiteurs_et_des_frais_annexes_récurrents_et_non_récurrents égal à vrai
+  assertion cas.issue_du_relevé = ConsoR312_11SansObligationDeRelevé
+```

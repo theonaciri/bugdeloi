@@ -1,0 +1,221 @@
+#### Article L313-3|LEGIARTI000032316052
+
+Tout document publicitaire mis à disposition de l'emprunteur portant sur l'une des opérations visées à l'article L. 313-1 mentionne que l'emprunteur dispose d'un délai de réflexion de dix jours, que la vente est subordonnée à l'obtention du prêt et que, si celui-ci n'est pas obtenu, le vendeur doit lui rembourser les sommes versées.
+
+Interface `ConsoL313_3@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+L'appelant indique si le document publicitaire est mis à disposition de l'emprunteur et s'il porte sur une opération visée à l'article L. 313-1, ainsi que l'état de chacune des trois mentions obligatoires. La sortie classe le document : hors champ, non conforme (une mention manquante connue l'emporte sur une mention inconnue), donnée inconnue, ou conforme.
+
+```catala
+déclaration énumération ConsoL313_3EtatDeMention:
+  -- ConsoL313_3MentionPresente
+  -- ConsoL313_3MentionManquante
+  -- ConsoL313_3MentionInconnue
+
+déclaration énumération ConsoL313_3Issue:
+  -- ConsoL313_3HorsChamp
+  -- ConsoL313_3DocumentConforme
+  -- ConsoL313_3DocumentNonConforme
+  -- ConsoL313_3DonneeInconnue
+
+déclaration champ d'application ConsoL313_3:
+  entrée date_d_application contenu date
+  entrée document_publicitaire_mis_a_disposition_de_l_emprunteur contenu booléen
+  entrée document_porte_sur_une_operation_visee_a_l_article_l313_1 contenu booléen
+  entrée mention_du_delai_de_reflexion_de_dix_jours contenu ConsoL313_3EtatDeMention
+  entrée mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret contenu ConsoL313_3EtatDeMention
+  entrée mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu contenu ConsoL313_3EtatDeMention
+  résultat issue contenu ConsoL313_3Issue
+  interne dans_le_champ contenu booléen
+  interne une_mention_manque contenu booléen
+  interne une_mention_est_inconnue contenu booléen
+
+champ d'application ConsoL313_3:
+  # LEGIARTI000032316052, version applicable du 2016-10-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+
+  # Article L313-3 : conditions de champ (document publicitaire mis à disposition de l’emprunteur, opération visée à l’article L. 313-1).
+  définition dans_le_champ égal à
+    (document_publicitaire_mis_a_disposition_de_l_emprunteur
+    et document_porte_sur_une_operation_visee_a_l_article_l313_1)
+
+  # Article L313-3 : au moins une des trois mentions obligatoires manque.
+  définition une_mention_manque égal à
+    (mention_du_delai_de_reflexion_de_dix_jours = ConsoL313_3MentionManquante
+    ou mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret = ConsoL313_3MentionManquante
+    ou mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu = ConsoL313_3MentionManquante)
+
+  # Article L313-3 : au moins une des trois mentions obligatoires est inconnue.
+  définition une_mention_est_inconnue égal à
+    (mention_du_delai_de_reflexion_de_dix_jours = ConsoL313_3MentionInconnue
+    ou mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret = ConsoL313_3MentionInconnue
+    ou mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu = ConsoL313_3MentionInconnue)
+
+  # Article L313-3 : hors des conditions de champ, aucune obligation de mention n’est imposée.
+  définition issue sous condition non dans_le_champ conséquence égal à ConsoL313_3HorsChamp
+
+  # Article L313-3 : une mention manquante connue conclut à la non-conformité, avant toute mention inconnue.
+  définition issue sous condition
+    dans_le_champ et une_mention_manque
+    conséquence égal à ConsoL313_3DocumentNonConforme
+
+  # Article L313-3 : sans mention manquante, une mention inconnue laisse la vérification indéterminée.
+  définition issue sous condition
+    dans_le_champ et non une_mention_manque et une_mention_est_inconnue
+    conséquence égal à ConsoL313_3DonneeInconnue
+
+  # Article L313-3 : dans le champ, aucune mention ne manque ni n’est inconnue : les trois sont présentes.
+  définition issue sous condition
+    dans_le_champ et non une_mention_manque et non une_mention_est_inconnue
+    conséquence égal à ConsoL313_3DocumentConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_3DocumentConforme:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3DocumentConforme:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : document publicitaire dans le champ, les trois mentions sont présentes.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3DocumentConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_3HorsChampDocumentPublicitaire:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3HorsChampDocumentPublicitaire:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : le document n’est pas un document publicitaire mis à disposition de l’emprunteur.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à faux
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL313_3HorsChampOperation:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3HorsChampOperation:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : le document ne porte pas sur une opération visée à l’article L. 313-1.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à faux
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionDelaiManquante:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionDelaiManquante:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : seule la mention du délai de réflexion de dix jours manque.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionManquante
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3DocumentNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionVenteManquante:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionVenteManquante:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : seule la mention de subordination de la vente à l’obtention du prêt manque.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionManquante
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3DocumentNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionRemboursementManquante:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionRemboursementManquante:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : seule la mention du remboursement des sommes versées manque.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionManquante
+  assertion cas.issue = ConsoL313_3DocumentNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionDelaiInconnue:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionDelaiInconnue:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : seule la mention du délai de réflexion de dix jours est inconnue.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionInconnue
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionVenteInconnue:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionVenteInconnue:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : seule la mention de subordination de la vente à l’obtention du prêt est inconnue.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionInconnue
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionRemboursementInconnue:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionRemboursementInconnue:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : seule la mention du remboursement des sommes versées est inconnue.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionPresente
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionInconnue
+  assertion cas.issue = ConsoL313_3DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_3MentionManquanteAvantInconnue:
+  cas champ d'application ConsoL313_3
+
+champ d'application TestConsoL313_3MentionManquanteAvantInconnue:
+  # LEGIARTI000032316052, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : une mention manquante et une mention inconnue ; la manquante l’emporte.
+  définition cas.document_publicitaire_mis_a_disposition_de_l_emprunteur égal à vrai
+  définition cas.document_porte_sur_une_operation_visee_a_l_article_l313_1 égal à vrai
+  définition cas.mention_du_delai_de_reflexion_de_dix_jours égal à ConsoL313_3MentionManquante
+  définition cas.mention_que_la_vente_est_subordonnee_a_l_obtention_du_pret égal à ConsoL313_3MentionInconnue
+  définition cas.mention_que_le_vendeur_doit_rembourser_les_sommes_versees_si_le_pret_n_est_pas_obtenu égal à ConsoL313_3MentionPresente
+  assertion cas.issue = ConsoL313_3DocumentNonConforme
+```

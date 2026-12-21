@@ -1,0 +1,228 @@
+#### Article L121-1|LEGIARTI000032227301
+
+Les pratiques commerciales déloyales sont interdites. Une pratique commerciale est déloyale lorsqu'elle est contraire aux exigences de la diligence professionnelle et qu'elle altère ou est susceptible d'altérer de manière substantielle le comportement économique du consommateur normalement informé et raisonnablement attentif et avisé, à l'égard d'un bien ou d'un service. Le caractère déloyal d'une pratique commerciale visant une catégorie particulière de consommateurs ou un groupe de consommateurs vulnérables en raison d'une infirmité mentale ou physique, de leur âge ou de leur crédulité s'apprécie au regard de la capacité moyenne de discernement de la catégorie ou du groupe. Constituent, en particulier, des pratiques commerciales déloyales les pratiques commerciales trompeuses définies aux articles L. 121-2 à L. 121-4 et les pratiques commerciales agressives définies aux articles L. 121-6 et L. 121-7.
+
+Interface `ConsoL121_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL121_1Issue:
+  -- ConsoL121_1PratiqueDéloyaleEtInterdite
+  -- ConsoL121_1PratiqueNonDéloyale
+  -- ConsoL121_1ÀQualifier
+  -- ConsoL121_1HorsChamp
+
+déclaration champ d'application ConsoL121_1:
+  entrée date_d_application contenu date
+  entrée pratique_commerciale contenu booléen
+  entrée appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle contenu optionnel de booléen
+  entrée appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé contenu optionnel de booléen
+  entrée pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 contenu booléen
+  entrée pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 contenu booléen
+  résultat issue contenu ConsoL121_1Issue
+  interne contrariété_connue_fausse contenu booléen
+  interne altération_connue_fausse contenu booléen
+  interne contrariété_connue_vraie contenu booléen
+  interne altération_connue_vraie contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL121_1:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L121-1, premier alinéa : la condition de diligence professionnelle, quand elle est reçue, est prise en compte.
+  définition contrariété_connue_fausse égal à
+    selon appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle sous forme
+    -- Présent contenu valeur : non valeur
+    -- Absent : faux
+
+  # Article L121-1, premier alinéa : même lecture pour l’altération substantielle du comportement économique.
+  définition altération_connue_fausse égal à
+    selon appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé sous forme
+    -- Présent contenu valeur : non valeur
+    -- Absent : faux
+
+  # Article L121-1, premier alinéa : une condition reçue comme remplie.
+  définition contrariété_connue_vraie égal à
+    selon appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle sous forme
+    -- Présent contenu valeur : valeur
+    -- Absent : faux
+
+  # Article L121-1, premier alinéa : une condition reçue comme remplie.
+  définition altération_connue_vraie égal à
+    selon appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé sous forme
+    -- Présent contenu valeur : valeur
+    -- Absent : faux
+
+  définition issue égal à
+    # Article L121-1, premier alinéa : hors champ si la pratique n’est pas commerciale.
+    si non pratique_commerciale alors ConsoL121_1HorsChamp
+    # Article L121-1, quatrième alinéa : les pratiques trompeuses ou agressives sont réputées déloyales.
+    sinon si (pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 ou pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7) alors ConsoL121_1PratiqueDéloyaleEtInterdite
+    # Article L121-1, premier alinéa : les deux conditions générales sont cumulatives, un défaut connu suffit.
+    sinon si (contrariété_connue_fausse ou altération_connue_fausse) alors ConsoL121_1PratiqueNonDéloyale
+    # Article L121-1, premier alinéa : les deux conditions générales réunies caractérisent la déloyauté.
+    sinon si (contrariété_connue_vraie et altération_connue_vraie) alors ConsoL121_1PratiqueDéloyaleEtInterdite
+    # Article L121-1, troisième alinéa : à défaut d’appréciation, la qualification reste à établir.
+    sinon ConsoL121_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL121_1HorsChamp:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1HorsChamp:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : pratique non commerciale ; valeurs choisies pour le test, absentes du texte.
+  # Article L121-1 : la condition de champ n’est pas remplie.
+  définition cas.pratique_commerciale égal à faux
+  # Article L121-1 : aucune appréciation générale n’est choisie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Absent
+  # Article L121-1 : aucune appréciation générale n’est choisie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Absent
+  # Article L121-1, quatrième alinéa : aucune pratique visée n’est retenue.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée n’est retenue.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL121_1PratiqueTrompeuse:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1PratiqueTrompeuse:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : pratique commerciale trompeuse, réputée déloyale ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Absent
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Absent
+  # Article L121-1, quatrième alinéa : pratique trompeuse au sens des articles L. 121-2 à L. 121-4.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à vrai
+  # Article L121-1, quatrième alinéa : pratique agressive non retenue.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1PratiqueDéloyaleEtInterdite
+
+#[test]
+déclaration champ d'application TestConsoL121_1PratiqueAgressive:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1PratiqueAgressive:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : pratique commerciale agressive, réputée déloyale ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Absent
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Absent
+  # Article L121-1, quatrième alinéa : pratique trompeuse non retenue.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : pratique agressive au sens des articles L. 121-6 et L. 121-7.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à vrai
+  assertion cas.issue = ConsoL121_1PratiqueDéloyaleEtInterdite
+
+#[test]
+déclaration champ d'application TestConsoL121_1ContrarieteConnueFausse:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1ContrarieteConnueFausse:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : une condition générale est connue comme non remplie ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1, premier alinéa : condition de diligence connue comme non remplie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Présent contenu faux
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Absent
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1PratiqueNonDéloyale
+
+#[test]
+déclaration champ d'application TestConsoL121_1AlterationConnueFausse:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1AlterationConnueFausse:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’autre condition générale est connue comme non remplie ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Absent
+  # Article L121-1, premier alinéa : altération substantielle connue comme non remplie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Présent contenu faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1PratiqueNonDéloyale
+
+#[test]
+déclaration champ d'application TestConsoL121_1DeuxAppreciationsVraies:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1DeuxAppreciationsVraies:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les deux conditions générales sont remplies ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1, premier alinéa : condition de diligence remplie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Présent contenu vrai
+  # Article L121-1, premier alinéa : altération substantielle remplie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Présent contenu vrai
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1PratiqueDéloyaleEtInterdite
+
+#[test]
+déclaration champ d'application TestConsoL121_1AQualifier:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1AQualifier:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucune appréciation n’est choisie ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Absent
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Absent
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL121_1UneSeuleAppreciationVraie:
+  cas champ d'application ConsoL121_1
+
+champ d'application TestConsoL121_1UneSeuleAppreciationVraie:
+  # LEGIARTI000032227301, version applicable du 2016-07-01 : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : une seule condition est renseignée comme remplie ; valeurs absentes du texte.
+  # Article L121-1 : pratique commerciale dans le champ.
+  définition cas.pratique_commerciale égal à vrai
+  # Article L121-1, premier alinéa : condition de diligence remplie.
+  définition cas.appréciation_contrariété_aux_exigences_de_la_diligence_professionnelle égal à Présent contenu vrai
+  # Article L121-1 : appréciation non choisie.
+  définition cas.appréciation_altération_ou_susceptibilité_d_altérer_de_manière_substantielle_le_comportement_économique_du_consommateur_normalement_informé_et_raisonnablement_attentif_et_avisé égal à Absent
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_trompeuse_au_sens_des_articles_l121_2_à_l121_4 égal à faux
+  # Article L121-1, quatrième alinéa : aucune pratique visée.
+  définition cas.pratique_commerciale_agressive_au_sens_des_articles_l121_6_et_l121_7 égal à faux
+  assertion cas.issue = ConsoL121_1ÀQualifier
+```

@@ -1,0 +1,309 @@
+#### Article R313-2-3|LEGIARTI000032723257
+
+La commission d'information et de sélection se prononce sur le classement des projets à la majorité des voix des membres ayant voix délibérative présents ou représentés. Le président ou les coprésidents conjointement ont voix prépondérante en cas de partage égal des voix. Si les coprésidents ne parviennent pas à un accord pour exercer conjointement leur voix prépondérante, la commission ne procède à aucun classement des projets.
+
+Interface `ClassementProjetsCommissionR313_2_3@v1`. Version applicable à compter du 2016-06-18, sans date de fin connue.
+
+```catala
+déclaration énumération CasfR313_2_3BaseDeMajorité:
+  -- MajoritéDesPrésentsOuReprésentés
+  -- MajoritéDesSuffragesExprimés
+
+déclaration énumération CasfR313_2_3VoixPrépondérante:
+  -- PrépondérancePour
+  -- PrépondéranceContre
+  -- PrépondéranceNonExercée
+  -- DésaccordDesCoprésidents
+  -- SensDeLaPrépondéranceInconnu
+
+déclaration énumération CasfR313_2_3RésultatDuVote:
+  -- ClassementRetenu
+  -- ClassementRejeté
+  -- AucunClassement
+  -- ClassementÀQualifier
+
+déclaration champ d'application ClassementProjetsCommissionR313_2_3:
+  entrée date_d_application contenu date
+  entrée membres_ayant_voix_délibérative_présents_ou_représentés contenu entier
+  entrée voix_pour_le_classement contenu entier
+  entrée voix_contre_le_classement contenu entier
+  entrée voix_prépondérante_du_président_ou_des_coprésidents contenu CasfR313_2_3VoixPrépondérante
+  entrée appréciation_base_de_la_majorité contenu optionnel de CasfR313_2_3BaseDeMajorité
+  interne effectif contenu entier
+  interne aucune_voix_exprimée contenu booléen
+  interne partage_égal_des_voix contenu booléen
+  interne majorité_des_présents_atteinte contenu booléen
+  interne majorité_des_suffrages_exprimés_atteinte contenu booléen
+  interne résultat_majorité_présents contenu CasfR313_2_3RésultatDuVote
+  interne résultat_majorité_exprimés contenu CasfR313_2_3RésultatDuVote
+  interne résultat_en_cas_de_partage contenu CasfR313_2_3RésultatDuVote
+  interne classement_hors_partage contenu CasfR313_2_3RésultatDuVote
+  résultat résultat_du_classement contenu CasfR313_2_3RésultatDuVote
+
+champ d'application ClassementProjetsCommissionR313_2_3:
+  # LEGIARTI000032723257, version applicable du 2016-06-18 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-06-18|
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : effectif des membres ayant voix délibérative présents ou représentés.
+  définition effectif égal à membres_ayant_voix_délibérative_présents_ou_représentés
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : aucune voix pour ni contre n’est exprimée.
+  définition aucune_voix_exprimée égal à
+    voix_pour_le_classement = 0 et voix_contre_le_classement = 0
+
+  # LEGIARTI000032723257, alinéa unique, phrase 2 : partage égal des voix.
+  définition partage_égal_des_voix égal à
+    voix_pour_le_classement = voix_contre_le_classement
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : majorité absolue des membres présents ou représentés, soit strictement plus de la moitié de l’effectif.
+  définition majorité_des_présents_atteinte égal à
+    (2 * voix_pour_le_classement) > effectif
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : majorité des suffrages exprimés, soit plus de voix pour que contre.
+  définition majorité_des_suffrages_exprimés_atteinte égal à
+    voix_pour_le_classement > voix_contre_le_classement
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : résultat de la lecture fondée sur les membres présents ou représentés.
+  définition résultat_majorité_présents égal à
+    si majorité_des_présents_atteinte alors ClassementRetenu sinon ClassementRejeté
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : résultat de la lecture fondée sur les suffrages exprimés.
+  définition résultat_majorité_exprimés égal à
+    si majorité_des_suffrages_exprimés_atteinte alors ClassementRetenu sinon ClassementRejeté
+
+  # LEGIARTI000032723257, alinéa unique, phrases 2 et 3 : en cas de partage égal, la voix prépondérante tranche ; un désaccord des coprésidents empêche tout classement.
+  définition résultat_en_cas_de_partage égal à
+    selon voix_prépondérante_du_président_ou_des_coprésidents sous forme
+    -- PrépondérancePour : ClassementRetenu
+    -- PrépondéranceContre : ClassementRejeté
+    -- DésaccordDesCoprésidents : AucunClassement
+    -- PrépondéranceNonExercée : ClassementÀQualifier
+    -- SensDeLaPrépondéranceInconnu : ClassementÀQualifier
+
+  # LEGIARTI000032723257, alinéa unique, phrase 1 : hors partage égal, les deux lectures concordantes fixent le résultat ; si elles divergent, l’appréciation reçue tranche, sinon le classement reste à qualifier.
+  définition classement_hors_partage égal à
+    si majorité_des_présents_atteinte = majorité_des_suffrages_exprimés_atteinte alors
+      résultat_majorité_présents
+    sinon si appréciation_base_de_la_majorité = Présent contenu MajoritéDesPrésentsOuReprésentés alors
+      résultat_majorité_présents
+    sinon si appréciation_base_de_la_majorité = Présent contenu MajoritéDesSuffragesExprimés alors
+      résultat_majorité_exprimés
+    sinon ClassementÀQualifier
+
+  # LEGIARTI000032723257, alinéa unique, phrases 1 à 3 : décision finale de la commission.
+  définition résultat_du_classement égal à
+    si effectif = 0 alors AucunClassement
+    sinon si aucune_voix_exprimée alors AucunClassement
+    sinon si partage_égal_des_voix alors résultat_en_cas_de_partage
+    sinon classement_hors_partage
+
+#[test]
+déclaration champ d'application TestClassementCommissionMajoriteConcordanteRetenue:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionMajoriteConcordanteRetenue:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 5 membres, 3 voix pour et 1 contre ; les deux lectures donnent la majorité.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 3
+  définition cas.voix_contre_le_classement égal à 1
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementRetenu
+
+#[test]
+déclaration champ d'application TestClassementCommissionMajoriteConcordanteRejetee:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionMajoriteConcordanteRejetee:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 5 membres, 1 voix pour et 3 contre ; les deux lectures rejettent le classement.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 1
+  définition cas.voix_contre_le_classement égal à 3
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondérancePour
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementRejeté
+
+#[test]
+déclaration champ d'application TestClassementCommissionPartagePreponderancePour:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionPartagePreponderancePour:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : partage à 2 voix contre 2, la voix prépondérante s’exerce pour.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondérancePour
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementRetenu
+
+#[test]
+déclaration champ d'application TestClassementCommissionPartagePreponderanceContre:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionPartagePreponderanceContre:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : partage à 2 voix contre 2, la voix prépondérante s’exerce contre.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceContre
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementRejeté
+
+#[test]
+déclaration champ d'application TestClassementCommissionPartageDesaccordCopresidents:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionPartageDesaccordCopresidents:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : partage à 2 voix contre 2 et désaccord des coprésidents.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à DésaccordDesCoprésidents
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = AucunClassement
+
+#[test]
+déclaration champ d'application TestClassementCommissionPartagePreponderanceNonExercée:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionPartagePreponderanceNonExercée:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : partage à 2 voix contre 2, voix prépondérante non exercée.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementÀQualifier
+
+#[test]
+déclaration champ d'application TestClassementCommissionPartageSensInconnu:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionPartageSensInconnu:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : partage à 2 voix contre 2 et sens de la prépondérance inconnu.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à SensDeLaPrépondéranceInconnu
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementÀQualifier
+
+#[test]
+déclaration champ d'application TestClassementCommissionLecturesDivergentesSansAppreciation:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionLecturesDivergentesSansAppreciation:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 10 membres, 3 voix pour et 2 contre ; la majorité des exprimés est atteinte, pas celle des présents.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 10
+  définition cas.voix_pour_le_classement égal à 3
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementÀQualifier
+
+#[test]
+déclaration champ d'application TestClassementCommissionLecturesDivergentesBasePresents:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionLecturesDivergentesBasePresents:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 10 membres, 3 voix pour et 2 contre ; l’appréciation retient la majorité des présents.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 10
+  définition cas.voix_pour_le_classement égal à 3
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesPrésentsOuReprésentés
+  assertion cas.résultat_du_classement = ClassementRejeté
+
+#[test]
+déclaration champ d'application TestClassementCommissionLecturesDivergentesBaseExprimes:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionLecturesDivergentesBaseExprimes:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 10 membres, 3 voix pour et 2 contre ; l’appréciation retient la majorité des suffrages exprimés.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 10
+  définition cas.voix_pour_le_classement égal à 3
+  définition cas.voix_contre_le_classement égal à 2
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesSuffragesExprimés
+  assertion cas.résultat_du_classement = ClassementRetenu
+
+#[test]
+déclaration champ d'application TestClassementCommissionEffectifNul:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionEffectifNul:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : aucun membre ; la voix prépondérante pour ne peut rien classer.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 0
+  définition cas.voix_pour_le_classement égal à 0
+  définition cas.voix_contre_le_classement égal à 0
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondérancePour
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = AucunClassement
+
+#[test]
+déclaration champ d'application TestClassementCommissionAucuneVoixExprimee:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionAucuneVoixExprimee:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 5 membres mais aucune voix pour ni contre ; la voix prépondérante pour ne peut rien classer.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 5
+  définition cas.voix_pour_le_classement égal à 0
+  définition cas.voix_contre_le_classement égal à 0
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondérancePour
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = AucunClassement
+
+#[test]
+déclaration champ d'application TestClassementCommissionMajoritePresentsLimite:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionMajoritePresentsLimite:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 4 membres, 2 voix pour et 1 contre ; 2 n’est pas strictement supérieur à la moitié de 4.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 4
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 1
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesPrésentsOuReprésentés
+  assertion cas.résultat_du_classement = ClassementRejeté
+
+#[test]
+déclaration champ d'application TestClassementCommissionMajoritePresentsAtteinte:
+  cas champ d'application ClassementProjetsCommissionR313_2_3
+
+champ d'application TestClassementCommissionMajoritePresentsAtteinte:
+  # LEGIARTI000032723257, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d’essai synthétique : 3 membres et 2 voix pour ; 2 est strictement supérieur à la moitié de 3.
+  définition cas.membres_ayant_voix_délibérative_présents_ou_représentés égal à 3
+  définition cas.voix_pour_le_classement égal à 2
+  définition cas.voix_contre_le_classement égal à 0
+  définition cas.voix_prépondérante_du_président_ou_des_coprésidents égal à PrépondéranceNonExercée
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion cas.résultat_du_classement = ClassementRetenu
+```
