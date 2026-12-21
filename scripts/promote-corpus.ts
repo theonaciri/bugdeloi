@@ -10,7 +10,7 @@
  * - Promotion : met à jour `article_status` au niveau `N2` et publie un événement dans `event`
  *   (diffusé en direct via PostgreSQL LISTEN/NOTIFY -> SSE).
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { and, eq, inArray, sql } from '../packages/db/node_modules/drizzle-orm'
 import {
@@ -24,6 +24,7 @@ import {
 import { runInSandbox } from '../packages/runner/src/index.ts'
 import { n4ContestFlags, runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
+import { sheetHash } from './corpus-sheet.ts'
 import { type SetAside, splitByLegi } from './lib/promotion-isolation.ts'
 import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
@@ -41,7 +42,21 @@ interface ParsedFile {
   legiarti: string
   prose: string
   hasCatalaCode: boolean
+  sheetSha256: string | null
 }
+
+/** Empreinte annoncée par la fiche `vN` d'un article, ou `null` sans fiche. */
+function sheetSha(legiarti: string, version: number): string | null {
+  const path = join(workdir, `analyses/${legiarti}${version > 1 ? `.v${version}` : ''}.md`)
+  return existsSync(path) ? sheetHash(readFileSync(path, 'utf8')) : null
+}
+
+const sheetVersions = new Map<string, number>()
+for (const file of new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir })) {
+  const [, id, version] = /(LEGIARTI\d{12})\.v(\d+)\.md$/.exec(file) ?? []
+  if (id) sheetVersions.set(id, Math.max(sheetVersions.get(id) ?? 1, Number(version)))
+}
+const latestSheetSha = (legiarti: string) => sheetSha(legiarti, sheetVersions.get(legiarti) ?? 1)
 
 const parsed: ParsedFile[] = []
 const aside: SetAside[] = []
@@ -97,7 +112,8 @@ filesLoop: for (const file of files) {
   for (const key of symbols) seenSymbols.set(key, file)
   for (const legiarti of headings) {
     seenLegiarti.set(legiarti, file)
-    parsed.push({ file, legiarti, prose, hasCatalaCode })
+    const cited = Number(/`\p{Lu}[\p{L}\p{N}_']*@v(\d+)`/u.exec(prose)?.[1] ?? 1)
+    parsed.push({ file, legiarti, prose, hasCatalaCode, sheetSha256: sheetSha(legiarti, cited) })
   }
 }
 
@@ -140,6 +156,7 @@ try {
       num: legalArticle.num,
       code: legalText.shortTitle,
       contentText: legalArticle.contentText,
+      textSha256: legalArticle.textSha256,
     })
     .from(legalArticle)
     .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
@@ -192,8 +209,23 @@ try {
 
   const HIGHER_THAN_N2 = new Set(['N3', 'N4', 'REF'])
   const HIGHER_THAN_N3 = new Set(['N4', 'REF'])
-  const eligibleN3ById = new Map(oracleRes.eligibleN3.map((e) => [e.legiarti, e]))
-  const n4ById = new Map(n4Res.eligibleN4.map((e) => [e.legiarti, e]))
+  // Un oracle ou un dossier N4 commun à un article mis de côté repose en partie sur l'ancien texte : il
+  // n'accorde de nouveau niveau à aucun des articles qu'il couvre.
+  const asideIds = new Set(aside.map((a) => a.legiarti).filter((id) => id !== null))
+  const staleOracles = new Set(
+    oracleRes.eligibleN3.filter((e) => asideIds.has(e.legiarti)).flatMap((e) => e.oracleFiles),
+  )
+  const staleManifests = new Set(
+    n4Res.eligibleN4.filter((e) => asideIds.has(e.legiarti)).map((e) => e.manifestId),
+  )
+  const eligibleN3ById = new Map(
+    oracleRes.eligibleN3
+      .filter((e) => !e.oracleFiles.some((file) => staleOracles.has(file)))
+      .map((e) => [e.legiarti, e]),
+  )
+  const n4ById = new Map(
+    n4Res.eligibleN4.filter((e) => !staleManifests.has(e.manifestId)).map((e) => [e.legiarti, e]),
+  )
   const contestedN4ById = new Map(n4Res.contestedN4.map((e) => [e.legiarti, e]))
   const promotedN2: typeof promoted = []
   const promotedN3: { id: string; code: string; num: string; cases: number; sources: string[] }[] = []
@@ -218,6 +250,19 @@ try {
         ),
       )
     const existingById = new Map(existing.map((row) => [row.articleId, row]))
+    // Le niveau acquis reste affiché, mais la preuve dit qu'elle porte sur un texte dépassé.
+    if (asideIds.size > 0)
+      await tx
+        .update(articleStatus)
+        .set({
+          evidence: sql`${articleStatus.evidence} || ${JSON.stringify({ outdated: { noted_at: now.toISOString() } })}::jsonb`,
+        })
+        .where(
+          and(
+            inArray(articleStatus.articleId, [...asideIds]),
+            sql`not (${articleStatus.evidence} ? 'outdated')`,
+          ),
+        )
     for (const art of promoted) {
       const current = existingById.get(art.id)
       const prevEvidence =
@@ -259,6 +304,7 @@ try {
           verified_at: now.toISOString(),
         },
       }
+      delete evidence.outdated
       if (n3Info) {
         evidence.oracles = {
           files: n3Info.oracleFiles,
@@ -382,9 +428,11 @@ try {
   let promotedN1 = 0
   if (analysisIds.length > 0) {
     const inForceAnalyses = await db
-      .select({ id: legalArticle.id })
+      .select({ id: legalArticle.id, textSha256: legalArticle.textSha256 })
       .from(legalArticle)
       .where(and(inArray(legalArticle.id, analysisIds), articleInForce()))
+      // N1 exige l'empreinte LEGI courante : celle de la dernière version de la fiche.
+      .then((rows) => rows.filter((row) => latestSheetSha(row.id) === row.textSha256))
     const nowN1 = new Date()
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi:promote-corpus'))`)

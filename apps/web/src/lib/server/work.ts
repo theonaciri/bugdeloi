@@ -138,7 +138,7 @@ export async function availableCount(filter: AvailableFilter): Promise<{ returne
 const excerpt = sql<string>`left(regexp_replace(${legalArticle.contentText}, '\\s+', ' ', 'g'), 240)`
 
 /**
- * Tâches à prendre, dans l'ordre exact du guichet : d'abord les tâches rendues (la plus ancienne libération en tête),
+ * Tâches à prendre, dans l'ordre exact du guichet : d'abord les tâches rendues (la plus anciennement prise ou rendue en tête),
  * puis les tâches jamais distribuées (par LEGIARTI).
  */
 export async function availableTasks(

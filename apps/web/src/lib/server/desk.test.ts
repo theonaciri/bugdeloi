@@ -510,7 +510,7 @@ test.skipIf(!reachable)('réservation par tranches, sans plafond de baux actifs 
               leaseDigest: null,
               leaseExpiresAt: null,
               releaseReason: 'other',
-              releasedAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
+              touchedAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
             })
             .where(eq(deskTask.id, id)),
         { accessMode: 'read write' },

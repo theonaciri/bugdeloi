@@ -13,9 +13,9 @@ test('un texte modifié par LEGI ou un article abrogé ne retient pas les autres
   const { valid, aside } = splitByLegi(
     items,
     new Map([
-      ['A', { contentText: 'Le taux est de 2 %.' }],
-      ['B', { contentText: 'Ordures ménagères, sauf cas prévu.' }],
-      ['D', { contentText: 'Le délai est de trois mois.' }],
+      ['A', { contentText: 'Le taux est de 2 %.', textSha256: 'a' }],
+      ['B', { contentText: 'Ordures ménagères, sauf cas prévu.', textSha256: 'b' }],
+      ['D', { contentText: 'Le délai est de trois mois.', textSha256: 'd' }],
     ]),
   )
   expect(valid.map((v) => v.legiarti)).toEqual(['A', 'D'])
@@ -23,4 +23,14 @@ test('un texte modifié par LEGI ou un article abrogé ne retient pas les autres
     ['B', 'text_changed'],
     ['C', 'not_in_force'],
   ])
+})
+
+test('un alinéa retiré par LEGI met la traduction de côté, même si le reste est inclus', () => {
+  const cited = { ...item('A', 'Le taux est de 2 %. Il est doublé la nuit.'), sheetSha256: 'ancienne' }
+  const { valid, aside } = splitByLegi(
+    [cited],
+    new Map([['A', { contentText: 'Le taux est de 2 %.', textSha256: 'nouvelle' }]]),
+  )
+  expect(valid).toEqual([])
+  expect(aside[0]?.reason).toBe('text_changed')
 })

@@ -4,6 +4,8 @@ export interface CorpusItem {
   file: string
   legiarti: string
   prose: string
+  /** Empreinte de la fiche que la traduction cite, si elle existe. */
+  sheetSha256?: string | null
 }
 
 export interface SetAside {
@@ -19,7 +21,7 @@ export interface SetAside {
  */
 export function splitByLegi<T extends CorpusItem>(
   items: T[],
-  inForce: Map<string, { contentText: string }>,
+  inForce: Map<string, { contentText: string; textSha256: string }>,
 ): { valid: T[]; aside: SetAside[] } {
   const valid: T[] = []
   const aside: SetAside[] = []
@@ -36,7 +38,9 @@ export function splitByLegi<T extends CorpusItem>(
       text = normalizeLegalText(item.prose)
       prose.set(item.file, text)
     }
-    if (text.includes(normalizeLegalText(row.contentText))) valid.push(item)
+    // L'inclusion seule accepterait un texte dont LEGI a retiré la fin : la fiche citée donne l'empreinte exacte.
+    const sameSheet = !item.sheetSha256 || item.sheetSha256 === row.textSha256
+    if (sameSheet && text.includes(normalizeLegalText(row.contentText))) valid.push(item)
     else aside.push({ ...base, reason: 'text_changed', detail: 'le texte cité ne correspond plus à LEGI' })
   }
   return { valid, aside }

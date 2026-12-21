@@ -85,10 +85,11 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
         // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
         // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
         or(
-          isNull(deskTask.releasedAt),
+          isNull(deskTask.releaseReason),
+          isNull(deskTask.touchedAt),
           isNull(deskTask.leaseHandle),
           ne(deskTask.leaseHandle, handle.toLowerCase()),
-          lte(deskTask.releasedAt, sql`${time} - ${RETRY_PAUSE}`),
+          lte(deskTask.touchedAt, sql`${time} - ${RETRY_PAUSE}`),
         ),
       ),
     )
@@ -102,6 +103,7 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
     leaseFamily: family,
     leaseStartedAt: time,
     leaseExpiresAt: heartbeatExpiry,
+    touchedAt: time,
     releaseReason: null,
   }
   const returned = { id: deskTask.id, payload: deskTask.payload, expires_at: deskTask.leaseExpiresAt }
@@ -323,7 +325,7 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
               leaseDigest: null,
               leaseExpiresAt: null,
               releaseReason: reason,
-              releasedAt: time,
+              touchedAt: time,
               completedAt: reason === 'submitted' ? time : null,
               submittedLeaseDigest: reason === 'submitted' ? sha256Hex(lease) : null,
             }

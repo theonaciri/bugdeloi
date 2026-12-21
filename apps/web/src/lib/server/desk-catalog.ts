@@ -75,8 +75,8 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
   )
 }
 
-/** Ordre des tâches inscrites, partagé par le guichet et la page /taches : chaque tâche rendue attend son tour. */
-export const returnedTaskOrder = [sql`${deskTask.releasedAt} asc nulls first`, sql`${deskTask.id} asc`]
+/** Ordre des tâches inscrites, partagé par le guichet et la page /taches : une tâche rendue ou abandonnée attend son tour. */
+export const returnedTaskOrder = [sql`${deskTask.touchedAt} asc nulls first`, sql`${deskTask.id} asc`]
 
 /** Écarte les tâches dont une version ou une empreinte LEGI n'est plus courante. */
 export const currentDeskTask = sql`not exists (
