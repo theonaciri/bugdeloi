@@ -1,0 +1,150 @@
+#### Article L312-33|LEGIARTI000032226124
+
+Lorsque la souscription d'une assurance a été exigée par le prêteur et que l'emprunteur a souscrit une assurance auprès de l'assureur de son choix, celui-ci informe le prêteur de toute modification substantielle du contrat d'assurance.
+
+Interface `ConsoL312_33InformationModificationAssurance@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, les deux conditions de champ (assurance exigée par le prêteur, assurance souscrite auprès de l'assureur choisi par l'emprunteur), la qualification reçue de la modification substantielle et la réalisation de l'information par l'assureur ; la sortie `issue` indique si l'information est hors champ, sans objet, respectée, non respectée ou à qualifier.
+
+```catala
+déclaration énumération ConsoL312_33ModificationSubstantielle:
+  -- ConsoL312_33AucuneModificationSubstantielle
+  -- ConsoL312_33ModificationSubstantielle
+  -- ConsoL312_33QualificationInconnue
+
+déclaration énumération ConsoL312_33Issue:
+  -- ConsoL312_33HorsChamp
+  -- ConsoL312_33SansObjet
+  -- ConsoL312_33Respectée
+  -- ConsoL312_33NonRespectée
+  -- ConsoL312_33ÀQualifier
+
+déclaration champ d'application ConsoL312_33InformationModificationAssurance:
+  entrée date_d_application contenu date
+  entrée assurance_exigée_par_le_prêteur contenu booléen
+  entrée assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur contenu booléen
+  entrée modification_substantielle_du_contrat_d_assurance contenu ConsoL312_33ModificationSubstantielle
+  entrée assureur_a_informé_le_prêteur_de_la_modification_substantielle contenu booléen
+  résultat issue contenu ConsoL312_33Issue
+
+champ d'application ConsoL312_33InformationModificationAssurance:
+  # LEGIARTI000032226124, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-33 : « Lorsque la souscription d'une assurance a été exigée par le prêteur et que
+  # l'emprunteur a souscrit une assurance auprès de l'assureur de son choix » ; hors de ces deux
+  # conditions cumulatives, l'information n'est pas due.
+  définition issue sous condition non (assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur) conséquence égal à ConsoL312_33HorsChamp
+
+  # Article L312-33 : la modification substantielle est une qualification reçue en entrée ; tant
+  # qu'elle n'est pas connue, l'information ne peut être qualifiée.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (modification_substantielle_du_contrat_d_assurance = ConsoL312_33QualificationInconnue) conséquence égal à ConsoL312_33ÀQualifier
+
+  # Article L312-33 : en l'absence de modification substantielle, l'information est sans objet.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (modification_substantielle_du_contrat_d_assurance = ConsoL312_33AucuneModificationSubstantielle) conséquence égal à ConsoL312_33SansObjet
+
+  # Article L312-33 : « celui-ci informe le prêteur de toute modification substantielle du contrat
+  # d'assurance » ; l'information due a été donnée.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (modification_substantielle_du_contrat_d_assurance = ConsoL312_33ModificationSubstantielle) et assureur_a_informé_le_prêteur_de_la_modification_substantielle conséquence égal à ConsoL312_33Respectée
+
+  # Article L312-33 : une modification substantielle existe, mais l'assureur n'a pas informé le prêteur.
+  définition issue sous condition assurance_exigée_par_le_prêteur et assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur et (modification_substantielle_du_contrat_d_assurance = ConsoL312_33ModificationSubstantielle) et non assureur_a_informé_le_prêteur_de_la_modification_substantielle conséquence égal à ConsoL312_33NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_33AucuneModification:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33AucuneModification:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune modification, même informé.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33AucuneModificationSubstantielle
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à vrai
+  assertion cas.issue = ConsoL312_33SansObjet
+
+#[test]
+déclaration champ d'application TestConsoL312_33ModificationInformee:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33ModificationInformee:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification substantielle et information donnée.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33ModificationSubstantielle
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à vrai
+  assertion cas.issue = ConsoL312_33Respectée
+
+#[test]
+déclaration champ d'application TestConsoL312_33ModificationNonInformee:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33ModificationNonInformee:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification substantielle sans information.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33ModificationSubstantielle
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à faux
+  assertion cas.issue = ConsoL312_33NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_33QualificationInconnue:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33QualificationInconnue:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualification inconnue, même informé.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33QualificationInconnue
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à vrai
+  assertion cas.issue = ConsoL312_33ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_33AssuranceNonExigee:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33AssuranceNonExigee:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'assurance n'a pas été exigée par le prêteur.
+  définition cas.assurance_exigée_par_le_prêteur égal à faux
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à vrai
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33ModificationSubstantielle
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à vrai
+  assertion cas.issue = ConsoL312_33HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_33AssuranceNonSouscrite:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33AssuranceNonSouscrite:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assurance non souscrite auprès de l'assureur choisi.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à faux
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33ModificationSubstantielle
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à vrai
+  assertion cas.issue = ConsoL312_33HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_33HorsChampPrioritaire:
+  cas champ d'application ConsoL312_33InformationModificationAssurance
+
+champ d'application TestConsoL312_33HorsChampPrioritaire:
+  # LEGIARTI000032226124, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors champ malgré une qualification inconnue.
+  définition cas.assurance_exigée_par_le_prêteur égal à vrai
+  définition cas.assurance_souscrite_auprès_d_un_assureur_choisi_par_l_emprunteur égal à faux
+  définition cas.modification_substantielle_du_contrat_d_assurance égal à ConsoL312_33QualificationInconnue
+  définition cas.assureur_a_informé_le_prêteur_de_la_modification_substantielle égal à vrai
+  assertion cas.issue = ConsoL312_33HorsChamp
+```

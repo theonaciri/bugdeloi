@@ -1,0 +1,122 @@
+#### Article L313-12|LEGIARTI000032315994
+
+Sans préjudice de l'examen de solvabilité mentionné à l'article L. 313-16, le prêteur ou l'intermédiaire de crédit met en garde gratuitement l'emprunteur lorsque, compte tenu de sa situation financière, un contrat de crédit peut induire des risques spécifiques pour lui.
+
+Interface `ConsoL313_12@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’appréciation optionnelle des risques spécifiques et l’état de la mise en garde ; `issue` restitue l’issue de l’obligation de mise en garde.
+
+```catala
+déclaration énumération ConsoL313_12EtatDeLaMiseEnGarde:
+  -- ConsoL313_12MiseEnGardeEffectueeGratuitement
+  -- ConsoL313_12MiseEnGardeEffectueePayante
+  -- ConsoL313_12MiseEnGardeNonEffectuee
+  -- ConsoL313_12EtatInconnu
+
+déclaration énumération ConsoL313_12Issue:
+  -- ConsoL313_12AucuneMiseEnGardeRequise
+  -- ConsoL313_12MiseEnGardeConforme
+  -- ConsoL313_12MiseEnGardeNonConforme
+  -- ConsoL313_12DonneeInconnue
+  -- ConsoL313_12ÀQualifier
+
+déclaration champ d'application ConsoL313_12:
+  entrée date_d_application contenu date
+  entrée appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere contenu optionnel de booléen
+  entrée etat_de_la_mise_en_garde contenu ConsoL313_12EtatDeLaMiseEnGarde
+  résultat issue contenu ConsoL313_12Issue
+
+champ d'application ConsoL313_12:
+  # LEGIARTI000032315994, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L313-12 : l’appréciation des risques n’étant pas reçue, l’issue reste à qualifier.
+  définition issue sous condition appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere = Absent conséquence égal à ConsoL313_12ÀQualifier
+
+  # Article L313-12 : aucun risque spécifique n’est retenu, l’obligation de mise en garde n’est pas déclenchée.
+  définition issue sous condition appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere = Présent contenu faux conséquence égal à ConsoL313_12AucuneMiseEnGardeRequise
+
+  # Article L313-12 : un risque spécifique est retenu et la mise en garde a été effectuée gratuitement.
+  définition issue sous condition (appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere = Présent contenu vrai) et (etat_de_la_mise_en_garde = ConsoL313_12MiseEnGardeEffectueeGratuitement) conséquence égal à ConsoL313_12MiseEnGardeConforme
+
+  # Article L313-12 : un risque spécifique est retenu et la mise en garde a été effectuée à titre payant.
+  définition issue sous condition (appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere = Présent contenu vrai) et (etat_de_la_mise_en_garde = ConsoL313_12MiseEnGardeEffectueePayante) conséquence égal à ConsoL313_12MiseEnGardeNonConforme
+
+  # Article L313-12 : un risque spécifique est retenu et la mise en garde n’a pas été effectuée.
+  définition issue sous condition (appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere = Présent contenu vrai) et (etat_de_la_mise_en_garde = ConsoL313_12MiseEnGardeNonEffectuee) conséquence égal à ConsoL313_12MiseEnGardeNonConforme
+
+  # Article L313-12 : un risque spécifique est retenu mais l’état de la mise en garde est inconnu.
+  définition issue sous condition (appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere = Présent contenu vrai) et (etat_de_la_mise_en_garde = ConsoL313_12EtatInconnu) conséquence égal à ConsoL313_12DonneeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL313_12QualificationAbsente:
+  cas champ d'application ConsoL313_12
+
+champ d'application TestConsoL313_12QualificationAbsente:
+  # LEGIARTI000032315994, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’issue attendue est ÀQualifier.
+  définition cas.appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere égal à Absent
+  définition cas.etat_de_la_mise_en_garde égal à ConsoL313_12MiseEnGardeEffectueeGratuitement
+  assertion cas.issue = ConsoL313_12ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL313_12AucunRisqueSpecifique:
+  cas champ d'application ConsoL313_12
+
+champ d'application TestConsoL313_12AucunRisqueSpecifique:
+  # LEGIARTI000032315994, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’issue attendue est AucuneMiseEnGardeRequise.
+  définition cas.appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere égal à Présent contenu faux
+  définition cas.etat_de_la_mise_en_garde égal à ConsoL313_12MiseEnGardeEffectueeGratuitement
+  assertion cas.issue = ConsoL313_12AucuneMiseEnGardeRequise
+
+#[test]
+déclaration champ d'application TestConsoL313_12MiseEnGardeGratuite:
+  cas champ d'application ConsoL313_12
+
+champ d'application TestConsoL313_12MiseEnGardeGratuite:
+  # LEGIARTI000032315994, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’issue attendue est MiseEnGardeConforme.
+  définition cas.appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere égal à Présent contenu vrai
+  définition cas.etat_de_la_mise_en_garde égal à ConsoL313_12MiseEnGardeEffectueeGratuitement
+  assertion cas.issue = ConsoL313_12MiseEnGardeConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_12MiseEnGardePayante:
+  cas champ d'application ConsoL313_12
+
+champ d'application TestConsoL313_12MiseEnGardePayante:
+  # LEGIARTI000032315994, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’issue attendue est MiseEnGardeNonConforme.
+  définition cas.appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere égal à Présent contenu vrai
+  définition cas.etat_de_la_mise_en_garde égal à ConsoL313_12MiseEnGardeEffectueePayante
+  assertion cas.issue = ConsoL313_12MiseEnGardeNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_12MiseEnGardeNonEffectuee:
+  cas champ d'application ConsoL313_12
+
+champ d'application TestConsoL313_12MiseEnGardeNonEffectuee:
+  # LEGIARTI000032315994, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’issue attendue est MiseEnGardeNonConforme.
+  définition cas.appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere égal à Présent contenu vrai
+  définition cas.etat_de_la_mise_en_garde égal à ConsoL313_12MiseEnGardeNonEffectuee
+  assertion cas.issue = ConsoL313_12MiseEnGardeNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL313_12EtatDeLaMiseEnGardeInconnu:
+  cas champ d'application ConsoL313_12
+
+champ d'application TestConsoL313_12EtatDeLaMiseEnGardeInconnu:
+  # LEGIARTI000032315994, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’issue attendue est DonneeInconnue.
+  définition cas.appréciation_risques_specifiques_pour_l_emprunteur_compte_tenu_de_sa_situation_financiere égal à Présent contenu vrai
+  définition cas.etat_de_la_mise_en_garde égal à ConsoL313_12EtatInconnu
+  assertion cas.issue = ConsoL313_12DonneeInconnue
+```

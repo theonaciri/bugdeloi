@@ -1,0 +1,172 @@
+#### Article L224-36|LEGIARTI000032226647
+
+Lorsqu'un contrat de communications électroniques incluant une clause imposant le respect d'une durée minimum d'exécution a été souscrit par le consommateur, les facturations établies par les fournisseurs de services de communications électroniques mentionnent la durée d'engagement restant à courir ou la date de la fin de l'engagement ou, le cas échéant, mentionnent que cette durée minimum d'exécution du contrat est échue.
+
+Interface `MentionsFacturationConsoL224_36@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatMentionÉchueConsoL224_36:
+  -- ÉtatMentionÉchueConsoL224_36SansObjet
+  -- ÉtatMentionÉchueConsoL224_36Présente
+  -- ÉtatMentionÉchueConsoL224_36Manquante
+  -- ÉtatMentionÉchueConsoL224_36Inconnue
+
+déclaration énumération IssueMentionsFacturationConsoL224_36:
+  -- IssueMentionsFacturationConsoL224_36Conformes
+  -- IssueMentionsFacturationConsoL224_36Manquantes
+  -- IssueMentionsFacturationConsoL224_36HorsChamp
+  -- IssueMentionsFacturationConsoL224_36ÀQualifier
+
+déclaration champ d'application MentionsFacturationConsoL224_36:
+  entrée date_d_application contenu date
+  entrée contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur contenu booléen
+  entrée facture_etablie_par_fournisseur_communications_electroniques contenu booléen
+  entrée mention_duree_engagement_restant_a_courir contenu booléen
+  entrée mention_date_fin_engagement contenu booléen
+  entrée mention_duree_minimum_echue contenu ÉtatMentionÉchueConsoL224_36
+  résultat issue_mentions_facturation contenu IssueMentionsFacturationConsoL224_36
+  interne dans_le_champ contenu booléen
+  interne mention_positive_presente contenu booléen
+
+champ d'application MentionsFacturationConsoL224_36:
+  # LEGIARTI000032226647, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L224-36 : le contrat de communications électroniques inclut une clause de durée minimum d'exécution, a été souscrit par le consommateur, et la facture est établie par le fournisseur.
+  définition dans_le_champ égal à contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur et facture_etablie_par_fournisseur_communications_electroniques
+
+  # Article L224-36 : au moins une mention positive figure sur la facture (durée restant à courir, date de fin d'engagement, ou durée minimum échue).
+  définition mention_positive_presente égal à mention_duree_engagement_restant_a_courir ou mention_date_fin_engagement ou (mention_duree_minimum_echue = ÉtatMentionÉchueConsoL224_36Présente)
+
+  # Article L224-36 : hors du champ, aucune obligation de mention n'est établie.
+  définition issue_mentions_facturation sous condition non dans_le_champ conséquence égal à IssueMentionsFacturationConsoL224_36HorsChamp
+
+  # Article L224-36 : les facturations mentionnent la durée d'engagement restant à courir ou la date de la fin de l'engagement ou, le cas échéant, que la durée minimum d'exécution est échue.
+  définition issue_mentions_facturation sous condition dans_le_champ et mention_positive_presente conséquence égal à IssueMentionsFacturationConsoL224_36Conformes
+
+  # Article L224-36 : aucune mention positive, et la mention conditionnelle manque ou n'a pas lieu d'être : le défaut est établi sans attendre une donnée inconnue.
+  définition issue_mentions_facturation sous condition dans_le_champ et non mention_positive_presente et (mention_duree_minimum_echue = ÉtatMentionÉchueConsoL224_36Manquante ou mention_duree_minimum_echue = ÉtatMentionÉchueConsoL224_36SansObjet) conséquence égal à IssueMentionsFacturationConsoL224_36Manquantes
+
+  # Article L224-36 : aucune mention positive et l'état de la facture ou de l'échéance est inconnu : la facture reste à qualifier.
+  définition issue_mentions_facturation sous condition dans_le_champ et non mention_positive_presente et mention_duree_minimum_echue = ÉtatMentionÉchueConsoL224_36Inconnue conséquence égal à IssueMentionsFacturationConsoL224_36ÀQualifier
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36DureeRestantACourir:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36DureeRestantACourir:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la durée d'engagement restant à courir figure sur la facture, donc les mentions sont conformes.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à vrai
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36SansObjet
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36Conformes
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36DateFinEngagement:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36DateFinEngagement:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de fin d'engagement figure sur la facture, donc les mentions sont conformes.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à faux
+  définition cas.mention_date_fin_engagement égal à vrai
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36SansObjet
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36Conformes
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36EchuePresente:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36EchuePresente:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention que la durée minimum est échue figure sur la facture, donc les mentions sont conformes.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à faux
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36Présente
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36Conformes
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36ManquantesEchueManquante:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36ManquantesEchueManquante:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention positive et l'échéance requise manque, donc les mentions manquent.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à faux
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36Manquante
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36Manquantes
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36ManquantesEcheanceSansObjet:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36ManquantesEcheanceSansObjet:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention positive et l'échéance n'est pas applicable, donc les mentions manquent.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à faux
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36SansObjet
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36Manquantes
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36AQualifier:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36AQualifier:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention positive et l'état de l'échéance est inconnu, donc la facture reste à qualifier.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à faux
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36Inconnue
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36ÀQualifier
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36HorsChampContrat:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36HorsChampContrat:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le contrat n'a pas été souscrit par un consommateur avec clause de durée minimum, donc la facture est hors champ malgré une mention présente.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à faux
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à vrai
+  définition cas.mention_duree_engagement_restant_a_courir égal à vrai
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36Présente
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36HorsChamp
+
+#[test]
+déclaration champ d'application TestMentionsFacturationConsoL224_36HorsChampFacture:
+  cas champ d'application MentionsFacturationConsoL224_36
+
+champ d'application TestMentionsFacturationConsoL224_36HorsChampFacture:
+  # LEGIARTI000032226647, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la facture n'est pas établie par le fournisseur de communications électroniques, donc elle est hors champ malgré une mention présente.
+  définition cas.contrat_communications_electroniques_avec_clause_duree_minimum_souscrit_par_consommateur égal à vrai
+  définition cas.facture_etablie_par_fournisseur_communications_electroniques égal à faux
+  définition cas.mention_duree_engagement_restant_a_courir égal à vrai
+  définition cas.mention_date_fin_engagement égal à faux
+  définition cas.mention_duree_minimum_echue égal à ÉtatMentionÉchueConsoL224_36Présente
+  assertion cas.issue_mentions_facturation = IssueMentionsFacturationConsoL224_36HorsChamp
+```

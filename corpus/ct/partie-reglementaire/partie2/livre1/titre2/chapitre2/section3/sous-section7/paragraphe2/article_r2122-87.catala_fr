@@ -1,0 +1,225 @@
+#### Article R2122-87|LEGIARTI000032493148
+
+Ne font pas l'objet d'un dépouillement et sont annexés au procès-verbal des opérations de vote : 1° Les plis remis par une personne ne travaillant pas pour le prestataire en charge de l'acheminement postal ; 2° Les plis des électeurs ayant déjà voté par vote électronique ; 3° Les plis arrivés non cachetés ou décachetés.
+
+Interface `TravR2122_87@v1`. Version applicable à compter du 2016-05-06, sans date de fin connue.
+
+Le champ d'application reçoit les faits d'un même pli et rend son sort, les motifs de non-dépouillement et l'état d'annexion au procès-verbal.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration structure TravR2122_87PliDeVote:
+  donnée remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal contenu booléen
+  donnée electeur_a_deja_vote_par_voie_electronique contenu booléen
+  donnée arrive_non_cachete_ou_decachete contenu booléen
+
+déclaration énumération TravR2122_87MotifNonDepouillement:
+  -- TravR2122_87RemisParPersonneHorsPrestataire
+  -- TravR2122_87ElecteurAyantDejaVoteParVoieElectronique
+  -- TravR2122_87PliNonCacheteOuDecachete
+
+déclaration énumération TravR2122_87Sort:
+  -- TravR2122_87HorsChamp
+  -- TravR2122_87Depouille
+  -- TravR2122_87NonDepouilleEtAnnexe
+
+déclaration énumération TravR2122_87EtatAnnexe:
+  -- TravR2122_87AnnexeAuProcesVerbal
+  -- TravR2122_87NonAnnexe
+  -- TravR2122_87AnnexeSansObjet
+  -- TravR2122_87AnnexeHorsChamp
+  -- TravR2122_87AnnexeInconnue
+
+déclaration champ d'application TravR2122_87:
+  entrée date_d_application contenu date
+  entrée concerne_pli_de_vote_par_correspondance contenu booléen
+  entrée pli contenu TravR2122_87PliDeVote
+  entrée pli_annexe_au_proces_verbal contenu optionnel de booléen
+  résultat sort_du_pli contenu TravR2122_87Sort
+  résultat motifs_non_depouillement contenu liste de TravR2122_87MotifNonDepouillement
+  résultat etat_annexe_au_proces_verbal contenu TravR2122_87EtatAnnexe
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR2122_87:
+  # LEGIARTI000032493148, version applicable du 2016-05-06 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-05-06|
+
+  # Article R2122-87 : hors du vote par correspondance, le pli est hors champ.
+  # 1° à 3° : chaque fait vrai ajoute son motif, dans l'ordre du texte.
+  définition motifs_non_depouillement égal à
+    si non concerne_pli_de_vote_par_correspondance alors []
+    sinon si pli.remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal et pli.electeur_a_deja_vote_par_voie_electronique et pli.arrive_non_cachete_ou_decachete alors [TravR2122_87RemisParPersonneHorsPrestataire; TravR2122_87ElecteurAyantDejaVoteParVoieElectronique; TravR2122_87PliNonCacheteOuDecachete]
+    sinon si pli.remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal et pli.electeur_a_deja_vote_par_voie_electronique alors [TravR2122_87RemisParPersonneHorsPrestataire; TravR2122_87ElecteurAyantDejaVoteParVoieElectronique]
+    sinon si pli.remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal et pli.arrive_non_cachete_ou_decachete alors [TravR2122_87RemisParPersonneHorsPrestataire; TravR2122_87PliNonCacheteOuDecachete]
+    sinon si pli.remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal alors [TravR2122_87RemisParPersonneHorsPrestataire]
+    sinon si pli.electeur_a_deja_vote_par_voie_electronique et pli.arrive_non_cachete_ou_decachete alors [TravR2122_87ElecteurAyantDejaVoteParVoieElectronique; TravR2122_87PliNonCacheteOuDecachete]
+    sinon si pli.electeur_a_deja_vote_par_voie_electronique alors [TravR2122_87ElecteurAyantDejaVoteParVoieElectronique]
+    sinon si pli.arrive_non_cachete_ou_decachete alors [TravR2122_87PliNonCacheteOuDecachete]
+    sinon []
+
+  # Article R2122-87 : hors champ ; sans motif, le pli est dépouillé ; sinon il n'est pas dépouillé et est annexé.
+  définition sort_du_pli égal à
+    si non concerne_pli_de_vote_par_correspondance alors TravR2122_87HorsChamp
+    sinon si (nombre de motifs_non_depouillement) = 0 alors TravR2122_87Depouille
+    sinon TravR2122_87NonDepouilleEtAnnexe
+
+  # Article R2122-87 : l'annexion ne vise que les plis non dépouillés ; son effectivité est vérifiée séparément.
+  définition etat_annexe_au_proces_verbal égal à
+    si non concerne_pli_de_vote_par_correspondance alors TravR2122_87AnnexeHorsChamp
+    sinon si (nombre de motifs_non_depouillement) = 0 alors TravR2122_87AnnexeSansObjet
+    sinon si pli_annexe_au_proces_verbal = Présent contenu vrai alors TravR2122_87AnnexeAuProcesVerbal
+    sinon si pli_annexe_au_proces_verbal = Présent contenu faux alors TravR2122_87NonAnnexe
+    sinon TravR2122_87AnnexeInconnue
+
+#[test]
+déclaration champ d'application TestTravR2122_87HorsChamp:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87HorsChamp:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le pli n'est pas un vote par correspondance.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à faux
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: vrai
+    -- electeur_a_deja_vote_par_voie_electronique: vrai
+    -- arrive_non_cachete_ou_decachete: vrai
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Absent
+  assertion situation.sort_du_pli = TravR2122_87HorsChamp
+  assertion situation.motifs_non_depouillement = []
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeHorsChamp
+
+#[test]
+déclaration champ d'application TestTravR2122_87Depouille:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87Depouille:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun motif de non-dépouillement.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: faux
+    -- electeur_a_deja_vote_par_voie_electronique: faux
+    -- arrive_non_cachete_ou_decachete: faux
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Absent
+  assertion situation.sort_du_pli = TravR2122_87Depouille
+  assertion situation.motifs_non_depouillement = []
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeSansObjet
+
+#[test]
+déclaration champ d'application TestTravR2122_87SansObjetMalgreAnnexe:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87SansObjetMalgreAnnexe:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'annexion est sans objet pour un pli dépouillé.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: faux
+    -- electeur_a_deja_vote_par_voie_electronique: faux
+    -- arrive_non_cachete_ou_decachete: faux
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Présent contenu vrai
+  assertion situation.sort_du_pli = TravR2122_87Depouille
+  assertion situation.motifs_non_depouillement = []
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeSansObjet
+
+#[test]
+déclaration champ d'application TestTravR2122_87RemisHorsPrestataire:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87RemisHorsPrestataire:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le 1° est établi.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: vrai
+    -- electeur_a_deja_vote_par_voie_electronique: faux
+    -- arrive_non_cachete_ou_decachete: faux
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Absent
+  assertion situation.sort_du_pli = TravR2122_87NonDepouilleEtAnnexe
+  assertion situation.motifs_non_depouillement = [TravR2122_87RemisParPersonneHorsPrestataire]
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeInconnue
+
+#[test]
+déclaration champ d'application TestTravR2122_87ElecteurDejaVote:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87ElecteurDejaVote:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le 2° est établi.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: faux
+    -- electeur_a_deja_vote_par_voie_electronique: vrai
+    -- arrive_non_cachete_ou_decachete: faux
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Présent contenu vrai
+  assertion situation.sort_du_pli = TravR2122_87NonDepouilleEtAnnexe
+  assertion situation.motifs_non_depouillement = [TravR2122_87ElecteurAyantDejaVoteParVoieElectronique]
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeAuProcesVerbal
+
+#[test]
+déclaration champ d'application TestTravR2122_87PliNonCachete:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87PliNonCachete:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le 3° est établi.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: faux
+    -- electeur_a_deja_vote_par_voie_electronique: faux
+    -- arrive_non_cachete_ou_decachete: vrai
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Présent contenu faux
+  assertion situation.sort_du_pli = TravR2122_87NonDepouilleEtAnnexe
+  assertion situation.motifs_non_depouillement = [TravR2122_87PliNonCacheteOuDecachete]
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87NonAnnexe
+
+#[test]
+déclaration champ d'application TestTravR2122_87RemisEtNonCachete:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87RemisEtNonCachete:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les 1° et 3° sont établis, dans cet ordre.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: vrai
+    -- electeur_a_deja_vote_par_voie_electronique: faux
+    -- arrive_non_cachete_ou_decachete: vrai
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Absent
+  assertion situation.sort_du_pli = TravR2122_87NonDepouilleEtAnnexe
+  assertion situation.motifs_non_depouillement = [TravR2122_87RemisParPersonneHorsPrestataire; TravR2122_87PliNonCacheteOuDecachete]
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeInconnue
+
+#[test]
+déclaration champ d'application TestTravR2122_87TousLesMotifs:
+  situation champ d'application TravR2122_87
+
+champ d'application TestTravR2122_87TousLesMotifs:
+  # LEGIARTI000032493148, date de début de la version : le cas s'applique dès le premier jour.
+  définition situation.date_d_application égal à |2016-05-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les 1°, 2° et 3° sont établis.
+  définition situation.concerne_pli_de_vote_par_correspondance égal à vrai
+  définition situation.pli égal à TravR2122_87PliDeVote {
+    -- remis_par_personne_ne_travaillant_pas_pour_le_prestataire_d_acheminement_postal: vrai
+    -- electeur_a_deja_vote_par_voie_electronique: vrai
+    -- arrive_non_cachete_ou_decachete: vrai
+  }
+  définition situation.pli_annexe_au_proces_verbal égal à Absent
+  assertion situation.sort_du_pli = TravR2122_87NonDepouilleEtAnnexe
+  assertion situation.motifs_non_depouillement = [TravR2122_87RemisParPersonneHorsPrestataire; TravR2122_87ElecteurAyantDejaVoteParVoieElectronique; TravR2122_87PliNonCacheteOuDecachete]
+  assertion situation.etat_annexe_au_proces_verbal = TravR2122_87AnnexeInconnue
+```

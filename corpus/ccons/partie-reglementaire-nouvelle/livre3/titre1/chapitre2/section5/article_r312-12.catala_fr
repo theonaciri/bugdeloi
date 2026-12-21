@@ -1,0 +1,116 @@
+#### Article R312-12|LEGIARTI000032807432
+
+Lorsque les échéances versées par l'emprunteur n'entraînent pas immédiatement un amortissement correspondant du montant total du crédit, mais servent à reconstituer le capital aux périodes et dans les conditions prévues par le contrat de crédit ou par un contrat accessoire, et que cette modalité d'exécution ne garantit pas le remboursement du montant total du crédit consenti, le contrat le précise expressément.
+
+Interface `ConsoR312_12@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit les trois conditions cumulatives de l'article, la précision expresse du contrat et la date d'application ; la sortie distingue l'absence d'obligation, la précision présente dans le contrat et la précision manquante.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoR312_12ObligationDePrécision:
+  -- ConsoR312_12SansObligationDePrécision
+  -- ConsoR312_12PrécisionDansLeContrat
+  -- ConsoR312_12PrécisionManquante
+
+déclaration champ d'application ConsoR312_12:
+  entrée date_d_application contenu date
+  entrée échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit contenu booléen
+  entrée échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire contenu booléen
+  entrée modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti contenu booléen
+  entrée contrat_précise_expressément_cette_modalité contenu booléen
+  résultat issue_de_la_précision contenu ConsoR312_12ObligationDePrécision
+  interne condition_de_l_article_remplie contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR312_12:
+  # LEGIARTI000032807432, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R312-12, alinéa unique : les trois conditions sont cumulatives (« n'entraînent pas ... mais servent ... et que ... ne garantit pas »).
+  définition condition_de_l_article_remplie égal à échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit et échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire et modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti
+
+  # Article R312-12, alinéa unique : « le contrat le précise expressément » ; les conditions étant réunies, la précision est présente.
+  définition issue_de_la_précision sous condition condition_de_l_article_remplie et contrat_précise_expressément_cette_modalité conséquence égal à ConsoR312_12PrécisionDansLeContrat
+
+  # Article R312-12, alinéa unique : « le contrat le précise expressément » ; les conditions étant réunies, la précision manque au contrat.
+  définition issue_de_la_précision sous condition condition_de_l_article_remplie et non contrat_précise_expressément_cette_modalité conséquence égal à ConsoR312_12PrécisionManquante
+
+  # Article R312-12, alinéa unique, a contrario : hors les trois conditions cumulatives, aucune obligation de précision ne pèse sur le contrat.
+  définition issue_de_la_précision sous condition non condition_de_l_article_remplie conséquence égal à ConsoR312_12SansObligationDePrécision
+
+#[test]
+déclaration champ d'application TestConsoR312_12PrécisionDansLeContrat:
+  contrat champ d'application ConsoR312_12
+
+champ d'application TestConsoR312_12PrécisionDansLeContrat:
+  # LEGIARTI000032807432, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition contrat.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions sont réunies.
+  définition contrat.échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit égal à vrai
+  définition contrat.échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire égal à vrai
+  définition contrat.modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti égal à vrai
+  # Cas d'essai synthétique : le contrat précise expressément la modalité.
+  définition contrat.contrat_précise_expressément_cette_modalité égal à vrai
+  assertion contrat.issue_de_la_précision = ConsoR312_12PrécisionDansLeContrat
+
+#[test]
+déclaration champ d'application TestConsoR312_12PrécisionManquante:
+  contrat champ d'application ConsoR312_12
+
+champ d'application TestConsoR312_12PrécisionManquante:
+  # LEGIARTI000032807432, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition contrat.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois conditions sont réunies.
+  définition contrat.échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit égal à vrai
+  définition contrat.échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire égal à vrai
+  définition contrat.modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti égal à vrai
+  # Cas d'essai synthétique : le contrat ne précise pas la modalité.
+  définition contrat.contrat_précise_expressément_cette_modalité égal à faux
+  assertion contrat.issue_de_la_précision = ConsoR312_12PrécisionManquante
+
+#[test]
+déclaration champ d'application TestConsoR312_12SansObligationPremièreCondition:
+  contrat champ d'application ConsoR312_12
+
+champ d'application TestConsoR312_12SansObligationPremièreCondition:
+  # LEGIARTI000032807432, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition contrat.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la première condition est écartée.
+  définition contrat.échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit égal à faux
+  définition contrat.échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire égal à vrai
+  définition contrat.modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti égal à vrai
+  # Cas d'essai synthétique : la précision du contrat est sans effet hors des trois conditions.
+  définition contrat.contrat_précise_expressément_cette_modalité égal à vrai
+  assertion contrat.issue_de_la_précision = ConsoR312_12SansObligationDePrécision
+
+#[test]
+déclaration champ d'application TestConsoR312_12SansObligationDeuxièmeCondition:
+  contrat champ d'application ConsoR312_12
+
+champ d'application TestConsoR312_12SansObligationDeuxièmeCondition:
+  # LEGIARTI000032807432, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition contrat.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la deuxième condition est écartée.
+  définition contrat.échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit égal à vrai
+  définition contrat.échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire égal à faux
+  définition contrat.modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti égal à vrai
+  # Cas d'essai synthétique : la précision du contrat est sans effet hors des trois conditions.
+  définition contrat.contrat_précise_expressément_cette_modalité égal à faux
+  assertion contrat.issue_de_la_précision = ConsoR312_12SansObligationDePrécision
+
+#[test]
+déclaration champ d'application TestConsoR312_12SansObligationTroisièmeCondition:
+  contrat champ d'application ConsoR312_12
+
+champ d'application TestConsoR312_12SansObligationTroisièmeCondition:
+  # LEGIARTI000032807432, version applicable du 2016-07-01 : le cas s'applique dès le premier jour.
+  définition contrat.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la troisième condition est écartée.
+  définition contrat.échéances_versées_n_entraînent_pas_immédiatement_un_amortissement_correspondant_du_montant_total_du_crédit égal à vrai
+  définition contrat.échéances_servent_à_reconstituer_le_capital_aux_périodes_et_dans_les_conditions_prévues_par_le_contrat_de_crédit_ou_par_un_contrat_accessoire égal à vrai
+  définition contrat.modalité_d_exécution_ne_garantit_pas_le_remboursement_du_montant_total_du_crédit_consenti égal à faux
+  # Cas d'essai synthétique : la précision du contrat est sans effet hors des trois conditions.
+  définition contrat.contrat_précise_expressément_cette_modalité égal à vrai
+  assertion contrat.issue_de_la_précision = ConsoR312_12SansObligationDePrécision
+```

@@ -1,0 +1,93 @@
+#### Article L132-21|LEGIARTI000032227057
+
+Tout manquement aux obligations relatives au numéro de téléphone d'assistance au consommateur mentionnées à l'article L. 121-16 est passible d'une amende administrative dont le montant ne peut excéder 3 000 euros pour une personne physique et 15 000 euros pour une personne morale. Cette amende est prononcée dans les conditions prévues au chapitre II du titre II du livre V.
+
+Interface `ConsoL132_21@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualification éventuelle du manquement au numéro d'assistance et la nature de la personne ; la sortie donne le plafond légal de l'amende, `ConsoL132_21HorsChamp` si le manquement n'est pas établi, ou `ConsoL132_21ÀQualifier` si la qualification manque.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL132_21NaturePersonne:
+  -- ConsoL132_21PersonnePhysique
+  -- ConsoL132_21PersonneMorale
+
+déclaration énumération ConsoL132_21Issue:
+  -- ConsoL132_21AmendeMaximale contenu argent
+  -- ConsoL132_21HorsChamp
+  -- ConsoL132_21ÀQualifier
+
+déclaration champ d'application ConsoL132_21:
+  entrée date_d_application contenu date
+  entrée manquement_aux_obligations_du_numéro_de_téléphone_d_assistance_au_sens_de_L121_16 contenu optionnel de booléen
+  entrée nature_de_la_personne contenu ConsoL132_21NaturePersonne
+  interne plafond_legal contenu argent
+  résultat issue contenu ConsoL132_21Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL132_21:
+  # LEGIARTI000032227057, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L132-21, première phrase : le montant de l'amende ne peut excéder un plafond qui dépend de la nature de la personne.
+  définition plafond_legal égal à
+    selon nature_de_la_personne sous forme
+    # Article L132-21, première phrase : « 3 000 euros pour une personne physique ».
+    -- ConsoL132_21PersonnePhysique : 3 000 €
+    # Article L132-21, première phrase : « 15 000 euros pour une personne morale ».
+    -- ConsoL132_21PersonneMorale : 15 000 €
+
+  # Article L132-21, première phrase : un manquement établi ouvre l'amende administrative ; une qualification absente laisse l'issue à qualifier, un manquement non établi sort du champ de l'amende.
+  définition issue égal à
+    selon manquement_aux_obligations_du_numéro_de_téléphone_d_assistance_au_sens_de_L121_16 sous forme
+    -- Présent contenu manquement : si manquement alors ConsoL132_21AmendeMaximale contenu plafond_legal sinon ConsoL132_21HorsChamp
+    -- Absent : ConsoL132_21ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL132_21PersonnePhysique:
+  cas champ d'application ConsoL132_21
+
+champ d'application TestConsoL132_21PersonnePhysique:
+  # LEGIARTI000032227057, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; manquement établi et personne physique, plafond de 3 000 €.
+  définition cas.manquement_aux_obligations_du_numéro_de_téléphone_d_assistance_au_sens_de_L121_16 égal à Présent contenu vrai
+  définition cas.nature_de_la_personne égal à ConsoL132_21PersonnePhysique
+  assertion cas.issue = ConsoL132_21AmendeMaximale contenu 3 000 €
+
+#[test]
+déclaration champ d'application TestConsoL132_21PersonneMorale:
+  cas champ d'application ConsoL132_21
+
+champ d'application TestConsoL132_21PersonneMorale:
+  # LEGIARTI000032227057, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; manquement établi et personne morale, plafond de 15 000 €.
+  définition cas.manquement_aux_obligations_du_numéro_de_téléphone_d_assistance_au_sens_de_L121_16 égal à Présent contenu vrai
+  définition cas.nature_de_la_personne égal à ConsoL132_21PersonneMorale
+  assertion cas.issue = ConsoL132_21AmendeMaximale contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestConsoL132_21ManquementNonEtabli:
+  cas champ d'application ConsoL132_21
+
+champ d'application TestConsoL132_21ManquementNonEtabli:
+  # LEGIARTI000032227057, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun manquement établi, aucune amende fixée.
+  définition cas.manquement_aux_obligations_du_numéro_de_téléphone_d_assistance_au_sens_de_L121_16 égal à Présent contenu faux
+  définition cas.nature_de_la_personne égal à ConsoL132_21PersonnePhysique
+  assertion cas.issue = ConsoL132_21HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL132_21QualificationAbsente:
+  cas champ d'application ConsoL132_21
+
+champ d'application TestConsoL132_21QualificationAbsente:
+  # LEGIARTI000032227057, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; qualification du manquement non reçue.
+  définition cas.manquement_aux_obligations_du_numéro_de_téléphone_d_assistance_au_sens_de_L121_16 égal à Absent
+  définition cas.nature_de_la_personne égal à ConsoL132_21PersonneMorale
+  assertion cas.issue = ConsoL132_21ÀQualifier
+```

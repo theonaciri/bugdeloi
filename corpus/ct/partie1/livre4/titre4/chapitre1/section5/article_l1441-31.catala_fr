@@ -1,0 +1,123 @@
+#### Article L1441-31|LEGIARTI000032345123
+
+Ne peuvent être enregistrées par l'autorité administrative les déclarations de candidature qui ne respectent pas les conditions fixées par les articles L. 1441-28 à L. 1441-30 à la date de clôture du dépôt des candidatures.
+
+Interface `TravL144131EnregistrementDeclarationCandidature@v1`. Version applicable à compter du 2018-01-01, sans date de fin connue.
+
+L’appelant fournit le jour d’évaluation, l’état de la date de clôture et le respect des conditions à cette date ; la sortie indique si l’enregistrement est possible, impossible, encore à qualifier ou privé d’une donnée nécessaire. Les conditions fixées par les articles L. 1441-28 à L. 1441-30 sont reçues comme une entrée booléenne, leurs renvois étant externes à cette fiche.
+
+```catala
+déclaration énumération TravL144131Clôture:
+  -- TravL144131ClôtureFixéeLe contenu date
+  -- TravL144131ClôtureNonAnnoncée
+  -- TravL144131DateDeClôtureInconnue
+
+déclaration énumération TravL144131Issue:
+  -- TravL144131EnregistrementPossible
+  -- TravL144131EnregistrementImpossible
+  -- TravL144131IssueÀQualifier
+  -- TravL144131IssueDonnéeManquante
+
+déclaration champ d'application TravL144131EnregistrementDeclarationCandidature:
+  entrée date_d_application contenu date
+  entrée date_de_clôture_du_dépôt_des_candidatures contenu TravL144131Clôture
+  entrée conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture contenu booléen
+  résultat issue_enregistrement contenu TravL144131Issue
+
+champ d'application TravL144131EnregistrementDeclarationCandidature:
+  # LEGIARTI000032345123, version applicable du 2018-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2018-01-01|
+
+  # LEGIARTI000032345123, alinéa unique : les conditions sont appréciées à la date de clôture ;
+  # avant cette date, l’issue reste à qualifier, et une clôture non annoncée ou inconnue prive la décision de donnée.
+  définition issue_enregistrement égal à
+    selon date_de_clôture_du_dépôt_des_candidatures sous forme
+    -- TravL144131ClôtureNonAnnoncée : TravL144131IssueDonnéeManquante
+    -- TravL144131DateDeClôtureInconnue : TravL144131IssueDonnéeManquante
+    -- TravL144131ClôtureFixéeLe contenu date_fixée :
+      si date_d_application < date_fixée alors
+        TravL144131IssueÀQualifier
+      sinon si conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture alors
+        TravL144131EnregistrementPossible
+      sinon
+        TravL144131EnregistrementImpossible
+
+#[test]
+déclaration champ d'application TestDonneeManquanteClotureNonAnnoncee:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestDonneeManquanteClotureNonAnnoncee:
+  # LEGIARTI000032345123, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-01|
+  # Cas d’essai synthétique : clôture non annoncée, valeur prévue par l’interface ; la donnée manque.
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131ClôtureNonAnnoncée
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à vrai
+  assertion cas.issue_enregistrement = TravL144131IssueDonnéeManquante
+
+#[test]
+déclaration champ d'application TestDonneeManquanteDateDeClotureInconnue:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestDonneeManquanteDateDeClotureInconnue:
+  # LEGIARTI000032345123, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-01|
+  # Cas d’essai synthétique : date de clôture inconnue ; l’absence de donnée l’emporte sur les conditions.
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131DateDeClôtureInconnue
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à faux
+  assertion cas.issue_enregistrement = TravL144131IssueDonnéeManquante
+
+#[test]
+déclaration champ d'application TestAQualifierAvantCloture:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestAQualifierAvantCloture:
+  # Cas d’essai synthétique : évaluation la veille de la clôture choisie, absente du texte.
+  définition cas.date_d_application égal à |2018-06-29|
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131ClôtureFixéeLe contenu |2018-06-30|
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à vrai
+  assertion cas.issue_enregistrement = TravL144131IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestAQualifierAvantClotureConditionsNonRespectees:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestAQualifierAvantClotureConditionsNonRespectees:
+  # Cas d’essai synthétique : la clôture n’est pas atteinte, même si les conditions sont déjà réputées non respectées.
+  définition cas.date_d_application égal à |2018-06-29|
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131ClôtureFixéeLe contenu |2018-06-30|
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à faux
+  assertion cas.issue_enregistrement = TravL144131IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestPossibleALaDateDeCloture:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestPossibleALaDateDeCloture:
+  # Cas d’essai synthétique : évaluation le jour même de la clôture choisie ; conditions respectées.
+  définition cas.date_d_application égal à |2018-06-30|
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131ClôtureFixéeLe contenu |2018-06-30|
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à vrai
+  assertion cas.issue_enregistrement = TravL144131EnregistrementPossible
+
+#[test]
+déclaration champ d'application TestImpossibleALaDateDeCloture:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestImpossibleALaDateDeCloture:
+  # Cas d’essai synthétique : évaluation le jour même de la clôture choisie ; conditions non respectées.
+  définition cas.date_d_application égal à |2018-06-30|
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131ClôtureFixéeLe contenu |2018-06-30|
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à faux
+  assertion cas.issue_enregistrement = TravL144131EnregistrementImpossible
+
+#[test]
+déclaration champ d'application TestPossibleApresCloture:
+  cas champ d'application TravL144131EnregistrementDeclarationCandidature
+
+champ d'application TestPossibleApresCloture:
+  # Cas d’essai synthétique : évaluation le lendemain de la clôture choisie ; conditions respectées.
+  définition cas.date_d_application égal à |2018-07-01|
+  définition cas.date_de_clôture_du_dépôt_des_candidatures égal à TravL144131ClôtureFixéeLe contenu |2018-06-30|
+  définition cas.conditions_des_articles_l1441_28_a_l1441_30_respectées_à_la_date_de_clôture égal à vrai
+  assertion cas.issue_enregistrement = TravL144131EnregistrementPossible
+```

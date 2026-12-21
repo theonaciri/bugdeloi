@@ -1,0 +1,216 @@
+#### Article L341-43|LEGIARTI000032395734
+
+Le fait pour le prêteur, en infraction aux dispositions de l'article L. 313-38, pour le vendeur, en infraction aux dispositions de l'article L. 313-41 ou pour le bailleur, en infraction aux dispositions de l'article L. 313-62 pour un contrat de location-vente et de location assortie d'une promesse de vente de ne pas restituer les sommes mentionnées à ces articles, est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL34143AmendeNonRestitutionSommes@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant qualifie l'auteur et, branche par branche, l'infraction et la non-restitution des sommes ; la sortie vaut l'amende de 300 000 € si la branche de sa qualité est établie, `ConsoL34143AucuneAmende` à défaut, et `ConsoL34143HorsChamp` pour un auteur d'une autre qualité.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL34143Qualite:
+  -- ConsoL34143Preteur
+  -- ConsoL34143Vendeur
+  -- ConsoL34143Bailleur
+  -- ConsoL34143AutrePersonne
+
+déclaration énumération ConsoL34143Issue:
+  -- ConsoL34143AmendeEncourue contenu argent
+  -- ConsoL34143AucuneAmende
+  -- ConsoL34143HorsChamp
+
+déclaration champ d'application ConsoL34143AmendeNonRestitutionSommes:
+  entrée date_d_application contenu date
+  entrée qualite contenu ConsoL34143Qualite
+  entrée contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente contenu booléen
+  entrée infraction_aux_dispositions_de_l_article_l313_38 contenu booléen
+  entrée non_restitution_des_sommes_mentionnees_a_l_article_l313_38 contenu booléen
+  entrée infraction_aux_dispositions_de_l_article_l313_41 contenu booléen
+  entrée non_restitution_des_sommes_mentionnees_a_l_article_l313_41 contenu booléen
+  entrée infraction_aux_dispositions_de_l_article_l313_62 contenu booléen
+  entrée non_restitution_des_sommes_mentionnees_a_l_article_l313_62 contenu booléen
+  résultat issue contenu ConsoL34143Issue
+  interne branche_preteur_remplie contenu booléen
+  interne branche_vendeur_remplie contenu booléen
+  interne branche_bailleur_remplie contenu booléen
+  interne une_branche_remplie contenu booléen
+  interne aucune_branche_remplie contenu booléen
+  interne auteur_du_champ contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL34143AmendeNonRestitutionSommes:
+  # LEGIARTI000032395734, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-43 : pour le prêteur, infraction à l'article L. 313-38 et non-restitution des sommes que cet article mentionne.
+  définition branche_preteur_remplie égal à
+    qualite = ConsoL34143Preteur
+    et infraction_aux_dispositions_de_l_article_l313_38
+    et non_restitution_des_sommes_mentionnees_a_l_article_l313_38
+
+  # Article L341-43 : pour le vendeur, infraction à l'article L. 313-41 et non-restitution des sommes que cet article mentionne.
+  définition branche_vendeur_remplie égal à
+    qualite = ConsoL34143Vendeur
+    et infraction_aux_dispositions_de_l_article_l313_41
+    et non_restitution_des_sommes_mentionnees_a_l_article_l313_41
+
+  # Article L341-43 : pour le bailleur, contrat de location-vente ou de location assortie d'une promesse de vente, infraction à l'article L. 313-62 et non-restitution des sommes que cet article mentionne.
+  définition branche_bailleur_remplie égal à
+    qualite = ConsoL34143Bailleur
+    et contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente
+    et infraction_aux_dispositions_de_l_article_l313_62
+    et non_restitution_des_sommes_mentionnees_a_l_article_l313_62
+
+  définition une_branche_remplie égal à
+    branche_preteur_remplie ou branche_vendeur_remplie ou branche_bailleur_remplie
+
+  définition aucune_branche_remplie égal à non (une_branche_remplie)
+
+  définition auteur_du_champ égal à
+    qualite = ConsoL34143Preteur ou qualite = ConsoL34143Vendeur ou qualite = ConsoL34143Bailleur
+
+  # Article L341-43 : un auteur d'une autre qualité que prêteur, vendeur ou bailleur est hors champ.
+  définition issue sous condition qualite = ConsoL34143AutrePersonne conséquence égal à ConsoL34143HorsChamp
+
+  # Article L341-43, alinéa unique : « est puni d'une amende de 300 000 euros ».
+  définition issue sous condition une_branche_remplie conséquence égal à ConsoL34143AmendeEncourue contenu 300 000 €
+
+  # Article L341-43 : aucune branche établie pour un auteur du champ, aucune amende n'est encourue.
+  définition issue sous condition aucune_branche_remplie et auteur_du_champ conséquence égal à ConsoL34143AucuneAmende
+
+#[test]
+déclaration champ d'application TestPreteurAmende:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestPreteurAmende:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêteur en infraction et ne restituant pas les sommes, amende de 300 000 €.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Preteur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à faux
+  assertion cas.issue = ConsoL34143AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestVendeurAmende:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestVendeurAmende:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vendeur en infraction et ne restituant pas les sommes, amende de 300 000 €.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Vendeur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à faux
+  assertion cas.issue = ConsoL34143AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestBailleurAmende:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestBailleurAmende:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bailleur avec contrat de location-vente, en infraction et ne restituant pas les sommes, amende de 300 000 €.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Bailleur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à vrai
+  assertion cas.issue = ConsoL34143AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestPreteurSansInfraction:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestPreteurSansInfraction:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la non-restitution seule ne suffit pas, aucune amende.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Preteur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à faux
+  assertion cas.issue = ConsoL34143AucuneAmende
+
+#[test]
+déclaration champ d'application TestVendeurSansNonRestitution:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestVendeurSansNonRestitution:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'infraction seule ne suffit pas, aucune amende.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Vendeur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à faux
+  assertion cas.issue = ConsoL34143AucuneAmende
+
+#[test]
+déclaration champ d'application TestBailleurSansContrat:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestBailleurSansContrat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans contrat de location-vente ou de location assortie d'une promesse de vente, aucune amende.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Bailleur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à vrai
+  assertion cas.issue = ConsoL34143AucuneAmende
+
+#[test]
+déclaration champ d'application TestQualiteNeDonnePasLaBrancheDUnAutre:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestQualiteNeDonnePasLaBrancheDUnAutre:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions du vendeur et du bailleur sont réunies mais l'auteur est prêteur sans sa propre branche, aucune amende.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143Preteur
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à faux
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à faux
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à vrai
+  assertion cas.issue = ConsoL34143AucuneAmende
+
+#[test]
+déclaration champ d'application TestAutrePersonneHorsChamp:
+  cas champ d'application ConsoL34143AmendeNonRestitutionSommes
+
+champ d'application TestAutrePersonneHorsChamp:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont réunies mais l'auteur est d'une autre qualité, hors champ.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.qualite égal à ConsoL34143AutrePersonne
+  définition cas.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_38 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_38 égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_41 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_41 égal à vrai
+  définition cas.infraction_aux_dispositions_de_l_article_l313_62 égal à vrai
+  définition cas.non_restitution_des_sommes_mentionnees_a_l_article_l313_62 égal à vrai
+  assertion cas.issue = ConsoL34143HorsChamp
+```

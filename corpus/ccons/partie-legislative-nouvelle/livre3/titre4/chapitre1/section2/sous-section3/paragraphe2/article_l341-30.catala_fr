@@ -1,0 +1,133 @@
+#### Article L341-30|LEGIARTI000032303407
+
+Le fait pour le prestataire d'un service de conseil indépendant d'être rémunéré par le prêteur ou un intermédiaire de crédit en violation des dispositions du premier alinéa de l'article L. 313-14 est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL341_30@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de la personne, le fait qu'une rémunération a été versée par le prêteur ou un intermédiaire de crédit et, le cas échéant, l'appréciation de la violation du premier alinéa de l'article L. 313-14 ; la sortie donne l'issue retenue et l'amende, présente seulement lorsque l'infraction est établie.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L341_30Qualite:
+  -- L341_30PrestataireConseilIndependant
+  -- L341_30AutreQualite
+
+déclaration énumération L341_30Issue:
+  -- L341_30InfractionEtablie
+  -- L341_30AucuneInfraction
+  -- L341_30AQualifier
+  -- L341_30HorsChamp
+
+déclaration champ d'application ConsoL341_30:
+  entrée date_d_application contenu date
+  entrée qualite_personne contenu L341_30Qualite
+  entrée remuneration_versee_par_preteur_ou_intermediaire contenu booléen
+  entrée appréciation_remuneration_en_violation_L313_14_premier_alinea contenu optionnel de booléen
+  résultat issue contenu L341_30Issue
+  résultat amende_euros contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL341_30:
+  # LEGIARTI000032303407, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-30 : l'amende est imputée au prestataire d'un service de conseil indépendant ;
+  # une autre qualité relève du hors-champ.
+  définition issue sous condition qualite_personne = L341_30AutreQualite conséquence égal à L341_30HorsChamp
+
+  # Article L341-30 : pour ce prestataire, si aucune rémunération n'a été versée par le prêteur
+  # ou un intermédiaire de crédit, l'infraction n'est pas établie.
+  définition issue sous condition qualite_personne = L341_30PrestataireConseilIndependant et non remuneration_versee_par_preteur_ou_intermediaire conséquence égal à L341_30AucuneInfraction
+
+  # Article L341-30 : si une rémunération a été versée et que la violation du premier alinéa de
+  # l'article L. 313-14 n'est pas encore appréciée, la décision reste à qualifier.
+  définition issue sous condition qualite_personne = L341_30PrestataireConseilIndependant et remuneration_versee_par_preteur_ou_intermediaire et appréciation_remuneration_en_violation_L313_14_premier_alinea = Absent conséquence égal à L341_30AQualifier
+
+  # Article L341-30 : si la violation du premier alinéa de l'article L. 313-14 n'est pas retenue,
+  # l'infraction n'est pas établie.
+  définition issue sous condition qualite_personne = L341_30PrestataireConseilIndependant et remuneration_versee_par_preteur_ou_intermediaire et appréciation_remuneration_en_violation_L313_14_premier_alinea = Présent contenu faux conséquence égal à L341_30AucuneInfraction
+
+  # Article L341-30 : si la violation du premier alinéa de l'article L. 313-14 est retenue,
+  # l'infraction est établie.
+  définition issue sous condition qualite_personne = L341_30PrestataireConseilIndependant et remuneration_versee_par_preteur_ou_intermediaire et appréciation_remuneration_en_violation_L313_14_premier_alinea = Présent contenu vrai conséquence égal à L341_30InfractionEtablie
+
+  # Article L341-30 : amende encourue, et absence d'amende dans les autres cas.
+  définition amende_euros égal à
+    selon issue sous forme
+    # Article L341-30 : 300 000 euros d'amende pour l'infraction établie.
+    -- L341_30InfractionEtablie : Présent contenu 300 000 €
+    -- L341_30AucuneInfraction : Absent
+    -- L341_30AQualifier : Absent
+    -- L341_30HorsChamp : Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_30Infraction:
+  cas champ d'application ConsoL341_30
+
+champ d'application TestConsoL341_30Infraction:
+  # LEGIARTI000032303407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestataire rémunéré en violation de L. 313-14 → infraction établie.
+  définition cas.qualite_personne égal à L341_30PrestataireConseilIndependant
+  définition cas.remuneration_versee_par_preteur_ou_intermediaire égal à vrai
+  définition cas.appréciation_remuneration_en_violation_L313_14_premier_alinea égal à Présent contenu vrai
+  assertion cas.issue = L341_30InfractionEtablie
+  # Article L341-30 : amende de 300 000 euros.
+  assertion cas.amende_euros = Présent contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_30HorsChamp:
+  cas champ d'application ConsoL341_30
+
+champ d'application TestConsoL341_30HorsChamp:
+  # LEGIARTI000032303407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une autre qualité écarte l'article, même si la rémunération est versée et la violation retenue.
+  définition cas.qualite_personne égal à L341_30AutreQualite
+  définition cas.remuneration_versee_par_preteur_ou_intermediaire égal à vrai
+  définition cas.appréciation_remuneration_en_violation_L313_14_premier_alinea égal à Présent contenu vrai
+  assertion cas.issue = L341_30HorsChamp
+  assertion cas.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_30SansRemuneration:
+  cas champ d'application ConsoL341_30
+
+champ d'application TestConsoL341_30SansRemuneration:
+  # LEGIARTI000032303407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rémunération, l'infraction n'est pas établie même si la violation est retenue.
+  définition cas.qualite_personne égal à L341_30PrestataireConseilIndependant
+  définition cas.remuneration_versee_par_preteur_ou_intermediaire égal à faux
+  définition cas.appréciation_remuneration_en_violation_L313_14_premier_alinea égal à Présent contenu vrai
+  assertion cas.issue = L341_30AucuneInfraction
+  assertion cas.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_30AQualifier:
+  cas champ d'application ConsoL341_30
+
+champ d'application TestConsoL341_30AQualifier:
+  # LEGIARTI000032303407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération versée mais appréciation absente → à qualifier.
+  définition cas.qualite_personne égal à L341_30PrestataireConseilIndependant
+  définition cas.remuneration_versee_par_preteur_ou_intermediaire égal à vrai
+  définition cas.appréciation_remuneration_en_violation_L313_14_premier_alinea égal à Absent
+  assertion cas.issue = L341_30AQualifier
+  assertion cas.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_30ViolationNonRetenue:
+  cas champ d'application ConsoL341_30
+
+champ d'application TestConsoL341_30ViolationNonRetenue:
+  # LEGIARTI000032303407, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération versée mais violation non retenue → pas d'infraction.
+  définition cas.qualite_personne égal à L341_30PrestataireConseilIndependant
+  définition cas.remuneration_versee_par_preteur_ou_intermediaire égal à vrai
+  définition cas.appréciation_remuneration_en_violation_L313_14_premier_alinea égal à Présent contenu faux
+  assertion cas.issue = L341_30AucuneInfraction
+  assertion cas.amende_euros = Absent
+```
