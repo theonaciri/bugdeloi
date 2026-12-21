@@ -1,0 +1,142 @@
+#### Article L451-2|LEGIARTI000032225315
+
+La violation des interdictions prévues à l'article L. 413-1 est punie d'une peine d'emprisonnement de sept ans et d'une amende de 750 000 euros : 1° Si la substance falsifiée ou corrompue est nuisible à la santé humaine ou animale ; 2° Si les faits ont été commis en bande organisée.
+
+Interface `ConsoL451_2PeineAggraveeL413_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la qualification de violation des interdictions de l'article L. 413-1 et les deux appréciations aggravantes, chacune pouvant être inconnue ; la sortie donne la peine encourue, ou indique qu'elle est hors champ ou qu'une condition aggravante reste à qualifier.
+
+```catala
+déclaration énumération ConsoL451_2Issue:
+  -- ConsoL451_2PeineEncourue
+  -- ConsoL451_2HorsChamp
+  -- ConsoL451_2AQualifierConditionAggravante
+
+déclaration champ d'application ConsoL451_2PeineAggraveeL413_1:
+  entrée date_d_application contenu date
+  entrée violation_des_interdictions_prévues_à_l_article_L413_1 contenu booléen
+  entrée appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale contenu optionnel de booléen
+  entrée appréciation_faits_commis_en_bande_organisée contenu optionnel de booléen
+  résultat issue_peine contenu ConsoL451_2Issue
+  résultat emprisonnement_encouru contenu optionnel de durée
+  résultat amende_encourue contenu optionnel de argent
+  interne une_appreciation_est_vraie contenu booléen
+  interne une_appreciation_absente contenu booléen
+
+champ d'application ConsoL451_2PeineAggraveeL413_1:
+  # LEGIARTI000032225315, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L451-2, alinéa unique, 1° et 2° : les deux circonstances aggravantes sont alternatives, une seule suffit.
+  définition une_appreciation_est_vraie égal à (appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale = Présent contenu vrai) ou (appréciation_faits_commis_en_bande_organisée = Présent contenu vrai)
+
+  # Article L451-2, alinéa unique : une appréciation non renseignée laisse la condition aggravante à qualifier.
+  définition une_appreciation_absente égal à (appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale = Absent) ou (appréciation_faits_commis_en_bande_organisée = Absent)
+
+  # Article L451-2, alinéa unique : la peine n’est encourue que si la violation des interdictions de l’article L. 413-1 est établie ; les circonstances du 1° et du 2° sont alternatives.
+  définition issue_peine égal à
+    si non violation_des_interdictions_prévues_à_l_article_L413_1 alors ConsoL451_2HorsChamp
+    sinon si une_appreciation_est_vraie alors ConsoL451_2PeineEncourue
+    sinon si une_appreciation_absente alors ConsoL451_2AQualifierConditionAggravante
+    sinon ConsoL451_2HorsChamp
+
+  # Article L451-2, alinéa unique : sept ans d’emprisonnement.
+  définition emprisonnement_encouru égal à
+    si issue_peine = ConsoL451_2PeineEncourue alors Présent contenu 7 an
+    sinon Absent
+
+  # Article L451-2, alinéa unique : 750 000 euros d’amende.
+  définition amende_encourue égal à
+    si issue_peine = ConsoL451_2PeineEncourue alors Présent contenu 750 000 €
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPeineSubstanceNuisible:
+  cas champ d'application ConsoL451_2PeineAggraveeL413_1
+
+champ d'application TestPeineSubstanceNuisible:
+  # LEGIARTI000032225315, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° suffit, le 2° reste inconnu.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_1 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Présent contenu vrai
+  définition cas.appréciation_faits_commis_en_bande_organisée égal à Absent
+  assertion cas.issue_peine = ConsoL451_2PeineEncourue
+  assertion cas.emprisonnement_encouru = Présent contenu 7 an
+  assertion cas.amende_encourue = Présent contenu 750 000 €
+
+#[test]
+déclaration champ d'application TestPeineBandeOrganisee:
+  cas champ d'application ConsoL451_2PeineAggraveeL413_1
+
+champ d'application TestPeineBandeOrganisee:
+  # LEGIARTI000032225315, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2° suffit, le 1° est écarté.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_1 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Présent contenu faux
+  définition cas.appréciation_faits_commis_en_bande_organisée égal à Présent contenu vrai
+  assertion cas.issue_peine = ConsoL451_2PeineEncourue
+  assertion cas.emprisonnement_encouru = Présent contenu 7 an
+  assertion cas.amende_encourue = Présent contenu 750 000 €
+
+#[test]
+déclaration champ d'application TestHorsChampViolationNonEtablie:
+  cas champ d'application ConsoL451_2PeineAggraveeL413_1
+
+champ d'application TestHorsChampViolationNonEtablie:
+  # LEGIARTI000032225315, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la violation n’est pas établie et les circonstances restent inconnues.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_1 égal à faux
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Absent
+  définition cas.appréciation_faits_commis_en_bande_organisée égal à Absent
+  assertion cas.issue_peine = ConsoL451_2HorsChamp
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestHorsChampConditionsEcartees:
+  cas champ d'application ConsoL451_2PeineAggraveeL413_1
+
+champ d'application TestHorsChampConditionsEcartees:
+  # LEGIARTI000032225315, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la violation est établie mais les deux circonstances sont écartées.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_1 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Présent contenu faux
+  définition cas.appréciation_faits_commis_en_bande_organisée égal à Présent contenu faux
+  assertion cas.issue_peine = ConsoL451_2HorsChamp
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConditionAggravanteAQualifier:
+  cas champ d'application ConsoL451_2PeineAggraveeL413_1
+
+champ d'application TestConditionAggravanteAQualifier:
+  # LEGIARTI000032225315, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : une circonstance est écartée, l’autre reste inconnue.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_1 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Absent
+  définition cas.appréciation_faits_commis_en_bande_organisée égal à Présent contenu faux
+  assertion cas.issue_peine = ConsoL451_2AQualifierConditionAggravante
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConditionAggravanteAQualifierDeuxInconnues:
+  cas champ d'application ConsoL451_2PeineAggraveeL413_1
+
+champ d'application TestConditionAggravanteAQualifierDeuxInconnues:
+  # LEGIARTI000032225315, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les deux circonstances restent inconnues.
+  définition cas.violation_des_interdictions_prévues_à_l_article_L413_1 égal à vrai
+  définition cas.appréciation_substance_falsifiée_ou_corrompue_nuisible_à_la_santé_humaine_ou_animale égal à Absent
+  définition cas.appréciation_faits_commis_en_bande_organisée égal à Absent
+  assertion cas.issue_peine = ConsoL451_2AQualifierConditionAggravante
+  assertion cas.emprisonnement_encouru = Absent
+  assertion cas.amende_encourue = Absent
+```

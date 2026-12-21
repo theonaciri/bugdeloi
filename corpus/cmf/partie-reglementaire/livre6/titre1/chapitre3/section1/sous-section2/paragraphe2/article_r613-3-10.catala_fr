@@ -1,0 +1,175 @@
+#### Article R613-3-10|LEGIARTI000031185519
+
+Lorsqu'en application du II de l'article L. 613-20-6, l'Autorité de contrôle prudentiel et de résolution décide d'évaluer l'incidence probable des mesures prévues à ce même II sur la filiale, sur les entités du groupe dans les autres Etats membres ou sur l'ensemble du groupe, elle communique cette évaluation aux autorités compétentes dans un délai de trois jours.
+
+Interface `CommunicationDeLÉvaluationR613_3_10V2@v2`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+Le champ reçoit la date d'application, la date éventuelle de la décision d'évaluation et l'état de la communication aux autorités compétentes ; il rend l'échéance éventuelle et l'issue de cette communication. Une date de décision inconnue laisse l'échéance absente et l'issue à qualifier, sauf non-communication établie.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CommunicationR613_3_10V2:
+  -- CommunicationR613_3_10V2FaiteLe contenu date
+  -- CommunicationR613_3_10V2FaiteDateInconnue
+  -- CommunicationR613_3_10V2NonFaite
+  -- CommunicationR613_3_10V2FaitInconnu
+
+déclaration énumération IssueR613_3_10V2:
+  -- IssueR613_3_10V2DansLeDélai
+  -- IssueR613_3_10V2HorsDuDélai
+  -- IssueR613_3_10V2ChronologieIncohérente
+  -- IssueR613_3_10V2NonFaite
+  -- IssueR613_3_10V2ÀQualifier
+
+déclaration champ d'application CommunicationDeLÉvaluationR613_3_10V2:
+  entrée date_d_application contenu date
+  entrée date_de_la_décision_d_évaluation contenu optionnel de date
+  entrée communication_aux_autorités_compétentes contenu CommunicationR613_3_10V2
+  résultat date_limite_de_communication contenu optionnel de date
+  résultat issue_de_la_communication contenu IssueR613_3_10V2
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CommunicationDeLÉvaluationR613_3_10V2:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Article R613-3-10 : l'échéance est la date de la décision augmentée de trois jours ; elle reste absente si le départ est inconnu.
+  définition date_limite_de_communication égal à
+    selon date_de_la_décision_d_évaluation sous forme
+    -- Présent contenu date_decision :
+      # Article R613-3-10 : délai de trois jours.
+      Présent contenu (date_decision + 3 jour)
+    -- Absent : Absent
+
+  # Article R613-3-10 : la communication est qualifiée par rapport à la date de la décision et à l'échéance.
+  définition issue_de_la_communication égal à
+    selon communication_aux_autorités_compétentes sous forme
+    -- CommunicationR613_3_10V2FaiteLe contenu date_de_communication :
+      (selon date_de_la_décision_d_évaluation sous forme
+       -- Présent contenu date_decision :
+         # Article R613-3-10 : de la décision à l'échéance incluse, la communication est dans le délai.
+         si date_de_communication < date_decision alors IssueR613_3_10V2ChronologieIncohérente
+         sinon si date_de_communication <= (date_decision + 3 jour) alors IssueR613_3_10V2DansLeDélai
+         sinon IssueR613_3_10V2HorsDuDélai
+       -- Absent : IssueR613_3_10V2ÀQualifier)
+    -- CommunicationR613_3_10V2FaiteDateInconnue : IssueR613_3_10V2ÀQualifier
+    -- CommunicationR613_3_10V2NonFaite : IssueR613_3_10V2NonFaite
+    -- CommunicationR613_3_10V2FaitInconnu : IssueR613_3_10V2ÀQualifier
+
+#[test]
+déclaration champ d'application TestCommunicationAvantDecision:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationAvantDecision:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : dates choisies pour le test, absentes du texte ; la communication précède la décision.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteLe contenu |2026-06-09|
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2ChronologieIncohérente
+
+#[test]
+déclaration champ d'application TestCommunicationLeJourDeLaDecision:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationLeJourDeLaDecision:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : dates choisies pour le test, absentes du texte ; communication le jour de la décision.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteLe contenu |2026-06-10|
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2DansLeDélai
+
+#[test]
+déclaration champ d'application TestCommunicationAvantEcheance:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationAvantEcheance:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : dates choisies pour le test, absentes du texte ; communication deux jours avant l'échéance.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteLe contenu |2026-06-12|
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2DansLeDélai
+
+#[test]
+déclaration champ d'application TestCommunicationALaFinDuDelai:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationALaFinDuDelai:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : dates choisies pour le test, absentes du texte ; communication le jour de l'échéance.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteLe contenu |2026-06-13|
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2DansLeDélai
+
+#[test]
+déclaration champ d'application TestCommunicationApresEcheance:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationApresEcheance:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : dates choisies pour le test, absentes du texte ; communication le lendemain de l'échéance.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteLe contenu |2026-06-14|
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2HorsDuDélai
+
+#[test]
+déclaration champ d'application TestNonCommunication:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestNonCommunication:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : non-communication établie, absente du texte.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2NonFaite
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2NonFaite
+
+#[test]
+déclaration champ d'application TestCommunicationDateInconnue:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationDateInconnue:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : communication établie mais non datée, absente du texte.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteDateInconnue
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2ÀQualifier
+
+#[test]
+déclaration champ d'application TestCommunicationFaitInconnu:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestCommunicationFaitInconnu:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : fait de communication non renseigné, absent du texte.
+  définition cas.date_de_la_décision_d_évaluation égal à Présent contenu |2026-06-10|
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaitInconnu
+  assertion cas.date_limite_de_communication = Présent contenu |2026-06-13|
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2ÀQualifier
+
+#[test]
+déclaration champ d'application TestDecisionDateInconnue:
+  cas champ d'application CommunicationDeLÉvaluationR613_3_10V2
+
+champ d'application TestDecisionDateInconnue:
+  # LEGIARTI000031185519, version applicable du 2015-09-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d’essai synthétique : décision établie mais non datée, communication datée.
+  définition cas.date_de_la_décision_d_évaluation égal à Absent
+  définition cas.communication_aux_autorités_compétentes égal à CommunicationR613_3_10V2FaiteLe contenu |2026-06-10|
+  assertion cas.date_limite_de_communication = Absent
+  assertion cas.issue_de_la_communication = IssueR613_3_10V2ÀQualifier
+```

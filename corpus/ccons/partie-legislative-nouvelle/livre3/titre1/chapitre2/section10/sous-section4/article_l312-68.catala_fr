@@ -1,0 +1,177 @@
+#### Article L312-68|LEGIARTI000032226033
+
+Lorsque le crédit renouvelable est assorti d'une carte ouvrant droit à des avantages de toute nature, le bénéfice de ces avantages ne peut être subordonné au paiement à crédit. Dans ce cas, le prêteur ou l'intermédiaire de crédit a l'obligation de proposer au consommateur la possibilité de payer au comptant avec cette carte. Est assimilé à une carte tout moyen de paiement dématérialisé accessoire à un crédit renouvelable.
+
+Interface `ConsoL312_68@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit le support de paiement assorti au crédit renouvelable, l'existence d'avantages de toute nature, la subordination éventuelle de leur bénéfice au paiement à crédit et l'état de la proposition de paiement au comptant, à une date d'application. La sortie qualifie la subordination des avantages et l'obligation de proposer le paiement au comptant ; hors du champ (aucune carte, ni moyen assimilé, ouvrant droit à des avantages), les deux sorties valent `HorsChamp`.
+
+```catala
+déclaration énumération ConsoL312_68Support:
+  -- ConsoL312_68Carte
+  -- ConsoL312_68MoyenDePaiementDématérialiséAccessoire
+  -- ConsoL312_68AucunSupport
+
+déclaration énumération ConsoL312_68ÉtatDeLaProposition:
+  -- ConsoL312_68PropositionEffectuée
+  -- ConsoL312_68PropositionNonEffectuée
+  -- ConsoL312_68ÉtatDeLaPropositionInconnu
+
+déclaration énumération ConsoL312_68IssueSubordination:
+  -- ConsoL312_68SubordinationInterdite
+  -- ConsoL312_68AucuneSubordinationConstatée
+  -- ConsoL312_68SubordinationHorsChamp
+
+déclaration énumération ConsoL312_68IssueProposition:
+  -- ConsoL312_68PropositionRespectée
+  -- ConsoL312_68PropositionManquante
+  -- ConsoL312_68PropositionÀQualifier
+  -- ConsoL312_68PropositionHorsChamp
+
+déclaration champ d'application ConsoL312_68:
+  entrée date_d_application contenu date
+  entrée support_assorti_au_crédit_renouvelable contenu ConsoL312_68Support
+  entrée ouvre_droit_à_des_avantages_de_toute_nature contenu booléen
+  entrée bénéfice_des_avantages_subordonné_au_paiement_à_crédit contenu booléen
+  entrée état_de_la_proposition_de_paiement_au_comptant contenu ConsoL312_68ÉtatDeLaProposition
+  résultat subordination_des_avantages_au_paiement_à_crédit contenu ConsoL312_68IssueSubordination
+  résultat obligation_de_proposer_le_paiement_au_comptant contenu ConsoL312_68IssueProposition
+  interne dans_le_champ contenu booléen
+
+champ d'application ConsoL312_68:
+  # LEGIARTI000032226033, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-68, troisième alinéa : tout moyen de paiement dématérialisé accessoire à un crédit renouvelable est assimilé à une carte ; le champ suppose un tel support ouvrant droit à des avantages de toute nature.
+  définition dans_le_champ égal à
+    selon support_assorti_au_crédit_renouvelable sous forme
+    -- ConsoL312_68AucunSupport : faux
+    -- ConsoL312_68Carte : ouvre_droit_à_des_avantages_de_toute_nature
+    -- ConsoL312_68MoyenDePaiementDématérialiséAccessoire : ouvre_droit_à_des_avantages_de_toute_nature
+
+  # Article L312-68, premier alinéa : hors du champ, l'article ne pose pas d'interdiction.
+  définition subordination_des_avantages_au_paiement_à_crédit sous condition non dans_le_champ conséquence égal à ConsoL312_68SubordinationHorsChamp
+
+  # Article L312-68, premier alinéa : le bénéfice des avantages ne peut être subordonné au paiement à crédit.
+  définition subordination_des_avantages_au_paiement_à_crédit sous condition dans_le_champ et bénéfice_des_avantages_subordonné_au_paiement_à_crédit conséquence égal à ConsoL312_68SubordinationInterdite
+
+  # Article L312-68, premier alinéa : aucune subordination des avantages au paiement à crédit n'est constatée.
+  définition subordination_des_avantages_au_paiement_à_crédit sous condition dans_le_champ et non bénéfice_des_avantages_subordonné_au_paiement_à_crédit conséquence égal à ConsoL312_68AucuneSubordinationConstatée
+
+  # Article L312-68, deuxième alinéa : hors du champ, l'article ne pose pas d'obligation de proposition.
+  définition obligation_de_proposer_le_paiement_au_comptant sous condition non dans_le_champ conséquence égal à ConsoL312_68PropositionHorsChamp
+
+  # Article L312-68, deuxième alinéa : le prêteur ou l'intermédiaire de crédit a proposé au consommateur de payer au comptant avec cette carte.
+  définition obligation_de_proposer_le_paiement_au_comptant sous condition dans_le_champ et (état_de_la_proposition_de_paiement_au_comptant = ConsoL312_68PropositionEffectuée) conséquence égal à ConsoL312_68PropositionRespectée
+
+  # Article L312-68, deuxième alinéa : la proposition de paiement au comptant n'a pas été effectuée.
+  définition obligation_de_proposer_le_paiement_au_comptant sous condition dans_le_champ et (état_de_la_proposition_de_paiement_au_comptant = ConsoL312_68PropositionNonEffectuée) conséquence égal à ConsoL312_68PropositionManquante
+
+  # Article L312-68, deuxième alinéa : l'état de la proposition est inconnu, l'obligation reste à qualifier.
+  définition obligation_de_proposer_le_paiement_au_comptant sous condition dans_le_champ et (état_de_la_proposition_de_paiement_au_comptant = ConsoL312_68ÉtatDeLaPropositionInconnu) conséquence égal à ConsoL312_68PropositionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_68CarteSubordinationEtProposition:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68CarteSubordinationEtProposition:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte ouvrant droit à des avantages, bénéfice subordonné au paiement à crédit et proposition effectuée.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68Carte
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à vrai
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68PropositionEffectuée
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68SubordinationInterdite
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_68MoyenAssimilé:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68MoyenAssimilé:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyen de paiement dématérialisé assimilé à une carte, avantages subordonnés et proposition effectuée.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68MoyenDePaiementDématérialiséAccessoire
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à vrai
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68PropositionEffectuée
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68SubordinationInterdite
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_68AucunSupport:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68AucunSupport:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun support de paiement, malgré des avantages invoqués.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68AucunSupport
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à vrai
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68PropositionEffectuée
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68SubordinationHorsChamp
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_68SansAvantages:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68SansAvantages:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte n'ouvrant pas droit à des avantages de toute nature.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68Carte
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à faux
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à vrai
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68PropositionEffectuée
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68SubordinationHorsChamp
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_68AvantagesNonSubordonnés:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68AvantagesNonSubordonnés:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantages non subordonnés au paiement à crédit et proposition effectuée.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68Carte
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à faux
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68PropositionEffectuée
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68AucuneSubordinationConstatée
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_68PropositionNonEffectuée:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68PropositionNonEffectuée:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantages subordonnés et aucune proposition de paiement au comptant.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68Carte
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à vrai
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68PropositionNonEffectuée
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68SubordinationInterdite
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionManquante
+
+#[test]
+déclaration champ d'application TestConsoL312_68PropositionInconnue:
+  cas champ d'application ConsoL312_68
+
+champ d'application TestConsoL312_68PropositionInconnue:
+  # LEGIARTI000032226033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantages subordonnés et état de la proposition inconnu.
+  définition cas.support_assorti_au_crédit_renouvelable égal à ConsoL312_68Carte
+  définition cas.ouvre_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.bénéfice_des_avantages_subordonné_au_paiement_à_crédit égal à vrai
+  définition cas.état_de_la_proposition_de_paiement_au_comptant égal à ConsoL312_68ÉtatDeLaPropositionInconnu
+  assertion cas.subordination_des_avantages_au_paiement_à_crédit = ConsoL312_68SubordinationInterdite
+  assertion cas.obligation_de_proposer_le_paiement_au_comptant = ConsoL312_68PropositionÀQualifier
+```

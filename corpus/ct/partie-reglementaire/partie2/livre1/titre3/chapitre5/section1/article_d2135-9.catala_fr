@@ -1,0 +1,148 @@
+#### Article D2135-9|LEGIARTI000031533306
+
+Le seuil prévu à l'article L. 2135-6 est fixé à 230 000 euros à la clôture d'un exercice. Est pris en compte pour le calcul des ressources mentionnées au premier alinéa le montant des subventions, des produits de toute nature liés à l'activité courante, des produits financiers ainsi que des cotisations. Sont toutefois déduites de ce dernier montant les cotisations reversées, en vertu de conventions ou des statuts, à des syndicats professionnels de salariés ou d'employeurs et à leurs unions ou à des associations de salariés ou d'employeurs mentionnés à l'article L. 2135-1.
+
+Interface `SeuilRessourcesSyndicat@v1`. Version applicable à compter du 2015-01-01, sans date de fin connue.
+
+L’appelant fournit les montants de l’exercice et, s’il la connaît, l’appréciation du caractère inclusif du seuil ; le résultat donne les ressources prises en compte, le seuil de 230 000 € et l’état du seuil qui en découle.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ÉtatSeuil:
+  -- SeuilAtteint
+  -- SeuilNonAtteint
+  -- SeuilÀQualifier
+
+déclaration champ d'application SeuilRessourcesSyndicat:
+  entrée date_d_application contenu date
+  entrée subventions contenu argent
+  entrée produits_de_toute_nature_liés_à_l_activité_courante contenu argent
+  entrée produits_financiers contenu argent
+  entrée cotisations contenu argent
+  entrée cotisations_reversées_à_des_syndicats_ou_associations contenu argent
+  entrée appréciation_seuil_inclusif contenu optionnel de booléen
+  résultat ressources_prises_en_compte contenu argent
+  résultat seuil contenu argent
+  résultat état_du_seuil contenu ÉtatSeuil
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application SeuilRessourcesSyndicat:
+  # LEGIARTI000031533306, version applicable du 2015-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-01-01|
+
+  # Article D2135-9, premier alinéa : « Le seuil prévu à l'article L. 2135-6 est fixé à 230 000 euros à la clôture d'un exercice. »
+  définition seuil égal à 230 000 €
+
+  # Article D2135-9, deuxième alinéa : sont pris en compte les subventions, les produits de toute nature liés à l'activité courante, les produits financiers ainsi que les cotisations.
+  # Article D2135-9, troisième alinéa : « Sont toutefois déduites de ce dernier montant les cotisations reversées » aux syndicats et associations mentionnés à L. 2135-1.
+  définition ressources_prises_en_compte égal à subventions + produits_de_toute_nature_liés_à_l_activité_courante + produits_financiers + cotisations - cotisations_reversées_à_des_syndicats_ou_associations
+
+  # Article D2135-9, premier alinéa : l'effet du franchissement du seuil renvoie à L. 2135-6, non reproduit.
+  # TODO juridique : le texte ne tranche pas le caractère inclusif du seuil ; les deux lectures sont portées par appréciation_seuil_inclusif, SeuilÀQualifier en son absence.
+  définition état_du_seuil égal à
+    si ressources_prises_en_compte > seuil alors SeuilAtteint
+    sinon si ressources_prises_en_compte < seuil alors SeuilNonAtteint
+    sinon si appréciation_seuil_inclusif = Présent contenu vrai alors SeuilAtteint
+    sinon si appréciation_seuil_inclusif = Présent contenu faux alors SeuilNonAtteint
+    sinon SeuilÀQualifier
+
+#[test]
+déclaration champ d'application TestSeuilRessourcesSyndicatDépassement:
+  cas champ d'application SeuilRessourcesSyndicat
+
+champ d'application TestSeuilRessourcesSyndicatDépassement:
+  # LEGIARTI000031533306, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 000 € + 80 000 € + 20 000 € + 40 000 € − 5 000 € = 235 000 €, au-dessus de 230 000 €.
+  définition cas.subventions égal à 100 000 €
+  définition cas.produits_de_toute_nature_liés_à_l_activité_courante égal à 80 000 €
+  définition cas.produits_financiers égal à 20 000 €
+  définition cas.cotisations égal à 40 000 €
+  définition cas.cotisations_reversées_à_des_syndicats_ou_associations égal à 5 000 €
+  définition cas.appréciation_seuil_inclusif égal à Absent
+  assertion cas.seuil = 230 000 €
+  assertion cas.ressources_prises_en_compte = 235 000 €
+  assertion cas.état_du_seuil = SeuilAtteint
+
+#[test]
+déclaration champ d'application TestSeuilRessourcesSyndicatÉgalInclusif:
+  cas champ d'application SeuilRessourcesSyndicat
+
+champ d'application TestSeuilRessourcesSyndicatÉgalInclusif:
+  # LEGIARTI000031533306, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources = 230 000 € = seuil, lecture inclusive.
+  définition cas.subventions égal à 230 000 €
+  définition cas.produits_de_toute_nature_liés_à_l_activité_courante égal à 0 €
+  définition cas.produits_financiers égal à 0 €
+  définition cas.cotisations égal à 0 €
+  définition cas.cotisations_reversées_à_des_syndicats_ou_associations égal à 0 €
+  définition cas.appréciation_seuil_inclusif égal à Présent contenu vrai
+  assertion cas.ressources_prises_en_compte = 230 000 €
+  assertion cas.état_du_seuil = SeuilAtteint
+
+#[test]
+déclaration champ d'application TestSeuilRessourcesSyndicatÉgalExclusif:
+  cas champ d'application SeuilRessourcesSyndicat
+
+champ d'application TestSeuilRessourcesSyndicatÉgalExclusif:
+  # LEGIARTI000031533306, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources = 230 000 € = seuil, lecture exclusive.
+  définition cas.subventions égal à 230 000 €
+  définition cas.produits_de_toute_nature_liés_à_l_activité_courante égal à 0 €
+  définition cas.produits_financiers égal à 0 €
+  définition cas.cotisations égal à 0 €
+  définition cas.cotisations_reversées_à_des_syndicats_ou_associations égal à 0 €
+  définition cas.appréciation_seuil_inclusif égal à Présent contenu faux
+  assertion cas.état_du_seuil = SeuilNonAtteint
+
+#[test]
+déclaration champ d'application TestSeuilRessourcesSyndicatÉgalÀQualifier:
+  cas champ d'application SeuilRessourcesSyndicat
+
+champ d'application TestSeuilRessourcesSyndicatÉgalÀQualifier:
+  # LEGIARTI000031533306, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources = 230 000 € = seuil, appréciation non tranchée.
+  définition cas.subventions égal à 230 000 €
+  définition cas.produits_de_toute_nature_liés_à_l_activité_courante égal à 0 €
+  définition cas.produits_financiers égal à 0 €
+  définition cas.cotisations égal à 0 €
+  définition cas.cotisations_reversées_à_des_syndicats_ou_associations égal à 0 €
+  définition cas.appréciation_seuil_inclusif égal à Absent
+  assertion cas.état_du_seuil = SeuilÀQualifier
+
+#[test]
+déclaration champ d'application TestSeuilRessourcesSyndicatInférieur:
+  cas champ d'application SeuilRessourcesSyndicat
+
+champ d'application TestSeuilRessourcesSyndicatInférieur:
+  # LEGIARTI000031533306, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 229 999 € < 230 000 €, même en lecture inclusive.
+  définition cas.subventions égal à 229 999 €
+  définition cas.produits_de_toute_nature_liés_à_l_activité_courante égal à 0 €
+  définition cas.produits_financiers égal à 0 €
+  définition cas.cotisations égal à 0 €
+  définition cas.cotisations_reversées_à_des_syndicats_ou_associations égal à 0 €
+  définition cas.appréciation_seuil_inclusif égal à Présent contenu vrai
+  assertion cas.état_du_seuil = SeuilNonAtteint
+
+#[test]
+déclaration champ d'application TestSeuilRessourcesSyndicatNégatif:
+  cas champ d'application SeuilRessourcesSyndicat
+
+champ d'application TestSeuilRessourcesSyndicatNégatif:
+  # LEGIARTI000031533306, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € − 50 000 € = −40 000 €, les reversements dépassent les cotisations et aucune borne de signe n'est supposée.
+  définition cas.subventions égal à 10 000 €
+  définition cas.produits_de_toute_nature_liés_à_l_activité_courante égal à 0 €
+  définition cas.produits_financiers égal à 0 €
+  définition cas.cotisations égal à 0 €
+  définition cas.cotisations_reversées_à_des_syndicats_ou_associations égal à 50 000 €
+  définition cas.appréciation_seuil_inclusif égal à Absent
+  assertion cas.ressources_prises_en_compte < 0 €
+  assertion cas.état_du_seuil = SeuilNonAtteint
+```

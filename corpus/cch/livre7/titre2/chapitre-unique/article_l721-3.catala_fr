@@ -1,0 +1,411 @@
+#### Article L721-3|LEGIARTI000031110572
+
+Lorsque les documents et les informations mentionnés aux 1° et 2° du II de l'article L. 721-2 exigibles en application des dispositions prévues au même article ne sont pas remis à l'acquéreur au plus tard à la date de la signature de la promesse de vente, le délai de rétractation prévu à l'article L. 271-1 ne court qu'à compter du lendemain de la communication de ces documents et informations à l'acquéreur. Lorsque les documents et les informations mentionnés au 1° et au c du 2° du II de l'article L. 721 2 ne sont pas joints au projet d'acte authentique conformément aux dispositions du III de l'article L. 721-2, le délai de réflexion mentionné à l'article L. 271-1 ne court qu'à compter du lendemain de la communication de ces documents et informations à l'acquéreur. La communication mentionnée aux premier et deuxième alinéas est réalisée selon les modalités de notification ou de remise de la promesse ou de l'acte authentique de vente prévues à l'article L. 271-1.
+
+Interface `VenteEnCopropriétéL721_3@v2`. Version applicable à compter du 2015-08-29, sans date de fin connue.
+
+L’appelant fournit la qualification du dossier, la catégorie de pièces applicable à la voie retenue, la notification ou remise initiale, la communication complète des dernières pièces manquantes et la durée reçue, les dates établies étant tenues pour ne pas être futures à la date d’évaluation du dossier. La sortie établit le départ du délai de rétractation ou de réflexion, son attente ou le manque de qualification pour l’établir, le hors-champ, et la borne nominale avant tout report de fin lorsque le départ et la durée sont connus.
+
+```catala
+déclaration énumération DélaiL721_3:
+  -- DélaiL721_3Rétractation
+  -- DélaiL721_3Réflexion
+  -- DélaiL721_3HorsChamp
+
+déclaration énumération PiècesL721_3:
+  -- L721_3PiècesComplètes
+  -- L721_3PiècesManquantes
+  -- L721_3ComplétudeInconnue
+
+déclaration énumération RemiseL721_3:
+  -- L721_3RemiseConformeLe contenu date
+  -- L721_3AbsenceDeRemiseConformeÉtablie
+  -- L721_3RemiseInconnue
+
+déclaration énumération DépartL721_3:
+  -- L721_3DépartÉtabli
+  -- L721_3DépartEnAttente
+  -- L721_3DépartÀQualifier
+  -- L721_3DépartHorsChamp
+
+déclaration champ d'application VenteEnCopropriétéL721_3:
+  entrée date_d_application contenu date
+  entrée délai_concerné contenu DélaiL721_3
+  entrée pièces_exigibles_de_la_promesse contenu PiècesL721_3
+  entrée pièces_du_projet_d_acte_authentique contenu PiècesL721_3
+  entrée notification_ou_remise_initiale contenu RemiseL721_3
+  entrée communication_des_dernières_pièces_manquantes contenu RemiseL721_3
+  entrée durée_légale_du_délai contenu optionnel de durée
+  résultat état_du_départ contenu DépartL721_3
+  résultat date_de_départ_du_délai contenu optionnel de date
+  résultat borne_nominale_haute_exclue contenu optionnel de date
+  interne pièces_applicables contenu PiècesL721_3
+  interne date_initiale contenu optionnel de date
+  interne date_communication_complète contenu optionnel de date
+  interne notification_initiale_conforme contenu booléen
+  interne communication_complète_conforme contenu booléen
+  interne absence_initiale_établie contenu booléen
+  interne absence_communication_établie contenu booléen
+  interne condition_hors_champ contenu booléen
+  interne condition_départ_en_attente contenu booléen
+  interne condition_départ_à_qualifier contenu booléen
+  interne condition_départ_établi contenu booléen
+  interne date_plus_tardive contenu optionnel de date
+  interne date_de_référence contenu optionnel de date
+  interne date_de_départ_calculée contenu optionnel de date
+  interne borne_nominale_calculée contenu optionnel de date
+
+champ d'application VenteEnCopropriétéL721_3:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-08-29|
+
+  # CCH, article L. 721-3, alinéa 1 : pour la rétractation, seuls comptent les documents et informations des 1° et 2° du II de L. 721-2 exigibles à la signature de la promesse.
+  # CCH, article L. 721-3, alinéa 2 : pour la réflexion, seuls comptent les documents et informations du 1° et du c du 2° du II de L. 721-2 joints au projet d'acte authentique.
+  définition pièces_applicables égal à
+    selon délai_concerné sous forme
+    -- DélaiL721_3Rétractation : pièces_exigibles_de_la_promesse
+    -- DélaiL721_3Réflexion : pièces_du_projet_d_acte_authentique
+    -- DélaiL721_3HorsChamp : L721_3ComplétudeInconnue
+
+  # CCH, article L. 721-3, alinéa 3 : les modalités de notification ou de remise de L. 271-1 qualifient la première présentation de la promesse ou du projet d'acte.
+  définition date_initiale égal à
+    selon notification_ou_remise_initiale sous forme
+    -- L721_3RemiseConformeLe contenu j_initiale : Présent contenu j_initiale
+    -- L721_3AbsenceDeRemiseConformeÉtablie : Absent
+    -- L721_3RemiseInconnue : Absent
+
+  # CCH, article L. 721-3, alinéa 3 : la communication de toutes les dernières pièces manquantes suit ces mêmes modalités.
+  définition date_communication_complète égal à
+    selon communication_des_dernières_pièces_manquantes sous forme
+    -- L721_3RemiseConformeLe contenu j_communication : Présent contenu j_communication
+    -- L721_3AbsenceDeRemiseConformeÉtablie : Absent
+    -- L721_3RemiseInconnue : Absent
+
+  # LEGIARTI000031110572, interface : une remise est conforme seulement dans le cas daté de l'énumération.
+  définition notification_initiale_conforme égal à
+    selon notification_ou_remise_initiale sous forme
+    -- L721_3RemiseConformeLe contenu j_initiale : vrai
+    -- L721_3AbsenceDeRemiseConformeÉtablie : faux
+    -- L721_3RemiseInconnue : faux
+
+  définition communication_complète_conforme égal à
+    selon communication_des_dernières_pièces_manquantes sous forme
+    -- L721_3RemiseConformeLe contenu j_communication : vrai
+    -- L721_3AbsenceDeRemiseConformeÉtablie : faux
+    -- L721_3RemiseInconnue : faux
+
+  # LEGIARTI000031110572, interface : l'absence de remise conforme est établie seulement dans le cas prévu à cet effet.
+  définition absence_initiale_établie égal à notification_ou_remise_initiale = L721_3AbsenceDeRemiseConformeÉtablie
+
+  définition absence_communication_établie égal à communication_des_dernières_pièces_manquantes = L721_3AbsenceDeRemiseConformeÉtablie
+
+  # LEGIARTI000031110572, ensemble du texte : hors rétractation et réflexion de L. 271-1, le report de L. 721-3 ne s'applique pas.
+  définition condition_hors_champ égal à délai_concerné = DélaiL721_3HorsChamp
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : tant que la remise initiale conforme ou, avec des pièces manquantes, la communication complète n'est pas établie, le délai ne court pas.
+  définition condition_départ_en_attente égal à
+    (non condition_hors_champ) et
+    (absence_initiale_établie ou ((pièces_applicables = L721_3PiècesManquantes) et absence_communication_établie))
+
+  # LEGIARTI000031110572, interface : si la complétude applicable, la notification initiale ou, pour des pièces manquantes, la communication complète n'est pas qualifiée, le départ peut encore changer.
+  définition condition_départ_à_qualifier égal à
+    (non condition_hors_champ) et (non condition_départ_en_attente) et
+    (
+      (pièces_applicables = L721_3ComplétudeInconnue)
+      ou ((non notification_initiale_conforme) et (non absence_initiale_établie))
+      ou ((pièces_applicables = L721_3PiècesManquantes) et (non communication_complète_conforme) et (non absence_communication_établie))
+    )
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : le départ est établi lorsque la notification ou remise initiale conforme est jointe, selon la voie, à des pièces complètes ou à une communication complète des pièces manquantes.
+  définition condition_départ_établi égal à
+    (non condition_hors_champ) et notification_initiale_conforme et
+    ((pièces_applicables = L721_3PiècesComplètes) ou ((pièces_applicables = L721_3PiècesManquantes) et communication_complète_conforme))
+
+  # CCH, article L. 271-1, renvoi de L. 721-3 : hors champ, aucune date de départ.
+  définition état_du_départ sous condition condition_hors_champ conséquence égal à L721_3DépartHorsChamp
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : l'absence établie qui empêche le départ laisse le délai en attente.
+  définition état_du_départ sous condition condition_départ_en_attente conséquence égal à L721_3DépartEnAttente
+
+  # LEGIARTI000031110572, interface : une qualification capable de changer le départ manque encore.
+  définition état_du_départ sous condition condition_départ_à_qualifier conséquence égal à L721_3DépartÀQualifier
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : les conditions du départ sont réunies.
+  définition état_du_départ sous condition condition_départ_établi conséquence égal à L721_3DépartÉtabli
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : avec des pièces manquantes, la communication complète ne peut pas avancer le départ ; la plus tardive des deux dates qualifiées est retenue, et elle n'existe que si les deux sont présentes.
+  définition date_plus_tardive égal à
+    selon date_initiale sous forme
+    -- Absent : Absent
+    -- Présent contenu j_initiale : (
+        selon date_communication_complète sous forme
+        -- Absent : Absent
+        -- Présent contenu j_communication : Présent contenu (si j_initiale >= j_communication alors j_initiale sinon j_communication)
+      )
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : la référence est la notification ou remise initiale si les pièces applicables sont complètes, sinon la plus tardive des deux dates avec des pièces manquantes.
+  définition date_de_référence égal à
+    selon pièces_applicables sous forme
+    -- L721_3PiècesComplètes : date_initiale
+    -- L721_3PiècesManquantes : date_plus_tardive
+    -- L721_3ComplétudeInconnue : Absent
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : le délai ne court qu'à compter du lendemain de la date de référence retenue.
+  définition date_de_départ_calculée égal à
+    selon date_de_référence sous forme
+    # CCH, article L. 721-3, alinéas 1 et 2 : « ne court qu'à compter du lendemain » de cette date.
+    -- Présent contenu j_référence : Présent contenu (Date.ajout_arrondi_inférieur de j_référence, 1 jour)
+    -- Absent : Absent
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : borne nominale égale au départ augmenté de la durée reçue de L. 271-1, avant tout report de fin.
+  définition borne_nominale_calculée égal à
+    selon date_de_départ_calculée sous forme
+    -- Absent : Absent
+    -- Présent contenu j_départ : (
+        selon durée_légale_du_délai sous forme
+        -- Présent contenu d_délai : Présent contenu (Date.ajout_arrondi_inférieur de j_départ, d_délai)
+        -- Absent : Absent
+      )
+
+  # CCH, article L. 721-3, alinéas 1 et 2 : hors départ établi, aucune date de départ n'est produite.
+  définition date_de_départ_du_délai sous condition condition_départ_établi conséquence égal à date_de_départ_calculée
+  définition date_de_départ_du_délai sous condition non condition_départ_établi conséquence égal à Absent
+
+  # LEGIARTI000031110572, interface : la borne nominale suit le départ établi et la durée reçue ; elle reste absente si la durée manque, sans effacer un départ établi.
+  définition borne_nominale_haute_exclue sous condition condition_départ_établi conséquence égal à borne_nominale_calculée
+  définition borne_nominale_haute_exclue sous condition non condition_départ_établi conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestL721_3RetractationComplete:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3RetractationComplete:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : promesse complète, première présentation le 2026-12-04 ; départ le lendemain, borne dix jours plus tard.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesComplètes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesManquantes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3AbsenceDeRemiseConformeÉtablie
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÉtabli
+  assertion cas.date_de_départ_du_délai = Présent contenu |2026-12-05|
+  assertion cas.borne_nominale_haute_exclue = Présent contenu |2026-12-15|
+
+#[test]
+déclaration champ d'application TestL721_3RetractationPiecesManquantesCommuniquees:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3RetractationPiecesManquantesCommuniquees:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièces de la promesse manquantes, initiale le 2026-12-04 et communication complète le 2026-12-08 ; départ le 2026-12-09, borne le 2026-12-19.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesManquantes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseConformeLe contenu |2026-12-08|
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÉtabli
+  assertion cas.date_de_départ_du_délai = Présent contenu |2026-12-09|
+  assertion cas.borne_nominale_haute_exclue = Présent contenu |2026-12-19|
+
+#[test]
+déclaration champ d'application TestL721_3RetractationCommunicationPartielle:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3RetractationCommunicationPartielle:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : communication seulement partielle le 2026-12-08, donc à la date du dossier absence établie de communication complète ; aucun départ.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesManquantes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3AbsenceDeRemiseConformeÉtablie
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartEnAttente
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3RetractationCommunicationNforgotPas:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3RetractationCommunicationNforgotPas:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièces manquantes, communication le 2026-12-04 avant l’initiale le 2026-12-08 ; la communication n’avance pas le départ, attendu le 2026-12-09.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesManquantes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3ComplétudeInconnue
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-08|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÉtabli
+  assertion cas.date_de_départ_du_délai = Présent contenu |2026-12-09|
+  assertion cas.borne_nominale_haute_exclue = Présent contenu |2026-12-19|
+
+#[test]
+déclaration champ d'application TestL721_3ReflexionComplete:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3ReflexionComplete:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : projet d’acte authentique remis directement le 2026-12-04, pièces pertinentes jointes ; réflexion dès le 2026-12-05, borne le 2026-12-15.
+  définition cas.délai_concerné égal à DélaiL721_3Réflexion
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesManquantes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseInconnue
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÉtabli
+  assertion cas.date_de_départ_du_délai = Présent contenu |2026-12-05|
+  assertion cas.borne_nominale_haute_exclue = Présent contenu |2026-12-15|
+
+#[test]
+déclaration champ d'application TestL721_3ReflexionPiecesManquantesEnAttente:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3ReflexionPiecesManquantesEnAttente:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièce du c du 2° manquante au projet remis le 2026-12-04 et non communiquée ; délai en attente, aucune date.
+  définition cas.délai_concerné égal à DélaiL721_3Réflexion
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesComplètes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesManquantes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3AbsenceDeRemiseConformeÉtablie
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartEnAttente
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3ReflexionPiecesManquantesCommuniquees:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3ReflexionPiecesManquantesCommuniquees:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : projet remis le 2026-12-04, dernière pièce remise conformément le 2026-12-10 ; départ le 2026-12-11, borne le 2026-12-21.
+  définition cas.délai_concerné égal à DélaiL721_3Réflexion
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3ComplétudeInconnue
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesManquantes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseConformeLe contenu |2026-12-10|
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÉtabli
+  assertion cas.date_de_départ_du_délai = Présent contenu |2026-12-11|
+  assertion cas.borne_nominale_haute_exclue = Présent contenu |2026-12-21|
+
+#[test]
+déclaration champ d'application TestL721_3HorsChamp:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3HorsChamp:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : dossier hors champ malgré des dates et une durée par ailleurs fournies ; aucune date produite.
+  définition cas.délai_concerné égal à DélaiL721_3HorsChamp
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesComplètes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseConformeLe contenu |2026-12-08|
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartHorsChamp
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3PiecesInconnues:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3PiecesInconnues:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : complétude des pièces de la promesse inconnue, initiale le 2026-12-04 et communication le 2026-12-08 ; la qualification peut changer le départ.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3ComplétudeInconnue
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseConformeLe contenu |2026-12-08|
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÀQualifier
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3NotificationInitialeInconnue:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3NotificationInitialeInconnue:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièces du projet complètes mais notification initiale inconnue ; départ à qualifier, aucune date.
+  définition cas.délai_concerné égal à DélaiL721_3Réflexion
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesManquantes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseInconnue
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3AbsenceDeRemiseConformeÉtablie
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÀQualifier
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3AbsenceNotificationInitiale:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3AbsenceNotificationInitiale:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièces complètes mais absence établie de notification initiale conforme ; délai en attente, aucune date.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesComplètes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesManquantes
+  définition cas.notification_ou_remise_initiale égal à L721_3AbsenceDeRemiseConformeÉtablie
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseInconnue
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartEnAttente
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3CommunicationInconnuePiecesManquantes:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3CommunicationInconnuePiecesManquantes:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièces manquantes, initiale le 2026-12-04, communication complète inconnue ; départ à qualifier, aucune date.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesManquantes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3PiècesComplètes
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseInconnue
+  définition cas.durée_légale_du_délai égal à Présent contenu 10 jour
+  assertion cas.état_du_départ = L721_3DépartÀQualifier
+  assertion cas.date_de_départ_du_délai = Absent
+  assertion cas.borne_nominale_haute_exclue = Absent
+
+#[test]
+déclaration champ d'application TestL721_3DureeAbsente:
+  cas champ d'application VenteEnCopropriétéL721_3
+
+champ d'application TestL721_3DureeAbsente:
+  # LEGIARTI000031110572, version applicable du 2015-08-29 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-29|
+  # Cas d’essai synthétique : pièces complètes et initiale le 2026-12-04, durée absente ; départ conservé le 2026-12-05, borne absente.
+  définition cas.délai_concerné égal à DélaiL721_3Rétractation
+  définition cas.pièces_exigibles_de_la_promesse égal à L721_3PiècesComplètes
+  définition cas.pièces_du_projet_d_acte_authentique égal à L721_3ComplétudeInconnue
+  définition cas.notification_ou_remise_initiale égal à L721_3RemiseConformeLe contenu |2026-12-04|
+  définition cas.communication_des_dernières_pièces_manquantes égal à L721_3RemiseInconnue
+  définition cas.durée_légale_du_délai égal à Absent
+  assertion cas.état_du_départ = L721_3DépartÉtabli
+  assertion cas.date_de_départ_du_délai = Présent contenu |2026-12-05|
+  assertion cas.borne_nominale_haute_exclue = Absent
+```

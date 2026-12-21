@@ -1,0 +1,340 @@
+#### Article A932-3-4|LEGIARTI000031807914
+
+1° Le taux minimum visé à l'article A. 932-3-3 peut être fixé annuellement pour l'année suivante. Il ne peut alors excéder 85 % de la moyenne des taux de rendement des actifs de l'institution ou de l'union calculés pour les deux derniers exercices ; 2° Ce taux minimum garanti peut également varier annuellement en fonction d'une référence fournie par un marché réglementé et en fonctionnement régulier de valeurs mobilières ou de titres admis en représentation des engagements réglementés des institutions ou unions. Pour les opérations libellées en francs français, la référence peut également être fournie par le taux des premiers livrets de caisse d'épargne français. La garantie de ce minimum n'est donnée que pour une période maximale de huit ans. Les opérations assorties d'une telle garantie de taux ne peuvent être proposées que si la moyenne des taux de rendement des actifs de l'institution ou de l'union calculés pour les deux derniers exercices est au moins égale aux quatre tiers du taux minimum que celle-ci propose de garantir la première année ; 3° Les dispositions des alinéas précédents peuvent être appliquées séparément ou conjointement ; 4° Le taux de rendement des actifs est calculé conformément au II de l'article A. 932-3-14. Il ne tient pas compte du rendement des actifs afférents aux opérations à capital variable et aux opérations relevant de l'article L. 932-24.
+
+Interface `CssA932_3_4@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, les taux, la référence et la garantie ; les trois sorties qualifient le taux minimum annuel, la variation par référence et les opérations assorties d'une garantie de taux.
+
+```catala
+déclaration énumération CssA932_3_4IssueTauxMinimum:
+  -- TauxMinimumConforme
+  -- TauxMinimumNonConforme
+  -- TauxMinimumSansObjet
+  -- TauxMinimumÀQualifier
+
+déclaration énumération CssA932_3_4IssueVariationRéférence:
+  -- VariationRéférenceConforme
+  -- VariationRéférenceNonConforme
+  -- VariationRéférenceNonPrévue
+  -- VariationRéférenceÀQualifier
+
+déclaration énumération CssA932_3_4IssueOperationsGarantie:
+  -- OperationsGarantieConformes
+  -- OperationsGarantieNonConformes
+  -- OperationsSansGarantieHorsChamp
+  -- OperationsGarantieÀQualifier
+
+déclaration champ d'application CssA932_3_4:
+  entrée date_d_application contenu date
+  entrée taux_minimum_annuel_proposé contenu optionnel de décimal
+  entrée moyenne_taux_rendement_actifs_deux_derniers_exercices contenu optionnel de décimal
+  entrée variation_annuelle_par_référence_prévue contenu booléen
+  entrée appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier contenu optionnel de booléen
+  entrée référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français contenu booléen
+  entrée operations_libellees_en_francs contenu booléen
+  entrée operations_assorties_d_une_garantie_de_taux contenu booléen
+  entrée durée_garantie_ans contenu optionnel de décimal
+  entrée taux_minimum_garanti_première_année contenu optionnel de décimal
+  résultat issue_taux_minimum_annuel contenu CssA932_3_4IssueTauxMinimum
+  résultat issue_variation_par_référence contenu CssA932_3_4IssueVariationRéférence
+  résultat issue_operations_garantie contenu CssA932_3_4IssueOperationsGarantie
+  interne plafond_taux_minimum contenu optionnel de décimal
+  interne durée_garantie_excessive contenu booléen
+  interne moyenne_insuffisante_pour_garantie contenu booléen
+  interne donnée_garantie_manquante contenu booléen
+
+champ d'application CssA932_3_4:
+  # LEGIARTI000031807914, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article A932-3-4, 1° : le taux fixé annuellement ne peut excéder 85 % de la moyenne des taux de rendement des actifs calculés pour les deux derniers exercices.
+  définition plafond_taux_minimum égal à
+    selon moyenne_taux_rendement_actifs_deux_derniers_exercices sous forme
+    -- Présent contenu moyenne : Présent contenu (moyenne * 0,85)
+    -- Absent : Absent
+
+  # CSS, article A932-3-4, 1° : sans taux proposé la règle est sans objet ; avec un taux mais sans moyenne, le plafond reste inconnu.
+  définition issue_taux_minimum_annuel égal à
+    selon taux_minimum_annuel_proposé sous forme
+    -- Absent : TauxMinimumSansObjet
+    -- Présent contenu taux_proposé :
+      (selon plafond_taux_minimum sous forme
+      -- Absent : TauxMinimumÀQualifier
+      -- Présent contenu plafond :
+        si taux_proposé > plafond alors TauxMinimumNonConforme sinon TauxMinimumConforme)
+
+  # CSS, article A932-3-4, 2° : la variation annuelle n'a lieu que si elle est prévue ; le taux des premiers livrets de caisse d'épargne n'est admis que pour les opérations libellées en francs français.
+  définition issue_variation_par_référence égal à
+    si non variation_annuelle_par_référence_prévue alors VariationRéférenceNonPrévue
+    sinon si référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français alors
+      (si operations_libellees_en_francs alors VariationRéférenceConforme sinon VariationRéférenceNonConforme)
+    sinon
+      (selon appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier sous forme
+      -- Présent contenu appréciation_de_marché : si appréciation_de_marché alors VariationRéférenceConforme sinon VariationRéférenceNonConforme
+      -- Absent : VariationRéférenceÀQualifier)
+
+  # CSS, article A932-3-4, 2° : la garantie de ce minimum n'est donnée que pour une période maximale de huit ans.
+  définition durée_garantie_excessive égal à
+    selon durée_garantie_ans sous forme
+    -- Présent contenu durée_garantie : durée_garantie > 8,0
+    -- Absent : faux
+
+  définition moyenne_insuffisante_pour_garantie égal à
+    selon moyenne_taux_rendement_actifs_deux_derniers_exercices sous forme
+    -- Absent : faux
+    -- Présent contenu moyenne :
+      (selon taux_minimum_garanti_première_année sous forme
+      -- Absent : faux
+      # CSS, article A932-3-4, 2° : la moyenne doit être au moins égale aux quatre tiers du taux minimum garanti la première année.
+      -- Présent contenu taux_garanti : moyenne < (4,0 / 3,0) * taux_garanti)
+
+  # CSS, article A932-3-4, 2° : une donnée nécessaire à la vérification de la garantie peut manquer.
+  définition donnée_garantie_manquante égal à
+    (durée_garantie_ans = Absent) ou (moyenne_taux_rendement_actifs_deux_derniers_exercices = Absent) ou (taux_minimum_garanti_première_année = Absent)
+
+  # CSS, article A932-3-4, 2° : hors garantie de taux, les règles de durée et de moyenne ne s'appliquent pas ; un échec établi prime sur une donnée manquante.
+  définition issue_operations_garantie égal à
+    si non operations_assorties_d_une_garantie_de_taux alors OperationsSansGarantieHorsChamp
+    sinon si durée_garantie_excessive alors OperationsGarantieNonConformes
+    sinon si moyenne_insuffisante_pour_garantie alors OperationsGarantieNonConformes
+    sinon si donnée_garantie_manquante alors OperationsGarantieÀQualifier
+    sinon OperationsGarantieConformes
+
+#[test]
+déclaration champ d'application TestCssA932_3_4Conforme:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4Conforme:
+  # LEGIARTI000031807914, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : moyenne 0,10 (plafond 0,085), taux proposé 0,05, taux garanti 0,06 pour 8 ans ; valeurs absentes du texte.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_taux_minimum_annuel = TauxMinimumConforme
+  assertion cas.issue_variation_par_référence = VariationRéférenceConforme
+  assertion cas.issue_operations_garantie = OperationsGarantieConformes
+
+#[test]
+déclaration champ d'application TestCssA932_3_4TauxSansObjet:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4TauxSansObjet:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : aucun taux n'est proposé ; les autres valeurs sont celles du cas conforme.
+  définition cas.taux_minimum_annuel_proposé égal à Absent
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_taux_minimum_annuel = TauxMinimumSansObjet
+
+#[test]
+déclaration champ d'application TestCssA932_3_4TauxNonConforme:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4TauxNonConforme:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : taux proposé 0,09 supérieur au plafond 0,085 ; les autres valeurs sont celles du cas conforme.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,09
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_taux_minimum_annuel = TauxMinimumNonConforme
+
+#[test]
+déclaration champ d'application TestCssA932_3_4TauxIndetermine:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4TauxIndetermine:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : un taux est proposé mais la moyenne manque, le plafond est donc inconnu.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Absent
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_taux_minimum_annuel = TauxMinimumÀQualifier
+
+#[test]
+déclaration champ d'application TestCssA932_3_4VariationNonPrévue:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4VariationNonPrévue:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : aucune variation par référence n'est prévue.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à faux
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_variation_par_référence = VariationRéférenceNonPrévue
+
+#[test]
+déclaration champ d'application TestCssA932_3_4VariationMarchéNonConforme:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4VariationMarchéNonConforme:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la référence de marché n'est pas appréciée en fonctionnement régulier.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu faux
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_variation_par_référence = VariationRéférenceNonConforme
+
+#[test]
+déclaration champ d'application TestCssA932_3_4VariationIndeterminee:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4VariationIndeterminee:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : l'appréciation du marché manque et la référence n'est pas le livret A.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Absent
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_variation_par_référence = VariationRéférenceÀQualifier
+
+#[test]
+déclaration champ d'application TestCssA932_3_4LivretAConforme:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4LivretAConforme:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : référence livret A pour des opérations en francs, sans appréciation de marché.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Absent
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à vrai
+  définition cas.operations_libellees_en_francs égal à vrai
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_variation_par_référence = VariationRéférenceConforme
+
+#[test]
+déclaration champ d'application TestCssA932_3_4LivretAHorsFrancs:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4LivretAHorsFrancs:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : référence livret A alors que les opérations ne sont pas libellées en francs.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Absent
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à vrai
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_variation_par_référence = VariationRéférenceNonConforme
+
+#[test]
+déclaration champ d'application TestCssA932_3_4OperationsHorsChamp:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4OperationsHorsChamp:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : les opérations ne sont pas assorties d'une garantie de taux.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à faux
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_operations_garantie = OperationsSansGarantieHorsChamp
+
+#[test]
+déclaration champ d'application TestCssA932_3_4GarantieDuréeExcessive:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4GarantieDuréeExcessive:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : garantie de 9 ans, au-delà du maximum de huit ans.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 9,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_operations_garantie = OperationsGarantieNonConformes
+
+#[test]
+déclaration champ d'application TestCssA932_3_4GarantieMoyenneInsuffisante:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4GarantieMoyenneInsuffisante:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : quatre tiers de 0,09 valent 0,12, au-delà de la moyenne 0,10.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Présent contenu 8,0
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,09
+  assertion cas.issue_operations_garantie = OperationsGarantieNonConformes
+
+#[test]
+déclaration champ d'application TestCssA932_3_4GarantieIndeterminee:
+  cas champ d'application CssA932_3_4
+
+champ d'application TestCssA932_3_4GarantieIndeterminee:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la durée de la garantie est inconnue, sans échec établi par ailleurs.
+  définition cas.taux_minimum_annuel_proposé égal à Présent contenu 0,05
+  définition cas.moyenne_taux_rendement_actifs_deux_derniers_exercices égal à Présent contenu 0,10
+  définition cas.variation_annuelle_par_référence_prévue égal à vrai
+  définition cas.appréciation_référence_fournie_par_marché_réglementé_en_fonctionnement_régulier égal à Présent contenu vrai
+  définition cas.référence_utilisée_est_le_taux_des_premiers_livrets_de_caisse_d_épargne_français égal à faux
+  définition cas.operations_libellees_en_francs égal à faux
+  définition cas.operations_assorties_d_une_garantie_de_taux égal à vrai
+  définition cas.durée_garantie_ans égal à Absent
+  définition cas.taux_minimum_garanti_première_année égal à Présent contenu 0,06
+  assertion cas.issue_operations_garantie = OperationsGarantieÀQualifier
+```

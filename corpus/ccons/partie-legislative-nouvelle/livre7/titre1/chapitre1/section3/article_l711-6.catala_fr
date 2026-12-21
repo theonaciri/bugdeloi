@@ -1,0 +1,67 @@
+#### Article L711-6|LEGIARTI000032224593
+
+Dans les procédures ouvertes en application du présent livre, les créances des bailleurs sont réglées prioritairement aux créances des établissements de crédit et des sociétés de financement et aux crédits mentionnés au chapitre II du titre Ier du livre III.
+
+Interface `CconsL711_6@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant indique la date d’application, si la procédure est ouverte en application du présent livre et si la créance concurrente relève des catégories visées ; la sortie donne le rang des créances des bailleurs.
+
+```catala
+déclaration énumération CconsL711_6Rang:
+  -- CconsL711_6BailleursReglesPrioritairement
+  -- CconsL711_6PrioriteNonEtablieParCetArticle
+  -- CconsL711_6HorsChamp
+
+déclaration champ d'application CconsL711_6:
+  entrée date_d_application contenu date
+  entrée procedure_ouverte_en_application_du_present_livre contenu booléen
+  entrée creance_concourante_releve_des_categories_visees contenu booléen
+  résultat rang_des_creances_des_bailleurs contenu CconsL711_6Rang
+
+champ d'application CconsL711_6:
+  # LEGIARTI000032224593, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L711-6, alinéa unique : dans les procédures ouvertes en application du présent livre, les créances des bailleurs sont réglées prioritairement aux créances visées.
+  définition rang_des_creances_des_bailleurs sous condition procedure_ouverte_en_application_du_present_livre et creance_concourante_releve_des_categories_visees conséquence égal à CconsL711_6BailleursReglesPrioritairement
+
+  # Article L711-6, alinéa unique : hors des procédures ouvertes en application du présent livre, l’article ne s’applique pas.
+  définition rang_des_creances_des_bailleurs sous condition non procedure_ouverte_en_application_du_present_livre conséquence égal à CconsL711_6HorsChamp
+
+  # Article L711-6, alinéa unique : pour une autre créance concurrente, l’article ne donne pas la réciproque d’une priorité qu’il ne prévoit pas.
+  définition rang_des_creances_des_bailleurs sous condition procedure_ouverte_en_application_du_present_livre et non creance_concourante_releve_des_categories_visees conséquence égal à CconsL711_6PrioriteNonEtablieParCetArticle
+
+#[test]
+déclaration champ d'application TestCconsL711_6Priorite:
+  cas champ d'application CconsL711_6
+
+champ d'application TestCconsL711_6Priorite:
+  # LEGIARTI000032224593, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; procédure ouverte et créance visée.
+  définition cas.procedure_ouverte_en_application_du_present_livre égal à vrai
+  définition cas.creance_concourante_releve_des_categories_visees égal à vrai
+  assertion cas.rang_des_creances_des_bailleurs = CconsL711_6BailleursReglesPrioritairement
+
+#[test]
+déclaration champ d'application TestCconsL711_6HorsChamp:
+  cas champ d'application CconsL711_6
+
+champ d'application TestCconsL711_6HorsChamp:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : procédure non ouverte sous le livre, créance par ailleurs visée.
+  définition cas.procedure_ouverte_en_application_du_present_livre égal à faux
+  définition cas.creance_concourante_releve_des_categories_visees égal à vrai
+  assertion cas.rang_des_creances_des_bailleurs = CconsL711_6HorsChamp
+
+#[test]
+déclaration champ d'application TestCconsL711_6AutreCreance:
+  cas champ d'application CconsL711_6
+
+champ d'application TestCconsL711_6AutreCreance:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : procédure ouverte sous le livre, créance hors des catégories visées.
+  définition cas.procedure_ouverte_en_application_du_present_livre égal à vrai
+  définition cas.creance_concourante_releve_des_categories_visees égal à faux
+  assertion cas.rang_des_creances_des_bailleurs = CconsL711_6PrioriteNonEtablieParCetArticle
+```

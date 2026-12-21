@@ -1,0 +1,151 @@
+#### Article L742-14|LEGIARTI000032224345
+
+Le juge prononce la liquidation judiciaire du patrimoine du débiteur, dont sont exclus les biens insaisissables énumérés à l'article L. 112-2 du code des procédures civiles d'exécution ainsi que les biens dont les frais de vente seraient manifestement disproportionnés au regard de leur valeur vénale et les biens non professionnels indispensables à l'exercice de l'activité professionnelle du débiteur. Il désigne un liquidateur qui peut être le mandataire.
+
+Interface `ConsoL742_14@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’insaisissabilité du bien et les appréciations disponibles sur les frais de vente et l’indispensabilité professionnelle ; la sortie qualifie le bien dans la liquidation et indique si le mandataire peut être désigné liquidateur.
+
+```catala
+déclaration énumération ConsoL742_14StatutDuBienDansLaLiquidation:
+  -- BienExcluDeLaLiquidation
+  -- BienInclusDansLaLiquidation
+  -- StatutDuBienAQualifier
+
+déclaration champ d'application ConsoL742_14:
+  entrée date_d_application contenu date
+  entrée bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution contenu booléen
+  entrée appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale contenu optionnel de booléen
+  entrée bien_non_professionnel contenu booléen
+  entrée appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur contenu optionnel de booléen
+  résultat statut_du_bien contenu ConsoL742_14StatutDuBienDansLaLiquidation
+  résultat mandataire_peut_etre_designe_liquidateur contenu booléen
+  interne motif_exclu contenu booléen
+  interne appreciation_pertinente_manquante contenu booléen
+
+champ d'application ConsoL742_14:
+  # LEGIARTI000032224345, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L742-14, alinéa 1 : un bien est exclu s’il est insaisissable, si les frais de vente sont manifestement disproportionnés, ou s’il est non professionnel et indispensable à l’activité.
+  définition motif_exclu égal à
+    bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution ou
+    (appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale = Présent contenu vrai) ou
+    (bien_non_professionnel et (appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur = Présent contenu vrai))
+
+  # Article L742-14, alinéa 1 : une appréciation pertinente manque quand les frais ne sont pas appréciés, ou quand l’indispensabilité d’un bien non professionnel ne l’est pas.
+  définition appreciation_pertinente_manquante égal à
+    (appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale = Absent) ou
+    (bien_non_professionnel et (appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur = Absent))
+
+  # Article L742-14, alinéa 1 : un motif d’exclusion établi exclut le bien, même si une autre appréciation manque.
+  définition statut_du_bien sous condition motif_exclu conséquence égal à BienExcluDeLaLiquidation
+
+  # Article L742-14, alinéa 1 : sans exclusion établie, une appréciation pertinente manquante empêche de conclure.
+  définition statut_du_bien sous condition (non motif_exclu) et appreciation_pertinente_manquante conséquence égal à StatutDuBienAQualifier
+
+  # Article L742-14, alinéa 1 : tous les motifs sont écartés et aucune appréciation pertinente ne manque.
+  définition statut_du_bien sous condition (non motif_exclu) et (non appreciation_pertinente_manquante) conséquence égal à BienInclusDansLaLiquidation
+
+  # Article L742-14, alinéa 2 : le juge désigne un liquidateur qui peut être le mandataire ; la sortie exprime cette possibilité.
+  définition mandataire_peut_etre_designe_liquidateur égal à vrai
+
+#[test]
+déclaration champ d'application TestBienInclus:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestBienInclus:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun motif d’exclusion, aucune appréciation pertinente manquante.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à faux
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Présent contenu faux
+  définition cas.bien_non_professionnel égal à faux
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Absent
+  assertion cas.statut_du_bien = BienInclusDansLaLiquidation
+  assertion cas.mandataire_peut_etre_designe_liquidateur = vrai
+
+#[test]
+déclaration champ d'application TestBienInsaisissableExclu:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestBienInsaisissableExclu:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’insaisissabilité exclut malgré les appréciations absentes.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à vrai
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Absent
+  définition cas.bien_non_professionnel égal à vrai
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Absent
+  assertion cas.statut_du_bien = BienExcluDeLaLiquidation
+
+#[test]
+déclaration champ d'application TestFraisDisproportionnesExclus:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestFraisDisproportionnesExclus:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la disproportion des frais est constatée.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à faux
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Présent contenu vrai
+  définition cas.bien_non_professionnel égal à faux
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Absent
+  assertion cas.statut_du_bien = BienExcluDeLaLiquidation
+
+#[test]
+déclaration champ d'application TestBienIndispensableExclu:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestBienIndispensableExclu:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’indispensabilité est constatée malgré l’absence d’appréciation des frais.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à faux
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Absent
+  définition cas.bien_non_professionnel égal à vrai
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Présent contenu vrai
+  assertion cas.statut_du_bien = BienExcluDeLaLiquidation
+
+#[test]
+déclaration champ d'application TestStatutAQualifierFrais:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestStatutAQualifierFrais:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’appréciation des frais manque et aucun motif n’exclut.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à faux
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Absent
+  définition cas.bien_non_professionnel égal à faux
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Absent
+  assertion cas.statut_du_bien = StatutDuBienAQualifier
+
+#[test]
+déclaration champ d'application TestStatutAQualifierIndispensabilite:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestStatutAQualifierIndispensabilite:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’indispensabilité d’un bien non professionnel n’est pas appréciée.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à faux
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Présent contenu faux
+  définition cas.bien_non_professionnel égal à vrai
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Absent
+  assertion cas.statut_du_bien = StatutDuBienAQualifier
+
+#[test]
+déclaration champ d'application TestBienInclusApresEcartement:
+  cas champ d'application ConsoL742_14
+
+champ d'application TestBienInclusApresEcartement:
+  # LEGIARTI000032224345, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; tous les motifs sont écartés et toutes les appréciations pertinentes sont fournies.
+  définition cas.bien_insaisissable_au_sens_de_l_article_L112_2_du_code_des_procedures_civiles_d_execution égal à faux
+  définition cas.appréciation_frais_de_vente_manifestement_disproportionnes_au_regard_de_la_valeur_venale égal à Présent contenu faux
+  définition cas.bien_non_professionnel égal à vrai
+  définition cas.appréciation_bien_indispensable_a_l_exercice_de_l_activite_professionnelle_du_debiteur égal à Présent contenu faux
+  assertion cas.statut_du_bien = BienInclusDansLaLiquidation
+```

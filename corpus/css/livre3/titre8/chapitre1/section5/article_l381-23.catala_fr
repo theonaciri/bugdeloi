@@ -1,0 +1,60 @@
+#### Article L381-23|LEGIARTI000031686566
+
+La prise en charge des frais de santé des personnes mentionnées à l'article L. 381-20 est assurée : 1°) par une cotisation due par les bénéficiaires de la présente section prélevée sur leur pension et dont le taux, fixé par un décret, ne peut excéder celui appliqué aux fonctionnaires retraités et aux veuves de fonctionnaires ; 2°) par une contribution inscrite chaque année au budget général de l'Etat et dont le montant est déterminé, compte tenu du coût moyen des risques pour l'année précédente et de la cotisation prévue au présent article.
+
+Interface `FinancementFraisDeSantéL381_23@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit le jour d'évaluation et les deux taux comparés ; `plafond_du_taux_respecté` vaut vrai lorsque le taux de la cotisation des bénéficiaires n'excède pas le taux appliqué aux fonctionnaires retraités et aux veuves de fonctionnaires. La contribution du budget de l'État (2°) relève de l'appréciation et n'est pas modélisée dans cette interface.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application FinancementFraisDeSantéL381_23:
+  entrée date_d_application contenu date
+  entrée taux_de_la_cotisation_des_bénéficiaires contenu décimal
+  entrée taux_appliqué_aux_fonctionnaires_retraités_et_veuves contenu décimal
+  résultat plafond_du_taux_respecté contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application FinancementFraisDeSantéL381_23:
+  # LEGIARTI000031686566, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+  # CSS, article L381-23, 1° : la cotisation due par les bénéficiaires, prélevée sur leur pension, « ne peut excéder » le taux appliqué aux fonctionnaires retraités et aux veuves de fonctionnaires.
+  définition plafond_du_taux_respecté égal à
+    taux_de_la_cotisation_des_bénéficiaires <= taux_appliqué_aux_fonctionnaires_retraités_et_veuves
+
+#[test]
+déclaration champ d'application TestFinancementFraisDeSantéL381_23_TauxSousLePlafond:
+  cas champ d'application FinancementFraisDeSantéL381_23
+
+champ d'application TestFinancementFraisDeSantéL381_23_TauxSousLePlafond:
+  # LEGIARTI000031686566, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : 2 % de cotisation contre 3 % de référence, valeurs choisies pour le test, absentes du texte ; 2 % ≤ 3 % → vrai.
+  définition cas.taux_de_la_cotisation_des_bénéficiaires égal à 2%
+  définition cas.taux_appliqué_aux_fonctionnaires_retraités_et_veuves égal à 3%
+  assertion cas.plafond_du_taux_respecté = vrai
+
+#[test]
+déclaration champ d'application TestFinancementFraisDeSantéL381_23_TauxEgalAuPlafond:
+  cas champ d'application FinancementFraisDeSantéL381_23
+
+champ d'application TestFinancementFraisDeSantéL381_23_TauxEgalAuPlafond:
+  # LEGIARTI000031686566, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : 3 % de cotisation contre 3 % de référence, valeurs choisies pour le test, absentes du texte ; 3 % = 3 % → vrai, l'égalité n'excède pas.
+  définition cas.taux_de_la_cotisation_des_bénéficiaires égal à 3%
+  définition cas.taux_appliqué_aux_fonctionnaires_retraités_et_veuves égal à 3%
+  assertion cas.plafond_du_taux_respecté = vrai
+
+#[test]
+déclaration champ d'application TestFinancementFraisDeSantéL381_23_TauxAuDessusDuPlafond:
+  cas champ d'application FinancementFraisDeSantéL381_23
+
+champ d'application TestFinancementFraisDeSantéL381_23_TauxAuDessusDuPlafond:
+  # LEGIARTI000031686566, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : 4 % de cotisation contre 3 % de référence, valeurs choisies pour le test, absentes du texte ; 4 % > 3 % → faux.
+  définition cas.taux_de_la_cotisation_des_bénéficiaires égal à 4%
+  définition cas.taux_appliqué_aux_fonctionnaires_retraités_et_veuves égal à 3%
+  assertion cas.plafond_du_taux_respecté = faux
+```

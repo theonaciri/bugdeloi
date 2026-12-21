@@ -1,0 +1,146 @@
+#### Article L1226-5|LEGIARTI000032181969
+
+Tout salarié atteint d'une maladie grave au sens du 3° et du 4° de l'article L. 160-14 du code de la sécurité sociale bénéficie d'autorisations d'absence pour suivre les traitements médicaux rendus nécessaires par son état de santé.
+
+Interface `TravL1226_5@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de salarié et, s'il les connaît, les deux appréciations médicales ; la sortie indique si le salarié bénéficie des autorisations d'absence, n'y a pas droit, est hors champ ou reste à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravL1226_5Issue:
+  -- TravL1226_5DroitAuxAutorisationsDAbsence
+  -- TravL1226_5PasDeDroitÀCeTitre
+  -- TravL1226_5HorsChamp
+  -- TravL1226_5ÀQualifier
+
+déclaration champ d'application TravL1226_5:
+  entrée date_d_application contenu date
+  entrée est_salarié contenu booléen
+  entrée appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale contenu optionnel de booléen
+  entrée appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé contenu optionnel de booléen
+  résultat bénéfice_d_autorisations_d_absence_pour_traitements_médicaux contenu TravL1226_5Issue
+  interne maladie_grave_écartée contenu booléen
+  interne maladie_grave_non_appréciée contenu booléen
+  interne traitements_médicaux_écartés contenu booléen
+  interne traitements_médicaux_non_appréciés contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravL1226_5:
+  # LEGIARTI000032181969, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L1226-5, alinéa unique : la maladie grave s'apprécie au sens des 3° et 4° de l'article L. 160-14 du code de la sécurité sociale ; une appréciation fausse l'écarte.
+  définition maladie_grave_écartée égal à
+    selon appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale sous forme
+    -- Présent contenu appréciation : non appréciation
+    -- Absent : faux
+
+  # Article L1226-5, alinéa unique : l'absence d'appréciation ne présume pas l'absence de maladie grave.
+  définition maladie_grave_non_appréciée égal à
+    selon appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale sous forme
+    -- Présent contenu appréciation : faux
+    -- Absent : vrai
+
+  # Article L1226-5, alinéa unique : les traitements doivent être rendus nécessaires par l'état de santé ; une appréciation fausse l'écarte.
+  définition traitements_médicaux_écartés égal à
+    selon appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé sous forme
+    -- Présent contenu appréciation : non appréciation
+    -- Absent : faux
+
+  # Article L1226-5, alinéa unique : l'absence d'appréciation ne présume pas l'absence de traitements nécessaires.
+  définition traitements_médicaux_non_appréciés égal à
+    selon appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé sous forme
+    -- Présent contenu appréciation : faux
+    -- Absent : vrai
+
+  # Article L1226-5, alinéa unique : le bénéfice est réservé aux salariés ; un non-salarié est hors champ.
+  définition bénéfice_d_autorisations_d_absence_pour_traitements_médicaux sous condition non est_salarié conséquence égal à TravL1226_5HorsChamp
+
+  # Article L1226-5, alinéa unique : une condition médicale fausse écarte le bénéfice, l'autre appréciation fût-elle absente.
+  définition bénéfice_d_autorisations_d_absence_pour_traitements_médicaux sous condition est_salarié et (maladie_grave_écartée ou traitements_médicaux_écartés) conséquence égal à TravL1226_5PasDeDroitÀCeTitre
+
+  # Article L1226-5, alinéa unique : sans condition fausse, une appréciation absente laisse le bénéfice à qualifier.
+  définition bénéfice_d_autorisations_d_absence_pour_traitements_médicaux sous condition est_salarié et non (maladie_grave_écartée ou traitements_médicaux_écartés) et (maladie_grave_non_appréciée ou traitements_médicaux_non_appréciés) conséquence égal à TravL1226_5ÀQualifier
+
+  # Article L1226-5, alinéa unique : deux appréciations vraies ouvrent le droit aux autorisations d'absence.
+  définition bénéfice_d_autorisations_d_absence_pour_traitements_médicaux sous condition est_salarié et non (maladie_grave_écartée ou traitements_médicaux_écartés) et non (maladie_grave_non_appréciée ou traitements_médicaux_non_appréciés) conséquence égal à TravL1226_5DroitAuxAutorisationsDAbsence
+
+#[test]
+déclaration champ d'application TestTravL1226_5DroitAuxAutorisations:
+  cas champ d'application TravL1226_5
+
+champ d'application TestTravL1226_5DroitAuxAutorisations:
+  # LEGIARTI000032181969, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux appréciations sont vraies, le droit est ouvert.
+  définition cas.est_salarié égal à vrai
+  définition cas.appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale égal à Présent contenu vrai
+  définition cas.appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé égal à Présent contenu vrai
+  assertion cas.bénéfice_d_autorisations_d_absence_pour_traitements_médicaux = TravL1226_5DroitAuxAutorisationsDAbsence
+
+#[test]
+déclaration champ d'application TestTravL1226_5HorsChamp:
+  cas champ d'application TravL1226_5
+
+champ d'application TestTravL1226_5HorsChamp:
+  # LEGIARTI000032181969, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même avec deux appréciations vraies, un non-salarié est hors champ.
+  définition cas.est_salarié égal à faux
+  définition cas.appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale égal à Présent contenu vrai
+  définition cas.appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé égal à Présent contenu vrai
+  assertion cas.bénéfice_d_autorisations_d_absence_pour_traitements_médicaux = TravL1226_5HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL1226_5MaladieGraveÉcartée:
+  cas champ d'application TravL1226_5
+
+champ d'application TestTravL1226_5MaladieGraveÉcartée:
+  # LEGIARTI000032181969, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une appréciation fausse de la maladie grave écarte le droit, même si les traitements sont nécessaires.
+  définition cas.est_salarié égal à vrai
+  définition cas.appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale égal à Présent contenu faux
+  définition cas.appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé égal à Présent contenu vrai
+  assertion cas.bénéfice_d_autorisations_d_absence_pour_traitements_médicaux = TravL1226_5PasDeDroitÀCeTitre
+
+#[test]
+déclaration champ d'application TestTravL1226_5TraitementsÉcartés:
+  cas champ d'application TravL1226_5
+
+champ d'application TestTravL1226_5TraitementsÉcartés:
+  # LEGIARTI000032181969, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une appréciation fausse des traitements écarte le droit, même si la maladie est grave.
+  définition cas.est_salarié égal à vrai
+  définition cas.appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale égal à Présent contenu vrai
+  définition cas.appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé égal à Présent contenu faux
+  assertion cas.bénéfice_d_autorisations_d_absence_pour_traitements_médicaux = TravL1226_5PasDeDroitÀCeTitre
+
+#[test]
+déclaration champ d'application TestTravL1226_5MaladieGraveNonAppréciée:
+  cas champ d'application TravL1226_5
+
+champ d'application TestTravL1226_5MaladieGraveNonAppréciée:
+  # LEGIARTI000032181969, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation de la maladie grave, le droit reste à qualifier.
+  définition cas.est_salarié égal à vrai
+  définition cas.appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale égal à Absent
+  définition cas.appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé égal à Présent contenu vrai
+  assertion cas.bénéfice_d_autorisations_d_absence_pour_traitements_médicaux = TravL1226_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL1226_5TraitementsNonAppréciés:
+  cas champ d'application TravL1226_5
+
+champ d'application TestTravL1226_5TraitementsNonAppréciés:
+  # LEGIARTI000032181969, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation des traitements, le droit reste à qualifier.
+  définition cas.est_salarié égal à vrai
+  définition cas.appréciation_maladie_grave_au_sens_des_3_et_4_de_l_article_L160_14_du_code_de_la_sécurité_sociale égal à Présent contenu vrai
+  définition cas.appréciation_traitements_médicaux_rendus_nécessaires_par_l_état_de_santé égal à Absent
+  assertion cas.bénéfice_d_autorisations_d_absence_pour_traitements_médicaux = TravL1226_5ÀQualifier
+```

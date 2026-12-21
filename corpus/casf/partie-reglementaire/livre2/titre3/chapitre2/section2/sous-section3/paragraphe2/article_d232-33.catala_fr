@@ -1,0 +1,151 @@
+#### Article D232-33|LEGIARTI000032138666
+
+Les dépenses correspondant au règlement de frais prestations de répit ou de relais à domicile ou d'accueil temporaire, avec ou sans hébergement, dans des établissements autorisés à cet effet ou en accueil familial ainsi qu'aux dépenses d'aides techniques et d'adaptation du logement lorsque ces dernières concernent la résidence principale, peuvent, sur proposition de l'équipe médico-sociale, être versées, conformément à l'article L. 232-15 selon une périodicité autre que mensuelle.
+
+Interface `CasfD232_33@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CatégorieDépenseD232_33:
+  -- PrestationsDeRépitOuDeRelaisÀDomicile
+  -- AccueilTemporaireAvecOuSansHébergement
+  -- AidesTechniquesOuAdaptationDuLogementRésidencePrincipale
+  -- AutreDépense
+
+déclaration énumération IssuePériodicitéD232_33:
+  -- PériodicitéAutreQueMensuelleOuverte
+  -- PériodicitéAutreQueMensuelleNonOuverte
+  -- HorsChamp
+
+déclaration champ d'application CasfD232_33:
+  entrée date_d_application contenu date
+  entrée catégorie_de_dépense contenu CatégorieDépenseD232_33
+  entrée accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial contenu booléen
+  entrée logement_concerné_est_la_résidence_principale contenu booléen
+  entrée proposition_de_l_équipe_médico_sociale contenu booléen
+  résultat issue_périodicité contenu IssuePériodicitéD232_33
+  interne dépense_entre_dans_le_champ contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CasfD232_33:
+  # LEGIARTI000032138666, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # Article D232-33, alinéa unique : dépenses de prestations de répit ou de relais à domicile, d'accueil temporaire avec ou sans hébergement, d'aides techniques et d'adaptation du logement.
+  définition dépense_entre_dans_le_champ égal à
+    selon catégorie_de_dépense sous forme
+    -- PrestationsDeRépitOuDeRelaisÀDomicile : vrai
+    # Article D232-33, alinéa unique : l'accueil temporaire doit se faire dans un établissement autorisé à cet effet ou en accueil familial.
+    -- AccueilTemporaireAvecOuSansHébergement : accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial
+    # Article D232-33, alinéa unique : les aides techniques et l'adaptation du logement doivent concerner la résidence principale.
+    -- AidesTechniquesOuAdaptationDuLogementRésidencePrincipale : logement_concerné_est_la_résidence_principale
+    # Article D232-33, alinéa unique : les autres dépenses sont hors du champ.
+    -- AutreDépense : faux
+
+  # Article D232-33, alinéa unique : hors des catégories et conditions ci-dessus, l'article ne s'applique pas.
+  définition issue_périodicité sous condition non dépense_entre_dans_le_champ conséquence égal à HorsChamp
+
+  # Article D232-33, alinéa unique : dans le champ, la périodicité autre que mensuelle est ouverte sur proposition de l'équipe médico-sociale, conformément à l'article L. 232-15.
+  définition issue_périodicité sous condition dépense_entre_dans_le_champ et proposition_de_l_équipe_médico_sociale conséquence égal à PériodicitéAutreQueMensuelleOuverte
+
+  # Article D232-33, alinéa unique : sans proposition de l'équipe médico-sociale, cette possibilité n'est pas ouverte.
+  définition issue_périodicité sous condition dépense_entre_dans_le_champ et non proposition_de_l_équipe_médico_sociale conséquence égal à PériodicitéAutreQueMensuelleNonOuverte
+
+#[test]
+déclaration champ d'application TestPrestationsAvecProposition:
+  x champ d'application CasfD232_33
+
+champ d'application TestPrestationsAvecProposition:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestations de répit ou de relais à domicile, avec proposition de l'équipe médico-sociale.
+  définition x.catégorie_de_dépense égal à PrestationsDeRépitOuDeRelaisÀDomicile
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à faux
+  définition x.logement_concerné_est_la_résidence_principale égal à faux
+  définition x.proposition_de_l_équipe_médico_sociale égal à vrai
+  assertion x.issue_périodicité = PériodicitéAutreQueMensuelleOuverte
+
+#[test]
+déclaration champ d'application TestPrestationsSansProposition:
+  x champ d'application CasfD232_33
+
+champ d'application TestPrestationsSansProposition:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestations de répit ou de relais à domicile, sans proposition de l'équipe médico-sociale.
+  définition x.catégorie_de_dépense égal à PrestationsDeRépitOuDeRelaisÀDomicile
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à faux
+  définition x.logement_concerné_est_la_résidence_principale égal à faux
+  définition x.proposition_de_l_équipe_médico_sociale égal à faux
+  assertion x.issue_périodicité = PériodicitéAutreQueMensuelleNonOuverte
+
+#[test]
+déclaration champ d'application TestAccueilTemporaireAutorisé:
+  x champ d'application CasfD232_33
+
+champ d'application TestAccueilTemporaireAutorisé:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accueil temporaire dans un établissement autorisé ou en accueil familial.
+  définition x.catégorie_de_dépense égal à AccueilTemporaireAvecOuSansHébergement
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à vrai
+  définition x.logement_concerné_est_la_résidence_principale égal à faux
+  définition x.proposition_de_l_équipe_médico_sociale égal à vrai
+  assertion x.issue_périodicité = PériodicitéAutreQueMensuelleOuverte
+
+#[test]
+déclaration champ d'application TestAccueilTemporaireNonAutorisé:
+  x champ d'application CasfD232_33
+
+champ d'application TestAccueilTemporaireNonAutorisé:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accueil temporaire hors établissement autorisé et hors accueil familial.
+  définition x.catégorie_de_dépense égal à AccueilTemporaireAvecOuSansHébergement
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à faux
+  définition x.logement_concerné_est_la_résidence_principale égal à faux
+  définition x.proposition_de_l_équipe_médico_sociale égal à vrai
+  assertion x.issue_périodicité = HorsChamp
+
+#[test]
+déclaration champ d'application TestAidesTechniquesRésidencePrincipale:
+  x champ d'application CasfD232_33
+
+champ d'application TestAidesTechniquesRésidencePrincipale:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aides techniques et adaptation du logement concernant la résidence principale.
+  définition x.catégorie_de_dépense égal à AidesTechniquesOuAdaptationDuLogementRésidencePrincipale
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à faux
+  définition x.logement_concerné_est_la_résidence_principale égal à vrai
+  définition x.proposition_de_l_équipe_médico_sociale égal à vrai
+  assertion x.issue_périodicité = PériodicitéAutreQueMensuelleOuverte
+
+#[test]
+déclaration champ d'application TestAidesTechniquesAutreLogement:
+  x champ d'application CasfD232_33
+
+champ d'application TestAidesTechniquesAutreLogement:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aides techniques et adaptation d'un logement qui n'est pas la résidence principale.
+  définition x.catégorie_de_dépense égal à AidesTechniquesOuAdaptationDuLogementRésidencePrincipale
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à faux
+  définition x.logement_concerné_est_la_résidence_principale égal à faux
+  définition x.proposition_de_l_équipe_médico_sociale égal à vrai
+  assertion x.issue_périodicité = HorsChamp
+
+#[test]
+déclaration champ d'application TestAutreDépense:
+  x champ d'application CasfD232_33
+
+champ d'application TestAutreDépense:
+  # LEGIARTI000032138666, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépense d'une autre catégorie.
+  définition x.catégorie_de_dépense égal à AutreDépense
+  définition x.accueil_temporaire_dans_un_établissement_autorisé_ou_en_accueil_familial égal à faux
+  définition x.logement_concerné_est_la_résidence_principale égal à faux
+  définition x.proposition_de_l_équipe_médico_sociale égal à vrai
+  assertion x.issue_périodicité = HorsChamp
+```

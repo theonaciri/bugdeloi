@@ -1,0 +1,172 @@
+#### Article R518-71|LEGIARTI000031528964
+
+I. - Pour délivrer son autorisation, l'Autorité de contrôle prudentiel et de résolution prend en compte le programme d'activités de la société de tiers-financement, son organisation, les règles de gestion et les moyens techniques et financiers qu'elle prévoit de mettre en œuvre pour assurer une gestion saine et prudente des opérations de crédit qu'elle réalise et qu'elle gère. L'Autorité apprécie également l'aptitude de la société de tiers-financement requérante à réaliser ses objectifs de développement dans des conditions qui assurent le respect des intérêts de sa clientèle, au regard notamment des dispositions applicables du code de la consommation et des articles 26-4 à 26-10 de la loi n° 65-557 du 10 juillet 1965 susvisée. L'Autorité refuse l'autorisation s'il existe des motifs raisonnables de penser que la société de tiers-financement n'est pas apte à assurer une gestion saine et prudente des opérations de crédit qu'elle réalise et qu'elle gère, ou à assurer le respect des intérêts de sa clientèle, ou si les informations communiquées sont incomplètes. La société de tiers-financement doit satisfaire à tout moment aux conditions de son autorisation. II. - L'Autorité de contrôle prudentiel et de résolution peut retirer l'autorisation : 1° Soit sur demande de la société de tiers-financement ; 2° Soit d'office, lorsque celle-ci ne respecte plus les conditions de son autorisation ou les règles mentionnées aux articles R. 518-73 à R. 518-74.
+
+Interface `AutorisationTiersFinancementR518_71@v1`. Version applicable à compter du 2015-11-27, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueAutorisation:
+  -- AutorisationPossible
+  -- AutorisationRefusée
+  -- AutorisationÀQualifier
+
+déclaration énumération IssueRetrait:
+  -- RetraitSurDemandePossible
+  -- RetraitD_OfficePossible
+  -- AucunRetraitEncouru
+  -- RetraitÀQualifier
+
+déclaration champ d'application AutorisationTiersFinancementR518_71:
+  entrée date_d_application contenu date
+  entrée apte_à_assurer_une_gestion_saine_et_prudente contenu optionnel de booléen
+  entrée apte_à_assurer_le_respect_des_intérêts_de_la_clientèle contenu optionnel de booléen
+  entrée informations_communiquées_complètes contenu optionnel de booléen
+  entrée demande_de_retrait_de_la_société contenu booléen
+  entrée respecte_à_tout_moment_les_conditions_de_l_autorisation contenu optionnel de booléen
+  résultat issue_autorisation contenu IssueAutorisation
+  résultat issue_retrait contenu IssueRetrait
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application AutorisationTiersFinancementR518_71:
+  # LEGIARTI000031528964, version applicable du 2015-11-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-11-27|
+
+  # Article R518-71, I : refus si l'un des trois jugements est établi comme manquant ; autorisation possible seulement si les trois sont établis comme remplis ; sinon à qualifier.
+  définition issue_autorisation égal à
+    si (apte_à_assurer_une_gestion_saine_et_prudente = Présent contenu faux) ou
+       (apte_à_assurer_le_respect_des_intérêts_de_la_clientèle = Présent contenu faux) ou
+       (informations_communiquées_complètes = Présent contenu faux) alors AutorisationRefusée
+    sinon si (apte_à_assurer_une_gestion_saine_et_prudente = Présent contenu vrai) et
+            (apte_à_assurer_le_respect_des_intérêts_de_la_clientèle = Présent contenu vrai) et
+            (informations_communiquées_complètes = Présent contenu vrai) alors AutorisationPossible
+    sinon AutorisationÀQualifier
+
+  # Article R518-71, II : la demande de la société ouvre le retrait sur demande ; à défaut, le non-respect des conditions de l'autorisation ouvre le retrait d'office ; le respect établi n'encourt aucun retrait, l'inconnu reste à qualifier. Les règles R. 518-73 à R. 518-74 sont hors périmètre de l'interface.
+  définition issue_retrait égal à
+    si demande_de_retrait_de_la_société alors RetraitSurDemandePossible
+    sinon si respecte_à_tout_moment_les_conditions_de_l_autorisation = Présent contenu faux alors RetraitD_OfficePossible
+    sinon si respecte_à_tout_moment_les_conditions_de_l_autorisation = Présent contenu vrai alors AucunRetraitEncouru
+    sinon RetraitÀQualifier
+
+#[test]
+déclaration champ d'application TestAutorisationPossible:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestAutorisationPossible:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois jugements sont remplis et le respect est établi, donc autorisation possible et aucun retrait encouru.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu vrai
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu vrai
+  définition cas.informations_communiquées_complètes égal à Présent contenu vrai
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu vrai
+  assertion cas.issue_autorisation = AutorisationPossible
+  assertion cas.issue_retrait = AucunRetraitEncouru
+
+#[test]
+déclaration champ d'application TestAutorisationRefuseeGestion:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestAutorisationRefuseeGestion:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : seule l'aptitude à une gestion saine et prudente est établie comme manquante ; l'autorisation est refusée.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu faux
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu vrai
+  définition cas.informations_communiquées_complètes égal à Présent contenu vrai
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu vrai
+  assertion cas.issue_autorisation = AutorisationRefusée
+
+#[test]
+déclaration champ d'application TestAutorisationRefuseeClientele:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestAutorisationRefuseeClientele:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : seule l'aptitude au respect des intérêts de la clientèle est établie comme manquante ; l'autorisation est refusée.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu vrai
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu faux
+  définition cas.informations_communiquées_complètes égal à Présent contenu vrai
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu vrai
+  assertion cas.issue_autorisation = AutorisationRefusée
+
+#[test]
+déclaration champ d'application TestAutorisationRefuseeInformations:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestAutorisationRefuseeInformations:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : seule la complétude des informations est établie comme manquante ; l'autorisation est refusée.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu vrai
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu vrai
+  définition cas.informations_communiquées_complètes égal à Présent contenu faux
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu vrai
+  assertion cas.issue_autorisation = AutorisationRefusée
+
+#[test]
+déclaration champ d'application TestAutorisationAQualifier:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestAutorisationAQualifier:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : aucune des trois aptitudes n'est connue, mais aucune n'est établie comme manquante ; l'autorisation reste à qualifier.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Absent
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Absent
+  définition cas.informations_communiquées_complètes égal à Absent
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu vrai
+  assertion cas.issue_autorisation = AutorisationÀQualifier
+
+#[test]
+déclaration champ d'application TestRetraitSurDemande:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestRetraitSurDemande:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : la société demande le retrait ; la demande prime sur le non-respect constaté.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu vrai
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu vrai
+  définition cas.informations_communiquées_complètes égal à Présent contenu vrai
+  définition cas.demande_de_retrait_de_la_société égal à vrai
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu faux
+  assertion cas.issue_retrait = RetraitSurDemandePossible
+
+#[test]
+déclaration champ d'application TestRetraitDOffice:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestRetraitDOffice:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : aucune demande de la société, mais le non-respect des conditions est établi.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu vrai
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu vrai
+  définition cas.informations_communiquées_complètes égal à Présent contenu vrai
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Présent contenu faux
+  assertion cas.issue_retrait = RetraitD_OfficePossible
+
+#[test]
+déclaration champ d'application TestRetraitAQualifier:
+  cas champ d'application AutorisationTiersFinancementR518_71
+
+champ d'application TestRetraitAQualifier:
+  # LEGIARTI000031528964, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-27|
+  # Cas d'essai synthétique : aucune demande de la société et le respect des conditions est inconnu ; l'issue du retrait reste à qualifier.
+  définition cas.apte_à_assurer_une_gestion_saine_et_prudente égal à Présent contenu vrai
+  définition cas.apte_à_assurer_le_respect_des_intérêts_de_la_clientèle égal à Présent contenu vrai
+  définition cas.informations_communiquées_complètes égal à Présent contenu vrai
+  définition cas.demande_de_retrait_de_la_société égal à faux
+  définition cas.respecte_à_tout_moment_les_conditions_de_l_autorisation égal à Absent
+  assertion cas.issue_retrait = RetraitÀQualifier
+```

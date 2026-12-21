@@ -1,0 +1,109 @@
+#### Article L433-5|LEGIARTI000032225350
+
+Un organisme non encore accrédité pour la certification considérée peut, dans des conditions définies par décret, effectuer des certifications, sous réserve d'avoir déposé une demande d'accréditation.
+
+Interface `ConsoL433_5CertificationOrganismeNonAccredite@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la condition de champ (l'organisme n'est pas encore accrédité pour la certification considérée), le dépôt éventuel d'une demande d'accréditation et, si elle est connue, son appréciation du respect des conditions définies par décret. La sortie indique si la certification est possible au titre de l'article, à qualifier faute de décret connu, ou que l'article ne s'applique pas.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL433_5Issue:
+  -- ConsoL433_5CertificationPossible
+  -- ConsoL433_5DemandeDAccreditationNonDeposee
+  -- ConsoL433_5ConditionsReglementairesNonRemplies
+  -- ConsoL433_5HorsChampOrganismeDejaAccredite
+  -- ConsoL433_5AQualifierConditionsReglementaires
+
+déclaration champ d'application ConsoL433_5CertificationOrganismeNonAccredite:
+  entrée date_d_application contenu date
+  entrée organisme_non_encore_accrédité_pour_la_certification_considérée contenu booléen
+  entrée demande_d_accréditation_déposée contenu booléen
+  entrée appréciation_conditions_définies_par_décret_respectées contenu optionnel de booléen
+  résultat issue contenu ConsoL433_5Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL433_5CertificationOrganismeNonAccredite:
+  # LEGIARTI000032225350, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L. 433-5 : un organisme déjà accrédité pour la certification considérée n'entre pas dans le champ ; l'article L. 433-4 le régit.
+  définition issue sous condition non organisme_non_encore_accrédité_pour_la_certification_considérée conséquence égal à ConsoL433_5HorsChampOrganismeDejaAccredite
+
+  # Article L. 433-5 : « sous réserve d'avoir déposé une demande d'accréditation ».
+  définition issue sous condition organisme_non_encore_accrédité_pour_la_certification_considérée et non demande_d_accréditation_déposée conséquence égal à ConsoL433_5DemandeDAccreditationNonDeposee
+
+  # Article L. 433-5 : « dans des conditions définies par décret » ; le décret n'étant pas connu, l'appréciation manque et rien ne la remplace par défaut.
+  définition issue sous condition organisme_non_encore_accrédité_pour_la_certification_considérée et demande_d_accréditation_déposée et (appréciation_conditions_définies_par_décret_respectées = Absent) conséquence égal à ConsoL433_5AQualifierConditionsReglementaires
+
+  # Article L. 433-5 : les conditions définies par décret sont appréciées comme respectées, la certification est possible.
+  définition issue sous condition organisme_non_encore_accrédité_pour_la_certification_considérée et demande_d_accréditation_déposée et (appréciation_conditions_définies_par_décret_respectées = Présent contenu vrai) conséquence égal à ConsoL433_5CertificationPossible
+
+  # Article L. 433-5 : les conditions définies par décret sont appréciées comme non respectées.
+  définition issue sous condition organisme_non_encore_accrédité_pour_la_certification_considérée et demande_d_accréditation_déposée et (appréciation_conditions_définies_par_décret_respectées = Présent contenu faux) conséquence égal à ConsoL433_5ConditionsReglementairesNonRemplies
+
+#[test]
+déclaration champ d'application TestConsoL433_5CertificationPossible:
+  cas champ d'application ConsoL433_5CertificationOrganismeNonAccredite
+
+champ d'application TestConsoL433_5CertificationPossible:
+  # LEGIARTI000032225350, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme non accrédité, demande déposée, conditions réputées respectées.
+  définition cas.organisme_non_encore_accrédité_pour_la_certification_considérée égal à vrai
+  définition cas.demande_d_accréditation_déposée égal à vrai
+  définition cas.appréciation_conditions_définies_par_décret_respectées égal à Présent contenu vrai
+  assertion cas.issue = ConsoL433_5CertificationPossible
+
+#[test]
+déclaration champ d'application TestConsoL433_5DemandeDAccreditationNonDeposee:
+  cas champ d'application ConsoL433_5CertificationOrganismeNonAccredite
+
+champ d'application TestConsoL433_5DemandeDAccreditationNonDeposee:
+  # LEGIARTI000032225350, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune demande déposée, conditions pourtant réputées respectées.
+  définition cas.organisme_non_encore_accrédité_pour_la_certification_considérée égal à vrai
+  définition cas.demande_d_accréditation_déposée égal à faux
+  définition cas.appréciation_conditions_définies_par_décret_respectées égal à Présent contenu vrai
+  assertion cas.issue = ConsoL433_5DemandeDAccreditationNonDeposee
+
+#[test]
+déclaration champ d'application TestConsoL433_5HorsChampOrganismeDejaAccredite:
+  cas champ d'application ConsoL433_5CertificationOrganismeNonAccredite
+
+champ d'application TestConsoL433_5HorsChampOrganismeDejaAccredite:
+  # LEGIARTI000032225350, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme déjà accrédité, la demande et les conditions sont sans effet.
+  définition cas.organisme_non_encore_accrédité_pour_la_certification_considérée égal à faux
+  définition cas.demande_d_accréditation_déposée égal à vrai
+  définition cas.appréciation_conditions_définies_par_décret_respectées égal à Présent contenu vrai
+  assertion cas.issue = ConsoL433_5HorsChampOrganismeDejaAccredite
+
+#[test]
+déclaration champ d'application TestConsoL433_5ConditionsReglementairesNonRemplies:
+  cas champ d'application ConsoL433_5CertificationOrganismeNonAccredite
+
+champ d'application TestConsoL433_5ConditionsReglementairesNonRemplies:
+  # LEGIARTI000032225350, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions définies par décret appréciées non respectées.
+  définition cas.organisme_non_encore_accrédité_pour_la_certification_considérée égal à vrai
+  définition cas.demande_d_accréditation_déposée égal à vrai
+  définition cas.appréciation_conditions_définies_par_décret_respectées égal à Présent contenu faux
+  assertion cas.issue = ConsoL433_5ConditionsReglementairesNonRemplies
+
+#[test]
+déclaration champ d'application TestConsoL433_5AQualifierConditionsReglementaires:
+  cas champ d'application ConsoL433_5CertificationOrganismeNonAccredite
+
+champ d'application TestConsoL433_5AQualifierConditionsReglementaires:
+  # LEGIARTI000032225350, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décret non connu, appréciation absente.
+  définition cas.organisme_non_encore_accrédité_pour_la_certification_considérée égal à vrai
+  définition cas.demande_d_accréditation_déposée égal à vrai
+  définition cas.appréciation_conditions_définies_par_décret_respectées égal à Absent
+  assertion cas.issue = ConsoL433_5AQualifierConditionsReglementaires
+```

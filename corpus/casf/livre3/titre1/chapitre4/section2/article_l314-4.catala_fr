@@ -1,0 +1,96 @@
+#### Article L314-4|LEGIARTI000031687941
+
+Le montant total annuel des dépenses des établissements et services mentionnés aux 8°, 13° et 14° du I de l'article L. 312-1, qui sont à la charge de l'Etat, et, corrélativement, le montant total annuel des dépenses prises en compte pour le calcul des dotations globales de fonctionnement de ces établissements et services sont déterminés par le total du montant limitatif inscrit à ce titre dans la loi de finances de l'année de l'exercice considéré. Ce montant total annuel est constitué en dotations régionales limitatives. Le montant de ces dotations régionales est fixé par le ministre chargé de l'action sociale, en fonction des besoins de la population, des priorités définies au niveau national en matière de politique médico-sociale, en tenant compte de l'activité et des coûts moyens des établissements et services et d'un objectif de réduction progressive des inégalités dans l'allocation des ressources entre régions. A cet effet, un arrêté interministériel fixe, annuellement, les tarifs plafonds ou les règles de calcul desdits tarifs plafonds pour les différentes catégories d'établissements sociaux et médico-sociaux mentionnés au premier alinéa, ainsi que les règles permettant de ramener les tarifs pratiqués au niveau des tarifs plafonds.
+
+Interface `FinancementÉtablissementsL314_4@v1`. Version applicable à compter du 2017-01-01, sans date de fin connue.
+
+L’appelant fournit le montant limitatif de la loi de finances, la somme des dotations régionales et les tarifs pratiqué et plafond ; la fiche vérifie l’égalité entre le total et les dotations, signale un tarif à ramener au plafond et calcule le tarif après plafonnement. Les critères de répartition des dotations relèvent d’appréciations du ministre et ne sont pas calculés.
+
+```catala
+déclaration champ d'application FinancementÉtablissementsL314_4:
+  entrée date_d_application contenu date
+  entrée montant_limitif_inscrit_dans_la_loi_de_finances contenu argent
+  entrée somme_des_dotations_régionales_limitatives contenu argent
+  entrée tarif_pratiqué contenu argent
+  entrée tarif_plafond contenu argent
+  résultat dotations_régionales_conformes_au_total contenu booléen
+  résultat tarif_à_ramener_au_plafond contenu booléen
+  résultat tarif_après_plafonnement contenu argent
+
+champ d'application FinancementÉtablissementsL314_4:
+  # LEGIARTI000031687941, version applicable du 2017-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2017-01-01|
+
+  # LEGIARTI000031687941, premier alinéa, première et deuxième phrases : le total des dépenses est déterminé par le montant limitatif inscrit dans la loi de finances et est constitué en dotations régionales limitatives.
+  définition dotations_régionales_conformes_au_total égal à
+    (somme_des_dotations_régionales_limitatives = montant_limitif_inscrit_dans_la_loi_de_finances)
+
+  # LEGIARTI000031687941, quatrième phrase : l’arrêté fixe les règles permettant de ramener les tarifs pratiqués au niveau des tarifs plafonds ; « au niveau » admet l’égalité.
+  définition tarif_à_ramener_au_plafond égal à tarif_pratiqué > tarif_plafond
+
+  # LEGIARTI000031687941, quatrième phrase : le tarif pratiqué est conservé s’il ne dépasse pas le plafond, sinon il est ramené au plafond.
+  définition tarif_après_plafonnement égal à
+    si tarif_pratiqué > tarif_plafond alors tarif_plafond sinon tarif_pratiqué
+
+#[test]
+déclaration champ d'application TestFinancementEtablissementsL314_4:
+  cas champ d'application FinancementÉtablissementsL314_4
+
+champ d'application TestFinancementEtablissementsL314_4:
+  # LEGIARTI000031687941, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000,00 € = 1 000,00 € et 120,00 € est ramené à 100,00 €.
+  définition cas.montant_limitif_inscrit_dans_la_loi_de_finances égal à 1 000,00 €
+  définition cas.somme_des_dotations_régionales_limitatives égal à 1 000,00 €
+  définition cas.tarif_pratiqué égal à 120,00 €
+  définition cas.tarif_plafond égal à 100,00 €
+  assertion cas.dotations_régionales_conformes_au_total = vrai
+  assertion cas.tarif_à_ramener_au_plafond = vrai
+  assertion cas.tarif_après_plafonnement = 100,00 €
+
+#[test]
+déclaration champ d'application TestDotationsRegionalesNonConformes:
+  cas champ d'application FinancementÉtablissementsL314_4
+
+champ d'application TestDotationsRegionalesNonConformes:
+  # LEGIARTI000031687941, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 900,00 € ≠ 1 000,00 € et le tarif dépasse encore le plafond.
+  définition cas.montant_limitif_inscrit_dans_la_loi_de_finances égal à 1 000,00 €
+  définition cas.somme_des_dotations_régionales_limitatives égal à 900,00 €
+  définition cas.tarif_pratiqué égal à 120,00 €
+  définition cas.tarif_plafond égal à 100,00 €
+  assertion cas.dotations_régionales_conformes_au_total = faux
+  assertion cas.tarif_à_ramener_au_plafond = vrai
+  assertion cas.tarif_après_plafonnement = 100,00 €
+
+#[test]
+déclaration champ d'application TestTarifSousLePlafond:
+  cas champ d'application FinancementÉtablissementsL314_4
+
+champ d'application TestTarifSousLePlafond:
+  # LEGIARTI000031687941, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dotations égales et 80,00 € ≤ 100,00 €.
+  définition cas.montant_limitif_inscrit_dans_la_loi_de_finances égal à 1 000,00 €
+  définition cas.somme_des_dotations_régionales_limitatives égal à 1 000,00 €
+  définition cas.tarif_pratiqué égal à 80,00 €
+  définition cas.tarif_plafond égal à 100,00 €
+  assertion cas.dotations_régionales_conformes_au_total = vrai
+  assertion cas.tarif_à_ramener_au_plafond = faux
+  assertion cas.tarif_après_plafonnement = 80,00 €
+
+#[test]
+déclaration champ d'application TestTarifAuPlafond:
+  cas champ d'application FinancementÉtablissementsL314_4
+
+champ d'application TestTarifAuPlafond:
+  # LEGIARTI000031687941, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € = 100,00 €, la borne d’égalité n’impose pas de ramener le tarif.
+  définition cas.montant_limitif_inscrit_dans_la_loi_de_finances égal à 1 000,00 €
+  définition cas.somme_des_dotations_régionales_limitatives égal à 1 000,00 €
+  définition cas.tarif_pratiqué égal à 100,00 €
+  définition cas.tarif_plafond égal à 100,00 €
+  assertion cas.tarif_à_ramener_au_plafond = faux
+```
