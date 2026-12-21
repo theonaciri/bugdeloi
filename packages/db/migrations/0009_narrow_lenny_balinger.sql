@@ -43,6 +43,8 @@ CREATE TABLE "work_submission" (
 	"started_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"pr_number" integer,
+	"train" text,
+	"lease_digest" text,
 	"note" text
 );
 --> statement-breakpoint
@@ -53,4 +55,6 @@ CREATE INDEX "work_error_task_idx" ON "work_error" USING btree ("task_id");--> s
 CREATE INDEX "work_submission_task_idx" ON "work_submission" USING btree ("task_id");--> statement-breakpoint
 CREATE INDEX "work_submission_session_idx" ON "work_submission" USING btree ("session");--> statement-breakpoint
 CREATE INDEX "work_submission_status_idx" ON "work_submission" USING btree ("status","id");--> statement-breakpoint
+CREATE INDEX "work_submission_lease_idx" ON "work_submission" USING btree ("lease_digest");--> statement-breakpoint
+CREATE INDEX "work_submission_train_idx" ON "work_submission" USING btree ("train");--> statement-breakpoint
 CREATE INDEX "desk_task_priority_idx" ON "desk_task" USING btree ("role","priority" DESC NULLS LAST,"touched_at","id") WHERE "desk_task"."completed_at" is null and "desk_task"."priority" > 0;

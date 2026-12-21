@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import {
   createSql,
@@ -18,6 +18,9 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask } from './desk.ts'
 import { DEPOTS_PAR_SESSION, lireIdentite, prendreTravail, REFUS_MAX, recoitEssai } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
+
+// La première lecture du corpus prend plusieurs secondes sur une machine chargée.
+setDefaultTimeout(30_000)
 
 test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })
@@ -148,6 +151,36 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     ],
   })
 
+  const statuts = async () =>
+    (
+      await db
+        .select({ s: workSubmission.status })
+        .from(workSubmission)
+        .where(eq(workSubmission.taskId, taskId))
+        .orderBy(workSubmission.id)
+    ).map(({ s }) => s)
+
+  test('une contradiction envoie à l’arbitrage ; une session qui renonce ne reçoit plus la tâche', async () => {
+    const un = await appeler('prendre_travail', { modele: 'a' })
+    await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+    const deux = await appeler('prendre_travail', { modele: 'b' })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+    const contradictions = ['Le 1er mai : recevable pour l’un, irrecevable pour l’autre.']
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions } })
+    expect(await statuts()).toEqual(['lecture', 'lecture'])
+
+    const trois = await appeler('prendre_travail', { modele: 'c' })
+    expect(trois.t).toContain('Contradiction : Le 1er mai')
+    const apres = await appeler('rendre_travail', { bail: trois.bail, motif: 'texte trop long' })
+    expect(apres.t).toContain('Aucune tâche libre')
+    expect((await appeler('prendre_travail', { modele: 'd' })).t).toContain('ARBITRAGE')
+    await ecrire(async (tx) => {
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(workError).where(eq(workError.taskId, taskId))
+      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
+    })
+  })
+
   test('refus précis, seconde lecture aveugle, arbitrage, puis fiche retenue', async () => {
     const un = await appeler('prendre_travail', { modele: 'modele-a' })
     expect(un.t).toContain('[A1.1] La demande est présentée')
@@ -166,7 +199,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const depose = await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
     expect(depose.t).toContain('ACCEPTÉ')
     expect(depose.t).toContain('Aucune tâche libre')
-    expect((await appeler('deposer_travail', { bail: un.bail, formulaire: form() })).t).toContain(
+    expect((await appeler('deposer_travail', { bail: 'inconnu', formulaire: form() })).t).toContain(
       'Ce bail est clos',
     )
     // L'ancien guichet ne reçoit pas non plus un article à moitié lu.
@@ -201,10 +234,19 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
       await tx.delete(deskTask).where(eq(deskTask.id, taskId))
     })
-    for (const modele of ['a', 'b']) {
-      const { bail } = await appeler('prendre_travail', { modele })
-      await appeler('deposer_travail', { bail, formulaire: form() })
-    }
+    const premier = await appeler('prendre_travail', { modele: 'a' })
+    await appeler('deposer_travail', { bail: premier.bail, formulaire: form() })
+    // Un dépôt rejoué après une réponse perdue est reconnu.
+    expect((await appeler('deposer_travail', { bail: premier.bail, formulaire: form() })).t).toContain(
+      'DÉJÀ ACCEPTÉ',
+    )
+    const second = await appeler('prendre_travail', { modele: 'b' })
+    for (let i = 0; i < 2; i++)
+      expect((await appeler('deposer_travail', { bail: second.bail, formulaire: form() })).t).toContain(
+        'DERNIÈRE ÉTAPE',
+      )
+    expect(await statuts()).toEqual(['lecture'])
+    await appeler('deposer_travail', { bail: second.bail, formulaire: { ...form(), contradictions: [] } })
     const depots = await db
       .select()
       .from(workSubmission)

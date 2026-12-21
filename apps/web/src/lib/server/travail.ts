@@ -4,6 +4,7 @@
  * Parcours d'une analyse :
  * 1. un premier agent lit l'article. Un article sans aucune règle est retenu aussitôt ;
  * 2. sinon un second agent, d'une autre session, lit l'article sans savoir qu'une lecture existe ;
+ *    Il reçoit ensuite la première lecture et confronte les résultats des deux ;
  * 3. si les deux lectures divergent, un troisième agent reçoit les deux et tranche ;
  * 4. si la relecture met la fiche en cause, l'intégrateur la rend et un autre agent la corrige avec la remarque.
  * L'accord de deux lectures est un filtre, jamais un marqueur de preuve (AGENTS.md §4.2).
@@ -67,7 +68,7 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
   const texte = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
   const pseudo = texte(args.pseudo)
   const modele = texte(args.modele)
-    .replace(/[^\p{L}\p{N} ._:/@-]/gu, '')
+    .replace(/[^\p{L}\p{N} ._:/-]/gu, '')
     .slice(0, 80)
   const famille = texte(args.famille).toLowerCase()
   const session = texte(args.session).toLowerCase()
@@ -192,7 +193,7 @@ function texteTache(
     source.nota ? `\nNOTE LEGI : ${source.nota}` : '',
     '',
     mesures.length
-      ? `MESURES à expliquer toutes : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment})`).join(' ; ')}`
+      ? `MESURES à expliquer toutes : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment}${m.borne ? ', borne à essayer' : ''})`).join(' ; ')}`
       : 'MESURES : aucune.',
     '',
     'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON :',
@@ -241,6 +242,29 @@ function texteTache(
     )
   }
   return lignes.filter((l, i) => l !== '' || lignes[i - 1] !== '').join('\n')
+}
+
+/** Après sa lecture aveugle, le second agent applique les règles de chacun aux exemples de l'autre. */
+function texteConfrontation(premiere: FicheForm): string {
+  return [
+    "DERNIÈRE ÉTAPE pour cet article. Ta lecture est enregistrée. Voici celle d'un autre agent, faite sans voir la tienne :",
+    JSON.stringify(premiere),
+    '',
+    "1. Prends chaque exemple de l'autre agent et applique tes règles. Puis prends tes exemples et applique les siennes.",
+    '2. Note chaque cas où le résultat change, ou où une condition du texte manque chez l’un des deux.',
+    '3. Rappelle deposer_travail avec le même bail et ton formulaire COMPLET, amélioré avec ce que l’autre a mieux vu et que le texte confirme.',
+    '   Ajoute dans le formulaire la liste "contradictions" : une phrase par cas où les deux lectures donnent un résultat différent, ou [] s’il n’y en a aucun.',
+    'Une contradiction n’est pas une faute : un troisième agent tranchera. Ne la cache pas.',
+  ].join('\n')
+}
+
+function lireContradictions(formulaire: unknown): string[] | null {
+  const brut = (formulaire as { contradictions?: unknown } | null)?.contradictions
+  if (!Array.isArray(brut)) return null
+  return brut
+    .filter((c): c is string => typeof c === 'string' && c.trim().length > 10)
+    .map((c) => `Contradiction : ${c.replace(/\s+/g, ' ').slice(0, 500)}`)
+    .slice(0, 20)
 }
 
 // ─── Prendre et déposer ─────────────────────────────────────────────────────────────────────────
@@ -302,7 +326,8 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
     const deja = await lectures(tx, claim.task.id, source.sha256)
     const forms = deja.map((l) => l.form as FicheForm)
     const [a, b] = forms
-    const arbitrage = a && b ? { lectures: [a, b], ecarts: comparer(a, b) } : null
+    const arbitrage =
+      a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
     return {
       etat: 'tache',
       bail: claim.lease,
@@ -316,6 +341,8 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
 export type Verdict =
   | { etat: 'accepte'; suite: 'retenue' | 'seconde_lecture' | 'arbitrage'; identite: Identite }
   | { etat: 'refuse'; erreurs: Erreur[]; restant: number }
+  | { etat: 'confronter'; texte: string }
+  | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
   | { etat: 'bail_clos' }
 
@@ -372,13 +399,22 @@ const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other') =>
     label: taskLabel(row.payload),
   })
 
-/** Règles et exemples : à accord égal, la lecture la plus détaillée est retenue. */
-const richesse = (f: FicheForm) => f.regles.length + f.exemples.length + f.entrees.length
-
 export async function deposerTravail(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+  // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
+  nomPris('')
   return database.transaction(async (tx) => {
     const row = await bailCourant(tx, bail)
-    if (!row?.leaseContext || row.role !== 'analyst') return { etat: 'bail_clos' }
+    if (!row?.leaseContext || row.role !== 'analyst') {
+      // Réponse perdue, dépôt rejoué : le premier envoi a bien été enregistré.
+      const [fait] = await tx
+        .select()
+        .from(workSubmission)
+        .where(eq(workSubmission.leaseDigest, sha256Hex(bail)))
+        .limit(1)
+      if (!fait) return { etat: 'bail_clos' }
+      const { handle, family, model, session } = fait
+      return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
+    }
     const identite = identiteDuBail(row)
     const source = await lireArticle(tx, row.payload.node)
     const segments = decouper(source.html)
@@ -407,6 +443,16 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
           .where(eq(deskTask.id, row.id))
         return { etat: 'refuse', erreurs, restant: REFUS_MAX - refusals }
       }
+      await tx.insert(workError).values({
+        source: 'guichet',
+        taskId: row.id,
+        role: row.role,
+        session: identite.session,
+        model: identite.modele,
+        code: 'ABANDON',
+        message: `${REFUS_MAX} refus de suite`,
+        directives,
+      })
       await tx
         .update(deskTask)
         .set({ ...libre, releaseReason: 'other' })
@@ -438,9 +484,10 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
       directives,
       refusals: row.leaseContext.refusals,
       startedAt: row.leaseStartedAt ?? new Date(),
+      leaseDigest: sha256Hex(bail),
     }
-    const attendre = async (priority: number) => {
-      await tx.insert(workSubmission).values({ ...depot, status: 'lecture' })
+    const attendre = async (priority: number, lecture: unknown = form, divergences: string[] = []) => {
+      await tx.insert(workSubmission).values({ ...depot, form: lecture, divergences, status: 'lecture' })
       await tx
         .update(deskTask)
         .set({ ...libre, releaseReason: null, priority })
@@ -474,19 +521,35 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
       const ecarts = comparer(premiere.form as FicheForm, seconde.form as FicheForm)
       return retenir({
         content: fiche(form, `arbitrage de deux lectures par ${auteur}`).content,
-        divergences: ecarts,
+        divergences: [...ecarts, ...seconde.divergences],
       })
     }
     if (premiere) {
       const autre = premiere.form as FicheForm
-      const ecarts = comparer(autre, form)
-      if (ecarts.length > 0) {
-        await attendre(PRIORITE.arbitrage)
-        return { etat: 'accepte', suite: 'arbitrage', identite }
+      const aveugle = row.leaseContext.lecture as FicheForm | undefined
+      if (!aveugle) {
+        if (comparer(autre, form).length > 0) {
+          await attendre(PRIORITE.arbitrage)
+          return { etat: 'accepte', suite: 'arbitrage', identite }
+        }
+        if (form.segments.some((s) => s.classe !== 'hors_perimetre')) {
+          await tx
+            .update(deskTask)
+            .set({ leaseContext: { ...row.leaseContext, lecture: form } })
+            .where(eq(deskTask.id, row.id))
+          return { etat: 'confronter', texte: texteConfrontation(autre) }
+        }
+      } else {
+        const contradictions = lireContradictions(formulaire)
+        // Liste absente : la confrontation n'a pas eu lieu, ou sa consigne s'est perdue.
+        if (!contradictions) return { etat: 'confronter', texte: texteConfrontation(autre) }
+        if (contradictions.length > 0) {
+          await attendre(PRIORITE.arbitrage, aveugle, contradictions)
+          return { etat: 'accepte', suite: 'arbitrage', identite }
+        }
       }
       const auteurs = `deux lectures concordantes, ${premiere.model} (famille ${premiere.family}) et ${auteur}`
-      const mieux = richesse(autre) > richesse(form) ? autre : form
-      return retenir({ form: mieux, content: fiche(mieux, auteurs).content })
+      return retenir({ content: fiche(form, auteurs).content })
     }
     // Sans aucune règle ni phrase écartée sur confirmation, une seconde lecture n'apprendrait rien.
     if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0)

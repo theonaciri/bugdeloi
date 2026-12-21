@@ -10,9 +10,12 @@ const train: Train = {
   branch: 'train/1',
   createdAt: 0,
   checks: vert,
-  relu: true,
+  relectures: ['x'],
+  bloque: false,
+  tronque: false,
   remarques: [],
   fichiers: [a, b],
+  attendus: [a, b],
 }
 
 test('un train vert et relu fusionne ; une remarque ne retient que sa fiche', () => {
@@ -32,8 +35,8 @@ test('ne fusionne jamais sans contrôle vert, sans relecture ou avec un fil ouve
     expect(decider({ ...train, checks: reste }, 1).action).toBe('attendre')
     expect(decider({ ...train, checks: { ...vert, [nom]: 'failure' } }, 1).action).toBe('examiner')
   }
-  expect(decider({ ...train, relu: false }, 10, 100).action).toBe('attendre')
-  expect(decider({ ...train, relu: false }, 100, 100).action).toBe('delester')
+  expect(decider({ ...train, relectures: [] }, 10, 100).action).toBe('attendre')
+  expect(decider({ ...train, relectures: [] }, 100, 100).action).toBe('delester')
   const ailleurs = [{ thread: 't', path: 'README.md', body: 'x' }]
   expect(decider({ ...train, remarques: ailleurs }, 1).action).toBe('examiner')
 })
@@ -48,4 +51,17 @@ test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
   const message = messageCommit([{ taskId: 'analyst-1', family: 'deepseek', model: 'm' }])
   expect(message).toContain('BugDeLoi-Task: analyst-1')
   expect(message).toContain('BugDeLoi-Family: deepseek')
+})
+
+test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
+  // La base a déjà rendu la fiche, la PR la contient encore.
+  expect(decider({ ...train, attendus: [b] }, 1)).toEqual({ action: 'retirer', paths: [a] })
+  const remarques = [{ thread: 't', path: a, body: 'Cas faux.' }]
+  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques }, 1)).toEqual({ action: 'clore' })
+})
+
+test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analyses', () => {
+  expect(decider({ ...train, tronque: true }, 1).action).toBe('examiner')
+  expect(decider({ ...train, bloque: true }, 1).action).toBe('examiner')
+  expect(decider({ ...train, fichiers: [a, b, 'package.json'] }, 1).action).toBe('examiner')
 })

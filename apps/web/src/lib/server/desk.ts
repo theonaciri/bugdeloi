@@ -7,6 +7,7 @@ import {
   event,
   legalArticle,
   legalText,
+  workError,
   workSubmission,
 } from '@bugdeloi/db'
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
@@ -98,6 +99,9 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string) {
         currentDeskTask,
         sql`not exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
+        // Une session qui a renoncé à cette tâche ne la reçoit plus.
+        sql`not exists (select 1 from ${workError} where ${workError.taskId} = ${deskTask.id}
+          and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`,
       ),
     )
     .orderBy(desc(deskTask.priority), asc(deskTask.touchedAt), asc(deskTask.id))

@@ -112,6 +112,20 @@ test('refuse l’oubli d’un segment, d’une mesure, d’une borne et une cond
       entrees: [...juste.entrees, { nom: 'inutile', type: 'argent', sens: 'Jamais employée ici.' }],
     }),
   ).toContain('ENTREE_INUTILE')
+  const cher = decouper("<p>L'aide est due si le revenu est inférieur à 1 500 euros.</p>")
+  const [m] = relever(cher)
+  expect(m).toMatchObject({ texte: '1 500 euros', borne: true })
+  const seuil = (donnees: string) => ({
+    ...juste,
+    segments: [{ id: 'A1', classe: 'calculable', raison: 'Fixe le plafond de revenu.' }],
+    mesures: [{ id: 'M1', usage: 'montant', explication: 'Plafond de revenu.' }],
+    regles: juste.regles.map((r) => ({ ...r, segments: ['A1'] })),
+    exemples: juste.exemples.map((e) => (e.cas === 'limite' ? { ...e, donnees } : e)),
+  })
+  const refus = (donnees: string) =>
+    controler(lireFormulaire(seuil(donnees)), cher, relever(cher)).map((e) => e.code)
+  expect(refus('revenu de 80 euros')).toEqual(['BORNE_INEXACTE'])
+  expect(refus('revenu de 1500 €')).toEqual([])
   for (const vide of [null, 'texte', {}, [], { segments: 3 }]) expect(codes(vide)).toContain('SEGMENT_OUBLIE')
 })
 
@@ -146,7 +160,10 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     ],
   }
   expect(codes(form)).toEqual([])
-  const { content } = rendre(source, lireFormulaire(form), options)
+  const { path, content } = rendre(source, lireFormulaire(form), options)
+  expect(
+    sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
   expect(content).toContain('entrée appréciation_lecture_1 contenu optionnel de TravR5213_51Lecture1')
   expect(content).toContain('-- AideÀQualifier')
 })

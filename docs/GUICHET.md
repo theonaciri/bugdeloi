@@ -43,7 +43,8 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    ne sert à rien ou où un seuil n'a pas d'exemple à la borne. Chaque refus dit quoi corriger.
 3. Il écrit la fiche. Toute donnée peut être inconnue, et chaque résultat distingue la valeur, le hors champ, la donnée
    manquante et, si le texte admet deux lectures, le cas à qualifier.
-4. Il demande une seconde lecture aveugle pour tout article qui pose une règle, puis un arbitrage en cas d'écart.
+4. Il demande une seconde lecture aveugle pour tout article qui pose une règle. Le second agent compare ensuite ses
+   résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
 5. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux, ce qui mesure son effet.
 

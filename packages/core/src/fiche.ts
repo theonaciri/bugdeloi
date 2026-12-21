@@ -23,6 +23,8 @@ export interface Mesure {
   id: string
   segment: string
   texte: string
+  /** Le texte compare une valeur à cette mesure (« au moins », « supérieur à ») : la borne doit être essayée. */
+  borne: boolean
 }
 export interface ArticleSource {
   legiarti: string
@@ -110,13 +112,21 @@ const MESURES = new RegExp(
     `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
     `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
     `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?)(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
-    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])`,
+    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
     `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
   ].join('|'),
   'giu',
 )
 const DATE_DE_TEXTE =
   /(?:loi|décret|ordonnance|arrêté|règlement|directive|décision|convention|accord)[^.;]{0,80}\bdu\s*$/iu
+
+const COMPARAISON =
+  "(?:au moins|au plus|plus de|moins de|jusqu'à|(?:supérieure?s?|inférieure?s?|égale?s?)(?: ou égale?s?)? à|excède(?:nt|r)?|dépasse(?:nt|r)?|atteint|atteignent|au-delà de|en deçà de|à partir de|minimum de|maximum de|dans la limite de)"
+const COMPARE = new RegExp(`^${COMPARAISON}`, 'iu')
+const COMPARE_AVANT = new RegExp(
+  `${COMPARAISON}\\s*(?:un |une |la |le |les |l')?(?:montant de |somme de |durée de |délai de |seuil de |taux de )?$`,
+  'iu',
+)
 
 /** Montants, taux, délais, dates et seuils que l'agent doit tous expliquer. */
 export function relever(segments: Segment[]): Mesure[] {
@@ -125,7 +135,9 @@ export function relever(segments: Segment[]): Mesure[] {
     for (const match of texte.matchAll(MESURES)) {
       const before = texte.slice(0, match.index)
       if (/[\p{L}\p{N}]$/u.test(before) || DATE_DE_TEXTE.test(before)) continue
-      mesures.push({ id: `M${mesures.length + 1}`, segment: id, texte: match[0].trim() })
+      const mesure = match[0].trim()
+      const borne = COMPARE.test(mesure) || COMPARE_AVANT.test(before)
+      mesures.push({ id: `M${mesures.length + 1}`, segment: id, texte: mesure, borne })
     }
   }
   return mesures
@@ -160,11 +172,16 @@ function objet(value: unknown): Record<string, unknown> {
 function texteDe(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (typeof value !== 'string') return ''
-  return value
-    .replace(/[`#<>]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 1200)
+  return (
+    value
+      // Ni titre, ni citation, ni bloc, ni lien Markdown : la prose de l'agent reste du texte.
+      .replace(/[`#<>\\]/g, '')
+      .replace(/\[/g, '(')
+      .replace(/\]/g, ')')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200)
+  )
 }
 function listeDe(value: unknown): unknown[] {
   if (Array.isArray(value)) return value
@@ -195,7 +212,7 @@ export function lireFormulaire(input: unknown): FicheForm {
     }
   }
   const o = objet(raw)
-  const l = Object.fromEntries(LISTES.map((name) => [name, listeDe(o[name]).slice(0, 200)])) as Record<
+  const l = Object.fromEntries(LISTES.map((name) => [name, listeDe(o[name]).slice(0, 2000)])) as Record<
     (typeof LISTES)[number],
     unknown[]
   >
@@ -536,13 +553,25 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
           hors_champ: "Ajoute un exemple « hors_champ » : une situation que l'article ne règle pas.",
         }[cas],
       )
-  const testees = new Set(form.exemples.filter((e) => e.cas === 'limite').flatMap((e) => e.mesures))
+  const limites = form.exemples.filter((e) => e.cas === 'limite')
   for (const m of mesures) {
     const usage = usages.get(m.id)?.usage
-    if ((usage === 'seuil' || usage === 'delai') && !testees.has(m.id))
+    if (!usage || usage === 'hors_perimetre' || !(m.borne || usage === 'seuil' || usage === 'delai')) continue
+    const essais = limites.filter((e) => e.mesures.includes(m.id))
+    if (essais.length === 0) {
       refuse(
         'BORNE_SANS_EXEMPLE',
         `${m.id} « ${m.texte} » : ajoute un exemple « limite » exactement à cette borne, avec mesures ["${m.id}"].`,
+      )
+      continue
+    }
+    // Un montant ou un taux écrit en chiffres se retrouve tel quel dans l'exemple. Une durée se lit dans des dates.
+    const chiffre = /(\d[\d .]*(?:,\d+)?)\s*(?:€|euros?|%|pour cent)/iu.exec(m.texte)?.[1]
+    const nu = (t: string) => t.replace(/(?<=\d)[ .\u00a0\u202f](?=\d{3})/g, '').replace(/,0+(?!\d)/g, '')
+    if (chiffre && !essais.some((e) => nu(e.donnees).includes(nu(chiffre.trim()))))
+      refuse(
+        'BORNE_INEXACTE',
+        `${m.id} « ${m.texte} » : l'exemple « limite » doit donner exactement la valeur ${chiffre.trim()} dans ses données.`,
       )
   }
 
@@ -644,6 +673,11 @@ export function rendre(
   }
 
   out.push('## Classement des alinéas', '')
+  if (form.ambiguites.length)
+    out.push(
+      `Le choix entre les lectures possibles est reçu en entrée : ${form.ambiguites.map((_, i) => `\`appréciation_lecture_${i + 1}\``).join(', ')}. \`Absent\` signifie « lecture non choisie » : la sortie est alors à qualifier si les lectures divergent.`,
+      '',
+    )
   const classes = new Map(form.segments.map((s) => [s.id, s]))
   const libelle = {
     calculable: 'calculable',
@@ -785,6 +819,17 @@ export function declaration(scope: string, form: FicheForm): string[] {
 
 // ─── Comparaison de deux lectures ───────────────────────────────────────────────────────────────
 
+/** Un seuil et un nombre se confondent souvent sans conséquence ; un délai et un montant, jamais. */
+const NATURE: Record<Usage, string> = {
+  seuil: 'valeur',
+  nombre: 'valeur',
+  montant: 'valeur',
+  taux: 'valeur',
+  delai: 'temps',
+  date: 'temps',
+  hors_perimetre: 'aucune',
+}
+
 /** Points sur lesquels deux lectures indépendantes divergent. Leur accord est un filtre, jamais une preuve. */
 export function comparer(a: FicheForm, b: FicheForm): string[] {
   const ecarts: string[] = []
@@ -799,7 +844,7 @@ export function comparer(a: FicheForm, b: FicheForm): string[] {
   const usagesB = new Map(b.mesures.map((m) => [m.id, m]))
   for (const m of a.mesures) {
     const autre = usagesB.get(m.id)
-    if (autre && (autre.usage === 'hors_perimetre') !== (m.usage === 'hors_perimetre'))
+    if (autre && NATURE[autre.usage] !== NATURE[m.usage])
       ecarts.push(
         `${m.id} : lecture 1 « ${m.usage} » (${m.explication}) ; lecture 2 « ${autre.usage} » (${autre.explication})`,
       )

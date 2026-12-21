@@ -357,6 +357,8 @@ export type DeskLeaseContext = {
   model: string
   directives: number[]
   refusals: number
+  /** Seconde lecture rendue à l'aveugle, gardée pendant que l'agent la confronte à la première. */
+  lecture?: unknown
 }
 
 export type DeskTaskPayload = {
@@ -460,12 +462,18 @@ export const workSubmission = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     prNumber: integer('pr_number'),
+    /** Branche du train, écrite avant tout envoi à GitHub : elle permet de reprendre un passage interrompu. */
+    train: text('train'),
+    /** Empreinte du bail : un dépôt rejoué après une réponse perdue est reconnu. */
+    leaseDigest: text('lease_digest'),
     note: text('note'),
   },
   (t) => [
     index('work_submission_task_idx').on(t.taskId),
     index('work_submission_session_idx').on(t.session),
     index('work_submission_status_idx').on(t.status, t.id),
+    index('work_submission_lease_idx').on(t.leaseDigest),
+    index('work_submission_train_idx').on(t.train),
   ],
 )
 

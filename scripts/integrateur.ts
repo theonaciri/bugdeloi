@@ -5,7 +5,9 @@
  *   bun scripts/integrateur.ts             # un passage (minuterie bugdeloi-integrateur)
  *   bun scripts/integrateur.ts --dry-run   # montre les décisions, n'écrit rien
  *
- * Chaque fiche a son propre fichier : deux trains ne peuvent pas entrer en conflit. Un passage fait, dans l'ordre :
+ * Chaque fiche a son propre fichier : deux trains ne peuvent pas entrer en conflit. La base dit quelles fiches
+ * appartiennent à quel train, et elle est écrite avant tout envoi à GitHub : un passage interrompu se reprend seul.
+ * Une PR qui ne correspond pas exactement à un train enregistré n'est jamais touchée. Un passage fait, dans l'ordre :
  * 1. pour chaque train ouvert, retirer les fiches que la relecture ou la CI met en cause et les rendre au guichet
  *    avec la remarque. Les autres fiches du train ne l'attendent pas ;
  * 2. fusionner un train vert et relu, au SHA contrôlé (AGENTS.md §10). Sans relecture après DELAI_RELECTURE_MS,
@@ -27,8 +29,10 @@ export const REGLAGES = {
   minimum: 20,
   attenteMs: 10 * 60_000,
   trainsOuverts: 3,
+  trainsBloques: 3,
   relectureMs: 2 * 60 * 60_000,
 }
+const FICHE = /^corpus\/analyses\/LEGIARTI\d{12}(?:\.v\d+)?\.md$/
 const EXIGES = ['verify', 'corpus-check', 'coderabbit-gate']
 
 export interface Train {
@@ -38,14 +42,21 @@ export interface Train {
   createdAt: number
   /** État de chaque contrôle exigé ; absent : pas encore lancé. */
   checks: Record<string, 'success' | 'failure' | 'pending'>
-  /** Une relecture a été déposée par quelqu'un d'autre que l'intégrateur. */
-  relu: boolean
+  /** Commits relus par un compte du dépôt (l'intégrateur ne dépose jamais de revue). */
+  relectures: string[]
+  /** Une revue demande des changements : seul un humain ou un nouvel avis la lève. */
+  bloque: boolean
+  /** GitHub n'a pas tout renvoyé (pagination) : aucune décision n'est sûre. */
+  tronque: boolean
   remarques: { thread: string; path: string; body: string }[]
   fichiers: string[]
+  /** Fiches que la base rattache à ce train. Les autres fichiers de la PR sont à retirer. */
+  attendus: string[]
 }
 
 export type Decision =
   | { action: 'retirer'; paths: string[] }
+  | { action: 'clore' }
   | { action: 'fusionner' }
   | { action: 'delester' }
   | { action: 'examiner'; raison: string }
@@ -53,14 +64,24 @@ export type Decision =
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
 export function decider(train: Train, now: number, relectureMs = REGLAGES.relectureMs): Decision {
-  const enCause = [...new Set(train.remarques.map((r) => r.path))].filter((p) => train.fichiers.includes(p))
-  if (enCause.length > 0) return { action: 'retirer', paths: enCause }
-  if (train.remarques.length > 0)
+  if (train.tronque)
+    return { action: 'examiner', raison: 'trop de fils, de fichiers ou de contrôles pour décider' }
+  const attendus = new Set(train.attendus)
+  if (train.fichiers.some((f) => !FICHE.test(f)))
+    return { action: 'examiner', raison: 'la PR touche un fichier hors de corpus/analyses' }
+  // Fiches mises en cause, et fiches déjà rendues en base dont le retrait n'a pas atteint GitHub.
+  const enCause = train.remarques.map((r) => r.path).filter((p) => attendus.has(p))
+  const orphelines = train.fichiers.filter((f) => !attendus.has(f))
+  if (enCause.length + orphelines.length > 0)
+    return { action: 'retirer', paths: [...new Set([...enCause, ...orphelines])] }
+  if (train.remarques.some((r) => !FICHE.test(r.path)))
     return { action: 'examiner', raison: 'une remarque ne vise aucune fiche du train' }
+  if (train.remarques.length > 0) return { action: 'clore' }
+  if (train.bloque) return { action: 'examiner', raison: 'une revue demande des changements' }
   const etats = EXIGES.map((name) => train.checks[name] ?? 'pending')
   if (etats.includes('failure')) return { action: 'examiner', raison: 'un contrôle exigé a échoué' }
   if (etats.includes('pending')) return { action: 'attendre', raison: 'contrôles en cours' }
-  if (train.relu) return { action: 'fusionner' }
+  if (train.relectures.length > 0) return { action: 'fusionner' }
   return now - train.createdAt >= relectureMs
     ? { action: 'delester' }
     : { action: 'attendre', raison: 'relecture en cours' }
@@ -97,7 +118,7 @@ export function messageCommit(depots: { taskId: string; family: string; model: s
 // ─── Accès GitHub et Git ────────────────────────────────────────────────────────────────────────
 
 const RACINE = process.env.BUGDELOI_INTEGRATEUR_DIR ?? join(homedir(), '.local/share/bugdeloi/integrateur')
-const DEPOT = join(RACINE, 'depot')
+export const DEPOT = join(RACINE, 'depot')
 const dryRun = process.argv.includes('--dry-run')
 const log = (message: string) => console.log(`[intégrateur] ${message}`)
 
@@ -107,6 +128,8 @@ function commande(args: string[], cwd = DEPOT, tolere = false): { ok: boolean; s
   if (!r.success && !tolere) throw new Error(`${args.slice(0, 3).join(' ')} : ${sortie.slice(-600)}`)
   return { ok: r.success, sortie }
 }
+/** Référence exacte de l'image Catala locale, la même que celle de l'éditeur en ligne. */
+const IMAGE = process.env.BDL_CATALA_IMAGE ?? 'localhost/bugdeloi-catala:1.3.2'
 const git = (...args: string[]) => commande(['git', ...args]).sortie
 function graphql<T>(query: string, variables: Record<string, string | number> = {}): T {
   const champs = Object.entries(variables).flatMap(([k, v]) => [
@@ -128,98 +151,135 @@ function placer(branche: string, depart: string) {
   git('clean', '--quiet', '-fd', 'corpus')
 }
 
+type Page<T> = { totalCount: number; nodes: T[] }
 type NoeudPr = {
   number: number
+  state: 'OPEN' | 'CLOSED' | 'MERGED'
   headRefOid: string
   headRefName: string
+  baseRefName: string
+  isCrossRepository: boolean
   createdAt: string
   commits: {
     nodes: {
       commit: {
         statusCheckRollup: {
-          contexts: {
-            nodes: {
-              __typename: string
-              name?: string
-              context?: string
-              status?: string
-              conclusion?: string | null
-              state?: string
-            }[]
-          }
+          contexts: Page<{
+            __typename: string
+            name?: string
+            context?: string
+            status?: string
+            conclusion?: string | null
+            state?: string
+          }>
         } | null
       }
     }[]
   }
-  files: { nodes: { path: string }[] }
-  reviews: { nodes: { body: string; state: string }[] }
-  reviewThreads: {
-    nodes: { id: string; isResolved: boolean; path: string; comments: { nodes: { body: string }[] } }[]
-  }
+  files: Page<{ path: string }>
+  reviews: Page<{ body: string; state: string; authorAssociation: string; commit: { oid: string } | null }>
+  reviewThreads: Page<{
+    id: string
+    isResolved: boolean
+    path: string
+    comments: { nodes: { body: string }[] }
+  }>
 }
 
-function trainsOuverts(): Train[] {
+const CHAMPS = `number state headRefOid headRefName baseRefName isCrossRepository createdAt
+  commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
+    ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
+  files(first:100){totalCount nodes{path}}
+  reviews(first:100){totalCount nodes{body state authorAssociation commit{oid}}}
+  reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body}}}}`
+
+/** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
+function lirePr(branche: string): NoeudPr | undefined {
   const [owner, name] = REPO.split('/') as [string, string]
   const data = graphql<{ repository: { pullRequests: { nodes: NoeudPr[] } } }>(
-    `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
-      pullRequests(states:OPEN,first:30,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
-        number headRefOid headRefName createdAt
-        commits(last:1){nodes{commit{statusCheckRollup{contexts(first:50){nodes{__typename
-          ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
-        files(first:100){nodes{path}}
-        reviews(first:30){nodes{body state}}
-        reviewThreads(first:100){nodes{id isResolved path comments(first:1){nodes{body}}}}
-      }}}}`,
-    { owner, name },
+    `query($owner:String!,$name:String!,$branche:String!){repository(owner:$owner,name:$name){
+      pullRequests(headRefName:$branche,baseRefName:"main",first:10,orderBy:{field:CREATED_AT,direction:DESC}){nodes{${CHAMPS}}}}}`,
+    { owner, name, branche },
   )
-  return data.repository.pullRequests.nodes
-    .filter((pr) => pr.headRefName.startsWith(BRANCHE))
-    .map((pr) => {
-      const checks: Train['checks'] = {}
-      for (const c of pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []) {
-        const nom = c.name ?? c.context ?? ''
-        const etat =
-          c.__typename === 'CheckRun'
-            ? c.status !== 'COMPLETED'
-              ? 'pending'
-              : c.conclusion === 'SUCCESS'
-                ? 'success'
-                : 'failure'
-            : c.state === 'SUCCESS'
-              ? 'success'
-              : c.state === 'PENDING' || c.state === 'EXPECTED'
-                ? 'pending'
-                : 'failure'
-        // Un même contrôle peut tourner deux fois (push et PR) : tous doivent réussir.
-        const pire = { success: 0, pending: 1, failure: 2 }
-        const deja = checks[nom]
-        checks[nom] = deja && pire[deja] > pire[etat] ? deja : etat
-      }
-      return {
-        number: pr.number,
-        head: pr.headRefOid,
-        branch: pr.headRefName,
-        createdAt: Date.parse(pr.createdAt),
-        checks,
-        relu: pr.reviews.nodes.some((r) => r.body.trim().length > 40),
-        remarques: pr.reviewThreads.nodes
-          .filter((t) => !t.isResolved)
-          .map((t) => ({ thread: t.id, path: t.path, body: t.comments.nodes[0]?.body ?? '' })),
-        fichiers: pr.files.nodes.map((f) => f.path),
-      }
-    })
+  return data.repository.pullRequests.nodes.find((pr) => !pr.isCrossRepository && pr.headRefName === branche)
+}
+
+function branchesOuvertes(): string[] {
+  const { sortie } = commande(
+    [
+      'gh',
+      'pr',
+      'list',
+      '--repo',
+      REPO,
+      '--state',
+      'open',
+      '--limit',
+      '200',
+      '--json',
+      'headRefName,isCrossRepository',
+    ],
+    RACINE,
+  )
+  return (JSON.parse(sortie) as { headRefName: string; isCrossRepository: boolean }[])
+    .filter((pr) => !pr.isCrossRepository && pr.headRefName.startsWith(BRANCHE))
+    .map((pr) => pr.headRefName)
+}
+
+export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
+  const checks: Train['checks'] = {}
+  const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
+  for (const c of contextes?.nodes ?? []) {
+    const nom = c.name ?? c.context ?? ''
+    const etat =
+      c.__typename === 'CheckRun'
+        ? c.status !== 'COMPLETED'
+          ? 'pending'
+          : c.conclusion === 'SUCCESS'
+            ? 'success'
+            : 'failure'
+        : c.state === 'SUCCESS'
+          ? 'success'
+          : c.state === 'PENDING' || c.state === 'EXPECTED'
+            ? 'pending'
+            : 'failure'
+    // Un même contrôle peut tourner deux fois (push et PR) : tous doivent réussir.
+    const pire = { success: 0, pending: 1, failure: 2 }
+    const deja = checks[nom]
+    checks[nom] = deja && pire[deja] > pire[etat] ? deja : etat
+  }
+  const duDepot = pr.reviews.nodes.filter((r) =>
+    ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation),
+  )
+  const pages = [pr.files, pr.reviews, pr.reviewThreads, ...(contextes ? [contextes] : [])]
+  return {
+    number: pr.number,
+    head: pr.headRefOid,
+    branch: pr.headRefName,
+    createdAt: Date.parse(pr.createdAt),
+    checks,
+    relectures: duDepot
+      .filter((r) => (r.state === 'COMMENTED' || r.state === 'APPROVED') && r.body.trim().length > 40)
+      .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
+    bloque: duDepot.some((r) => r.state === 'CHANGES_REQUESTED'),
+    tronque: pages.some((p) => p.totalCount > p.nodes.length),
+    remarques: pr.reviewThreads.nodes
+      .filter((t) => !t.isResolved)
+      .map((t) => ({ thread: t.id, path: t.path, body: t.comments.nodes[0]?.body ?? '' })),
+    fichiers: pr.files.nodes.map((f) => f.path),
+    attendus,
+  }
 }
 
 // ─── Actions ────────────────────────────────────────────────────────────────────────────────────
 
 const { db, sql: client } = createDb()
 
+type Depot = typeof workSubmission.$inferSelect
+
 /** Rend des fiches au guichet avec la remarque : la prochaine tâche servie est leur correction. */
-async function rendreAuGuichet(paths: string[], notes: Map<string, string>, source: 'relecture' | 'ci') {
-  const depots = await db
-    .select()
-    .from(workSubmission)
-    .where(and(inArray(workSubmission.path, paths), inArray(workSubmission.status, ['retenue', 'en_pr'])))
+async function rendreAuGuichet(depots: Depot[], notes: Map<string, string>, source: 'relecture' | 'ci') {
+  if (depots.length === 0) return
   await db.transaction(async (tx) => {
     for (const d of depots) {
       const note = notes.get(d.path) ?? 'Fiche à reprendre.'
@@ -249,6 +309,13 @@ async function rendreAuGuichet(paths: string[], notes: Map<string, string>, sour
   log(`${depots.length} fiche(s) rendue(s) au guichet`)
 }
 
+const depotsDuTrain = (branche: string) =>
+  db
+    .select()
+    .from(workSubmission)
+    .where(and(eq(workSubmission.train, branche), eq(workSubmission.status, 'en_pr')))
+    .orderBy(asc(workSubmission.id))
+
 function repondreEtClore(thread: string, body: string) {
   graphql(
     `mutation($t:ID!,$b:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$t,body:$b}){comment{id}}}`,
@@ -264,32 +331,64 @@ function fermer(train: Train, motif: string) {
   )
 }
 
+/** Retire des fichiers de la branche. Sans fichier restant, la PR est fermée. */
+function retirerDeLaBranche(train: Train, paths: string[], motif: string) {
+  const presents = paths.filter((p) => train.fichiers.includes(p))
+  if (presents.length === train.fichiers.length) return fermer(train, motif)
+  if (presents.length === 0) return
+  placer(train.branch, `origin/${train.branch}`)
+  git('rm', '--quiet', '--', ...presents)
+  const titre = `Retirer ${presents.length} fiche(s) du train`
+  git(
+    'commit',
+    '--quiet',
+    '-m',
+    `${titre}\n\n${motif}\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: local-autre`,
+  )
+  git('push', '--quiet', 'origin', `HEAD:refs/heads/${train.branch}`)
+}
+
+/** Base d'abord, GitHub ensuite : après une interruption, la fiche n'est plus attendue et le retrait se refait. */
 async function retirer(train: Train, paths: string[]) {
   const notes = new Map<string, string>()
   for (const r of train.remarques) notes.set(r.path, [notes.get(r.path), r.body].filter(Boolean).join('\n\n'))
-  // Le retrait est poussé d'abord : si l'envoi échoue, rien n'a changé et le passage suivant recommence.
-  const reste = train.fichiers.filter((f) => !paths.includes(f))
-  if (reste.length > 0) {
-    placer(train.branch, `origin/${train.branch}`)
-    git('rm', '--quiet', '--', ...paths)
-    git(
-      'commit',
-      '--quiet',
-      '-m',
-      `Retirer ${paths.length} fiche(s) à reprendre\n\nLa relecture les met en cause : elles repartent au guichet avec la remarque.\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: local-autre`,
-    )
-    git('push', '--quiet', 'origin', `HEAD:refs/heads/${train.branch}`)
-  }
-  await rendreAuGuichet(paths, notes, 'relecture')
-  for (const r of train.remarques.filter((x) => paths.includes(x.path)))
+  const depots = (await depotsDuTrain(train.branch)).filter(
+    (d) => notes.has(d.path) && paths.includes(d.path),
+  )
+  await rendreAuGuichet(depots, notes, 'relecture')
+  retirerDeLaBranche(train, paths, 'Ces fiches repartent au guichet avec la remarque de relecture.')
+}
+
+/** Fils ouverts sur des fiches qui ont quitté la PR : le défaut n'y est plus. */
+function clore(train: Train) {
+  for (const r of train.remarques)
     repondreEtClore(
       r.thread,
       'Fiche retirée de cette PR et rendue au guichet avec cette remarque. Sa correction viendra dans une autre PR.',
     )
-  if (reste.length === 0) fermer(train, 'Toutes les fiches sont à reprendre : elles repartent au guichet.')
+}
+
+/** Une relecture vaut pour la tête si, depuis, l'intégrateur n'a fait que retirer des fiches. */
+function relectureValable(train: Train): boolean {
+  return train.relectures.some((relu) => {
+    if (relu === train.head) return true
+    commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
+    const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
+    return diff.ok && diff.sortie === ''
+  })
 }
 
 async function fusionner(train: Train) {
+  // Un fil peut s'ouvrir sans changer le SHA : relire l'état juste avant.
+  const pr = lirePr(train.branch)
+  const frais = pr && lireTrain(pr, train.attendus)
+  if (
+    !frais ||
+    frais.head !== train.head ||
+    decider(frais, Date.now()).action === 'retirer' ||
+    frais.remarques.length
+  )
+    return log(`train #${train.number} : état changé avant la fusion, revu au prochain passage`)
   commande(
     [
       'gh',
@@ -299,7 +398,7 @@ async function fusionner(train: Train) {
       '--repo',
       REPO,
       '--body',
-      `Décision : fusion autorisée au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, relecture reçue, aucun fil ouvert.`,
+      `Décision : fusion autorisée au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, ${train.relectures.length ? 'relecture reçue' : 'fiches sans interface seulement, aucune relecture dans le délai'}, aucun fil ouvert.`,
     ],
     RACINE,
   )
@@ -321,41 +420,95 @@ async function fusionner(train: Train) {
   await db
     .update(workSubmission)
     .set({ status: 'integree' })
-    .where(and(eq(workSubmission.prNumber, train.number), eq(workSubmission.status, 'en_pr')))
+    .where(and(eq(workSubmission.train, train.branch), eq(workSubmission.status, 'en_pr')))
   log(`train #${train.number} fusionné`)
 }
 
-/** La CI a refusé : retrouver les fiches en cause, sinon laisser le train ouvert et le signaler. */
+/** La CI a refusé : retrouver les fiches en cause avec les mêmes contrôles qu'elle, LEGI et Catala compris. */
 async function examiner(train: Train, raison: string) {
-  placer(train.branch, `origin/${train.branch}`)
-  const enErreur = controlerDepot(train.fichiers)
-  if (enErreur.size === 0) {
-    log(`train #${train.number} à examiner : ${raison}`)
-    return
+  if (Object.values(train.checks).includes('failure') && train.fichiers.every((f) => FICHE.test(f))) {
+    placer(train.branch, `origin/${train.branch}`)
+    const enErreur = controlerDepot(train.fichiers)
+    if (enErreur.size > 0) {
+      const depots = (await depotsDuTrain(train.branch)).filter((d) => enErreur.has(d.path))
+      await rendreAuGuichet(depots, enErreur, 'ci')
+      return retirerDeLaBranche(train, [...enErreur.keys()], 'Ces fiches échouent aux contrôles.')
+    }
   }
-  train.remarques = [...enErreur].map(([path, body]) => ({ thread: '', path, body }))
-  const paths = [...enErreur.keys()]
-  const reste = train.fichiers.filter((f) => !enErreur.has(f))
-  if (reste.length > 0) {
-    git('rm', '--quiet', '--', ...paths)
-    git(
-      'commit',
-      '--quiet',
-      '-m',
-      `Retirer ${paths.length} fiche(s) refusée(s) par la CI\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: local-autre`,
-    )
-    git('push', '--quiet', 'origin', `HEAD:refs/heads/${train.branch}`)
-  }
-  await rendreAuGuichet(paths, enErreur, 'ci')
-  if (reste.length === 0)
-    fermer(train, 'Toutes les fiches sont refusées par la CI : elles repartent au guichet.')
+  log(`train #${train.number} à examiner à la main : ${raison}`)
 }
 
-function controlerDepot(paths: string[]): Map<string, string> {
+/** Contrôles de la CI sur les fiches seules : intégrité, texte LEGI en ligne, types Catala. */
+export function controlerDepot(paths: string[]): Map<string, string> {
   const base = git('merge-base', 'HEAD', 'origin/main')
+  const types = join(RACINE, 'types')
+  rmSync(types, { recursive: true, force: true })
+  mkdirSync(types, { recursive: true })
   const corpus = commande(['bun', 'scripts/check-corpus-pr.ts', '--base', base], DEPOT, true)
-  const fiches = commande(['bun', 'scripts/check-sheets.ts', '--offline', '--files', ...paths], DEPOT, true)
-  return fichesEnErreur([corpus.ok ? '' : corpus.sortie, fiches.ok ? '' : fiches.sortie].join('\n'), paths)
+  const fiches = commande(
+    ['bun', 'scripts/check-sheets.ts', '--emit-dir', types, '--files', ...paths],
+    DEPOT,
+    true,
+  )
+  const enErreur = fichesEnErreur(
+    [corpus.ok ? '' : corpus.sortie, fiches.ok ? '' : fiches.sortie].join('\n'),
+    paths,
+  )
+  const blocs = [...new Bun.Glob('**/*.catala_fr').scanSync({ cwd: types })].sort()
+  if (blocs.length > 0) {
+    commande(['chmod', '-R', 'a+rX', types], RACINE)
+    // Un appel par fiche, dans un seul conteneur : une erreur de type nomme sa fiche.
+    const script =
+      'for f; do clerk typecheck --color=never "$f" >/tmp/o 2>&1 || { echo "[N1 ECHEC] $f : $(tr "\\n" " " </tmp/o | tail -c 500)"; }; done'
+    const { sortie } = commande(
+      [
+        'podman',
+        'run',
+        '--rm',
+        '--pull=never',
+        '--network=none',
+        '--read-only',
+        '--cpus=2',
+        '--memory=1g',
+        '--pids-limit=128',
+        '--tmpfs',
+        '/tmp:rw,nodev,nosuid,size=128m,mode=1777',
+        '--tmpfs',
+        '/build:rw,nodev,nosuid,exec,size=1g,mode=1777',
+        '-e',
+        'CLERK_BUILD_DIR=/build',
+        '-e',
+        'CLERK_TARGET_DIR=/build/targets',
+        '-v',
+        `${types}:/work:ro`,
+        '-w',
+        '/work',
+        IMAGE,
+        'sh',
+        '-c',
+        script,
+        'sh',
+        ...blocs,
+      ],
+      RACINE,
+      true,
+    )
+    for (const [path, ligne] of fichesEnErreur(sortie, paths))
+      if (!enErreur.has(path)) enErreur.set(path, ligne)
+  }
+  return enErreur
+}
+
+/** Remet la base d'accord avec GitHub après une fusion, une fermeture ou un passage interrompu. */
+async function reconcilier(branche: string, pr: NoeudPr | undefined) {
+  if (pr?.state === 'OPEN') return
+  const ou = and(eq(workSubmission.train, branche), eq(workSubmission.status, 'en_pr'))
+  if (pr?.state === 'MERGED') {
+    await db.update(workSubmission).set({ status: 'integree', prNumber: pr.number }).where(ou)
+    return log(`${branche} : fusion constatée`)
+  }
+  await db.update(workSubmission).set({ status: 'retenue', train: null, prNumber: null }).where(ou)
+  log(`${branche} : ${pr ? 'PR fermée' : 'jamais ouverte'}, fiches remises en attente`)
 }
 
 async function ouvrir(): Promise<boolean> {
@@ -373,7 +526,7 @@ async function ouvrir(): Promise<boolean> {
     return false
   }
 
-  const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`
+  const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
   // Une fiche déjà fusionnée par un autre chemin gagne : la nôtre est écartée.
   const deja = depots.filter((d) => existsSync(join(DEPOT, d.path)))
@@ -397,10 +550,19 @@ async function ouvrir(): Promise<boolean> {
   const enErreur = controlerDepot(depots.map((d) => d.path))
   if (enErreur.size > 0) {
     for (const path of enErreur.keys()) rmSync(join(DEPOT, path))
-    await rendreAuGuichet([...enErreur.keys()], enErreur, 'ci')
+    await rendreAuGuichet(
+      depots.filter((d) => enErreur.has(d.path)),
+      enErreur,
+      'ci',
+    )
     depots = depots.filter((d) => !enErreur.has(d.path))
   }
   if (depots.length === 0) return false
+  const ids = depots.map((d) => d.id)
+  await db
+    .update(workSubmission)
+    .set({ status: 'en_pr', train: branche })
+    .where(inArray(workSubmission.id, ids))
 
   const groupes = Map.groupBy(depots, (d) => `${d.family}\n${d.model}`)
   for (const groupe of groupes.values()) {
@@ -428,15 +590,7 @@ async function ouvrir(): Promise<boolean> {
     RACINE,
   ).sortie
   const numero = Number(/\/pull\/(\d+)/.exec(url)?.[1])
-  await db
-    .update(workSubmission)
-    .set({ status: 'en_pr', prNumber: numero })
-    .where(
-      inArray(
-        workSubmission.id,
-        depots.map((d) => d.id),
-      ),
-    )
+  await db.update(workSubmission).set({ prNumber: numero }).where(inArray(workSubmission.id, ids))
   log(`train #${numero} ouvert : ${depots.length} fiches, dont ${calculables} avec interface`)
   return true
 }
@@ -471,62 +625,84 @@ ${depots.map(ligne).join('\n')}
 `
 }
 
+/** Sans relecture dans le délai : seules les fiches sans interface partent. */
 async function delester(train: Train) {
-  // Sans relecture dans le délai : seules les fiches sans interface partent.
-  const depots = await db
-    .select({ id: workSubmission.id, path: workSubmission.path, content: workSubmission.content })
-    .from(workSubmission)
-    .where(and(eq(workSubmission.prNumber, train.number), eq(workSubmission.status, 'en_pr')))
-  const calculables = depots.filter((d) => /```catala/.test(d.content))
+  const calculables = (await depotsDuTrain(train.branch)).filter((d) => /```catala/.test(d.content))
   if (calculables.length === 0) return fusionner(train)
-  if (calculables.length < train.fichiers.length) {
-    placer(train.branch, `origin/${train.branch}`)
-    git('rm', '--quiet', '--', ...calculables.map((d) => d.path))
-    git(
-      'commit',
-      '--quiet',
-      '-m',
-      `Reporter ${calculables.length} fiche(s) non relue(s)\n\nBugDeLoi-Role: correction\nBugDeLoi-Family: local-autre`,
-    )
-    git('push', '--quiet', 'origin', `HEAD:refs/heads/${train.branch}`)
-  } else fermer(train, 'Aucune relecture reçue dans le délai : les fiches repartent dans un train suivant.')
   await db
     .update(workSubmission)
-    .set({ status: 'retenue', prNumber: null })
+    .set({ status: 'retenue', train: null, prNumber: null })
     .where(
       inArray(
         workSubmission.id,
         calculables.map((d) => d.id),
       ),
     )
+  retirerDeLaBranche(
+    train,
+    calculables.map((d) => d.path),
+    'Aucune relecture reçue dans le délai : ces fiches repartent dans un train suivant.',
+  )
   log(`train #${train.number} : ${calculables.length} fiche(s) calculable(s) reportée(s)`)
 }
 
 async function passage() {
   preparerDepot()
+  const branches = await db
+    .selectDistinct({ train: workSubmission.train })
+    .from(workSubmission)
+    .where(eq(workSubmission.status, 'en_pr'))
+  // Un retrait interrompu peut laisser une PR ouverte dont plus aucune fiche n'est « en_pr ».
+  const enBase = new Set(branches.map((b) => b.train))
+  for (const branche of branchesOuvertes()) {
+    if (enBase.has(branche)) continue
+    const [connue] = await db
+      .select({ id: workSubmission.id })
+      .from(workSubmission)
+      .where(eq(workSubmission.train, branche))
+      .limit(1)
+    if (connue) branches.push({ train: branche })
+    else log(`${branche} : PR ouverte sans fiche en base, laissée telle quelle`)
+  }
   let ouverts = 0
-  for (const train of trainsOuverts()) {
-    const decision = decider(train, Date.now())
-    log(
-      `train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}${'raison' in decision ? `, ${decision.raison}` : ''}`,
-    )
-    ouverts++
-    if (dryRun) continue
+  let bloques = 0
+  for (const { train: branche } of branches) {
+    if (!branche) continue
     try {
+      const pr = lirePr(branche)
+      if (pr?.state !== 'OPEN') {
+        if (!dryRun) await reconcilier(branche, pr)
+        continue
+      }
+      ouverts++
+      const attendus = (await depotsDuTrain(branche)).map((d) => d.path)
+      const train = lireTrain(pr, attendus)
+      const decision = decider(train, Date.now())
+      const raison = 'raison' in decision ? `, ${decision.raison}` : ''
+      log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}${raison}`)
+      if (dryRun) continue
       if (decision.action === 'retirer') await retirer(train, decision.paths)
-      else if (decision.action === 'fusionner') {
-        await fusionner(train)
+      else if (decision.action === 'clore') clore(train)
+      else if (decision.action === 'delester') await delester(train)
+      else if (decision.action === 'examiner') {
+        await examiner(train, decision.raison)
+        // Un train bloqué ne retient pas les départs, tant qu'il reste rare.
         ouverts--
-      } else if (decision.action === 'delester') await delester(train)
-      else if (decision.action === 'examiner') await examiner(train, decision.raison)
+        bloques++
+      } else if (decision.action === 'fusionner') {
+        if (relectureValable(train)) {
+          await fusionner(train)
+          ouverts--
+        } else log(`train #${train.number} : la relecture porte sur un autre contenu`)
+      }
     } catch (error) {
       // Un train en panne n'arrête pas les autres. Le passage suivant repart de l'état réel sur GitHub.
-      console.error(`[intégrateur] train #${train.number} :`, error instanceof Error ? error.message : error)
+      console.error(`[intégrateur] ${branche} :`, error instanceof Error ? error.message : error)
       process.exitCode = 1
     }
   }
   git('fetch', '--quiet', 'origin')
-  while (ouverts < REGLAGES.trainsOuverts && (await ouvrir())) ouverts++
+  while (ouverts < REGLAGES.trainsOuverts && bloques < REGLAGES.trainsBloques && (await ouvrir())) ouverts++
 }
 
 if (import.meta.main) {

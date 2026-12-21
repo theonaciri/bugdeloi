@@ -53,6 +53,7 @@ const tools = [
             exemples: LISTE,
             ambiguites: LISTE,
             confirmations: { type: 'array', items: { type: 'string' } },
+            contradictions: { type: 'array', items: { type: 'string' } },
           },
           required: ['segments'],
         },
@@ -93,7 +94,15 @@ function suite(remise: Remise): string {
 }
 
 export function travailSurface(database: () => Db, apres: () => void = () => {}): McpSurface {
-  const suivant = async (identite: Identite) => suite(await prendreTravail(database(), identite))
+  /** Un dépôt déjà validé garde son accusé même si l'attribution suivante échoue. */
+  const suivant = async (identite: Identite) => {
+    try {
+      return suite(await prendreTravail(database(), identite))
+    } catch (error) {
+      console.error('[guichet MCP] attribution', error)
+      return `Le guichet est chargé. Rappelle prendre_travail avec session "${identite.session}" et ton modèle dans quelques secondes.`
+    }
+  }
   return {
     serverInfo: { name: 'bugdeloi-travail', version: '1.0.0' },
     instructions,
@@ -119,6 +128,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           'Ce bail est clos ou inconnu : la tâche a été déposée, rendue ou reprise. Appelle prendre_travail.',
           true,
         )
+      if (verdict.etat === 'confronter') return texte(verdict.texte)
       if (verdict.etat === 'refuse') {
         const points = verdict.erreurs.slice(0, 25).map((e, i) => `${i + 1}. ${e.message}`)
         const reste = verdict.erreurs.length - points.length
@@ -129,8 +139,10 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
       apres()
       const accuse =
         verdict.etat === 'accepte'
-          ? { retenue: 'ACCEPTÉ.', seconde_lecture: 'ACCEPTÉ.', arbitrage: 'ACCEPTÉ.' }[verdict.suite]
-          : 'Tâche rendue.'
+          ? 'ACCEPTÉ.'
+          : verdict.etat === 'deja_accepte'
+            ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
+            : 'Tâche rendue.'
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },
   }

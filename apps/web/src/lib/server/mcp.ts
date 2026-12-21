@@ -415,7 +415,13 @@ export async function handleMcpPost(
   return serveMcp(request, origin, publicSurface({ ...dataSources(origin, reports), ...sources }))
 }
 
-export async function serveMcp(request: Request, origin: string, surface: McpSurface): Promise<Response> {
+/** `sequentiel` : les appels d'un lot se suivent, pour qu'un seul client n'occupe pas tout le pool. */
+export async function serveMcp(
+  request: Request,
+  origin: string,
+  surface: McpSurface,
+  sequentiel = false,
+): Promise<Response> {
   if (!mcpOriginAllowed(request, origin)) return new Response(null, { status: 403, headers: noStore })
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return new Response(null, { status: 415, headers: noStore })
@@ -437,9 +443,16 @@ export async function serveMcp(request: Request, origin: string, surface: McpSur
     if (payload.length === 0 || payload.length > maxMessages) {
       return Response.json(rpcError(null, -32600), { headers: noStore })
     }
-    const responses = (
-      await Promise.all(payload.map((message: unknown) => dispatch(message, surface)))
-    ).filter((response) => response !== null)
+    const responses: object[] = []
+    if (sequentiel) {
+      for (const message of payload) {
+        const response = await dispatch(message, surface)
+        if (response) responses.push(response)
+      }
+    } else {
+      const all = await Promise.all(payload.map((message: unknown) => dispatch(message, surface)))
+      responses.push(...all.filter((response) => response !== null))
+    }
     return responses.length > 0
       ? Response.json(responses, { headers: noStore })
       : new Response(null, { status: 202, headers: noStore })
