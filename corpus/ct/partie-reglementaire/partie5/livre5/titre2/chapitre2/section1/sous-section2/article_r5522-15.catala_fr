@@ -1,0 +1,272 @@
+#### Article R5522-15|LEGIARTI000031681350
+
+Lorsque le contrat de travail est rompu avant le terme de la formation mentionnée à l'article R. 5522-12, les sommes déjà versées à l'employeur correspondant à des heures de formation non réalisées font l'objet d'un reversement. Lorsque l'aide à l'insertion professionnelle ou une décision modificatrice ultérieure a prévu des heures de formation dispensées en entreprise, ces heures sont réputées être également réparties sur la période de formation.
+
+Interface `ReversementDesHeuresDeFormationNonRéaliséesR5522_15@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Le contrat unique d'insertion est observé à une date donnée : l'interface vérifie d'abord si une rupture est survenue avant le terme de la formation, puis calcule les heures non réalisées, le reversement dû et la part des heures en entreprise écoulée avant cette rupture.
+
+```catala
+déclaration énumération ÉvénementRuptureR5522_15:
+  -- RuptureR5522_15NonSurvenue
+  -- RuptureR5522_15Inconnue
+  -- RuptureR5522_15Survenue contenu date
+
+déclaration énumération R5522_15Montant:
+  -- R5522_15AucunReversement
+  -- R5522_15MontantCalculé contenu argent
+  -- R5522_15MontantÀQualifier
+
+déclaration champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15:
+  entrée date_d_application contenu date
+  entrée montant_versé_à_l_employeur contenu optionnel de argent
+  entrée nombre_d_heures_de_formation_prévues contenu optionnel de entier
+  entrée nombre_d_heures_de_formation_réalisées contenu optionnel de entier
+  entrée nombre_d_heures_de_formation_dispensées_en_entreprise contenu optionnel de entier
+  entrée date_de_début_de_la_formation contenu optionnel de date
+  entrée rupture_du_contrat contenu ÉvénementRuptureR5522_15
+  entrée date_de_fin_de_la_formation contenu optionnel de date
+  résultat heures_non_réalisées contenu optionnel de entier
+  résultat montant_du_reversement contenu R5522_15Montant
+  résultat heures_en_entreprise_avant_la_rupture contenu optionnel de décimal
+  interne jours_de_formation contenu optionnel de entier
+  interne jours_avant_la_rupture contenu optionnel de entier
+  interne heures_non_réalisées_calculées contenu optionnel de entier
+  interne montant_du_reversement_calculé contenu R5522_15Montant
+  interne heures_en_entreprise_avant_la_rupture_calculée contenu optionnel de décimal
+
+champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15:
+  # LEGIARTI000031681350, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R5522-15 : la période de formation est bornée par ses dates de début et de fin.
+  définition jours_de_formation égal à
+    selon date_de_début_de_la_formation sous forme
+    -- Présent contenu date_de_début :
+      (selon date_de_fin_de_la_formation sous forme
+       -- Présent contenu date_de_fin :
+            # Article R5522-15 : les bornes de la formation se comptent en jours.
+            Présent contenu (entier de ((date_de_fin - date_de_début) / 1 jour))
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R5522-15 : en cas de rupture, les jours écoulés se comptent depuis le début de la formation.
+  définition jours_avant_la_rupture égal à
+    selon rupture_du_contrat sous forme
+    -- RuptureR5522_15Survenue contenu date_de_rupture :
+      (selon date_de_début_de_la_formation sous forme
+       -- Présent contenu date_de_début :
+            # Article R5522-15 : jours écoulés entre le début de la formation et la rupture.
+            Présent contenu (entier de ((date_de_rupture - date_de_début) / 1 jour))
+       -- Absent : Absent)
+    -- RuptureR5522_15NonSurvenue : Absent
+    -- RuptureR5522_15Inconnue : Absent
+
+  # Article R5522-15, premier alinéa : les heures non réalisées sont la différence entre heures prévues et réalisées.
+  définition heures_non_réalisées_calculées égal à
+    selon nombre_d_heures_de_formation_prévues sous forme
+    -- Présent contenu heures_prévues :
+      (selon nombre_d_heures_de_formation_réalisées sous forme
+       -- Présent contenu heures_réalisées :
+            # Article R5522-15 : les heures non réalisées ne peuvent être négatives.
+            si heures_prévues > heures_réalisées alors
+              Présent contenu (heures_prévues - heures_réalisées)
+            sinon Présent contenu 0
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # TODO juridique : le texte ne fixe pas l’arrondi ; Catala arrondit au centime le produit d’un argent par un décimal.
+  # Article R5522-15, premier alinéa : reversement proportionnel aux heures non réalisées.
+  définition montant_du_reversement_calculé égal à
+    selon heures_non_réalisées_calculées sous forme
+    -- Présent contenu heures_manquantes :
+      (selon montant_versé_à_l_employeur sous forme
+       -- Présent contenu montant_versé :
+         (selon nombre_d_heures_de_formation_prévues sous forme
+          -- Présent contenu heures_prévues :
+            # Article R5522-15 : le reversement n’est calculable que si des heures étaient prévues.
+            si heures_prévues > 0 alors
+              R5522_15MontantCalculé contenu (montant_versé * (décimal de heures_manquantes / décimal de heures_prévues))
+            sinon R5522_15MontantÀQualifier
+          -- Absent : R5522_15MontantÀQualifier)
+       -- Absent : R5522_15MontantÀQualifier)
+    -- Absent : R5522_15MontantÀQualifier
+
+  # Article R5522-15, second alinéa : les heures en entreprise sont réputées également réparties.
+  définition heures_en_entreprise_avant_la_rupture_calculée égal à
+    selon nombre_d_heures_de_formation_dispensées_en_entreprise sous forme
+    -- Présent contenu heures_en_entreprise :
+      (selon jours_avant_la_rupture sous forme
+       -- Présent contenu jours_avant_rupture :
+         (selon jours_de_formation sous forme
+          -- Présent contenu jours_formation :
+            # Article R5522-15 : la répartition uniforme suppose une période de formation non nulle.
+            si jours_formation > 0 alors
+              Présent contenu ((décimal de heures_en_entreprise) * (décimal de jours_avant_rupture) / (décimal de jours_formation))
+            sinon Absent
+          -- Absent : Absent)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R5522-15, premier alinéa : une rupture au terme ou après le terme n’ouvre pas de reversement.
+  définition heures_non_réalisées égal à
+    selon rupture_du_contrat sous forme
+    -- RuptureR5522_15NonSurvenue : Absent
+    -- RuptureR5522_15Inconnue : Absent
+    -- RuptureR5522_15Survenue contenu date_de_rupture :
+      (selon date_de_fin_de_la_formation sous forme
+       -- Présent contenu date_de_fin :
+            si date_de_rupture >= date_de_fin alors Absent
+            sinon heures_non_réalisées_calculées
+       -- Absent : Absent)
+
+  # Article R5522-15, premier alinéa : condition préalable de rupture avant le terme.
+  définition montant_du_reversement égal à
+    selon rupture_du_contrat sous forme
+    -- RuptureR5522_15NonSurvenue : R5522_15AucunReversement
+    -- RuptureR5522_15Inconnue : R5522_15MontantÀQualifier
+    -- RuptureR5522_15Survenue contenu date_de_rupture :
+      (selon date_de_fin_de_la_formation sous forme
+       -- Présent contenu date_de_fin :
+            si date_de_rupture >= date_de_fin alors R5522_15AucunReversement
+            sinon montant_du_reversement_calculé
+       -- Absent : R5522_15MontantÀQualifier)
+
+  # Article R5522-15, second alinéa : seule la part de formation écoulée avant la rupture est retenue.
+  définition heures_en_entreprise_avant_la_rupture égal à
+    selon rupture_du_contrat sous forme
+    -- RuptureR5522_15NonSurvenue : Absent
+    -- RuptureR5522_15Inconnue : Absent
+    -- RuptureR5522_15Survenue contenu date_de_rupture :
+      (selon date_de_fin_de_la_formation sous forme
+       -- Présent contenu date_de_fin :
+            si date_de_rupture >= date_de_fin alors Absent
+            sinon heures_en_entreprise_avant_la_rupture_calculée
+       -- Absent : Absent)
+
+#[test]
+déclaration champ d'application TestReversementR5522_15NonSurvenue:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15NonSurvenue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat non rompu, aucun reversement.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 100
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Présent contenu 80
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15NonSurvenue
+  définition contrat.date_de_fin_de_la_formation égal à Présent contenu |2026-09-30|
+  assertion contrat.montant_du_reversement = R5522_15AucunReversement
+  assertion contrat.heures_non_réalisées = Absent
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestReversementR5522_15AvantTerme:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15AvantTerme:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 762 € × 20 h ÷ 100 h = 152,40 €.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 100
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Présent contenu 80
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15Survenue contenu |2026-07-15|
+  définition contrat.date_de_fin_de_la_formation égal à Présent contenu |2026-09-30|
+  assertion contrat.heures_non_réalisées = Présent contenu 20
+  assertion contrat.montant_du_reversement = R5522_15MontantCalculé contenu 152,40 €
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Présent contenu 44,0
+
+#[test]
+déclaration champ d'application TestReversementR5522_15AuTerme:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15AuTerme:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture au terme, aucun reversement.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 100
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Présent contenu 80
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15Survenue contenu |2026-09-30|
+  définition contrat.date_de_fin_de_la_formation égal à Présent contenu |2026-09-30|
+  assertion contrat.montant_du_reversement = R5522_15AucunReversement
+  assertion contrat.heures_non_réalisées = Absent
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestReversementR5522_15RuptureInconnue:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15RuptureInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture non établie, montant à qualifier.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 100
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Présent contenu 80
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15Inconnue
+  définition contrat.date_de_fin_de_la_formation égal à Présent contenu |2026-09-30|
+  assertion contrat.montant_du_reversement = R5522_15MontantÀQualifier
+  assertion contrat.heures_non_réalisées = Absent
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestReversementR5522_15FinInconnue:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15FinInconnue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin de formation inconnue, montant à qualifier.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 100
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Présent contenu 80
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15Survenue contenu |2026-07-15|
+  définition contrat.date_de_fin_de_la_formation égal à Absent
+  assertion contrat.montant_du_reversement = R5522_15MontantÀQualifier
+  assertion contrat.heures_non_réalisées = Absent
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestReversementR5522_15HeuresRéaliséesInconnues:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15HeuresRéaliséesInconnues:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; heures réalisées inconnues, seule la part en entreprise reste calculable.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 100
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Absent
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15Survenue contenu |2026-07-15|
+  définition contrat.date_de_fin_de_la_formation égal à Présent contenu |2026-09-30|
+  assertion contrat.heures_non_réalisées = Absent
+  assertion contrat.montant_du_reversement = R5522_15MontantÀQualifier
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Présent contenu 44,0
+
+#[test]
+déclaration champ d'application TestReversementR5522_15AucuneHeurePrévue:
+  contrat champ d'application ReversementDesHeuresDeFormationNonRéaliséesR5522_15
+
+champ d'application TestReversementR5522_15AucuneHeurePrévue:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune heure prévue, le reversement n’est pas calculable.
+  définition contrat.date_d_application égal à |2026-06-01|
+  définition contrat.montant_versé_à_l_employeur égal à Présent contenu 762 €
+  définition contrat.nombre_d_heures_de_formation_prévues égal à Présent contenu 0
+  définition contrat.nombre_d_heures_de_formation_réalisées égal à Présent contenu 0
+  définition contrat.nombre_d_heures_de_formation_dispensées_en_entreprise égal à Présent contenu 121
+  définition contrat.date_de_début_de_la_formation égal à Présent contenu |2026-06-01|
+  définition contrat.rupture_du_contrat égal à RuptureR5522_15Survenue contenu |2026-07-15|
+  définition contrat.date_de_fin_de_la_formation égal à Présent contenu |2026-09-30|
+  assertion contrat.heures_non_réalisées = Présent contenu 0
+  assertion contrat.montant_du_reversement = R5522_15MontantÀQualifier
+  assertion contrat.heures_en_entreprise_avant_la_rupture = Présent contenu 44,0
+```

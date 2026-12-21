@@ -1,0 +1,150 @@
+#### Article R200-2|LEGIARTI000031682338
+
+La convention d'occupation temporaire mentionnée à l'article L. 200-9-1 est établie par écrit et mentionne la durée de cette occupation en caractères très apparents. La durée d'occupation ne peut excéder la durée de la dérogation mentionnée à l'article R. 200-1.
+
+Interface `CchR2002ConventionDOccupationTemporaire@v1`. Version applicable à compter du 2015-12-24, sans date de fin connue.
+
+L’appelant fournit le jour d’évaluation, la forme de la convention (écrit, durée en caractères très apparents) et, lorsqu’elles sont connues, les durées en jours de l’occupation et de la dérogation ; la sortie compare ces durées et qualifie la convention. Les durées sont reçues en jours, non en dates.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CchR2002Durée:
+  -- CchR2002DuréeRespectée
+  -- CchR2002DuréeDépassée
+  -- CchR2002DuréeInconnue
+
+déclaration énumération CchR2002Convention:
+  -- CchR2002ConventionRégulière
+  -- CchR2002ConventionNonÉcrite
+  -- CchR2002MentionDeLaDuréeNonApparente
+  -- CchR2002DuréeExcèdeLaDérogation
+  -- CchR2002DonnéeManquante
+
+déclaration champ d'application CchR2002ConventionDOccupationTemporaire:
+  entrée date_d_application contenu date
+  entrée convention_établie_par_écrit contenu booléen
+  entrée durée_mentionnée_en_caractères_très_apparents contenu booléen
+  entrée durée_de_l_occupation_en_jours contenu optionnel de entier
+  entrée durée_de_la_dérogation_en_jours contenu optionnel de entier
+  résultat conformité_de_la_durée contenu CchR2002Durée
+  résultat convention contenu CchR2002Convention
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CchR2002ConventionDOccupationTemporaire:
+  # LEGIARTI000031682338, version applicable du 2015-12-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-24|
+
+  # Article R200-2, seconde phrase : « La durée d’occupation ne peut excéder la durée de la dérogation » ; borne incluse.
+  définition conformité_de_la_durée égal à
+    selon durée_de_l_occupation_en_jours sous forme
+    -- Présent contenu nombre_jours_occupation :
+      (selon durée_de_la_dérogation_en_jours sous forme
+      -- Présent contenu nombre_jours_dérogation : si nombre_jours_occupation > nombre_jours_dérogation alors CchR2002DuréeDépassée sinon CchR2002DuréeRespectée
+      -- Absent : CchR2002DuréeInconnue)
+    -- Absent : CchR2002DuréeInconnue
+
+  # Article R200-2, première phrase : la convention « est établie par écrit ».
+  définition convention sous condition non convention_établie_par_écrit conséquence égal à CchR2002ConventionNonÉcrite
+
+  # Article R200-2, première phrase : elle « mentionne la durée de cette occupation en caractères très apparents ».
+  définition convention sous condition convention_établie_par_écrit et non durée_mentionnée_en_caractères_très_apparents conséquence égal à CchR2002MentionDeLaDuréeNonApparente
+
+  # Article R200-2, seconde phrase : la durée d’occupation excède celle de la dérogation.
+  définition convention sous condition convention_établie_par_écrit et durée_mentionnée_en_caractères_très_apparents et (conformité_de_la_durée = CchR2002DuréeDépassée) conséquence égal à CchR2002DuréeExcèdeLaDérogation
+
+  # Article R200-2 : une durée non reçue n’établit aucun écart ; sans autre écart établi, la donnée manque.
+  définition convention sous condition convention_établie_par_écrit et durée_mentionnée_en_caractères_très_apparents et (conformité_de_la_durée = CchR2002DuréeInconnue) conséquence égal à CchR2002DonnéeManquante
+
+  # Article R200-2, première et seconde phrases : écrit, mention apparente et durée respectée.
+  définition convention sous condition convention_établie_par_écrit et durée_mentionnée_en_caractères_très_apparents et (conformité_de_la_durée = CchR2002DuréeRespectée) conséquence égal à CchR2002ConventionRégulière
+
+#[test]
+déclaration champ d'application TestConventionRégulière:
+  cas champ d'application CchR2002ConventionDOccupationTemporaire
+
+champ d'application TestConventionRégulière:
+  # LEGIARTI000031682338, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; occupation (30 j) égale à la dérogation (30 j), borne incluse → durée respectée, convention régulière.
+  définition cas.convention_établie_par_écrit égal à vrai
+  définition cas.durée_mentionnée_en_caractères_très_apparents égal à vrai
+  définition cas.durée_de_l_occupation_en_jours égal à Présent contenu 30
+  définition cas.durée_de_la_dérogation_en_jours égal à Présent contenu 30
+  assertion cas.conformité_de_la_durée = CchR2002DuréeRespectée
+  assertion cas.convention = CchR2002ConventionRégulière
+
+#[test]
+déclaration champ d'application TestConventionNonÉcrite:
+  cas champ d'application CchR2002ConventionDOccupationTemporaire
+
+champ d'application TestConventionNonÉcrite:
+  # LEGIARTI000031682338, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; convention non écrite (seule condition écartée) → non écrite, durée par ailleurs respectée.
+  définition cas.convention_établie_par_écrit égal à faux
+  définition cas.durée_mentionnée_en_caractères_très_apparents égal à vrai
+  définition cas.durée_de_l_occupation_en_jours égal à Présent contenu 10
+  définition cas.durée_de_la_dérogation_en_jours égal à Présent contenu 30
+  assertion cas.conformité_de_la_durée = CchR2002DuréeRespectée
+  assertion cas.convention = CchR2002ConventionNonÉcrite
+
+#[test]
+déclaration champ d'application TestMentionDeLaDuréeNonApparente:
+  cas champ d'application CchR2002ConventionDOccupationTemporaire
+
+champ d'application TestMentionDeLaDuréeNonApparente:
+  # LEGIARTI000031682338, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée non mentionnée en caractères très apparents (seule condition écartée) → mention non apparente.
+  définition cas.convention_établie_par_écrit égal à vrai
+  définition cas.durée_mentionnée_en_caractères_très_apparents égal à faux
+  définition cas.durée_de_l_occupation_en_jours égal à Présent contenu 10
+  définition cas.durée_de_la_dérogation_en_jours égal à Présent contenu 30
+  assertion cas.conformité_de_la_durée = CchR2002DuréeRespectée
+  assertion cas.convention = CchR2002MentionDeLaDuréeNonApparente
+
+#[test]
+déclaration champ d'application TestDuréeExcèdeLaDérogation:
+  cas champ d'application CchR2002ConventionDOccupationTemporaire
+
+champ d'application TestDuréeExcèdeLaDérogation:
+  # LEGIARTI000031682338, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; occupation 31 j > dérogation 30 j → durée dépassée, convention irrégulière.
+  définition cas.convention_établie_par_écrit égal à vrai
+  définition cas.durée_mentionnée_en_caractères_très_apparents égal à vrai
+  définition cas.durée_de_l_occupation_en_jours égal à Présent contenu 31
+  définition cas.durée_de_la_dérogation_en_jours égal à Présent contenu 30
+  assertion cas.conformité_de_la_durée = CchR2002DuréeDépassée
+  assertion cas.convention = CchR2002DuréeExcèdeLaDérogation
+
+#[test]
+déclaration champ d'application TestDuréeInconnueOccupation:
+  cas champ d'application CchR2002ConventionDOccupationTemporaire
+
+champ d'application TestDuréeInconnueOccupation:
+  # LEGIARTI000031682338, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée d’occupation non reçue → durée inconnue, donnée manquante.
+  définition cas.convention_établie_par_écrit égal à vrai
+  définition cas.durée_mentionnée_en_caractères_très_apparents égal à vrai
+  définition cas.durée_de_l_occupation_en_jours égal à Absent
+  définition cas.durée_de_la_dérogation_en_jours égal à Présent contenu 30
+  assertion cas.conformité_de_la_durée = CchR2002DuréeInconnue
+  assertion cas.convention = CchR2002DonnéeManquante
+
+#[test]
+déclaration champ d'application TestDuréeInconnueDérogation:
+  cas champ d'application CchR2002ConventionDOccupationTemporaire
+
+champ d'application TestDuréeInconnueDérogation:
+  # LEGIARTI000031682338, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de la dérogation non reçue → durée inconnue, donnée manquante.
+  définition cas.convention_établie_par_écrit égal à vrai
+  définition cas.durée_mentionnée_en_caractères_très_apparents égal à vrai
+  définition cas.durée_de_l_occupation_en_jours égal à Présent contenu 30
+  définition cas.durée_de_la_dérogation_en_jours égal à Absent
+  assertion cas.conformité_de_la_durée = CchR2002DuréeInconnue
+  assertion cas.convention = CchR2002DonnéeManquante
+```
