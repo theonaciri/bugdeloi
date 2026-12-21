@@ -1,0 +1,87 @@
+#### Article R3334-1-2|LEGIARTI000031588652
+
+Pour l'application du second alinéa de l'article L. 3334-11, le règlement du plan d'épargne pour la retraite collectif définit les conditions dans lesquelles est proposée à chaque participant une option d'allocation de l'épargne ayant pour objectif de réduire progressivement les risques financiers pesant sur la valeur des actifs détenus dans les organismes de placement collectif en valeurs mobilières ou les placements collectifs relevant des paragraphes 1, 2 et 6 de la sous-section 2, du paragraphe 2 ou du sous-paragraphe 1 du paragraphe 1 de la sous-section 3, ou de la sous-section 4 de la section 2 du chapitre IV du titre Ier du livre II du code monétaire et financier du plan. Lorsque le participant a choisi cette option, ou lorsqu'il s'agit d'une affectation par défaut, conformément aux dispositions du second alinéa de l'article L. 3334-11, celle-ci est organisée de la manière suivante : 1° L'allocation de l'épargne conduit à une augmentation progressive de la part des sommes investies dans un ou des organismes de placement collectif en valeurs mobilières ou les placements collectifs relevant des paragraphes 1, 2 et 6 de la sous-section 2, du paragraphe 2 ou du sous-paragraphe 1 du paragraphe 1 de la sous-section 3, ou de la sous-section 4 de la section 2 du chapitre IV du titre Ier du livre II du code monétaire et financier présentant un profil d'investissement à faible risque, tel que défini lors de l'agrément prévu par les articles L. 214-3 et L. 214-24-24 du code monétaire et financier ; 2° Deux ans au plus tard avant l'échéance de sortie du plan d'épargne pour la retraite collectif, le portefeuille de parts que le participant détient doit être composé, à hauteur d'au moins 50 % des sommes investies, de parts dans des fonds communs de placement présentant un profil d'investissement à faible risque. Le règlement du plan détermine les modalités selon lesquelles les sommes et parts investies par le participant sont progressivement transférées sur les supports d'investissement répondant aux exigences du présent article, en tenant compte de l'horizon de placement retenu ou, à défaut, de l'échéance de sortie du plan.
+
+Interface `R3334_1_2AllocationPERCO@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application R3334_1_2AllocationPERCO:
+  entrée date_d_application contenu date
+  entrée date_d_échéance_de_sortie_du_plan contenu date
+  entrée sommes_investies contenu argent
+  entrée montant_investi_dans_des_fonds_à_faible_risque contenu argent
+  résultat date_de_déclenchement_de_l_exigence contenu date
+  résultat exigence_de_cinquante_pour_cent_applicable contenu booléen
+  résultat montant_minimal_à_faible_risque contenu argent
+  résultat portefeuille_conforme contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application R3334_1_2AllocationPERCO:
+  # LEGIARTI000031588652, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # TODO juridique : le 1° (augmentation progressive de la part à faible risque) ne fixe aucun rythme chiffré ; il n'est pas calculé.
+
+  # Article R3334-1-2, 2° : « Deux ans au plus tard avant l'échéance de sortie du plan d'épargne pour la retraite collectif ».
+  définition date_de_déclenchement_de_l_exigence égal à date_d_échéance_de_sortie_du_plan - 2 an
+
+  # Article R3334-1-2, 2° : l'exigence de 50 % s'apprécie au plus tard deux ans avant l'échéance de sortie.
+  définition exigence_de_cinquante_pour_cent_applicable égal à date_d_application >= date_de_déclenchement_de_l_exigence
+
+  # Article R3334-1-2, 2° : « à hauteur d'au moins 50 % des sommes investies ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal.
+  définition montant_minimal_à_faible_risque égal à sommes_investies * 50%
+
+  # Article R3334-1-2, 2° : le portefeuille doit compter au moins 50 % de parts à faible risque ; cette exigence ne s'apprécie qu'à compter du déclenchement.
+  définition portefeuille_conforme égal à
+    si exigence_de_cinquante_pour_cent_applicable alors
+      Présent contenu (montant_investi_dans_des_fonds_à_faible_risque >= montant_minimal_à_faible_risque)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestR3334_1_2AllocationPERCO:
+  cas champ d'application R3334_1_2AllocationPERCO
+
+champ d'application TestR3334_1_2AllocationPERCO:
+  # LEGIARTI000031588652, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance le 2018-01-01, donc déclenchement le 2016-01-01, et 50 000 € de parts à faible risque pour 100 000 € investies.
+  définition cas.date_d_échéance_de_sortie_du_plan égal à |2018-01-01|
+  définition cas.sommes_investies égal à 100 000 €
+  définition cas.montant_investi_dans_des_fonds_à_faible_risque égal à 50 000 €
+  assertion cas.date_de_déclenchement_de_l_exigence = |2016-01-01|
+  assertion cas.exigence_de_cinquante_pour_cent_applicable = vrai
+  assertion cas.montant_minimal_à_faible_risque = 50 000 €
+  assertion cas.portefeuille_conforme = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestR3334_1_2AllocationPERCOAvantDeclenchement:
+  cas champ d'application R3334_1_2AllocationPERCO
+
+champ d'application TestR3334_1_2AllocationPERCOAvantDeclenchement:
+  # LEGIARTI000031588652, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : échéance le 2018-01-02, donc déclenchement le 2016-01-02, un jour après la date d'évaluation ; l'exigence ne s'applique pas encore.
+  définition cas.date_d_échéance_de_sortie_du_plan égal à |2018-01-02|
+  définition cas.sommes_investies égal à 100 000 €
+  définition cas.montant_investi_dans_des_fonds_à_faible_risque égal à 0 €
+  assertion cas.date_de_déclenchement_de_l_exigence = |2016-01-02|
+  assertion cas.exigence_de_cinquante_pour_cent_applicable = faux
+  assertion cas.montant_minimal_à_faible_risque = 50 000 €
+  assertion cas.portefeuille_conforme = Absent
+
+#[test]
+déclaration champ d'application TestR3334_1_2AllocationPERCONonConforme:
+  cas champ d'application R3334_1_2AllocationPERCO
+
+champ d'application TestR3334_1_2AllocationPERCONonConforme:
+  # LEGIARTI000031588652, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : échéance le 2017-12-31, donc déclenchement le 2015-12-31, déjà atteint ; 49 999 € de parts à faible risque, sous le minimum de 50 000 €.
+  définition cas.date_d_échéance_de_sortie_du_plan égal à |2017-12-31|
+  définition cas.sommes_investies égal à 100 000 €
+  définition cas.montant_investi_dans_des_fonds_à_faible_risque égal à 49 999 €
+  assertion cas.exigence_de_cinquante_pour_cent_applicable = vrai
+  assertion cas.portefeuille_conforme = Présent contenu faux
+```
