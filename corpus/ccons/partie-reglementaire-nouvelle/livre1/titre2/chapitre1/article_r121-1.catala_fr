@@ -1,0 +1,343 @@
+#### Article R121-1|LEGIARTI000032807158
+
+Dans le cas où les primes mentionnées à l'article L. 121-19 sont constituées d'objets distribués dans le but de satisfaire à des exigences environnementales, ces objets sont entièrement recyclables, qu'il s'agisse de carton recyclable ignifugé ou d'encres alimentaires. Si ces objets appartiennent à la catégorie de produits et ingrédients, respectivement définis aux articles L. 3512-1 et L. 3512-2 du code de la santé publique, ils ne comportent aucune référence, graphisme, présentation ou tout autre signe distinctif qui rappelle un produit ou un ingrédient, défini à ce même article. Dans ce cas, les avertissements sanitaires relatifs aux dangers du tabac doivent être mentionnés. Les références de la personne intéressée à l'opération de publicité, la dénomination de la marque, du sigle ou logo peuvent être apposées sur les objets pour autant qu'elles respectent les dispositions restreignant ou encadrant la publicité concernant l'alcool, le tabac et les jeux ou paris en ligne, notamment prévues aux articles L. 3512-4, L. 3512-5 et L. 3323-2 à L. 3323-5 du code de la santé publique.
+
+Interface `ConsoR121_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoR121_1EtatCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+  -- ConditionSansObjet
+
+déclaration énumération ConsoR121_1AppartenanceTabac:
+  -- AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac
+  -- NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  -- AppartenanceInconnue
+
+déclaration énumération ConsoR121_1ResultatConformite:
+  -- ConformiteEtablie
+  -- NonConformiteEtablie
+  -- AQualifier
+  -- HorsChamp
+
+# Une condition qui s'applique ne peut pas être « sans objet » : cet état est alors tenu pour inconnu.
+déclaration conso_r121_1_etat_applicable contenu ConsoR121_1EtatCondition
+  dépend de valeur_etat contenu ConsoR121_1EtatCondition
+  égal à
+  selon valeur_etat sous forme
+  -- ConditionSansObjet : ConditionInconnue
+  -- ConditionRemplie : ConditionRemplie
+  -- ConditionNonRemplie : ConditionNonRemplie
+  -- ConditionInconnue : ConditionInconnue
+
+déclaration champ d'application ConsoR121_1:
+  entrée date_d_application contenu date
+  entrée primes_constituent_objets_distribues_pour_exigences_environnementales contenu booléen
+  entrée objets_entierement_recyclables contenu ConsoR121_1EtatCondition
+  entrée appartenance_a_la_categorie_produits_ou_ingredients_tabac contenu ConsoR121_1AppartenanceTabac
+  entrée aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient contenu ConsoR121_1EtatCondition
+  entrée avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes contenu ConsoR121_1EtatCondition
+  entrée references_de_marque_ou_logo_apposees contenu booléen
+  entrée references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux contenu ConsoR121_1EtatCondition
+  résultat resultat_conformite contenu ConsoR121_1ResultatConformite
+  interne dans_le_champ contenu booléen
+  interne etat_recyclabilite contenu ConsoR121_1EtatCondition
+  interne etat_reference_produit_ou_ingredient contenu ConsoR121_1EtatCondition
+  interne etat_avertissements_sanitaires contenu ConsoR121_1EtatCondition
+  interne etat_references_marque_ou_logo contenu ConsoR121_1EtatCondition
+  interne condition_non_remplie contenu booléen
+  interne condition_indeterminee contenu booléen
+
+champ d'application ConsoR121_1:
+  # LEGIARTI000032807158, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R121-1, premier alinéa : le champ couvre les primes constituées d'objets distribués pour satisfaire à des exigences environnementales.
+  définition dans_le_champ égal à primes_constituent_objets_distribues_pour_exigences_environnementales
+
+  # Article R121-1, premier alinéa : dans le champ, ces objets sont entièrement recyclables.
+  définition etat_recyclabilite égal à
+    si dans_le_champ alors (conso_r121_1_etat_applicable de objets_entierement_recyclables) sinon ConditionSansObjet
+
+  # Article R121-1, deuxième alinéa : si les objets appartiennent aux catégories de produits ou ingrédients du tabac, ils ne comportent aucune référence rappelant un produit ou un ingrédient.
+  définition etat_reference_produit_ou_ingredient égal à
+    selon appartenance_a_la_categorie_produits_ou_ingredients_tabac sous forme
+    -- AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac : (conso_r121_1_etat_applicable de aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient)
+    -- NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac : ConditionSansObjet
+    -- AppartenanceInconnue : ConditionInconnue
+
+  # Article R121-1, troisième alinéa : dans ce cas, les avertissements sanitaires relatifs aux dangers du tabac doivent être mentionnés.
+  définition etat_avertissements_sanitaires égal à
+    selon appartenance_a_la_categorie_produits_ou_ingredients_tabac sous forme
+    -- AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac : (conso_r121_1_etat_applicable de avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes)
+    -- NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac : ConditionSansObjet
+    -- AppartenanceInconnue : ConditionInconnue
+
+  # Article R121-1, quatrième alinéa : les références de marque ou logo ne peuvent être apposées que si elles respectent les restrictions publicitaires applicables.
+  définition etat_references_marque_ou_logo égal à
+    si references_de_marque_ou_logo_apposees
+    alors (conso_r121_1_etat_applicable de references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux)
+    sinon ConditionSansObjet
+
+  # Article R121-1 : une condition applicable qui n'est pas remplie établit la non-conformité.
+  définition condition_non_remplie égal à
+    (etat_recyclabilite = ConditionNonRemplie)
+    ou (etat_reference_produit_ou_ingredient = ConditionNonRemplie)
+    ou (etat_avertissements_sanitaires = ConditionNonRemplie)
+    ou (etat_references_marque_ou_logo = ConditionNonRemplie)
+
+  # Article R121-1 : une condition applicable dont l'état n'est pas connu laisse la conformité à qualifier.
+  définition condition_indeterminee égal à
+    (etat_recyclabilite = ConditionInconnue)
+    ou (etat_reference_produit_ou_ingredient = ConditionInconnue)
+    ou (etat_avertissements_sanitaires = ConditionInconnue)
+    ou (etat_references_marque_ou_logo = ConditionInconnue)
+
+  # Article R121-1 : hors du champ, aucune exigence de l'article n'est applicable ; sinon, une condition non remplie ou indéterminée décide du résultat.
+  définition resultat_conformite égal à
+    si non dans_le_champ alors HorsChamp
+    sinon si condition_non_remplie alors NonConformiteEtablie
+    sinon si condition_indeterminee alors AQualifier
+    sinon ConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1Conformite:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1Conformite:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions applicables sont remplies ou sans objet.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = ConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1HorsChamp:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1HorsChamp:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la prime n'est pas un objet distribué pour satisfaire à des exigences environnementales.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à faux
+  définition prime.objets_entierement_recyclables égal à ConditionSansObjet
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoR121_1RecyclabiliteNonRemplie:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1RecyclabiliteNonRemplie:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un objet non entièrement recyclable dans le champ établit la non-conformité.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionNonRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = NonConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1RecyclabiliteInconnue:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1RecyclabiliteInconnue:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la recyclabilité inconnue laisse la conformité à qualifier.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionInconnue
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = AQualifier
+
+#[test]
+déclaration champ d'application TestConsoR121_1ReferenceNonRemplie:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1ReferenceNonRemplie:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la condition d'absence de référence s'applique et n'est pas remplie.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionNonRemplie
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionRemplie
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = NonConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1AvertissementsNonRemplis:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1AvertissementsNonRemplis:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention des avertissements sanitaires s'applique et n'est pas remplie.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionRemplie
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionNonRemplie
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = NonConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1ReferenceInconnue:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1ReferenceInconnue:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'état de la condition d'absence de référence est inconnu.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionInconnue
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionRemplie
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = AQualifier
+
+#[test]
+déclaration champ d'application TestConsoR121_1AvertissementsInconnus:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1AvertissementsInconnus:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'état de la mention des avertissements sanitaires est inconnu.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à AppartientAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionRemplie
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionInconnue
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = AQualifier
+
+#[test]
+déclaration champ d'application TestConsoR121_1AppartenanceInconnue:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1AppartenanceInconnue:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appartenance au tabac est inconnue, les deux conditions restent indéterminées.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à AppartenanceInconnue
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionNonRemplie
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionNonRemplie
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = AQualifier
+
+#[test]
+déclaration champ d'application TestConsoR121_1TabacNonApplicable:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1TabacNonApplicable:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions du tabac ne s'appliquent pas et leurs valeurs non remplies sont sans objet.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionNonRemplie
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionNonRemplie
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionSansObjet
+  assertion prime.resultat_conformite = ConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1LogoRestrictionNonRemplie:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1LogoRestrictionNonRemplie:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; un logo est apposé sans respecter les restrictions publicitaires.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à vrai
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionNonRemplie
+  assertion prime.resultat_conformite = NonConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1LogoRestrictionInconnue:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1LogoRestrictionInconnue:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le respect des restrictions publicitaires par le logo est inconnu.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à vrai
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionInconnue
+  assertion prime.resultat_conformite = AQualifier
+
+#[test]
+déclaration champ d'application TestConsoR121_1LogoNonAppose:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1LogoNonAppose:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun logo n'est apposé, la condition de respect des restrictions est sans objet.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à faux
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionNonRemplie
+  assertion prime.resultat_conformite = ConformiteEtablie
+
+#[test]
+déclaration champ d'application TestConsoR121_1LogoRestrictionRemplie:
+  prime champ d'application ConsoR121_1
+
+champ d'application TestConsoR121_1LogoRestrictionRemplie:
+  # LEGIARTI000032807158, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le logo apposé respecte les restrictions publicitaires.
+  définition prime.primes_constituent_objets_distribues_pour_exigences_environnementales égal à vrai
+  définition prime.objets_entierement_recyclables égal à ConditionRemplie
+  définition prime.appartenance_a_la_categorie_produits_ou_ingredients_tabac égal à NAppartientPasAuxCategoriesDeProduitsOuIngredientsDuTabac
+  définition prime.aucune_reference_graphisme_presentation_ou_signe_distinctif_rappelant_un_produit_ou_ingredient égal à ConditionSansObjet
+  définition prime.avertissements_sanitaires_relatifs_aux_dangers_du_tabac_mentionnes égal à ConditionSansObjet
+  définition prime.references_de_marque_ou_logo_apposees égal à vrai
+  définition prime.references_de_marque_ou_logo_respectent_les_restrictions_publicitaires_alcool_tabac_jeux égal à ConditionRemplie
+  assertion prime.resultat_conformite = ConformiteEtablie
+```
