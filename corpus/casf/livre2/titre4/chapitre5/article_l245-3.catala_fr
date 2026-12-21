@@ -1,0 +1,305 @@
+#### Article L245-3|LEGIARTI000031687462
+
+La prestation de compensation peut être affectée, dans des conditions définies par décret, à des charges : 1° Liées à un besoin d'aides humaines, y compris, le cas échéant, celles apportées par les aidants familiaux ; 2° Liées à un besoin d'aides techniques, notamment aux frais laissés à la charge de l'assuré lorsque ces aides techniques relèvent des prestations prévues au 1° de l'article L. 160-8 du code de la sécurité sociale ; 3° Liées à l'aménagement du logement et du véhicule de la personne handicapée, ainsi qu'à d'éventuels surcoûts résultant de son transport ; 4° Spécifiques ou exceptionnelles, comme celles relatives à l'acquisition ou l'entretien de produits liés au handicap ; 5° Liées à l'attribution et à l'entretien des aides animalières. A compter du 1er janvier 2006, les charges correspondant à un chien guide d'aveugle ou à un chien d'assistance ne sont prises en compte dans le calcul de la prestation que si le chien a été éduqué dans une structure labellisée et par des éducateurs qualifiés selon des conditions définies par décret. Les chiens remis aux personnes handicapées avant cette date sont présumés remplir ces conditions.
+
+Interface `AffectationPrestationCompensationL245_3@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la catégorie de la charge, la date de remise du chien et l'appréciation sur son éducation ; la sortie indique si la charge est affectable et si le chien est pris en compte.
+
+```catala
+déclaration énumération L245_3Categorie:
+  -- AidesHumaines
+  -- AidesTechniques
+  -- AmenagementLogementEtVehiculeEtTransport
+  -- ChargesSpecifiquesOuExceptionnelles
+  -- AidesAnimalieres
+  -- AutreCharge
+  -- CategorieAQualifier
+
+déclaration énumération L245_3Affectation:
+  -- ChargeAffectable
+  -- ChargeNonAffectable
+  -- AffectationAQualifier
+
+déclaration énumération L245_3Date:
+  -- DateNonSurvenue
+  -- DateSurvenueLe contenu date
+  -- DateInconnue
+
+déclaration énumération L245_3Appreciation:
+  -- AppreciationSatisfaite
+  -- AppreciationNonSatisfaite
+  -- AppreciationAQualifier
+
+déclaration énumération L245_3Chien:
+  -- ChienNonConcerne
+  -- ChienEduqueConformement
+  -- ChienNonEduqueConformement
+  -- ChienPresumeConforme
+  -- ChienAQualifier
+
+déclaration champ d'application AffectationPrestationCompensationL245_3:
+  entrée date_d_application contenu date
+  entrée categorie_de_la_charge contenu L245_3Categorie
+  entrée date_de_remise_du_chien contenu L245_3Date
+  entrée chien_eduque_dans_structure_labellisee_par_educateurs_qualifies contenu L245_3Appreciation
+  résultat charge_affectable contenu L245_3Affectation
+  résultat prise_en_compte_du_chien contenu L245_3Chien
+
+champ d'application AffectationPrestationCompensationL245_3:
+  # LEGIARTI000031687462, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L245-3, chapeau et 1° à 5° : la prestation peut être affectée aux cinq catégories de charges énumérées.
+  # Une autre charge n'est pas affectable ; une catégorie à qualifier laisse aussi l'affectation à qualifier.
+  définition charge_affectable égal à
+    selon categorie_de_la_charge sous forme
+    -- AidesHumaines : ChargeAffectable
+    -- AidesTechniques : ChargeAffectable
+    -- AmenagementLogementEtVehiculeEtTransport : ChargeAffectable
+    -- ChargesSpecifiquesOuExceptionnelles : ChargeAffectable
+    -- AidesAnimalieres : ChargeAffectable
+    -- AutreCharge : ChargeNonAffectable
+    -- CategorieAQualifier : AffectationAQualifier
+
+  # Article L245-3, dernier alinéa : la prise en compte du chien dépend de la charge et de la date de remise.
+  définition prise_en_compte_du_chien égal à
+    selon categorie_de_la_charge sous forme
+    -- AidesAnimalieres :
+      (selon date_de_remise_du_chien sous forme
+       -- DateInconnue : ChienAQualifier
+       # TODO juridique : le texte ne règle pas le cas d'une remise non encore survenue ; faute de pouvoir l'établir, la situation est à qualifier.
+       -- DateNonSurvenue : ChienAQualifier
+       -- DateSurvenueLe contenu date_de_remise :
+         # LEGIARTI000031687462, dernier alinéa : les chiens remis avant le 2006-01-01 sont présumés conformes.
+         si date_de_remise < |2006-01-01| alors ChienPresumeConforme
+         # LEGIARTI000031687462, dernier alinéa : à compter du 2006-01-01, l'éducation doit être établie.
+         sinon
+           (selon chien_eduque_dans_structure_labellisee_par_educateurs_qualifies sous forme
+            -- AppreciationSatisfaite : ChienEduqueConformement
+            -- AppreciationNonSatisfaite : ChienNonEduqueConformement
+            -- AppreciationAQualifier : ChienAQualifier
+           )
+      )
+    # Tant que la catégorie n'est pas qualifiée, une aide animalière ne peut être exclue.
+    -- CategorieAQualifier : ChienAQualifier
+    -- n'importe quel : ChienNonConcerne
+
+#[test]
+déclaration champ d'application TestL245_3AidesHumaines:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3AidesHumaines:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie de charge choisie pour le test.
+  définition cas.categorie_de_la_charge égal à AidesHumaines
+  # Cas d'essai synthétique : aucune date de remise de chien n'est renseignée.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = ChargeAffectable
+  assertion cas.prise_en_compte_du_chien = ChienNonConcerne
+
+#[test]
+déclaration champ d'application TestL245_3AidesTechniques:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3AidesTechniques:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie de charge choisie pour le test.
+  définition cas.categorie_de_la_charge égal à AidesTechniques
+  # Cas d'essai synthétique : aucune date de remise de chien n'est renseignée.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = ChargeAffectable
+  assertion cas.prise_en_compte_du_chien = ChienNonConcerne
+
+#[test]
+déclaration champ d'application TestL245_3Amenagement:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3Amenagement:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie de charge choisie pour le test.
+  définition cas.categorie_de_la_charge égal à AmenagementLogementEtVehiculeEtTransport
+  # Cas d'essai synthétique : aucune date de remise de chien n'est renseignée.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = ChargeAffectable
+  assertion cas.prise_en_compte_du_chien = ChienNonConcerne
+
+#[test]
+déclaration champ d'application TestL245_3ChargesSpecifiques:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChargesSpecifiques:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie de charge choisie pour le test.
+  définition cas.categorie_de_la_charge égal à ChargesSpecifiquesOuExceptionnelles
+  # Cas d'essai synthétique : aucune date de remise de chien n'est renseignée.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = ChargeAffectable
+  assertion cas.prise_en_compte_du_chien = ChienNonConcerne
+
+#[test]
+déclaration champ d'application TestL245_3AidesAnimalieres:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3AidesAnimalieres:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie de charge choisie pour le test.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # Cas d'essai synthétique : la date de remise du chien est inconnue.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = ChargeAffectable
+  assertion cas.prise_en_compte_du_chien = ChienAQualifier
+
+#[test]
+déclaration champ d'application TestL245_3AutreCharge:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3AutreCharge:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : catégorie de charge choisie pour le test.
+  définition cas.categorie_de_la_charge égal à AutreCharge
+  # Cas d'essai synthétique : aucune date de remise de chien n'est renseignée.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = ChargeNonAffectable
+  assertion cas.prise_en_compte_du_chien = ChienNonConcerne
+
+#[test]
+déclaration champ d'application TestL245_3CategorieAQualifier:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3CategorieAQualifier:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la catégorie de charge reste à qualifier.
+  définition cas.categorie_de_la_charge égal à CategorieAQualifier
+  # Cas d'essai synthétique : aucune date de remise de chien n'est renseignée.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation du chien n'est pas renseignée.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.charge_affectable = AffectationAQualifier
+  assertion cas.prise_en_compte_du_chien = ChienAQualifier
+
+#[test]
+déclaration champ d'application TestL245_3ChienRemisAvant2006:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienRemisAvant2006:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # LEGIARTI000031687462, dernier alinéa ; cas d'essai synthétique : chien remis le 31 décembre 2005, veille de la date charnière.
+  définition cas.date_de_remise_du_chien égal à DateSurvenueLe contenu |2005-12-31|
+  # Cas d'essai synthétique : éducation non satisfaite, pour vérifier que la présomption l'emporte.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationNonSatisfaite
+  assertion cas.prise_en_compte_du_chien = ChienPresumeConforme
+
+#[test]
+déclaration champ d'application TestL245_3ChienRemisLe2006Satisfait:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienRemisLe2006Satisfait:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # LEGIARTI000031687462, dernier alinéa ; cas d'essai synthétique : chien remis le 1er janvier 2006, date charnière incluse dans la nouvelle règle.
+  définition cas.date_de_remise_du_chien égal à DateSurvenueLe contenu |2006-01-01|
+  # Cas d'essai synthétique : éducation établie.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationSatisfaite
+  assertion cas.prise_en_compte_du_chien = ChienEduqueConformement
+
+#[test]
+déclaration champ d'application TestL245_3ChienRemisLe2006NonSatisfait:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienRemisLe2006NonSatisfait:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # LEGIARTI000031687462, dernier alinéa ; cas d'essai synthétique : chien remis le 1er janvier 2006, date charnière incluse dans la nouvelle règle.
+  définition cas.date_de_remise_du_chien égal à DateSurvenueLe contenu |2006-01-01|
+  # Cas d'essai synthétique : éducation non établie.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationNonSatisfaite
+  assertion cas.prise_en_compte_du_chien = ChienNonEduqueConformement
+
+#[test]
+déclaration champ d'application TestL245_3ChienRemisLe2006AQualifier:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienRemisLe2006AQualifier:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # LEGIARTI000031687462, dernier alinéa ; cas d'essai synthétique : chien remis le 1er janvier 2006, date charnière incluse dans la nouvelle règle.
+  définition cas.date_de_remise_du_chien égal à DateSurvenueLe contenu |2006-01-01|
+  # Cas d'essai synthétique : l'éducation reste à qualifier.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationAQualifier
+  assertion cas.prise_en_compte_du_chien = ChienAQualifier
+
+#[test]
+déclaration champ d'application TestL245_3ChienRemisApres2006:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienRemisApres2006:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # LEGIARTI000031687462, dernier alinéa ; cas d'essai synthétique : chien remis le 2 janvier 2006, lendemain de la date charnière.
+  définition cas.date_de_remise_du_chien égal à DateSurvenueLe contenu |2006-01-02|
+  # Cas d'essai synthétique : éducation établie.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationSatisfaite
+  assertion cas.prise_en_compte_du_chien = ChienEduqueConformement
+
+#[test]
+déclaration champ d'application TestL245_3ChienDateInconnue:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienDateInconnue:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # Cas d'essai synthétique : la date de remise du chien est inconnue.
+  définition cas.date_de_remise_du_chien égal à DateInconnue
+  # Cas d'essai synthétique : l'éducation est pourtant établie, ce qui ne suffit pas sans date de remise.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationSatisfaite
+  assertion cas.prise_en_compte_du_chien = ChienAQualifier
+
+#[test]
+déclaration champ d'application TestL245_3ChienDateNonSurvenue:
+  cas champ d'application AffectationPrestationCompensationL245_3
+
+champ d'application TestL245_3ChienDateNonSurvenue:
+  # LEGIARTI000031687462, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : charge d'aide animalière.
+  définition cas.categorie_de_la_charge égal à AidesAnimalieres
+  # Cas d'essai synthétique : la remise du chien n'est pas encore survenue.
+  définition cas.date_de_remise_du_chien égal à DateNonSurvenue
+  # Cas d'essai synthétique : l'éducation est pourtant établie, mais la remise n'a pas eu lieu.
+  définition cas.chien_eduque_dans_structure_labellisee_par_educateurs_qualifies égal à AppreciationSatisfaite
+  # TODO juridique : le texte ne règle pas ce cas ; la sortie retenue est la plus prudente.
+  assertion cas.prise_en_compte_du_chien = ChienAQualifier
+```

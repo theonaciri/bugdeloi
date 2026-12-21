@@ -1,0 +1,327 @@
+#### Article R161-8|LEGIARTI000031827657
+
+Par dérogation à toutes dispositions contraires, les parents qui bénéficient tous les deux de la prise en charge des frais de santé en application de l'article L. 160-1 peuvent demander, conjointement ou séparément, que leurs enfants soient rattachés, en qualité d'ayants droit, à chacun d'entre eux pour le bénéfice de la prise en charge des frais de santé en cas de maladie et maternité. Les demandes peuvent être effectuées à tout moment. Ces demandes ainsi que leurs modifications sont effectuées selon des modalités fixées par arrêté des ministres chargés de la sécurité sociale et de l'agriculture. A défaut de demande de rattachement exprimée par les parents, la prise en charge des frais de santé est assurée au titre du parent qui effectue la première demande de remboursement de soins. Lorsqu'un des parents cesse de bénéficier de la prise en charge des frais de santé, celle-ci est assurée au titre du parent continuant à relever de l'article L. 160-1
+
+Interface `CssR161_8RattachementEnfants@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la forme de la demande, l'appréciation de son respect des modalités fixées par l'arrêté, l'identité du parent premier demandeur de remboursement et, en cas de cessation, celle du parent continuant à relever de l'article L. 160-1 ; la sortie indique à quel titre la prise en charge des enfants est assurée, ou si elle reste à qualifier.
+
+```catala
+déclaration énumération CssR161_8FormeDemande:
+  -- DemandesConjointes
+  -- DemandesSéparées
+  -- AucuneDemande
+  -- DemandeInconnue
+
+déclaration énumération CssR161_8ParentIdentifié:
+  -- ParentUn
+  -- ParentDeux
+  -- AucunParentIdentifié
+  -- ParentsSimultanés
+  -- ParentInconnu
+
+déclaration énumération CssR161_8ParentContinuant:
+  -- ParentUnContinue
+  -- ParentDeuxContinue
+  -- AucunParentContinue
+  -- ParentContinuantInconnu
+
+déclaration énumération CssR161_8IssuePriseEnCharge:
+  -- EnfantsRattachésAuxDeuxParents
+  -- PriseEnChargeAuTitreParentUn
+  -- PriseEnChargeAuTitreParentDeux
+  -- PriseEnChargeHorsChamp
+  -- PriseEnChargeÀQualifier
+  -- PriseEnChargeNonDéterminée
+
+déclaration champ d'application CssR161_8RattachementEnfants:
+  entrée date_d_application contenu date
+  entrée deux_parents_bénéficient_L160_1 contenu booléen
+  entrée forme_demande contenu CssR161_8FormeDemande
+  entrée appréciation_modalités_arrêté_respectées contenu optionnel de booléen
+  entrée parent_premier_demandeur_remboursement contenu CssR161_8ParentIdentifié
+  entrée un_parent_cesse_de_bénéficier contenu booléen
+  entrée parent_continuant_à_relever_L160_1 contenu CssR161_8ParentContinuant
+  résultat issue_prise_en_charge contenu CssR161_8IssuePriseEnCharge
+  interne condition_de_champ contenu booléen
+
+champ d'application CssR161_8RattachementEnfants:
+  # LEGIARTI000031827657, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R161-8, première et dernière phrases : la dérogation suppose que les deux parents bénéficient de L. 160-1, ou qu'un parent cesse d'en bénéficier après un bénéfice commun.
+  définition condition_de_champ égal à deux_parents_bénéficient_L160_1 ou un_parent_cesse_de_bénéficier
+
+  # Article R161-8, première et dernière phrases : hors de ces deux situations, l'article ne s'applique pas.
+  définition issue_prise_en_charge sous condition non condition_de_champ conséquence égal à PriseEnChargeHorsChamp
+
+  # Article R161-8, dernière phrase : lorsqu'un des parents cesse de bénéficier, la prise en charge est assurée au titre du parent continuant à relever de L. 160-1.
+  définition issue_prise_en_charge sous condition condition_de_champ et un_parent_cesse_de_bénéficier conséquence égal à
+    selon parent_continuant_à_relever_L160_1 sous forme
+    -- ParentUnContinue : PriseEnChargeAuTitreParentUn
+    -- ParentDeuxContinue : PriseEnChargeAuTitreParentDeux
+    -- AucunParentContinue : PriseEnChargeNonDéterminée
+    -- ParentContinuantInconnu : PriseEnChargeÀQualifier
+
+  # Article R161-8, première phrase : une demande conjointe ou séparée rattache les enfants aux deux parents.
+  # Article R161-8, troisième phrase : ce rattachement suppose respectées les modalités fixées par l'arrêté.
+  définition issue_prise_en_charge sous condition condition_de_champ et non un_parent_cesse_de_bénéficier et (forme_demande = DemandesConjointes ou forme_demande = DemandesSéparées) et (appréciation_modalités_arrêté_respectées = Présent contenu vrai) conséquence égal à EnfantsRattachésAuxDeuxParents
+
+  # Article R161-8, troisième phrase : l'arrêté n'étant pas reproduit, une appréciation absente laisse la sortie à qualifier.
+  définition issue_prise_en_charge sous condition condition_de_champ et non un_parent_cesse_de_bénéficier et (forme_demande = DemandesConjointes ou forme_demande = DemandesSéparées) et appréciation_modalités_arrêté_respectées = Absent conséquence égal à PriseEnChargeÀQualifier
+
+  # Article R161-8, troisième phrase : des modalités non respectées ne permettent pas de tenir le rattachement pour acquis.
+  définition issue_prise_en_charge sous condition condition_de_champ et non un_parent_cesse_de_bénéficier et (forme_demande = DemandesConjointes ou forme_demande = DemandesSéparées) et (appréciation_modalités_arrêté_respectées = Présent contenu faux) conséquence égal à PriseEnChargeÀQualifier
+
+  # Article R161-8, quatrième phrase : à défaut de demande, la prise en charge est assurée au titre du parent qui effectue la première demande de remboursement ; deux premières demandes de même date ne permettent pas d'établir l'ordre dans la journée.
+  définition issue_prise_en_charge sous condition condition_de_champ et non un_parent_cesse_de_bénéficier et forme_demande = AucuneDemande conséquence égal à
+    selon parent_premier_demandeur_remboursement sous forme
+    -- ParentUn : PriseEnChargeAuTitreParentUn
+    -- ParentDeux : PriseEnChargeAuTitreParentDeux
+    -- ParentsSimultanés : PriseEnChargeÀQualifier
+    -- AucunParentIdentifié : PriseEnChargeNonDéterminée
+    -- ParentInconnu : PriseEnChargeÀQualifier
+
+  # Article R161-8, première phrase : la forme de la demande étant inconnue, le rattachement ne peut être établi.
+  définition issue_prise_en_charge sous condition condition_de_champ et non un_parent_cesse_de_bénéficier et forme_demande = DemandeInconnue conséquence égal à PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR161_8DemandeConjointe:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8DemandeConjointe:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une demande conjointe régulière rattache les enfants aux deux parents.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à DemandesConjointes
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentDeux
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentDeuxContinue
+  assertion cas.issue_prise_en_charge = EnfantsRattachésAuxDeuxParents
+
+#[test]
+déclaration champ d'application TestCssR161_8DemandeSeparee:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8DemandeSeparee:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une demande séparée régulière produit le même rattachement qu'une demande conjointe.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à DemandesSéparées
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = EnfantsRattachésAuxDeuxParents
+
+#[test]
+déclaration champ d'application TestCssR161_8ModalitesAbsentes:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8ModalitesAbsentes:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation des modalités, la sortie reste à qualifier.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à DemandesConjointes
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR161_8ModalitesNonRespectees:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8ModalitesNonRespectees:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des modalités non respectées laissent la sortie à qualifier.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à DemandesSéparées
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu faux
+  définition cas.parent_premier_demandeur_remboursement égal à ParentDeux
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentDeuxContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR161_8HorsChamp:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8HorsChamp:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : ni bénéfice des deux parents, ni cessation ; l'article ne s'applique pas.
+  définition cas.deux_parents_bénéficient_L160_1 égal à faux
+  définition cas.forme_demande égal à DemandesConjointes
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeHorsChamp
+
+#[test]
+déclaration champ d'application TestCssR161_8AucuneDemandeParentUn:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8AucuneDemandeParentUn:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; à défaut de demande, le parent premier demandeur de remboursement est le parent un.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à AucuneDemande
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentDeuxContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeAuTitreParentUn
+
+#[test]
+déclaration champ d'application TestCssR161_8AucuneDemandeParentDeux:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8AucuneDemandeParentDeux:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; à défaut de demande, le parent premier demandeur de remboursement est le parent deux.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à AucuneDemande
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à ParentDeux
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeAuTitreParentDeux
+
+#[test]
+déclaration champ d'application TestCssR161_8AucuneDemandeParentsSimultanes:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8AucuneDemandeParentsSimultanes:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux premières demandes de même date ne permettent pas d'établir l'ordre dans la journée.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à AucuneDemande
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à ParentsSimultanés
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR161_8AucuneDemandeAucunParent:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8AucuneDemandeAucunParent:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun parent demandeur n'étant identifié, la prise en charge n'est pas déterminée.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à AucuneDemande
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à AucunParentIdentifié
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeNonDéterminée
+
+#[test]
+déclaration champ d'application TestCssR161_8AucuneDemandeParentInconnu:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8AucuneDemandeParentInconnu:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le parent premier demandeur étant inconnu, la sortie reste à qualifier.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à AucuneDemande
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à ParentInconnu
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR161_8DemandeInconnue:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8DemandeInconnue:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la forme de la demande étant inconnue, le rattachement ne peut être établi.
+  définition cas.deux_parents_bénéficient_L160_1 égal à vrai
+  définition cas.forme_demande égal à DemandeInconnue
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à faux
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssR161_8CessationParentUn:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8CessationParentUn:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un parent cesse de bénéficier et le parent un continue à relever de L. 160-1.
+  définition cas.deux_parents_bénéficient_L160_1 égal à faux
+  définition cas.forme_demande égal à DemandesConjointes
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentDeux
+  définition cas.un_parent_cesse_de_bénéficier égal à vrai
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentUnContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeAuTitreParentUn
+
+#[test]
+déclaration champ d'application TestCssR161_8CessationParentDeux:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8CessationParentDeux:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un parent cesse de bénéficier et le parent deux continue à relever de L. 160-1.
+  définition cas.deux_parents_bénéficient_L160_1 égal à faux
+  définition cas.forme_demande égal à DemandesSéparées
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à vrai
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentDeuxContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeAuTitreParentDeux
+
+#[test]
+déclaration champ d'application TestCssR161_8CessationAucunParent:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8CessationAucunParent:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun parent ne continue à relever de L. 160-1, la prise en charge n'est pas déterminée.
+  définition cas.deux_parents_bénéficient_L160_1 égal à faux
+  définition cas.forme_demande égal à AucuneDemande
+  définition cas.appréciation_modalités_arrêté_respectées égal à Absent
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à vrai
+  définition cas.parent_continuant_à_relever_L160_1 égal à AucunParentContinue
+  assertion cas.issue_prise_en_charge = PriseEnChargeNonDéterminée
+
+#[test]
+déclaration champ d'application TestCssR161_8CessationParentInconnu:
+  cas champ d'application CssR161_8RattachementEnfants
+
+champ d'application TestCssR161_8CessationParentInconnu:
+  # LEGIARTI000031827657, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le parent continuant étant inconnu, la sortie reste à qualifier.
+  définition cas.deux_parents_bénéficient_L160_1 égal à faux
+  définition cas.forme_demande égal à DemandesConjointes
+  définition cas.appréciation_modalités_arrêté_respectées égal à Présent contenu vrai
+  définition cas.parent_premier_demandeur_remboursement égal à ParentUn
+  définition cas.un_parent_cesse_de_bénéficier égal à vrai
+  définition cas.parent_continuant_à_relever_L160_1 égal à ParentContinuantInconnu
+  assertion cas.issue_prise_en_charge = PriseEnChargeÀQualifier
+```

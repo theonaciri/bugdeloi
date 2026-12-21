@@ -1,0 +1,150 @@
+#### Article L722-13|LEGIARTI000032224506
+
+A compter de la décision de recevabilité de la demande, le délai de trente jours mentionné au deuxième alinéa de l'article L. 113-3 du code des assurances, lorsqu'il est applicable, est porté à cent vingt jours pour les assurances ayant pour objet la garantie de remboursement d'un emprunt relevant du chapitre II du titre Ier du livre III et figurant dans l'état du passif définitivement arrêté par la commission ou le juge. Le contrat d'assurance correspondant ne peut pas être résilié pendant la période de suspension et d'interdiction des procédures d'exécution et des cessions de rémunération définie à l'article L. 722-2.
+
+Interface `DélaiAssuranceRemboursementL722_13@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'applicabilité du délai de trente jours mentionné à l'article L. 113-3 du code des assurances, les trois conditions de champ de l'assurance et la survenance d'une résiliation pendant la période définie à l'article L. 722-2 ; la sortie indique le délai applicable et si la résiliation est prohibée.
+
+```catala
+déclaration énumération ConsoL722_13DélaiAssurance:
+  -- ConsoL722_13DélaiDeTrenteJours
+  -- ConsoL722_13DélaiDeCentVingtJours
+  -- ConsoL722_13DélaiSansObjet
+
+déclaration énumération ConsoL722_13RésiliationContrat:
+  -- ConsoL722_13RésiliationInterdite
+  -- ConsoL722_13RésiliationHorsChamp
+
+déclaration champ d'application DélaiAssuranceRemboursementL722_13:
+  entrée date_d_application contenu date
+  entrée délai_l113_3_al2_applicable contenu booléen
+  entrée est_assurance_garantie_de_remboursement_d_un_emprunt contenu booléen
+  entrée emprunt_relève_du_chapitre_désigné_par_l_article contenu booléen
+  entrée assurance_figure_dans_l_état_du_passif_définitivement_arrêté contenu booléen
+  entrée résiliation_intervenue_pendant_la_période_l722_2 contenu booléen
+  interne assurance_dans_le_champ contenu booléen
+  résultat délai_applicable contenu ConsoL722_13DélaiAssurance
+  résultat qualification_de_la_résiliation contenu ConsoL722_13RésiliationContrat
+
+champ d'application DélaiAssuranceRemboursementL722_13:
+  # LEGIARTI000032224506, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L722-13, premier alinéa : les trois conditions cumulatives de champ de l'assurance.
+  # Note LEGI : se reporter au chapitre III du titre Ier du livre III ; la qualification du chapitre est reçue en entrée.
+  définition assurance_dans_le_champ égal à
+    est_assurance_garantie_de_remboursement_d_un_emprunt et emprunt_relève_du_chapitre_désigné_par_l_article et assurance_figure_dans_l_état_du_passif_définitivement_arrêté
+
+  # Article L722-13, premier alinéa : « lorsqu'il est applicable », le délai de trente jours de L. 113-3 est porté à cent vingt jours dans les conditions de champ ; sinon il subsiste.
+  définition délai_applicable égal à
+    # Article L722-13, premier alinéa : le délai de L. 113-3 n'est pas applicable, le délai est sans objet.
+    si non délai_l113_3_al2_applicable alors ConsoL722_13DélaiSansObjet
+    # Article L722-13, premier alinéa : le délai de trente jours est porté à cent vingt jours.
+    sinon si assurance_dans_le_champ alors ConsoL722_13DélaiDeCentVingtJours
+    # Article L722-13, premier alinéa : hors des trois conditions cumulatives, le délai de trente jours subsiste.
+    sinon ConsoL722_13DélaiDeTrenteJours
+
+  # Article L722-13, deuxième phrase : le contrat d'assurance correspondant ne peut pas être résilié pendant la période définie à L. 722-2.
+  définition qualification_de_la_résiliation égal à
+    # Article L722-13, deuxième phrase : la résiliation est prohibée pendant la période de suspension et d'interdiction.
+    si assurance_dans_le_champ et résiliation_intervenue_pendant_la_période_l722_2 alors ConsoL722_13RésiliationInterdite
+    # Article L722-13, deuxième phrase : hors du champ de l'assurance ou de la période, l'article ne prohibe rien.
+    sinon ConsoL722_13RésiliationHorsChamp
+
+#[test]
+déclaration champ d'application TestDélaiPlein:
+  cas champ d'application DélaiAssuranceRemboursementL722_13
+
+champ d'application TestDélaiPlein:
+  # LEGIARTI000032224506, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont remplies : cent vingt jours et résiliation interdite.
+  définition cas.délai_l113_3_al2_applicable égal à vrai
+  définition cas.est_assurance_garantie_de_remboursement_d_un_emprunt égal à vrai
+  définition cas.emprunt_relève_du_chapitre_désigné_par_l_article égal à vrai
+  définition cas.assurance_figure_dans_l_état_du_passif_définitivement_arrêté égal à vrai
+  définition cas.résiliation_intervenue_pendant_la_période_l722_2 égal à vrai
+  assertion cas.délai_applicable = ConsoL722_13DélaiDeCentVingtJours
+  assertion cas.qualification_de_la_résiliation = ConsoL722_13RésiliationInterdite
+
+#[test]
+déclaration champ d'application TestDélaiSansObjet:
+  cas champ d'application DélaiAssuranceRemboursementL722_13
+
+champ d'application TestDélaiSansObjet:
+  # LEGIARTI000032224506, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le délai de L. 113-3 n'est pas applicable, mais la résiliation reste interdite pendant la période de L. 722-2.
+  définition cas.délai_l113_3_al2_applicable égal à faux
+  définition cas.est_assurance_garantie_de_remboursement_d_un_emprunt égal à vrai
+  définition cas.emprunt_relève_du_chapitre_désigné_par_l_article égal à vrai
+  définition cas.assurance_figure_dans_l_état_du_passif_définitivement_arrêté égal à vrai
+  définition cas.résiliation_intervenue_pendant_la_période_l722_2 égal à vrai
+  assertion cas.délai_applicable = ConsoL722_13DélaiSansObjet
+  assertion cas.qualification_de_la_résiliation = ConsoL722_13RésiliationInterdite
+
+#[test]
+déclaration champ d'application TestSansGarantieDeRemboursement:
+  cas champ d'application DélaiAssuranceRemboursementL722_13
+
+champ d'application TestSansGarantieDeRemboursement:
+  # LEGIARTI000032224506, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'assurance n'a pas pour objet la garantie de remboursement d'un emprunt : trente jours et résiliation hors champ.
+  définition cas.délai_l113_3_al2_applicable égal à vrai
+  définition cas.est_assurance_garantie_de_remboursement_d_un_emprunt égal à faux
+  définition cas.emprunt_relève_du_chapitre_désigné_par_l_article égal à vrai
+  définition cas.assurance_figure_dans_l_état_du_passif_définitivement_arrêté égal à vrai
+  définition cas.résiliation_intervenue_pendant_la_période_l722_2 égal à vrai
+  assertion cas.délai_applicable = ConsoL722_13DélaiDeTrenteJours
+  assertion cas.qualification_de_la_résiliation = ConsoL722_13RésiliationHorsChamp
+
+#[test]
+déclaration champ d'application TestEmpruntHorsChapitre:
+  cas champ d'application DélaiAssuranceRemboursementL722_13
+
+champ d'application TestEmpruntHorsChapitre:
+  # LEGIARTI000032224506, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'emprunt ne relève pas du chapitre désigné : trente jours et résiliation hors champ.
+  définition cas.délai_l113_3_al2_applicable égal à vrai
+  définition cas.est_assurance_garantie_de_remboursement_d_un_emprunt égal à vrai
+  définition cas.emprunt_relève_du_chapitre_désigné_par_l_article égal à faux
+  définition cas.assurance_figure_dans_l_état_du_passif_définitivement_arrêté égal à vrai
+  définition cas.résiliation_intervenue_pendant_la_période_l722_2 égal à vrai
+  assertion cas.délai_applicable = ConsoL722_13DélaiDeTrenteJours
+  assertion cas.qualification_de_la_résiliation = ConsoL722_13RésiliationHorsChamp
+
+#[test]
+déclaration champ d'application TestAssuranceHorsPassif:
+  cas champ d'application DélaiAssuranceRemboursementL722_13
+
+champ d'application TestAssuranceHorsPassif:
+  # LEGIARTI000032224506, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'assurance ne figure pas dans l'état du passif définitivement arrêté : trente jours et résiliation hors champ.
+  définition cas.délai_l113_3_al2_applicable égal à vrai
+  définition cas.est_assurance_garantie_de_remboursement_d_un_emprunt égal à vrai
+  définition cas.emprunt_relève_du_chapitre_désigné_par_l_article égal à vrai
+  définition cas.assurance_figure_dans_l_état_du_passif_définitivement_arrêté égal à faux
+  définition cas.résiliation_intervenue_pendant_la_période_l722_2 égal à vrai
+  assertion cas.délai_applicable = ConsoL722_13DélaiDeTrenteJours
+  assertion cas.qualification_de_la_résiliation = ConsoL722_13RésiliationHorsChamp
+
+#[test]
+déclaration champ d'application TestRésiliationHorsPériode:
+  cas champ d'application DélaiAssuranceRemboursementL722_13
+
+champ d'application TestRésiliationHorsPériode:
+  # LEGIARTI000032224506, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le contrat remplit les conditions de champ mais la résiliation n'intervient pas pendant la période de L. 722-2 : cent vingt jours et résiliation hors champ.
+  définition cas.délai_l113_3_al2_applicable égal à vrai
+  définition cas.est_assurance_garantie_de_remboursement_d_un_emprunt égal à vrai
+  définition cas.emprunt_relève_du_chapitre_désigné_par_l_article égal à vrai
+  définition cas.assurance_figure_dans_l_état_du_passif_définitivement_arrêté égal à vrai
+  définition cas.résiliation_intervenue_pendant_la_période_l722_2 égal à faux
+  assertion cas.délai_applicable = ConsoL722_13DélaiDeCentVingtJours
+  assertion cas.qualification_de_la_résiliation = ConsoL722_13RésiliationHorsChamp
+```

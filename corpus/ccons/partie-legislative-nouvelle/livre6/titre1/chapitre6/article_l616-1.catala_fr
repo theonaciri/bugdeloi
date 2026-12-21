@@ -1,0 +1,157 @@
+#### Article L616-1|LEGIARTI000032224762
+
+Tout professionnel communique au consommateur, selon des modalités fixées par décret en Conseil d'Etat, les coordonnées du ou des médiateurs compétents dont il relève. Le professionnel est également tenu de fournir cette même information au consommateur, dès lors qu'un litige n'a pas pu être réglé dans le cadre d'une réclamation préalable directement introduite auprès de ses services.
+
+Interface `ConsommationL616_1InformationMédiateur@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de professionnel de la personne, l'état de la communication des coordonnées des médiateurs compétents, l'issue de la réclamation préalable directement introduite auprès des services du professionnel et l'état de la communication de la même information après un litige non réglé. La sortie qualifie chaque obligation d'information (`L616_1HorsChamp`, `L616_1Respectée`, `L616_1NonRespectée`, `L616_1SansObjet` ou `L616_1ÀQualifier`) ; les modalités fixées par décret en Conseil d'Etat restent hors du calcul.
+
+```catala
+déclaration énumération ConsommationL616_1ÉtatInformation:
+  -- L616_1InformationCommuniquée
+  -- L616_1InformationManquante
+  -- L616_1InformationInconnue
+
+déclaration énumération ConsommationL616_1IssueRéclamation:
+  -- L616_1RéclamationNonRéglée
+  -- L616_1RéclamationRégléeOuSansRéclamationPréalable
+  -- L616_1RéclamationSituationInconnue
+
+déclaration énumération ConsommationL616_1Issue:
+  -- L616_1HorsChamp
+  -- L616_1Respectée
+  -- L616_1NonRespectée
+  -- L616_1SansObjet
+  -- L616_1ÀQualifier
+
+déclaration champ d'application ConsommationL616_1InformationMédiateur:
+  entrée date_d_application contenu date
+  entrée la_personne_est_un_professionnel contenu booléen
+  entrée état_de_la_communication_des_coordonnées_des_médiateurs_compétents contenu ConsommationL616_1ÉtatInformation
+  entrée issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel contenu ConsommationL616_1IssueRéclamation
+  entrée état_de_la_communication_de_la_même_information_après_litige_non_réglé contenu ConsommationL616_1ÉtatInformation
+  résultat obligation_de_communiquer_les_coordonnées contenu ConsommationL616_1Issue
+  résultat obligation_de_fournir_la_même_information_après_litige_non_réglé contenu ConsommationL616_1Issue
+  interne issue_de_la_communication_des_coordonnées contenu ConsommationL616_1Issue
+  interne issue_de_la_communication_de_la_même_information contenu ConsommationL616_1Issue
+
+champ d'application ConsommationL616_1InformationMédiateur:
+  # LEGIARTI000032224762, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L616-1, premier alinéa : le professionnel communique au consommateur les coordonnées du ou des médiateurs compétents dont il relève ; les modalités fixées par décret en Conseil d'Etat restent hors du calcul.
+  définition issue_de_la_communication_des_coordonnées égal à
+    selon état_de_la_communication_des_coordonnées_des_médiateurs_compétents sous forme
+    -- L616_1InformationCommuniquée : L616_1Respectée
+    -- L616_1InformationManquante : L616_1NonRespectée
+    -- L616_1InformationInconnue : L616_1ÀQualifier
+
+  # Article L616-1, premier alinéa : l'obligation de communiquer ne vaut que pour un professionnel.
+  définition obligation_de_communiquer_les_coordonnées égal à
+    si non la_personne_est_un_professionnel alors L616_1HorsChamp
+    sinon issue_de_la_communication_des_coordonnées
+
+  # Article L616-1, second alinéa : le professionnel fournit la même information dès qu'un litige n'a pas pu être réglé dans le cadre d'une réclamation préalable directement introduite auprès de ses services.
+  définition issue_de_la_communication_de_la_même_information égal à
+    selon état_de_la_communication_de_la_même_information_après_litige_non_réglé sous forme
+    -- L616_1InformationCommuniquée : L616_1Respectée
+    -- L616_1InformationManquante : L616_1NonRespectée
+    -- L616_1InformationInconnue : L616_1ÀQualifier
+
+  # Article L616-1, second alinéa : la seconde obligation ne vaut que pour un professionnel et suppose une réclamation préalable non réglée.
+  définition obligation_de_fournir_la_même_information_après_litige_non_réglé égal à
+    si non la_personne_est_un_professionnel alors L616_1HorsChamp
+    sinon si issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel = L616_1RéclamationRégléeOuSansRéclamationPréalable alors L616_1SansObjet
+    sinon si issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel = L616_1RéclamationSituationInconnue alors L616_1ÀQualifier
+    sinon issue_de_la_communication_de_la_même_information
+
+#[test]
+déclaration champ d'application TestConsommationL616_1ProfessionnelRéclamationNonRéglée:
+  cas champ d'application ConsommationL616_1InformationMédiateur
+
+champ d'application TestConsommationL616_1ProfessionnelRéclamationNonRéglée:
+  # LEGIARTI000032224762, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; professionnel, coordonnées communiquées, réclamation non réglée puis information manquante.
+  définition cas.la_personne_est_un_professionnel égal à vrai
+  définition cas.état_de_la_communication_des_coordonnées_des_médiateurs_compétents égal à L616_1InformationCommuniquée
+  définition cas.issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel égal à L616_1RéclamationNonRéglée
+  définition cas.état_de_la_communication_de_la_même_information_après_litige_non_réglé égal à L616_1InformationManquante
+  assertion cas.obligation_de_communiquer_les_coordonnées = L616_1Respectée
+  assertion cas.obligation_de_fournir_la_même_information_après_litige_non_réglé = L616_1NonRespectée
+
+#[test]
+déclaration champ d'application TestConsommationL616_1NonProfessionnel:
+  cas champ d'application ConsommationL616_1InformationMédiateur
+
+champ d'application TestConsommationL616_1NonProfessionnel:
+  # LEGIARTI000032224762, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne n'est pas un professionnel, l'article ne la régit pas.
+  définition cas.la_personne_est_un_professionnel égal à faux
+  définition cas.état_de_la_communication_des_coordonnées_des_médiateurs_compétents égal à L616_1InformationCommuniquée
+  définition cas.issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel égal à L616_1RéclamationNonRéglée
+  définition cas.état_de_la_communication_de_la_même_information_après_litige_non_réglé égal à L616_1InformationManquante
+  assertion cas.obligation_de_communiquer_les_coordonnées = L616_1HorsChamp
+  assertion cas.obligation_de_fournir_la_même_information_après_litige_non_réglé = L616_1HorsChamp
+
+#[test]
+déclaration champ d'application TestConsommationL616_1InformationManquante:
+  cas champ d'application ConsommationL616_1InformationMédiateur
+
+champ d'application TestConsommationL616_1InformationManquante:
+  # LEGIARTI000032224762, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; coordonnées manquantes puis information communiquée après une réclamation non réglée.
+  définition cas.la_personne_est_un_professionnel égal à vrai
+  définition cas.état_de_la_communication_des_coordonnées_des_médiateurs_compétents égal à L616_1InformationManquante
+  définition cas.issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel égal à L616_1RéclamationNonRéglée
+  définition cas.état_de_la_communication_de_la_même_information_après_litige_non_réglé égal à L616_1InformationCommuniquée
+  assertion cas.obligation_de_communiquer_les_coordonnées = L616_1NonRespectée
+  assertion cas.obligation_de_fournir_la_même_information_après_litige_non_réglé = L616_1Respectée
+
+#[test]
+déclaration champ d'application TestConsommationL616_1InformationInconnue:
+  cas champ d'application ConsommationL616_1InformationMédiateur
+
+champ d'application TestConsommationL616_1InformationInconnue:
+  # LEGIARTI000032224762, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux informations sont inconnues.
+  définition cas.la_personne_est_un_professionnel égal à vrai
+  définition cas.état_de_la_communication_des_coordonnées_des_médiateurs_compétents égal à L616_1InformationInconnue
+  définition cas.issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel égal à L616_1RéclamationNonRéglée
+  définition cas.état_de_la_communication_de_la_même_information_après_litige_non_réglé égal à L616_1InformationInconnue
+  assertion cas.obligation_de_communiquer_les_coordonnées = L616_1ÀQualifier
+  assertion cas.obligation_de_fournir_la_même_information_après_litige_non_réglé = L616_1ÀQualifier
+
+#[test]
+déclaration champ d'application TestConsommationL616_1RéclamationRégléeOuSansRéclamationPréalable:
+  cas champ d'application ConsommationL616_1InformationMédiateur
+
+champ d'application TestConsommationL616_1RéclamationRégléeOuSansRéclamationPréalable:
+  # LEGIARTI000032224762, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la réclamation a été réglée, la seconde obligation est sans objet.
+  définition cas.la_personne_est_un_professionnel égal à vrai
+  définition cas.état_de_la_communication_des_coordonnées_des_médiateurs_compétents égal à L616_1InformationCommuniquée
+  définition cas.issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel égal à L616_1RéclamationRégléeOuSansRéclamationPréalable
+  définition cas.état_de_la_communication_de_la_même_information_après_litige_non_réglé égal à L616_1InformationManquante
+  assertion cas.obligation_de_communiquer_les_coordonnées = L616_1Respectée
+  assertion cas.obligation_de_fournir_la_même_information_après_litige_non_réglé = L616_1SansObjet
+
+#[test]
+déclaration champ d'application TestConsommationL616_1RéclamationSituationInconnue:
+  cas champ d'application ConsommationL616_1InformationMédiateur
+
+champ d'application TestConsommationL616_1RéclamationSituationInconnue:
+  # LEGIARTI000032224762, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la situation de la réclamation est inconnue.
+  définition cas.la_personne_est_un_professionnel égal à vrai
+  définition cas.état_de_la_communication_des_coordonnées_des_médiateurs_compétents égal à L616_1InformationManquante
+  définition cas.issue_de_la_réclamation_préalable_directement_introduite_auprès_des_services_du_professionnel égal à L616_1RéclamationSituationInconnue
+  définition cas.état_de_la_communication_de_la_même_information_après_litige_non_réglé égal à L616_1InformationCommuniquée
+  assertion cas.obligation_de_communiquer_les_coordonnées = L616_1NonRespectée
+  assertion cas.obligation_de_fournir_la_même_information_après_litige_non_réglé = L616_1ÀQualifier
+```

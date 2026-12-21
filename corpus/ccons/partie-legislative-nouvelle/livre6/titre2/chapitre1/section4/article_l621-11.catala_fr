@@ -1,0 +1,121 @@
+#### Article L621-11|LEGIARTI000032224725
+
+La juridiction saisie peut ordonner la diffusion, par tous moyens appropriés, de l'information au public du jugement rendu. Lorsqu'elle ordonne l'affichage de l'information en application du présent alinéa, il est procédé à celui-ci dans les conditions prévues par l'article 131-35 du code pénal. Cette diffusion a lieu aux frais de la partie qui succombe ou du condamné ou de l'association qui s'est constituée partie civile lorsque les poursuites engagées à son initiative ont donné lieu à une décision de relaxe.
+
+Interface `CconsL621_11@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+Les entrées constatent l’exercice de la faculté de diffusion et les circonstances de la charge des frais ; la sortie répartit ces frais entre l’association partie civile, la partie qui succombe ou le condamné, ou les laisse à qualifier.
+
+```catala
+déclaration énumération CconsL621_11RepartitionDesFrais:
+  -- CconsL621_11FraisAChargeDeLAssociation
+  -- CconsL621_11FraisAChargeDeLaPartieQuiSuccombeOuDuCondamne
+  -- CconsL621_11HorsChamp
+  -- CconsL621_11ÀQualifier
+
+déclaration champ d'application CconsL621_11:
+  entrée date_d_application contenu date
+  entrée diffusion_du_jugement_ordonnee contenu booléen
+  entrée association_s_est_constituee_partie_civile contenu booléen
+  entrée poursuites_engagees_a_l_initiative_de_l_association contenu booléen
+  entrée decision_de_relaxe contenu booléen
+  entrée partie_qui_succombe_ou_condamne_identifiee contenu booléen
+  résultat partie_supportant_les_frais_de_diffusion contenu CconsL621_11RepartitionDesFrais
+
+champ d'application CconsL621_11:
+  # LEGIARTI000032224725, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # LEGIARTI000032224725, première phrase : la charge des frais n'est calculée que si la diffusion a été ordonnée.
+  définition partie_supportant_les_frais_de_diffusion égal à
+    si non diffusion_du_jugement_ordonnee alors CconsL621_11HorsChamp
+    # LEGIARTI000032224725, troisième phrase : l'association partie civile supporte les frais lorsque les poursuites engagées à son initiative ont donné lieu à une relaxe.
+    sinon si association_s_est_constituee_partie_civile et poursuites_engagees_a_l_initiative_de_l_association et decision_de_relaxe alors CconsL621_11FraisAChargeDeLAssociation
+    # LEGIARTI000032224725, troisième phrase : à défaut, la partie qui succombe ou le condamné supporte les frais.
+    sinon si partie_qui_succombe_ou_condamne_identifiee alors CconsL621_11FraisAChargeDeLaPartieQuiSuccombeOuDuCondamne
+    # LEGIARTI000032224725, troisième phrase : le texte ne désigne aucune personne pour supporter les frais.
+    sinon CconsL621_11ÀQualifier
+
+#[test]
+déclaration champ d'application TestCconsL621_11AssociationPartieCivile:
+  article champ d'application CconsL621_11
+
+champ d'application TestCconsL621_11AssociationPartieCivile:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'association réunit les trois conditions et l'emporte sur la partie identifiée.
+  définition article.date_d_application égal à |2016-07-01|
+  définition article.diffusion_du_jugement_ordonnee égal à vrai
+  définition article.association_s_est_constituee_partie_civile égal à vrai
+  définition article.poursuites_engagees_a_l_initiative_de_l_association égal à vrai
+  définition article.decision_de_relaxe égal à vrai
+  définition article.partie_qui_succombe_ou_condamne_identifiee égal à vrai
+  assertion article.partie_supportant_les_frais_de_diffusion = CconsL621_11FraisAChargeDeLAssociation
+
+#[test]
+déclaration champ d'application TestCconsL621_11DiffusionNonOrdonnee:
+  article champ d'application CconsL621_11
+
+champ d'application TestCconsL621_11DiffusionNonOrdonnee:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la diffusion n'a pas été ordonnée, les autres constatations sont sans effet.
+  définition article.date_d_application égal à |2016-07-01|
+  définition article.diffusion_du_jugement_ordonnee égal à faux
+  définition article.association_s_est_constituee_partie_civile égal à vrai
+  définition article.poursuites_engagees_a_l_initiative_de_l_association égal à vrai
+  définition article.decision_de_relaxe égal à vrai
+  définition article.partie_qui_succombe_ou_condamne_identifiee égal à vrai
+  assertion article.partie_supportant_les_frais_de_diffusion = CconsL621_11HorsChamp
+
+#[test]
+déclaration champ d'application TestCconsL621_11AssociationNonConstituee:
+  article champ d'application CconsL621_11
+
+champ d'application TestCconsL621_11AssociationNonConstituee:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'association n'est pas partie civile, la partie identifiée supporte les frais.
+  définition article.date_d_application égal à |2016-07-01|
+  définition article.diffusion_du_jugement_ordonnee égal à vrai
+  définition article.association_s_est_constituee_partie_civile égal à faux
+  définition article.poursuites_engagees_a_l_initiative_de_l_association égal à vrai
+  définition article.decision_de_relaxe égal à vrai
+  définition article.partie_qui_succombe_ou_condamne_identifiee égal à vrai
+  assertion article.partie_supportant_les_frais_de_diffusion = CconsL621_11FraisAChargeDeLaPartieQuiSuccombeOuDuCondamne
+
+#[test]
+déclaration champ d'application TestCconsL621_11PoursuitesNonInitieesParAssociation:
+  article champ d'application CconsL621_11
+
+champ d'application TestCconsL621_11PoursuitesNonInitieesParAssociation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les poursuites ne sont pas à l'initiative de l'association, la partie identifiée supporte les frais.
+  définition article.date_d_application égal à |2016-07-01|
+  définition article.diffusion_du_jugement_ordonnee égal à vrai
+  définition article.association_s_est_constituee_partie_civile égal à vrai
+  définition article.poursuites_engagees_a_l_initiative_de_l_association égal à faux
+  définition article.decision_de_relaxe égal à vrai
+  définition article.partie_qui_succombe_ou_condamne_identifiee égal à vrai
+  assertion article.partie_supportant_les_frais_de_diffusion = CconsL621_11FraisAChargeDeLaPartieQuiSuccombeOuDuCondamne
+
+#[test]
+déclaration champ d'application TestCconsL621_11AbsenceDeRelaxe:
+  article champ d'application CconsL621_11
+
+champ d'application TestCconsL621_11AbsenceDeRelaxe:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute de relaxe, la partie identifiée supporte les frais.
+  définition article.date_d_application égal à |2016-07-01|
+  définition article.diffusion_du_jugement_ordonnee égal à vrai
+  définition article.association_s_est_constituee_partie_civile égal à vrai
+  définition article.poursuites_engagees_a_l_initiative_de_l_association égal à vrai
+  définition article.decision_de_relaxe égal à faux
+  définition article.partie_qui_succombe_ou_condamne_identifiee égal à vrai
+  assertion article.partie_supportant_les_frais_de_diffusion = CconsL621_11FraisAChargeDeLaPartieQuiSuccombeOuDuCondamne
+
+#[test]
+déclaration champ d'application TestCconsL621_11AucunePartieIdentifiee:
+  article champ d'application CconsL621_11
+
+champ d'application TestCconsL621_11AucunePartieIdentifiee:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune personne n'est identifiée, la sortie reste à qualifier.
+  définition article.date_d_application égal à |2016-07-01|
+  définition article.diffusion_du_jugement_ordonnee égal à vrai
+  définition article.association_s_est_constituee_partie_civile égal à faux
+  définition article.poursuites_engagees_a_l_initiative_de_l_association égal à vrai
+  définition article.decision_de_relaxe égal à vrai
+  définition article.partie_qui_succombe_ou_condamne_identifiee égal à faux
+  assertion article.partie_supportant_les_frais_de_diffusion = CconsL621_11ÀQualifier
+```

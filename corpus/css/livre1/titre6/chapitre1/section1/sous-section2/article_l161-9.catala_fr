@@ -1,0 +1,131 @@
+#### Article L161-9|LEGIARTI000031686642
+
+En cas de reprise du travail, les personnes bénéficiaires de la prestation partagée d'éducation de l'enfant prévue à l'article L. 531-4 du titre III du livre V du code de la sécurité sociale, ou du congé parental d'éducation prévu à l'article L. 122-28-1 du code du travail, retrouvent leurs droits aux prestations en espèces de l'assurance maladie, maternité, invalidité et décès, pendant une période fixée par décret. En cas de non-reprise du travail à l'issue du congé parental d'éducation, en raison d'une maladie ou d'une nouvelle maternité, les personnes retrouvent leurs droits aux prestations en espèces du régime antérieur au congé parental d'éducation dont elles relevaient. Ces dispositions s'appliquent pendant la durée de l'arrêt de travail pour cause de maladie ou du congé légal de maternité postérieur au congé parental. Lors de la reprise du travail à l'issue du congé de maladie ou de maternité, les personnes susmentionnées retrouvent leurs droits aux prestations pendant une période fixée par décret.
+
+Interface `L161_9@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération L161_9Evenement:
+  -- L161_9RepriseDuTravail
+  -- L161_9NonReprisePourMaladie
+  -- L161_9NonReprisePourNouvelleMaternite
+  -- L161_9RepriseApresArretOuMaternite
+  -- L161_9AutreEvenement
+
+déclaration énumération L161_9Droits:
+  -- L161_9DroitsOuverts
+  -- L161_9DroitsNonOuverts
+  -- L161_9DroitsSansObjet
+
+déclaration champ d'application L161_9:
+  entrée date_d_application contenu date
+  entrée beneficiaire_de_la_prestation_partagee_ou_du_conge_parental contenu booléen
+  entrée evenement contenu L161_9Evenement
+  résultat droits_aux_prestations_en_especes contenu L161_9Droits
+  résultat duree_des_droits_fixee_par_decret contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application L161_9:
+  # LEGIARTI000031686642, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article L161-9 : les prestations en espèces ne sont en cause que pour une personne bénéficiaire de la prestation partagée d’éducation de l’enfant ou du congé parental.
+  définition droits_aux_prestations_en_especes sous condition non beneficiaire_de_la_prestation_partagee_ou_du_conge_parental conséquence égal à L161_9DroitsSansObjet
+
+  # CSS, article L161-9, première phrase : en cas de reprise du travail, les bénéficiaires retrouvent leurs droits aux prestations en espèces.
+  définition droits_aux_prestations_en_especes sous condition beneficiaire_de_la_prestation_partagee_ou_du_conge_parental et evenement = L161_9RepriseDuTravail conséquence égal à L161_9DroitsOuverts
+
+  # CSS, article L161-9, deuxième phrase : en cas de non-reprise à l’issue du congé parental en raison d’une maladie, les droits du régime antérieur sont retrouvés.
+  définition droits_aux_prestations_en_especes sous condition beneficiaire_de_la_prestation_partagee_ou_du_conge_parental et evenement = L161_9NonReprisePourMaladie conséquence égal à L161_9DroitsOuverts
+
+  # CSS, article L161-9, deuxième phrase : en cas de non-reprise à l’issue du congé parental en raison d’une nouvelle maternité, les droits du régime antérieur sont retrouvés.
+  définition droits_aux_prestations_en_especes sous condition beneficiaire_de_la_prestation_partagee_ou_du_conge_parental et evenement = L161_9NonReprisePourNouvelleMaternite conséquence égal à L161_9DroitsOuverts
+
+  # CSS, article L161-9, quatrième phrase : lors de la reprise du travail à l’issue du congé de maladie ou de maternité, les droits aux prestations sont retrouvés.
+  définition droits_aux_prestations_en_especes sous condition beneficiaire_de_la_prestation_partagee_ou_du_conge_parental et evenement = L161_9RepriseApresArretOuMaternite conséquence égal à L161_9DroitsOuverts
+
+  # CSS, article L161-9 ; fiche d’analyse N1 : un autre événement n’ouvre pas les droits.
+  définition droits_aux_prestations_en_especes sous condition beneficiaire_de_la_prestation_partagee_ou_du_conge_parental et evenement = L161_9AutreEvenement conséquence égal à L161_9DroitsNonOuverts
+
+  # Article L161-9 ; fiche d’analyse N1 : la durée est renvoyée au décret lorsque les droits aux prestations en espèces sont ouverts, et ne l’est pas dans les autres cas.
+  définition duree_des_droits_fixee_par_decret égal à droits_aux_prestations_en_especes = L161_9DroitsOuverts
+
+#[test]
+déclaration champ d'application TestL161_9RepriseDuTravail:
+  cas champ d'application L161_9
+
+champ d'application TestL161_9RepriseDuTravail:
+  # LEGIARTI000031686642, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; droits ouverts et durée renvoyée au décret.
+  définition cas.beneficiaire_de_la_prestation_partagee_ou_du_conge_parental égal à vrai
+  définition cas.evenement égal à L161_9RepriseDuTravail
+  assertion cas.droits_aux_prestations_en_especes = L161_9DroitsOuverts
+  assertion cas.duree_des_droits_fixee_par_decret = vrai
+
+#[test]
+déclaration champ d'application TestL161_9NonBeneficiaire:
+  cas champ d'application L161_9
+
+champ d'application TestL161_9NonBeneficiaire:
+  # LEGIARTI000031686642, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : personne non bénéficiaire avec un événement de reprise ; droits sans objet et durée non fixée par décret.
+  définition cas.beneficiaire_de_la_prestation_partagee_ou_du_conge_parental égal à faux
+  définition cas.evenement égal à L161_9RepriseDuTravail
+  assertion cas.droits_aux_prestations_en_especes = L161_9DroitsSansObjet
+  assertion cas.duree_des_droits_fixee_par_decret = faux
+
+#[test]
+déclaration champ d'application TestL161_9NonReprisePourMaladie:
+  cas champ d'application L161_9
+
+champ d'application TestL161_9NonReprisePourMaladie:
+  # LEGIARTI000031686642, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : bénéficiaire et non-reprise pour maladie ; droits ouverts et durée renvoyée au décret.
+  définition cas.beneficiaire_de_la_prestation_partagee_ou_du_conge_parental égal à vrai
+  définition cas.evenement égal à L161_9NonReprisePourMaladie
+  assertion cas.droits_aux_prestations_en_especes = L161_9DroitsOuverts
+  assertion cas.duree_des_droits_fixee_par_decret = vrai
+
+#[test]
+déclaration champ d'application TestL161_9NonReprisePourNouvelleMaternite:
+  cas champ d'application L161_9
+
+champ d'application TestL161_9NonReprisePourNouvelleMaternite:
+  # LEGIARTI000031686642, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : bénéficiaire et non-reprise pour nouvelle maternité ; droits ouverts et durée renvoyée au décret.
+  définition cas.beneficiaire_de_la_prestation_partagee_ou_du_conge_parental égal à vrai
+  définition cas.evenement égal à L161_9NonReprisePourNouvelleMaternite
+  assertion cas.droits_aux_prestations_en_especes = L161_9DroitsOuverts
+  assertion cas.duree_des_droits_fixee_par_decret = vrai
+
+#[test]
+déclaration champ d'application TestL161_9RepriseApresArretOuMaternite:
+  cas champ d'application L161_9
+
+champ d'application TestL161_9RepriseApresArretOuMaternite:
+  # LEGIARTI000031686642, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : bénéficiaire et reprise après arrêt ou maternité ; droits ouverts et durée renvoyée au décret.
+  définition cas.beneficiaire_de_la_prestation_partagee_ou_du_conge_parental égal à vrai
+  définition cas.evenement égal à L161_9RepriseApresArretOuMaternite
+  assertion cas.droits_aux_prestations_en_especes = L161_9DroitsOuverts
+  assertion cas.duree_des_droits_fixee_par_decret = vrai
+
+#[test]
+déclaration champ d'application TestL161_9AutreEvenement:
+  cas champ d'application L161_9
+
+champ d'application TestL161_9AutreEvenement:
+  # LEGIARTI000031686642, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : bénéficiaire et autre événement ; droits non ouverts et durée non fixée par décret.
+  définition cas.beneficiaire_de_la_prestation_partagee_ou_du_conge_parental égal à vrai
+  définition cas.evenement égal à L161_9AutreEvenement
+  assertion cas.droits_aux_prestations_en_especes = L161_9DroitsNonOuverts
+  assertion cas.duree_des_droits_fixee_par_decret = faux
+```

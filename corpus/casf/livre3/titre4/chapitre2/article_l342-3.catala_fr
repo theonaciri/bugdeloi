@@ -1,0 +1,95 @@
+#### Article L342-3|LEGIARTI000031728161
+
+Le socle de prestations prévu au troisième alinéa de l'article L. 342-2 fait l'objet d'un prix global. Toute clause prévoyant un prix distinct pour une prestation relevant du socle de prestations est réputée non écrite. Le prix du socle de prestations et les prix des autres prestations d'hébergement sont librement fixés lors de la signature du contrat. Ils varient ensuite, dans des conditions fixées par décret, dans la limite d'un pourcentage fixé au 1er janvier de chaque année par arrêté des ministres chargés des personnes âgées et de l'économie, compte tenu de l'évolution des coûts de la construction et des loyers, des produits alimentaires et des services et du taux d'évolution des retraites de base prévu à l'article L. 161-23-1 du code de la sécurité sociale. Le conseil de la vie sociale est consulté au moins une fois par an sur le niveau du prix du socle de prestations et sur le prix des autres prestations d'hébergement ainsi qu'à chaque création d'une nouvelle prestation. Pour les établissements relevant du 3° de l'article L. 342-1 du présent code, le prix du socle de prestations pris en compte dans le calcul de la part de redevance assimilable au loyer et aux charges locatives récupérables évolue conformément à ce que prévoit la convention conclue au titre de l'aide personnalisée au logement ; seules les autres prestations évoluent en fonction de l'arrêté interministériel mentionné au deuxième alinéa du présent article. Lorsqu'une des prestations offertes est choisie par un résident postérieurement à la signature du contrat ou à la création de cette prestation, son prix est celui qui figure dans le document contractuel mentionné à l'article L. 342-2, majoré, le cas échéant, dans la limite des pourcentages de variation autorisés depuis la date de signature du contrat ou de la création de la prestation si celle-ci est postérieure.
+
+Interface `L342_3@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+Le champ d'application reçoit le prix global du socle, l'éventuelle clause de prix distinct, le pourcentage annuel autorisé et les éléments propres à la prestation choisie ; il rend la clause réputée non écrite et les prix maximaux correspondants.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application L342_3:
+  entrée date_d_application contenu date
+  entrée prix_du_socle_au_contrat contenu argent
+  entrée prix_distinct_prévu_pour_une_prestation_du_socle contenu booléen
+  entrée pourcentage_de_variation_autorisé contenu décimal
+  entrée prestation_choisie_après_signature_ou_création contenu booléen
+  entrée prix_de_la_prestation_au_document_contractuel contenu argent
+  entrée variation_autorisée_depuis_signature_ou_création contenu décimal
+  résultat clause_de_prix_distinct_réputée_non_écrite contenu booléen
+  résultat prix_maximal_du_socle contenu argent
+  résultat prix_maximal_de_la_prestation_choisie contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application L342_3:
+  # LEGIARTI000031728161, version applicable du 2015-12-30 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+
+  # Article L342-3 : toute clause prévoyant un prix distinct pour une prestation du socle est réputée non écrite.
+  définition clause_de_prix_distinct_réputée_non_écrite égal à prix_distinct_prévu_pour_une_prestation_du_socle
+
+  # Article L342-3 : le prix du socle varie dans la limite du pourcentage fixé annuellement.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal.
+  définition prix_maximal_du_socle égal à prix_du_socle_au_contrat * (1,0 + pourcentage_de_variation_autorisé)
+
+  # Article L342-3 : prestation choisie après signature ou création, prix du document contractuel majoré dans la limite des variations autorisées.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit d'un argent par un décimal.
+  définition prix_maximal_de_la_prestation_choisie sous condition prestation_choisie_après_signature_ou_création conséquence égal à prix_de_la_prestation_au_document_contractuel * (1,0 + variation_autorisée_depuis_signature_ou_création)
+
+  # Article L342-3 : à défaut de choix postérieur, le prix est celui fixé lors de la signature du contrat.
+  définition prix_maximal_de_la_prestation_choisie sous condition non prestation_choisie_après_signature_ou_création conséquence égal à prix_de_la_prestation_au_document_contractuel
+
+#[test]
+déclaration champ d'application TestL342_3Applicable:
+  bénéficiaire champ d'application L342_3
+
+champ d'application TestL342_3Applicable:
+  # LEGIARTI000031728161, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € × (1 + 10 %) = 1 100 €.
+  définition bénéficiaire.prix_du_socle_au_contrat égal à 1 000 €
+  définition bénéficiaire.prix_distinct_prévu_pour_une_prestation_du_socle égal à faux
+  définition bénéficiaire.pourcentage_de_variation_autorisé égal à 10%
+  définition bénéficiaire.prestation_choisie_après_signature_ou_création égal à faux
+  définition bénéficiaire.prix_de_la_prestation_au_document_contractuel égal à 500 €
+  définition bénéficiaire.variation_autorisée_depuis_signature_ou_création égal à 5%
+  assertion bénéficiaire.clause_de_prix_distinct_réputée_non_écrite = faux
+  assertion bénéficiaire.prix_maximal_du_socle = 1 100 €
+  assertion bénéficiaire.prix_maximal_de_la_prestation_choisie = 500 €
+
+#[test]
+déclaration champ d'application TestL342_3ClausePrixDistinct:
+  bénéficiaire champ d'application L342_3
+
+champ d'application TestL342_3ClausePrixDistinct:
+  # LEGIARTI000031728161, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la clause de prix distinct est réputée non écrite.
+  définition bénéficiaire.prix_du_socle_au_contrat égal à 1 000 €
+  définition bénéficiaire.prix_distinct_prévu_pour_une_prestation_du_socle égal à vrai
+  définition bénéficiaire.pourcentage_de_variation_autorisé égal à 10%
+  définition bénéficiaire.prestation_choisie_après_signature_ou_création égal à faux
+  définition bénéficiaire.prix_de_la_prestation_au_document_contractuel égal à 500 €
+  définition bénéficiaire.variation_autorisée_depuis_signature_ou_création égal à 5%
+  assertion bénéficiaire.clause_de_prix_distinct_réputée_non_écrite = vrai
+  assertion bénéficiaire.prix_maximal_du_socle = 1 100 €
+  assertion bénéficiaire.prix_maximal_de_la_prestation_choisie = 500 €
+
+#[test]
+déclaration champ d'application TestL342_3PrestationChoisieApresSignature:
+  bénéficiaire champ d'application L342_3
+
+champ d'application TestL342_3PrestationChoisieApresSignature:
+  # LEGIARTI000031728161, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2015-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € × (1 + 5 %) = 525 €.
+  définition bénéficiaire.prix_du_socle_au_contrat égal à 1 000 €
+  définition bénéficiaire.prix_distinct_prévu_pour_une_prestation_du_socle égal à faux
+  définition bénéficiaire.pourcentage_de_variation_autorisé égal à 10%
+  définition bénéficiaire.prestation_choisie_après_signature_ou_création égal à vrai
+  définition bénéficiaire.prix_de_la_prestation_au_document_contractuel égal à 500 €
+  définition bénéficiaire.variation_autorisée_depuis_signature_ou_création égal à 5%
+  assertion bénéficiaire.clause_de_prix_distinct_réputée_non_écrite = faux
+  assertion bénéficiaire.prix_maximal_du_socle = 1 100 €
+  assertion bénéficiaire.prix_maximal_de_la_prestation_choisie = 525 €
+```

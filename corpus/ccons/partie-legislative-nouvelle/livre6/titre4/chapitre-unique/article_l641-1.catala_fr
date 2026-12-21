@@ -1,0 +1,80 @@
+#### Article L641-1|LEGIARTI000032224624
+
+Tout manquement aux obligations d'information mentionnées aux articles L. 616-1 et L. 616-2 est passible d'une amende administrative dont le montant ne peut excéder 3 000 euros pour une personne physique et 15 000 euros pour une personne morale dans les conditions prévues au chapitre II du titre II du livre V.
+
+Interface `CconsL641_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'existence d'un manquement aux obligations d'information des articles L. 616-1 et L. 616-2 et la qualité de son auteur ; la sortie indique si ce manquement est passible d'une amende administrative et en donne le plafond (3 000 € pour une personne physique, 15 000 € pour une personne morale), ou `Absent` à défaut de manquement.
+
+```catala
+déclaration énumération CconsL641_1Qualite:
+  -- CconsL641_1PersonnePhysique
+  -- CconsL641_1PersonneMorale
+
+déclaration champ d'application CconsL641_1:
+  entrée date_d_application contenu date
+  entrée manquement_obligations_information_articles_l616_1_et_l616_2 contenu booléen
+  entrée qualite_de_l_auteur_du_manquement contenu CconsL641_1Qualite
+  résultat manquement_passible_d_une_amende_administrative contenu booléen
+  résultat plafond_de_l_amende_administrative contenu optionnel de argent
+  interne plafond_selon_qualite contenu optionnel de argent
+
+champ d'application CconsL641_1:
+  # LEGIARTI000032224624, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L641-1, alinéa unique : tout manquement aux obligations d'information mentionnées aux articles L. 616-1 et L. 616-2 est passible d'une amende administrative.
+  définition manquement_passible_d_une_amende_administrative égal à manquement_obligations_information_articles_l616_1_et_l616_2
+
+  # Article L641-1, alinéa unique : le montant ne peut excéder 3 000 euros pour une personne physique et 15 000 euros pour une personne morale.
+  définition plafond_selon_qualite égal à
+    selon qualite_de_l_auteur_du_manquement sous forme
+    # Article L641-1, alinéa unique : 3 000 euros pour une personne physique.
+    -- CconsL641_1PersonnePhysique : Présent contenu 3 000 €
+    # Article L641-1, alinéa unique : 15 000 euros pour une personne morale.
+    -- CconsL641_1PersonneMorale : Présent contenu 15 000 €
+
+  # Article L641-1, alinéa unique : l'amende n'est due qu'en cas de manquement ; à défaut, aucun plafond ne s'applique (pas de montant par défaut).
+  définition plafond_de_l_amende_administrative égal à
+    si manquement_obligations_information_articles_l616_1_et_l616_2 alors plafond_selon_qualite
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestCconsL641_1ManquementPersonnePhysique:
+  cas champ d'application CconsL641_1
+
+champ d'application TestCconsL641_1ManquementPersonnePhysique:
+  # LEGIARTI000032224624, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : manquement établi, auteur personne physique ; plafond attendu 3 000 €.
+  définition cas.manquement_obligations_information_articles_l616_1_et_l616_2 égal à vrai
+  définition cas.qualite_de_l_auteur_du_manquement égal à CconsL641_1PersonnePhysique
+  assertion cas.manquement_passible_d_une_amende_administrative = vrai
+  assertion cas.plafond_de_l_amende_administrative = Présent contenu 3 000 €
+
+#[test]
+déclaration champ d'application TestCconsL641_1ManquementPersonneMorale:
+  cas champ d'application CconsL641_1
+
+champ d'application TestCconsL641_1ManquementPersonneMorale:
+  # LEGIARTI000032224624, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : manquement établi, auteur personne morale ; plafond attendu 15 000 €.
+  définition cas.manquement_obligations_information_articles_l616_1_et_l616_2 égal à vrai
+  définition cas.qualite_de_l_auteur_du_manquement égal à CconsL641_1PersonneMorale
+  assertion cas.manquement_passible_d_une_amende_administrative = vrai
+  assertion cas.plafond_de_l_amende_administrative = Présent contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestCconsL641_1SansManquement:
+  cas champ d'application CconsL641_1
+
+champ d'application TestCconsL641_1SansManquement:
+  # LEGIARTI000032224624, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucun manquement établi ; aucune amende et aucun plafond par défaut (pas 0 €).
+  définition cas.manquement_obligations_information_articles_l616_1_et_l616_2 égal à faux
+  définition cas.qualite_de_l_auteur_du_manquement égal à CconsL641_1PersonnePhysique
+  assertion cas.manquement_passible_d_une_amende_administrative = faux
+  assertion cas.plafond_de_l_amende_administrative = Absent
+```

@@ -1,0 +1,64 @@
+#### Article L742-5|LEGIARTI000032224368
+
+Si la situation du débiteur l'exige, le juge l'invite à solliciter une mesure d'aide ou d'action sociale, notamment une mesure d'accompagnement social personnalisé, dans les conditions prévues par le livre II du code de l'action sociale et des familles.
+
+Interface `ConsoL742_5@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et, s'il a pu l'apprécier, la situation du débiteur qui exigerait une mesure d'aide ou d'action sociale. La sortie dit si le juge invite le débiteur à solliciter une telle mesure (`InvitationDue`), ne l'invite pas (`InvitationNonDue`) ou si l'appréciation manque (`InvitationAQualifier`) ; elle ne constate ni la demande du débiteur ni la réalisation de la mesure, dont les conditions relèvent du livre II du code de l'action sociale et des familles (non reproduit).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL742_5InvitationAMesureDAideOuDActionSociale:
+  -- InvitationDue
+  -- InvitationNonDue
+  -- InvitationAQualifier
+
+déclaration champ d'application ConsoL742_5:
+  entrée date_d_application contenu date
+  entrée appréciation_situation_du_debiteur_exigeant_une_mesure_d_aide_ou_d_action_sociale contenu optionnel de booléen
+  résultat invitation_a_solliciter_une_mesure_d_aide_ou_d_action_sociale contenu ConsoL742_5InvitationAMesureDAideOuDActionSociale
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL742_5:
+  # LEGIARTI000032224368, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L742-5 : « Si la situation du débiteur l'exige, le juge l'invite à solliciter une mesure d'aide ou d'action sociale… » ; l'absence d'appréciation laisse l'invitation à qualifier.
+  définition invitation_a_solliciter_une_mesure_d_aide_ou_d_action_sociale égal à
+    selon appréciation_situation_du_debiteur_exigeant_une_mesure_d_aide_ou_d_action_sociale sous forme
+    -- Absent : InvitationAQualifier
+    -- Présent contenu exigence : si exigence alors InvitationDue sinon InvitationNonDue
+
+#[test]
+déclaration champ d'application TestConsoL742_5InvitationDue:
+  cas champ d'application ConsoL742_5
+
+champ d'application TestConsoL742_5InvitationDue:
+  # LEGIARTI000032224368, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : appréciation positive fournie, absente du texte ; l'invitation est due.
+  définition cas.appréciation_situation_du_debiteur_exigeant_une_mesure_d_aide_ou_d_action_sociale égal à Présent contenu vrai
+  assertion cas.invitation_a_solliciter_une_mesure_d_aide_ou_d_action_sociale = InvitationDue
+
+#[test]
+déclaration champ d'application TestConsoL742_5InvitationNonDue:
+  cas champ d'application ConsoL742_5
+
+champ d'application TestConsoL742_5InvitationNonDue:
+  # LEGIARTI000032224368, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : appréciation négative fournie, absente du texte ; l'invitation n'est pas due.
+  définition cas.appréciation_situation_du_debiteur_exigeant_une_mesure_d_aide_ou_d_action_sociale égal à Présent contenu faux
+  assertion cas.invitation_a_solliciter_une_mesure_d_aide_ou_d_action_sociale = InvitationNonDue
+
+#[test]
+déclaration champ d'application TestConsoL742_5InvitationAQualifier:
+  cas champ d'application ConsoL742_5
+
+champ d'application TestConsoL742_5InvitationAQualifier:
+  # LEGIARTI000032224368, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : appréciation non fournie ; l'invitation reste à qualifier.
+  définition cas.appréciation_situation_du_debiteur_exigeant_une_mesure_d_aide_ou_d_action_sociale égal à Absent
+  assertion cas.invitation_a_solliciter_une_mesure_d_aide_ou_d_action_sociale = InvitationAQualifier
+```

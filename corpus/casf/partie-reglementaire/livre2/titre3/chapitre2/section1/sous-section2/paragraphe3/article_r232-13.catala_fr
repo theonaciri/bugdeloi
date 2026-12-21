@@ -1,0 +1,171 @@
+#### Article R232-13|LEGIARTI000032148004
+
+Le refus exprès du bénéficiaire, mentionné à l'article L. 232-6, de recourir à un service prestataire d'aide à domicile, est formulé par écrit sur le plan d'aide soumis à l'acceptation de l'intéressé dans les conditions prévues à l'article R. 232-7.
+
+Interface `CasfR232_13@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'état du refus du bénéficiaire et, pour chaque condition de forme de l'article R. 232-13 (refus écrit sur le plan d'aide, plan soumis à l'acceptation de l'intéressé dans les conditions de l'article R. 232-7), l'état présente, manquante ou inconnue. La sortie indique si un refus exprès est régulièrement formulé, irrégulièrement formulé, hors champ ou reste à qualifier.
+
+```catala
+déclaration énumération CasfR232_13Refus:
+  -- CasfR232_13RefusExprès
+  -- CasfR232_13RefusNonExprèsOuAbsent
+  -- CasfR232_13RefusInconnu
+
+déclaration énumération CasfR232_13ÉtatForme:
+  -- CasfR232_13FormePrésente
+  -- CasfR232_13FormeManquante
+  -- CasfR232_13FormeInconnue
+
+déclaration énumération CasfR232_13Issue:
+  -- CasfR232_13RefusRégulièrementFormulé
+  -- CasfR232_13RefusIrrégulièrementFormulé
+  -- CasfR232_13HorsChamp
+  -- CasfR232_13ÀQualifier
+
+déclaration champ d'application CasfR232_13:
+  entrée date_d_application contenu date
+  entrée refus_de_recourir_à_un_service_prestataire_à_domicile contenu CasfR232_13Refus
+  entrée caractère_écrit_sur_le_plan_d_aide contenu CasfR232_13ÉtatForme
+  entrée plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 contenu CasfR232_13ÉtatForme
+  résultat régularité_du_refus_exprès contenu CasfR232_13Issue
+
+champ d'application CasfR232_13:
+  # LEGIARTI000032148004, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # Article R232-13, alinéa unique : l'article ne règle que la formulation du refus exprès ; un refus non exprès ou absent est hors champ.
+  # Article R232-13, alinéa unique : le refus doit être écrit sur le plan d'aide soumis à l'acceptation dans les conditions de
+  # l'article R. 232-7 ; une condition de forme manquante est connue avant toute condition inconnue.
+  définition régularité_du_refus_exprès égal à
+    selon refus_de_recourir_à_un_service_prestataire_à_domicile sous forme
+    -- CasfR232_13RefusNonExprèsOuAbsent : CasfR232_13HorsChamp
+    -- CasfR232_13RefusInconnu : CasfR232_13ÀQualifier
+    -- CasfR232_13RefusExprès : (selon caractère_écrit_sur_le_plan_d_aide sous forme
+      -- CasfR232_13FormeManquante : CasfR232_13RefusIrrégulièrementFormulé
+      -- CasfR232_13FormePrésente : (selon plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 sous forme
+        -- CasfR232_13FormeManquante : CasfR232_13RefusIrrégulièrementFormulé
+        -- CasfR232_13FormePrésente : CasfR232_13RefusRégulièrementFormulé
+        -- CasfR232_13FormeInconnue : CasfR232_13ÀQualifier)
+      -- CasfR232_13FormeInconnue : (selon plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 sous forme
+        -- CasfR232_13FormeManquante : CasfR232_13RefusIrrégulièrementFormulé
+        -- CasfR232_13FormePrésente : CasfR232_13ÀQualifier
+        -- CasfR232_13FormeInconnue : CasfR232_13ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCasfR232_13RefusRégulier:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13RefusRégulier:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus exprès, écrit sur le plan d'aide soumis à l'acceptation ; le refus est régulièrement formulé.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormePrésente
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormePrésente
+  assertion cas.régularité_du_refus_exprès = CasfR232_13RefusRégulièrementFormulé
+
+#[test]
+déclaration champ d'application TestCasfR232_13CaractèreManquant:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13CaractèreManquant:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus exprès, mais le caractère écrit sur le plan d'aide manque ; le refus est irrégulièrement formulé.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormeManquante
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormePrésente
+  assertion cas.régularité_du_refus_exprès = CasfR232_13RefusIrrégulièrementFormulé
+
+#[test]
+déclaration champ d'application TestCasfR232_13PlanManquant:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13PlanManquant:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus exprès et écrit, mais le plan n'est pas soumis à l'acceptation ; le refus est irrégulièrement formulé.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormePrésente
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormeManquante
+  assertion cas.régularité_du_refus_exprès = CasfR232_13RefusIrrégulièrementFormulé
+
+#[test]
+déclaration champ d'application TestCasfR232_13ManquantPrimantSurInconnu:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13ManquantPrimantSurInconnu:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : une condition manque et l'autre est inconnue ; la condition manquante l'emporte, le refus est irrégulièrement formulé.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormeManquante
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormeInconnue
+  assertion cas.régularité_du_refus_exprès = CasfR232_13RefusIrrégulièrementFormulé
+
+#[test]
+déclaration champ d'application TestCasfR232_13CaractèreInconnu:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13CaractèreInconnu:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus exprès, plan soumis à l'acceptation, mais on ignore si le refus est écrit ; à qualifier.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormeInconnue
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormePrésente
+  assertion cas.régularité_du_refus_exprès = CasfR232_13ÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR232_13PlanInconnu:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13PlanInconnu:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus exprès et écrit, mais on ignore si le plan est soumis à l'acceptation ; à qualifier.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormePrésente
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormeInconnue
+  assertion cas.régularité_du_refus_exprès = CasfR232_13ÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR232_13FormesInconnues:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13FormesInconnues:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus exprès, mais les deux conditions de forme sont inconnues ; à qualifier.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusExprès
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormeInconnue
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormeInconnue
+  assertion cas.régularité_du_refus_exprès = CasfR232_13ÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR232_13RefusNonExprès:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13RefusNonExprès:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : refus non exprès ou absent ; l'article ne le règle pas, il est hors champ.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusNonExprèsOuAbsent
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormePrésente
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormePrésente
+  assertion cas.régularité_du_refus_exprès = CasfR232_13HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR232_13RefusInconnu:
+  cas champ d'application CasfR232_13
+
+champ d'application TestCasfR232_13RefusInconnu:
+  # LEGIARTI000032148004, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : on ignore si le refus est exprès ; à qualifier.
+  définition cas.refus_de_recourir_à_un_service_prestataire_à_domicile égal à CasfR232_13RefusInconnu
+  définition cas.caractère_écrit_sur_le_plan_d_aide égal à CasfR232_13FormePrésente
+  définition cas.plan_d_aide_soumis_à_l_acceptation_de_l_intéressé_dans_les_conditions_prévues_à_l_article_R232_7 égal à CasfR232_13FormePrésente
+  assertion cas.régularité_du_refus_exprès = CasfR232_13ÀQualifier
+```

@@ -1,0 +1,117 @@
+#### Article L371-1|LEGIARTI000031686663
+
+Le titulaire d'une rente ou d'une allocation allouée en vertu d'une des dispositions des législations sur les accidents du travail et maladies professionnelles applicables aux professions non agricoles qui correspond à une incapacité de travail au moins égale à un taux minimum a droit à la prise en charge de ses frais de santé en cas de maladie et de maternité, dans les conditions prévues à l'article L. 160-14.
+
+Interface `PriseEnChargeFraisDeSantéL371_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, l’indication que la personne est titulaire d’une rente ou allocation AT/MP des professions non agricoles, et les taux d’incapacité de travail et minimum lorsqu’ils sont connus. La sortie dit si le droit à la prise en charge des frais de santé est ouvert, non ouvert, reste à qualifier faute de taux, ou si la personne est hors champ ; les conditions de prise en charge de l’article L. 160-14 ne sont pas reproduites.
+
+```catala
+déclaration énumération PriseEnChargeFraisDeSantéL371_1Droit:
+  -- DroitÀLaPriseEnChargeOuvert
+  -- DroitNonOuvert
+  -- DroitÀQualifier
+  -- DroitHorsChamp
+
+déclaration champ d'application PriseEnChargeFraisDeSantéL371_1:
+  entrée date_d_application contenu date
+  entrée titulaire_d_une_rente_ou_allocation_at_mp_non_agricole contenu booléen
+  entrée taux_d_incapacité_de_travail contenu optionnel de décimal
+  entrée taux_minimum contenu optionnel de décimal
+  résultat droit_à_la_prise_en_charge_des_frais_de_santé contenu PriseEnChargeFraisDeSantéL371_1Droit
+
+champ d'application PriseEnChargeFraisDeSantéL371_1:
+  # LEGIARTI000031686663, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L371-1, alinéa unique : la personne n'est pas titulaire d'une rente ou allocation AT/MP des professions non agricoles.
+  définition droit_à_la_prise_en_charge_des_frais_de_santé sous condition non titulaire_d_une_rente_ou_allocation_at_mp_non_agricole conséquence égal à DroitHorsChamp
+
+  # Article L371-1, alinéa unique : « une incapacité de travail au moins égale à un taux minimum » ; si le taux d'incapacité ou le taux minimum n'est pas connu, le droit reste à qualifier.
+  définition droit_à_la_prise_en_charge_des_frais_de_santé sous condition titulaire_d_une_rente_ou_allocation_at_mp_non_agricole conséquence égal à
+    selon taux_d_incapacité_de_travail sous forme
+    -- Absent : DroitÀQualifier
+    -- Présent contenu taux_incapacite :
+      (selon taux_minimum sous forme
+      -- Absent : DroitÀQualifier
+      -- Présent contenu taux_plancher :
+        si taux_incapacite >= taux_plancher alors DroitÀLaPriseEnChargeOuvert sinon DroitNonOuvert)
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisDeSantéL371_1HorsChamp:
+  cas champ d'application PriseEnChargeFraisDeSantéL371_1
+
+champ d'application TestPriseEnChargeFraisDeSantéL371_1HorsChamp:
+  # LEGIARTI000031686663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne n'étant pas titulaire d'une rente ou allocation AT/MP non agricole, les taux sont sans effet.
+  définition cas.titulaire_d_une_rente_ou_allocation_at_mp_non_agricole égal à faux
+  définition cas.taux_d_incapacité_de_travail égal à Présent contenu 50%
+  définition cas.taux_minimum égal à Présent contenu 40%
+  assertion cas.droit_à_la_prise_en_charge_des_frais_de_santé = DroitHorsChamp
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisDeSantéL371_1TauxIncapaciteAbsent:
+  cas champ d'application PriseEnChargeFraisDeSantéL371_1
+
+champ d'application TestPriseEnChargeFraisDeSantéL371_1TauxIncapaciteAbsent:
+  # LEGIARTI000031686663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux d'incapacité n'est pas connu, le droit reste à qualifier.
+  définition cas.titulaire_d_une_rente_ou_allocation_at_mp_non_agricole égal à vrai
+  définition cas.taux_d_incapacité_de_travail égal à Absent
+  définition cas.taux_minimum égal à Présent contenu 40%
+  assertion cas.droit_à_la_prise_en_charge_des_frais_de_santé = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisDeSantéL371_1TauxMinimumAbsent:
+  cas champ d'application PriseEnChargeFraisDeSantéL371_1
+
+champ d'application TestPriseEnChargeFraisDeSantéL371_1TauxMinimumAbsent:
+  # LEGIARTI000031686663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux minimum n'est pas fourni, le droit reste à qualifier.
+  définition cas.titulaire_d_une_rente_ou_allocation_at_mp_non_agricole égal à vrai
+  définition cas.taux_d_incapacité_de_travail égal à Présent contenu 50%
+  définition cas.taux_minimum égal à Absent
+  assertion cas.droit_à_la_prise_en_charge_des_frais_de_santé = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisDeSantéL371_1DroitOuvert:
+  cas champ d'application PriseEnChargeFraisDeSantéL371_1
+
+champ d'application TestPriseEnChargeFraisDeSantéL371_1DroitOuvert:
+  # LEGIARTI000031686663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 % est au-dessus du taux minimum de 40 %.
+  définition cas.titulaire_d_une_rente_ou_allocation_at_mp_non_agricole égal à vrai
+  définition cas.taux_d_incapacité_de_travail égal à Présent contenu 50%
+  définition cas.taux_minimum égal à Présent contenu 40%
+  assertion cas.droit_à_la_prise_en_charge_des_frais_de_santé = DroitÀLaPriseEnChargeOuvert
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisDeSantéL371_1EgaliteDesTaux:
+  cas champ d'application PriseEnChargeFraisDeSantéL371_1
+
+champ d'application TestPriseEnChargeFraisDeSantéL371_1EgaliteDesTaux:
+  # LEGIARTI000031686663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'égalité est admise (« au moins égale »).
+  définition cas.titulaire_d_une_rente_ou_allocation_at_mp_non_agricole égal à vrai
+  définition cas.taux_d_incapacité_de_travail égal à Présent contenu 40%
+  définition cas.taux_minimum égal à Présent contenu 40%
+  assertion cas.droit_à_la_prise_en_charge_des_frais_de_santé = DroitÀLaPriseEnChargeOuvert
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisDeSantéL371_1DroitNonOuvert:
+  cas champ d'application PriseEnChargeFraisDeSantéL371_1
+
+champ d'application TestPriseEnChargeFraisDeSantéL371_1DroitNonOuvert:
+  # LEGIARTI000031686663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 % est strictement inférieur au taux minimum de 40 %.
+  définition cas.titulaire_d_une_rente_ou_allocation_at_mp_non_agricole égal à vrai
+  définition cas.taux_d_incapacité_de_travail égal à Présent contenu 30%
+  définition cas.taux_minimum égal à Présent contenu 40%
+  assertion cas.droit_à_la_prise_en_charge_des_frais_de_santé = DroitNonOuvert
+```

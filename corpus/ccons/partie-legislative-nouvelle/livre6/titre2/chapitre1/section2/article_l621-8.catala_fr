@@ -1,0 +1,150 @@
+#### Article L621-8|LEGIARTI000032224733
+
+Lorsqu'il est saisi en application de l'article L. 621-7, le juge peut ordonner, le cas échéant sous astreinte, la suppression d'une clause illicite ou abusive dans tout contrat ou type de contrat proposé ou destiné au consommateur ou dans tout contrat en cours d'exécution. Les associations et les organismes mentionnés à l'article L. 621-7 peuvent également demander au juge de déclarer que cette clause est réputée non écrite dans tous les contrats identiques conclus par le même professionnel avec des consommateurs, et de lui ordonner d'en informer à ses frais les consommateurs concernés par tous moyens appropriés.
+
+Interface `CconsL621_8@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CconsL621_8FaculteDeSuppression:
+  -- CconsL621_8SuppressionOuverteAvecAstreinteEventuelle
+  -- CconsL621_8SuppressionNonOuverte
+  -- CconsL621_8SuppressionHorsChamp
+  -- CconsL621_8SuppressionÀQualifier
+
+déclaration énumération CconsL621_8FaculteDeDemande:
+  -- CconsL621_8DemandeOuverte
+  -- CconsL621_8DemandeNonOuverte
+  -- CconsL621_8DemandeHorsChamp
+  -- CconsL621_8DemandeÀQualifier
+
+déclaration champ d'application CconsL621_8:
+  entrée date_d_application contenu date
+  entrée juge_saisi_en_application_de_l_article_l621_7 contenu booléen
+  entrée appréciation_clause_illicite_ou_abusive contenu optionnel de booléen
+  entrée clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea contenu booléen
+  entrée association_ou_organisme_mentionne_a_l_article_l621_7 contenu booléen
+  résultat faculte_de_suppression_par_le_juge contenu CconsL621_8FaculteDeSuppression
+  résultat faculte_de_demande_des_associations_et_organismes contenu CconsL621_8FaculteDeDemande
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CconsL621_8:
+  # LEGIARTI000032224733, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L621-8, premier alinéa : hors saisine au titre de l’article L. 621-7 ou hors contrat visé, la suppression n’est pas dans le champ.
+  définition faculte_de_suppression_par_le_juge égal à
+    si non juge_saisi_en_application_de_l_article_l621_7 ou non clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea alors
+      CconsL621_8SuppressionHorsChamp
+    sinon
+      selon appréciation_clause_illicite_ou_abusive sous forme
+      -- Absent : CconsL621_8SuppressionÀQualifier
+      -- Présent contenu appréciation :
+        si appréciation alors
+          CconsL621_8SuppressionOuverteAvecAstreinteEventuelle
+        sinon
+          CconsL621_8SuppressionNonOuverte
+
+  # Article L621-8, second alinéa : même champ et même appréciation, la qualité d’association ou d’organisme mentionné à l’article L. 621-7 conditionne en plus la demande.
+  définition faculte_de_demande_des_associations_et_organismes égal à
+    si non juge_saisi_en_application_de_l_article_l621_7 ou non clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea ou non association_ou_organisme_mentionne_a_l_article_l621_7 alors
+      CconsL621_8DemandeHorsChamp
+    sinon
+      selon appréciation_clause_illicite_ou_abusive sous forme
+      -- Absent : CconsL621_8DemandeÀQualifier
+      -- Présent contenu appréciation :
+        si appréciation alors
+          CconsL621_8DemandeOuverte
+        sinon
+          CconsL621_8DemandeNonOuverte
+
+#[test]
+déclaration champ d'application TestCconsL621_8FacultesOuvertes:
+  cas champ d'application CconsL621_8
+
+champ d'application TestCconsL621_8FacultesOuvertes:
+  # LEGIARTI000032224733, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : juge saisi, clause visée, appréciation présente et vraie, association mentionnée ; les deux facultés sont ouvertes.
+  définition cas.juge_saisi_en_application_de_l_article_l621_7 égal à vrai
+  définition cas.appréciation_clause_illicite_ou_abusive égal à Présent contenu vrai
+  définition cas.clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea égal à vrai
+  définition cas.association_ou_organisme_mentionne_a_l_article_l621_7 égal à vrai
+  assertion cas.faculte_de_suppression_par_le_juge = CconsL621_8SuppressionOuverteAvecAstreinteEventuelle
+  assertion cas.faculte_de_demande_des_associations_et_organismes = CconsL621_8DemandeOuverte
+
+#[test]
+déclaration champ d'application TestCconsL621_8JugeNonSaisi:
+  cas champ d'application CconsL621_8
+
+champ d'application TestCconsL621_8JugeNonSaisi:
+  # LEGIARTI000032224733, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seul le juge est hors saisine ; les autres conditions restent réunies.
+  définition cas.juge_saisi_en_application_de_l_article_l621_7 égal à faux
+  définition cas.appréciation_clause_illicite_ou_abusive égal à Présent contenu vrai
+  définition cas.clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea égal à vrai
+  définition cas.association_ou_organisme_mentionne_a_l_article_l621_7 égal à vrai
+  assertion cas.faculte_de_suppression_par_le_juge = CconsL621_8SuppressionHorsChamp
+  assertion cas.faculte_de_demande_des_associations_et_organismes = CconsL621_8DemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestCconsL621_8ClauseHorsChamp:
+  cas champ d'application CconsL621_8
+
+champ d'application TestCconsL621_8ClauseHorsChamp:
+  # LEGIARTI000032224733, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seule la clause est hors du contrat ou type de contrat visé.
+  définition cas.juge_saisi_en_application_de_l_article_l621_7 égal à vrai
+  définition cas.appréciation_clause_illicite_ou_abusive égal à Présent contenu vrai
+  définition cas.clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea égal à faux
+  définition cas.association_ou_organisme_mentionne_a_l_article_l621_7 égal à vrai
+  assertion cas.faculte_de_suppression_par_le_juge = CconsL621_8SuppressionHorsChamp
+  assertion cas.faculte_de_demande_des_associations_et_organismes = CconsL621_8DemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestCconsL621_8AppreciationAbsente:
+  cas champ d'application CconsL621_8
+
+champ d'application TestCconsL621_8AppreciationAbsente:
+  # LEGIARTI000032224733, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’appréciation de la clause illicite ou abusive manque.
+  définition cas.juge_saisi_en_application_de_l_article_l621_7 égal à vrai
+  définition cas.appréciation_clause_illicite_ou_abusive égal à Absent
+  définition cas.clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea égal à vrai
+  définition cas.association_ou_organisme_mentionne_a_l_article_l621_7 égal à vrai
+  assertion cas.faculte_de_suppression_par_le_juge = CconsL621_8SuppressionÀQualifier
+  assertion cas.faculte_de_demande_des_associations_et_organismes = CconsL621_8DemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestCconsL621_8AppreciationFausse:
+  cas champ d'application CconsL621_8
+
+champ d'application TestCconsL621_8AppreciationFausse:
+  # LEGIARTI000032224733, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la clause n’est ni illicite ni abusive.
+  définition cas.juge_saisi_en_application_de_l_article_l621_7 égal à vrai
+  définition cas.appréciation_clause_illicite_ou_abusive égal à Présent contenu faux
+  définition cas.clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea égal à vrai
+  définition cas.association_ou_organisme_mentionne_a_l_article_l621_7 égal à vrai
+  assertion cas.faculte_de_suppression_par_le_juge = CconsL621_8SuppressionNonOuverte
+  assertion cas.faculte_de_demande_des_associations_et_organismes = CconsL621_8DemandeNonOuverte
+
+#[test]
+déclaration champ d'application TestCconsL621_8AssociationNonMentionnee:
+  cas champ d'application CconsL621_8
+
+champ d'application TestCconsL621_8AssociationNonMentionnee:
+  # LEGIARTI000032224733, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le demandeur n’est pas une association ou un organisme mentionné ; la faculté du juge reste indépendante.
+  définition cas.juge_saisi_en_application_de_l_article_l621_7 égal à vrai
+  définition cas.appréciation_clause_illicite_ou_abusive égal à Présent contenu vrai
+  définition cas.clause_dans_un_contrat_ou_type_de_contrat_vise_par_l_alinea égal à vrai
+  définition cas.association_ou_organisme_mentionne_a_l_article_l621_7 égal à faux
+  assertion cas.faculte_de_suppression_par_le_juge = CconsL621_8SuppressionOuverteAvecAstreinteEventuelle
+  assertion cas.faculte_de_demande_des_associations_et_organismes = CconsL621_8DemandeHorsChamp
+```

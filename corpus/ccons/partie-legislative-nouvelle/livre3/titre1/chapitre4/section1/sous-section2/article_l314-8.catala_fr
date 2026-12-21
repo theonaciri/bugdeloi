@@ -1,0 +1,124 @@
+#### Article L314-8|LEGIARTI000032225820
+
+Des mesures transitoires, dérogeant aux dispositions de l'article L. 314-6, peuvent être mises en œuvre par le ministre chargé de l'économie, sur proposition motivée du gouverneur de la Banque de France, pour une période ne pouvant excéder huit trimestres consécutifs, en cas de : -variation d'une ampleur exceptionnelle du coût des ressources des établissements de crédit et des sociétés de financement ; -modifications de la définition des opérations de même nature mentionnées à l'article L. 314-6.
+
+Interface `ConsoL314_8@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'existence d'une proposition motivée du gouverneur de la Banque de France, l'appréciation optionnelle de la variation exceptionnelle du coût des ressources, l'éventuelle modification de la définition des opérations de même nature et la durée optionnelle de la période. La sortie indique si une mesure transitoire est possible (ou reste à qualifier) et si la durée connue respecte la limite de huit trimestres consécutifs.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL314_8Possibilité:
+  -- ConsoL314_8MesurePossible
+  -- ConsoL314_8MesureNonAutorisée
+  -- ConsoL314_8MesureÀQualifier
+
+déclaration énumération ConsoL314_8ConformitéDurée:
+  -- ConsoL314_8DuréeConforme
+  -- ConsoL314_8DuréeExcessive
+  -- ConsoL314_8DuréeÀQualifier
+
+déclaration champ d'application ConsoL314_8:
+  entrée date_d_application contenu date
+  entrée proposition_motivée_du_gouverneur_de_la_Banque_de_France contenu booléen
+  entrée appréciation_variation_d_ampleur_exceptionnelle contenu optionnel de booléen
+  entrée modifications_de_la_définition_des_opérations_de_même_nature contenu booléen
+  entrée durée_de_la_période_en_trimestres contenu optionnel de entier
+  résultat mesure_transitoire_possible contenu ConsoL314_8Possibilité
+  résultat durée_de_la_période_conforme contenu ConsoL314_8ConformitéDurée
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application ConsoL314_8:
+  # LEGIARTI000032225820, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L314-8 : « Des mesures transitoires [...] peuvent être mises en œuvre par le ministre chargé de l'économie, sur proposition motivée du gouverneur de la Banque de France [...] en cas de : -variation d'une ampleur exceptionnelle du coût des ressources [...] ; -modifications de la définition des opérations de même nature [...] ».
+  définition mesure_transitoire_possible égal à
+    si non proposition_motivée_du_gouverneur_de_la_Banque_de_France alors ConsoL314_8MesureNonAutorisée
+    sinon si modifications_de_la_définition_des_opérations_de_même_nature alors ConsoL314_8MesurePossible
+    sinon si appréciation_variation_d_ampleur_exceptionnelle = Présent contenu vrai alors ConsoL314_8MesurePossible
+    sinon si appréciation_variation_d_ampleur_exceptionnelle = Présent contenu faux alors ConsoL314_8MesureNonAutorisée
+    # Absent : la variation n'est pas qualifiée, la mesure reste à qualifier.
+    sinon ConsoL314_8MesureÀQualifier
+
+  # Article L314-8 : « pour une période ne pouvant excéder huit trimestres consécutifs ».
+  définition durée_de_la_période_conforme égal à
+    selon durée_de_la_période_en_trimestres sous forme
+    -- Présent contenu nombre_de_trimestres : si nombre_de_trimestres <= 8 alors ConsoL314_8DuréeConforme sinon ConsoL314_8DuréeExcessive
+    -- Absent : ConsoL314_8DuréeÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL314_8ModificationsEtDureeALaBorne:
+  cas champ d'application ConsoL314_8
+
+champ d'application TestConsoL314_8ModificationsEtDureeALaBorne:
+  # LEGIARTI000032225820, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les modifications de la définition suffisent, durée de huit trimestres (borne haute).
+  définition cas.proposition_motivée_du_gouverneur_de_la_Banque_de_France égal à vrai
+  définition cas.appréciation_variation_d_ampleur_exceptionnelle égal à Présent contenu faux
+  définition cas.modifications_de_la_définition_des_opérations_de_même_nature égal à vrai
+  définition cas.durée_de_la_période_en_trimestres égal à Présent contenu 8
+  assertion cas.mesure_transitoire_possible = ConsoL314_8MesurePossible
+  assertion cas.durée_de_la_période_conforme = ConsoL314_8DuréeConforme
+
+#[test]
+déclaration champ d'application TestConsoL314_8VariationExceptionnelleEtDureeExcessive:
+  cas champ d'application ConsoL314_8
+
+champ d'application TestConsoL314_8VariationExceptionnelleEtDureeExcessive:
+  # LEGIARTI000032225820, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la variation exceptionnelle suffit, durée de neuf trimestres (au-delà de la borne).
+  définition cas.proposition_motivée_du_gouverneur_de_la_Banque_de_France égal à vrai
+  définition cas.appréciation_variation_d_ampleur_exceptionnelle égal à Présent contenu vrai
+  définition cas.modifications_de_la_définition_des_opérations_de_même_nature égal à faux
+  définition cas.durée_de_la_période_en_trimestres égal à Présent contenu 9
+  assertion cas.mesure_transitoire_possible = ConsoL314_8MesurePossible
+  assertion cas.durée_de_la_période_conforme = ConsoL314_8DuréeExcessive
+
+#[test]
+déclaration champ d'application TestConsoL314_8VariationEcarteeEtDureeInconnue:
+  cas champ d'application ConsoL314_8
+
+champ d'application TestConsoL314_8VariationEcarteeEtDureeInconnue:
+  # LEGIARTI000032225820, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun motif établi, durée non connue.
+  définition cas.proposition_motivée_du_gouverneur_de_la_Banque_de_France égal à vrai
+  définition cas.appréciation_variation_d_ampleur_exceptionnelle égal à Présent contenu faux
+  définition cas.modifications_de_la_définition_des_opérations_de_même_nature égal à faux
+  définition cas.durée_de_la_période_en_trimestres égal à Absent
+  assertion cas.mesure_transitoire_possible = ConsoL314_8MesureNonAutorisée
+  assertion cas.durée_de_la_période_conforme = ConsoL314_8DuréeÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL314_8VariationNonQualifiee:
+  cas champ d'application ConsoL314_8
+
+champ d'application TestConsoL314_8VariationNonQualifiee:
+  # LEGIARTI000032225820, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation absente et modifications absentes, durée de trois trimestres.
+  définition cas.proposition_motivée_du_gouverneur_de_la_Banque_de_France égal à vrai
+  définition cas.appréciation_variation_d_ampleur_exceptionnelle égal à Absent
+  définition cas.modifications_de_la_définition_des_opérations_de_même_nature égal à faux
+  définition cas.durée_de_la_période_en_trimestres égal à Présent contenu 3
+  assertion cas.mesure_transitoire_possible = ConsoL314_8MesureÀQualifier
+  assertion cas.durée_de_la_période_conforme = ConsoL314_8DuréeConforme
+
+#[test]
+déclaration champ d'application TestConsoL314_8SansProposition:
+  cas champ d'application ConsoL314_8
+
+champ d'application TestConsoL314_8SansProposition:
+  # LEGIARTI000032225820, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; proposition motivée absente, durée de sept trimestres.
+  définition cas.proposition_motivée_du_gouverneur_de_la_Banque_de_France égal à faux
+  définition cas.appréciation_variation_d_ampleur_exceptionnelle égal à Absent
+  définition cas.modifications_de_la_définition_des_opérations_de_même_nature égal à faux
+  définition cas.durée_de_la_période_en_trimestres égal à Présent contenu 7
+  assertion cas.mesure_transitoire_possible = ConsoL314_8MesureNonAutorisée
+  assertion cas.durée_de_la_période_conforme = ConsoL314_8DuréeConforme
+```

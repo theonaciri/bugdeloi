@@ -1,0 +1,138 @@
+#### Article L312-61|LEGIARTI000032226053
+
+Lorsqu'une carte de paiement émise par un établissement de crédit est associée soit à un compte de dépôt et à un crédit renouvelable, soit à un compte de paiement et à un crédit renouvelable, la publicité portant sur cette carte informe le consommateur des modalités d'utilisation du crédit.
+
+Interface `ConsoL312_61PubliciteCarteAssociée@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+La carte n'ouvre le champ que si elle est émise par un établissement de crédit et associée à un compte de dépôt ou de paiement avec un crédit renouvelable ; `issue` distingue ensuite l'absence de publicité de la conformité de l'information.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL312_61Association:
+  -- ConsoL312_61CompteDépôtEtCréditRenouvelable
+  -- ConsoL312_61CompteDePaiementEtCréditRenouvelable
+  -- ConsoL312_61AutreAssociationOuAucune
+
+déclaration énumération ConsoL312_61Issue:
+  -- ConsoL312_61HorsChamp
+  -- ConsoL312_61SansObjet
+  -- ConsoL312_61Respectée
+  -- ConsoL312_61NonRespectée
+
+déclaration champ d'application ConsoL312_61PubliciteCarteAssociée:
+  entrée date_d_application contenu date
+  entrée carte_de_paiement_émise_par_un_établissement_de_crédit contenu booléen
+  entrée association_de_la_carte contenu ConsoL312_61Association
+  entrée publicité_portant_sur_la_carte contenu booléen
+  entrée publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit contenu booléen
+  résultat issue contenu ConsoL312_61Issue
+  interne dans_le_champ contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL312_61PubliciteCarteAssociée:
+  # LEGIARTI000032226053, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032226053, alinéa unique : le champ suppose une carte émise par un établissement de crédit et associée à un compte de dépôt ou de paiement avec un crédit renouvelable.
+  définition dans_le_champ égal à
+    selon association_de_la_carte sous forme
+    -- ConsoL312_61CompteDépôtEtCréditRenouvelable : carte_de_paiement_émise_par_un_établissement_de_crédit
+    -- ConsoL312_61CompteDePaiementEtCréditRenouvelable : carte_de_paiement_émise_par_un_établissement_de_crédit
+    -- ConsoL312_61AutreAssociationOuAucune : faux
+
+  # LEGIARTI000032226053, alinéa unique : hors de ces conditions, l'article ne s'applique pas.
+  définition issue sous condition non dans_le_champ conséquence égal à ConsoL312_61HorsChamp
+
+  # LEGIARTI000032226053, alinéa unique : dans le champ, l'absence de publicité sur la carte est sans objet.
+  définition issue sous condition dans_le_champ et (non publicité_portant_sur_la_carte) conséquence égal à ConsoL312_61SansObjet
+
+  # LEGIARTI000032226053, alinéa unique : la publicité informe le consommateur des modalités d'utilisation du crédit.
+  définition issue sous condition dans_le_champ et publicité_portant_sur_la_carte et publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit conséquence égal à ConsoL312_61Respectée
+
+  # LEGIARTI000032226053, alinéa unique : à défaut de cette information, la publicité n'est pas respectée.
+  définition issue sous condition dans_le_champ et publicité_portant_sur_la_carte et (non publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit) conséquence égal à ConsoL312_61NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_61PubliciteCarteAssocieeRespecteeDepot:
+  essai champ d'application ConsoL312_61PubliciteCarteAssociée
+
+champ d'application TestConsoL312_61PubliciteCarteAssocieeRespecteeDepot:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compte de dépôt avec crédit renouvelable et publicité informative.
+  # LEGIARTI000032226053, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  définition essai.carte_de_paiement_émise_par_un_établissement_de_crédit égal à vrai
+  définition essai.association_de_la_carte égal à ConsoL312_61CompteDépôtEtCréditRenouvelable
+  définition essai.publicité_portant_sur_la_carte égal à vrai
+  définition essai.publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit égal à vrai
+  assertion essai.issue = ConsoL312_61Respectée
+
+#[test]
+déclaration champ d'application TestConsoL312_61PubliciteCarteAssocieeRespecteePaiement:
+  essai champ d'application ConsoL312_61PubliciteCarteAssociée
+
+champ d'application TestConsoL312_61PubliciteCarteAssocieeRespecteePaiement:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compte de paiement avec crédit renouvelable et publicité informative.
+  # LEGIARTI000032226053, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  définition essai.carte_de_paiement_émise_par_un_établissement_de_crédit égal à vrai
+  définition essai.association_de_la_carte égal à ConsoL312_61CompteDePaiementEtCréditRenouvelable
+  définition essai.publicité_portant_sur_la_carte égal à vrai
+  définition essai.publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit égal à vrai
+  assertion essai.issue = ConsoL312_61Respectée
+
+#[test]
+déclaration champ d'application TestConsoL312_61PubliciteCarteAssocieeNonRespectee:
+  essai champ d'application ConsoL312_61PubliciteCarteAssociée
+
+champ d'application TestConsoL312_61PubliciteCarteAssocieeNonRespectee:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publicité présente mais information absente.
+  # LEGIARTI000032226053, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  définition essai.carte_de_paiement_émise_par_un_établissement_de_crédit égal à vrai
+  définition essai.association_de_la_carte égal à ConsoL312_61CompteDépôtEtCréditRenouvelable
+  définition essai.publicité_portant_sur_la_carte égal à vrai
+  définition essai.publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit égal à faux
+  assertion essai.issue = ConsoL312_61NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_61PubliciteCarteAssocieeSansObjet:
+  essai champ d'application ConsoL312_61PubliciteCarteAssociée
+
+champ d'application TestConsoL312_61PubliciteCarteAssocieeSansObjet:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune publicité sur la carte, l'information est sans incidence.
+  # LEGIARTI000032226053, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  définition essai.carte_de_paiement_émise_par_un_établissement_de_crédit égal à vrai
+  définition essai.association_de_la_carte égal à ConsoL312_61CompteDépôtEtCréditRenouvelable
+  définition essai.publicité_portant_sur_la_carte égal à faux
+  définition essai.publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit égal à vrai
+  assertion essai.issue = ConsoL312_61SansObjet
+
+#[test]
+déclaration champ d'application TestConsoL312_61PubliciteCarteAssocieeHorsChampCarte:
+  essai champ d'application ConsoL312_61PubliciteCarteAssociée
+
+champ d'application TestConsoL312_61PubliciteCarteAssocieeHorsChampCarte:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte non émise par un établissement de crédit, association pourtant prévue.
+  # LEGIARTI000032226053, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  définition essai.carte_de_paiement_émise_par_un_établissement_de_crédit égal à faux
+  définition essai.association_de_la_carte égal à ConsoL312_61CompteDépôtEtCréditRenouvelable
+  définition essai.publicité_portant_sur_la_carte égal à vrai
+  définition essai.publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit égal à vrai
+  assertion essai.issue = ConsoL312_61HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_61PubliciteCarteAssocieeHorsChampAssociation:
+  essai champ d'application ConsoL312_61PubliciteCarteAssociée
+
+champ d'application TestConsoL312_61PubliciteCarteAssocieeHorsChampAssociation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte émise par un établissement de crédit mais aucune association prévue.
+  # LEGIARTI000032226053, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  définition essai.carte_de_paiement_émise_par_un_établissement_de_crédit égal à vrai
+  définition essai.association_de_la_carte égal à ConsoL312_61AutreAssociationOuAucune
+  définition essai.publicité_portant_sur_la_carte égal à vrai
+  définition essai.publicité_informe_le_consommateur_des_modalités_d_utilisation_du_crédit égal à vrai
+  assertion essai.issue = ConsoL312_61HorsChamp
+```

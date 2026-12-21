@@ -1,0 +1,156 @@
+#### Article L512-12|LEGIARTI000032225105
+
+Lorsqu'ils constatent une infraction, les agents habilités peuvent procéder à la prise d'un échantillon de la marchandise ou d'un exemplaire de celle-ci destiné à servir de pièce à conviction. Cette prise d'échantillon donne lieu à un procès-verbal.
+
+Interface `ConsoL512_12@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoL512_12EtatFait:
+  -- ConsoL512_12FaitEtabli
+  -- ConsoL512_12FaitNonEtabli
+  -- ConsoL512_12FaitInconnu
+
+déclaration énumération ConsoL512_12IssuePriseEchantillon:
+  -- ConsoL512_12PriseEchantillonPossible
+  -- ConsoL512_12PriseEchantillonNonOuverteParCetArticle
+  -- ConsoL512_12PriseEchantillonHorsChamp
+  -- ConsoL512_12PriseEchantillonAQualifier
+
+déclaration énumération ConsoL512_12IssueProcesVerbal:
+  -- ConsoL512_12ProcesVerbalRequis
+  -- ConsoL512_12ProcesVerbalNonRequis
+  -- ConsoL512_12ProcesVerbalHorsChamp
+  -- ConsoL512_12ProcesVerbalAQualifier
+
+déclaration champ d'application ConsoL512_12:
+  entrée date_d_application contenu date
+  entrée constatation_d_une_infraction contenu ConsoL512_12EtatFait
+  entrée echantillon_destine_a_servir_de_piece_a_conviction contenu ConsoL512_12EtatFait
+  entrée prise_d_echantillon_effectuee contenu ConsoL512_12EtatFait
+  résultat prise_echantillon_possible contenu ConsoL512_12IssuePriseEchantillon
+  résultat proces_verbal_requis contenu ConsoL512_12IssueProcesVerbal
+
+champ d'application ConsoL512_12:
+  # LEGIARTI000032225105, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-12, première phrase : la faculté n'est ouverte que si l'infraction est constatée et si l'échantillon est destiné à servir de pièce à conviction.
+  définition prise_echantillon_possible égal à
+    selon constatation_d_une_infraction sous forme
+    -- ConsoL512_12FaitNonEtabli : ConsoL512_12PriseEchantillonHorsChamp
+    -- ConsoL512_12FaitInconnu : ConsoL512_12PriseEchantillonAQualifier
+    -- ConsoL512_12FaitEtabli :
+      (selon echantillon_destine_a_servir_de_piece_a_conviction sous forme
+      -- ConsoL512_12FaitEtabli : ConsoL512_12PriseEchantillonPossible
+      -- ConsoL512_12FaitNonEtabli : ConsoL512_12PriseEchantillonNonOuverteParCetArticle
+      -- ConsoL512_12FaitInconnu : ConsoL512_12PriseEchantillonAQualifier)
+
+  # Article L512-12, seconde phrase : le procès-verbal suit la prise effective, pas la seule possibilité.
+  définition proces_verbal_requis égal à
+    selon constatation_d_une_infraction sous forme
+    -- ConsoL512_12FaitNonEtabli : ConsoL512_12ProcesVerbalHorsChamp
+    -- ConsoL512_12FaitInconnu : ConsoL512_12ProcesVerbalAQualifier
+    -- ConsoL512_12FaitEtabli :
+      (selon prise_d_echantillon_effectuee sous forme
+      -- ConsoL512_12FaitEtabli : ConsoL512_12ProcesVerbalRequis
+      -- ConsoL512_12FaitNonEtabli : ConsoL512_12ProcesVerbalNonRequis
+      -- ConsoL512_12FaitInconnu : ConsoL512_12ProcesVerbalAQualifier)
+
+#[test]
+déclaration champ d'application TestPriseEchantillonPossible:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestPriseEchantillonPossible:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction constatée et échantillon destiné à la preuve, donc la prise est possible, mais elle n'a pas eu lieu.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitEtabli
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitEtabli
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitNonEtabli
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonPossible
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalNonRequis
+
+#[test]
+déclaration champ d'application TestPriseEchantillonNonOuverte:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestPriseEchantillonNonOuverte:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'échantillon n'est pas destiné à la preuve, donc la faculté n'est pas ouverte ; aucune prise effective, donc pas de procès-verbal.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitEtabli
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitNonEtabli
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitNonEtabli
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonNonOuverteParCetArticle
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalNonRequis
+
+#[test]
+déclaration champ d'application TestHorsChampSansInfraction:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestHorsChampSansInfraction:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune infraction constatée, donc hors champ même si une prise a eu lieu.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitNonEtabli
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitEtabli
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitEtabli
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonHorsChamp
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalHorsChamp
+
+#[test]
+déclaration champ d'application TestPriseEchantillonDestinationInconnue:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestPriseEchantillonDestinationInconnue:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la destination de l'échantillon est inconnue, donc la faculté reste à qualifier ; aucune prise effective.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitEtabli
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitInconnu
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitNonEtabli
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonAQualifier
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalNonRequis
+
+#[test]
+déclaration champ d'application TestProcesVerbalRequis:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestProcesVerbalRequis:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction constatée, échantillon destiné à la preuve et prise effectuée, donc procès-verbal requis.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitEtabli
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitEtabli
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitEtabli
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonPossible
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalRequis
+
+#[test]
+déclaration champ d'application TestConstatationInconnue:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestConstatationInconnue:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la constatation de l'infraction est inconnue, donc les deux issues restent à qualifier.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitInconnu
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitEtabli
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitNonEtabli
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonAQualifier
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalAQualifier
+
+#[test]
+déclaration champ d'application TestPriseInconnue:
+  exemple champ d'application ConsoL512_12
+
+champ d'application TestPriseInconnue:
+  # LEGIARTI000032225105, date de début de la version : le cas s'applique dès le premier jour.
+  définition exemple.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction constatée et échantillon destiné à la preuve, donc la faculté est possible ; la prise effective est inconnue, donc le procès-verbal reste à qualifier.
+  définition exemple.constatation_d_une_infraction égal à ConsoL512_12FaitEtabli
+  définition exemple.echantillon_destine_a_servir_de_piece_a_conviction égal à ConsoL512_12FaitEtabli
+  définition exemple.prise_d_echantillon_effectuee égal à ConsoL512_12FaitInconnu
+  assertion exemple.prise_echantillon_possible = ConsoL512_12PriseEchantillonPossible
+  assertion exemple.proces_verbal_requis = ConsoL512_12ProcesVerbalAQualifier
+```
