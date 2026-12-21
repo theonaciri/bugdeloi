@@ -347,7 +347,15 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
       db()
         .select({ n: count() })
         .from(deskTask)
-        .where(and(inscribedOpen(role), row ? lt(deskTask.id, id) : sql`true`)),
+        .where(
+          and(
+            inscribedOpen(role),
+            // Même ordre que `returnedTaskOrder` : jamais prises, puis la plus ancienne, puis l'identifiant.
+            row
+              ? sql`(coalesce(${deskTask.touchedAt}, '-infinity'), ${deskTask.id}) < (select coalesce(t.touched_at, '-infinity'), t.id from ${deskTask} t where t.id = ${id})`
+              : sql`true`,
+          ),
+        ),
       row
         ? Promise.resolve([{ n: 0 }])
         : db()

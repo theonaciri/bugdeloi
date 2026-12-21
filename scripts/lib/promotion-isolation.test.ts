@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { splitByLegi } from './promotion-isolation.ts'
+import { splitByLegi, suspiciousSetAside } from './promotion-isolation.ts'
 
 const item = (legiarti: string, prose: string) => ({ file: `${legiarti}.catala_fr`, legiarti, prose })
 
@@ -33,4 +33,12 @@ test('un alinéa retiré par LEGI met la traduction de côté, même si le reste
   )
   expect(valid).toEqual([])
   expect(aside[0]?.reason).toBe('text_changed')
+})
+
+test('refuse un lot vide ou écarté à plus de 10 %, exclusions de fichiers comprises', () => {
+  expect(suspiciousSetAside(0, 0)).toBe(true)
+  expect(suspiciousSetAside(0, 100)).toBe(true)
+  expect(suspiciousSetAside(80, 20)).toBe(true)
+  expect(suspiciousSetAside(90, 10)).toBe(false)
+  expect(suspiciousSetAside(3155, 1)).toBe(false)
 })

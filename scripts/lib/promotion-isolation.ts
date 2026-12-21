@@ -45,3 +45,8 @@ export function splitByLegi<T extends CorpusItem>(
   }
   return { valid, aside }
 }
+
+/** Plus d'une mise de côté sur dix, ou plus rien à promouvoir : le lot ou la base LEGI est à examiner d'abord. */
+export function suspiciousSetAside(valid: number, aside: number): boolean {
+  return valid === 0 || aside > (valid + aside) / 10
+}

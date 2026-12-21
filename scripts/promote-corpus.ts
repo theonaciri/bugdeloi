@@ -25,7 +25,7 @@ import { runInSandbox } from '../packages/runner/src/index.ts'
 import { n4ContestFlags, runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
 import { sheetHash } from './corpus-sheet.ts'
-import { type SetAside, splitByLegi } from './lib/promotion-isolation.ts'
+import { type SetAside, splitByLegi, suspiciousSetAside } from './lib/promotion-isolation.ts'
 import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
 const checkOnly = process.argv.includes('--check-only')
@@ -124,15 +124,19 @@ console.log(
 
 // 1. Contrôle N2 : clerk test dans le bac à sable Catala 1.3.2 épinglé
 // (peut être ignoré via --skip-clerk lors des déploiements : la CI a déjà exécuté clerk test sur la PR).
+const setAsideFiles = new Set(aside.map((a) => a.file))
+const testable = files.filter((file) => !setAsideFiles.has(file))
 const skipClerk = process.argv.includes('--skip-clerk')
 if (skipClerk) {
-  console.log(`[N2] clerk test ignoré (--skip-clerk, vérifié en CI) pour ${files.length} fichier(s).`)
+  console.log(`[N2] clerk test ignoré (--skip-clerk, vérifié en CI) pour ${testable.length} fichier(s).`)
 } else {
-  console.log(`[N2] Exécution de clerk test sur ${files.length} fichier(s) dans le bac à sable Catala 1.3.2…`)
+  console.log(
+    `[N2] Exécution de clerk test sur ${testable.length} fichier(s) dans le bac à sable Catala 1.3.2…`,
+  )
   const sandbox = await withStagedCorpus(workdir, (staged) =>
     runInSandbox({
       workdir: staged,
-      command: ['clerk', 'test', '--color=never', ...files.map(stagedPath)],
+      command: ['clerk', 'test', '--color=never', ...testable.map(stagedPath)],
       timeoutMs: 300_000,
       memoryMb: 1536,
       cpus: 2,
@@ -176,8 +180,10 @@ try {
     console.warn(`[MIS DE CÔTÉ] ${legiarti ?? 'fichier'} (${file}) : ${detail}.`)
   }
   // Une base vide ou une ingestion cassée mettrait tout de côté : là, on s'arrête.
-  if (promoted.length < parsed.length * 0.9) {
-    console.error(`[ECHEC] ${aside.length} mises de côté sur ${parsed.length} articles : base LEGI suspecte.`)
+  if (suspiciousSetAside(promoted.length, aside.length)) {
+    console.error(
+      `[ECHEC] ${aside.length} mises de côté pour ${promoted.length} articles valides : lot suspect.`,
+    )
     process.exit(1)
   }
 
