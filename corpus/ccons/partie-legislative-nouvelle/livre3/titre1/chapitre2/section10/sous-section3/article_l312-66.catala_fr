@@ -1,0 +1,159 @@
+#### Article L312-66|LEGIARTI000032226039
+
+Lorsque le crédit renouvelable est assorti d'une carte ouvrant droit à des avantages de toute nature, le contrat de crédit indique à l'emprunteur les modalités selon lesquelles cette carte offre la possibilité de payer au comptant ou à crédit et l'informe des modalités d'utilisation du crédit.
+
+Interface `ConsoL312_66@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la condition de champ et l'état des deux mentions ; la sortie qualifie les obligations d'information de l'article L312-66.
+
+```catala
+déclaration énumération ConsoL312_66ÉtatDeLaMention:
+  -- ConsoL312_66MentionPrésente
+  -- ConsoL312_66MentionManquante
+  -- ConsoL312_66MentionInconnue
+
+déclaration énumération ConsoL312_66Issue:
+  -- ConsoL312_66ObligationsRespectées
+  -- ConsoL312_66ObligationsNonRespectées
+  -- ConsoL312_66ObligationsÀQualifier
+  -- ConsoL312_66ObligationsHorsChamp
+
+déclaration champ d'application ConsoL312_66:
+  entrée date_d_application contenu date
+  entrée crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature contenu booléen
+  entrée état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit contenu ConsoL312_66ÉtatDeLaMention
+  entrée état_de_l_information_sur_les_modalités_d_utilisation_du_crédit contenu ConsoL312_66ÉtatDeLaMention
+  résultat issue contenu ConsoL312_66Issue
+  interne un_manquement_connu contenu booléen
+  interne une_mention_inconnue contenu booléen
+
+champ d'application ConsoL312_66:
+  # LEGIARTI000032226039, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-66 : un manquement connu à l'une des deux mentions est constaté avant toute inconnue.
+  définition un_manquement_connu égal à
+    (état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit = ConsoL312_66MentionManquante) ou
+    (état_de_l_information_sur_les_modalités_d_utilisation_du_crédit = ConsoL312_66MentionManquante)
+
+  # Article L312-66 : une mention dont l'état n'est pas connu laisse la sortie à qualifier.
+  définition une_mention_inconnue égal à
+    (état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit = ConsoL312_66MentionInconnue) ou
+    (état_de_l_information_sur_les_modalités_d_utilisation_du_crédit = ConsoL312_66MentionInconnue)
+
+  # Article L312-66 : hors du champ, l'article ne pose pas ces obligations d'information.
+  définition issue sous condition non crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature conséquence égal à ConsoL312_66ObligationsHorsChamp
+
+  # Article L312-66 : dans le champ, au moins une des deux mentions est connue comme manquante.
+  définition issue sous condition crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature et un_manquement_connu conséquence égal à ConsoL312_66ObligationsNonRespectées
+
+  # Article L312-66 : dans le champ, les deux mentions sont présentes.
+  définition issue sous condition crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature et non un_manquement_connu et non une_mention_inconnue conséquence égal à ConsoL312_66ObligationsRespectées
+
+  # Article L312-66 : dans le champ, aucune mention n'est connue comme manquante et au moins une est inconnue.
+  définition issue sous condition crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature et non un_manquement_connu et une_mention_inconnue conséquence égal à ConsoL312_66ObligationsÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_66HorsChamp:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66HorsChamp:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le crédit n'est pas assorti de la carte, les mentions ne sont pas examinées.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à faux
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionPrésente
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionPrésente
+  assertion cas.issue = ConsoL312_66ObligationsHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_66Respectees:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66Respectees:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux mentions sont présentes.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionPrésente
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionPrésente
+  assertion cas.issue = ConsoL312_66ObligationsRespectées
+
+#[test]
+déclaration champ d'application TestConsoL312_66MentionPaiementManquante:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66MentionPaiementManquante:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention de paiement manque.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionManquante
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionPrésente
+  assertion cas.issue = ConsoL312_66ObligationsNonRespectées
+
+#[test]
+déclaration champ d'application TestConsoL312_66InformationManquante:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66InformationManquante:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'information sur l'utilisation du crédit manque.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionPrésente
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionManquante
+  assertion cas.issue = ConsoL312_66ObligationsNonRespectées
+
+#[test]
+déclaration champ d'application TestConsoL312_66ManquementAvantInconnue:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66ManquementAvantInconnue:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un manquement connu l'emporte sur une inconnue.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionManquante
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionInconnue
+  assertion cas.issue = ConsoL312_66ObligationsNonRespectées
+
+#[test]
+déclaration champ d'application TestConsoL312_66PremiereMentionInconnue:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66PremiereMentionInconnue:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la première mention est inconnue, sans manquement connu.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionInconnue
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionPrésente
+  assertion cas.issue = ConsoL312_66ObligationsÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_66SecondeMentionInconnue:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66SecondeMentionInconnue:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la seconde mention est inconnue, sans manquement connu.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionPrésente
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionInconnue
+  assertion cas.issue = ConsoL312_66ObligationsÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_66DeuxMentionsInconnues:
+  cas champ d'application ConsoL312_66
+
+champ d'application TestConsoL312_66DeuxMentionsInconnues:
+  # LEGIARTI000032226039, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux mentions sont inconnues.
+  définition cas.crédit_renouvelable_assorti_d_une_carte_ouvrant_droit_à_des_avantages_de_toute_nature égal à vrai
+  définition cas.état_de_la_mention_des_modalités_de_paiement_au_comptant_ou_à_crédit égal à ConsoL312_66MentionInconnue
+  définition cas.état_de_l_information_sur_les_modalités_d_utilisation_du_crédit égal à ConsoL312_66MentionInconnue
+  assertion cas.issue = ConsoL312_66ObligationsÀQualifier
+```
