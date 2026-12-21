@@ -38,7 +38,7 @@ import {
   workError,
   workSubmission,
 } from '@bugdeloi/db'
-import { and, asc, count, desc, eq, gt, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
 import { notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
@@ -316,27 +316,65 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
     if ((faits?.n ?? 0) >= DEPOTS_PAR_SESSION) return { etat: 'relais', session }
 
     const context: DeskLeaseContext = { session, model: modele, directives: [], refusals: 0 }
+    // Réponse perdue : la session tient déjà un bail. Elle retrouve sa tâche sous un nouveau jeton.
+    const [tenue] = await tx
+      .select()
+      .from(deskTask)
+      .where(
+        and(
+          sql`${deskTask.leaseContext}->>'session' = ${session}`,
+          isNotNull(deskTask.leaseDigest),
+          gt(deskTask.leaseExpiresAt, now),
+        ),
+      )
+      .limit(1)
+      .for('update')
+    if (tenue) {
+      const bail = randomUUID()
+      await tx
+        .update(deskTask)
+        .set({ leaseDigest: sha256Hex(bail) })
+        .where(eq(deskTask.id, tenue.id))
+      const source = await lireArticle(tx, tenue.payload.node)
+      return remettre(tx, tenue.id, bail, session, source, tenue.leaseContext ?? context)
+    }
+
     const claim = await claimOneInTx(tx, { handle: pseudo, role: 'analyst', family: famille, context })
     if (!claim) return { etat: 'vide', session }
     const source = await lireArticle(tx, claim.task.node)
-    const consignes = await consignesPour(tx, 'analyst', claim.task.id, source.text)
-    await tx
-      .update(deskTask)
-      .set({ leaseContext: { ...context, directives: consignes.map((c) => c.id) } })
-      .where(eq(deskTask.id, claim.task.id))
-    const deja = await lectures(tx, claim.task.id, source.sha256)
-    const forms = deja.map((l) => l.form as FicheForm)
-    const [a, b] = forms
-    const arbitrage =
-      a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
-    return {
-      etat: 'tache',
-      bail: claim.lease,
-      session,
-      id: claim.task.id,
-      texte: texteTache(source, consignes, arbitrage, await aCorriger(tx, claim.task.id, source.sha256)),
-    }
+    const choisies = await consignesPour(tx, 'analyst', claim.task.id, source.text)
+    const avec = { ...context, directives: choisies.map((c) => c.id) }
+    await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, claim.task.id))
+    return remettre(tx, claim.task.id, claim.lease, session, source, avec)
   }, readWrite)
+}
+
+/** Texte complet de la tâche à l'étape où elle en est : première lecture, confrontation, arbitrage ou correction. */
+async function remettre(
+  tx: Tx,
+  id: string,
+  bail: string,
+  session: string,
+  source: ArticleSource,
+  context: DeskLeaseContext,
+): Promise<Remise> {
+  const consignes = context.directives.length
+    ? await tx
+        .select({ id: directive.id, body: directive.body })
+        .from(directive)
+        .where(inArray(directive.id, context.directives))
+        .orderBy(asc(directive.id))
+    : []
+  const deja = await lectures(tx, id, source.sha256)
+  const [a, b] = deja.map((l) => l.form as FicheForm)
+  const arbitrage =
+    a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
+  const texte = texteTache(source, consignes, arbitrage, await aCorriger(tx, id, source.sha256))
+  const suite =
+    context.lecture && a
+      ? `\n\nTa lecture aveugle : ${JSON.stringify(context.lecture)}\n\n${texteConfrontation(a)}`
+      : ''
+  return { etat: 'tache', bail, session, id, texte: `${texte}${suite}` }
 }
 
 export type Verdict =

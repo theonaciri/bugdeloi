@@ -368,6 +368,16 @@ export function nomInterface(
 
 // ─── Contrôle ───────────────────────────────────────────────────────────────────────────────────
 
+/** Nombres d'un texte, sans séparateur de milliers ni décimales nulles : « 1 500,00 € » donne « 1500 ». */
+function nombres(texte: string): string[] {
+  return (texte.match(/\d{1,3}(?:[ .\u00a0\u202f]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[,.]\d+)?/g) ?? []).map((n) =>
+    n
+      .replace(/[ .\u00a0\u202f](?=\d{3}(?!\d))/g, '')
+      .replace('.', ',')
+      .replace(/,0+$/, ''),
+  )
+}
+
 const URL_RE = /https?:\/\/|www\./i
 
 export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
@@ -565,13 +575,17 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       )
       continue
     }
-    // Un montant ou un taux écrit en chiffres se retrouve tel quel dans l'exemple. Une durée se lit dans des dates.
-    const chiffre = /(\d[\d .]*(?:,\d+)?)\s*(?:€|euros?|%|pour cent)/iu.exec(m.texte)?.[1]
-    const nu = (t: string) => t.replace(/(?<=\d)[ .\u00a0\u202f](?=\d{3})/g, '').replace(/,0+(?!\d)/g, '')
-    if (chiffre && !essais.some((e) => nu(e.donnees).includes(nu(chiffre.trim()))))
+    // Un montant ou un taux en chiffres se retrouve tel quel dans l'exemple. Un délai se vérifie avec des dates.
+    const chiffre = /(\d[\d .]*(?:,\d+)?)\s*(?:€|euros?|%|pour cent)/iu.exec(m.texte)?.[1]?.trim()
+    if (chiffre && !essais.some((e) => nombres(e.donnees).includes(nombres(chiffre)[0] ?? '')))
       refuse(
         'BORNE_INEXACTE',
-        `${m.id} « ${m.texte} » : l'exemple « limite » doit donner exactement la valeur ${chiffre.trim()} dans ses données.`,
+        `${m.id} « ${m.texte} » : l'exemple « limite » doit donner exactement la valeur ${chiffre} dans ses données.`,
+      )
+    if (usage === 'delai' && !essais.some((e) => /\d/.test(e.donnees)))
+      refuse(
+        'BORNE_INEXACTE',
+        `${m.id} « ${m.texte} » : l'exemple « limite » doit donner les dates ou la durée en chiffres.`,
       )
   }
 

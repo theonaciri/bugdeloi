@@ -85,6 +85,10 @@ export async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<Clai
   return claimed
 }
 
+/** Une session qui a renoncé à une tâche ne la reçoit plus, à aucune étape. */
+const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workError}
+  where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
+
 /** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
 async function urgentTask(tx: Tx, role: TaskRow['role'], session: string) {
   const [row] = await tx
@@ -99,9 +103,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string) {
         currentDeskTask,
         sql`not exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
-        // Une session qui a renoncé à cette tâche ne la reçoit plus.
-        sql`not exists (select 1 from ${workError} where ${workError.taskId} = ${deskTask.id}
-          and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`,
+        pasRenoncee(session),
       ),
     )
     .orderBy(desc(deskTask.priority), asc(deskTask.touchedAt), asc(deskTask.id))
@@ -126,6 +128,7 @@ async function reserveInTx(
             eq(deskTask.priority, 0),
             currentDeskTask,
             neededDeskTask,
+            context ? pasRenoncee(context.session) : undefined,
             isNull(deskTask.completedAt),
             or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
             // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,

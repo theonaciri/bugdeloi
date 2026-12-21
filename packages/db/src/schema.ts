@@ -418,6 +418,9 @@ export const deskTask = pgTable(
     leaseContext: jsonb('lease_context').$type<DeskLeaseContext>(),
   },
   (t) => [
+    index('desk_task_session_idx')
+      .on(sql`(${t.leaseContext}->>'session')`)
+      .where(sql`${t.leaseDigest} is not null`),
     index('desk_task_priority_idx')
       .on(t.role, t.priority.desc(), t.touchedAt, t.id)
       .where(sql`${t.completedAt} is null and ${t.priority} > 0`),

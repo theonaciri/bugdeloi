@@ -56,6 +56,7 @@ export interface Train {
 
 export type Decision =
   | { action: 'retirer'; paths: string[] }
+  | { action: 'detacher'; paths: string[] }
   | { action: 'clore' }
   | { action: 'fusionner' }
   | { action: 'delester' }
@@ -74,6 +75,9 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
   const orphelines = train.fichiers.filter((f) => !attendus.has(f))
   if (enCause.length + orphelines.length > 0)
     return { action: 'retirer', paths: [...new Set([...enCause, ...orphelines])] }
+  // Une fiche attendue qui n'est plus dans la PR ne sera pas fusionnée : elle doit repartir.
+  const absentes = train.attendus.filter((p) => !train.fichiers.includes(p))
+  if (absentes.length > 0) return { action: 'detacher', paths: absentes }
   if (train.remarques.some((r) => !FICHE.test(r.path)))
     return { action: 'examiner', raison: 'une remarque ne vise aucune fiche du train' }
   // Seul CodeRabbit clôt ses propres fils (AGENTS.md §10).
@@ -179,7 +183,13 @@ type NoeudPr = {
     }[]
   }
   files: Page<{ path: string }>
-  reviews: Page<{ body: string; state: string; authorAssociation: string; commit: { oid: string } | null }>
+  reviews: Page<{
+    body: string
+    state: string
+    authorAssociation: string
+    author: { login: string } | null
+    commit: { oid: string } | null
+  }>
   reviewThreads: Page<{
     id: string
     isResolved: boolean
@@ -192,7 +202,7 @@ const CHAMPS = `number state headRefOid headRefName baseRefName isCrossRepositor
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path}}
-  reviews(first:100){totalCount nodes{body state authorAssociation commit{oid}}}
+  reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
@@ -253,6 +263,9 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
   const duDepot = pr.reviews.nodes.filter((r) =>
     ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation),
   )
+  const avis = new Map<string, string>()
+  for (const r of duDepot)
+    if (r.state !== 'COMMENTED' && r.state !== 'PENDING') avis.set(r.author?.login ?? '', r.state)
   const pages = [pr.files, pr.reviews, pr.reviewThreads, ...(contextes ? [contextes] : [])]
   return {
     number: pr.number,
@@ -263,7 +276,8 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
     relectures: duDepot
       .filter((r) => (r.state === 'COMMENTED' || r.state === 'APPROVED') && r.body.trim().length > 40)
       .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
-    bloque: duDepot.some((r) => r.state === 'CHANGES_REQUESTED'),
+    // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
+    bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
     tronque: pages.some((p) => p.totalCount > p.nodes.length),
     remarques: pr.reviewThreads.nodes
       .filter((t) => !t.isResolved)
@@ -375,9 +389,9 @@ function clore(train: Train) {
     )
 }
 
-/** Une relecture vaut pour la tête si, depuis, l'intégrateur n'a fait que retirer des fiches. */
-function relectureValable(train: Train): boolean {
-  return train.relectures.some((relu) => {
+/** Relectures qui valent pour la tête : depuis elles, l'intégrateur n'a fait que retirer des fiches. */
+function relecturesValables(train: Train): string[] {
+  return train.relectures.filter((relu) => {
     if (relu === train.head) return true
     commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
     const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
@@ -385,30 +399,45 @@ function relectureValable(train: Train): boolean {
   })
 }
 
-async function fusionner(train: Train) {
-  // Un fil peut s'ouvrir sans changer le SHA : relire l'état juste avant.
-  const pr = lirePr(train.branch)
-  const frais = pr && lireTrain(pr, train.attendus)
-  if (
-    !frais ||
-    frais.head !== train.head ||
-    decider(frais, Date.now()).action === 'retirer' ||
-    frais.remarques.length
+/** État complet d'un train : PR relue sur GitHub, fiches attendues en base, relectures encore valables. */
+async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
+  const train = lireTrain(
+    pr,
+    (await depotsDuTrain(branche)).map((d) => d.path),
   )
-    return log(`train #${train.number} : état changé avant la fusion, revu au prochain passage`)
-  commande(
-    [
-      'gh',
-      'pr',
-      'comment',
-      String(train.number),
-      '--repo',
-      REPO,
-      '--body',
-      `Décision : fusion autorisée au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, ${train.relectures.length ? 'relecture reçue' : 'fiches sans interface seulement, aucune relecture dans le délai'}, aucun fil ouvert.`,
-    ],
-    RACINE,
-  )
+  return { ...train, relectures: relecturesValables(train) }
+}
+
+/** Fiches réellement fusionnées : intégrées. Les autres, absentes de la PR, repartent en attente. */
+async function consignerFusion(branche: string, numero: number, fichiers: string[]) {
+  const depots = await depotsDuTrain(branche)
+  const [dedans, dehors] = [true, false].map((v) =>
+    depots.filter((d) => fichiers.includes(d.path) === v).map((d) => d.id),
+  ) as [number[], number[]]
+  await db.transaction(async (tx) => {
+    if (dedans.length)
+      await tx
+        .update(workSubmission)
+        .set({ status: 'integree', prNumber: numero })
+        .where(inArray(workSubmission.id, dedans))
+    if (dehors.length)
+      await tx
+        .update(workSubmission)
+        .set({ status: 'retenue', train: null, prNumber: null })
+        .where(inArray(workSubmission.id, dehors))
+  })
+}
+
+/** Fusionne si l'état relu à l'instant donne encore `attendue`. Rien ne s'intercale entre la lecture et la fusion. */
+async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
+  const pr = lirePr(branche)
+  if (pr?.state !== 'OPEN') return
+  const train = await etatDuTrain(branche, pr)
+  const decision = decider(train, Date.now())
+  if (decision.action !== attendue)
+    return log(
+      `train #${train.number} : état changé avant la fusion (${decision.action}), revu au prochain passage`,
+    )
   commande(
     [
       'gh',
@@ -424,17 +453,34 @@ async function fusionner(train: Train) {
     ],
     RACINE,
   )
-  await db
-    .update(workSubmission)
-    .set({ status: 'integree' })
-    .where(and(eq(workSubmission.train, train.branch), eq(workSubmission.status, 'en_pr')))
+  await consignerFusion(branche, train.number, train.fichiers)
   log(`train #${train.number} fusionné`)
+  const motif =
+    attendue === 'fusionner'
+      ? 'relecture reçue'
+      : 'fiches sans interface seulement, aucune relecture dans le délai'
+  commande(
+    [
+      'gh',
+      'pr',
+      'comment',
+      String(train.number),
+      '--repo',
+      REPO,
+      '--body',
+      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, ${motif}, aucun fil ouvert.`,
+    ],
+    RACINE,
+    true,
+  )
 }
 
 /** La CI a refusé : retrouver les fiches en cause avec les mêmes contrôles qu'elle, LEGI et Catala compris. */
 async function examiner(train: Train, raison: string) {
   if (Object.values(train.checks).includes('failure') && train.fichiers.every((f) => FICHE.test(f))) {
     placer(train.branch, `origin/${train.branch}`)
+    // Même arbre que la CI : le train fusionné avec main du moment. Ce commit local n'est jamais envoyé.
+    git('merge', '--quiet', '--no-edit', 'origin/main')
     const enErreur = controlerDepot(train.fichiers)
     if (enErreur.size > 0) {
       const depots = (await depotsDuTrain(train.branch)).filter((d) => enErreur.has(d.path))
@@ -447,7 +493,7 @@ async function examiner(train: Train, raison: string) {
 
 /** Contrôles de la CI sur les fiches seules : intégrité, texte LEGI en ligne, types Catala. */
 export function controlerDepot(paths: string[]): Map<string, string> {
-  const base = git('merge-base', 'HEAD', 'origin/main')
+  const base = git('rev-parse', 'origin/main')
   const types = join(RACINE, 'types')
   rmSync(types, { recursive: true, force: true })
   mkdirSync(types, { recursive: true })
@@ -509,11 +555,16 @@ export function controlerDepot(paths: string[]): Map<string, string> {
 /** Remet la base d'accord avec GitHub après une fusion, une fermeture ou un passage interrompu. */
 async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   if (pr?.state === 'OPEN') return
-  const ou = and(eq(workSubmission.train, branche), eq(workSubmission.status, 'en_pr'))
   if (pr?.state === 'MERGED') {
-    await db.update(workSubmission).set({ status: 'integree', prNumber: pr.number }).where(ou)
+    if (pr.files.totalCount > pr.files.nodes.length) return log(`${branche} : fusion à examiner à la main`)
+    await consignerFusion(
+      branche,
+      pr.number,
+      pr.files.nodes.map((f) => f.path),
+    )
     return log(`${branche} : fusion constatée`)
   }
+  const ou = and(eq(workSubmission.train, branche), eq(workSubmission.status, 'en_pr'))
   await db.update(workSubmission).set({ status: 'retenue', train: null, prNumber: null }).where(ou)
   log(`${branche} : ${pr ? 'PR fermée' : 'jamais ouverte'}, fiches remises en attente`)
 }
@@ -632,24 +683,32 @@ ${depots.map(ligne).join('\n')}
 `
 }
 
-/** Sans relecture dans le délai : seules les fiches sans interface partent. */
-async function delester(train: Train) {
-  const calculables = (await depotsDuTrain(train.branch)).filter((d) => /```catala/.test(d.content))
-  if (calculables.length === 0) return fusionner(train)
+/** Fiches attendues mais absentes de la PR (retrait fait, base non mise à jour) : elles repartent en attente. */
+async function detacher(branche: string, paths: string[]) {
   await db
     .update(workSubmission)
     .set({ status: 'retenue', train: null, prNumber: null })
     .where(
-      inArray(
-        workSubmission.id,
-        calculables.map((d) => d.id),
+      and(
+        eq(workSubmission.train, branche),
+        eq(workSubmission.status, 'en_pr'),
+        inArray(workSubmission.path, paths),
       ),
     )
+}
+
+/** Sans relecture dans le délai : seules les fiches sans interface partent. GitHub d'abord : `detacher` reprend. */
+async function delester(train: Train) {
+  const calculables = (await depotsDuTrain(train.branch))
+    .filter((d) => /```catala/.test(d.content))
+    .map((d) => d.path)
+  if (calculables.length === 0) return fusionner(train.branch, 'delester')
   retirerDeLaBranche(
     train,
-    calculables.map((d) => d.path),
+    calculables,
     'Aucune relecture reçue dans le délai : ces fiches repartent dans un train suivant.',
   )
+  await detacher(train.branch, calculables)
   log(`train #${train.number} : ${calculables.length} fiche(s) calculable(s) reportée(s)`)
 }
 
@@ -682,8 +741,7 @@ async function passage() {
         continue
       }
       ouverts++
-      const attendus = (await depotsDuTrain(branche)).map((d) => d.path)
-      const train = lireTrain(pr, attendus)
+      const train = await etatDuTrain(branche, pr)
       const decision = decider(train, Date.now())
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''
       log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}${raison}`)
@@ -696,12 +754,8 @@ async function passage() {
         // Un train bloqué ne retient pas les départs, tant qu'il reste rare.
         ouverts--
         bloques++
-      } else if (decision.action === 'fusionner') {
-        if (relectureValable(train)) {
-          await fusionner(train)
-          ouverts--
-        } else log(`train #${train.number} : la relecture porte sur un autre contenu`)
-      }
+      } else if (decision.action === 'detacher') await detacher(branche, decision.paths)
+      else if (decision.action === 'fusionner') await fusionner(branche, 'fusionner')
     } catch (error) {
       // Un train en panne n'arrête pas les autres. Le passage suivant repart de l'état réel sur GitHub.
       console.error(`[intégrateur] ${branche} :`, error instanceof Error ? error.message : error)

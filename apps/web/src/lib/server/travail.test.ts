@@ -211,6 +211,12 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(un.t).not.toContain('Jamais servie.')
     expect(un.t).not.toContain('Retirée.')
 
+    // Réponse perdue : la même session retrouve sa tâche, sous un nouveau bail.
+    const encore = await appeler('prendre_travail', { modele: 'modele-a', session: un.session })
+    expect(encore.t.replace(encore.bail, '')).toBe(un.t.replace(un.bail, ''))
+    expect(encore.bail).not.toBe(un.bail)
+    un.bail = encore.bail
+
     const refus = await appeler('deposer_travail', { bail: un.bail, formulaire: { ...form(), mesures: [] } })
     expect(refus.t).toContain('À CORRIGER')
     expect(refus.t).toContain('M1 « deux mois »')

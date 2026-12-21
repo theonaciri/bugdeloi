@@ -125,7 +125,9 @@ test('refuse l’oubli d’un segment, d’une mesure, d’une borne et une cond
   const refus = (donnees: string) =>
     controler(lireFormulaire(seuil(donnees)), cher, relever(cher)).map((e) => e.code)
   expect(refus('revenu de 80 euros')).toEqual(['BORNE_INEXACTE'])
+  expect(refus('revenu de 15 000 euros')).toEqual(['BORNE_INEXACTE'])
   expect(refus('revenu de 1500 €')).toEqual([])
+  expect(refus('revenu de 1 500,00 euros')).toEqual([])
   for (const vide of [null, 'texte', {}, [], { segments: 3 }]) expect(codes(vide)).toContain('SEGMENT_OUBLIE')
 })
 

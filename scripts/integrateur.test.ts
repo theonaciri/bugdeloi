@@ -62,6 +62,10 @@ test('reprend un retrait interrompu, puis clôt les fils des fiches parties', ()
   expect(decider({ ...train, fichiers: [b], attendus: [b], remarques: robot }, 1).action).toBe('attendre')
 })
 
+test('une fiche attendue mais absente de la PR empêche la fusion et repart en attente', () => {
+  expect(decider({ ...train, fichiers: [b] }, 1)).toEqual({ action: 'detacher', paths: [a] })
+})
+
 test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analyses', () => {
   expect(decider({ ...train, tronque: true }, 1).action).toBe('examiner')
   expect(decider({ ...train, bloque: true }, 1).action).toBe('examiner')

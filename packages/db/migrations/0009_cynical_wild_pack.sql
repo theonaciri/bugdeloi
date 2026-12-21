@@ -57,4 +57,5 @@ CREATE INDEX "work_submission_session_idx" ON "work_submission" USING btree ("se
 CREATE INDEX "work_submission_status_idx" ON "work_submission" USING btree ("status","id");--> statement-breakpoint
 CREATE INDEX "work_submission_lease_idx" ON "work_submission" USING btree ("lease_digest");--> statement-breakpoint
 CREATE INDEX "work_submission_train_idx" ON "work_submission" USING btree ("train");--> statement-breakpoint
+CREATE INDEX "desk_task_session_idx" ON "desk_task" USING btree (("lease_context"->>'session')) WHERE "desk_task"."lease_digest" is not null;--> statement-breakpoint
 CREATE INDEX "desk_task_priority_idx" ON "desk_task" USING btree ("role","priority" DESC NULLS LAST,"touched_at","id") WHERE "desk_task"."completed_at" is null and "desk_task"."priority" > 0;
