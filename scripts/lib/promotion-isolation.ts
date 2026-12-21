@@ -1,0 +1,43 @@
+import { normalizeLegalText } from '../../packages/core/src/legi.ts'
+
+export interface CorpusItem {
+  file: string
+  legiarti: string
+  prose: string
+}
+
+export interface SetAside {
+  file: string
+  legiarti: string | null
+  reason: 'heading' | 'code' | 'duplicate' | 'not_in_force' | 'text_changed'
+  detail: string
+}
+
+/**
+ * Sépare les traductions promouvables de celles que LEGI a dépassées. Un texte modifié par la DILA met de
+ * côté son seul article : il ne bloque pas la promotion des autres.
+ */
+export function splitByLegi<T extends CorpusItem>(
+  items: T[],
+  inForce: Map<string, { contentText: string }>,
+): { valid: T[]; aside: SetAside[] } {
+  const valid: T[] = []
+  const aside: SetAside[] = []
+  const prose = new Map<string, string>()
+  for (const item of items) {
+    const row = inForce.get(item.legiarti)
+    const base = { file: item.file, legiarti: item.legiarti }
+    if (!row) {
+      aside.push({ ...base, reason: 'not_in_force', detail: 'introuvable ou non en vigueur en base LEGI' })
+      continue
+    }
+    let text = prose.get(item.file)
+    if (text === undefined) {
+      text = normalizeLegalText(item.prose)
+      prose.set(item.file, text)
+    }
+    if (text.includes(normalizeLegalText(row.contentText))) valid.push(item)
+    else aside.push({ ...base, reason: 'text_changed', detail: 'le texte cité ne correspond plus à LEGI' })
+  }
+  return { valid, aside }
+}

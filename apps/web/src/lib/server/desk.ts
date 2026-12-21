@@ -9,6 +9,7 @@ import {
   newDeskTaskFilter,
   notaText,
   oracleObjective,
+  returnedTaskOrder,
   sectionPathField,
   taskArticle,
   taskLabel,
@@ -36,6 +37,7 @@ export type ClaimedTask = {
 
 const readWrite = { accessMode: 'read write' } as const
 const time = sql`statement_timestamp()`
+const RETRY_PAUSE = sql`interval '15 minutes'`
 const heartbeatExpiry = sql`${time} + interval '20 minutes'`
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -80,16 +82,17 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
         neededDeskTask,
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
-        // Une tâche rendue avec un motif revient en tête pour les autres, pas pour la personne qui vient de
-        // la rendre : sans cela elle la reprend sans fin. Un bail expiré (sans motif) reste repris.
+        // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
+        // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
         or(
-          isNull(deskTask.releaseReason),
+          isNull(deskTask.releasedAt),
           isNull(deskTask.leaseHandle),
           ne(deskTask.leaseHandle, handle.toLowerCase()),
+          lte(deskTask.releasedAt, sql`${time} - ${RETRY_PAUSE}`),
         ),
       ),
     )
-    .orderBy(deskTask.id)
+    .orderBy(...returnedTaskOrder)
     .limit(1)
     .for('update', { skipLocked: true })
   const lease = randomUUID()
@@ -320,6 +323,7 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
               leaseDigest: null,
               leaseExpiresAt: null,
               releaseReason: reason,
+              releasedAt: time,
               completedAt: reason === 'submitted' ? time : null,
               submittedLeaseDigest: reason === 'submitted' ? sha256Hex(lease) : null,
             }

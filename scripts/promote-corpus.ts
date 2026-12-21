@@ -5,12 +5,13 @@
  *   en base LEGI, que le texte officiel est présent verbatim (normalisé) et qu'au moins un bloc
  *   ```catala contient une déclaration/définition/règle.
  * - N2 Compilé : exécute `clerk test` dans le bac à sable Catala 1.3.2 épinglé sans réseau.
+ * - Isolation : un article dont le texte LEGI a changé, abrogé ou en double est mis de côté et signalé ;
+ *   les autres sont promus. Avec `--check-only`, tout article mis de côté fait échouer le contrôle.
  * - Promotion : met à jour `article_status` au niveau `N2` et publie un événement dans `event`
  *   (diffusé en direct via PostgreSQL LISTEN/NOTIFY -> SSE).
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import { and, eq, inArray, sql } from '../packages/db/node_modules/drizzle-orm'
 import {
   articleInForce,
@@ -23,6 +24,7 @@ import {
 import { runInSandbox } from '../packages/runner/src/index.ts'
 import { n4ContestFlags, runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
+import { type SetAside, splitByLegi } from './lib/promotion-isolation.ts'
 import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
 const checkOnly = process.argv.includes('--check-only')
@@ -42,27 +44,29 @@ interface ParsedFile {
 }
 
 const parsed: ParsedFile[] = []
+const aside: SetAside[] = []
 const seenLegiarti = new Map<string, string>()
 const seenSymbols = new Map<string, string>()
 const declRe = /^\s*déclaration\s+(structure|énumération|champ d'application)\s+([^\s:]+)\s*:/gm
 
-for (const file of files) {
+filesLoop: for (const file of files) {
   const raw = readFileSync(join(workdir, file), 'utf8')
   const isInterface = file.startsWith('interfaces/')
   const headings = [...raw.matchAll(/^#{1,6}\s+.*\|(LEGIARTI\d+)\s*$/gm)].map((m) => m[1]).filter(Boolean)
   if (!isInterface && headings.length === 0) {
-    console.error(`[N1 ECHEC] En-tête LEGIARTI introuvable dans ${file}`)
-    process.exit(1)
+    aside.push({ file, legiarti: null, reason: 'heading', detail: 'en-tête LEGIARTI introuvable' })
+    continue
   }
   const codeBlocks = [...raw.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
   const hasCatalaCode = codeBlocks.some((b) =>
     /\b(déclaration|champ d'application|définition|règle|assertion)\b/.test(b),
   )
   if (!hasCatalaCode) {
-    console.error(`[N1 ECHEC] Aucun bloc Catala formalisé dans ${file}`)
-    process.exit(1)
+    aside.push({ file, legiarti: null, reason: 'code', detail: 'aucun bloc Catala formalisé' })
+    continue
   }
 
+  const symbols = new Set<string>()
   for (const block of codeBlocks) {
     for (const match of block.matchAll(declRe)) {
       const kind = match[1]
@@ -71,27 +75,34 @@ for (const file of files) {
       const key = `${kind} ${name}`
       const prev = seenSymbols.get(key)
       if (prev && prev !== file) {
-        console.error(`[N1 DOUBLON] "${key}" est déjà défini dans ${prev} et redéfini dans ${file}.`)
-        process.exit(1)
+        aside.push({
+          file,
+          legiarti: null,
+          reason: 'duplicate',
+          detail: `« ${key} » est déjà défini dans ${prev}`,
+        })
+        continue filesLoop
       }
-      seenSymbols.set(key, file)
+      symbols.add(key)
     }
   }
 
   const prose = raw.replace(/```catala[\s\S]*?```/g, ' ')
+  const twice = headings.find((id) => (seenLegiarti.get(id) ?? file) !== file)
+  if (twice) {
+    const detail = `déjà formalisé dans ${seenLegiarti.get(twice)}`
+    aside.push({ file, legiarti: twice, reason: 'duplicate', detail })
+    continue
+  }
+  for (const key of symbols) seenSymbols.set(key, file)
   for (const legiarti of headings) {
-    const prev = seenLegiarti.get(legiarti)
-    if (prev && prev !== file) {
-      console.error(`[N1 DOUBLON] ${legiarti} est déjà formalisé dans ${prev} et redéfini dans ${file}.`)
-      process.exit(1)
-    }
     seenLegiarti.set(legiarti, file)
     parsed.push({ file, legiarti, prose, hasCatalaCode })
   }
 }
 
 console.log(
-  `[N1] Anti-doublon OK : ${seenLegiarti.size} LEGIARTI uniques et ${seenSymbols.size} déclarations Catala uniques.`,
+  `[N1] Anti-doublon : ${seenLegiarti.size} LEGIARTI uniques et ${seenSymbols.size} déclarations Catala uniques.`,
 )
 
 // 1. Contrôle N2 : clerk test dans le bac à sable Catala 1.3.2 épinglé
@@ -137,21 +148,19 @@ try {
   const byId = new Map(rows.map((r) => [r.id, r]))
   const promoted: { id: string; code: string; num: string; file: string }[] = []
 
-  for (const item of parsed) {
+  const split = splitByLegi(parsed, byId)
+  aside.push(...split.aside)
+  for (const item of split.valid) {
     const dbRow = byId.get(item.legiarti)
-    if (!dbRow) {
-      console.error(`[N1 ECHEC] ${item.legiarti} (${item.file}) introuvable ou non en vigueur en base LEGI.`)
-      process.exit(1)
-    }
-    const normDb = normalizeLegalText(dbRow.contentText)
-    const normFile = normalizeLegalText(item.prose)
-    if (!normFile.includes(normDb)) {
-      console.error(
-        `[N1 ECHEC] Le texte verbatim de ${item.legiarti} (${item.file}) ne correspond pas à LEGI.`,
-      )
-      process.exit(1)
-    }
-    promoted.push({ id: dbRow.id, code: dbRow.code, num: dbRow.num ?? '', file: item.file })
+    if (dbRow) promoted.push({ id: dbRow.id, code: dbRow.code, num: dbRow.num ?? '', file: item.file })
+  }
+  for (const { file, legiarti, detail } of aside) {
+    console.warn(`[MIS DE CÔTÉ] ${legiarti ?? 'fichier'} (${file}) : ${detail}.`)
+  }
+  // Une base vide ou une ingestion cassée mettrait tout de côté : là, on s'arrête.
+  if (promoted.length < parsed.length * 0.9) {
+    console.error(`[ECHEC] ${aside.length} mises de côté sur ${parsed.length} articles : base LEGI suspecte.`)
+    process.exit(1)
   }
 
   const oracleRes = await runOracleChecks(workdir)
@@ -171,6 +180,10 @@ try {
   }
 
   if (checkOnly) {
+    if (aside.length > 0) {
+      console.error(`[ECHEC --check-only] ${aside.length} article(s) mis de côté.`)
+      process.exit(1)
+    }
     console.log(
       `\n[OK --check-only] ${promoted.length} articles vérifiés (N1 anti-doublon + verbatim LEGI + N2 clerk test), ${oracleRes.eligibleN3.length} articles éligibles N3 (${oracleRes.executedCases} cas d'oracle), ${n4Res.eligibleN4.length} éligibles N4 (${n4Res.contestedN4.length} contestés).`,
     )
@@ -429,7 +442,7 @@ try {
   }
 
   console.log(
-    `\n[OK] ${promoted.length} articles contrôlés, ${promotedN2.length} passages au niveau N2 Compilé, ${promotedN3.length} au niveau N3 Testé, ${promotedN4.length} au niveau N4 Éprouvé et ${promotedN1} au niveau N1 Analysé.`,
+    `\n[OK] ${promoted.length} articles contrôlés, ${aside.length} mis de côté, ${promotedN2.length} passages au niveau N2 Compilé, ${promotedN3.length} au niveau N3 Testé, ${promotedN4.length} au niveau N4 Éprouvé et ${promotedN1} au niveau N1 Analysé.`,
   )
   for (const art of promoted) {
     const isN3 = eligibleN3ById.has(art.id)
