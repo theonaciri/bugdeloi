@@ -1,0 +1,134 @@
+#### Article L341-59|LEGIARTI000032303060
+
+Le fait pour le prêteur de réclamer à l'emprunteur des sommes supérieures à celles dont il est autorisé à demander le versement en application de l'article L. 315-18, est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL341_59@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date de la situation, la qualité de l’auteur des faits et les deux montants optionnels ; la sortie indique si l’amende est encourue, si elle doit être qualifiée faute de montant, ou si le cas est hors champ.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueAmendeL341_59:
+  -- AmendeEncourueL341_59
+  -- AucuneAmendeL341_59
+  -- AmendeÀQualifierL341_59
+  -- HorsChamp
+
+déclaration champ d'application ConsoL341_59:
+  entrée date_d_application contenu date
+  entrée est_le_prêteur contenu booléen
+  entrée montant_réclamé_à_l_emprunteur contenu optionnel de argent
+  entrée montant_dont_le_versement_est_autorisé_en_application_de_L315_18 contenu optionnel de argent
+  résultat issue_amende contenu IssueAmendeL341_59
+  résultat amende_encourue contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL341_59:
+  # LEGIARTI000032303060, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-59, alinéa unique : le dépassement des sommes autorisées est puni.
+  définition issue_amende égal à
+    si non est_le_prêteur alors HorsChamp
+    sinon
+      selon montant_réclamé_à_l_emprunteur sous forme
+      -- Absent : AmendeÀQualifierL341_59
+      -- Présent contenu montant_réclamé :
+        (selon montant_dont_le_versement_est_autorisé_en_application_de_L315_18 sous forme
+         -- Absent : AmendeÀQualifierL341_59
+         -- Présent contenu montant_autorisé :
+           si montant_réclamé > montant_autorisé alors
+             AmendeEncourueL341_59
+           sinon AucuneAmendeL341_59)
+
+  # Article L341-59, alinéa unique : amende de 300 000 euros si l'infraction est caractérisée.
+  définition amende_encourue égal à
+    selon issue_amende sous forme
+    # Article L341-59 : amende de 300 000 euros.
+    -- AmendeEncourueL341_59 : Présent contenu 300 000 €
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application TestAmendeEncourueL341_59:
+  cas champ d'application ConsoL341_59
+
+champ d'application TestAmendeEncourueL341_59:
+  # LEGIARTI000032303060, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : 120 000 € réclamés > 100 000 € autorisés ; amende de 300 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.montant_réclamé_à_l_emprunteur égal à Présent contenu 120 000 €
+  définition cas.montant_dont_le_versement_est_autorisé_en_application_de_L315_18 égal à Présent contenu 100 000 €
+  assertion cas.issue_amende = AmendeEncourueL341_59
+  assertion cas.amende_encourue = Présent contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestEgaliteL341_59:
+  cas champ d'application ConsoL341_59
+
+champ d'application TestEgaliteL341_59:
+  # LEGIARTI000032303060, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : 100 000 € réclamés = 100 000 € autorisés ; l'égalité n'est pas réprimée.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.montant_réclamé_à_l_emprunteur égal à Présent contenu 100 000 €
+  définition cas.montant_dont_le_versement_est_autorisé_en_application_de_L315_18 égal à Présent contenu 100 000 €
+  assertion cas.issue_amende = AucuneAmendeL341_59
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestMontantInferieurL341_59:
+  cas champ d'application ConsoL341_59
+
+champ d'application TestMontantInferieurL341_59:
+  # LEGIARTI000032303060, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : 80 000 € réclamés < 100 000 € autorisés ; aucune amende.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.montant_réclamé_à_l_emprunteur égal à Présent contenu 80 000 €
+  définition cas.montant_dont_le_versement_est_autorisé_en_application_de_L315_18 égal à Présent contenu 100 000 €
+  assertion cas.issue_amende = AucuneAmendeL341_59
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestMontantReclameAbsentL341_59:
+  cas champ d'application ConsoL341_59
+
+champ d'application TestMontantReclameAbsentL341_59:
+  # LEGIARTI000032303060, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : montant réclamé absent ; l'indétermination est propagée sans supposer zéro.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.montant_réclamé_à_l_emprunteur égal à Absent
+  définition cas.montant_dont_le_versement_est_autorisé_en_application_de_L315_18 égal à Présent contenu 100 000 €
+  assertion cas.issue_amende = AmendeÀQualifierL341_59
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestMontantAutoriseAbsentL341_59:
+  cas champ d'application ConsoL341_59
+
+champ d'application TestMontantAutoriseAbsentL341_59:
+  # LEGIARTI000032303060, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : montant autorisé absent ; l'indétermination est propagée sans supposer zéro.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.montant_réclamé_à_l_emprunteur égal à Présent contenu 100 000 €
+  définition cas.montant_dont_le_versement_est_autorisé_en_application_de_L315_18 égal à Absent
+  assertion cas.issue_amende = AmendeÀQualifierL341_59
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestHorsChampL341_59:
+  cas champ d'application ConsoL341_59
+
+champ d'application TestHorsChampL341_59:
+  # LEGIARTI000032303060, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : auteur non prêteur ; hors champ même si les montants sont connus.
+  définition cas.est_le_prêteur égal à faux
+  définition cas.montant_réclamé_à_l_emprunteur égal à Présent contenu 120 000 €
+  définition cas.montant_dont_le_versement_est_autorisé_en_application_de_L315_18 égal à Présent contenu 100 000 €
+  assertion cas.issue_amende = HorsChamp
+  assertion cas.amende_encourue = Absent
+```

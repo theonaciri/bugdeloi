@@ -1,0 +1,112 @@
+#### Article L1441-6|LEGIARTI000032345292
+
+Peuvent être candidats, sous réserve des dispositions de l'article L. 1441-7 : 1° Les salariés et les employeurs ; 2° Les personnes à la recherche d'un emploi inscrites sur la liste des demandeurs d'emploi ; 3° Les personnes ayant cessé d'exercer toute activité professionnelle.
+
+Interface `TravL14416CandidaturePrudhomale@v1`. Version applicable à compter du 2017-02-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravL14416CatégorieCandidat:
+  -- TravL14416SalariéOuEmployeur
+  -- TravL14416DemandeurEmploiInscrit
+  -- TravL14416PersonneAyantCesséTouteActivitéProfessionnelle
+  -- TravL14416AutreCatégorie
+
+déclaration énumération TravL14416Issue:
+  -- TravL14416CandidatureOuverte
+  -- TravL14416CatégorieNonVisée
+  -- TravL14416ConditionsL14417NonRemplies
+  -- TravL14416ConditionsL14417ÀQualifier
+
+déclaration champ d'application TravL14416CandidaturePrudhomale:
+  entrée date_d_application contenu date
+  entrée catégorie_du_candidat contenu TravL14416CatégorieCandidat
+  entrée conditions_l1441_7_satisfaites contenu optionnel de booléen
+  résultat issue_de_la_candidature contenu TravL14416Issue
+
+champ d'application TravL14416CandidaturePrudhomale:
+  # LEGIARTI000032345292, version applicable à compter du 2017-02-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2017-02-01|
+  # Article L1441-6, alinéa unique : « Peuvent être candidats, sous réserve des dispositions de l'article L. 1441-7 » pour les trois catégories énumérées. Hors de ces catégories, la candidature n'est pas visée ; l'état des conditions L. 1441-7 est reçu en entrée.
+  définition issue_de_la_candidature égal à
+    selon catégorie_du_candidat sous forme
+    -- TravL14416AutreCatégorie : TravL14416CatégorieNonVisée
+    -- n'importe quel : (
+      selon conditions_l1441_7_satisfaites sous forme
+      -- Présent contenu valeur_des_conditions : (
+        si valeur_des_conditions alors TravL14416CandidatureOuverte
+        sinon TravL14416ConditionsL14417NonRemplies)
+      -- Absent : TravL14416ConditionsL14417ÀQualifier)
+
+#[test]
+déclaration champ d'application TestTravL14416SalarieConditionsRemplies:
+  candidature champ d'application TravL14416CandidaturePrudhomale
+
+champ d'application TestTravL14416SalarieConditionsRemplies:
+  # LEGIARTI000032345292, date de début de la version : le cas s'applique dès le premier jour.
+  définition candidature.date_d_application égal à |2017-02-01|
+  # Cas d'essai synthétique : catégorie salarié ou employeur et conditions L. 1441-7 remplies ; la candidature est ouverte.
+  définition candidature.catégorie_du_candidat égal à TravL14416SalariéOuEmployeur
+  définition candidature.conditions_l1441_7_satisfaites égal à Présent contenu vrai
+  assertion candidature.issue_de_la_candidature = TravL14416CandidatureOuverte
+
+#[test]
+déclaration champ d'application TestTravL14416DemandeurConditionsRemplies:
+  candidature champ d'application TravL14416CandidaturePrudhomale
+
+champ d'application TestTravL14416DemandeurConditionsRemplies:
+  # LEGIARTI000032345292, date de début de la version : le cas s'applique dès le premier jour.
+  définition candidature.date_d_application égal à |2017-02-01|
+  # Cas d'essai synthétique : demandeur d'emploi inscrit et conditions L. 1441-7 remplies ; la candidature est ouverte.
+  définition candidature.catégorie_du_candidat égal à TravL14416DemandeurEmploiInscrit
+  définition candidature.conditions_l1441_7_satisfaites égal à Présent contenu vrai
+  assertion candidature.issue_de_la_candidature = TravL14416CandidatureOuverte
+
+#[test]
+déclaration champ d'application TestTravL14416CessationActiviteConditionsRemplies:
+  candidature champ d'application TravL14416CandidaturePrudhomale
+
+champ d'application TestTravL14416CessationActiviteConditionsRemplies:
+  # LEGIARTI000032345292, date de début de la version : le cas s'applique dès le premier jour.
+  définition candidature.date_d_application égal à |2017-02-01|
+  # Cas d'essai synthétique : personne ayant cessé toute activité professionnelle et conditions L. 1441-7 remplies ; la candidature est ouverte.
+  définition candidature.catégorie_du_candidat égal à TravL14416PersonneAyantCesséTouteActivitéProfessionnelle
+  définition candidature.conditions_l1441_7_satisfaites égal à Présent contenu vrai
+  assertion candidature.issue_de_la_candidature = TravL14416CandidatureOuverte
+
+#[test]
+déclaration champ d'application TestTravL14416AutreCategorie:
+  candidature champ d'application TravL14416CandidaturePrudhomale
+
+champ d'application TestTravL14416AutreCategorie:
+  # LEGIARTI000032345292, date de début de la version : le cas s'applique dès le premier jour.
+  définition candidature.date_d_application égal à |2017-02-01|
+  # Cas d'essai synthétique : catégorie hors des trois cas et conditions L. 1441-7 non remplies ; la catégorie non visée l'emporte.
+  définition candidature.catégorie_du_candidat égal à TravL14416AutreCatégorie
+  définition candidature.conditions_l1441_7_satisfaites égal à Présent contenu faux
+  assertion candidature.issue_de_la_candidature = TravL14416CatégorieNonVisée
+
+#[test]
+déclaration champ d'application TestTravL14416ConditionsNonRemplies:
+  candidature champ d'application TravL14416CandidaturePrudhomale
+
+champ d'application TestTravL14416ConditionsNonRemplies:
+  # LEGIARTI000032345292, date de début de la version : le cas s'applique dès le premier jour.
+  définition candidature.date_d_application égal à |2017-02-01|
+  # Cas d'essai synthétique : catégorie visée et conditions L. 1441-7 connues comme non remplies ; la candidature n'est pas ouverte.
+  définition candidature.catégorie_du_candidat égal à TravL14416SalariéOuEmployeur
+  définition candidature.conditions_l1441_7_satisfaites égal à Présent contenu faux
+  assertion candidature.issue_de_la_candidature = TravL14416ConditionsL14417NonRemplies
+
+#[test]
+déclaration champ d'application TestTravL14416ConditionsAQualifier:
+  candidature champ d'application TravL14416CandidaturePrudhomale
+
+champ d'application TestTravL14416ConditionsAQualifier:
+  # LEGIARTI000032345292, date de début de la version : le cas s'applique dès le premier jour.
+  définition candidature.date_d_application égal à |2017-02-01|
+  # Cas d'essai synthétique : catégorie visée et état des conditions L. 1441-7 inconnu ; la candidature reste à qualifier.
+  définition candidature.catégorie_du_candidat égal à TravL14416DemandeurEmploiInscrit
+  définition candidature.conditions_l1441_7_satisfaites égal à Absent
+  assertion candidature.issue_de_la_candidature = TravL14416ConditionsL14417ÀQualifier
+```

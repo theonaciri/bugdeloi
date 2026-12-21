@@ -1,0 +1,289 @@
+#### Article L341-33|LEGIARTI000032303393
+
+Les personnes physiques déclarées coupables des infractions punies par les dispositions des articles L. 341-29 à L. 341-32 encourent également à titre de peines complémentaires l'interdiction, suivant les modalités prévues à l'article 131-27 du code pénal, soit d'exercer une fonction publique ou d'exercer l'activité professionnelle ou sociale dans l'exercice ou à l'occasion de l'exercice de laquelle l'infraction a été commise, soit d'exercer une profession commerciale ou industrielle, de diriger, d'administrer, de gérer ou de contrôler à un titre quelconque, directement ou indirectement, pour leur propre compte ou pour le compte d'autrui, une entreprise commerciale ou industrielle ou une société commerciale. Ces interdictions d'exercice ne peuvent excéder une durée de cinq ans. Elles peuvent être prononcées cumulativement. Les personnes morales déclarées responsables pénalement, dans les conditions prévues à l'article 121-2 du code pénal, des infractions punies par les dispositions des articles L. 341-29 et L. 341-30 encourent également à titre de peines complémentaires les peines prévues aux 2° à 9° de l'article 131-39 du code pénal. L'interdiction mentionnée au 2° du même article 131-39 porte sur l'activité dans l'exercice ou à l'occasion de l'exercice de laquelle l'infraction a été commise. Les peines prévues aux 2° à 7° de cet article ne peuvent être prononcées que pour une durée de cinq ans au plus. Le tribunal pourra en outre ordonner, aux frais du condamné, la publication intégrale ou par extraits du jugement dans les journaux qu'il fixe, sans que le coût de cette publication puisse excéder le montant de l'amende encourue.
+
+Interface `ConsoL341_33@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration d'interface figée : types et entrées/sorties, aucune règle.
+
+déclaration énumération L341_33QualitePersonne:
+  -- L341_33PersonnePhysique
+  -- L341_33PersonneMorale
+  -- L341_33AutreQualite
+
+déclaration énumération L341_33Infraction:
+  -- L341_33InfractionL341_29
+  -- L341_33InfractionL341_30
+  -- L341_33InfractionL341_31
+  -- L341_33InfractionL341_32
+
+déclaration énumération L341_33Peine:
+  -- L341_33InterdictionFonctionPubliqueOuActivite
+  -- L341_33InterdictionProfessionCommercialeOuDirection
+  -- L341_33PeinesL131_39_2_A_9
+  -- L341_33PublicationJugement
+
+déclaration énumération L341_33Issue:
+  -- L341_33PeinesComplementairesEncourues
+  -- L341_33HorsChamp
+
+déclaration champ d'application ConsoL341_33:
+  entrée date_d_application contenu date
+  entrée qualite_personne contenu L341_33QualitePersonne
+  entrée condamnation_ou_responsabilite_penale_prononcee contenu booléen
+  entrée infractions_retenues contenu liste de L341_33Infraction
+  entrée montant_amende_encourue contenu optionnel de argent
+  résultat issue contenu L341_33Issue
+  résultat peines_encourues contenu liste de L341_33Peine
+  résultat duree_maximale_interdiction_ans contenu optionnel de entier
+  résultat interdictions_cumulables contenu optionnel de booléen
+  résultat publication_jugement_possible contenu optionnel de booléen
+  résultat cout_publication_plafond contenu optionnel de argent
+  interne est_personne_physique contenu booléen
+  interne est_personne_morale contenu booléen
+  interne infraction_physique_pertinente contenu booléen
+  interne infraction_morale_pertinente contenu booléen
+  interne dans_le_champ contenu booléen
+
+
+champ d'application ConsoL341_33:
+  # LEGIARTI000032303393, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-33, premier alinéa : l'article vise les personnes physiques et les personnes morales.
+  définition est_personne_physique égal à qualite_personne = L341_33PersonnePhysique
+  définition est_personne_morale égal à qualite_personne = L341_33PersonneMorale
+
+  # Article L341-33, premier alinéa : les personnes physiques sont visées pour les infractions punies aux articles L. 341-29 à L. 341-32.
+  définition infraction_physique_pertinente égal à
+    existe infraction parmi infractions_retenues tel que (infraction = L341_33InfractionL341_29 ou infraction = L341_33InfractionL341_30 ou infraction = L341_33InfractionL341_31 ou infraction = L341_33InfractionL341_32)
+
+  # Article L341-33, premier alinéa : les personnes morales sont visées pour les infractions punies aux articles L. 341-29 et L. 341-30.
+  définition infraction_morale_pertinente égal à
+    existe infraction parmi infractions_retenues tel que (infraction = L341_33InfractionL341_29 ou infraction = L341_33InfractionL341_30)
+
+  # Article L341-33 : il faut une condamnation ou une responsabilité pénale prononcée, une qualité prise en compte et une infraction pertinente.
+  définition dans_le_champ égal à
+    condamnation_ou_responsabilite_penale_prononcee et ((est_personne_physique et infraction_physique_pertinente) ou (est_personne_morale et infraction_morale_pertinente))
+
+  # Article L341-33 : dans le champ, les peines complémentaires sont encourues ; hors du champ, la variante HorsChamp est rendue.
+  définition issue égal à
+    si dans_le_champ alors L341_33PeinesComplementairesEncourues sinon L341_33HorsChamp
+
+  # Article L341-33, premier alinéa : pour une personne physique, les deux interdictions d'exercice alternatives de l'article 131-27 sont encourues.
+  définition peines_encourues sous condition dans_le_champ et est_personne_physique conséquence égal à
+    [L341_33InterdictionFonctionPubliqueOuActivite; L341_33InterdictionProfessionCommercialeOuDirection; L341_33PublicationJugement]
+
+  # Article L341-33, premier alinéa : pour une personne morale, les peines des 2° à 9° de l'article 131-39 sont encourues.
+  définition peines_encourues sous condition dans_le_champ et est_personne_morale conséquence égal à
+    [L341_33PeinesL131_39_2_A_9; L341_33PublicationJugement]
+
+  # Article L341-33 : hors du champ, aucune peine complémentaire de cet article n'est encourue.
+  définition peines_encourues sous condition non dans_le_champ conséquence égal à []
+
+  # Article L341-33, premier alinéa : « Ces interdictions d'exercice ne peuvent excéder une durée de cinq ans. »
+  définition duree_maximale_interdiction_ans sous condition dans_le_champ et est_personne_physique conséquence égal à Présent contenu 5
+
+  # Article L341-33, premier alinéa : « Les peines prévues aux 2° à 7° de cet article ne peuvent être prononcées que pour une durée de cinq ans au plus. »
+  définition duree_maximale_interdiction_ans sous condition dans_le_champ et est_personne_morale conséquence égal à Présent contenu 5
+
+  # Article L341-33 : hors du champ, aucune durée maximale d'interdiction n'est encourue.
+  définition duree_maximale_interdiction_ans sous condition non dans_le_champ conséquence égal à Absent
+
+  # Article L341-33, premier alinéa : « Elles peuvent être prononcées cumulativement. »
+  définition interdictions_cumulables sous condition dans_le_champ et est_personne_physique conséquence égal à Présent contenu vrai
+
+  # Article L341-33 : le texte ne prévoit pas le cumul des peines des 2° à 9° de l'article 131-39 pour les personnes morales.
+  définition interdictions_cumulables sous condition dans_le_champ et est_personne_morale conséquence égal à Absent
+
+  # Article L341-33 : hors du champ, aucune indication de cumul n'est donnée.
+  définition interdictions_cumulables sous condition non dans_le_champ conséquence égal à Absent
+
+  # Article L341-33, dernier alinéa : « Le tribunal pourra en outre ordonner [...] la publication [...] du jugement [...] ».
+  définition publication_jugement_possible sous condition dans_le_champ conséquence égal à Présent contenu vrai
+
+  # Article L341-33 : hors du champ, la publication du jugement n'est pas prévue.
+  définition publication_jugement_possible sous condition non dans_le_champ conséquence égal à Absent
+
+  # Article L341-33, dernier alinéa : le coût de la publication ne peut excéder le montant de l'amende encourue ; si ce montant est inconnu, le plafond reste inconnu.
+  définition cout_publication_plafond sous condition dans_le_champ conséquence égal à montant_amende_encourue
+
+  # Article L341-33 : hors du champ, aucun plafond de publication n'est prévu.
+  définition cout_publication_plafond sous condition non dans_le_champ conséquence égal à Absent
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonnePhysiqueL341_29:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonnePhysiqueL341_29:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne physique condamnée pour L. 341-29 ; 10 000 € d'amende encourue.
+  définition cas.qualite_personne égal à L341_33PersonnePhysique
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_29]
+  définition cas.montant_amende_encourue égal à Présent contenu 10 000 €
+  assertion cas.issue = L341_33PeinesComplementairesEncourues
+  assertion nombre de cas.peines_encourues = 3
+  assertion existe peine parmi cas.peines_encourues tel que peine = L341_33InterdictionFonctionPubliqueOuActivite
+  assertion existe peine parmi cas.peines_encourues tel que peine = L341_33InterdictionProfessionCommercialeOuDirection
+  assertion existe peine parmi cas.peines_encourues tel que peine = L341_33PublicationJugement
+  assertion cas.duree_maximale_interdiction_ans = Présent contenu 5
+  assertion cas.interdictions_cumulables = Présent contenu vrai
+  assertion cas.publication_jugement_possible = Présent contenu vrai
+  assertion cas.cout_publication_plafond = Présent contenu 10 000 €
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonnePhysiqueL341_30:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonnePhysiqueL341_30:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne physique condamnée pour L. 341-30 ; montant d'amende inconnu.
+  définition cas.qualite_personne égal à L341_33PersonnePhysique
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_30]
+  définition cas.montant_amende_encourue égal à Absent
+  assertion cas.issue = L341_33PeinesComplementairesEncourues
+  assertion nombre de cas.peines_encourues = 3
+  assertion cas.duree_maximale_interdiction_ans = Présent contenu 5
+  assertion cas.interdictions_cumulables = Présent contenu vrai
+  assertion cas.publication_jugement_possible = Présent contenu vrai
+  assertion cas.cout_publication_plafond = Absent
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonnePhysiqueL341_31:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonnePhysiqueL341_31:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne physique condamnée pour L. 341-31 ; 1 000 € d'amende encourue.
+  définition cas.qualite_personne égal à L341_33PersonnePhysique
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_31]
+  définition cas.montant_amende_encourue égal à Présent contenu 1 000 €
+  assertion cas.issue = L341_33PeinesComplementairesEncourues
+  assertion cas.cout_publication_plafond = Présent contenu 1 000 €
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonnePhysiqueL341_32:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonnePhysiqueL341_32:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne physique condamnée pour L. 341-32 ; 2 500 € d'amende encourue.
+  définition cas.qualite_personne égal à L341_33PersonnePhysique
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_32]
+  définition cas.montant_amende_encourue égal à Présent contenu 2 500 €
+  assertion cas.issue = L341_33PeinesComplementairesEncourues
+  assertion cas.cout_publication_plafond = Présent contenu 2 500 €
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonneMoraleL341_29:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonneMoraleL341_29:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne morale responsable pénalement pour L. 341-29 ; 5 000 € d'amende encourue.
+  définition cas.qualite_personne égal à L341_33PersonneMorale
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_29]
+  définition cas.montant_amende_encourue égal à Présent contenu 5 000 €
+  assertion cas.issue = L341_33PeinesComplementairesEncourues
+  assertion nombre de cas.peines_encourues = 2
+  assertion existe peine parmi cas.peines_encourues tel que peine = L341_33PeinesL131_39_2_A_9
+  assertion existe peine parmi cas.peines_encourues tel que peine = L341_33PublicationJugement
+  assertion cas.duree_maximale_interdiction_ans = Présent contenu 5
+  assertion cas.interdictions_cumulables = Absent
+  assertion cas.publication_jugement_possible = Présent contenu vrai
+  assertion cas.cout_publication_plafond = Présent contenu 5 000 €
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonneMoraleHorsChampL341_31:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonneMoraleHorsChampL341_31:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne morale dont l'infraction retenue, L. 341-31, n'est pas visée pour les personnes morales.
+  définition cas.qualite_personne égal à L341_33PersonneMorale
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_31]
+  définition cas.montant_amende_encourue égal à Présent contenu 3 000 €
+  assertion cas.issue = L341_33HorsChamp
+  assertion nombre de cas.peines_encourues = 0
+  assertion cas.duree_maximale_interdiction_ans = Absent
+  assertion cas.interdictions_cumulables = Absent
+  assertion cas.publication_jugement_possible = Absent
+  assertion cas.cout_publication_plafond = Absent
+
+
+#[test]
+déclaration champ d'application TestL341_33AutreQualite:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33AutreQualite:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : qualité autre que personne physique ou morale.
+  définition cas.qualite_personne égal à L341_33AutreQualite
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_29]
+  définition cas.montant_amende_encourue égal à Présent contenu 1 000 €
+  assertion cas.issue = L341_33HorsChamp
+  assertion nombre de cas.peines_encourues = 0
+  assertion cas.publication_jugement_possible = Absent
+  assertion cas.cout_publication_plafond = Absent
+
+
+#[test]
+déclaration champ d'application TestL341_33SansCondamnation:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33SansCondamnation:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne physique mais aucune condamnation ou responsabilité pénale prononcée.
+  définition cas.qualite_personne égal à L341_33PersonnePhysique
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à faux
+  définition cas.infractions_retenues égal à [L341_33InfractionL341_29]
+  définition cas.montant_amende_encourue égal à Présent contenu 1 000 €
+  assertion cas.issue = L341_33HorsChamp
+  assertion nombre de cas.peines_encourues = 0
+  assertion cas.duree_maximale_interdiction_ans = Absent
+  assertion cas.interdictions_cumulables = Absent
+  assertion cas.publication_jugement_possible = Absent
+  assertion cas.cout_publication_plafond = Absent
+
+
+#[test]
+déclaration champ d'application TestL341_33PersonnePhysiqueSansInfractionPertinente:
+  cas champ d'application ConsoL341_33
+
+champ d'application TestL341_33PersonnePhysiqueSansInfractionPertinente:
+  # LEGIARTI000032303393, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : personne physique condamnée, mais aucune infraction retenue.
+  définition cas.qualite_personne égal à L341_33PersonnePhysique
+  définition cas.condamnation_ou_responsabilite_penale_prononcee égal à vrai
+  définition cas.infractions_retenues égal à []
+  définition cas.montant_amende_encourue égal à Présent contenu 1 000 €
+  assertion cas.issue = L341_33HorsChamp
+  assertion nombre de cas.peines_encourues = 0
+  assertion cas.duree_maximale_interdiction_ans = Absent
+  assertion cas.interdictions_cumulables = Absent
+  assertion cas.publication_jugement_possible = Absent
+  assertion cas.cout_publication_plafond = Absent
+```

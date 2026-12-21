@@ -1,0 +1,223 @@
+#### Article L341-42|LEGIARTI000032395726
+
+Le fait pour le prêteur ou le bailleur, en infraction aux dispositions de l'article L. 313-35 ou, pour un contrat de location-vente et de location assortie d'une promesse de vente, à celles de l'article L. 313-59, d'accepter de recevoir de l'emprunteur ou du preneur, ou pour le compte d'un de ces derniers, un versement ou un dépôt, un chèque ou un effet de commerce souscrit, endossé ou avalisé à son profit ou d'utiliser une autorisation de prélèvement sur compte bancaire ou postal, est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL34142AmendeVersementOuEffetAccepter@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant qualifie la personne, les infractions et l’acte reçu ; la sortie vaut l’amende de 300 000 € encourue, aucune amende, ou hors champ.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL34142Qualite:
+  -- ConsoL34142Preteur
+  -- ConsoL34142Bailleur
+  -- ConsoL34142AutrePersonne
+
+déclaration énumération ConsoL34142Issue:
+  -- ConsoL34142AmendeEncourue contenu argent
+  -- ConsoL34142AucuneAmende
+  -- ConsoL34142HorsChamp
+
+déclaration champ d'application ConsoL34142AmendeVersementOuEffetAccepter:
+  entrée date_d_application contenu date
+  entrée qualite contenu ConsoL34142Qualite
+  entrée infraction_aux_dispositions_de_l_article_l313_35 contenu booléen
+  entrée contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente contenu booléen
+  entrée infraction_aux_dispositions_de_l_article_l313_59 contenu booléen
+  entrée origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers contenu booléen
+  entrée acceptation_de_recevoir_un_versement_ou_un_depot contenu booléen
+  entrée acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit contenu booléen
+  entrée utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal contenu booléen
+  résultat issue contenu ConsoL34142Issue
+  interne est_dans_le_champ contenu booléen
+  interne infraction_etablie contenu booléen
+  interne acte_etabli contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL34142AmendeVersementOuEffetAccepter:
+  # LEGIARTI000032395726, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-42, alinéa unique : le champ est limité au prêteur ou au bailleur.
+  définition est_dans_le_champ égal à
+    (qualite = ConsoL34142Preteur) ou (qualite = ConsoL34142Bailleur)
+
+  # Article L341-42, alinéa unique : infraction aux dispositions de l'article L. 313-35 ou, pour un contrat de location-vente et de location assortie d'une promesse de vente, à celles de l'article L. 313-59.
+  définition infraction_etablie égal à
+    infraction_aux_dispositions_de_l_article_l313_35 ou (contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente et infraction_aux_dispositions_de_l_article_l313_59)
+
+  # Article L341-42, alinéa unique : accepter de recevoir un versement, un dépôt, un chèque ou un effet de commerce, ou utiliser une autorisation de prélèvement, pour l'emprunteur ou le preneur ou pour le compte de l'un de ces derniers.
+  définition acte_etabli égal à
+    origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers et (acceptation_de_recevoir_un_versement_ou_un_depot ou acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit ou utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal)
+
+  # Article L341-42, alinéa unique : une personne autre que le prêteur ou le bailleur est hors champ.
+  définition issue sous condition non est_dans_le_champ conséquence égal à ConsoL34142HorsChamp
+
+  # Article L341-42, alinéa unique : « est puni d'une amende de 300 000 euros » lorsque l'infraction et l'acte sont établis.
+  définition issue sous condition est_dans_le_champ et infraction_etablie et acte_etabli conséquence égal à ConsoL34142AmendeEncourue contenu 300 000 €
+
+  # Article L341-42, alinéa unique : sans infraction ou sans acte établi, aucune amende n'est encourue.
+  définition issue sous condition est_dans_le_champ et non (infraction_etablie et acte_etabli) conséquence égal à ConsoL34142AucuneAmende
+
+#[test]
+déclaration champ d'application TestPreteurVersement:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestPreteurVersement:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêteur, infraction L. 313-35, versement reçu pour l'emprunteur.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à vrai
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à vrai
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestBailleurCheque:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestBailleurCheque:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bailleur, infraction L. 313-35, chèque reçu pour le preneur.
+  définition x.qualite égal à ConsoL34142Bailleur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à vrai
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à faux
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à vrai
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestPreteurPrelevement:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestPreteurPrelevement:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêteur, infraction L. 313-35, autorisation de prélèvement utilisée.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à vrai
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à faux
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à vrai
+  assertion x.issue = ConsoL34142AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestLocationVenteL313_59:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestLocationVenteL313_59:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; location-vente et infraction L. 313-59, sans infraction L. 313-35.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à faux
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à vrai
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à vrai
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AmendeEncourue contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne autre que le prêteur ou le bailleur, toutes les autres conditions réunies.
+  définition x.qualite égal à ConsoL34142AutrePersonne
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à vrai
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à vrai
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à vrai
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à vrai
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à vrai
+  assertion x.issue = ConsoL34142HorsChamp
+
+#[test]
+déclaration champ d'application TestSansInfraction:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestSansInfraction:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêteur et versement reçu, mais aucune infraction.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à faux
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à vrai
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AucuneAmende
+
+#[test]
+déclaration champ d'application TestContratSansL313_59:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestContratSansL313_59:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de location-vente sans infraction L. 313-59.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à faux
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à vrai
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à vrai
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AucuneAmende
+
+#[test]
+déclaration champ d'application TestOrigineEtrangere:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestOrigineEtrangere:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni l'emprunteur ni le preneur, ni leur compte.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à vrai
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à faux
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à vrai
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AucuneAmende
+
+#[test]
+déclaration champ d'application TestAucunMode:
+  x champ d'application ConsoL34142AmendeVersementOuEffetAccepter
+
+champ d'application TestAucunMode:
+  # LEGIARTI000032395726, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction établie mais aucun des trois modes d'acte.
+  définition x.qualite égal à ConsoL34142Preteur
+  définition x.infraction_aux_dispositions_de_l_article_l313_35 égal à vrai
+  définition x.contrat_de_location_vente_ou_de_location_assortie_d_une_promesse_de_vente égal à faux
+  définition x.infraction_aux_dispositions_de_l_article_l313_59 égal à faux
+  définition x.origine_emprunteur_ou_preneur_ou_pour_le_compte_d_un_de_ces_derniers égal à vrai
+  définition x.acceptation_de_recevoir_un_versement_ou_un_depot égal à faux
+  définition x.acceptation_de_recevoir_un_cheque_ou_un_effet_de_commerce_souscrit_endosse_ou_avalise_a_son_profit égal à faux
+  définition x.utilisation_d_une_autorisation_de_prelevement_sur_compte_bancaire_ou_postal égal à faux
+  assertion x.issue = ConsoL34142AucuneAmende
+```

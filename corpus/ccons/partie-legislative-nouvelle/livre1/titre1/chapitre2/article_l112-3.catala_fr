@@ -1,0 +1,254 @@
+#### Article L112-3|LEGIARTI000032227327
+
+Lorsque le prix ne peut être raisonnablement calculé à l'avance du fait de la nature du bien ou du service, le professionnel fournit le mode de calcul du prix et, s'il y a lieu, tous les frais supplémentaires de transport, de livraison ou d'affranchissement et tous les autres frais éventuels. Lorsque les frais supplémentaires ne peuvent raisonnablement être calculés à l'avance, le professionnel mentionne qu'ils peuvent être exigibles.
+
+Interface `ConsoL112_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+Le professionnel doit fournir le mode de calcul du prix et les mentions de frais applicables ; la sortie distingue conformité, mention manquante, mention inconnue et hors-champ.
+
+```catala
+déclaration énumération ConsoL112_3Mention:
+  -- ConsoL112_3MentionSansObjet
+  -- ConsoL112_3MentionPrésente
+  -- ConsoL112_3MentionManquante
+  -- ConsoL112_3MentionInconnue
+
+déclaration énumération ConsoL112_3Issue:
+  -- ConsoL112_3Conforme
+  -- ConsoL112_3NonConforme
+  -- ConsoL112_3IssueÀQualifier
+  -- ConsoL112_3HorsChamp
+
+déclaration champ d'application ConsoL112_3:
+  entrée date_d_application contenu date
+  entrée qualité_professionnel contenu booléen
+  entrée appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service contenu booléen
+  entrée mode_de_calcul_du_prix contenu ConsoL112_3Mention
+  entrée frais_supplémentaires_de_transport_livraison_ou_affranchissement contenu ConsoL112_3Mention
+  entrée autres_frais_éventuels contenu ConsoL112_3Mention
+  entrée appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance contenu booléen
+  entrée mention_que_les_frais_supplémentaires_peuvent_être_exigibles contenu ConsoL112_3Mention
+  résultat issue_de_l_information_sur_le_prix_et_les_frais contenu ConsoL112_3Issue
+  interne est_dans_le_champ contenu booléen
+  interne une_mention_est_inconnue contenu booléen
+  interne mode_de_calcul_insuffisant contenu booléen
+  interne frais_de_transport_insuffisants contenu booléen
+  interne autres_frais_insuffisants contenu booléen
+  interne mention_frais_supplémentaires_insuffisante contenu booléen
+
+champ d'application ConsoL112_3:
+  # LEGIARTI000032227327, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L112-3 : la disposition suppose que le débiteur est un professionnel et que le prix ne peut être raisonnablement calculé à l’avance.
+  définition est_dans_le_champ égal à qualité_professionnel et appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service
+
+  # Article L112-3 : une mention dont l’état est inconnu ne permet pas de conclure.
+  définition une_mention_est_inconnue égal à (mode_de_calcul_du_prix = ConsoL112_3MentionInconnue) ou (frais_supplémentaires_de_transport_livraison_ou_affranchissement = ConsoL112_3MentionInconnue) ou (autres_frais_éventuels = ConsoL112_3MentionInconnue) ou (mention_que_les_frais_supplémentaires_peuvent_être_exigibles = ConsoL112_3MentionInconnue)
+
+  # Article L112-3 : le mode de calcul du prix est dû dans le champ ; « sans objet » n’y est pas admis.
+  définition mode_de_calcul_insuffisant égal à (mode_de_calcul_du_prix = ConsoL112_3MentionManquante) ou (mode_de_calcul_du_prix = ConsoL112_3MentionSansObjet)
+
+  # Article L112-3 : les frais de transport, de livraison ou d’affranchissement sont dus s’il y a lieu ; « sans objet » signale qu’aucun frais n’est exigible.
+  définition frais_de_transport_insuffisants égal à frais_supplémentaires_de_transport_livraison_ou_affranchissement = ConsoL112_3MentionManquante
+
+  # Article L112-3 : les autres frais éventuels sont dus s’il y a lieu ; « sans objet » signale qu’aucun frais n’est exigible.
+  définition autres_frais_insuffisants égal à autres_frais_éventuels = ConsoL112_3MentionManquante
+
+  # Article L112-3 : la mention que les frais supplémentaires peuvent être exigibles n’est due que si ces frais ne peuvent raisonnablement être calculés à l’avance.
+  définition mention_frais_supplémentaires_insuffisante égal à appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance et ((mention_que_les_frais_supplémentaires_peuvent_être_exigibles = ConsoL112_3MentionManquante) ou (mention_que_les_frais_supplémentaires_peuvent_être_exigibles = ConsoL112_3MentionSansObjet))
+
+  # Article L112-3 : hors du champ, la règle ne s’applique pas ; sinon, une mention inconnue est à qualifier, une mention applicable absente ou sans objet est non conforme, et toutes les mentions applicables présentes donnent la conformité.
+  définition issue_de_l_information_sur_le_prix_et_les_frais égal à
+    si non est_dans_le_champ alors ConsoL112_3HorsChamp
+    sinon si une_mention_est_inconnue alors ConsoL112_3IssueÀQualifier
+    sinon si mode_de_calcul_insuffisant ou frais_de_transport_insuffisants ou autres_frais_insuffisants ou mention_frais_supplémentaires_insuffisante alors ConsoL112_3NonConforme
+    sinon ConsoL112_3Conforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3Conforme:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3Conforme:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le professionnel est dans le champ, aucun frais n’est exigible et la mention conditionnelle n’est pas due.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3Conforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3HorsChampQualite:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3HorsChampQualite:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seul qualité_professionnel est faux.
+  définition cas.qualité_professionnel égal à faux
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL112_3HorsChampPrix:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3HorsChampPrix:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l’appréciation du prix est fausse.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à faux
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL112_3ModeManquant:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3ModeManquant:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le mode de calcul du prix manque.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionManquante
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3ModeSansObjet:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3ModeSansObjet:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le mode de calcul du prix est laissé sans objet alors qu’il est dû.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionSansObjet
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3FraisTransportManquants:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3FraisTransportManquants:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les frais de transport sont exigibles mais leur mention manque.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionManquante
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3AutresFraisManquants:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3AutresFraisManquants:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; d’autres frais sont exigibles mais leur mention manque.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionManquante
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3MentionFraisManquante:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3MentionFraisManquante:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les frais supplémentaires ne sont pas calculables et leur mention manque.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à vrai
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionManquante
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL112_3ModeInconnu:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3ModeInconnu:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état du mode de calcul du prix est inconnu.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionInconnue
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à faux
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionSansObjet
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL112_3MentionFraisInconnue:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3MentionFraisInconnue:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état de la mention conditionnelle est inconnu alors qu’elle est due.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à vrai
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionInconnue
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL112_3MentionFraisPresente:
+  cas champ d'application ConsoL112_3
+
+champ d'application TestConsoL112_3MentionFraisPresente:
+  # LEGIARTI000032227327, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention conditionnelle est due et présente.
+  définition cas.qualité_professionnel égal à vrai
+  définition cas.appréciation_prix_non_calculable_raisonnablement_à_l_avance_du_fait_de_la_nature_du_bien_ou_du_service égal à vrai
+  définition cas.mode_de_calcul_du_prix égal à ConsoL112_3MentionPrésente
+  définition cas.frais_supplémentaires_de_transport_livraison_ou_affranchissement égal à ConsoL112_3MentionSansObjet
+  définition cas.autres_frais_éventuels égal à ConsoL112_3MentionSansObjet
+  définition cas.appréciation_frais_supplémentaires_non_calculables_raisonnablement_à_l_avance égal à vrai
+  définition cas.mention_que_les_frais_supplémentaires_peuvent_être_exigibles égal à ConsoL112_3MentionPrésente
+  assertion cas.issue_de_l_information_sur_le_prix_et_les_frais = ConsoL112_3Conforme
+```

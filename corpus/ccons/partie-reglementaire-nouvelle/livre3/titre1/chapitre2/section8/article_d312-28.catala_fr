@@ -1,0 +1,97 @@
+#### Article D312-28|LEGIARTI000032807474
+
+Le montant de l'échéance ne peut être inférieur à 15 euros. L'échéance par laquelle l'emprunteur règle le solde permettant de rembourser la totalité du capital restant dû peut déroger au montant prévu au premier alinéa.
+
+Interface `ConsoD312_28@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, le montant de l'échéance et le fait que cette échéance règle ou non le solde du capital restant dû ; `état_de_l_échéance` qualifie l'échéance (conforme, non conforme ou admise par dérogation) et `montant_minimal_exigible` donne le minimum de 15 € quand il s'applique, `Absent` pour l'échéance de solde.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoD312_28ÉtatÉchéance:
+  -- ÉchéanceConforme
+  -- ÉchéanceDeSoldeAdmise
+  -- ÉchéanceNonConforme
+
+déclaration champ d'application ConsoD312_28:
+  entrée date_d_application contenu date
+  entrée montant_de_l_échéance contenu argent
+  entrée échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû contenu booléen
+  résultat état_de_l_échéance contenu ConsoD312_28ÉtatÉchéance
+  résultat montant_minimal_exigible contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoD312_28:
+  # LEGIARTI000032807474, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article D312-28 (Code de la consommation), premier alinéa : le montant de l'échéance ne peut être inférieur à 15 euros.
+  définition montant_minimal_exigible sous condition non échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû conséquence égal à Présent contenu 15 €
+
+  # Article D312-28 (Code de la consommation), second alinéa : l'échéance de solde peut déroger au minimum, qui n'est alors pas exigible (absence de minimum, pas un minimum de 0 €).
+  définition montant_minimal_exigible sous condition échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû conséquence égal à Absent
+
+  # Article D312-28 (Code de la consommation), premier alinéa : hors échéance de solde, un montant inférieur à 15 euros n'est pas conforme.
+  définition état_de_l_échéance sous condition (non échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû) et (montant_de_l_échéance < 15 €) conséquence égal à ÉchéanceNonConforme
+
+  # Article D312-28 (Code de la consommation), premier alinéa : hors échéance de solde, un montant au moins égal à 15 euros est conforme.
+  définition état_de_l_échéance sous condition (non échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû) et (montant_de_l_échéance >= 15 €) conséquence égal à ÉchéanceConforme
+
+  # Article D312-28 (Code de la consommation), second alinéa : l'échéance de solde peut déroger au minimum, un montant inférieur à 15 euros y est admis.
+  définition état_de_l_échéance sous condition échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû et (montant_de_l_échéance < 15 €) conséquence égal à ÉchéanceDeSoldeAdmise
+
+  # Article D312-28 (Code de la consommation), second alinéa : la dérogation n'interdit pas un montant au moins égal à 15 euros, qui reste conforme.
+  définition état_de_l_échéance sous condition échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû et (montant_de_l_échéance >= 15 €) conséquence égal à ÉchéanceConforme
+
+#[test]
+déclaration champ d'application TestConsoD312_28SoldeSousMinimum:
+  échéance champ d'application ConsoD312_28
+
+champ d'application TestConsoD312_28SoldeSousMinimum:
+  # LEGIARTI000032807474, date de début de la version : le cas s'applique dès le premier jour.
+  définition échéance.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 € < 15 € avec échéance de solde : dérogation admise, aucun minimum exigible.
+  définition échéance.montant_de_l_échéance égal à 10 €
+  définition échéance.échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû égal à vrai
+  assertion échéance.état_de_l_échéance = ÉchéanceDeSoldeAdmise
+  assertion échéance.montant_minimal_exigible = Absent
+
+#[test]
+déclaration champ d'application TestConsoD312_28SoldeAuMinimum:
+  échéance champ d'application ConsoD312_28
+
+champ d'application TestConsoD312_28SoldeAuMinimum:
+  # LEGIARTI000032807474, date de début de la version : le cas s'applique dès le premier jour.
+  définition échéance.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 € = 15 € avec échéance de solde : montant conforme, aucun minimum exigible.
+  définition échéance.montant_de_l_échéance égal à 15 €
+  définition échéance.échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû égal à vrai
+  assertion échéance.état_de_l_échéance = ÉchéanceConforme
+  assertion échéance.montant_minimal_exigible = Absent
+
+#[test]
+déclaration champ d'application TestConsoD312_28HorsSoldeSousMinimum:
+  échéance champ d'application ConsoD312_28
+
+champ d'application TestConsoD312_28HorsSoldeSousMinimum:
+  # LEGIARTI000032807474, date de début de la version : le cas s'applique dès le premier jour.
+  définition échéance.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 € < 15 € hors échéance de solde : non conforme, minimum de 15 € exigible.
+  définition échéance.montant_de_l_échéance égal à 10 €
+  définition échéance.échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû égal à faux
+  assertion échéance.état_de_l_échéance = ÉchéanceNonConforme
+  assertion échéance.montant_minimal_exigible = Présent contenu 15 €
+
+#[test]
+déclaration champ d'application TestConsoD312_28HorsSoldeAuMinimum:
+  échéance champ d'application ConsoD312_28
+
+champ d'application TestConsoD312_28HorsSoldeAuMinimum:
+  # LEGIARTI000032807474, date de début de la version : le cas s'applique dès le premier jour.
+  définition échéance.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 € = 15 € hors échéance de solde : conforme, minimum de 15 € exigible.
+  définition échéance.montant_de_l_échéance égal à 15 €
+  définition échéance.échéance_règle_le_solde_remboursant_la_totalité_du_capital_restant_dû égal à faux
+  assertion échéance.état_de_l_échéance = ÉchéanceConforme
+  assertion échéance.montant_minimal_exigible = Présent contenu 15 €
+```

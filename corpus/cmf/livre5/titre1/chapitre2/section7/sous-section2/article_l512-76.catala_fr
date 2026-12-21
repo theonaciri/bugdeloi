@@ -1,0 +1,274 @@
+#### Article L512-76|LEGIARTI000032748526
+
+Chaque caisse régionale ou union est administrée par un conseil composé de six administrateurs au moins et de douze au plus, élus parmi les sociétaires par l'assemblée générale pour une durée de six ans. Toutefois, si un siège d'administrateur devient vacant dans l'intervalle de deux assemblées générales ordinaires, le conseil d'administration peut procéder à une nomination à titre provisoire dans les conditions fixées par les statuts. Un tiers au moins des membres du conseil d'administration doivent avoir la qualité de marin de la marine marchande ou de concessionnaire d'établissement de pêche sur le domaine public maritime. Les administrateurs personnes morales doivent, lors de leur élection, désigner un représentant permanent. Celui-ci est soumis aux mêmes conditions et obligations et encourt les mêmes responsabilités que s'il était administrateur en son nom propre, sans préjudice de la responsabilité solidaire de la personne morale représentée. Les administrateurs sont rééligibles et révocables par l'assemblée générale. Leurs fonctions sont gratuites. Toutefois, une indemnité forfaitaire compensatrice du temps passé à l'exercice de leurs fonctions peut leur être attribuée par l'assemblée générale.
+
+Interface `ConseilAdministrationCreditMaritimeL512_76@v1`. Version applicable à compter du 2016-06-22, sans date de fin connue.
+
+Le champ d'application décrit le conseil d'administration d'une caisse régionale ou d'une union de crédit maritime mutuel : il reçoit ses administrateurs, la date de leur élection par l'assemblée générale, l'existence d'un siège vacant et le respect des statuts pour une nomination provisoire. Il rend les contrôles de composition (effectif, quota de marins ou concessionnaires, représentants permanents), la date d'expiration du mandat et l'autorisation de nomination provisoire.
+
+```catala
+déclaration structure CmfL512_76Administrateur:
+  donnée est_personne_morale contenu booléen
+  donnée a_la_qualite_de_marin_ou_de_concessionnaire contenu booléen
+  donnée representant_permanent_designe_lors_de_l_election contenu booléen
+
+déclaration champ d'application ConseilAdministrationCreditMaritimeL512_76:
+  entrée date_d_application contenu date
+  entrée administrateurs_du_conseil contenu liste de CmfL512_76Administrateur
+  entrée date_d_election_des_administrateurs_par_l_assemblee_generale contenu date
+  entrée vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires contenu booléen
+  entrée nomination_provisoire_du_conseil_respecte_les_statuts contenu booléen
+  résultat effectif_du_conseil_dans_les_bornes contenu booléen
+  résultat quota_de_marins_ou_concessionnaires_atteint contenu booléen
+  résultat representants_permanents_des_personnes_morales_designes contenu booléen
+  résultat composition_du_conseil_conforme contenu booléen
+  résultat date_d_expiration_du_mandat contenu date
+  résultat nomination_provisoire_autorisee contenu booléen
+  interne effectif_du_conseil contenu entier
+  interne nombre_de_marins_ou_concessionnaires contenu entier
+  interne une_personne_morale_sans_representant contenu booléen
+
+champ d'application ConseilAdministrationCreditMaritimeL512_76:
+  # LEGIARTI000032748526, version applicable du 2016-06-22 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-06-22|
+
+  # Article L512-76, premier alinéa : le conseil est composé de six administrateurs au moins et de douze au plus.
+  définition effectif_du_conseil égal à nombre de administrateurs_du_conseil
+
+  # Article L512-76, premier alinéa : « six administrateurs au moins ».
+  # Article L512-76, premier alinéa : « et de douze au plus ».
+  définition effectif_du_conseil_dans_les_bornes égal à effectif_du_conseil >= 6 et effectif_du_conseil <= 12
+
+  # Article L512-76, troisième alinéa : administrateurs ayant la qualité de marin de la marine marchande ou de concessionnaire d'établissement de pêche.
+  définition nombre_de_marins_ou_concessionnaires égal à nombre de (liste de a parmi administrateurs_du_conseil tel que a.a_la_qualite_de_marin_ou_de_concessionnaire)
+
+  # Article L512-76, troisième alinéa : « un tiers au moins des membres » ont cette qualité ; un effectif nul ne peut l'atteindre.
+  définition quota_de_marins_ou_concessionnaires_atteint égal à (effectif_du_conseil > 0) et ((3 * nombre_de_marins_ou_concessionnaires) >= effectif_du_conseil)
+
+  # Article L512-76, quatrième alinéa : les administrateurs personnes morales désignent un représentant permanent lors de leur élection.
+  définition une_personne_morale_sans_representant égal à existe a parmi administrateurs_du_conseil tel que a.est_personne_morale et (non a.representant_permanent_designe_lors_de_l_election)
+
+  définition representants_permanents_des_personnes_morales_designes égal à non une_personne_morale_sans_representant
+
+  définition composition_du_conseil_conforme égal à effectif_du_conseil_dans_les_bornes et quota_de_marins_ou_concessionnaires_atteint et representants_permanents_des_personnes_morales_designes
+
+  # Article L512-76, premier alinéa : les administrateurs sont élus pour une durée de six ans ; même quantième, ramené au dernier jour du mois si nécessaire.
+  définition date_d_expiration_du_mandat égal à Date.ajout_arrondi_inférieur de date_d_election_des_administrateurs_par_l_assemblee_generale, 6 an
+
+  # Article L512-76, deuxième alinéa : en cas de vacance entre deux assemblées générales ordinaires, nomination provisoire possible dans les conditions fixées par les statuts.
+  définition nomination_provisoire_autorisee égal à vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires et nomination_provisoire_du_conseil_respecte_les_statuts
+
+#[test]
+déclaration champ d'application TestConseilConforme:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestConseilConforme:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 administrateurs dont 2 marins et une personne morale représentée, élection le 29 février 2020.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: vrai -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: vrai };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2020-02-29|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à vrai
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à vrai
+  assertion cas.effectif_du_conseil_dans_les_bornes = vrai
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = vrai
+  assertion cas.representants_permanents_des_personnes_morales_designes = vrai
+  assertion cas.composition_du_conseil_conforme = vrai
+  # 29 février 2020 plus six ans : 2026 n'est pas bissextile, le quantième est ramené au 28 février.
+  assertion cas.date_d_expiration_du_mandat = |2026-02-28|
+  assertion cas.nomination_provisoire_autorisee = vrai
+
+#[test]
+déclaration champ d'application TestConseilSousEffectif:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestConseilSousEffectif:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 administrateurs, sous la borne de six, élection le 15 mars 2021.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2021-03-15|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à faux
+  assertion cas.effectif_du_conseil_dans_les_bornes = faux
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = vrai
+  assertion cas.representants_permanents_des_personnes_morales_designes = vrai
+  assertion cas.composition_du_conseil_conforme = faux
+  assertion cas.date_d_expiration_du_mandat = |2027-03-15|
+  assertion cas.nomination_provisoire_autorisee = faux
+
+#[test]
+déclaration champ d'application TestConseilSansAdministrateur:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestConseilSansAdministrateur:
+  # Cas d'essai synthétique : conseil vide ; un effectif nul est hors bornes et ne peut atteindre le quota.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à []
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2021-03-15|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à faux
+  assertion cas.effectif_du_conseil_dans_les_bornes = faux
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = faux
+  assertion cas.representants_permanents_des_personnes_morales_designes = vrai
+  assertion cas.composition_du_conseil_conforme = faux
+  assertion cas.nomination_provisoire_autorisee = faux
+
+#[test]
+déclaration champ d'application TestConseilDouzeAdministrateurs:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestConseilDouzeAdministrateurs:
+  # Cas d'essai synthétique : 12 administrateurs, borne haute incluse, dont 4 marins et une personne morale représentée.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: vrai -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: vrai };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2022-06-30|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à vrai
+  assertion cas.effectif_du_conseil_dans_les_bornes = vrai
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = vrai
+  assertion cas.representants_permanents_des_personnes_morales_designes = vrai
+  assertion cas.composition_du_conseil_conforme = vrai
+  assertion cas.date_d_expiration_du_mandat = |2028-06-30|
+  assertion cas.nomination_provisoire_autorisee = faux
+
+#[test]
+déclaration champ d'application TestConseilTreizeAdministrateurs:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestConseilTreizeAdministrateurs:
+  # Cas d'essai synthétique : 13 administrateurs, au-delà de la borne de douze, dont 5 marins.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2022-06-30|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à vrai
+  assertion cas.effectif_du_conseil_dans_les_bornes = faux
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = vrai
+  assertion cas.representants_permanents_des_personnes_morales_designes = vrai
+  assertion cas.composition_du_conseil_conforme = faux
+
+#[test]
+déclaration champ d'application TestQuotaInsuffisant:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestQuotaInsuffisant:
+  # Cas d'essai synthétique : 6 administrateurs mais un seul marin, moins du tiers.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2022-06-30|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à vrai
+  assertion cas.effectif_du_conseil_dans_les_bornes = vrai
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = faux
+  assertion cas.representants_permanents_des_personnes_morales_designes = vrai
+  assertion cas.composition_du_conseil_conforme = faux
+
+#[test]
+déclaration champ d'application TestPersonneMoraleSansRepresentant:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestPersonneMoraleSansRepresentant:
+  # Cas d'essai synthétique : une personne morale n'a pas désigné de représentant lors de l'élection.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: vrai -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2022-06-30|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à vrai
+  assertion cas.effectif_du_conseil_dans_les_bornes = vrai
+  assertion cas.quota_de_marins_ou_concessionnaires_atteint = vrai
+  assertion cas.representants_permanents_des_personnes_morales_designes = faux
+  assertion cas.composition_du_conseil_conforme = faux
+
+#[test]
+déclaration champ d'application TestAbsenceDeVacance:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestAbsenceDeVacance:
+  # Cas d'essai synthétique : aucun siège vacant, les statuts seraient respectés.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2022-06-30|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à faux
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à vrai
+  assertion cas.nomination_provisoire_autorisee = faux
+
+#[test]
+déclaration champ d'application TestStatutsNonRespectes:
+  cas champ d'application ConseilAdministrationCreditMaritimeL512_76
+
+champ d'application TestStatutsNonRespectes:
+  # Cas d'essai synthétique : un siège est vacant mais la nomination provisoire ne respecte pas les statuts.
+  définition cas.date_d_application égal à |2016-06-22|
+  définition cas.administrateurs_du_conseil égal à [
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: vrai -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux };
+    CmfL512_76Administrateur { -- est_personne_morale: faux -- a_la_qualite_de_marin_ou_de_concessionnaire: faux -- representant_permanent_designe_lors_de_l_election: faux }
+  ]
+  définition cas.date_d_election_des_administrateurs_par_l_assemblee_generale égal à |2022-06-30|
+  définition cas.vacance_d_un_siege_entre_deux_assemblees_generales_ordinaires égal à vrai
+  définition cas.nomination_provisoire_du_conseil_respecte_les_statuts égal à faux
+  assertion cas.nomination_provisoire_autorisee = faux
+```

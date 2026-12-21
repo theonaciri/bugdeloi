@@ -1,0 +1,85 @@
+#### Article L312-45|LEGIARTI000032226090
+
+Chaque fois que le paiement du prix est acquitté, en tout ou partie, à l'aide d'un crédit, le contrat de vente ou de prestation de services le précise, quelle que soit l'identité du prêteur.
+
+Interface `ConsoL312_45MentionCreditDansContratVente@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, l'existence d'un contrat de vente ou de prestation de services, le paiement du prix, en tout ou partie, à l'aide d'un crédit, et la présence de la mention du crédit dans ce contrat ; `issue` indique si la mention obligatoire figure au contrat, y manque, ou si l'article ne s'applique pas.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL312_45Issue:
+  -- ConsoL312_45HorsChamp
+  -- ConsoL312_45Respectée
+  -- ConsoL312_45NonRespectée
+
+déclaration champ d'application ConsoL312_45MentionCreditDansContratVente:
+  entrée date_d_application contenu date
+  entrée contrat_de_vente_ou_de_prestation_de_services contenu booléen
+  entrée paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit contenu booléen
+  entrée contrat_précise_le_recours_à_un_crédit contenu booléen
+  résultat issue contenu ConsoL312_45Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL312_45MentionCreditDansContratVente:
+  # LEGIARTI000032226090, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032226090, alinéa unique : « Chaque fois que le paiement du prix est acquitté, en tout ou partie, à l'aide d'un crédit » et « le contrat de vente ou de prestation de services » ; hors de ces conditions cumulatives, l'article ne s'applique pas.
+  définition issue sous condition non (contrat_de_vente_ou_de_prestation_de_services et paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit) conséquence égal à ConsoL312_45HorsChamp
+
+  # LEGIARTI000032226090, alinéa unique : « le contrat de vente ou de prestation de services le précise » ; la mention du crédit figure au contrat.
+  définition issue sous condition contrat_de_vente_ou_de_prestation_de_services et paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit et contrat_précise_le_recours_à_un_crédit conséquence égal à ConsoL312_45Respectée
+
+  # LEGIARTI000032226090, alinéa unique : la mention du crédit manque au contrat alors qu'elle est exigée.
+  définition issue sous condition contrat_de_vente_ou_de_prestation_de_services et paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit et non contrat_précise_le_recours_à_un_crédit conséquence égal à ConsoL312_45NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_45MentionPresente:
+  cas champ d'application ConsoL312_45MentionCreditDansContratVente
+
+champ d'application TestConsoL312_45MentionPresente:
+  # LEGIARTI000032226090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de vente, prix payé avec un crédit et mention au contrat.
+  définition cas.contrat_de_vente_ou_de_prestation_de_services égal à vrai
+  définition cas.paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit égal à vrai
+  définition cas.contrat_précise_le_recours_à_un_crédit égal à vrai
+  assertion cas.issue = ConsoL312_45Respectée
+
+#[test]
+déclaration champ d'application TestConsoL312_45MentionAbsente:
+  cas champ d'application ConsoL312_45MentionCreditDansContratVente
+
+champ d'application TestConsoL312_45MentionAbsente:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de vente et prix payé avec un crédit, mais aucune mention au contrat.
+  définition cas.contrat_de_vente_ou_de_prestation_de_services égal à vrai
+  définition cas.paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit égal à vrai
+  définition cas.contrat_précise_le_recours_à_un_crédit égal à faux
+  assertion cas.issue = ConsoL312_45NonRespectée
+
+#[test]
+déclaration champ d'application TestConsoL312_45PaiementSansCredit:
+  cas champ d'application ConsoL312_45MentionCreditDansContratVente
+
+champ d'application TestConsoL312_45PaiementSansCredit:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le prix n'est pas payé, même en partie, avec un crédit.
+  définition cas.contrat_de_vente_ou_de_prestation_de_services égal à vrai
+  définition cas.paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit égal à faux
+  définition cas.contrat_précise_le_recours_à_un_crédit égal à vrai
+  assertion cas.issue = ConsoL312_45HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_45SansContrat:
+  cas champ d'application ConsoL312_45MentionCreditDansContratVente
+
+champ d'application TestConsoL312_45SansContrat:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun contrat de vente ou de prestation de services.
+  définition cas.contrat_de_vente_ou_de_prestation_de_services égal à faux
+  définition cas.paiement_du_prix_acquitté_en_tout_ou_partie_à_l_aide_d_un_crédit égal à vrai
+  définition cas.contrat_précise_le_recours_à_un_crédit égal à vrai
+  assertion cas.issue = ConsoL312_45HorsChamp
+```

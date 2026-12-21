@@ -1,0 +1,279 @@
+#### Article L223-4|LEGIARTI000032469945
+
+Les bons de caisse sont inscrits au nom de leur propriétaire dans un registre tenu par l'émetteur. L'émetteur remet au propriétaire du bon de caisse un certificat d'inscription dans le registre et, lorsqu'il est au nombre des personnes mentionnées au 2° de l'article L. 223-2, met à sa disposition ses derniers comptes annuels, dont il atteste la sincérité. Un décret précise, pour chaque catégorie d'émetteur de bons de caisse, les mentions figurant sur le certificat d'inscription. L'émetteur de bons de caisse ne peut se prévaloir des dispositions de l'article L. 232-25 du code de commerce.
+
+Interface `CmfL223_4@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité d'émetteur de bons de caisse et les faits constatés sur l'inscription au registre, la remise du certificat et la mise à disposition des comptes annuels. Chaque sortie indique si l'obligation correspondante est respectée, non respectée, sans objet ou inconnue. Les mentions du certificat fixées par décret et la faculté de se prévaloir de l'article L. 232-25 du code de commerce ne sont pas modélisées ici.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CmfL223_4EtatObligation:
+  -- CmfL223_4HorsChamp
+  -- CmfL223_4Respectee
+  -- CmfL223_4NonRespectee
+  -- CmfL223_4SansObjet
+  -- CmfL223_4Inconnue
+
+déclaration champ d'application CmfL223_4:
+  entrée date_d_application contenu date
+  entrée est_emetteur_de_bons_de_caisse contenu booléen
+  entrée bon_inscrit_au_registre_au_nom_du_proprietaire contenu optionnel de booléen
+  entrée certificat_inscription_remis_au_proprietaire contenu optionnel de booléen
+  entrée emetteur_parmi_personnes_2_L223_2 contenu booléen
+  entrée comptes_annuels_mis_a_disposition contenu optionnel de booléen
+  entrée sincerite_des_comptes_annuels_attestee contenu optionnel de booléen
+  résultat etat_inscription_au_registre contenu CmfL223_4EtatObligation
+  résultat etat_remise_du_certificat contenu CmfL223_4EtatObligation
+  résultat etat_mise_a_disposition_des_comptes_annuels contenu CmfL223_4EtatObligation
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL223_4:
+  # LEGIARTI000032469945, version applicable du 2016-10-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+
+  # Article L223-4, première phrase : hors la qualité d'émetteur de bons de caisse, l'inscription au registre est hors du champ.
+  définition etat_inscription_au_registre sous condition non est_emetteur_de_bons_de_caisse conséquence égal à CmfL223_4HorsChamp
+  # Article L223-4, première phrase : les bons de caisse sont inscrits au nom de leur propriétaire dans le registre.
+  définition etat_inscription_au_registre sous condition est_emetteur_de_bons_de_caisse et (bon_inscrit_au_registre_au_nom_du_proprietaire = Présent contenu vrai) conséquence égal à CmfL223_4Respectee
+  # Article L223-4, première phrase : le bon n'est pas inscrit au nom de son propriétaire.
+  définition etat_inscription_au_registre sous condition est_emetteur_de_bons_de_caisse et (bon_inscrit_au_registre_au_nom_du_proprietaire = Présent contenu faux) conséquence égal à CmfL223_4NonRespectee
+  # Article L223-4, première phrase : l'inscription au nom du propriétaire n'est pas établie.
+  définition etat_inscription_au_registre sous condition est_emetteur_de_bons_de_caisse et (bon_inscrit_au_registre_au_nom_du_proprietaire = Absent) conséquence égal à CmfL223_4Inconnue
+
+  # Article L223-4, deuxième phrase : hors la qualité d'émetteur de bons de caisse, la remise du certificat est hors du champ.
+  définition etat_remise_du_certificat sous condition non est_emetteur_de_bons_de_caisse conséquence égal à CmfL223_4HorsChamp
+  # Article L223-4, deuxième phrase : l'émetteur remet au propriétaire du bon le certificat d'inscription dans le registre.
+  définition etat_remise_du_certificat sous condition est_emetteur_de_bons_de_caisse et (certificat_inscription_remis_au_proprietaire = Présent contenu vrai) conséquence égal à CmfL223_4Respectee
+  # Article L223-4, deuxième phrase : le certificat d'inscription n'a pas été remis au propriétaire.
+  définition etat_remise_du_certificat sous condition est_emetteur_de_bons_de_caisse et (certificat_inscription_remis_au_proprietaire = Présent contenu faux) conséquence égal à CmfL223_4NonRespectee
+  # Article L223-4, deuxième phrase : la remise du certificat n'est pas établie.
+  définition etat_remise_du_certificat sous condition est_emetteur_de_bons_de_caisse et (certificat_inscription_remis_au_proprietaire = Absent) conséquence égal à CmfL223_4Inconnue
+
+  # Article L223-4, deuxième phrase : hors la qualité d'émetteur de bons de caisse, la mise à disposition des comptes annuels est hors du champ.
+  définition etat_mise_a_disposition_des_comptes_annuels sous condition non est_emetteur_de_bons_de_caisse conséquence égal à CmfL223_4HorsChamp
+  # Article L223-4, deuxième phrase : l'émetteur n'est pas au nombre des personnes du 2° de l'article L. 223-2, l'obligation est sans objet.
+  définition etat_mise_a_disposition_des_comptes_annuels sous condition est_emetteur_de_bons_de_caisse et non emetteur_parmi_personnes_2_L223_2 conséquence égal à CmfL223_4SansObjet
+  # Article L223-4, deuxième phrase : les comptes annuels ne sont pas mis à disposition ou leur sincérité n'est pas attestée.
+  définition etat_mise_a_disposition_des_comptes_annuels sous condition est_emetteur_de_bons_de_caisse et emetteur_parmi_personnes_2_L223_2 et ((comptes_annuels_mis_a_disposition = Présent contenu faux) ou (sincerite_des_comptes_annuels_attestee = Présent contenu faux)) conséquence égal à CmfL223_4NonRespectee
+  # Article L223-4, deuxième phrase : les derniers comptes annuels sont mis à disposition et leur sincérité est attestée.
+  définition etat_mise_a_disposition_des_comptes_annuels sous condition est_emetteur_de_bons_de_caisse et emetteur_parmi_personnes_2_L223_2 et (comptes_annuels_mis_a_disposition = Présent contenu vrai) et (sincerite_des_comptes_annuels_attestee = Présent contenu vrai) conséquence égal à CmfL223_4Respectee
+  # Article L223-4, deuxième phrase : un fait requis manque, sans qu'aucun fait établi ne soit faux.
+  définition etat_mise_a_disposition_des_comptes_annuels sous condition est_emetteur_de_bons_de_caisse et emetteur_parmi_personnes_2_L223_2 et non ((comptes_annuels_mis_a_disposition = Présent contenu faux) ou (sincerite_des_comptes_annuels_attestee = Présent contenu faux)) et ((comptes_annuels_mis_a_disposition = Absent) ou (sincerite_des_comptes_annuels_attestee = Absent)) conséquence égal à CmfL223_4Inconnue
+
+#[test]
+déclaration champ d'application TestCmfL223_4EmetteurConforme:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4EmetteurConforme:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les trois obligations sont satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Respectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4HorsChamp:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4HorsChamp:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute d'être émetteur de bons de caisse, les trois sorties sont hors du champ, quels que soient les autres faits.
+  définition cas.est_emetteur_de_bons_de_caisse égal à faux
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu faux
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Absent
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à faux
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu faux
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Absent
+  assertion cas.etat_inscription_au_registre = CmfL223_4HorsChamp
+  assertion cas.etat_remise_du_certificat = CmfL223_4HorsChamp
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4HorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL223_4ComptesSansObjet:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4ComptesSansObjet:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors la catégorie du 2° de l'article L. 223-2, la mise à disposition des comptes annuels est sans objet, même si les faits sont défavorables.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à faux
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu faux
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Absent
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4SansObjet
+
+#[test]
+déclaration champ d'application TestCmfL223_4RegistreNonRespecte:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4RegistreNonRespecte:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le bon n'est pas inscrit au nom de son propriétaire, les autres obligations restent satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu faux
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4NonRespectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Respectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4RegistreInconnu:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4RegistreInconnu:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'inscription au registre n'est pas établie, les autres obligations restent satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Absent
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4Inconnue
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Respectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4CertificatNonRemis:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4CertificatNonRemis:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le certificat n'a pas été remis, les autres obligations restent satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu faux
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4NonRespectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Respectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4CertificatInconnu:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4CertificatInconnu:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la remise du certificat n'est pas établie, les autres obligations restent satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Absent
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Inconnue
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Respectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4ComptesNonMisADisposition:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4ComptesNonMisADisposition:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les comptes annuels ne sont pas mis à disposition, les autres obligations restent satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu faux
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4NonRespectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4ComptesInconnus:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4ComptesInconnus:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mise à disposition des comptes n'est pas établie, la sincérité est attestée.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Absent
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu vrai
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Inconnue
+
+#[test]
+déclaration champ d'application TestCmfL223_4SinceriteNonAttestee:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4SinceriteNonAttestee:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la sincérité des comptes n'est pas attestée, les autres obligations restent satisfaites.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu faux
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4NonRespectee
+
+#[test]
+déclaration champ d'application TestCmfL223_4SinceriteInconnue:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4SinceriteInconnue:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la sincérité n'est pas établie, les comptes sont mis à disposition.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Présent contenu vrai
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Absent
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4Inconnue
+
+#[test]
+déclaration champ d'application TestCmfL223_4ComptesInconnusSinceriteFausse:
+  cas champ d'application CmfL223_4
+
+champ d'application TestCmfL223_4ComptesInconnusSinceriteFausse:
+  # LEGIARTI000032469945, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un fait établi faux prime sur un fait inconnu, la sortie est non respectée.
+  définition cas.est_emetteur_de_bons_de_caisse égal à vrai
+  définition cas.bon_inscrit_au_registre_au_nom_du_proprietaire égal à Présent contenu vrai
+  définition cas.certificat_inscription_remis_au_proprietaire égal à Présent contenu vrai
+  définition cas.emetteur_parmi_personnes_2_L223_2 égal à vrai
+  définition cas.comptes_annuels_mis_a_disposition égal à Absent
+  définition cas.sincerite_des_comptes_annuels_attestee égal à Présent contenu faux
+  assertion cas.etat_inscription_au_registre = CmfL223_4Respectee
+  assertion cas.etat_remise_du_certificat = CmfL223_4Respectee
+  assertion cas.etat_mise_a_disposition_des_comptes_annuels = CmfL223_4NonRespectee
+```

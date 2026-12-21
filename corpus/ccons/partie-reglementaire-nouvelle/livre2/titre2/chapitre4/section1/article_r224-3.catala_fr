@@ -1,0 +1,253 @@
+#### Article R224-3|LEGIARTI000032807280
+
+La renonciation au contrat prévue par les dispositions de l'article L. 224-91 est effective dès lors que le cocontractant du professionnel a, dans le délai de sept jours mentionné par ces mêmes dispositions, manifesté de manière non équivoque sa volonté de se rétracter, notamment par l'envoi d'une lettre recommandée avec demande d'avis de réception ou par la remise au professionnel, contre récépissé, d'un écrit contenant renonciation.
+
+Interface `ConsoR224_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoR224_3Manifestation:
+  -- ManifestationLe contenu date
+  -- AucuneManifestation
+  -- DateDeManifestationInconnue
+
+déclaration énumération ConsoR224_3NatureDeLaManifestation:
+  -- ManifestationNonEquivoque
+  -- ManifestationEquivoque
+  -- NatureDeLaManifestationInconnue
+
+déclaration énumération ConsoR224_3Issue:
+  -- RenonciationEffective
+  -- RenonciationNonEffective
+  -- DelaiDeRetractationEnCours
+  -- DelaiDeRetractationNonOuvert
+  -- RenonciationAQualifier
+
+déclaration champ d'application ConsoR224_3:
+  entrée date_d_application contenu date
+  entrée date_d_évaluation contenu date
+  entrée date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 contenu date
+  entrée date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 contenu date
+  entrée manifestation_de_volonte_de_se_retracter contenu ConsoR224_3Manifestation
+  entrée nature_de_la_manifestation contenu ConsoR224_3NatureDeLaManifestation
+  résultat issue contenu ConsoR224_3Issue
+
+champ d'application ConsoR224_3:
+  # LEGIARTI000032807280, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Cohérence des entrées : on n'évalue pas une version avant sa date d'application.
+  assertion date_d_évaluation >= date_d_application
+
+  # Cohérence des entrées : le délai de sept jours a un début antérieur ou égal à sa fin.
+  assertion date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 <= date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91
+
+  # Cohérence des entrées : une manifestation datée est comprise entre le départ du délai et le jour de l'évaluation.
+  assertion
+    selon manifestation_de_volonte_de_se_retracter sous forme
+    -- ManifestationLe contenu date_de_manifestation :
+      date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 <= date_de_manifestation et date_de_manifestation <= date_d_évaluation
+    -- n'importe quel : vrai
+
+  # Article R224-3 : la renonciation est effective si la manifestation est non équivoque et intervient
+  # dans le délai de sept jours ; les modes cités par l'article sont des exemples non exclusifs.
+  définition issue égal à
+    selon manifestation_de_volonte_de_se_retracter sous forme
+    -- ManifestationLe contenu date_de_manifestation :
+      si date_de_manifestation > date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 alors
+        RenonciationNonEffective
+      sinon (selon nature_de_la_manifestation sous forme
+        -- ManifestationNonEquivoque : RenonciationEffective
+        -- ManifestationEquivoque : RenonciationNonEffective
+        -- NatureDeLaManifestationInconnue : RenonciationAQualifier)
+    -- AucuneManifestation :
+      si date_d_évaluation < date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 alors
+        DelaiDeRetractationNonOuvert
+      sinon si date_d_évaluation <= date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 alors
+        DelaiDeRetractationEnCours
+      sinon
+        RenonciationNonEffective
+    -- DateDeManifestationInconnue :
+      (selon nature_de_la_manifestation sous forme
+      -- ManifestationEquivoque : RenonciationNonEffective
+      -- n'importe quel : RenonciationAQualifier)
+
+#[test]
+déclaration champ d'application TestConsoR224_3AucuneAvantLeDelai:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3AucuneAvantLeDelai:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'évaluation précède le départ du délai.
+  définition renonciation.date_d_évaluation égal à |2024-01-09|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à AucuneManifestation
+  définition renonciation.nature_de_la_manifestation égal à NatureDeLaManifestationInconnue
+  assertion renonciation.issue = DelaiDeRetractationNonOuvert
+
+#[test]
+déclaration champ d'application TestConsoR224_3AucunePremierJour:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3AucunePremierJour:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'évaluation tombe le premier jour du délai.
+  définition renonciation.date_d_évaluation égal à |2024-01-10|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à AucuneManifestation
+  définition renonciation.nature_de_la_manifestation égal à NatureDeLaManifestationInconnue
+  assertion renonciation.issue = DelaiDeRetractationEnCours
+
+#[test]
+déclaration champ d'application TestConsoR224_3AucuneDernierJour:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3AucuneDernierJour:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le dernier jour du délai est inclus.
+  définition renonciation.date_d_évaluation égal à |2024-01-17|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à AucuneManifestation
+  définition renonciation.nature_de_la_manifestation égal à NatureDeLaManifestationInconnue
+  assertion renonciation.issue = DelaiDeRetractationEnCours
+
+#[test]
+déclaration champ d'application TestConsoR224_3AucuneApresLeDelai:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3AucuneApresLeDelai:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le délai est expiré sans manifestation.
+  définition renonciation.date_d_évaluation égal à |2024-01-18|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à AucuneManifestation
+  définition renonciation.nature_de_la_manifestation égal à NatureDeLaManifestationInconnue
+  assertion renonciation.issue = RenonciationNonEffective
+
+#[test]
+déclaration champ d'application TestConsoR224_3ManifestationPremierJour:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3ManifestationPremierJour:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manifester le premier jour est dans le délai.
+  définition renonciation.date_d_évaluation égal à |2024-01-10|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à ManifestationLe contenu |2024-01-10|
+  définition renonciation.nature_de_la_manifestation égal à ManifestationNonEquivoque
+  assertion renonciation.issue = RenonciationEffective
+
+#[test]
+déclaration champ d'application TestConsoR224_3ManifestationDernierJour:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3ManifestationDernierJour:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manifester le dernier jour est dans le délai.
+  définition renonciation.date_d_évaluation égal à |2024-01-17|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à ManifestationLe contenu |2024-01-17|
+  définition renonciation.nature_de_la_manifestation égal à ManifestationNonEquivoque
+  assertion renonciation.issue = RenonciationEffective
+
+#[test]
+déclaration champ d'application TestConsoR224_3ManifestationApresLeDelai:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3ManifestationApresLeDelai:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la manifestation est hors délai même si elle est non équivoque.
+  définition renonciation.date_d_évaluation égal à |2024-01-19|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à ManifestationLe contenu |2024-01-18|
+  définition renonciation.nature_de_la_manifestation égal à ManifestationNonEquivoque
+  assertion renonciation.issue = RenonciationNonEffective
+
+#[test]
+déclaration champ d'application TestConsoR224_3ManifestationEquivoque:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3ManifestationEquivoque:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une manifestation équivoque n'est pas une renonciation effective.
+  définition renonciation.date_d_évaluation égal à |2024-01-13|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à ManifestationLe contenu |2024-01-12|
+  définition renonciation.nature_de_la_manifestation égal à ManifestationEquivoque
+  assertion renonciation.issue = RenonciationNonEffective
+
+#[test]
+déclaration champ d'application TestConsoR224_3ManifestationNatureInconnue:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3ManifestationNatureInconnue:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la nature de la manifestation reste à qualifier.
+  définition renonciation.date_d_évaluation égal à |2024-01-13|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à ManifestationLe contenu |2024-01-12|
+  définition renonciation.nature_de_la_manifestation égal à NatureDeLaManifestationInconnue
+  assertion renonciation.issue = RenonciationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoR224_3DateInconnueEquivoque:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3DateInconnueEquivoque:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la manifestation est déjà établie équivoque.
+  définition renonciation.date_d_évaluation égal à |2024-01-12|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à DateDeManifestationInconnue
+  définition renonciation.nature_de_la_manifestation égal à ManifestationEquivoque
+  assertion renonciation.issue = RenonciationNonEffective
+
+#[test]
+déclaration champ d'application TestConsoR224_3DateInconnueNonEquivoque:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3DateInconnueNonEquivoque:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans date, l'effectivité ne peut être établie.
+  définition renonciation.date_d_évaluation égal à |2024-01-12|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à DateDeManifestationInconnue
+  définition renonciation.nature_de_la_manifestation égal à ManifestationNonEquivoque
+  assertion renonciation.issue = RenonciationAQualifier
+
+#[test]
+déclaration champ d'application TestConsoR224_3DateInconnueNatureInconnue:
+  renonciation champ d'application ConsoR224_3
+
+champ d'application TestConsoR224_3DateInconnueNatureInconnue:
+  # LEGIARTI000032807280, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni date ni nature ne sont connues.
+  définition renonciation.date_d_évaluation égal à |2024-01-12|
+  définition renonciation.date_de_depart_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-10|
+  définition renonciation.date_de_fin_du_delai_de_sept_jours_mentionne_a_L224_91 égal à |2024-01-17|
+  définition renonciation.manifestation_de_volonte_de_se_retracter égal à DateDeManifestationInconnue
+  définition renonciation.nature_de_la_manifestation égal à NatureDeLaManifestationInconnue
+  assertion renonciation.issue = RenonciationAQualifier
+```

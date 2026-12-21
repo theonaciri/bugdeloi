@@ -1,0 +1,160 @@
+#### Article L341-58|LEGIARTI000032303054
+
+Le fait pour le prêteur de ne pas restituer les sommes dues en application de l'article L. 315-15 à l'échéance du terme lorsque la dette est inférieure à la valeur de l'immeuble, est puni d'une amende de 300 000 euros.
+
+Interface `ConsoL341_58@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date de la situation, la qualité de l'auteur des faits, le manquement à la restitution des sommes dues au titre de l'article L. 315-15 et, lorsqu'ils sont connus, le montant de la dette et la valeur de l'immeuble ; `issue_amende` qualifie l'infraction et `amende_encourue` donne les 300 000 € encourus.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération IssueAmendeL341_58:
+  -- AmendeEncourueL341_58
+  -- AucuneAmendeL341_58
+  -- AmendeÀQualifierL341_58
+  -- HorsChamp
+
+déclaration champ d'application ConsoL341_58:
+  entrée date_d_application contenu date
+  entrée est_le_prêteur contenu booléen
+  entrée n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme contenu booléen
+  entrée montant_de_la_dette contenu optionnel de argent
+  entrée valeur_de_l_immeuble contenu optionnel de argent
+  résultat issue_amende contenu IssueAmendeL341_58
+  résultat amende_encourue contenu optionnel de argent
+  interne dette_inférieure_à_la_valeur contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL341_58:
+  # LEGIARTI000032303054, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-58 : « lorsque la dette est inférieure à la valeur de l'immeuble » ;
+  # la comparaison reste indéterminée si l'un des deux montants n'est pas connu.
+  définition dette_inférieure_à_la_valeur égal à
+    selon montant_de_la_dette sous forme
+    -- Présent contenu dette :
+      (selon valeur_de_l_immeuble sous forme
+      -- Présent contenu valeur_immeuble : Présent contenu (dette < valeur_immeuble)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article L341-58 : l'amende ne vise que « le prêteur ».
+  définition issue_amende égal à
+    si non est_le_prêteur alors HorsChamp
+    # Article L341-58 : le manquement suppose que les sommes dues n'ont pas été restituées à l'échéance du terme.
+    sinon si non n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme alors AucuneAmendeL341_58
+    sinon selon dette_inférieure_à_la_valeur sous forme
+    -- Présent contenu inférieure : si inférieure alors AmendeEncourueL341_58 sinon AucuneAmendeL341_58
+    -- Absent : AmendeÀQualifierL341_58
+
+  # Article L341-58 : « est puni d'une amende de 300 000 euros ».
+  définition amende_encourue égal à
+    si issue_amende = AmendeEncourueL341_58 alors Présent contenu 300 000 € sinon Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_58Amende:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58Amende:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 000 € < 200 000 €.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à vrai
+  définition cas.montant_de_la_dette égal à Présent contenu 100 000 €
+  définition cas.valeur_de_l_immeuble égal à Présent contenu 200 000 €
+  assertion cas.issue_amende = AmendeEncourueL341_58
+  # Article L341-58 : amende encourue de 300 000 euros.
+  assertion cas.amende_encourue = Présent contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_58HorsChamp:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58HorsChamp:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : l'auteur des faits n'est pas le prêteur.
+  définition cas.est_le_prêteur égal à faux
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à vrai
+  définition cas.montant_de_la_dette égal à Présent contenu 100 000 €
+  définition cas.valeur_de_l_immeuble égal à Présent contenu 200 000 €
+  assertion cas.issue_amende = HorsChamp
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_58Restitution:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58Restitution:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : les sommes dues ont été restituées, les montants restent inconnus.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à faux
+  définition cas.montant_de_la_dette égal à Absent
+  définition cas.valeur_de_l_immeuble égal à Absent
+  assertion cas.issue_amende = AucuneAmendeL341_58
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_58DetteAbsente:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58DetteAbsente:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la dette est inconnue, la comparaison ne peut pas être faite.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à vrai
+  définition cas.montant_de_la_dette égal à Absent
+  définition cas.valeur_de_l_immeuble égal à Présent contenu 200 000 €
+  assertion cas.issue_amende = AmendeÀQualifierL341_58
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_58ValeurImmeubleAbsente:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58ValeurImmeubleAbsente:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la valeur de l'immeuble est inconnue, la comparaison ne peut pas être faite.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à vrai
+  définition cas.montant_de_la_dette égal à Présent contenu 100 000 €
+  définition cas.valeur_de_l_immeuble égal à Absent
+  assertion cas.issue_amende = AmendeÀQualifierL341_58
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_58DetteEgaleImmeuble:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58DetteEgaleImmeuble:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : dette égale à la valeur de l'immeuble ; le texte exige « inférieure », l'égalité est exclue.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à vrai
+  définition cas.montant_de_la_dette égal à Présent contenu 200 000 €
+  définition cas.valeur_de_l_immeuble égal à Présent contenu 200 000 €
+  assertion cas.issue_amende = AucuneAmendeL341_58
+  assertion cas.amende_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_58DetteSuperieure:
+  cas champ d'application ConsoL341_58
+
+champ d'application TestConsoL341_58DetteSuperieure:
+  # LEGIARTI000032303054, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la dette dépasse la valeur de l'immeuble.
+  définition cas.est_le_prêteur égal à vrai
+  définition cas.n_a_pas_restitué_les_sommes_dues_en_application_de_L315_15_à_l_échéance_du_terme égal à vrai
+  définition cas.montant_de_la_dette égal à Présent contenu 250 000 €
+  définition cas.valeur_de_l_immeuble égal à Présent contenu 200 000 €
+  assertion cas.issue_amende = AucuneAmendeL341_58
+  assertion cas.amende_encourue = Absent
+```

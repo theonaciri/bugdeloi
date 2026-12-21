@@ -1,0 +1,195 @@
+#### Article R313-7-1|LEGIARTI000032723090
+
+Les projets d'extension, de transformation avec ou sans changement de catégorie de bénéficiaires au sens du I de l'article L. 312-1 et les opérations de regroupement d'établissements ou de services qui ne sont pas soumis à la commission d'information et de sélection en application de l'article D. 313-2 font l'objet d'une demande d'autorisation déposée auprès de l'autorité ou des autorités compétentes pour délivrer l'autorisation mentionnée au I de l'article L. 313-1-1. Les dispositions de l'article L. 313-2, des deuxième et troisième alinéas de l'article R. 313-8 et de l'article R. 313-8-1 sont applicables à ces projets ou à ces opérations.
+
+Interface `CasfR313_7_1@v1`. Version applicable à compter du 2016-06-18, sans date de fin connue.
+
+L'appelant fournit la nature du projet, s'il est soumis à la commission d'information et de sélection, et éventuellement la lecture retenue de la portée du relatif « qui ne sont pas soumis » ; la sortie indique si une demande d'autorisation est requise, si la soumission doit être qualifiée, ou si le projet est hors du champ de l'article.
+
+```catala
+déclaration énumération CasfR313_7_1NatureProjet:
+  -- ProjetExtension
+  -- ProjetTransformation
+  -- OpérationRegroupement
+  -- AutreProjet
+
+déclaration énumération CasfR313_7_1LectureRelative:
+  -- RelativeAuxSeulsRegroupements
+  -- RelativeÀTousLesProjets
+
+déclaration énumération CasfR313_7_1IssueSoumission:
+  -- DemandeAutorisationRequise
+  -- SoumissionÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application CasfR313_7_1:
+  entrée date_d_application contenu date
+  entrée nature_projet contenu CasfR313_7_1NatureProjet
+  entrée projet_soumis_à_commission_information_et_sélection contenu booléen
+  entrée appréciation_portée_du_qui contenu optionnel de CasfR313_7_1LectureRelative
+  résultat issue_soumission contenu CasfR313_7_1IssueSoumission
+  interne issue_projet_étendu contenu CasfR313_7_1IssueSoumission
+
+champ d'application CasfR313_7_1:
+  # LEGIARTI000032723090, version applicable du 2016-06-18 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-06-18|
+
+  # Article R313-7-1, premier alinéa : « Les projets d'extension, de transformation [...] et les
+  # opérations de regroupement [...] qui ne sont pas soumis à la commission d'information et de
+  # sélection en application de l'article D. 313-2 font l'objet d'une demande d'autorisation ».
+  # Pour une extension ou une transformation non soumise à la commission, la demande est requise.
+  définition issue_projet_étendu égal à
+    si non projet_soumis_à_commission_information_et_sélection alors DemandeAutorisationRequise
+    sinon (selon appréciation_portée_du_qui sous forme
+          # Article R313-7-1, premier alinéa : lecture (a), le relatif ne vise que les regroupements ;
+          # l'extension ou la transformation soumise reste soumise à demande d'autorisation.
+          -- Présent contenu lecture :
+               (selon lecture sous forme
+                -- RelativeAuxSeulsRegroupements : DemandeAutorisationRequise
+                # Article R313-7-1, premier alinéa : lecture (b), le relatif vise tous les projets ;
+                # le projet soumis à la commission sort du champ de l'article.
+                -- RelativeÀTousLesProjets : HorsChamp)
+          # Article R313-7-1, premier alinéa : aucune lecture retenue, l'ambiguïté n'est pas tranchée.
+          -- Absent : SoumissionÀQualifier)
+
+  # Article R313-7-1, premier alinéa : un regroupement non soumis à la commission fait l'objet de
+  # la demande ; un regroupement soumis est écarté du champ (procédure d'appel à projets), sans que
+  # l'article dise que la demande n'est pas requise.
+  # Article R313-7-1, premier alinéa : un projet qui n'est ni extension, ni transformation, ni
+  # regroupement (AutreProjet) n'est pas visé par l'article.
+  définition issue_soumission égal à
+    selon nature_projet sous forme
+    -- ProjetExtension : issue_projet_étendu
+    -- ProjetTransformation : issue_projet_étendu
+    -- OpérationRegroupement :
+         (si non projet_soumis_à_commission_information_et_sélection
+          alors DemandeAutorisationRequise
+          sinon HorsChamp)
+    -- AutreProjet : HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1ExtensionNonSoumis:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1ExtensionNonSoumis:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extension non
+  # soumise à la commission → demande d'autorisation requise, quelle que soit la lecture.
+  définition cas.nature_projet égal à ProjetExtension
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à faux
+  définition cas.appréciation_portée_du_qui égal à Présent contenu RelativeÀTousLesProjets
+  assertion cas.issue_soumission = DemandeAutorisationRequise
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1ExtensionSoumisLectureRegroupementsSeuls:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1ExtensionSoumisLectureRegroupementsSeuls:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extension soumise
+  # à la commission, le relatif ne visant que les regroupements → demande requise.
+  définition cas.nature_projet égal à ProjetExtension
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à vrai
+  définition cas.appréciation_portée_du_qui égal à Présent contenu RelativeAuxSeulsRegroupements
+  assertion cas.issue_soumission = DemandeAutorisationRequise
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1ExtensionSoumisLectureTousProjets:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1ExtensionSoumisLectureTousProjets:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extension soumise
+  # à la commission, le relatif visant tous les projets → hors du champ de l'article.
+  définition cas.nature_projet égal à ProjetExtension
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à vrai
+  définition cas.appréciation_portée_du_qui égal à Présent contenu RelativeÀTousLesProjets
+  assertion cas.issue_soumission = HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1ExtensionSoumisSansLecture:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1ExtensionSoumisSansLecture:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extension soumise
+  # à la commission sans lecture retenue → soumission à qualifier.
+  définition cas.nature_projet égal à ProjetExtension
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à vrai
+  définition cas.appréciation_portée_du_qui égal à Absent
+  assertion cas.issue_soumission = SoumissionÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1TransformationNonSoumis:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1TransformationNonSoumis:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation
+  # non soumise à la commission → demande d'autorisation requise.
+  définition cas.nature_projet égal à ProjetTransformation
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à faux
+  définition cas.appréciation_portée_du_qui égal à Absent
+  assertion cas.issue_soumission = DemandeAutorisationRequise
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1RegroupementNonSoumis:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1RegroupementNonSoumis:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; regroupement
+  # non soumis à la commission → demande d'autorisation requise.
+  définition cas.nature_projet égal à OpérationRegroupement
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à faux
+  définition cas.appréciation_portée_du_qui égal à Absent
+  assertion cas.issue_soumission = DemandeAutorisationRequise
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1RegroupementSoumisLectureRegroupementsSeuls:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1RegroupementSoumisLectureRegroupementsSeuls:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; regroupement
+  # soumis à la commission → hors du champ de l'article.
+  définition cas.nature_projet égal à OpérationRegroupement
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à vrai
+  définition cas.appréciation_portée_du_qui égal à Présent contenu RelativeAuxSeulsRegroupements
+  assertion cas.issue_soumission = HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1RegroupementSoumisLectureTousProjets:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1RegroupementSoumisLectureTousProjets:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; regroupement
+  # soumis à la commission → hors du champ dans cette lecture aussi.
+  définition cas.nature_projet égal à OpérationRegroupement
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à vrai
+  définition cas.appréciation_portée_du_qui égal à Présent contenu RelativeÀTousLesProjets
+  assertion cas.issue_soumission = HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR313_7_1AutreProjet:
+  cas champ d'application CasfR313_7_1
+
+champ d'application TestCasfR313_7_1AutreProjet:
+  # LEGIARTI000032723090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; projet non visé
+  # par l'article → hors du champ, quelles que soient les autres entrées.
+  définition cas.nature_projet égal à AutreProjet
+  définition cas.projet_soumis_à_commission_information_et_sélection égal à vrai
+  définition cas.appréciation_portée_du_qui égal à Présent contenu RelativeAuxSeulsRegroupements
+  assertion cas.issue_soumission = HorsChamp
+```

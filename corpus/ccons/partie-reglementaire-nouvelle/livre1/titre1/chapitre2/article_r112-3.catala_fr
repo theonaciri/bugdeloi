@@ -1,0 +1,158 @@
+#### Article R112-3|LEGIARTI000032807142
+
+L'autorité administrative mentionnée à l'article R. 112-1 prend formellement position sur la situation de fait décrite par le demandeur dans un délai de deux mois à compter de la date de réception de la demande. Lorsque le dossier est incomplet, cette autorité administrative fait connaître au demandeur, par tout moyen permettant d'apporter la preuve de sa date de réception, la liste des éléments complémentaires nécessaires. Dans ce cas, le délai de deux mois prévu à l'alinéa précédent court à compter de la réception du dossier complet. En cas de désaccord sur la position formelle prise par l'administration, le professionnel peut solliciter le réexamen de sa demande selon les mêmes modalités que la demande initiale.
+
+Interface `ConsoR112_3@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoR112_3SituationDuDossier:
+  -- DossierCompletDesLaReception
+  -- DossierIncompletCompleteLe contenu date
+  -- DossierIncompletNonComplete
+  -- SituationDuDossierInconnue
+
+déclaration énumération ConsoR112_3EtatDeLaPositionFormelle:
+  -- PositionFormellePrise
+  -- PositionFormelleNonPrise
+  -- EtatDeLaPositionFormelleInconnu
+
+déclaration champ d'application ConsoR112_3:
+  entrée date_d_application contenu date
+  entrée date_reception_demande contenu date
+  entrée situation_du_dossier contenu ConsoR112_3SituationDuDossier
+  entrée etat_de_la_position_formelle contenu ConsoR112_3EtatDeLaPositionFormelle
+  entrée desaccord_du_professionnel_sur_la_position_formelle contenu booléen
+  résultat date_limite_prise_de_position contenu optionnel de date
+  résultat notification_liste_elements_complementaires_requise contenu optionnel de booléen
+  résultat reexamen_possible_sur_demande_du_professionnel contenu optionnel de booléen
+  interne date_de_depart_du_delai contenu optionnel de date
+
+champ d'application ConsoR112_3:
+  # LEGIARTI000032807142, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R112-3, alinéas 1 à 3 : le délai part de la réception de la demande, ou de celle du dossier complet s’il était incomplet.
+  définition date_de_depart_du_delai égal à
+    selon situation_du_dossier sous forme
+    -- DossierCompletDesLaReception : Présent contenu date_reception_demande
+    -- DossierIncompletCompleteLe contenu date_reception_du_dossier_complet : Présent contenu date_reception_du_dossier_complet
+    -- DossierIncompletNonComplete : Absent
+    -- SituationDuDossierInconnue : Absent
+
+  définition date_limite_prise_de_position égal à
+    selon date_de_depart_du_delai sous forme
+    # Article R112-3, alinéas 1 et 3 : deux mois calendaires, sans conversion en soixante jours.
+    -- Présent contenu date_de_depart : Présent contenu (Date.ajout_arrondi_inférieur de date_de_depart, 2 mois)
+    -- Absent : Absent
+
+  # Article R112-3, alinéa 2 : la liste des éléments complémentaires est notifiée lorsque le dossier est incomplet.
+  définition notification_liste_elements_complementaires_requise égal à
+    selon situation_du_dossier sous forme
+    -- DossierCompletDesLaReception : Présent contenu faux
+    -- DossierIncompletCompleteLe contenu date_reception_du_dossier_complet : Présent contenu vrai
+    -- DossierIncompletNonComplete : Présent contenu vrai
+    -- SituationDuDossierInconnue : Absent
+
+  # Article R112-3, alinéa 4 : le réexamen est ouvert au professionnel en désaccord avec la position formelle prise.
+  définition reexamen_possible_sur_demande_du_professionnel égal à
+    selon etat_de_la_position_formelle sous forme
+    -- PositionFormellePrise : Présent contenu desaccord_du_professionnel_sur_la_position_formelle
+    -- PositionFormelleNonPrise : Absent
+    -- EtatDeLaPositionFormelleInconnu : Absent
+
+#[test]
+déclaration champ d'application TestDossierComplet:
+  cas champ d'application ConsoR112_3
+
+champ d'application TestDossierComplet:
+  # LEGIARTI000032807142, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2023-12-01, deux mois calendaires donnent le 2024-02-01.
+  définition cas.date_reception_demande égal à |2023-12-01|
+  définition cas.situation_du_dossier égal à DossierCompletDesLaReception
+  définition cas.etat_de_la_position_formelle égal à PositionFormellePrise
+  définition cas.desaccord_du_professionnel_sur_la_position_formelle égal à faux
+  assertion cas.date_limite_prise_de_position = Présent contenu |2024-02-01|
+  assertion cas.notification_liste_elements_complementaires_requise = Présent contenu faux
+  assertion cas.reexamen_possible_sur_demande_du_professionnel = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestDossierIncompletComplete:
+  cas champ d'application ConsoR112_3
+
+champ d'application TestDossierIncompletComplete:
+  # LEGIARTI000032807142, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le délai part du dossier complet, du 2023-12-15 au 2024-02-15.
+  définition cas.date_reception_demande égal à |2023-11-10|
+  définition cas.situation_du_dossier égal à DossierIncompletCompleteLe contenu |2023-12-15|
+  définition cas.etat_de_la_position_formelle égal à PositionFormellePrise
+  définition cas.desaccord_du_professionnel_sur_la_position_formelle égal à vrai
+  assertion cas.date_limite_prise_de_position = Présent contenu |2024-02-15|
+  assertion cas.notification_liste_elements_complementaires_requise = Présent contenu vrai
+  assertion cas.reexamen_possible_sur_demande_du_professionnel = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestDossierIncompletNonComplete:
+  cas champ d'application ConsoR112_3
+
+champ d'application TestDossierIncompletNonComplete:
+  # LEGIARTI000032807142, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans dossier complet, la date limite reste inconnue.
+  définition cas.date_reception_demande égal à |2023-11-10|
+  définition cas.situation_du_dossier égal à DossierIncompletNonComplete
+  définition cas.etat_de_la_position_formelle égal à PositionFormellePrise
+  définition cas.desaccord_du_professionnel_sur_la_position_formelle égal à vrai
+  assertion cas.date_limite_prise_de_position = Absent
+  assertion cas.notification_liste_elements_complementaires_requise = Présent contenu vrai
+  assertion cas.reexamen_possible_sur_demande_du_professionnel = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestSituationInconnue:
+  cas champ d'application ConsoR112_3
+
+champ d'application TestSituationInconnue:
+  # LEGIARTI000032807142, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’inconnue du dossier ne bloque que les sorties qui en dépendent.
+  définition cas.date_reception_demande égal à |2023-11-10|
+  définition cas.situation_du_dossier égal à SituationDuDossierInconnue
+  définition cas.etat_de_la_position_formelle égal à PositionFormellePrise
+  définition cas.desaccord_du_professionnel_sur_la_position_formelle égal à vrai
+  assertion cas.date_limite_prise_de_position = Absent
+  assertion cas.notification_liste_elements_complementaires_requise = Absent
+  assertion cas.reexamen_possible_sur_demande_du_professionnel = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPositionFormelleNonPrise:
+  cas champ d'application ConsoR112_3
+
+champ d'application TestPositionFormelleNonPrise:
+  # LEGIARTI000032807142, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans position prise, aucun réexamen n’est possible.
+  définition cas.date_reception_demande égal à |2024-01-15|
+  définition cas.situation_du_dossier égal à DossierCompletDesLaReception
+  définition cas.etat_de_la_position_formelle égal à PositionFormelleNonPrise
+  définition cas.desaccord_du_professionnel_sur_la_position_formelle égal à vrai
+  assertion cas.date_limite_prise_de_position = Présent contenu |2024-03-15|
+  assertion cas.notification_liste_elements_complementaires_requise = Présent contenu faux
+  assertion cas.reexamen_possible_sur_demande_du_professionnel = Absent
+
+#[test]
+déclaration champ d'application TestEtatPositionFormelleInconnu:
+  cas champ d'application ConsoR112_3
+
+champ d'application TestEtatPositionFormelleInconnu:
+  # LEGIARTI000032807142, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’état inconnu de la position rend le réexamen inconnu.
+  définition cas.date_reception_demande égal à |2024-01-15|
+  définition cas.situation_du_dossier égal à DossierCompletDesLaReception
+  définition cas.etat_de_la_position_formelle égal à EtatDeLaPositionFormelleInconnu
+  définition cas.desaccord_du_professionnel_sur_la_position_formelle égal à vrai
+  assertion cas.date_limite_prise_de_position = Présent contenu |2024-03-15|
+  assertion cas.notification_liste_elements_complementaires_requise = Présent contenu faux
+  assertion cas.reexamen_possible_sur_demande_du_professionnel = Absent
+```

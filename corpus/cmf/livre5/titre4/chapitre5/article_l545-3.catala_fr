@@ -1,0 +1,86 @@
+#### Article L545-3|LEGIARTI000032786737
+
+Un agent lié ne peut recevoir ni fonds ni instruments financiers des clients de son mandant lorsque ce dernier n'est pas un établissement de crédit.
+
+Interface `CmfL545_3InterdictionReceptionFonds@v1`. Version applicable à compter du 2018-01-03, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération StatutReceptionFondsCmfL545_3:
+  -- CmfL545_3HorsChamp
+  -- CmfL545_3Conforme
+  -- CmfL545_3Interdite
+
+déclaration champ d'application CmfL545_3InterdictionReceptionFonds:
+  entrée date_d_application contenu date
+  entrée est_agent_lié contenu booléen
+  entrée mandant_est_un_établissement_de_crédit contenu booléen
+  entrée reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant contenu booléen
+  résultat statut_reception_fonds_cmf_l545_3 contenu StatutReceptionFondsCmfL545_3
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CmfL545_3InterdictionReceptionFonds:
+  # LEGIARTI000032786737, version applicable du 2018-01-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2018-01-03|
+
+  # Article L545-3, alinéa unique : la disposition ne s'applique qu'à l'agent lié.
+  définition statut_reception_fonds_cmf_l545_3 sous condition non est_agent_lié conséquence égal à CmfL545_3HorsChamp
+
+  # Article L545-3, alinéa unique : un agent lié ne peut recevoir des fonds ou instruments financiers des clients de son mandant lorsque celui-ci n'est pas un établissement de crédit.
+  définition statut_reception_fonds_cmf_l545_3 sous condition est_agent_lié et non mandant_est_un_établissement_de_crédit et reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant conséquence égal à CmfL545_3Interdite
+
+  # Article L545-3, alinéa unique : hors l'interdiction, la réception est conforme (mandant établissement de crédit ou absence de réception).
+  définition statut_reception_fonds_cmf_l545_3 sous condition est_agent_lié et (mandant_est_un_établissement_de_crédit ou non reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant) conséquence égal à CmfL545_3Conforme
+
+#[test]
+déclaration champ d'application TestCmfL545_3Interdiction:
+  cas champ d'application CmfL545_3InterdictionReceptionFonds
+
+champ d'application TestCmfL545_3Interdiction:
+  # LEGIARTI000032786737, version applicable du 2018-01-03 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agent lié, mandant non établissement de crédit, réception effective : l'interdiction s'applique.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.mandant_est_un_établissement_de_crédit égal à faux
+  définition cas.reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant égal à vrai
+  assertion cas.statut_reception_fonds_cmf_l545_3 = CmfL545_3Interdite
+
+#[test]
+déclaration champ d'application TestCmfL545_3HorsChamp:
+  cas champ d'application CmfL545_3InterdictionReceptionFonds
+
+champ d'application TestCmfL545_3HorsChamp:
+  # LEGIARTI000032786737, version applicable du 2018-01-03 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; auteur non agent lié, les autres conditions seraient réunies : hors champ.
+  définition cas.est_agent_lié égal à faux
+  définition cas.mandant_est_un_établissement_de_crédit égal à faux
+  définition cas.reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant égal à vrai
+  assertion cas.statut_reception_fonds_cmf_l545_3 = CmfL545_3HorsChamp
+
+#[test]
+déclaration champ d'application TestCmfL545_3MandantEtablissement:
+  cas champ d'application CmfL545_3InterdictionReceptionFonds
+
+champ d'application TestCmfL545_3MandantEtablissement:
+  # LEGIARTI000032786737, version applicable du 2018-01-03 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le mandant est un établissement de crédit, la réception n'est pas interdite.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.mandant_est_un_établissement_de_crédit égal à vrai
+  définition cas.reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant égal à vrai
+  assertion cas.statut_reception_fonds_cmf_l545_3 = CmfL545_3Conforme
+
+#[test]
+déclaration champ d'application TestCmfL545_3SansReception:
+  cas champ d'application CmfL545_3InterdictionReceptionFonds
+
+champ d'application TestCmfL545_3SansReception:
+  # LEGIARTI000032786737, version applicable du 2018-01-03 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2018-01-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune réception, l'interdiction ne s'applique pas.
+  définition cas.est_agent_lié égal à vrai
+  définition cas.mandant_est_un_établissement_de_crédit égal à faux
+  définition cas.reçoit_des_fonds_ou_des_instruments_financiers_des_clients_de_son_mandant égal à faux
+  assertion cas.statut_reception_fonds_cmf_l545_3 = CmfL545_3Conforme
+```
