@@ -1,0 +1,94 @@
+#### Article L512-1|LEGIARTI000031686528
+
+Toute personne française ou étrangère résidant en France, au sens de l'article L. 111-2-3, ayant à sa charge un ou plusieurs enfants résidant en France, bénéficie pour ces enfants des prestations familiales dans les conditions prévues par le présent livre sous réserve que ce ou ces derniers ne soient pas bénéficiaires, à titre personnel, d'une ou plusieurs prestations familiales, de l'allocation de logement sociale ou de l'aide personnalisée au logement. Le précédent alinéa ne s'applique pas aux travailleurs détachés temporairement en France pour y exercer une activité professionnelle et exemptés d'affiliation au régime français de sécurité sociale en application d'une convention internationale de sécurité sociale ou d'un règlement communautaire ainsi qu'aux personnes à leur charge, sous réserve de stipulation particulière de cette convention.
+
+Interface `PrestationsFamilialesL512_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit le jour d’évaluation, la résidence en France au sens de L. 111-2-3, les nombres d’enfants à charge résidant en France et d’enfants déjà bénéficiaires à titre personnel, ainsi que la qualité de travailleur détaché exempté d’affiliation. La sortie donne le nombre d’enfants ouvrant droit et l’existence d’un droit aux prestations familiales.
+
+```catala
+déclaration champ d'application PrestationsFamilialesL512_1:
+  entrée date_d_application contenu date
+  entrée réside_en_France contenu booléen
+  entrée nombre_d_enfants_à_charge_résidant_en_France contenu entier
+  entrée nombre_d_enfants_bénéficiaires_à_titre_personnel contenu entier
+  entrée travailleur_détaché_exempté_d_affiliation contenu booléen
+  résultat nombre_d_enfants_ouvrant_droit contenu entier
+  résultat droit_aux_prestations_familiales contenu booléen
+
+champ d'application PrestationsFamilialesL512_1:
+  # LEGIARTI000031686528, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L512-1, premier alinéa : hors résidence en France ou pour un travailleur détaché exempté, aucun enfant n’ouvre droit.
+  définition nombre_d_enfants_ouvrant_droit sous condition non réside_en_France ou travailleur_détaché_exempté_d_affiliation conséquence égal à 0
+
+  # Article L512-1, premier alinéa : pour les enfants à charge résidant en France, la réserve des bénéficiaires à titre personnel se déduit enfant par enfant.
+  définition nombre_d_enfants_ouvrant_droit sous condition réside_en_France et non travailleur_détaché_exempté_d_affiliation et nombre_d_enfants_à_charge_résidant_en_France > nombre_d_enfants_bénéficiaires_à_titre_personnel conséquence égal à nombre_d_enfants_à_charge_résidant_en_France - nombre_d_enfants_bénéficiaires_à_titre_personnel
+
+  # Article L512-1, premier alinéa : le nombre d’enfants ouvrant droit ne peut pas être négatif lorsque les bénéficiaires à titre personnel sont au moins aussi nombreux.
+  définition nombre_d_enfants_ouvrant_droit sous condition réside_en_France et non travailleur_détaché_exempté_d_affiliation et nombre_d_enfants_à_charge_résidant_en_France <= nombre_d_enfants_bénéficiaires_à_titre_personnel conséquence égal à 0
+
+  # Article L512-1, premier alinéa : le droit aux prestations familiales suppose au moins un enfant ouvrant droit.
+  définition droit_aux_prestations_familiales égal à nombre_d_enfants_ouvrant_droit > 0
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesL512_1Application:
+  cas champ d'application PrestationsFamilialesL512_1
+
+champ d'application TestPrestationsFamilialesL512_1Application:
+  # LEGIARTI000031686528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 enfants à charge − 1 bénéficiaire à titre personnel = 1 enfant ouvrant droit.
+  définition cas.réside_en_France égal à vrai
+  définition cas.nombre_d_enfants_à_charge_résidant_en_France égal à 2
+  définition cas.nombre_d_enfants_bénéficiaires_à_titre_personnel égal à 1
+  définition cas.travailleur_détaché_exempté_d_affiliation égal à faux
+  assertion cas.nombre_d_enfants_ouvrant_droit = 1
+  assertion cas.droit_aux_prestations_familiales = vrai
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesL512_1SansResidence:
+  cas champ d'application PrestationsFamilialesL512_1
+
+champ d'application TestPrestationsFamilialesL512_1SansResidence:
+  # LEGIARTI000031686528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la résidence en France fait défaut, aucun enfant n’ouvre droit.
+  définition cas.réside_en_France égal à faux
+  définition cas.nombre_d_enfants_à_charge_résidant_en_France égal à 2
+  définition cas.nombre_d_enfants_bénéficiaires_à_titre_personnel égal à 1
+  définition cas.travailleur_détaché_exempté_d_affiliation égal à faux
+  assertion cas.nombre_d_enfants_ouvrant_droit = 0
+  assertion cas.droit_aux_prestations_familiales = faux
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesL512_1TravailleurDetache:
+  cas champ d'application PrestationsFamilialesL512_1
+
+champ d'application TestPrestationsFamilialesL512_1TravailleurDetache:
+  # LEGIARTI000031686528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le travailleur détaché exempté est écarté du premier alinéa.
+  définition cas.réside_en_France égal à vrai
+  définition cas.nombre_d_enfants_à_charge_résidant_en_France égal à 2
+  définition cas.nombre_d_enfants_bénéficiaires_à_titre_personnel égal à 1
+  définition cas.travailleur_détaché_exempté_d_affiliation égal à vrai
+  assertion cas.nombre_d_enfants_ouvrant_droit = 0
+  assertion cas.droit_aux_prestations_familiales = faux
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesL512_1BeneficiairesAuMoinsAussiNombreux:
+  cas champ d'application PrestationsFamilialesL512_1
+
+champ d'application TestPrestationsFamilialesL512_1BeneficiairesAuMoinsAussiNombreux:
+  # LEGIARTI000031686528, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 enfants à charge − 3 bénéficiaires à titre personnel donne un reste négatif ramené à 0.
+  définition cas.réside_en_France égal à vrai
+  définition cas.nombre_d_enfants_à_charge_résidant_en_France égal à 2
+  définition cas.nombre_d_enfants_bénéficiaires_à_titre_personnel égal à 3
+  définition cas.travailleur_détaché_exempté_d_affiliation égal à faux
+  assertion cas.nombre_d_enfants_ouvrant_droit = 0
+  assertion cas.droit_aux_prestations_familiales = faux
+```

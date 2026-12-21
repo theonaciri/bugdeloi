@@ -1,0 +1,100 @@
+#### Article L312-69|LEGIARTI000032226031
+
+L'utilisation du crédit résulte de l'accord exprès du consommateur exprimé lors du paiement ou dans un délai raisonnable, à réception de l'état actualisé à l'exécution du contrat de crédit prévu à l'article L. 312-71.
+
+Interface `ConsoL312_69@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit l'expression de l'accord du consommateur et, s'il y a lieu, l'appréciation du délai raisonnable entre la réception de l'état actualisé et cet accord ; la sortie qualifie l'utilisation du crédit.
+
+```catala
+déclaration énumération ConsoL312_69ExpressionDeLAccord:
+  -- ConsoL312_69AccordExpriméLorsDuPaiement
+  -- ConsoL312_69AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  -- ConsoL312_69AucunAccordExprimé
+
+déclaration énumération ConsoL312_69Issue:
+  -- ConsoL312_69UtilisationRésulteDeLAccordExprès
+  -- ConsoL312_69UtilisationNeRésultePasDeLAccordExprès
+  -- ConsoL312_69UtilisationÀQualifier
+
+déclaration champ d'application ConsoL312_69:
+  entrée date_d_application contenu date
+  entrée expression_de_l_accord_du_consommateur contenu ConsoL312_69ExpressionDeLAccord
+  entrée appréciation_délai_raisonnable_entre_réception_et_accord contenu optionnel de booléen
+  résultat issue contenu ConsoL312_69Issue
+
+champ d'application ConsoL312_69:
+  # LEGIARTI000032226031, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-69 : l'utilisation du crédit résulte de l'accord exprès du consommateur exprimé lors du paiement,
+  # ou après réception de l'état actualisé dans un délai raisonnable ; sans appréciation du délai, l'issue reste à qualifier.
+  définition issue égal à
+    selon expression_de_l_accord_du_consommateur sous forme
+    -- ConsoL312_69AccordExpriméLorsDuPaiement : ConsoL312_69UtilisationRésulteDeLAccordExprès
+    -- ConsoL312_69AucunAccordExprimé : ConsoL312_69UtilisationNeRésultePasDeLAccordExprès
+    -- ConsoL312_69AccordExpriméAprèsRéceptionDeLÉtatActualisé :
+      (selon appréciation_délai_raisonnable_entre_réception_et_accord sous forme
+      -- Présent contenu appréciation : (si appréciation alors ConsoL312_69UtilisationRésulteDeLAccordExprès sinon ConsoL312_69UtilisationNeRésultePasDeLAccordExprès)
+      -- Absent : ConsoL312_69UtilisationÀQualifier)
+
+#[test]
+déclaration champ d'application TestConsoL312_69Paiement:
+  cas champ d'application ConsoL312_69
+
+champ d'application TestConsoL312_69Paiement:
+  # LEGIARTI000032226031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : accord exprimé lors du paiement, l'appréciation du délai est sans objet.
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_69AccordExpriméLorsDuPaiement
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Absent
+  assertion cas.issue = ConsoL312_69UtilisationRésulteDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_69AucunAccord:
+  cas champ d'application ConsoL312_69
+
+champ d'application TestConsoL312_69AucunAccord:
+  # LEGIARTI000032226031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucun accord exprimé, l'appréciation du délai est sans objet.
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_69AucunAccordExprimé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Absent
+  assertion cas.issue = ConsoL312_69UtilisationNeRésultePasDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_69AprèsRéceptionDélaiRespecté:
+  cas champ d'application ConsoL312_69
+
+champ d'application TestConsoL312_69AprèsRéceptionDélaiRespecté:
+  # LEGIARTI000032226031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : accord exprimé après réception dans un délai raisonnable.
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_69AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Présent contenu vrai
+  assertion cas.issue = ConsoL312_69UtilisationRésulteDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_69AprèsRéceptionHorsDélai:
+  cas champ d'application ConsoL312_69
+
+champ d'application TestConsoL312_69AprèsRéceptionHorsDélai:
+  # LEGIARTI000032226031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : accord exprimé après réception hors d'un délai raisonnable.
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_69AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Présent contenu faux
+  assertion cas.issue = ConsoL312_69UtilisationNeRésultePasDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_69AprèsRéceptionDélaiNonQualifié:
+  cas champ d'application ConsoL312_69
+
+champ d'application TestConsoL312_69AprèsRéceptionDélaiNonQualifié:
+  # LEGIARTI000032226031, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : accord exprimé après réception sans appréciation du délai.
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_69AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Absent
+  assertion cas.issue = ConsoL312_69UtilisationÀQualifier
+```

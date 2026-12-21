@@ -1,0 +1,122 @@
+#### Article L161-15|LEGIARTI000031686748
+
+Le conjoint séparé de droit ou de fait qui se trouve, du fait de défaut de présentation par l'autre conjoint des justifications requises, dans l'impossibilité d'obtenir pour ses enfants mineurs la prise en charge des frais de santé en cas de maladie et de maternité dispose d'une action directe en paiement de ces prestations, dans des conditions fixées par décret en Conseil d'Etat.
+
+Interface `L161_15@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'unité est un conjoint séparé évalué à `date_d_application` : la fiche fournit l'état de séparation et deux faits (défaut de présentation des justifications par l'autre conjoint, impossibilité d'obtenir la prise en charge des enfants mineurs) et décide si l'action directe en paiement est ouverte.
+
+```catala
+déclaration énumération L161_15Separation:
+  -- L161_15SepareDeDroit
+  -- L161_15SepareDeFait
+  -- L161_15NonSepare
+  -- L161_15SeparationInconnue
+
+déclaration énumération L161_15Action:
+  -- L161_15ActionOuverte
+  -- L161_15ActionNonOuverte
+  -- L161_15ActionSansObjet
+  -- L161_15ActionAQualifier
+
+déclaration champ d'application L161_15:
+  entrée date_d_application contenu date
+  entrée separation contenu L161_15Separation
+  entrée autre_conjoint_n_a_pas_presente_les_justifications_requises contenu booléen
+  entrée impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs contenu booléen
+  résultat action_directe_en_paiement_des_prestations contenu L161_15Action
+
+champ d'application L161_15:
+  # LEGIARTI000031686748, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L161-15 : le conjoint qui n'est pas séparé n'a pas d'action directe à exercer, faute d'objet.
+  définition action_directe_en_paiement_des_prestations sous condition separation = L161_15NonSepare conséquence égal à L161_15ActionSansObjet
+
+  # Article L161-15 : lorsque la situation de séparation est inconnue, l'action doit être qualifiée.
+  définition action_directe_en_paiement_des_prestations sous condition separation = L161_15SeparationInconnue conséquence égal à L161_15ActionAQualifier
+
+  # Article L161-15 : le conjoint séparé de droit ou de fait, dont l'autre conjoint ne présente pas les justifications requises et qui ne peut obtenir la prise en charge de ses enfants mineurs, dispose d'une action directe en paiement.
+  définition action_directe_en_paiement_des_prestations sous condition (separation = L161_15SepareDeDroit ou separation = L161_15SepareDeFait) et autre_conjoint_n_a_pas_presente_les_justifications_requises et impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs conséquence égal à L161_15ActionOuverte
+
+  # Article L161-15 : le conjoint séparé de droit ou de fait qui ne réunit pas les deux conditions cumulatives ne dispose pas de l'action directe.
+  définition action_directe_en_paiement_des_prestations sous condition (separation = L161_15SepareDeDroit ou separation = L161_15SepareDeFait) et (non autre_conjoint_n_a_pas_presente_les_justifications_requises ou non impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs) conséquence égal à L161_15ActionNonOuverte
+
+#[test]
+déclaration champ d'application TestL161_15SepareDeDroitActionOuverte:
+  cas champ d'application L161_15
+
+champ d'application TestL161_15SepareDeDroitActionOuverte:
+  # LEGIARTI000031686748, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : conjoint séparé de droit, justifications non présentées et impossibilité établies ; les deux conditions cumulatives sont réunies, l'action est ouverte.
+  définition cas.separation égal à L161_15SepareDeDroit
+  définition cas.autre_conjoint_n_a_pas_presente_les_justifications_requises égal à vrai
+  définition cas.impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs égal à vrai
+  assertion cas.action_directe_en_paiement_des_prestations = L161_15ActionOuverte
+
+#[test]
+déclaration champ d'application TestL161_15SepareDeFaitActionOuverte:
+  cas champ d'application L161_15
+
+champ d'application TestL161_15SepareDeFaitActionOuverte:
+  # LEGIARTI000031686748, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : conjoint séparé de fait, justifications non présentées et impossibilité établies ; la séparation de fait est traitée comme celle de droit, l'action est ouverte.
+  définition cas.separation égal à L161_15SepareDeFait
+  définition cas.autre_conjoint_n_a_pas_presente_les_justifications_requises égal à vrai
+  définition cas.impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs égal à vrai
+  assertion cas.action_directe_en_paiement_des_prestations = L161_15ActionOuverte
+
+#[test]
+déclaration champ d'application TestL161_15NonSepare:
+  cas champ d'application L161_15
+
+champ d'application TestL161_15NonSepare:
+  # LEGIARTI000031686748, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : conjoint non séparé ; l'action est sans objet, quelles que soient les autres circonstances.
+  définition cas.separation égal à L161_15NonSepare
+  définition cas.autre_conjoint_n_a_pas_presente_les_justifications_requises égal à vrai
+  définition cas.impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs égal à vrai
+  assertion cas.action_directe_en_paiement_des_prestations = L161_15ActionSansObjet
+
+#[test]
+déclaration champ d'application TestL161_15SeparationInconnue:
+  cas champ d'application L161_15
+
+champ d'application TestL161_15SeparationInconnue:
+  # LEGIARTI000031686748, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : situation de séparation inconnue ; l'action doit être qualifiée, quelles que soient les autres circonstances.
+  définition cas.separation égal à L161_15SeparationInconnue
+  définition cas.autre_conjoint_n_a_pas_presente_les_justifications_requises égal à vrai
+  définition cas.impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs égal à vrai
+  assertion cas.action_directe_en_paiement_des_prestations = L161_15ActionAQualifier
+
+#[test]
+déclaration champ d'application TestL161_15SansJustifications:
+  cas champ d'application L161_15
+
+champ d'application TestL161_15SansJustifications:
+  # LEGIARTI000031686748, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : conjoint séparé de droit, justifications non présentées mais prise en charge possible ; une condition manque, l'action n'est pas ouverte.
+  définition cas.separation égal à L161_15SepareDeDroit
+  définition cas.autre_conjoint_n_a_pas_presente_les_justifications_requises égal à vrai
+  définition cas.impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs égal à faux
+  assertion cas.action_directe_en_paiement_des_prestations = L161_15ActionNonOuverte
+
+#[test]
+déclaration champ d'application TestL161_15SansImpossibilite:
+  cas champ d'application L161_15
+
+champ d'application TestL161_15SansImpossibilite:
+  # LEGIARTI000031686748, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : conjoint séparé de droit, justifications présentées par l'autre conjoint mais impossibilité établie ; une condition manque, l'action n'est pas ouverte.
+  définition cas.separation égal à L161_15SepareDeDroit
+  définition cas.autre_conjoint_n_a_pas_presente_les_justifications_requises égal à faux
+  définition cas.impossibilite_d_obtenir_la_prise_en_charge_pour_les_enfants_mineurs égal à vrai
+  assertion cas.action_directe_en_paiement_des_prestations = L161_15ActionNonOuverte
+```

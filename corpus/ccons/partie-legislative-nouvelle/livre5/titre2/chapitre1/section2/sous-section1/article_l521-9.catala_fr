@@ -1,0 +1,180 @@
+#### Article L521-9|LEGIARTI000032224951
+
+Tout opérateur ayant acquis ou cédé tout ou partie des produits et ayant connaissance de la décision mentionnée à l'article L. 521-7 est tenu d'informer l'opérateur qui lui a fourni les produits et les opérateurs à qui il les a cédés.
+
+Interface `ConsoL521_9@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConsoL521_9ConnaissanceDécision:
+  -- ConsoL521_9ConnaissanceÉtablie
+  -- ConsoL521_9ConnaissanceAbsente
+  -- ConsoL521_9ConnaissanceInconnue
+
+déclaration énumération ConsoL521_9Obligation:
+  -- ConsoL521_9InformationRequise
+  -- ConsoL521_9InformationSansObjet
+  -- ConsoL521_9InformationÀQualifier
+  -- ConsoL521_9HorsChamp
+
+déclaration champ d'application ConsoL521_9:
+  entrée date_d_application contenu date
+  entrée a_acquis_des_produits contenu booléen
+  entrée a_cédé_des_produits contenu booléen
+  entrée connaissance_de_la_décision contenu ConsoL521_9ConnaissanceDécision
+  résultat obligation_d_informer_le_fournisseur contenu ConsoL521_9Obligation
+  résultat obligation_d_informer_les_cessionnaires contenu ConsoL521_9Obligation
+
+champ d'application ConsoL521_9:
+  # LEGIARTI000032224951, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L521-9, alinéa unique : l'opérateur qui a acquis des produits doit informer son fournisseur ; la connaissance de la décision L. 521-7 départage les cas.
+  définition obligation_d_informer_le_fournisseur égal à
+    selon connaissance_de_la_décision sous forme
+    -- ConsoL521_9ConnaissanceÉtablie :
+      si a_acquis_des_produits alors ConsoL521_9InformationRequise
+      sinon si a_cédé_des_produits alors ConsoL521_9InformationSansObjet
+      sinon ConsoL521_9HorsChamp
+    -- ConsoL521_9ConnaissanceAbsente :
+      si (a_acquis_des_produits ou a_cédé_des_produits) alors ConsoL521_9InformationSansObjet
+      sinon ConsoL521_9HorsChamp
+    -- ConsoL521_9ConnaissanceInconnue :
+      si a_acquis_des_produits alors ConsoL521_9InformationÀQualifier
+      sinon si a_cédé_des_produits alors ConsoL521_9InformationSansObjet
+      sinon ConsoL521_9HorsChamp
+
+  # Article L521-9, alinéa unique : même obligation à l'égard des cessionnaires, subordonnée cette fois à la cession des produits.
+  définition obligation_d_informer_les_cessionnaires égal à
+    selon connaissance_de_la_décision sous forme
+    -- ConsoL521_9ConnaissanceÉtablie :
+      si a_cédé_des_produits alors ConsoL521_9InformationRequise
+      sinon si a_acquis_des_produits alors ConsoL521_9InformationSansObjet
+      sinon ConsoL521_9HorsChamp
+    -- ConsoL521_9ConnaissanceAbsente :
+      si (a_acquis_des_produits ou a_cédé_des_produits) alors ConsoL521_9InformationSansObjet
+      sinon ConsoL521_9HorsChamp
+    -- ConsoL521_9ConnaissanceInconnue :
+      si a_cédé_des_produits alors ConsoL521_9InformationÀQualifier
+      sinon si a_acquis_des_produits alors ConsoL521_9InformationSansObjet
+      sinon ConsoL521_9HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL521_9AcquisitionConnue:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9AcquisitionConnue:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opérateur a acquis et connaît la décision, sans avoir cédé : information du fournisseur requise, information des cessionnaires sans objet.
+  définition cas.a_acquis_des_produits égal à vrai
+  définition cas.a_cédé_des_produits égal à faux
+  # Cas d'essai synthétique : connaissance établie, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceÉtablie
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationRequise
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationSansObjet
+
+#[test]
+déclaration champ d'application TestConsoL521_9AcquisitionSansConnaissance:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9AcquisitionSansConnaissance:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opérateur a acquis mais ne connaît pas la décision : les deux informations sont sans objet.
+  définition cas.a_acquis_des_produits égal à vrai
+  définition cas.a_cédé_des_produits égal à faux
+  # Cas d'essai synthétique : connaissance absente, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceAbsente
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationSansObjet
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationSansObjet
+
+#[test]
+déclaration champ d'application TestConsoL521_9AcquisitionConnaissanceInconnue:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9AcquisitionConnaissanceInconnue:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opérateur a acquis mais la connaissance est inconnue : information du fournisseur à qualifier, information des cessionnaires sans objet.
+  définition cas.a_acquis_des_produits égal à vrai
+  définition cas.a_cédé_des_produits égal à faux
+  # Cas d'essai synthétique : connaissance inconnue, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceInconnue
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationÀQualifier
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationSansObjet
+
+#[test]
+déclaration champ d'application TestConsoL521_9CessionConnue:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9CessionConnue:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opérateur a cédé et connaît la décision, sans avoir acquis : information du fournisseur sans objet, information des cessionnaires requise.
+  définition cas.a_acquis_des_produits égal à faux
+  définition cas.a_cédé_des_produits égal à vrai
+  # Cas d'essai synthétique : connaissance établie, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceÉtablie
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationSansObjet
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationRequise
+
+#[test]
+déclaration champ d'application TestConsoL521_9CessionSansConnaissance:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9CessionSansConnaissance:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opérateur a cédé mais ne connaît pas la décision : les deux informations sont sans objet.
+  définition cas.a_acquis_des_produits égal à faux
+  définition cas.a_cédé_des_produits égal à vrai
+  # Cas d'essai synthétique : connaissance absente, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceAbsente
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationSansObjet
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationSansObjet
+
+#[test]
+déclaration champ d'application TestConsoL521_9CessionConnaissanceInconnue:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9CessionConnaissanceInconnue:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opérateur a cédé mais la connaissance est inconnue : information du fournisseur sans objet, information des cessionnaires à qualifier.
+  définition cas.a_acquis_des_produits égal à faux
+  définition cas.a_cédé_des_produits égal à vrai
+  # Cas d'essai synthétique : connaissance inconnue, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceInconnue
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationSansObjet
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL521_9HorsChamp:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9HorsChamp:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni acquisition ni cession : les deux sorties sont hors champ.
+  définition cas.a_acquis_des_produits égal à faux
+  définition cas.a_cédé_des_produits égal à faux
+  # Cas d'essai synthétique : connaissance établie, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceÉtablie
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9HorsChamp
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL521_9AcquisitionEtCessionConnues:
+  cas champ d'application ConsoL521_9
+
+champ d'application TestConsoL521_9AcquisitionEtCessionConnues:
+  # LEGIARTI000032224951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquisition et cession avec connaissance établie : les deux informations sont requises.
+  définition cas.a_acquis_des_produits égal à vrai
+  définition cas.a_cédé_des_produits égal à vrai
+  # Cas d'essai synthétique : connaissance établie, absente du texte.
+  définition cas.connaissance_de_la_décision égal à ConsoL521_9ConnaissanceÉtablie
+  assertion cas.obligation_d_informer_le_fournisseur = ConsoL521_9InformationRequise
+  assertion cas.obligation_d_informer_les_cessionnaires = ConsoL521_9InformationRequise
+```

@@ -1,0 +1,120 @@
+#### Article R313-9|LEGIARTI000031827911
+
+Pour l'ouverture du droit aux prestations prévues aux articles R. 313-3 à R. 313-6 ci-dessus, est considérée comme équivalant à huit fois la valeur du salaire minimum de croissance au 1er janvier qui précède immédiatement la période de référence ou à huit heures de travail salarié chaque journée de congé formation pour laquelle le bénéficiaire n'a reçu aucune rémunération de son employeur, le nombre des journées décomptées ne pouvant être supérieur à cinq pour une semaine de stage.
+
+Interface `CssR313_9ÉquivalenceCongéFormation@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la liste des semaines de stage (nombre de journées de congé formation non rémunérées par semaine) et, s'il est connu, la valeur du SMIC au 1er janvier précédant la période de référence. La sortie plafonne chaque semaine à cinq journées, totalise les journées décomptées, en déduit les heures de travail salarié équivalentes et, lorsque le SMIC est fourni, les équivalents en argent par journée et au total.
+
+```catala
+# Article R313-9 du Code de la sécurité sociale : équivalence des journées de congé formation.
+# Déclaration : seulement les types, aucune règle.
+déclaration structure CssR313_9SemaineDeStage:
+  donnée nombre_journées_congé_formation_non_rémunérées contenu entier
+
+déclaration champ d'application CssR313_9ÉquivalenceCongéFormation:
+  entrée date_d_application contenu date
+  entrée semaines_de_stage contenu liste de CssR313_9SemaineDeStage
+  entrée valeur_smic_au_1er_janvier_précédant_la_période_de_référence contenu optionnel de argent
+  résultat nombre_journées_décomptées contenu entier
+  résultat heures_de_travail_salarié_équivalentes contenu décimal
+  résultat équivalent_en_smic_par_journée contenu optionnel de argent
+  résultat équivalent_total_en_smic contenu optionnel de argent
+  interne plafond_hebdomadaire contenu entier
+  interne heures_par_journée_équivalente contenu décimal
+  interne journées_plafonnées_par_semaine contenu liste de entier
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CssR313_9ÉquivalenceCongéFormation:
+  # LEGIARTI000031827911, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article R. 313-9 : « ne pouvant être supérieur à cinq pour une semaine de stage ».
+  définition plafond_hebdomadaire égal à 5
+
+  # CSS, article R. 313-9 : « huit heures de travail salarié » par journée de congé formation.
+  définition heures_par_journée_équivalente égal à 8,0
+
+  # CSS, article R. 313-9 : plafonnement du nombre de journées à cinq par semaine de stage.
+  définition journées_plafonnées_par_semaine égal à
+    transforme chaque semaine parmi semaines_de_stage en
+    (si semaine.nombre_journées_congé_formation_non_rémunérées > plafond_hebdomadaire
+     alors plafond_hebdomadaire
+     sinon semaine.nombre_journées_congé_formation_non_rémunérées)
+
+  # CSS, article R. 313-9 : cumul des journées décomptées ; zéro pour une liste vide.
+  définition nombre_journées_décomptées égal à
+    combine tout nombre_de_journées parmi journées_plafonnées_par_semaine
+    dans cumul initialement 0
+    avec cumul + nombre_de_journées
+
+  # CSS, article R. 313-9 : « huit heures de travail salarié » pour chaque journée décomptée.
+  définition heures_de_travail_salarié_équivalentes égal à
+    heures_par_journée_équivalente * (décimal de nombre_journées_décomptées)
+
+  # CSS, article R. 313-9 : « huit fois la valeur du salaire minimum de croissance » par journée.
+  définition équivalent_en_smic_par_journée égal à
+    selon valeur_smic_au_1er_janvier_précédant_la_période_de_référence sous forme
+    -- Présent contenu valeur_smic : Présent contenu (valeur_smic * heures_par_journée_équivalente)
+    -- Absent : Absent
+
+  # CSS, article R. 313-9 : équivalent total en SMIC pour l'ensemble des journées décomptées.
+  définition équivalent_total_en_smic égal à
+    selon équivalent_en_smic_par_journée sous forme
+    -- Présent contenu montant_par_journée : Présent contenu (montant_par_journée * (décimal de nombre_journées_décomptées))
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestCssR313_9ÉquivalenceCongéFormation:
+  essai champ d'application CssR313_9ÉquivalenceCongéFormation
+
+champ d'application TestCssR313_9ÉquivalenceCongéFormation:
+  # LEGIARTI000031827911, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 7 journées plafonnées à 5, plus 5, plus 3, soit 13 journées.
+  définition essai.semaines_de_stage égal à [
+    CssR313_9SemaineDeStage { -- nombre_journées_congé_formation_non_rémunérées: 7 };
+    CssR313_9SemaineDeStage { -- nombre_journées_congé_formation_non_rémunérées: 5 };
+    CssR313_9SemaineDeStage { -- nombre_journées_congé_formation_non_rémunérées: 3 }
+  ]
+  # Cas d'essai synthétique : SMIC de 10 € choisi pour le test ; 8 × 10 € = 80 € par journée.
+  définition essai.valeur_smic_au_1er_janvier_précédant_la_période_de_référence égal à Présent contenu 10,00 €
+  assertion essai.nombre_journées_décomptées = 13
+  assertion essai.heures_de_travail_salarié_équivalentes = 104,0
+  assertion essai.équivalent_en_smic_par_journée = Présent contenu 80,00 €
+  assertion essai.équivalent_total_en_smic = Présent contenu 1 040,00 €
+
+#[test]
+déclaration champ d'application TestCssR313_9ÉquivalenceCongéFormationSmicAbsent:
+  essai champ d'application CssR313_9ÉquivalenceCongéFormation
+
+champ d'application TestCssR313_9ÉquivalenceCongéFormationSmicAbsent:
+  # LEGIARTI000031827911, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : une semaine de 4 journées, absente du texte.
+  définition essai.semaines_de_stage égal à [
+    CssR313_9SemaineDeStage { -- nombre_journées_congé_formation_non_rémunérées: 4 }
+  ]
+  # Cas d'essai synthétique : SMIC inconnu ; les équivalents en argent restent Absent, le décompte subsiste.
+  définition essai.valeur_smic_au_1er_janvier_précédant_la_période_de_référence égal à Absent
+  assertion essai.nombre_journées_décomptées = 4
+  assertion essai.heures_de_travail_salarié_équivalentes = 32,0
+  assertion essai.équivalent_en_smic_par_journée = Absent
+  assertion essai.équivalent_total_en_smic = Absent
+
+#[test]
+déclaration champ d'application TestCssR313_9ÉquivalenceCongéFormationListeVide:
+  essai champ d'application CssR313_9ÉquivalenceCongéFormation
+
+champ d'application TestCssR313_9ÉquivalenceCongéFormationListeVide:
+  # LEGIARTI000031827911, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : aucune semaine de stage ; la liste vide est absente du texte.
+  définition essai.semaines_de_stage égal à []
+  # Cas d'essai synthétique : SMIC de 10 € choisi pour le test.
+  définition essai.valeur_smic_au_1er_janvier_précédant_la_période_de_référence égal à Présent contenu 10,00 €
+  assertion essai.nombre_journées_décomptées = 0
+  assertion essai.heures_de_travail_salarié_équivalentes = 0,0
+  assertion essai.équivalent_en_smic_par_journée = Présent contenu 80,00 €
+  assertion essai.équivalent_total_en_smic = Présent contenu 0,00 €
+```

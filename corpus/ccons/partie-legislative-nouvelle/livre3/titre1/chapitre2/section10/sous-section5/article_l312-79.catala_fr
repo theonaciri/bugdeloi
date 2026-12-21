@@ -1,0 +1,84 @@
+#### Article L312-79|LEGIARTI000032226008
+
+L'emprunteur peut demander à tout moment la réduction du montant maximal de crédit consenti, la suspension de son droit à l'utiliser ou la résiliation de son contrat. Dans ce dernier cas, il rembourse, aux conditions du contrat, le montant du crédit déjà utilisé.
+
+Interface `ConsoL312_79@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la demande de résiliation formée par l'emprunteur et, si elle est connue, le montant du crédit déjà utilisé ; la sortie décrit les facultés ouvertes et le remboursement dû en cas de résiliation.
+
+```catala
+déclaration énumération ConsoL312_79IssueRemboursement:
+  -- ConsoL312_79RemboursementDû contenu argent
+  -- ConsoL312_79AucuneRésiliationFormée
+  -- ConsoL312_79MontantDuCréditInconnu
+
+déclaration champ d'application ConsoL312_79:
+  entrée date_d_application contenu date
+  entrée demande_de_résiliation_formée_par_l_emprunteur contenu booléen
+  entrée montant_du_crédit_déjà_utilisé contenu optionnel de argent
+  résultat possibilité_de_demander_la_réduction_du_montant_maximal contenu booléen
+  résultat possibilité_de_demander_la_suspension_du_droit_d_utiliser contenu booléen
+  résultat possibilité_de_demander_la_résiliation_du_contrat contenu booléen
+  résultat remboursement_en_cas_de_résiliation contenu ConsoL312_79IssueRemboursement
+
+champ d'application ConsoL312_79:
+  # LEGIARTI000032226008, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-79, premier alinéa : l'emprunteur peut demander à tout moment la réduction du montant maximal de crédit consenti.
+  définition possibilité_de_demander_la_réduction_du_montant_maximal égal à vrai
+
+  # Article L312-79, premier alinéa : l'emprunteur peut demander à tout moment la suspension de son droit à utiliser le crédit.
+  définition possibilité_de_demander_la_suspension_du_droit_d_utiliser égal à vrai
+
+  # Article L312-79, premier alinéa : l'emprunteur peut demander à tout moment la résiliation de son contrat.
+  définition possibilité_de_demander_la_résiliation_du_contrat égal à vrai
+
+  # Article L312-79, second alinéa : sans demande de résiliation formée, aucun remboursement n'est dû.
+  définition remboursement_en_cas_de_résiliation sous condition non demande_de_résiliation_formée_par_l_emprunteur conséquence égal à ConsoL312_79AucuneRésiliationFormée
+
+  # Article L312-79, second alinéa : en cas de résiliation demandée, l'emprunteur rembourse, aux conditions du contrat, le montant du crédit déjà utilisé.
+  définition remboursement_en_cas_de_résiliation sous condition demande_de_résiliation_formée_par_l_emprunteur conséquence égal à
+    selon montant_du_crédit_déjà_utilisé sous forme
+    -- Présent contenu montant_connu : ConsoL312_79RemboursementDû contenu montant_connu
+    -- Absent : ConsoL312_79MontantDuCréditInconnu
+
+#[test]
+déclaration champ d'application TestConsoL312_79RemboursementDû:
+  cas champ d'application ConsoL312_79
+
+champ d'application TestConsoL312_79RemboursementDû:
+  # LEGIARTI000032226008, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une résiliation formée et un montant connu de 100,00 € donnent un remboursement dû de 100,00 €.
+  définition cas.demande_de_résiliation_formée_par_l_emprunteur égal à vrai
+  définition cas.montant_du_crédit_déjà_utilisé égal à Présent contenu 100,00 €
+  assertion cas.possibilité_de_demander_la_réduction_du_montant_maximal = vrai
+  assertion cas.possibilité_de_demander_la_suspension_du_droit_d_utiliser = vrai
+  assertion cas.possibilité_de_demander_la_résiliation_du_contrat = vrai
+  assertion cas.remboursement_en_cas_de_résiliation = ConsoL312_79RemboursementDû contenu 100,00 €
+
+#[test]
+déclaration champ d'application TestConsoL312_79AucuneRésiliationFormée:
+  cas champ d'application ConsoL312_79
+
+champ d'application TestConsoL312_79AucuneRésiliationFormée:
+  # LEGIARTI000032226008, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune résiliation formée, le montant connu reste sans remboursement.
+  définition cas.demande_de_résiliation_formée_par_l_emprunteur égal à faux
+  définition cas.montant_du_crédit_déjà_utilisé égal à Présent contenu 500,00 €
+  assertion cas.remboursement_en_cas_de_résiliation = ConsoL312_79AucuneRésiliationFormée
+
+#[test]
+déclaration champ d'application TestConsoL312_79MontantDuCréditInconnu:
+  cas champ d'application ConsoL312_79
+
+champ d'application TestConsoL312_79MontantDuCréditInconnu:
+  # LEGIARTI000032226008, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; résiliation formée mais montant du crédit déjà utilisé inconnu.
+  définition cas.demande_de_résiliation_formée_par_l_emprunteur égal à vrai
+  définition cas.montant_du_crédit_déjà_utilisé égal à Absent
+  assertion cas.remboursement_en_cas_de_résiliation = ConsoL312_79MontantDuCréditInconnu
+```

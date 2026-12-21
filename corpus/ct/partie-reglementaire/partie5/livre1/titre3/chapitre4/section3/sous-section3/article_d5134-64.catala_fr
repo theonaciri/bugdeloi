@@ -1,0 +1,87 @@
+#### Article D5134-64|LEGIARTI000031831493
+
+Pour l'application de l'article L. 5134-72-2, la participation mensuelle du département au financement de l'aide est égale à 88 % du montant forfaitaire mentionné à l'article L. 262-2 du code de l'action sociale et des familles, applicable à un foyer composé d'une seule personne, dans la limite du montant de l'aide effectivement versée.
+
+Interface `TravD5134_64@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, le montant forfaitaire mensuel pour une personne seule et l’aide effectivement versée ; chaque sortie reste optionnelle lorsque la donnée externe dont elle dépend manque. La participation avant limite vaut 88 % du montant forfaitaire, et la participation du département applique le plafond de l’aide versée lorsqu’il est connu ; le texte ne fixant aucun arrondi, Catala arrondit au centime (`# TODO juridique`).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application TravD5134_64:
+  entrée date_d_application contenu date
+  entrée montant_forfaitaire_mensuel_personne_seule_L262_2 contenu optionnel de argent
+  entrée aide_effectivement_versée contenu optionnel de argent
+  résultat participation_mensuelle_avant_limite contenu optionnel de argent
+  résultat participation_mensuelle_du_département contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravD5134_64:
+  # LEGIARTI000031831493, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime, l’écart possible reste inférieur à 1 €.
+  définition participation_mensuelle_avant_limite égal à
+    selon montant_forfaitaire_mensuel_personne_seule_L262_2 sous forme
+    # Article D5134-64, alinéa unique : 88 % du montant forfaitaire mentionné à l’article L. 262-2.
+    -- Présent contenu montant : Présent contenu (montant * 88%)
+    -- Absent : Absent
+
+  # Article D5134-64, alinéa unique : la participation est limitée au montant de l’aide effectivement versée.
+  définition participation_mensuelle_du_département égal à
+    selon participation_mensuelle_avant_limite sous forme
+    -- Présent contenu participation :
+      (selon aide_effectivement_versée sous forme
+      -- Présent contenu aide : Présent contenu (Argent.min de participation, aide)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestTravD5134_64_AideSupérieure:
+  cas champ d'application TravD5134_64
+
+champ d'application TestTravD5134_64_AideSupérieure:
+  # LEGIARTI000031831493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 500,00 € × 88 % = 440,00 €, puis minimum avec 1 000,00 €.
+  définition cas.montant_forfaitaire_mensuel_personne_seule_L262_2 égal à Présent contenu 500,00 €
+  définition cas.aide_effectivement_versée égal à Présent contenu 1 000,00 €
+  assertion cas.participation_mensuelle_avant_limite = Présent contenu 440,00 €
+  assertion cas.participation_mensuelle_du_département = Présent contenu 440,00 €
+
+#[test]
+déclaration champ d'application TestTravD5134_64_AideInférieure:
+  cas champ d'application TravD5134_64
+
+champ d'application TestTravD5134_64_AideInférieure:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 500,00 € × 88 % = 440,00 €, plafonné à 300,00 €.
+  définition cas.montant_forfaitaire_mensuel_personne_seule_L262_2 égal à Présent contenu 500,00 €
+  définition cas.aide_effectivement_versée égal à Présent contenu 300,00 €
+  assertion cas.participation_mensuelle_avant_limite = Présent contenu 440,00 €
+  assertion cas.participation_mensuelle_du_département = Présent contenu 300,00 €
+
+#[test]
+déclaration champ d'application TestTravD5134_64_MontantAbsent:
+  cas champ d'application TravD5134_64
+
+champ d'application TestTravD5134_64_MontantAbsent:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : le montant forfaitaire externe manque ; aucune valeur par défaut ne le remplace.
+  définition cas.montant_forfaitaire_mensuel_personne_seule_L262_2 égal à Absent
+  définition cas.aide_effectivement_versée égal à Présent contenu 300,00 €
+  assertion cas.participation_mensuelle_avant_limite = Absent
+  assertion cas.participation_mensuelle_du_département = Absent
+
+#[test]
+déclaration champ d'application TestTravD5134_64_AideAbsente:
+  cas champ d'application TravD5134_64
+
+champ d'application TestTravD5134_64_AideAbsente:
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : l’aide versée manque ; la participation avant limite reste calculée, la participation finale reste Absent.
+  définition cas.montant_forfaitaire_mensuel_personne_seule_L262_2 égal à Présent contenu 500,00 €
+  définition cas.aide_effectivement_versée égal à Absent
+  assertion cas.participation_mensuelle_avant_limite = Présent contenu 440,00 €
+  assertion cas.participation_mensuelle_du_département = Absent
+```

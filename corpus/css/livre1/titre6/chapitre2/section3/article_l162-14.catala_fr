@@ -1,0 +1,133 @@
+#### Article L162-14|LEGIARTI000031929840
+
+Les rapports entre les organismes d'assurance maladie et les directeurs de laboratoires privés d'analyses médicales sont définis par une convention nationale conclue pour une durée au plus égale à cinq ans entre une ou plusieurs organisations syndicales les plus représentatives des directeurs de laboratoire de biologie médicale et l'Union nationale des caisses d'assurance maladie. Cette convention détermine notamment : 1° Les obligations respectives des caisses primaires d'assurance maladie et des directeurs de laboratoires privés d'analyses médicales ; 2° Les modalités du contrôle de l'exécution par les laboratoires des obligations qui découlent pour eux de l'application de la convention ; 2° bis Les orientations pluriannuelles prioritaires en matière de développement professionnel continu, relevant de l'article L. 4021-2 du code de la santé publique ; 3° (Abrogé) ; 4° (Abrogé) ; 5° Le cas échéant : a) Les conditions particulières d'exercice propres à favoriser la coordination des soins ; b) Les conditions particulières d'exercice permettant la prise en charge globale de patients dans le cadre de réseaux de soins et les modes de rémunération des directeurs de laboratoire de biologie médicale participant à ces réseaux ; c) Les droits et obligations respectifs des directeurs de laboratoire de biologie médicale, des patients et des caisses, ainsi que les modalités d'évaluation associées aux formes d'exercice et modes de rémunération mentionnés aux a et b ci-dessus ; 6° Le cas échéant, les modes de rémunération, autres que le paiement à l'acte, des analyses de biologie médicale ainsi que les modes de rémunération des activités non curatives des directeurs de laboratoire de biologie médicale. La convention définit les exigences particulières sans motif médical des patients donnant lieu à dépassement des tarifs.
+
+Interface `CssL162_14@v1`. Version applicable à compter du 2016-01-28, sans date de fin connue.
+
+L’appelant fournit les dates de conclusion et de fin de la convention, ainsi que la lecture éventuelle du jour de fin ; la sortie qualifie la durée au regard de la limite de cinq ans.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CssL162_14IssueDuréeConvention:
+  -- CssL162_14DuréeConforme
+  -- CssL162_14DuréeExcessive
+  -- CssL162_14DuréeÀQualifier
+
+déclaration champ d'application CssL162_14:
+  entrée date_d_application contenu date
+  entrée date_de_conclusion_de_la_convention contenu date
+  entrée date_de_fin_de_la_convention contenu date
+  entrée appréciation_borne_de_fin_incluse contenu optionnel de booléen
+  résultat issue_duree_de_la_convention contenu CssL162_14IssueDuréeConvention
+  interne date_limite_de_la_convention contenu date
+
+champ d'application CssL162_14:
+  # LEGIARTI000031929840, version applicable du 2016-01-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-28|
+
+  # CSS, article L162-14, première phrase : « une durée au plus égale à cinq ans ».
+  définition date_limite_de_la_convention égal à Date.ajout_arrondi_inférieur de date_de_conclusion_de_la_convention, 5 an
+
+  # CSS, article L162-14, première phrase : la convention ne peut excéder cinq ans.
+  # Une conclusion postérieure à la version est un acte futur ; une fin antérieure à la conclusion est incohérente.
+  # Le texte ne tranche pas le jour de la date de fin : l'entrée optionnelle porte ce choix, Absent laisse la journée frontière indéterminée.
+  définition issue_duree_de_la_convention égal à
+    si date_de_conclusion_de_la_convention > date_d_application alors CssL162_14DuréeÀQualifier
+    sinon si date_de_fin_de_la_convention < date_de_conclusion_de_la_convention alors CssL162_14DuréeÀQualifier
+    sinon si date_de_fin_de_la_convention > date_limite_de_la_convention alors CssL162_14DuréeExcessive
+    sinon si date_de_fin_de_la_convention < date_limite_de_la_convention alors CssL162_14DuréeConforme
+    sinon si appréciation_borne_de_fin_incluse = Présent contenu vrai alors CssL162_14DuréeExcessive
+    sinon si appréciation_borne_de_fin_incluse = Présent contenu faux alors CssL162_14DuréeConforme
+    sinon CssL162_14DuréeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL162_14DureeConformeAvantLaBorne:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14DureeConformeAvantLaBorne:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; limite au 2015-01-15, fin la veille, donc conforme.
+  définition cas.date_de_conclusion_de_la_convention égal à |2010-01-15|
+  définition cas.date_de_fin_de_la_convention égal à |2015-01-14|
+  définition cas.appréciation_borne_de_fin_incluse égal à Absent
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeConforme
+
+#[test]
+déclaration champ d'application TestCssL162_14DureeExcessiveApresLaBorne:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14DureeExcessiveApresLaBorne:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; limite au 2015-01-15, fin le lendemain, donc excessive.
+  définition cas.date_de_conclusion_de_la_convention égal à |2010-01-15|
+  définition cas.date_de_fin_de_la_convention égal à |2015-01-16|
+  définition cas.appréciation_borne_de_fin_incluse égal à Absent
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeExcessive
+
+#[test]
+déclaration champ d'application TestCssL162_14BorneFinIncluse:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14BorneFinIncluse:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le jour de la limite, jour compté, donc la durée dépasse cinq ans.
+  définition cas.date_de_conclusion_de_la_convention égal à |2010-01-15|
+  définition cas.date_de_fin_de_la_convention égal à |2015-01-15|
+  définition cas.appréciation_borne_de_fin_incluse égal à Présent contenu vrai
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeExcessive
+
+#[test]
+déclaration champ d'application TestCssL162_14BorneFinExclue:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14BorneFinExclue:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le jour de la limite, jour exclu, donc la durée ne dépasse pas cinq ans.
+  définition cas.date_de_conclusion_de_la_convention égal à |2010-01-15|
+  définition cas.date_de_fin_de_la_convention égal à |2015-01-15|
+  définition cas.appréciation_borne_de_fin_incluse égal à Présent contenu faux
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeConforme
+
+#[test]
+déclaration champ d'application TestCssL162_14BorneSansLecture:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14BorneSansLecture:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le jour de la limite, lecture non choisie, donc à qualifier.
+  définition cas.date_de_conclusion_de_la_convention égal à |2010-01-15|
+  définition cas.date_de_fin_de_la_convention égal à |2015-01-15|
+  définition cas.appréciation_borne_de_fin_incluse égal à Absent
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL162_14ConclusionFuture:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14ConclusionFuture:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conclusion postérieure à la date de la version, acte futur.
+  définition cas.date_de_conclusion_de_la_convention égal à |2017-01-01|
+  définition cas.date_de_fin_de_la_convention égal à |2018-01-01|
+  définition cas.appréciation_borne_de_fin_incluse égal à Absent
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL162_14FinAvantConclusion:
+  cas champ d'application CssL162_14
+
+champ d'application TestCssL162_14FinAvantConclusion:
+  # LEGIARTI000031929840, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin antérieure à la conclusion, incohérente.
+  définition cas.date_de_conclusion_de_la_convention égal à |2010-01-15|
+  définition cas.date_de_fin_de_la_convention égal à |2009-01-01|
+  définition cas.appréciation_borne_de_fin_incluse égal à Absent
+  assertion cas.issue_duree_de_la_convention = CssL162_14DuréeÀQualifier
+```

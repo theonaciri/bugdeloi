@@ -1,0 +1,239 @@
+#### Article L512-33|LEGIARTI000032225051
+
+Les agents habilités peuvent procéder à la destruction, à la stérilisation ou à la dénaturation des produits mentionnés au 1° de l'article L. 512-29. Ces opérations sont relatées et justifiées dans le procès-verbal de saisie.
+
+Interface `ConsoL512_33@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, le rattachement éventuel du produit au 1° de l’article L. 512-29, l’opération engagée et la mention portée au procès-verbal de saisie ; les sorties indiquent si la faculté d’opérer est ouverte et si cette mention satisfait à l’obligation de relater et justifier l’opération.
+
+```catala
+déclaration énumération ConsoL512_33Opération:
+  -- ConsoL512_33Destruction
+  -- ConsoL512_33Stérilisation
+  -- ConsoL512_33Dénaturation
+  -- ConsoL512_33AucuneOpération
+  -- ConsoL512_33OpérationInconnue
+
+déclaration énumération ConsoL512_33MentionAuProcèsVerbal:
+  -- ConsoL512_33OpérationRelatéeEtJustifiée
+  -- ConsoL512_33OpérationRelatéeMaisNonJustifiée
+  -- ConsoL512_33OpérationNonRelatée
+  -- ConsoL512_33MentionInconnue
+
+déclaration énumération ConsoL512_33IssueDeLaFacultéDopérer:
+  -- ConsoL512_33OpérationPossible
+  -- ConsoL512_33OpérationHorsChamp
+  -- ConsoL512_33ChampDuProduitInconnu
+
+déclaration énumération ConsoL512_33ConformitéDuProcèsVerbal:
+  -- ConsoL512_33ProcèsVerbalConforme
+  -- ConsoL512_33ProcèsVerbalNonConforme
+  -- ConsoL512_33MentionSansObjet
+  -- ConsoL512_33ConformitéInconnue
+
+déclaration champ d'application ConsoL512_33:
+  entrée date_d_application contenu date
+  entrée produit_mentionné_au_1_de_l_article_L512_29 contenu optionnel de booléen
+  entrée opération_engagée contenu ConsoL512_33Opération
+  entrée mention_au_procès_verbal_de_saisie contenu ConsoL512_33MentionAuProcèsVerbal
+  résultat issue_de_la_faculté_d_opérer contenu ConsoL512_33IssueDeLaFacultéDopérer
+  résultat conformité_du_procès_verbal contenu ConsoL512_33ConformitéDuProcèsVerbal
+  interne opération_est_aucune contenu booléen
+  interne opération_est_inconnue contenu booléen
+  interne opération_est_nommée contenu booléen
+  interne produit_est_hors_champ contenu booléen
+  interne produit_est_inconnu contenu booléen
+  interne produit_est_mentionné contenu booléen
+  interne cas_mention_sans_objet contenu booléen
+  interne cas_conformité_inconnue contenu booléen
+
+champ d'application ConsoL512_33:
+  # LEGIARTI000032225051, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-33, première phrase : le produit est mentionné au 1° de l’article L. 512-29.
+  définition produit_est_mentionné égal à
+    produit_mentionné_au_1_de_l_article_L512_29 = Présent contenu vrai
+
+  # Article L512-33, première phrase : le produit n’est pas mentionné au 1° de l’article L. 512-29.
+  définition produit_est_hors_champ égal à
+    produit_mentionné_au_1_de_l_article_L512_29 = Présent contenu faux
+
+  # Article L512-33, première phrase : le rattachement au 1° de l’article L. 512-29 n’est pas renseigné.
+  définition produit_est_inconnu égal à
+    produit_mentionné_au_1_de_l_article_L512_29 = Absent
+
+  # Article L512-33, deuxième phrase : l’opération engagée est la destruction, la stérilisation ou la dénaturation.
+  définition opération_est_nommée égal à
+    (opération_engagée = ConsoL512_33Destruction) ou
+    (opération_engagée = ConsoL512_33Stérilisation) ou
+    (opération_engagée = ConsoL512_33Dénaturation)
+
+  # Article L512-33, deuxième phrase : aucune opération n’est engagée.
+  définition opération_est_aucune égal à
+    opération_engagée = ConsoL512_33AucuneOpération
+
+  # Article L512-33, deuxième phrase : le caractère de l’opération engagée est inconnu.
+  définition opération_est_inconnue égal à
+    opération_engagée = ConsoL512_33OpérationInconnue
+
+  # Article L512-33, première phrase : la faculté couvre les trois opérations nommées pour un produit mentionné au 1°.
+  définition issue_de_la_faculté_d_opérer sous condition produit_est_mentionné conséquence égal à
+    ConsoL512_33OpérationPossible
+
+  # Article L512-33, première phrase : hors du champ du 1°, la faculté n’est pas ouverte.
+  définition issue_de_la_faculté_d_opérer sous condition produit_est_hors_champ conséquence égal à
+    ConsoL512_33OpérationHorsChamp
+
+  # Article L512-33, première phrase : le statut du produit n’étant pas renseigné, le champ est inconnu.
+  définition issue_de_la_faculté_d_opérer sous condition produit_est_inconnu conséquence égal à
+    ConsoL512_33ChampDuProduitInconnu
+
+  # Article L512-33, deuxième phrase : aucune opération à relater, ou produit hors du champ, la mention est sans objet.
+  définition cas_mention_sans_objet égal à
+    opération_est_aucune ou produit_est_hors_champ
+
+  # Article L512-33, deuxième phrase : hors le cas sans objet, une donnée inconnue rend la conformité inconnue.
+  définition cas_conformité_inconnue égal à
+    non cas_mention_sans_objet et
+    (produit_est_inconnu ou opération_est_inconnue ou
+      (mention_au_procès_verbal_de_saisie = ConsoL512_33MentionInconnue))
+
+  # Article L512-33, deuxième phrase : aucune opération à relater.
+  définition conformité_du_procès_verbal sous condition cas_mention_sans_objet conséquence égal à
+    ConsoL512_33MentionSansObjet
+
+  # Article L512-33, deuxième phrase : le statut du produit, l’opération ou la mention est inconnu.
+  définition conformité_du_procès_verbal sous condition cas_conformité_inconnue conséquence égal à
+    ConsoL512_33ConformitéInconnue
+
+  # Article L512-33, deuxième phrase : l’opération est relatée et justifiée.
+  définition conformité_du_procès_verbal sous condition
+    produit_est_mentionné et opération_est_nommée et
+    (mention_au_procès_verbal_de_saisie = ConsoL512_33OpérationRelatéeEtJustifiée)
+    conséquence égal à ConsoL512_33ProcèsVerbalConforme
+
+  # Article L512-33, deuxième phrase : l’opération est relatée mais non justifiée.
+  définition conformité_du_procès_verbal sous condition
+    produit_est_mentionné et opération_est_nommée et
+    (mention_au_procès_verbal_de_saisie = ConsoL512_33OpérationRelatéeMaisNonJustifiée)
+    conséquence égal à ConsoL512_33ProcèsVerbalNonConforme
+
+  # Article L512-33, deuxième phrase : l’opération n’est pas relatée.
+  définition conformité_du_procès_verbal sous condition
+    produit_est_mentionné et opération_est_nommée et
+    (mention_au_procès_verbal_de_saisie = ConsoL512_33OpérationNonRelatée)
+    conséquence égal à ConsoL512_33ProcèsVerbalNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL512_33ProduitMentionnéDestructionJustifiée:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33ProduitMentionnéDestructionJustifiée:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit mentionné, destruction engagée, mention relatée et justifiée.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu vrai
+  définition cas.opération_engagée égal à ConsoL512_33Destruction
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationRelatéeEtJustifiée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationPossible
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33ProcèsVerbalConforme
+
+#[test]
+déclaration champ d'application TestConsoL512_33ProduitHorsChamp:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33ProduitHorsChamp:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non mentionné, destruction engagée, mention relatée et justifiée.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu faux
+  définition cas.opération_engagée égal à ConsoL512_33Destruction
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationRelatéeEtJustifiée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationHorsChamp
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33MentionSansObjet
+
+#[test]
+déclaration champ d'application TestConsoL512_33ProduitInconnu:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33ProduitInconnu:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement du produit non renseigné, destruction engagée, mention relatée et justifiée.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Absent
+  définition cas.opération_engagée égal à ConsoL512_33Destruction
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationRelatéeEtJustifiée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33ChampDuProduitInconnu
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33ConformitéInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_33AucuneOpération:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33AucuneOpération:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit mentionné, aucune opération engagée.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu vrai
+  définition cas.opération_engagée égal à ConsoL512_33AucuneOpération
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationRelatéeEtJustifiée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationPossible
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33MentionSansObjet
+
+#[test]
+déclaration champ d'application TestConsoL512_33OpérationInconnue:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33OpérationInconnue:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit mentionné, opération engagée inconnue.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu vrai
+  définition cas.opération_engagée égal à ConsoL512_33OpérationInconnue
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationRelatéeEtJustifiée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationPossible
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33ConformitéInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_33MentionInconnue:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33MentionInconnue:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit mentionné, stérilisation engagée, mention inconnue.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu vrai
+  définition cas.opération_engagée égal à ConsoL512_33Stérilisation
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33MentionInconnue
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationPossible
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33ConformitéInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_33OpérationNonRelatée:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33OpérationNonRelatée:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit mentionné, dénaturation engagée, opération non relatée.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu vrai
+  définition cas.opération_engagée égal à ConsoL512_33Dénaturation
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationNonRelatée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationPossible
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33ProcèsVerbalNonConforme
+
+#[test]
+déclaration champ d'application TestConsoL512_33OpérationNonJustifiée:
+  cas champ d'application ConsoL512_33
+
+champ d'application TestConsoL512_33OpérationNonJustifiée:
+  # LEGIARTI000032225051, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; produit mentionné, destruction engagée, opération relatée mais non justifiée.
+  définition cas.produit_mentionné_au_1_de_l_article_L512_29 égal à Présent contenu vrai
+  définition cas.opération_engagée égal à ConsoL512_33Destruction
+  définition cas.mention_au_procès_verbal_de_saisie égal à ConsoL512_33OpérationRelatéeMaisNonJustifiée
+  assertion cas.issue_de_la_faculté_d_opérer = ConsoL512_33OpérationPossible
+  assertion cas.conformité_du_procès_verbal = ConsoL512_33ProcèsVerbalNonConforme
+```

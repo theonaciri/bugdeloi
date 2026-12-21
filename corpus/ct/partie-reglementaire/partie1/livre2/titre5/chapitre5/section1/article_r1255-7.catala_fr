@@ -1,0 +1,115 @@
+#### Article R1255-7|LEGIARTI000031814198
+
+Le fait de ne pas informer de la cessation de la garantie les directions régionales des entreprises, de la concurrence, de la consommation, du travail et de l'emploi ainsi que les organismes chargés du recouvrement des cotisations de sécurité sociale, en méconnaissance des dispositions de l'article R. 1251-31, est puni de l'amende prévue pour les contraventions de la deuxième classe.
+
+Interface `TravR1255_7@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, le fait de cessation de la garantie, l'état des deux informations dues et son appréciation sur la méconnaissance de l'article R. 1251-31. La sortie distingue l'infraction punie de l'amende de deuxième classe, l'absence d'infraction, l'infraction à qualifier et le hors-champ lorsque la cessation n'est pas intervenue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravR1255_7IssueInfraction:
+  -- InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+  -- AucuneInfraction
+  -- InfractionÀQualifier
+  -- InfractionHorsChamp
+
+déclaration champ d'application TravR1255_7:
+  entrée date_d_application contenu date
+  entrée cessation_de_la_garantie_est_intervenue contenu booléen
+  entrée information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée contenu booléen
+  entrée information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée contenu booléen
+  entrée appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 contenu optionnel de booléen
+  résultat issue_infraction contenu TravR1255_7IssueInfraction
+  interne omission_d_information contenu booléen
+
+# Corps : l'assertion de date borne la version, puis les règles.
+champ d'application TravR1255_7:
+  # LEGIARTI000031814198, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R1255-7 : l'omission existe si l'une au moins des deux informations n'a pas été donnée.
+  définition omission_d_information égal à
+    non information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée
+    ou non information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée
+
+  # Article R1255-7 : sans cessation de la garantie, l'article ne s'applique pas ; ce défaut l'emporte sur l'incertitude.
+  définition issue_infraction égal à
+    si non cessation_de_la_garantie_est_intervenue alors InfractionHorsChamp
+    sinon (
+      selon appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 sous forme
+      # Article R1255-7 : l'omission est punissable si la méconnaissance de R1251-31 est retenue.
+      -- Présent contenu appréciation : (si omission_d_information et appréciation alors InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse sinon AucuneInfraction)
+      # Article R1255-7 : sans omission, ou si la méconnaissance est écartée, aucune infraction ; à défaut de qualification, l'infraction reste à qualifier.
+      -- Absent : (si omission_d_information alors InfractionÀQualifier sinon AucuneInfraction))
+
+#[test]
+déclaration champ d'application TestTravR1255_7InfractionPunie:
+  cas champ d'application TravR1255_7
+
+champ d'application TestTravR1255_7InfractionPunie:
+  # LEGIARTI000031814198, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation intervenue, information aux organismes manquante et méconnaissance de R1251-31 retenue donnent l'amende de deuxième classe.
+  définition cas.cessation_de_la_garantie_est_intervenue égal à vrai
+  définition cas.information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée égal à vrai
+  définition cas.information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée égal à faux
+  définition cas.appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 égal à Présent contenu vrai
+  assertion cas.issue_infraction = InfractionPunieDeLAmendePrévuePourLesContraventionsDeDeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_7AucuneInfractionInformationsDonnees:
+  cas champ d'application TravR1255_7
+
+champ d'application TestTravR1255_7AucuneInfractionInformationsDonnees:
+  # LEGIARTI000031814198, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux informations ont été données, donc aucune infraction même si la qualification est inconnue.
+  définition cas.cessation_de_la_garantie_est_intervenue égal à vrai
+  définition cas.information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée égal à vrai
+  définition cas.information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée égal à vrai
+  définition cas.appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 égal à Absent
+  assertion cas.issue_infraction = AucuneInfraction
+
+#[test]
+déclaration champ d'application TestTravR1255_7AucuneInfractionAppreciationEcartee:
+  cas champ d'application TravR1255_7
+
+champ d'application TestTravR1255_7AucuneInfractionAppreciationEcartee:
+  # LEGIARTI000031814198, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information aux directions manquante mais méconnaissance de R1251-31 écartée, donc aucune infraction.
+  définition cas.cessation_de_la_garantie_est_intervenue égal à vrai
+  définition cas.information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée égal à faux
+  définition cas.information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée égal à vrai
+  définition cas.appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 égal à Présent contenu faux
+  assertion cas.issue_infraction = AucuneInfraction
+
+#[test]
+déclaration champ d'application TestTravR1255_7InfractionAQualifier:
+  cas champ d'application TravR1255_7
+
+champ d'application TestTravR1255_7InfractionAQualifier:
+  # LEGIARTI000031814198, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information aux directions manquante et qualification inconnue, donc infraction à qualifier.
+  définition cas.cessation_de_la_garantie_est_intervenue égal à vrai
+  définition cas.information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée égal à faux
+  définition cas.information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée égal à vrai
+  définition cas.appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 égal à Absent
+  assertion cas.issue_infraction = InfractionÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_7InfractionHorsChamp:
+  cas champ d'application TravR1255_7
+
+champ d'application TestTravR1255_7InfractionHorsChamp:
+  # LEGIARTI000031814198, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation non intervenue, le hors-champ l'emporte sur l'incertitude.
+  définition cas.cessation_de_la_garantie_est_intervenue égal à faux
+  définition cas.information_de_la_cessation_aux_directions_régionales_des_entreprises_de_la_concurrence_de_la_consommation_du_travail_et_de_l_emploi_effectuée égal à faux
+  définition cas.information_de_la_cessation_aux_organismes_chargés_du_recouvrement_des_cotisations_de_sécurité_sociale_effectuée égal à faux
+  définition cas.appréciation_l_omission_d_information_contrevient_aux_dispositions_de_l_article_R1251_31 égal à Absent
+  assertion cas.issue_infraction = InfractionHorsChamp
+```
