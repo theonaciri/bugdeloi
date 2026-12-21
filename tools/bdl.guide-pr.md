@@ -46,6 +46,10 @@ suivant. Des faits, pas d'avis général ; « rien à signaler » convient.
 Après une correction demandée en revue, réponds aux mêmes points en commentaire de la PR. Les retours et ce qu'ils ont
 changé sont dans `docs/notes/retours-agents.md`.
 
+Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse. Cite Interface `Nom@vN` dans la prose hors des blocs Catala.
+
+Avant le dépôt, actualise main et cherche le LEGIARTI et les noms de types dans tout le corpus. Signale les collisions au guichet.
+
 ## Déposer
 
 - `bun tools/bdl.ts submit ID` fait un commit, ouvre la PR et rend la tâche.

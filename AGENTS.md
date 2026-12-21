@@ -63,6 +63,10 @@ journaux. Toute modification du guidage attend l’approbation de CodeRabbit.
 
 - Après une correction, lance bun run lint depuis la racine et applique le formatage Biome aux seuls fichiers modifiés.
 
+- Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse. Cite Interface `Nom@vN` dans la prose hors des blocs Catala.
+
+- Avant le dépôt, actualise main et cherche le LEGIARTI et les noms de types dans tout le corpus. Signale les collisions au guichet.
+
 ## 2. Glossaire
 
 | Terme            | Sens                                                                                                                                |
