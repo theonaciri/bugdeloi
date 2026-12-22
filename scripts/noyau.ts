@@ -300,11 +300,16 @@ export async function appelerSite<T>(
       r = null
     }
     if (r?.ok) {
-      const corps = JSON.parse(recu) as { result?: { isError?: boolean; content?: { text?: string }[] } }
-      const texte = corps.result?.content?.[0]?.text
-      if (!texte || corps.result?.isError)
-        throw new Error(`${outil} ${JSON.stringify(parametres)} : réponse illisible`)
-      return JSON.parse(texte) as T
+      let texte: string | undefined
+      try {
+        const corps = JSON.parse(recu) as { result?: { isError?: boolean; content?: { text?: string }[] } }
+        if (!corps.result?.isError) texte = corps.result?.content?.[0]?.text
+        if (texte) return JSON.parse(texte) as T
+      } catch {
+        // Page d'erreur d'un intermédiaire, servie avec un code 200.
+      }
+      echec = 'réponse illisible'
+      r = null
     }
     if (r) {
       echec = `HTTP ${r.status}`

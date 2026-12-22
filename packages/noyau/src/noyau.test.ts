@@ -419,7 +419,38 @@ describe('certificat', () => {
       ])
     expect(
       autre('mentionné au a) de', ['a) Opérations au crédit :', '1° Un ;', '2° Deux.', 'b) Autres.']),
-    ).toBe('passage incomplet')
+    ).toContain('incertain')
+    // Cinquième revue : tirets (157 bis, L313-12-2), « a) » suivi de « 1° », abréviation en fin de ligne, contenu parti ailleurs.
+    expect(
+      autre('mentionné au deuxième alinéa de', ['Sont exonérés :', '- le montant ;', '- le taux.']),
+    ).toContain('incertain')
+    expect(autre('mentionné au a de', ['a) Règles.', '1° Un.', '2° Deux.', 'b) Autres.'])).toContain(
+      'incertain',
+    )
+    expect(
+      autre('mentionné au deuxième alinéa de', [
+        "Il est fixé selon l'art.",
+        'premier du code.',
+        'Un plafond.',
+      ]),
+    ).toContain('incertain')
+    expect(
+      autre('mentionné au 2° de', ['1° Un ;', '2° (Dispositions codifiées sous les articles 81 et 82) ;']),
+    ).toBe('subdivision abrogée')
+    expect(
+      autre('mentionné au deuxième alinéa de', [
+        'La disposition précisée (cf.)',
+        'par le règlement.',
+        'Un plafond.',
+      ]),
+    ).toContain('incertain')
+    expect(autre('mentionné au deuxième alinéa de', ['Il fixe « un taux. »', 'Un plafond.'])).toBe(
+      'Un plafond.',
+    )
+    expect(autre('mentionné au a de', ['a) 1° Un.', '2° Deux.', 'b) Autres.'])).toContain('incertain')
+    expect(autre('mentionné au 2° de', ['1° Un ;', "2° (Codifié sous l'article 81)."])).toBe(
+      'subdivision abrogée',
+    )
     // Troisième revue : L422-4 (« 1°) » puis « 1° bis) ») et 50-0 (« 2. » qui suit un « 2° »).
     expect(autre('mentionné au 1° de', ['1°) Un avis ;', '1° bis) Un délai ;', '2°) Un taux.'])).toContain(
       'incertain',
@@ -485,7 +516,7 @@ describe('certificat', () => {
   })
 
   test('un texte retouché ne passe pas, une proposition d’agent reste une hypothèse', async () => {
-    expect(
+    await expect(
       certifier(
         { ...article, alineas: [article.alineas[0]?.replace('120', '130') ?? ''] },
         vers(loi),
@@ -494,7 +525,7 @@ describe('certificat', () => {
     ).rejects.toThrow('empreinte')
     // Deux alinéas regroupés : même empreinte, autre rang.
     const groupe = { ...loi, alineas: [loi.alineas.slice(0, 2).join('\n'), loi.alineas[2] ?? ''] }
-    expect(certifier(article, vers(groupe), outils)).rejects.toThrow('empreinte')
+    await expect(certifier(article, vers(groupe), outils)).rejects.toThrow('empreinte')
     const lu = reconnaitre(article.alineas[0] ?? '')
     if (!lu.ok) throw new Error(lu.detail)
     const r = await certifier(article, vers(loi), outils, {
